@@ -19,7 +19,7 @@ type PricingCopy = (typeof landing)["pricing"];
 type Plan = PricingCopy["plans"][number];
 
 /** Share of the largest plan's monthly minutes, so the three meters compare honestly. */
-const METER_FILL: Record<string, number> = { trial: 0.05, starter: 0.3, pro: 1 };
+const METER_FILL: Record<string, number> = { trial: 0.05, starter: 0.3, pro: 1, agency: 0 };
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 function Mark({ included }: { included: boolean }) {
@@ -36,6 +36,7 @@ function PlanCard({
   meterLabel,
   notIncluded,
   startHref,
+  contactHref,
   animate,
 }: {
   plan: Plan;
@@ -43,10 +44,14 @@ function PlanCard({
   meterLabel: string;
   notIncluded: string;
   startHref: Route;
+  contactHref: string;
   animate: boolean;
 }) {
   const featured = plan.id === "starter";
   const closed = plan.id === "pro";
+  const custom = plan.id === "agency";
+  // Numbered from its place on screen, so the row always starts at 01.
+  const code = `${String(index + 1).padStart(2, "0")} / ${plan.name.toUpperCase()}`;
   return (
     <motion.article
       id={`${plan.id}-plan`}
@@ -56,19 +61,24 @@ function PlanCard({
       viewport={{ once: true, margin: "0px 0px -12% 0px" }}
       transition={{ type: "spring", bounce: 0, duration: 0.7, delay: index * 0.08 }}
     >
-      <p className={s.code}>{plan.code}</p>
+      <p className={s.code}>{code}</p>
       <header className={s.top}>
         <div className={s.names}>
           <h3 className={s.name}>{plan.name}</h3>
-          {"badge" in plan && plan.badge ? <span className={s.badge}>{plan.badge}</span> : null}
+          {plan.badge && !custom ? <span className={s.badge}>{plan.badge}</span> : null}
         </div>
-        <p className={s.price}>
+        <p className={`${s.price} ${custom ? s.priceText : ""}`}>
           {plan.price}
-          <small>{plan.period}</small>
+          {plan.period ? <small>{plan.period}</small> : null}
         </p>
         <p className={s.summary}>{plan.summary}</p>
         {closed ? (
           <span className={`${s.cta} ${s.ctaClosed}`}>{plan.cta}</span>
+        ) : custom ? (
+          <a href={contactHref} className={`${s.cta} ${s.ctaOutline}`}>
+            {plan.cta}
+            <span aria-hidden="true">→</span>
+          </a>
         ) : (
           <Link href={startHref} className={`${s.cta} ${featured ? s.ctaPrimary : s.ctaOutline}`}>
             {plan.cta}
@@ -98,7 +108,7 @@ function PlanCard({
           <span>{meterLabel}</span>
           <b>{plan.meter}</b>
         </div>
-        <div className={s.track} aria-hidden="true">
+        <div className={`${s.track} ${custom ? s.trackOpen : ""}`} aria-hidden="true">
           <motion.i
             initial={animate ? { scaleX: 0 } : { scaleX: METER_FILL[plan.id] ?? 0 }}
             whileInView={{ scaleX: METER_FILL[plan.id] ?? 0 }}
@@ -116,18 +126,22 @@ export function PricingPlans({
   startHref,
   trialEnabled,
   notIncluded,
+  contactEmail,
   headingLevel = "h2",
 }: {
   copy: PricingCopy;
   startHref: Route;
   trialEnabled: boolean;
   notIncluded: string;
+  /** Address the agency plan writes to. */
+  contactEmail: string;
   headingLevel?: "h1" | "h2";
 }) {
   const reduceMotion = useReducedMotion();
   const Heading = headingLevel;
   // The free first video only appears once the product really grants it.
   const plans = copy.plans.filter((plan) => trialEnabled || plan.id !== "trial");
+  const contactHref = `mailto:${contactEmail}?subject=${encodeURIComponent(copy.agencySubject)}`;
   return (
     <section id="pricing" className={`${story.pricingSection} ${s.section}`} aria-labelledby="pricing-title">
       <div className={story.pricingIntro}>
@@ -153,6 +167,7 @@ export function PricingPlans({
             meterLabel={copy.meterLabel}
             notIncluded={notIncluded}
             startHref={startHref}
+            contactHref={contactHref}
             animate={!reduceMotion}
           />
         ))}

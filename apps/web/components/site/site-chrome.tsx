@@ -184,6 +184,7 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           {link("faq", pages.nav.faq)}
           {link("about", pages.nav.about)}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>
+          <a href={`mailto:${SITE.contactEmail}`}>{landing.footer.contact}</a>
         </div>
         <div>
           <span>{landing.footer.legal}</span>

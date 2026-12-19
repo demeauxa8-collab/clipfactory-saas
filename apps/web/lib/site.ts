@@ -11,7 +11,7 @@ export const SITE = {
     "ClipFactory is an AI video clipping tool that turns long videos into a focused series of short vertical clips for TikTok, Instagram Reels and YouTube Shorts. Paste a YouTube or Vimeo link, explain who the clips are for and what the series should achieve, and ClipFactory finds strong moments, checks what happens on screen, connects moments when the edit needs it, adds captions and gives each clip a simple score.",
   tagline: "Long video in. Clip series out.",
   twitter: "@clipfactoryapp",
-  contactEmail: "hello@clipfactory.app",
+  contactEmail: "clipfactoryas@gmail.com",
   founder: "Augustin Demeaux",
   pricingFromEur: 29,
   freeTrialDays: 0,

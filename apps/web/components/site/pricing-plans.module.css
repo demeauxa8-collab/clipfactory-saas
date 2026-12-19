@@ -107,6 +107,13 @@
   letter-spacing: 0;
 }
 
+/* "Sur devis" is words, not a figure: set it smaller than a price. */
+.priceText {
+  font-size: clamp(2.1rem, 3vw, 2.75rem);
+  letter-spacing: -0.05em;
+  line-height: 1.24;
+}
+
 .summary {
   margin: 14px 0 0;
   color: var(--soft);
@@ -264,6 +271,11 @@
   background: var(--accent);
 }
 
+/* A made-to-measure plan has no fixed quota: a dashed track, nothing to fill. */
+.trackOpen {
+  background: repeating-linear-gradient(90deg, rgba(17, 17, 20, 0.22) 0 6px, transparent 6px 12px);
+}
+
 .rule {
   max-width: 1280px;
   margin: 28px auto 0;
@@ -275,6 +287,9 @@
 @media (min-width: 900px) {
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cards[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .cards[data-count="2"] {
     max-width: 900px;
@@ -289,5 +304,11 @@
 @media (prefers-reduced-motion: reduce) {
   .cta {
     transition: none;
+  }
+}
+
+@media (min-width: 1240px) {
+  .cards[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

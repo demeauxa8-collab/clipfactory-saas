@@ -36,8 +36,8 @@ export default function PrivacyPage() {
           <p className="mt-4">
             You can request a full export or deletion of your account by
             emailing{" "}
-            <a className="underline" href="mailto:hello@clipfactory.app">
-              hello@clipfactory.app
+            <a className="underline" href="mailto:clipfactoryas@gmail.com">
+              clipfactoryas@gmail.com
             </a>
             .
           </p>

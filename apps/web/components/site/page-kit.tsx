@@ -261,6 +261,7 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
         startHref={START_URL as Route}
         trialEnabled={SITE.trialEnabled}
         notIncluded={pricing.notIncluded}
+        contactEmail={SITE.contactEmail}
         headingLevel="h1"
       />
       <section className={`${kit.section} ${kit.twoLists}`}>

@@ -341,7 +341,8 @@
         "missing": [
           "Téléchargement des fichiers"
         ],
-        "meter": "15 min"
+        "meter": "15 min",
+        "badge": ""
       },
       {
         "id": "starter",
@@ -379,10 +380,29 @@
         ],
         "missing": [],
         "meter": "1 000 / mois"
+      },
+      {
+        "id": "agency",
+        "code": "04 / AGENCE",
+        "name": "Agence",
+        "badge": "Sur devis",
+        "price": "Sur devis",
+        "period": "",
+        "summary": "Pour les agences qui clippent pour plusieurs clients",
+        "cta": "Nous écrire",
+        "features": [
+          "Un volume de minutes sur mesure",
+          "Une campagne par client, avec son brief",
+          "Un contact direct avec nous",
+          "Une facturation adaptée à ton agence"
+        ],
+        "missing": [],
+        "meter": "Sur mesure"
       }
     ],
     "rule": "1 crédit = 1 minute de vidéo analysée, toute minute commencée compte. Si une analyse échoue, ses crédits te sont rendus.",
-    "notIncluded": "non inclus"
+    "notIncluded": "non inclus",
+    "agencySubject": "Plan Agence ClipFactory"
   },
   "faq": {
     "eyebrow": "Questions",
@@ -432,6 +452,7 @@
     "terms": "Conditions",
     "privacy": "Confidentialité",
     "tagline": "Toute l’histoire, au mot près.",
-    "photos": "Photos d’illustration : Cody Board (Unsplash), cottonbro studio (Pexels)."
+    "photos": "Photos d’illustration : Cody Board (Unsplash), cottonbro studio (Pexels).",
+    "contact": "Nous écrire"
   }
 }

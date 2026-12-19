@@ -1056,6 +1056,7 @@ function ClosingSection({
             <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
             <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
             <Link href={signInHref}>{copy.nav.signIn}</Link>
+            <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>
           <div>
             <span>{copy.footer.legal}</span>
@@ -1123,6 +1124,7 @@ export function EditAxisStory({
         startHref={startHref}
         trialEnabled={SITE.trialEnabled}
         notIncluded={copy.pricing.notIncluded}
+        contactEmail={SITE.contactEmail}
       />
       <FaqSection />
       <ClosingSection

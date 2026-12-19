@@ -1,78 +1,57 @@
 import { ImageResponse } from "next/og";
+
 import { SITE } from "@/lib/site";
 
 export const runtime = "edge";
-export const alt = `${SITE.name} — AI clip maker for Shorts, Reels and TikToks`;
+export const alt = `${SITE.name} — Un lien. Le montage d’un pro.`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// Every element that holds more than one child sets `display: flex`: the
+// image renderer rejects anything else and the share image came out empty.
 export default function OgImage() {
+  const host = new URL(SITE.url).host.replace(/^www\./, "");
   return new ImageResponse(
     (
       <div
         style={{
           width: "100%",
           height: "100%",
-          background: "#0a0a0a",
-          color: "#fafafa",
+          background: "#08090a",
+          color: "#f6f6f8",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "80px",
-          fontFamily: "Inter, system-ui, sans-serif",
+          padding: "76px 80px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 4,
-              background: "#fafafa",
-            }}
-          />
-          <span style={{ fontSize: 32, fontWeight: 600 }}>{SITE.name}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 40 }}>
+            <div style={{ width: 9, height: 40, borderRadius: 3, background: "#f6f6f8" }} />
+            <div style={{ width: 9, height: 26, borderRadius: 3, background: "#0071e3" }} />
+            <div style={{ width: 9, height: 33, borderRadius: 3, background: "#f6f6f8" }} />
+          </div>
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>{SITE.name}</div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div
-            style={{
-              fontSize: 28,
-              color: "#a1a1aa",
-              letterSpacing: 1,
-              textTransform: "uppercase",
-            }}
-          >
-            AI clip maker for long videos
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", fontSize: 26, color: "#9b9ba1", letterSpacing: 1, textTransform: "uppercase" }}>
+            Monteur IA pour vidéos longues
           </div>
-          <div
-            style={{
-              fontSize: 72,
-              fontWeight: 600,
-              lineHeight: 1.05,
-              maxWidth: 1000,
-            }}
-          >
-            Turn long videos into
-            <br />
-            Shorts, Reels and TikToks.
+          <div style={{ display: "flex", marginTop: 22, fontSize: 104, fontWeight: 600, letterSpacing: -5, lineHeight: 1 }}>
+            Un lien.
+          </div>
+          <div style={{ display: "flex", fontSize: 104, fontWeight: 600, letterSpacing: -5, lineHeight: 1.06 }}>
+            Le montage d’un pro.
           </div>
         </div>
 
-        <div
-          style={{
-            fontSize: 22,
-            color: "#a1a1aa",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span>From {SITE.pricingFromEur}€ / month — EU hosted</span>
-          <span style={{ color: "#fafafa" }}>clipfactory.app</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 24, color: "#9b9ba1" }}>
+          <div style={{ display: "flex" }}>À partir de 29 € par mois</div>
+          <div style={{ display: "flex", color: "#f6f6f8" }}>{host}</div>
         </div>
       </div>
     ),
-    { ...size }
+    { ...size },
   );
 }
