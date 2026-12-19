@@ -1,0 +1,432 @@
+{
+  "locale": "fr",
+  "meta": {
+    "title": "ClipFactory — Le montage d’un pro, à partir d’un simple lien",
+    "description": "ClipFactory est un monteur IA pour vidéos longues. Colle un lien YouTube, décris ta campagne : il regarde toute la vidéo, choisit les moments qui la servent et te rend des clips verticaux sous-titrés, avec la raison de chaque choix."
+  },
+  "nav": {
+    "aria": "Navigation principale",
+    "home": "Accueil ClipFactory",
+    "how": "Fonctionnement",
+    "campaigns": "Campagnes",
+    "pricing": "Tarifs",
+    "signIn": "Se connecter",
+    "start": "Lancer une campagne",
+    "switchLabel": "English",
+    "switchCode": "EN",
+    "menuOpen": "Ouvrir le menu",
+    "menuClose": "Fermer",
+    "menuNote": "Ton prochain clip commence ici.",
+    "menuAria": "Navigation mobile"
+  },
+  "hero": {
+    "chip": "Monteur IA",
+    "chipNote": "Exemple d’analyse",
+    "title": "Le montage d’un pro, à partir d’un simple lien.",
+    "body": "ClipFactory regarde toute ta vidéo, choisit les moments qui servent ta campagne et te rend des clips verticaux, cadrés et sous-titrés. Fais glisser la bande : tu vois ce qu’il voit.",
+    "primary": "Créer mon premier clip",
+    "secondary": "Voir le montage",
+    "sourceAlt": "Deux animateurs enregistrent un podcast face à face, micros sur bras et casques, dans un studio vitré.",
+    "frameLabel": "9:16 · CADRAGE AUTO",
+    "candidate": "moment {n} sur 3",
+    "reasonEyebrow": "Moment le plus proche",
+    "dragHint": "Fais glisser dans le cadre"
+  },
+  "timeline": {
+    "file": "episode-42.mp4",
+    "meta": "18:42 · vidéo source",
+    "aria": "Parcourir la vidéo source",
+    "hint": "Fais glisser la vidéo sous la tête de lecture",
+    "frame": "Image {n} / 6",
+    "valueText": "{time}, moment le plus proche : {label}"
+  },
+  "moments": [
+    {
+      "id": "tension",
+      "label": "La tension",
+      "quote": "On a arrêté de chercher ce qui pouvait devenir viral.",
+      "reason": "La contrainte arrive avant la promesse. Celui qui regarde a une raison de rester.",
+      "breakdown": [
+        "Accroche",
+        "Brief",
+        "Image"
+      ]
+    },
+    {
+      "id": "proof",
+      "label": "La preuve",
+      "quote": "Regarde le chiffre : il est à l’écran avant que je le dise.",
+      "reason": "Il montre le résultat pendant qu’il en parle. L’image et la phrase se renforcent.",
+      "breakdown": [
+        "Accroche",
+        "Brief",
+        "Image"
+      ]
+    },
+    {
+      "id": "payoff",
+      "label": "La chute",
+      "quote": "C’est là que j’ai compris pourquoi on le faisait.",
+      "reason": "La conclusion répond à la contrainte du début. Le clip finit sur une idée, pas sur une phrase isolée.",
+      "breakdown": [
+        "Accroche",
+        "Brief",
+        "Image"
+      ]
+    }
+  ],
+  "story": {
+    "eyebrow": "Le montage",
+    "titleA": "Trois moments éloignés.",
+    "titleB": "Un seul montage évident.",
+    "body": "Une bonne phrase ne fait pas un bon clip. ClipFactory relie la tension, la preuve et la chute, même à dix minutes d’écart, avant de monter le format vertical.",
+    "note": "Illustration interactive du produit",
+    "campaign": "Lancement de produit",
+    "sourceMeta": "Source de 18:42",
+    "locks": "3 moments repérés",
+    "example": "Exemple d’analyse",
+    "colSource": "Moments de la vidéo",
+    "colRanked": "Classés pour ce brief",
+    "colEdit": "Montage vertical",
+    "cropAlt": "Exemple de recadrage vertical du moment sélectionné",
+    "located": "Mots retrouvés dans la transcription",
+    "why": "Pourquoi il reste",
+    "assembly": "MONTAGE",
+    "assemblyNote": "Coupé sur les mots de la source"
+  },
+  "deliverable": {
+    "eyebrow": "Le livrable",
+    "titleA": "Tu reçois un clip fini.",
+    "titleB": "Pas un brouillon.",
+    "body": "Chaque clip sort cadré, sous-titré, vérifié et noté. Tu le télécharges, tu le postes.",
+    "cards": [
+      {
+        "tag": "Aperçu du rendu",
+        "title": "Cadré sur la personne qui parle",
+        "body": "Le visage reste au centre du format vertical. Si la vidéo montre surtout un écran, l’image entière est gardée sur fond flou.",
+        "meta": "1080 × 1920 · MP4"
+      },
+      {
+        "tag": "Sous-titres",
+        "title": "Calés au mot près",
+        "body": "En majuscules, découpés sur les pauses, le mot prononcé surligné. Français et anglais.",
+        "sample": [
+          "ON A ARRÊTÉ",
+          "DE CHERCHER",
+          "LE VIRAL"
+        ]
+      },
+      {
+        "tag": "Contrôles",
+        "title": "Vérifié avant de t’être montré",
+        "body": "Chaque rendu passe les mêmes contrôles.",
+        "checks": [
+          "Pas d’écran noir à l’ouverture",
+          "Ouverture et fin sur une idée complète",
+          "Sous-titres présents sur tout le clip",
+          "Rythme des coupes maîtrisé"
+        ],
+        "result": "4 contrôles sur 4"
+      },
+      {
+        "tag": "Score",
+        "title": "Une note, et sa raison",
+        "body": "Six critères, toujours les mêmes, pour décider quoi poster en premier.",
+        "criteria": [
+          {
+            "name": "Ce qu’on voit à l’image",
+            "weight": 26
+          },
+          {
+            "name": "Le lien avec ton brief",
+            "weight": 20
+          },
+          {
+            "name": "La force de l’accroche",
+            "weight": 18
+          },
+          {
+            "name": "La chute",
+            "weight": 16
+          },
+          {
+            "name": "La continuité du montage",
+            "weight": 10
+          },
+          {
+            "name": "L’envie de rester",
+            "weight": 10
+          }
+        ],
+        "note": "Ce n’est pas une promesse de vues, c’est un classement."
+      }
+    ]
+  },
+  "campaign": {
+    "eyebrow": "Le brief de campagne",
+    "titleA": "Même vidéo.",
+    "titleB": "Autre campagne.",
+    "body": "Change l’audience ou l’objectif : le classement change avec. Le brief fait partie du montage, ce n’est pas une note ajoutée après coup.",
+    "choose": "Choisis la campagne",
+    "briefTitle": "Brief de campagne",
+    "live": "Saisie en direct",
+    "fields": {
+      "audience": "Audience",
+      "goal": "Objectif",
+      "tone": "Ton",
+      "avoid": "À éviter",
+      "hook": "Exemple d’accroche"
+    },
+    "ranking": "Le classement utilise ce brief",
+    "topRole": "Rôle principal",
+    "example": "Exemple",
+    "frameAlt": "Image de la vidéo retenue pour la campagne active",
+    "fit": "Colle au brief",
+    "fitNote": "La vidéo, elle, ne change pas.",
+    "items": [
+      {
+        "id": "launch",
+        "name": "Lancement de produit",
+        "role": "Montrer la preuve",
+        "audience": "Équipes design",
+        "goal": "Conversion",
+        "tone": "Direct",
+        "avoid": "La biographie du fondateur",
+        "hook": "Montrer le résultat avant la promesse"
+      },
+      {
+        "id": "founder",
+        "name": "Histoire du fondateur",
+        "role": "Installer la tension",
+        "audience": "Jeunes fondateurs",
+        "goal": "Confiance",
+        "tone": "Posé",
+        "avoid": "Le jargon produit",
+        "hook": "Ouvrir sur la contrainte"
+      },
+      {
+        "id": "pov",
+        "name": "Prise de position",
+        "role": "Défendre l’idée",
+        "audience": "Responsables marketing",
+        "goal": "Autorité",
+        "tone": "Tranché",
+        "avoid": "Les conseils génériques",
+        "hook": "Refermer l’idée du début"
+      }
+    ]
+  },
+  "workflow": {
+    "eyebrow": "Fonctionnement",
+    "title": "Du lien au clip, sans boîte noire.",
+    "body": "Le modèle propose des phrases. La transcription fixe chaque coupe au mot près. Le montage final est revérifié après chaque ajustement.",
+    "file": "episode-42.mp4",
+    "steps": [
+      {
+        "eyebrow": "Brief de campagne",
+        "title": "Viser la série",
+        "body": "Audience, objectif, ton, limites : tout est posé avant qu’un seul moment soit classé."
+      },
+      {
+        "eyebrow": "Vidéo entière",
+        "title": "Lire toute la source",
+        "body": "La conversation est lue comme une histoire, puis les moments qui fonctionnent ensemble remontent."
+      },
+      {
+        "eyebrow": "Transcription",
+        "title": "Couper au mot près",
+        "body": "Les phrases proposées sont retrouvées dans la transcription. Ce sont les mots, horodatés, qui fixent la coupe."
+      },
+      {
+        "eyebrow": "Livraison verticale",
+        "title": "Rendre le clip",
+        "body": "Chaque plan est recadré, les sous-titres sont recalés sur le montage final, et la raison du choix reste attachée au clip."
+      }
+    ],
+    "visual": {
+      "audience": "Audience",
+      "audienceValue": "Équipes design",
+      "goal": "Objectif",
+      "goalValue": "Lancement de produit",
+      "tone": "Ton",
+      "toneValue": "Direct, la preuve d’abord",
+      "instruction": "Trouve les moments où le résultat se voit avant d’être annoncé.",
+      "briefReady": "Brief prêt",
+      "briefLabel": "Brief de campagne",
+      "roles": "Rôles reliés sur 18:42",
+      "transcript": "Transcription avec minutage au mot",
+      "sentenceBefore": "On cherchait la promesse, mais",
+      "sentenceMarkA": "la preuve arrive avant",
+      "sentenceMarkB": "la promesse",
+      "sentenceAfter": "quand le produit est déjà à l’écran.",
+      "words": [
+        "preuve 09:31.920",
+        "arrive 09:32.180",
+        "avant 09:32.490",
+        "promesse 09:32.830"
+      ],
+      "located": "Moment retrouvé. Les coupes suivent le temps de la transcription.",
+      "renderAlt": "Exemple de clip vertical rendu",
+      "ready": "Prêt à télécharger",
+      "filename": "clipfactory-preuve-01.mp4",
+      "captions": "Sous-titres incrustés",
+      "noWatermark": "Sans filigrane",
+      "download": "Télécharger l’exemple"
+    }
+  },
+  "states": {
+    "eyebrow": "Fiable par conception",
+    "title": "Exigeant là où ça compte.",
+    "body": "Une bonne automatisation sait s’arrêter. Quand les preuves manquent, tu obtiens un état clair, pas un clip faible qui a l’air sûr de lui.",
+    "tabsAria": "Exemples d’états du produit",
+    "tabs": {
+      "analyzing": "Analyse",
+      "ready": "Prêt",
+      "empty": "Aucun moment",
+      "error": "Erreur"
+    },
+    "analyzing": {
+      "eyebrow": "Vidéo entière",
+      "title": "Lecture de la source avant le classement",
+      "body": "Transcription, structure du récit et preuves visuelles restent dans le même traitement.",
+      "progress": "Progression d’exemple : 62 %"
+    },
+    "ready": {
+      "eyebrow": "Contrôles qualité validés",
+      "title": "Trois clips distincts prêts à être revus",
+      "body": "Extraits source, raison du choix et sous-titres accompagnent chaque rendu.",
+      "action": "Ouvrir les résultats"
+    },
+    "empty": {
+      "eyebrow": "Aucun moment retenu",
+      "title": "La source reste. La coupe faible ne sort pas.",
+      "body": "Ajuste le brief, ou essaie une vidéo où les preuves sont plus nettes.",
+      "action": "Écrire un autre brief"
+    },
+    "error": {
+      "eyebrow": "L’audio n’a pas pu être lu",
+      "title": "Ta vidéo reste attachée à la campagne.",
+      "body": "Reviens à l’étape source pour remplacer le lien ou relancer une analyse.",
+      "action": "Retour à la source"
+    },
+    "footLabel": "Exemples d’états du produit",
+    "footNote": "Rien de faible n’est ajouté pour faire le compte"
+  },
+  "pricing": {
+    "eyebrow": "Tarifs",
+    "titleA": "Une minute de vidéo,",
+    "titleB": "un crédit.",
+    "body": "Tu paies la durée des vidéos que tu fais analyser, pas le nombre de clips que tu télécharges.",
+    "perMonth": "/mois",
+    "meterLabel": "Minutes de vidéo",
+    "plans": [
+      {
+        "id": "trial",
+        "code": "01 / ESSAI",
+        "name": "Essai",
+        "price": "0 €",
+        "period": "une vidéo",
+        "summary": "Pour juger sur ta propre vidéo",
+        "cta": "Essayer sur ma vidéo",
+        "features": [
+          "Une vidéo jusqu’à 15 minutes",
+          "Jusqu’à 3 clips montés et notés",
+          "Sous-titres incrustés",
+          "Aperçu complet de chaque clip"
+        ],
+        "missing": [
+          "Téléchargement des fichiers"
+        ],
+        "meter": "15 min"
+      },
+      {
+        "id": "starter",
+        "code": "02 / STARTER",
+        "name": "Starter",
+        "badge": "Le plan ouvert",
+        "price": "29 €",
+        "period": "/mois",
+        "summary": "Pour clipper chaque semaine",
+        "cta": "Choisir Starter",
+        "features": [
+          "300 minutes de vidéo par mois",
+          "Vidéos jusqu’à 30 minutes",
+          "Jusqu’à 3 clips par vidéo",
+          "Séries de 3 vidéos avec le même brief",
+          "Téléchargement sans filigrane"
+        ],
+        "missing": [],
+        "meter": "300 / mois"
+      },
+      {
+        "id": "pro",
+        "code": "03 / PRO",
+        "name": "Pro",
+        "badge": "Bientôt",
+        "price": "79 €",
+        "period": "/mois",
+        "summary": "Pour les gros volumes et les vidéos longues",
+        "cta": "Pas encore ouvert",
+        "features": [
+          "1 000 minutes de vidéo par mois",
+          "Vidéos jusqu’à 60 minutes",
+          "Séries de 5 vidéos avec le même brief",
+          "Tout ce qui est dans Starter"
+        ],
+        "missing": [],
+        "meter": "1 000 / mois"
+      }
+    ],
+    "rule": "1 crédit = 1 minute de vidéo analysée, toute minute commencée compte. Si une analyse échoue, ses crédits te sont rendus."
+  },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Des réponses, sans petites lignes.",
+    "items": [
+      {
+        "q": "Quelles vidéos puis-je utiliser ?",
+        "a": "Des vidéos YouTube, publiques ou non répertoriées, à partir de leur lien. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+      },
+      {
+        "q": "Que veut dire le score ?",
+        "a": "C’est un classement sur 100 pour le brief que tu as donné. Il t’aide à choisir quoi poster en premier. Ce n’est pas une promesse de vues."
+      },
+      {
+        "q": "Combien de clips vais-je recevoir ?",
+        "a": "Jusqu’à trois par vidéo. Si la vidéo ne contient pas trois bons moments distincts, tu en reçois moins : aucun clip faible n’est ajouté pour faire le compte."
+      },
+      {
+        "q": "Comment fonctionnent les crédits ?",
+        "a": "Un crédit correspond à une minute de vidéo analysée. Starter donne 300 crédits par mois pour 29 €, pour des vidéos jusqu’à 30 minutes. Le plan Pro, prévu à 79 €, n’est pas encore ouvert."
+      },
+      {
+        "q": "Que contient le fichier livré ?",
+        "a": "Un MP4 vertical 1080 × 1920 de 12 à 60 secondes, avec les sous-titres incrustés, sans filigrane, accompagné de sa note et de la raison du choix."
+      },
+      {
+        "q": "Et si l’analyse échoue ?",
+        "a": "L’échec est affiché clairement et les crédits de cette vidéo te sont rendus. Si aucun moment n’est assez bon, ClipFactory te le dit au lieu de livrer un clip faible."
+      }
+    ]
+  },
+  "closing": {
+    "eyebrow": "ClipFactory, le montage guidé par ta campagne",
+    "title": "Fais le clip que tu peux défendre.",
+    "price": "29 €",
+    "perMonth": "par mois",
+    "cta": "Créer mon premier clip",
+    "note": "Un lien YouTube suffit. Sans filigrane."
+  },
+  "footer": {
+    "aria": "Pied de page",
+    "product": "Produit",
+    "support": "Aide",
+    "legal": "Légal",
+    "faq": "Questions",
+    "about": "À propos",
+    "terms": "Conditions",
+    "privacy": "Confidentialité",
+    "tagline": "Toute l’histoire, au mot près.",
+    "photos": "Photos d’illustration : Cody Board (Unsplash), cottonbro studio (Pexels)."
+  }
+}
