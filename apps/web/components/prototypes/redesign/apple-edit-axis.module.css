@@ -1232,3 +1232,8 @@
     font-size: clamp(3.45rem, min(5.7vw, calc(16vh - 56px)), 5.9rem);
   }
 }
+
+/* The hero title is two short sentences: each keeps its own line(s). */
+.titleBeat {
+  display: block;
+}

@@ -26,7 +26,10 @@ import type { Route } from "next";
 import * as React from "react";
 
 import styles from "./edit-axis-story.module.css";
-import { PricingSection } from "@/components/marketing/pricing-section";
+import { DeliverableBento } from "@/components/site/deliverable-bento";
+import { PricingPlans } from "@/components/site/pricing-plans";
+import { getPages, SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { SITE } from "@/lib/site";
 import { useLandingCopy } from "./landing-copy";
 
 export type EditAxisMoment = {
@@ -1009,6 +1012,8 @@ function ClosingSection({
   homeHref: Route;
 }) {
   const copy = useLandingCopy();
+  const locale = copy.locale as SiteLocale;
+  const pages = getPages(locale);
 
   return (
     <>
@@ -1041,14 +1046,15 @@ function ClosingSection({
         <div className={styles.footerNav}>
           <div>
             <span>{copy.footer.product}</span>
-            <a href="#story">{copy.nav.how}</a>
-            <a href="#campaign-v6">{copy.nav.campaigns}</a>
-            <a href="#pricing">{copy.nav.pricing}</a>
+            <Link href={SITE_ROUTES.how[locale] as Route}>{pages.nav.how}</Link>
+            <Link href={SITE_ROUTES.who[locale] as Route}>{pages.nav.who}</Link>
+            <Link href={SITE_ROUTES.pricing[locale] as Route}>{pages.nav.pricing}</Link>
+            <Link href={SITE_ROUTES.compare[locale] as Route}>{pages.nav.compare}</Link>
           </div>
           <div>
             <span>{copy.footer.support}</span>
-            <a href="#faq-v6">{copy.footer.faq}</a>
-            <Link href="/about">{copy.footer.about}</Link>
+            <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
+            <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
             <Link href={signInHref}>{copy.nav.signIn}</Link>
           </div>
           <div>
@@ -1095,10 +1101,16 @@ export function EditAxisStory({
       : "/login?next=/app"
   ) as Route;
 
+  const copy = useLandingCopy();
+
   return (
     <div className={styles.rest}>
       <StoryAssembly moments={moments} />
-      {/* INSERT: DeliverableSection */}
+      <DeliverableBento
+        copy={copy.deliverable}
+        frameAlt={copy.hero.sourceAlt}
+        locale={copy.locale as SiteLocale}
+      />
       <CampaignSection moments={moments} />
       <WorkflowSection moments={moments} />
       <ReliabilitySection
@@ -1106,7 +1118,12 @@ export function EditAxisStory({
         briefHref={briefHref}
         sourceHref={sourceHref}
       />
-      <PricingSection startHref={startHref} />
+      <PricingPlans
+        copy={copy.pricing}
+        startHref={startHref}
+        trialEnabled={SITE.trialEnabled}
+        notIncluded={copy.pricing.notIncluded}
+      />
       <FaqSection />
       <ClosingSection
         startHref={startHref}

@@ -1,0 +1,709 @@
+/* Inner marketing pages. Same tokens, type scale and rules as the home page
+   (see edit-axis-story.module.css): near-black ground, SF display type set
+   tight, hairlines instead of boxes, one blue accent. */
+
+.page {
+  --kit-bg: #08090a;
+  --kit-raised: #111214;
+  --kit-line: rgba(255, 255, 255, 0.12);
+  --kit-line-soft: rgba(255, 255, 255, 0.075);
+  --kit-text: #f6f6f8;
+  --kit-muted: rgba(246, 246, 248, 0.56);
+  --kit-accent: var(--color-accent, #0071e3);
+  --kit-pad: max(24px, calc((100vw - 1360px) / 2));
+  --kit-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* The home module's `.page` paints a light ground for its own closing block;
+     inner pages are dark from the first pixel. */
+  background: var(--kit-bg) !important;
+  color: var(--kit-text);
+}
+
+/* ── Header frame ── */
+
+.top {
+  position: relative;
+  height: 92px;
+}
+
+.locale {
+  min-width: 40px;
+  font-weight: 620 !important;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.desktopOnly {
+  display: none;
+}
+
+.cta {
+  display: none;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary span,
+.menu summary span::before {
+  display: block;
+  width: 16px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.menu summary span::before {
+  transform: translateY(5px);
+}
+
+.menu summary span {
+  transform: translateY(-2.5px);
+}
+
+.menu summary:focus-visible,
+.faqItem summary:focus-visible {
+  outline: 2px solid var(--kit-accent);
+  outline-offset: 3px;
+}
+
+.menu nav {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 12px);
+  right: -7px;
+  display: grid;
+  width: min(78vw, 300px);
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 18px;
+  background: #16161a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.menu nav a {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--kit-text);
+  font-size: 0.9688rem;
+  font-weight: 500;
+}
+
+.menu nav a:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+@media (min-width: 560px) {
+  .cta {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 900px) {
+  .desktopOnly {
+    display: inline;
+  }
+  .menu {
+    display: none;
+  }
+}
+
+/* ── Type ── */
+
+.eyebrow {
+  margin: 0 0 22px;
+  color: var(--kit-muted);
+  font-size: 0.72rem;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.eyebrowYes {
+  color: var(--kit-text);
+}
+
+.h1 {
+  max-width: 1180px;
+  margin: 0;
+  font-size: clamp(3.1rem, 7.4vw, 7.4rem);
+  font-weight: 640;
+  letter-spacing: -0.072em;
+  line-height: 0.9;
+}
+
+/* Masked rise: each line comes up from behind a hard edge, once. */
+.mask {
+  display: block;
+  overflow: hidden;
+  margin-bottom: -0.12em;
+  padding-bottom: 0.16em;
+}
+
+.mask > span {
+  display: block;
+  animation: kit-rise 640ms var(--kit-ease) both;
+}
+
+.mask:nth-child(2) > span {
+  animation-delay: 70ms;
+}
+
+@keyframes kit-rise {
+  from {
+    transform: translate3d(0, 104%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.h2 {
+  max-width: 1040px;
+  margin: 0;
+  font-size: clamp(2.5rem, 5.2vw, 4.9rem);
+  font-weight: 640;
+  letter-spacing: -0.065em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.h2Small {
+  margin: 0 0 30px;
+  font-size: clamp(1.9rem, 3vw, 2.75rem);
+  font-weight: 640;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.h3 {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 620;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.lead {
+  max-width: 600px;
+  margin: clamp(28px, 3.4vw, 44px) 0 0;
+  color: var(--kit-muted);
+  font-size: clamp(1.0625rem, 1.5vw, 1.3125rem);
+  letter-spacing: -0.018em;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+.body {
+  margin: 10px 0 0;
+  color: var(--kit-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.bodyLarge {
+  max-width: 560px;
+  margin: 0;
+  color: rgba(246, 246, 248, 0.78);
+  font-size: clamp(1.0625rem, 1.35vw, 1.1875rem);
+  letter-spacing: -0.012em;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.note,
+.aside {
+  max-width: 620px;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.note {
+  margin: 28px 0 0;
+}
+
+.aside {
+  margin: 26px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--kit-line-soft);
+}
+
+/* ── Layout ── */
+
+.hero {
+  padding: clamp(72px, 9vw, 148px) var(--kit-pad) clamp(64px, 8vw, 120px);
+}
+
+.section {
+  padding: clamp(88px, 10vw, 156px) var(--kit-pad);
+  border-top: 1px solid var(--kit-line-soft);
+  scroll-margin-top: 24px;
+}
+
+.sectionHead {
+  margin-bottom: clamp(44px, 6vw, 84px);
+}
+
+.bleed {
+  padding: 0 var(--kit-pad) clamp(72px, 9vw, 128px);
+}
+
+.photo {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--kit-line-soft);
+  border-radius: 28px;
+  background: var(--kit-raised);
+}
+
+.photoWide {
+  aspect-ratio: 16 / 9;
+}
+
+.photoTall {
+  aspect-ratio: 4 / 5;
+}
+
+/* ── Chapters (how it works, principles) ── */
+
+.chapters {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter {
+  display: grid;
+  gap: 18px;
+  padding: clamp(36px, 4.4vw, 60px) 0;
+  border-top: 1px solid var(--kit-line);
+}
+
+.chapter:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.chapter:last-child {
+  padding-bottom: 0;
+}
+
+.chapterIndex {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  color: var(--kit-muted);
+  font-size: 0.72rem;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.chapterIndex span {
+  color: var(--kit-accent);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.chapterTitle {
+  max-width: 14ch;
+  margin: 0;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  font-weight: 640;
+  letter-spacing: -0.06em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+.points {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 0.9688rem;
+  line-height: 1.45;
+}
+
+.points li::before {
+  position: absolute;
+  top: 0.64em;
+  left: 0;
+  width: 10px;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--kit-accent);
+  content: "";
+}
+
+@media (min-width: 980px) {
+  .chapter {
+    grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.9fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .chapterIndex {
+    padding-top: 0.7em;
+  }
+}
+
+/* ── Fact band ── */
+
+.factBand {
+  display: grid;
+  gap: 20px;
+  align-items: end;
+}
+
+.factValue {
+  margin: 0;
+  font-size: clamp(4.5rem, 13vw, 12.5rem);
+  font-weight: 640;
+  letter-spacing: -0.075em;
+  line-height: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+
+.factLabel {
+  max-width: 400px;
+  margin: 0;
+  color: var(--kit-muted);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  line-height: 1.45;
+}
+
+@media (min-width: 980px) {
+  .factBand {
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 0.55fr);
+    gap: clamp(48px, 8vw, 136px);
+  }
+}
+
+/* ── Ruled lists ── */
+
+.ruled {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--kit-line);
+  list-style: none;
+}
+
+.ruled li {
+  padding: 26px 0;
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.section > .ruled {
+  column-gap: 56px;
+}
+
+@media (min-width: 860px) {
+  .section > .ruled {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.twoLists {
+  display: grid;
+  gap: 72px;
+}
+
+@media (min-width: 980px) {
+  .twoLists {
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(56px, 8vw, 120px);
+  }
+}
+
+/* ── Split (who it is for) ── */
+
+.split {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+
+.split .h2 {
+  margin-bottom: clamp(26px, 3vw, 40px);
+}
+
+@media (min-width: 980px) {
+  .split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: clamp(56px, 7vw, 112px);
+  }
+  /* The text always gets the wide column, whichever side it sits on. */
+  .split[data-flip] {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+  .split[data-flip] > :first-child {
+    order: 2;
+  }
+}
+
+/* ── Key / value table ── */
+
+.kv {
+  margin: 0;
+  border-top: 1px solid var(--kit-line);
+}
+
+.kv > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.kv dt {
+  color: var(--kit-muted);
+}
+
+.kv dd {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Compare table ── */
+
+.tableWrap {
+  border-top: 1px solid var(--kit-line);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--kit-line-soft);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  vertical-align: top;
+}
+
+.table thead th {
+  padding: 18px 0;
+  color: var(--kit-muted);
+  font-size: 0.72rem;
+  font-weight: 620;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.table thead th:last-child {
+  color: var(--kit-text);
+}
+
+.table tbody th {
+  width: 26%;
+  padding-right: 20px;
+  color: var(--kit-muted);
+  font-weight: 450;
+}
+
+.table td {
+  width: 37%;
+  padding-right: 20px;
+  color: var(--kit-muted);
+}
+
+.table td:last-child {
+  color: var(--kit-text);
+  font-weight: 560;
+}
+
+@media (max-width: 719px) {
+  .table thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip: rect(0 0 0 0);
+  }
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+    width: auto;
+  }
+  .table tr {
+    padding: 22px 0;
+    border-bottom: 1px solid var(--kit-line-soft);
+  }
+  .table th,
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+  .table tbody th {
+    width: auto;
+    margin-bottom: 12px;
+    padding-right: 0;
+    color: var(--kit-text);
+    font-weight: 620;
+  }
+  .table td {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    gap: 12px;
+    padding: 5px 0;
+    font-size: 1rem;
+  }
+  .table td::before {
+    color: var(--kit-muted);
+    font-size: 0.8125rem;
+    font-weight: 450;
+    content: attr(data-label);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── FAQ ── */
+
+.faq {
+  display: grid;
+  gap: clamp(56px, 7vw, 96px);
+}
+
+.faqGroup {
+  display: grid;
+  gap: 20px;
+}
+
+.faqGroupTitle {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 2.125rem);
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+
+.faqGroup > div {
+  border-top: 1px solid var(--kit-line);
+}
+
+.faqItem {
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.faqItem summary {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 0;
+  font-size: clamp(1.0625rem, 1.4vw, 1.1875rem);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  cursor: pointer;
+  list-style: none;
+}
+
+.faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.faqItem summary::after {
+  flex: none;
+  color: var(--kit-muted);
+  font-size: 1.5rem;
+  font-weight: 300;
+  line-height: 1;
+  transition: transform 200ms var(--kit-ease);
+  content: "+";
+}
+
+.faqItem[open] summary::after {
+  transform: rotate(45deg);
+}
+
+.faqItem p {
+  max-width: 640px;
+  margin: 0;
+  padding: 0 0 26px;
+  color: var(--kit-muted);
+  line-height: 1.55;
+}
+
+@media (min-width: 980px) {
+  .faqGroup {
+    grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+  .faqGroupTitle {
+    position: sticky;
+    top: 32px;
+  }
+}
+
+.h2:lang(fr),
+.h2Small:lang(fr) {
+  line-height: 1;
+}
+
+.chapterTitle:lang(fr) {
+  line-height: 1.02;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask > span {
+    animation: none;
+  }
+  .faqItem summary::after {
+    transition: none;
+  }
+}

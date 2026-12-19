@@ -1,0 +1,293 @@
+/* Plan cards on the site's light "paper" section. Values follow the story
+   module tokens (--story-*); the fallbacks only matter outside `.rest`. */
+
+.section {
+  --ink: var(--story-ink, #121215);
+  --paper: var(--story-paper, #f0f0f2);
+  --soft: #6e6e74;
+  --hair: rgba(17, 17, 20, 0.1);
+  --accent: var(--story-blue, #0071e3);
+}
+
+/* Same display type as the home's section titles, whether the heading is an
+   h2 (home) or the h1 of the pricing page. */
+.heading {
+  max-width: 1040px;
+  margin: 0;
+  font-size: clamp(3.1rem, 7.2vw, 7.15rem);
+  font-weight: 640;
+  letter-spacing: -0.072em;
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+.cards {
+  display: grid;
+  max-width: 1280px;
+  gap: 16px;
+  margin: clamp(56px, 7vw, 96px) auto 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.featured {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #f6f6f8;
+}
+
+.code {
+  margin: 0 0 28px;
+  color: var(--soft);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.featured .code,
+.featured .summary,
+.featured .meterRow span,
+.featured .price small {
+  color: rgba(246, 246, 248, 0.6);
+}
+
+.names {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  padding: 5px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.featured .badge {
+  border-color: rgba(246, 246, 248, 0.28);
+  color: #f6f6f8;
+}
+
+.price {
+  margin: 22px 0 0;
+  font-size: clamp(3rem, 4.6vw, 4.25rem);
+  font-weight: 640;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.price small {
+  margin-left: 8px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-weight: 450;
+  letter-spacing: 0;
+}
+
+.summary {
+  margin: 14px 0 0;
+  color: var(--soft);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.cta {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 160ms ease-out;
+}
+
+.cta:active {
+  transform: scale(0.98);
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.ctaPrimary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.ctaPrimary:hover {
+  background: #1a82ec;
+}
+
+.ctaOutline {
+  border-color: rgba(17, 17, 20, 0.22);
+  color: var(--ink);
+}
+
+.ctaOutline:hover {
+  border-color: var(--ink);
+}
+
+.ctaClosed {
+  justify-content: center;
+  border-color: var(--hair);
+  color: var(--soft);
+  font-weight: 500;
+}
+
+.list {
+  display: grid;
+  gap: 13px;
+  margin: 30px 0 0;
+  padding: 26px 0 0;
+  border-top: 1px solid var(--hair);
+  font-size: 0.9688rem;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.featured .list {
+  border-top-color: rgba(246, 246, 248, 0.14);
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.mark {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.missing {
+  color: var(--soft);
+}
+
+.missing > span:first-of-type {
+  text-decoration: line-through;
+  text-decoration-color: rgba(17, 17, 20, 0.3);
+}
+
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.meter {
+  margin-top: auto;
+  padding-top: 34px;
+}
+
+.meterRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8125rem;
+}
+
+.meterRow span {
+  color: var(--soft);
+}
+
+.meterRow b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(17, 17, 20, 0.1);
+}
+
+.featured .track {
+  background: rgba(246, 246, 248, 0.16);
+}
+
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+  transform-origin: left center;
+}
+
+.featured .track i {
+  background: var(--accent);
+}
+
+.rule {
+  max-width: 1280px;
+  margin: 28px auto 0;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cards[data-count="2"] {
+    max-width: 900px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-left: 0;
+  }
+  .card {
+    padding: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta {
+    transition: none;
+  }
+}

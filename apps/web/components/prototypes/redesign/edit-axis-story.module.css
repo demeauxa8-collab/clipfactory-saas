@@ -2104,6 +2104,33 @@
   }
 }
 
+/* French carries accents above and descenders below far more often than
+   English: at display sizes the lines need a little more leading or they touch. */
+.rest h2:lang(fr) {
+  line-height: 0.98;
+}
+
+.rest .closingCopy h2:lang(fr) {
+  line-height: 0.92;
+}
+
+/* Between the tablet and the wide layout the three footer tracks did not fit:
+   the right column was pushed off screen. */
+@media (max-width: 1180px) {
+  .footer {
+    grid-template-columns: minmax(150px, 0.6fr) auto minmax(170px, 1fr);
+    gap: clamp(24px, 3.6vw, 56px);
+  }
+
+  .footerNav {
+    gap: clamp(18px, 3vw, 40px);
+  }
+
+  .footerNote small {
+    max-width: 220px;
+  }
+}
+
 @media (max-width: 900px) {
   .sectionIntro,
   .campaignHeading,

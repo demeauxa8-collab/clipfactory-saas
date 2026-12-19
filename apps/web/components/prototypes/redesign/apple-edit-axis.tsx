@@ -19,6 +19,8 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { fill, getLanding, type LandingCopy, type Locale } from "@/content";
+import { getPages, SITE_ROUTES } from "@/content/pages";
+
 import { CampaignLensShader } from "./campaign-lens-shader";
 import { EditAxisStory, type EditAxisMoment } from "./edit-axis-story";
 import { LandingCopyProvider, useLandingCopy } from "./landing-copy";
@@ -311,6 +313,12 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   const moments = React.useMemo(() => localizeMoments(copy), [copy]);
   const otherLocale: Locale = locale === "fr" ? "en" : "fr";
   const homeHref = (locale === "en" ? "/en" : "/") as Route;
+  const pagesNav = getPages(locale).nav;
+  const siteLinks = [
+    { href: SITE_ROUTES.how[locale], label: pagesNav.how },
+    { href: SITE_ROUTES.who[locale], label: pagesNav.who },
+    { href: SITE_ROUTES.pricing[locale], label: pagesNav.pricing },
+  ];
   const switchHref = (otherLocale === "en" ? "/en" : "/") as Route;
   const reduceMotion = useReducedMotion();
   const pathname = usePathname();
@@ -610,12 +618,15 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               <BrandMark /> <span>ClipFactory</span>
             </Link>
             <nav className={styles.primaryNav} aria-label={copy.nav.aria}>
-              <a href="#story">{copy.nav.how}</a>
-              <a href="#campaign-v6">{copy.nav.campaigns}</a>
-              <a href="#pricing">{copy.nav.pricing}</a>
+              {siteLinks.map((link) => (
+                <Link key={link.href} href={link.href as Route}>
+                  {link.label}
+                </Link>
+              ))}
             </nav>
             <div className={styles.headerActions}>
               <MobileMenu
+                links={siteLinks}
                 homeHref={homeHref}
                 pricingHref={`${homeHref}#pricing`}
                 labels={{
@@ -671,7 +682,10 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             <div className={styles.productEyebrow}>
               <span /> {copy.hero.chip} <small>{copy.hero.chipNote}</small>
             </div>
-            <h1 id="edit-axis-title">{copy.hero.title}</h1>
+            <h1 id="edit-axis-title">
+              <span className={styles.titleBeat}>{copy.hero.titleA}</span>{" "}
+              <span className={styles.titleBeat}>{copy.hero.titleB}</span>
+            </h1>
             <p>{copy.hero.body}</p>
             <div className={styles.heroActions}>
               <Link className={styles.primaryCta} href={startHref}>

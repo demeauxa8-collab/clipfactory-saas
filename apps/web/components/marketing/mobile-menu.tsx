@@ -39,9 +39,11 @@ type MobileMenuProps = {
   pricingHref?: string;
   /** Link to the same page in the other language. */
   languageLink?: { href: string; label: string; lang: string };
+  /** Replaces the three in-page anchors with explicit links (used once the site has real pages). */
+  links?: { href: string; label: string }[];
 };
 
-export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHref = "/pricing", languageLink }: MobileMenuProps = {}) {
+export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHref = "/pricing", languageLink, links }: MobileMenuProps = {}) {
   const [open, setOpen] = useState(false);
   const followingLink = useRef(false);
   function follow() { followingLink.current = true; setOpen(false); }
@@ -53,9 +55,17 @@ export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHre
           <DialogTitle>ClipFactory</DialogTitle>
           <DialogDescription>{labels.note}</DialogDescription>
           <nav aria-label={labels.aria} className={styles.links}>
-            <Link href={`${homeHref}#story` as Route} onClick={follow}>{labels.how} <ArrowUpRight aria-hidden="true" /></Link>
-            <Link href={`${homeHref}#campaign-v6` as Route} onClick={follow}>{labels.campaigns} <ArrowUpRight aria-hidden="true" /></Link>
-            <Link href={pricingHref as Route} onClick={follow}>{labels.pricing} <ArrowUpRight aria-hidden="true" /></Link>
+            {links ? (
+              links.map((link) => (
+                <Link key={link.href} href={link.href as Route} onClick={follow}>{link.label} <ArrowUpRight aria-hidden="true" /></Link>
+              ))
+            ) : (
+              <>
+              <Link href={`${homeHref}#story` as Route} onClick={follow}>{labels.how} <ArrowUpRight aria-hidden="true" /></Link>
+              <Link href={`${homeHref}#campaign-v6` as Route} onClick={follow}>{labels.campaigns} <ArrowUpRight aria-hidden="true" /></Link>
+              <Link href={pricingHref as Route} onClick={follow}>{labels.pricing} <ArrowUpRight aria-hidden="true" /></Link>
+              </>
+            )}
             <Link href="/login" onClick={follow}>{labels.signIn} <ArrowUpRight aria-hidden="true" /></Link>
             {languageLink ? (
               <Link href={languageLink.href as Route} hrefLang={languageLink.lang} lang={languageLink.lang} onClick={follow}>{languageLink.label} <ArrowUpRight aria-hidden="true" /></Link>
