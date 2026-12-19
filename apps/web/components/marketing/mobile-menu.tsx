@@ -2,28 +2,66 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import type { Route } from "next";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import styles from "./mobile-menu.module.css";
 
-export function MobileMenu() {
+export type MobileMenuLabels = {
+  open: string;
+  close: string;
+  note: string;
+  aria: string;
+  how: string;
+  campaigns: string;
+  pricing: string;
+  signIn: string;
+  start: string;
+};
+
+// Defaults for callers that have no localized copy.
+const DEFAULT_LABELS: MobileMenuLabels = {
+  open: "Open navigation menu",
+  close: "Close",
+  note: "Your next cut starts here.",
+  aria: "Mobile navigation",
+  how: "How it works",
+  campaigns: "Features",
+  pricing: "Pricing",
+  signIn: "Sign in",
+  start: "Start a campaign",
+};
+
+type MobileMenuProps = {
+  labels?: MobileMenuLabels;
+  /** Home page the in-page anchors belong to ("/" or "/en"). */
+  homeHref?: string;
+  pricingHref?: string;
+  /** Link to the same page in the other language. */
+  languageLink?: { href: string; label: string; lang: string };
+};
+
+export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHref = "/pricing", languageLink }: MobileMenuProps = {}) {
   const [open, setOpen] = useState(false);
   const followingLink = useRef(false);
   function follow() { followingLink.current = true; setOpen(false); }
   return (
     <div className={styles.mobileOnly}>
       <Dialog open={open} onOpenChange={(value) => { followingLink.current = false; setOpen(value); }}>
-        <DialogTrigger asChild><button type="button" className={styles.trigger} aria-label="Open navigation menu"><Menu aria-hidden="true" /></button></DialogTrigger>
-        <DialogContent className={styles.panel} onCloseAutoFocus={(event) => { if (followingLink.current) event.preventDefault(); }}>
+        <DialogTrigger asChild><button type="button" className={styles.trigger} aria-label={labels.open}><Menu aria-hidden="true" /></button></DialogTrigger>
+        <DialogContent className={styles.panel} closeLabel={labels.close} onCloseAutoFocus={(event) => { if (followingLink.current) event.preventDefault(); }}>
           <DialogTitle>ClipFactory</DialogTitle>
-          <DialogDescription>Your next cut starts here.</DialogDescription>
-          <nav aria-label="Mobile navigation" className={styles.links}>
-            <Link href="/#story" onClick={follow}>How it works <ArrowUpRight aria-hidden="true" /></Link>
-            <Link href="/#campaign-v6" onClick={follow}>Features <ArrowUpRight aria-hidden="true" /></Link>
-            <Link href="/pricing" onClick={follow}>Pricing <ArrowUpRight aria-hidden="true" /></Link>
-            <Link href="/login" onClick={follow}>Sign in <ArrowUpRight aria-hidden="true" /></Link>
+          <DialogDescription>{labels.note}</DialogDescription>
+          <nav aria-label={labels.aria} className={styles.links}>
+            <Link href={`${homeHref}#story` as Route} onClick={follow}>{labels.how} <ArrowUpRight aria-hidden="true" /></Link>
+            <Link href={`${homeHref}#campaign-v6` as Route} onClick={follow}>{labels.campaigns} <ArrowUpRight aria-hidden="true" /></Link>
+            <Link href={pricingHref as Route} onClick={follow}>{labels.pricing} <ArrowUpRight aria-hidden="true" /></Link>
+            <Link href="/login" onClick={follow}>{labels.signIn} <ArrowUpRight aria-hidden="true" /></Link>
+            {languageLink ? (
+              <Link href={languageLink.href as Route} hrefLang={languageLink.lang} lang={languageLink.lang} onClick={follow}>{languageLink.label} <ArrowUpRight aria-hidden="true" /></Link>
+            ) : null}
           </nav>
-          <Link href="/app/campaigns/new" onClick={follow} className={styles.cta}>Start a campaign <ArrowUpRight aria-hidden="true" /></Link>
+          <Link href="/app/campaigns/new" onClick={follow} className={styles.cta}>{labels.start} <ArrowUpRight aria-hidden="true" /></Link>
         </DialogContent>
       </Dialog>
     </div>
