@@ -5,6 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date();
   const pages = [
     { url: "/", priority: 1.0, changeFrequency: "weekly" as const },
+    { url: "/en", priority: 1.0, changeFrequency: "weekly" as const },
     { url: "/features", priority: 0.9, changeFrequency: "monthly" as const },
     { url: "/pricing", priority: 0.9, changeFrequency: "monthly" as const },
     { url: "/vs/opusclip", priority: 0.9, changeFrequency: "monthly" as const },
