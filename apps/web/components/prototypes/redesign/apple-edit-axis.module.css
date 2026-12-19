@@ -1217,3 +1217,18 @@
   .heroActions { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .heroActions > a { width: 100%; justify-content: center; }
 }
+
+/* Typesetting for the French copy, longer than the English it replaced. */
+.signIn,
+.navCta {
+  white-space: nowrap;
+}
+
+@media (min-width: 761px) {
+  /* The French title runs to three lines. On short laptop viewports that
+     pushed the hero actions under the timeline dock, so the title also
+     scales with the viewport height (no effect once it is 940px tall). */
+  .heroCopy h1:lang(fr) {
+    font-size: clamp(3.45rem, min(5.7vw, calc(16vh - 56px)), 5.9rem);
+  }
+}
