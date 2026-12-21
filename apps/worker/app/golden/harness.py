@@ -31,10 +31,11 @@ from .sources import read_sources, sha256, verify_source
 
 ROOT = Path(__file__).resolve().parents[4]
 SELECTION_METHODS = ("legacy", "editorial")
-# Price changes announced for 2027-01-01 (gemini-3.8-flash 0.75/3.75 ->
-# 1.50/7.50 $/Mtok, both x2; to be confirmed on OpenRouter). Costs are also
-# reported at these prices; models absent here keep their price.
-PRICE_FACTORS_2027_01_01 = {"google/gemini-3.8-flash": Decimal(2)}
+# Price announced for 2027-01-01: gemini-3.8-flash at 1.50 / 7.50 $/Mtok, to
+# be confirmed on OpenRouter. Costs are also reported at that price, as the
+# ratio to today's OpenRouter catalog price (0.825 / 4.125, same ratio for
+# input and output); models absent here keep their price.
+PRICE_FACTORS_2027_01_01 = {"google/gemini-3.8-flash": Decimal("1.50") / Decimal("0.825")}
 
 
 def write_json(path, data):

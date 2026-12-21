@@ -78,8 +78,10 @@ env = "CLIP_JUDGE_MODEL"
 [models."google/gemini-3.8-flash"]
 min_output_tokens = 6000
 reasoning_max_tokens = 0
-usd_per_mtok_input = 0.75
-usd_per_mtok_output = 3.75
+# OpenRouter catalog on 2026-12-21 (was 0.75 / 3.75). Google announced
+# 1.50 / 7.50 for 2027-01-01, to confirm on OpenRouter before it applies.
+usd_per_mtok_input = 0.825
+usd_per_mtok_output = 4.125
 
 [models."qwen/qwen3-vl-30b-a3b-instruct"]
 min_output_tokens = 0

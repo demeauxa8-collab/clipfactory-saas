@@ -454,10 +454,15 @@ def test_variant_cost_charges_the_full_asr_and_leaves_the_bench_judge_apart():
     editorial = variant_costs(entries, sources, "editorial")
     assert Decimal(legacy["production_cost_usd"]) == Decimal("0.130")
     assert Decimal(legacy["production_cost_per_clip_usd"]) == Decimal("0.026")
-    # 2027-01-01: gemini x2, qwen and the ASR unchanged.
-    assert Decimal(legacy["production_cost_per_clip_usd_2027_01_01"]) == Decimal("0.046")
+    # 2027-01-01: gemini at 1.50/7.50 (x1.818 of 0.825/4.125), qwen and the ASR unchanged.
+    factor = Decimal("1.50") / Decimal("0.825")
+    assert Decimal(legacy["production_cost_per_clip_usd_2027_01_01"]) == (
+        (Decimal("0.100") * factor + Decimal("0.020") + Decimal("0.010")) / 5
+    )
     assert Decimal(editorial["production_cost_usd"]) == Decimal("0.060")  # ASR included
-    assert Decimal(editorial["production_cost_per_clip_usd_2027_01_01"]) == Decimal("0.0275")
+    assert Decimal(editorial["production_cost_per_clip_usd_2027_01_01"]) == (
+        (Decimal("0.050") * factor + Decimal("0.010")) / 4
+    )
     assert editorial["bench_judge_usd"] == "0.015"
 
 
