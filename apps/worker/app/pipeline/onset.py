@@ -239,3 +239,47 @@ async def decide_leads(
         lead = round(first.start * 1000) - onset_ms
         decisions.append(LeadDecision("acoustic_onset", 0, onset_ms, gap, lead, reason))
     return decisions
+
+
+# --- transcript holes ---------------------------------------------------------
+
+HOLE_GAP_SECONDS = 1.5  # only a gap this long after a cut can hide speech
+SPEECH_AFTER_SKIP_SECONDS = 0.15  # the last word's own decay
+SPEECH_AFTER_WINDOW_SECONDS = 0.6
+SPEECH_AFTER_DROP_DB = 15.0
+
+
+async def speech_continues_after(
+    source: str, *, last_word_start: float, last_word_end: float, workdir: str
+) -> tuple[bool | None, str]:
+    """Is the audio still talking right after the transcript's last word?
+
+    A long ASR gap can be a pause or untranscribed speech (October reference:
+    7 s without a word after "autres.", and the judge heard the clip cut). The
+    median level just after the word is compared to the word itself: within
+    15 dB means speech goes on. None when the audio cannot tell.
+    """
+    window_start = max(0.0, last_word_start)
+    try:
+        samples = await _decode_pcm(
+            source,
+            start_s=window_start,
+            duration_s=(last_word_end - window_start) + SPEECH_AFTER_WINDOW_SECONDS,
+            workdir=workdir,
+        )
+    except (FFmpegError, OSError) as exc:
+        return None, f"audio_unreadable:{type(exc).__name__}"
+    levels = frame_levels_db(samples)
+    end = last_word_end - window_start
+    word = [db for t, db in levels if t <= end]
+    after = sorted(
+        db for t, db in levels
+        if end + SPEECH_AFTER_SKIP_SECONDS <= t <= end + SPEECH_AFTER_WINDOW_SECONDS
+    )
+    if not word or not after:
+        return None, "no_audio"
+    reference = max(word)
+    if reference < SILENT_WORD_DB:
+        return None, "last_word_too_quiet"
+    median = after[len(after) // 2]
+    return median > reference - SPEECH_AFTER_DROP_DB, f"after={median:.1f}dB word={reference:.1f}dB"

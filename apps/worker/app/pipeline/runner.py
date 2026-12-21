@@ -29,9 +29,11 @@ import structlog
 
 from .. import analytics
 from ..models import (
+    ArcSegmentSpec,
     AudienceHeatmap,
     JobContext,
     MontageCandidate,
+    MontageSegment,
     StoryArc,
     VisionResult,
     is_long_video,
@@ -59,12 +61,30 @@ from .boundaries import (
     filter_arcs_by_duration,
     snap_arc_segments,
 )
+from .boundary_repair import (
+    EditorialRejection,
+    repair_candidate,
+    shorten_last_segment,
+    total_seconds,
+    word_bounds,
+)
 from .clip_judge import judge_clip, prepare_judge_input
 from .clip_render import (
     ClipRejected,
     file_sha256,
     prepare_candidate_edit,
     render_prepared_candidate,
+)
+from .editorial import (
+    EditorialCandidate,
+    call_audit,
+    call_selection,
+    campaign_brief,
+    candidate_fields,
+    parse_audit,
+    parse_selection,
+    round_feedback,
+    word_overlap,
 )
 from .ffmpeg import (
     FFmpegError,
@@ -85,7 +105,8 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
-from .onset import decide_leads
+from .onset import HOLE_GAP_SECONDS, decide_leads, speech_continues_after
+from .phrases import build_phrases, phrase_lines, phrase_stats, punctuation_marks
 from .retention import finalize_attempt_files, kept_sources_root
 from .score import (
     HOOK_OPENING_WINDOW_SECONDS,
@@ -892,251 +913,151 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             {"source_sha256": source_digest, "transcript": asdict(ctx.transcript)},
         )
 
-        # Step 8-12 — select arcs (story or simple)
-        async with pool.acquire() as conn:
-            await _set_status(
-                conn, job_id, token=token, status="analyzing", current_step="select_arcs"
-            )
-        story_mode = is_long_video(ctx.duration_seconds, settings.story_pipeline_threshold_seconds)
-        if story_mode:
-            arcs = await _run_story_path(ctx=ctx, primary=primary, fallback=fallback, pool=pool)
-        else:
-            arcs = await _run_simple_path(ctx=ctx, primary=primary, fallback=fallback, pool=pool)
-
-        if not arcs:
-            raise PipelineFailure(
-                "no_clips_selected", "select_arcs", "No usable arc passed verification."
-            )
-
-        # Step 13-14 — deep vision on top arcs (cap)
-        async with pool.acquire() as conn:
-            await _set_status(
-                conn, job_id, token=token, status="analyzing", current_step="deep_vision"
-            )
-        # Diversity BEFORE the cap: deep vision is the expensive call, so it is
-        # never spent on an arc that is a rerun of a better one. Ranking also
-        # weighs the campaign fit, not retention alone.
-        top_for_vision, preselect_dropped = preselect_arcs_for_vision(
-            arcs, TOP_ARCS_FOR_DEEP_VISION
-        )
-        for record in preselect_dropped:
-            log_ctx.info("pipeline.vision_preselect_drop", **record)
-        log_ctx.info(
-            "pipeline.vision_preselect",
-            arcs=len(arcs),
-            kept=len(top_for_vision),
-            dropped=len(preselect_dropped),
-            cap=TOP_ARCS_FOR_DEEP_VISION,
-        )
-        candidates: list[MontageCandidate] = []
-        for idx, arc in enumerate(top_for_vision):
-            try:
-                _, (per_seg, frames, tokens) = await _call_with_fallback(
-                    primary,
-                    fallback,
-                    settings.primary_vision_deep_model,
-                    settings.fallback_vision_model,
-                    lambda p, m, arc=arc, idx=idx: deep_vision_for_arc(
-                        provider=p,
-                        model=m,
-                        source_path=ctx.source_path or "",
-                        arc=arc,
-                        workdir=workdir,
-                        arc_idx=idx,
-                    ),
-                    label="deep_vision",
-                    ctx=ctx, stage="vision_deep",
-                )
-            except ProviderError:
-                per_seg, frames, tokens = [], 0, 0
-            ctx.vision_frames_count += frames
-            ctx.analysis_tokens += tokens
-            ctx.deep_vision_cost_cents += round(frames * settings.cost_vision_deep_cents_per_frame)
-            candidate = score_arc(
-                arc=arc,
-                per_segment_vision=per_seg,
-                campaign=ctx.campaign,
-                opening_text=_spoken_opening_text(ctx, arc),
-                audience_heatmap=ctx.audience_heatmap,
-            )
-            candidate.vision_per_segment = per_seg
-            candidates.append(candidate)
-
-        # Pick top N
-        # Keep the bounded, diverse reserve. A rejected first render must not
-        # prevent an already-scored valid candidate from filling the batch.
-        ctx.montage_candidates = rank_and_pick(candidates, len(candidates))
-        await checkpoint_job(
-            ctx,
-            "selection",
-            {
-                "source_sha256": source_digest,
-                "candidates": [asdict(candidate) for candidate in ctx.montage_candidates],
-                "video_map": json.loads(_video_map_json(ctx)) if ctx.video_map else None,
-            },
-        )
-        multi_count = sum(1 for c in ctx.montage_candidates if len(c.segments) > 1)
-        log_ctx.info(
-            "pipeline.montage_mix",
-            multi=multi_count,
-            single=len(ctx.montage_candidates) - multi_count,
-            total=len(ctx.montage_candidates),
-        )
-
-        # What the real audience says about what the model picked. Logged per
-        # retained clip so the two can be compared run after run — the model
-        # proposes, the people who already watched this video arbitrate.
-        if ctx.audience_heatmap is not None:
-            for rank, cand in enumerate(ctx.montage_candidates):
-                log_ctx.info(
-                    "pipeline.audience_pick",
-                    rank=rank,
-                    title=(cand.title or "")[:80],
-                    audience_percentile=cand.score_breakdown.get("audience"),
-                    score_total=cand.score_total,
-                    window=[[round(s.start, 1), round(s.end, 1)] for s in cand.segments],
-                )
-
-        # Step 15-16 — render + captions + upload + save
-        async with pool.acquire() as conn:
-            await _set_status(conn, job_id, token=token, status="rendering", current_step="render")
-
+        # Step 8-16 — select moments, then render + captions + upload + save.
         render_start = time.monotonic()
-        clips_saved = 0
-        render_outcomes = []
-        for candidate_idx, cand in enumerate(ctx.montage_candidates):
-            if clips_saved >= ctx.target_clip_count:
-                break
-            out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
-            try:
-                guarded: set[int] = set()
-                if not await _guard_black_open(
-                    ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx,
-                    guarded=guarded,
-                ):
-                    raise ClipRejected("unsafe_black_opening")
-                framings = _framing_for_candidate(
-                    ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
-                )
-                transitions = _transitions_for_candidate(
-                    cand, candidate_idx=candidate_idx, log_ctx=log_ctx
-                )
-                leads = await decide_leads(
-                    source=ctx.source_path or "",
-                    transcript=ctx.transcript,
-                    segments=cand.segments,
-                    guarded_segments=frozenset(guarded),
-                    workdir=workdir,
-                )
-                for seg_idx, lead in enumerate(leads):
-                    log_ctx.info(
-                        "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx,
-                        **asdict(lead),
-                    )
-                prepared = prepare_candidate_edit(
-                    cand,
-                    ctx.transcript,
-                    source_duration_seconds=dur,
-                    framings=framings,
-                    leads=leads,
-                    transitions=transitions,
-                    source_captioned=_source_captioned_segments(cand),
-                )
-                delivered = await render_prepared_candidate(
-                    prepared=prepared,
-                    source=ctx.source_path or "",
-                    transcript=ctx.transcript,
-                    out_path=out_clip,
-                    source_sha256=source_digest,
-                    extra_manifest={"leads": [asdict(lead) for lead in leads]},
-                )
-            except (ClipRejected, FFmpegError) as exc:
-                render_outcomes.append(
-                    {
-                        "candidate_index": candidate_idx,
-                        "status": "rejected",
-                        "reason": str(exc),
-                        "title": cand.title,
-                    }
-                )
-                log_ctx.warning(
-                    "pipeline.candidate_rejected", candidate_idx=candidate_idx, reason=str(exc)
-                )
-                continue
-            rendered_dur = delivered.rendered_duration_seconds
-            verdict = await _advisory_clip_verdict(out_clip, log_ctx=log_ctx, ctx=ctx)
-            if verdict is not None:
-                ctx.analysis_tokens += int(verdict.get("tokens_in", 0)) + int(
-                    verdict.get("tokens_out", 0)
-                )
-            # Observation only: recorded with the clip, never a delivery gate.
-            _amend_manifest(
-                delivered.manifest_path,
-                {"clip_judge": verdict if verdict is not None else {"status": "disabled"}},
+        editorial = None
+        mode = "editorial"
+        if settings.selection_method == "editorial":
+            editorial = await _run_editorial(
+                pool=pool, ctx=ctx, primary=primary, fallback=fallback,
+                source_duration=dur, source_digest=source_digest, log_ctx=log_ctx,
             )
-
-            clip_idx = clips_saved
-            clip_key = f"clips/{user_id}/{job_id}/{token}/{clip_idx}.mp4"
-            bytes_uploaded = await asyncio.to_thread(upload_file, out_clip, clip_key)
-            manifest_key = clip_key.removesuffix(".mp4") + ".manifest.json"
-            ctx.storage_bytes += await asyncio.to_thread(
-                upload_file, delivered.manifest_path, manifest_key, "application/json"
-            )
-            ctx.storage_bytes += bytes_uploaded
-
-            start_seconds, end_seconds = _edited_span_seconds(cand)
-
+        if editorial is not None:
+            clips_saved, render_outcomes = editorial
+        else:
+            # Step 8-12 — select arcs (story or simple)
             async with pool.acquire() as conn:
-                saved = await conn.fetchval(
-                    """
-                    insert into clips
-                      (job_id, user_id, idx, title, hook_text, rationale,
-                       visual_summary, transcript_excerpt,
-                       start_seconds, end_seconds, score_total, score_breakdown,
-                       segments, rendered_duration_seconds,
-                       r2_key, bytes, width, height)
-                    select
-                       $1, $2, $3, $4, $5, $6,
-                       $7, $8,
-                       $9, $10, $11, $12::jsonb,
-                       $13::jsonb, $14,
-                       $15, $16, 1080, 1920
-                    from jobs where id = $1 and worker_id = $17 and status = 'rendering'
-                    returning id
-                    """,
-                    job_id,
-                    user_id,
-                    clip_idx,
-                    cand.title,
-                    cand.hook,
-                    cand.rationale,
-                    cand.visual_summary,
-                    cand.transcript_excerpt,
-                    start_seconds,
-                    end_seconds,
-                    cand.score_total,
-                    json.dumps(cand.score_breakdown),
-                    _segments_to_jsonb(
-                        cand, clip_fields={"judge": verdict} if verdict is not None else None
-                    ),
-                    round(rendered_dur, 3),
-                    clip_key,
-                    bytes_uploaded,
-                    token,
+                await _set_status(
+                    conn, job_id, token=token, status="analyzing", current_step="select_arcs"
                 )
-                if saved is None:
-                    raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")
-            clips_saved += 1
-            render_outcomes.append(
-                {
-                    "candidate_index": candidate_idx,
-                    "status": "delivered",
-                    "clip_index": clip_idx,
-                    "manifest_key": manifest_key,
-                    "duration_seconds": rendered_dur,
-                    "judge": verdict,
-                }
+            story_mode = is_long_video(
+                ctx.duration_seconds, settings.story_pipeline_threshold_seconds
             )
+            mode = "story" if story_mode else "simple"
+            if story_mode:
+                arcs = await _run_story_path(
+                    ctx=ctx, primary=primary, fallback=fallback, pool=pool
+                )
+            else:
+                arcs = await _run_simple_path(
+                    ctx=ctx, primary=primary, fallback=fallback, pool=pool
+                )
+
+            if not arcs:
+                raise PipelineFailure(
+                    "no_clips_selected", "select_arcs", "No usable arc passed verification."
+                )
+
+            # Step 13-14 — deep vision on top arcs (cap)
+            async with pool.acquire() as conn:
+                await _set_status(
+                    conn, job_id, token=token, status="analyzing", current_step="deep_vision"
+                )
+            # Diversity BEFORE the cap: deep vision is the expensive call, so it is
+            # never spent on an arc that is a rerun of a better one. Ranking also
+            # weighs the campaign fit, not retention alone.
+            top_for_vision, preselect_dropped = preselect_arcs_for_vision(
+                arcs, TOP_ARCS_FOR_DEEP_VISION
+            )
+            for record in preselect_dropped:
+                log_ctx.info("pipeline.vision_preselect_drop", **record)
+            log_ctx.info(
+                "pipeline.vision_preselect",
+                arcs=len(arcs),
+                kept=len(top_for_vision),
+                dropped=len(preselect_dropped),
+                cap=TOP_ARCS_FOR_DEEP_VISION,
+            )
+            candidates: list[MontageCandidate] = []
+            for idx, arc in enumerate(top_for_vision):
+                try:
+                    _, (per_seg, frames, tokens) = await _call_with_fallback(
+                        primary,
+                        fallback,
+                        settings.primary_vision_deep_model,
+                        settings.fallback_vision_model,
+                        lambda p, m, arc=arc, idx=idx: deep_vision_for_arc(
+                            provider=p,
+                            model=m,
+                            source_path=ctx.source_path or "",
+                            arc=arc,
+                            workdir=workdir,
+                            arc_idx=idx,
+                        ),
+                        label="deep_vision",
+                        ctx=ctx, stage="vision_deep",
+                    )
+                except ProviderError:
+                    per_seg, frames, tokens = [], 0, 0
+                ctx.vision_frames_count += frames
+                ctx.analysis_tokens += tokens
+                ctx.deep_vision_cost_cents += round(
+                    frames * settings.cost_vision_deep_cents_per_frame
+                )
+                candidate = score_arc(
+                    arc=arc,
+                    per_segment_vision=per_seg,
+                    campaign=ctx.campaign,
+                    opening_text=_spoken_opening_text(ctx, arc),
+                    audience_heatmap=ctx.audience_heatmap,
+                )
+                candidate.vision_per_segment = per_seg
+                candidates.append(candidate)
+
+            # Pick top N
+            # Keep the bounded, diverse reserve. A rejected first render must not
+            # prevent an already-scored valid candidate from filling the batch.
+            ctx.montage_candidates = rank_and_pick(candidates, len(candidates))
+            await checkpoint_job(
+                ctx,
+                "selection",
+                {
+                    "source_sha256": source_digest,
+                    "candidates": [asdict(candidate) for candidate in ctx.montage_candidates],
+                    "video_map": json.loads(_video_map_json(ctx)) if ctx.video_map else None,
+                },
+            )
+            multi_count = sum(1 for c in ctx.montage_candidates if len(c.segments) > 1)
+            log_ctx.info(
+                "pipeline.montage_mix",
+                multi=multi_count,
+                single=len(ctx.montage_candidates) - multi_count,
+                total=len(ctx.montage_candidates),
+            )
+
+            # What the real audience says about what the model picked. Logged per
+            # retained clip so the two can be compared run after run — the model
+            # proposes, the people who already watched this video arbitrate.
+            if ctx.audience_heatmap is not None:
+                for rank, cand in enumerate(ctx.montage_candidates):
+                    log_ctx.info(
+                        "pipeline.audience_pick",
+                        rank=rank,
+                        title=(cand.title or "")[:80],
+                        audience_percentile=cand.score_breakdown.get("audience"),
+                        score_total=cand.score_total,
+                        window=[[round(s.start, 1), round(s.end, 1)] for s in cand.segments],
+                    )
+
+            # Step 15-16 — render + captions + upload + save
+            async with pool.acquire() as conn:
+                await _set_status(
+                    conn, job_id, token=token, status="rendering", current_step="render"
+                )
+
+            clips_saved = 0
+            render_outcomes = []
+            for candidate_idx, cand in enumerate(ctx.montage_candidates):
+                if clips_saved >= ctx.target_clip_count:
+                    break
+                outcome = await _render_and_save(
+                    pool=pool, ctx=ctx, cand=cand, candidate_idx=candidate_idx,
+                    clip_idx=clips_saved, source_duration=dur, source_digest=source_digest,
+                    log_ctx=log_ctx,
+                )
+                render_outcomes.append(outcome)
+                if outcome["status"] == "delivered":
+                    clips_saved += 1
 
         ctx.render_seconds = int(time.monotonic() - render_start)
         await checkpoint_job(
@@ -1211,7 +1132,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         log_ctx.info(
             "pipeline.completed",
             clips=clips_saved,
-            mode="story" if story_mode else "simple",
+            mode=mode,
             cost_cents=int(total_cost_cents),
         )
         analytics.fire_and_forget(
@@ -1222,7 +1143,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 properties={
                     "job_id": job_id,
                     "clips": int(clips_saved),
-                    "mode": "story" if story_mode else "simple",
+                    "mode": mode,
                     "duration_seconds": ctx.duration_seconds,
                     "cost_cents": int(total_cost_cents),
                     "credits_charged": int(final_debit),
@@ -1297,6 +1218,469 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 kept_sources_dir=settings.kept_sources_dir,
             ),
         )
+
+
+async def _render_and_save(
+    *,
+    pool: asyncpg.Pool,
+    ctx: JobContext,
+    cand: MontageCandidate,
+    candidate_idx: int,
+    clip_idx: int,
+    source_duration: float,
+    source_digest: str,
+    log_ctx,
+    extra_manifest: dict | None = None,
+    clip_fields: dict | None = None,
+    expected_bounds: list[tuple[int, int]] | None = None,
+) -> dict:
+    """Render one candidate and, if it passes every gate, save it as clip
+    ``clip_idx``. Returns the render outcome ("delivered" or "rejected").
+
+    Shared by the legacy and the editorial selection: framing, leads, joints,
+    captions, render, QC, judge and persistence are the same for both.
+    ``expected_bounds`` (editorial) are the inclusive word ranges the compiled
+    edit must keep exactly; any drift rejects the candidate.
+    """
+    workdir = ctx.workdir
+    out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
+    try:
+        guarded: set[int] = set()
+        if not await _guard_black_open(
+            ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx,
+            guarded=guarded,
+        ):
+            raise ClipRejected("unsafe_black_opening")
+        framings = _framing_for_candidate(
+            ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+        )
+        transitions = _transitions_for_candidate(
+            cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+        )
+        leads = await decide_leads(
+            source=ctx.source_path or "",
+            transcript=ctx.transcript,
+            segments=cand.segments,
+            guarded_segments=frozenset(guarded),
+            workdir=workdir,
+        )
+        for seg_idx, lead in enumerate(leads):
+            log_ctx.info(
+                "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx,
+                **asdict(lead),
+            )
+        prepared = prepare_candidate_edit(
+            cand,
+            ctx.transcript,
+            source_duration_seconds=source_duration,
+            framings=framings,
+            leads=leads,
+            transitions=transitions,
+            source_captioned=_source_captioned_segments(cand),
+        )
+        if expected_bounds is not None and [
+            (shot.from_word_id, shot.to_word_id) for shot in prepared.edl.shots
+        ] != expected_bounds:
+            raise ClipRejected("editorial_bounds_mismatch")
+        delivered = await render_prepared_candidate(
+            prepared=prepared,
+            source=ctx.source_path or "",
+            transcript=ctx.transcript,
+            out_path=out_clip,
+            source_sha256=source_digest,
+            extra_manifest={"leads": [asdict(lead) for lead in leads], **(extra_manifest or {})},
+        )
+    except (ClipRejected, FFmpegError) as exc:
+        log_ctx.warning(
+            "pipeline.candidate_rejected", candidate_idx=candidate_idx, reason=str(exc)
+        )
+        return {
+            "candidate_index": candidate_idx,
+            "status": "rejected",
+            "reason": str(exc),
+            "title": cand.title,
+        }
+    rendered_dur = delivered.rendered_duration_seconds
+    verdict = await _advisory_clip_verdict(out_clip, log_ctx=log_ctx, ctx=ctx)
+    if verdict is not None:
+        ctx.analysis_tokens += int(verdict.get("tokens_in", 0)) + int(
+            verdict.get("tokens_out", 0)
+        )
+    # Observation only: recorded with the clip, never a delivery gate.
+    _amend_manifest(
+        delivered.manifest_path,
+        {"clip_judge": verdict if verdict is not None else {"status": "disabled"}},
+    )
+
+    clip_key = f"clips/{ctx.user_id}/{ctx.job_id}/{ctx.run_token}/{clip_idx}.mp4"
+    bytes_uploaded = await asyncio.to_thread(upload_file, out_clip, clip_key)
+    manifest_key = clip_key.removesuffix(".mp4") + ".manifest.json"
+    ctx.storage_bytes += await asyncio.to_thread(
+        upload_file, delivered.manifest_path, manifest_key, "application/json"
+    )
+    ctx.storage_bytes += bytes_uploaded
+
+    start_seconds, end_seconds = _edited_span_seconds(cand)
+    fields = {**(clip_fields or {})}
+    if verdict is not None:
+        fields["judge"] = verdict
+
+    async with pool.acquire() as conn:
+        saved = await conn.fetchval(
+            """
+            insert into clips
+              (job_id, user_id, idx, title, hook_text, rationale,
+               visual_summary, transcript_excerpt,
+               start_seconds, end_seconds, score_total, score_breakdown,
+               segments, rendered_duration_seconds,
+               r2_key, bytes, width, height)
+            select
+               $1, $2, $3, $4, $5, $6,
+               $7, $8,
+               $9, $10, $11, $12::jsonb,
+               $13::jsonb, $14,
+               $15, $16, 1080, 1920
+            from jobs where id = $1 and worker_id = $17 and status = 'rendering'
+            returning id
+            """,
+            ctx.job_id,
+            ctx.user_id,
+            clip_idx,
+            cand.title,
+            cand.hook,
+            cand.rationale,
+            cand.visual_summary,
+            cand.transcript_excerpt,
+            start_seconds,
+            end_seconds,
+            cand.score_total,
+            json.dumps(cand.score_breakdown),
+            _segments_to_jsonb(cand, clip_fields=fields or None),
+            round(rendered_dur, 3),
+            clip_key,
+            bytes_uploaded,
+            ctx.run_token,
+        )
+        if saved is None:
+            raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")
+    return {
+        "candidate_index": candidate_idx,
+        "status": "delivered",
+        "clip_index": clip_idx,
+        "manifest_key": manifest_key,
+        "duration_seconds": rendered_dur,
+        "judge": verdict,
+    }
+
+
+# =============================================================
+# Editorial selection (SELECTION_METHOD=editorial, method B1)
+# =============================================================
+
+EDITORIAL_MAX_SELECTION_ROUNDS = 3  # one selection + at most two re-selections
+EDITORIAL_MAX_RENDERS_PER_CLIP = 3  # renders tried per requested clip
+EDITORIAL_MAX_OVERLAP = 0.20  # method B: a candidate sharing more words repeats a kept clip
+EDITORIAL_MIN_TERMINAL_SHARE = 0.20  # below this the transcript is unpunctuated
+
+
+def _editorial_segments(
+    transcript, bounds: list[tuple[int, int]]
+) -> list[MontageSegment]:
+    """Windows on the ASR word clock: a small pre-roll (the lead rules refine
+    it), a post-roll of min(250 ms, half the gap), never into a neighbour."""
+    words = transcript.words
+    segments = []
+    for index, (first, last) in enumerate(bounds):
+        previous_end = words[first - 1].end if first > 0 else 0.0
+        next_start = words[last + 1].start if last + 1 < len(words) else words[last].end + 0.5
+        pre = max(0.0, min(0.12, words[first].start - previous_end))
+        post = max(0.0, min(0.25, 0.5 * (next_start - words[last].end)))
+        role = "single" if len(bounds) == 1 else ("setup" if index == 0 else "payoff")
+        segments.append(MontageSegment(
+            role=role,
+            start=round(words[first].start - pre, 3),
+            end=round(words[last].end + post, 3),
+            transcript_excerpt=" ".join(w.word for w in words[first:last + 1]),
+        ))
+    return segments
+
+
+def _editorial_excerpt(transcript, bounds: list[tuple[int, int]]) -> str:
+    return " … ".join(
+        " ".join(w.word for w in transcript.words[a:b + 1]) for a, b in bounds
+    )
+
+
+def _editorial_record(candidate) -> dict:
+    """What is kept with each clip (segments jsonb and manifest)."""
+    return {
+        "method": "editorial_v1",
+        "round": candidate.round,
+        "candidate_id": candidate.candidate_id,
+        "phrase_spans": [list(span) for span in candidate.spans],
+        "proposed_phrase_spans": [list(span) for span in candidate.raw_spans],
+        "repairs": candidate.repairs,
+        "audit": candidate.audit,
+        "editorial_score": candidate.editorial_score,
+        "opening_complete": candidate.opening_complete,
+        "payoff_complete": candidate.payoff_complete,
+    }
+
+
+async def _guard_transcript_holes(ctx: JobContext, candidate, phrases, *, log_ctx):
+    """Shorten (last segment) or reject a candidate whose cut is followed by
+    speech the ASR did not transcribe. Returns the candidate or raises."""
+    words = ctx.transcript.words
+    for _attempt in range(2):
+        hole = None
+        for index, (_first, last) in enumerate(candidate.bounds):
+            if last + 1 >= len(words):
+                continue
+            if words[last + 1].start - words[last].end <= HOLE_GAP_SECONDS:
+                continue
+            speaking, detail = await speech_continues_after(
+                ctx.source_path or "", last_word_start=words[last].start,
+                last_word_end=words[last].end, workdir=ctx.workdir,
+            )
+            log_ctx.info("editorial.transcript_hole", segment=index, speaking=speaking,
+                         detail=detail)
+            if speaking:
+                hole = index
+                break
+        if hole is None:
+            return candidate
+        if hole != len(candidate.bounds) - 1:
+            raise EditorialRejection("untranscribed_speech_after_segment")
+        shorter = shorten_last_segment(candidate.spans, phrases, ctx.transcript)
+        if shorter is None:
+            raise EditorialRejection("untranscribed_speech_after_end")
+        candidate.repairs.append({
+            "action": "shortened_before_transcript_hole", "segment": hole,
+            "before": list(candidate.spans[-1]), "after": list(shorter[-1]),
+            "reason": "untranscribed_speech_after_end",
+        })
+        candidate.spans = shorter
+        candidate.bounds = word_bounds(shorter, phrases)
+        candidate.duration_seconds = total_seconds(shorter, phrases)
+        candidate.excerpt = _editorial_excerpt(ctx.transcript, candidate.bounds)
+    raise EditorialRejection("untranscribed_speech_after_end")
+
+
+async def _editorial_montage_candidate(
+    ctx: JobContext, candidate, *, primary, fallback, arc_idx: int
+) -> MontageCandidate:
+    """Turn an editorial candidate into the shared render contract, with deep
+    vision for framing and joints (the same per-segment vision as legacy)."""
+    settings = get_settings()
+    segments = _editorial_segments(ctx.transcript, candidate.bounds)
+    arc = StoryArc(
+        title=candidate.title or "Clip",
+        arc_type="continuous",
+        segments=[
+            ArcSegmentSpec(s.role, s.start, s.end, s.transcript_excerpt) for s in segments
+        ],
+        viral_reason=candidate.rationale,
+        estimated_retention=candidate.audit_score,
+        continuity_risk="low",
+        suggested_hook=candidate.hook or None,
+        opening_words=" ".join(
+            w.word for w in ctx.transcript.words[candidate.bounds[0][0]:candidate.bounds[0][0] + 8]
+        ),
+    )
+    try:
+        _, (per_seg, frames, tokens) = await _call_with_fallback(
+            primary, fallback, settings.primary_vision_deep_model,
+            settings.fallback_vision_model,
+            lambda p, m: deep_vision_for_arc(
+                provider=p, model=m, source_path=ctx.source_path or "", arc=arc,
+                workdir=ctx.workdir, arc_idx=arc_idx,
+            ),
+            label="deep_vision", ctx=ctx, stage="vision_deep",
+        )
+    except ProviderError:
+        per_seg, frames, tokens = [], 0, 0
+    ctx.vision_frames_count += frames
+    ctx.analysis_tokens += tokens
+    ctx.deep_vision_cost_cents += round(frames * settings.cost_vision_deep_cents_per_frame)
+    hook_score = candidate.audit.get("hook_score")
+    return MontageCandidate(
+        title=candidate.title or None,
+        hook=candidate.hook or None,
+        segments=segments,
+        rationale=candidate.rationale or None,
+        score_total=candidate.audit_score,
+        score_breakdown={
+            "editorial_audit": candidate.audit_score,
+            **({"hook": hook_score * 25} if type(hook_score) is int else {}),
+        },
+        transcript_excerpt=candidate.excerpt,
+        arc_type="continuous",
+        arc=arc,
+        vision_per_segment=per_seg,
+    )
+
+
+async def _run_editorial(
+    *,
+    pool: asyncpg.Pool,
+    ctx: JobContext,
+    primary: LLMProvider,
+    fallback: LLMProvider | None,
+    source_duration: float,
+    source_digest: str,
+    log_ctx,
+) -> tuple[int, list[dict]] | None:
+    """Select, audit, render and save clips with the editorial method.
+
+    Returns (clips_saved, render_outcomes), or None when the transcript has too
+    little terminal punctuation for phrase IDs to mean anything (the caller
+    then runs the legacy selection and the report says so).
+    """
+    settings = get_settings()
+    transcript = ctx.transcript
+    marks = punctuation_marks(transcript)
+    phrases = build_phrases(transcript, marks)
+    stats = phrase_stats(phrases, marks, len(transcript.words))
+    report: dict = {"method": "editorial_v1", "phrases": asdict(stats), "rounds": []}
+    ctx.editorial_report = report
+    log_ctx.info("editorial.phrases", **asdict(stats),
+                 terminal_share=round(stats.terminal_share, 3))
+    if not stats.terminal_phrases or stats.terminal_share < EDITORIAL_MIN_TERMINAL_SHARE:
+        log_ctx.warning("editorial.unpunctuated_transcript",
+                        terminal_share=round(stats.terminal_share, 3))
+        report["fallback"] = "legacy:unpunctuated_transcript"
+        return None
+    brief = campaign_brief(ctx.campaign)
+    lines = phrase_lines(phrases)
+    language = transcript.language or ctx.source_language
+    kept: list[EditorialCandidate] = []
+    rejections: list[dict] = []
+    outcomes: list[dict] = []
+    clips_saved = renders = 0
+    max_renders = ctx.target_clip_count * EDITORIAL_MAX_RENDERS_PER_CLIP
+
+    for round_no in range(1, EDITORIAL_MAX_SELECTION_ROUNDS + 1):
+        async with pool.acquire() as conn:
+            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
+                              current_step="editorial_select")
+        feedback = "" if round_no == 1 else round_feedback(kept=kept, rejections=rejections)
+        used, selection = await _call_with_fallback(
+            primary, fallback, settings.primary_text_model, settings.fallback_text_model,
+            lambda p, m, feedback=feedback: call_selection(
+                p, m, brief=brief, feedback=feedback, phrase_lines=lines, language=language,
+            ),
+            label="editorial_select", ctx=ctx, stage="text",
+        )
+        if used.name != primary.name:
+            ctx.fallback_used = True
+        ctx.analysis_tokens += selection.tokens_total
+        raw_candidates = parse_selection(selection.payload)
+        round_report = {"round": round_no, "proposed": len(raw_candidates), "invalid": {},
+                        "repaired": 0, "approved": 0, "rendered": 0, "delivered": 0,
+                        "skipped": {}, "render_rejected": {}}
+        candidates: list[EditorialCandidate] = []
+        for cid, raw in enumerate(raw_candidates):
+            raw_segments = raw.get("segments")
+            try:
+                repaired = repair_candidate(raw_segments, phrases, transcript)
+            except EditorialRejection as exc:
+                round_report["invalid"][exc.reason] = round_report["invalid"].get(exc.reason, 0) + 1
+                rejections.append({"title": str(raw.get("title") or "")[:80],
+                                   "segments": raw_segments if isinstance(raw_segments, list)
+                                   else None, "reason": exc.reason})
+                continue
+            bounds = word_bounds(repaired.spans, phrases)
+            candidate = EditorialCandidate(
+                round=round_no, candidate_id=cid, **candidate_fields(raw),
+                raw_spans=[(s["from_phrase"], s["to_phrase"]) for s in raw_segments],
+                spans=repaired.spans, bounds=bounds,
+                duration_seconds=total_seconds(repaired.spans, phrases),
+                excerpt=_editorial_excerpt(transcript, bounds),
+                repairs=[asdict(note) for note in repaired.notes],
+            )
+            round_report["repaired"] += bool(repaired.notes)
+            candidates.append(candidate)
+        if candidates:
+            async with pool.acquire() as conn:
+                await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
+                                  current_step="editorial_audit")
+            used, audit = await _call_with_fallback(
+                primary, fallback, settings.primary_text_model, settings.fallback_text_model,
+                lambda p, m, candidates=candidates: call_audit(
+                    p, m, brief=brief, candidates=candidates
+                ),
+                label="editorial_audit", ctx=ctx, stage="text",
+            )
+            ctx.analysis_tokens += audit.tokens_total
+            reviews = parse_audit(audit.payload, [c.candidate_id for c in candidates])
+            for candidate in candidates:
+                candidate.audit = reviews[candidate.candidate_id]
+        ranked = sorted(candidates, key=lambda c: (c.approved, c.audit_score), reverse=True)
+        round_report["approved"] = sum(c.approved for c in ranked)
+
+        async with pool.acquire() as conn:
+            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="rendering",
+                              current_step="render")
+        for candidate in ranked:
+            if clips_saved >= ctx.target_clip_count or renders >= max_renders:
+                break
+            skip = None
+            if not candidate.approved:
+                skip = "audit_rejected"
+            elif any(word_overlap(candidate.bounds, k.bounds) > EDITORIAL_MAX_OVERLAP
+                     for k in kept):
+                skip = "repeats_a_kept_clip"
+            if skip is None:
+                try:
+                    candidate = await _guard_transcript_holes(
+                        ctx, candidate, phrases, log_ctx=log_ctx
+                    )
+                except EditorialRejection as exc:
+                    skip = exc.reason
+            if skip is not None:
+                round_report["skipped"][skip] = round_report["skipped"].get(skip, 0) + 1
+                rejections.append({
+                    "title": candidate.title[:80],
+                    "segments": [{"from_phrase": a, "to_phrase": b} for a, b in candidate.spans],
+                    "reason": skip, "audit_reasons": candidate.audit.get("reasons", []),
+                })
+                continue
+            renders += 1
+            round_report["rendered"] += 1
+            montage = await _editorial_montage_candidate(
+                ctx, candidate, primary=primary, fallback=fallback, arc_idx=renders,
+            )
+            record = _editorial_record(candidate)
+            outcome = await _render_and_save(
+                pool=pool, ctx=ctx, cand=montage, candidate_idx=renders - 1,
+                clip_idx=clips_saved, source_duration=source_duration,
+                source_digest=source_digest, log_ctx=log_ctx,
+                extra_manifest={"editorial": record}, clip_fields={"editorial": record},
+                expected_bounds=candidate.bounds,
+            )
+            outcome["editorial"] = {"round": round_no, "candidate_id": candidate.candidate_id}
+            outcomes.append(outcome)
+            if outcome["status"] == "delivered":
+                clips_saved += 1
+                round_report["delivered"] += 1
+                kept.append(candidate)
+            else:
+                reason = outcome["reason"].split(":", 1)[0]
+                round_report["render_rejected"][reason] = (
+                    round_report["render_rejected"].get(reason, 0) + 1
+                )
+                rejections.append({
+                    "title": candidate.title[:80],
+                    "segments": [{"from_phrase": a, "to_phrase": b} for a, b in candidate.spans],
+                    "reason": f"render:{reason}",
+                })
+        report["rounds"].append(round_report)
+        log_ctx.info("editorial.round", **round_report)
+        if clips_saved >= ctx.target_clip_count or renders >= max_renders:
+            break
+    report.update(clips=clips_saved, renders=renders, rejections=rejections[-60:])
+    await checkpoint_job(ctx, "editorial", {"source_sha256": source_digest, "report": report})
+    return clips_saved, outcomes
 
 
 # =============================================================
