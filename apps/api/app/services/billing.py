@@ -326,6 +326,97 @@ def _as_dict(value: Any) -> dict[str, Any]:
     return value.to_dict()
 
 
+# Exactly the events below; ops/stripe/bootstrap.py subscribes the endpoint to them.
+HANDLED_EVENT_TYPES = (
+    "checkout.session.completed",
+    "invoice.paid",
+    "customer.subscription.created",
+    "customer.subscription.updated",
+    "customer.subscription.deleted",
+)
+
+
+async def _add_period_credits(
+    conn: asyncpg.Connection, *, subscription_id: str, sub: dict[str, Any], credits: int
+) -> None:
+    """Remember what this billing period received, for a later upgrade top-up."""
+    period_start, _ = subscription_period(sub)
+    if period_start is None:
+        log.error("billing.period_credits.skip", reason="unknown_period",
+                  subscription=sub.get("id"))
+        return
+    await conn.execute(
+        """
+        insert into subscription_period_credits (subscription_id, period_start, credits_granted)
+        values ($1, $2, $3)
+        on conflict (subscription_id, period_start) do update
+          set credits_granted = subscription_period_credits.credits_granted
+                                + excluded.credits_granted,
+              updated_at = now()
+        """,
+        subscription_id,
+        period_start,
+        credits,
+    )
+
+
+async def _top_up_after_upgrade(
+    conn: asyncpg.Connection,
+    *,
+    user_id: str,
+    subscription_id: str,
+    from_plan: str,
+    to_plan: str,
+    sub: dict[str, Any],
+) -> None:
+    """A plan switch inside a period grants what the period still lacks, at once.
+
+    Starter -> Pro mid-month grants 1,000 - 300 credits. A period never receives
+    more than its current plan's credits, so replays, downgrades and switching
+    back and forth add nothing. Caller holds the subscription row lock.
+    """
+    period_start, _ = subscription_period(sub)
+    if period_start is None:
+        log.error("billing.upgrade.skip", reason="unknown_period", subscription=sub.get("id"))
+        return
+    rows = await conn.fetch(
+        "select code, credits_per_period from plan_definitions where code = any($1::text[])",
+        [from_plan, to_plan],
+    )
+    credits = {row["code"]: int(row["credits_per_period"]) for row in rows}
+    granted = await conn.fetchval(
+        """select credits_granted from subscription_period_credits
+            where subscription_id = $1 and period_start = $2""",
+        subscription_id,
+        period_start,
+    )
+    if granted is None:
+        # The period began before this ledger existed: it received the old plan's credits.
+        granted = credits.get(from_plan, 0)
+    missing = credits.get(to_plan, 0) - granted
+    if missing <= 0:
+        return
+    await credits_svc.insert_ledger(
+        conn,
+        user_id=user_id,
+        delta=missing,
+        reason="upgrade_grant",
+        subscription_id=subscription_id,
+        note=f"Plan change {from_plan} -> {to_plan}",
+    )
+    await conn.execute(
+        """
+        insert into subscription_period_credits (subscription_id, period_start, credits_granted)
+        values ($1, $2, $3)
+        on conflict (subscription_id, period_start) do update
+          set credits_granted = excluded.credits_granted, updated_at = now()
+        """,
+        subscription_id,
+        period_start,
+        granted + missing,
+    )
+
+
 async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> None:
     etype = event["type"]
     obj = _as_dict(event["data"]["object"])
@@ -352,8 +443,8 @@ async def _handle_checkout_completed(conn: asyncpg.Connection, session: dict[str
         return
 
     _ensure_stripe_configured()
-    sub = stripe.Subscription.retrieve(sub_id)
-    plan_code = await _plan_code_for_subscription(conn, sub.to_dict())
+    sub = stripe.Subscription.retrieve(sub_id).to_dict()
+    plan_code = await _plan_code_for_subscription(conn, sub)
     plan_row = await conn.fetchrow(
         "select credits_per_period from plan_definitions where code = $1",
         plan_code,
@@ -362,9 +453,7 @@ async def _handle_checkout_completed(conn: asyncpg.Connection, session: dict[str
         raise BillingError("plan_unavailable", "Subscription plan is not configured.")
     credits = int(plan_row["credits_per_period"])
 
-    db_sub_id = await _upsert_subscription(
-        conn, user_id=user_id, plan_code=plan_code, sub=sub.to_dict()
-    )
+    db_sub_id = await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub)
     await _grant_credits_once(
         conn,
         user_id=user_id,
@@ -373,6 +462,7 @@ async def _handle_checkout_completed(conn: asyncpg.Connection, session: dict[str
         reason="subscription_grant",
         note=f"Stripe checkout {session.get('id', '')}",
     )
+    await _add_period_credits(conn, subscription_id=db_sub_id, sub=sub, credits=credits)
 
 
 async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]) -> None:
@@ -385,10 +475,11 @@ async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]
         return
 
     _ensure_stripe_configured()
-    sub = stripe.Subscription.retrieve(sub_id)
-    plan_code = await _plan_code_for_subscription(conn, sub.to_dict())
+    sub = stripe.Subscription.retrieve(sub_id).to_dict()
+    plan_code = await _plan_code_for_subscription(conn, sub)
+    # Row lock: a concurrent plan change must see this period's renewal grant.
     sub_row = await conn.fetchrow(
-        "select id, user_id from subscriptions where stripe_subscription_id = $1",
+        "select id, user_id from subscriptions where stripe_subscription_id = $1 for update",
         sub_id,
     )
     if sub_row is None:
@@ -407,7 +498,7 @@ async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]
         conn,
         user_id=str(sub_row["user_id"]),
         plan_code=plan_code,
-        sub=sub.to_dict(),
+        sub=sub,
     )
     await _grant_credits_once(
         conn,
@@ -417,6 +508,7 @@ async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]
         reason="subscription_renewal",
         note=f"Stripe invoice {invoice.get('id', '')}",
     )
+    await _add_period_credits(conn, subscription_id=str(sub_row["id"]), sub=sub, credits=credits)
 
 
 async def _handle_subscription_updated(conn: asyncpg.Connection, sub: dict[str, Any]) -> None:
@@ -426,9 +518,25 @@ async def _handle_subscription_updated(conn: asyncpg.Connection, sub: dict[str, 
         metadata_user_id=(sub.get("metadata") or {}).get("user_id"),
     )
     if not user_id:
+        log.warning("billing.subscription.skip", reason="unknown_customer",
+                    subscription=sub.get("id"))
         return
     plan_code = await _plan_code_for_subscription(conn, sub)
-    await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub)
+    # Lock before reading the plan: two concurrent events must not both top up.
+    previous = await conn.fetchrow(
+        "select plan_code from subscriptions where stripe_subscription_id = $1 for update",
+        sub.get("id"),
+    )
+    db_sub_id = await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub)
+    if previous is not None and previous["plan_code"] != plan_code:
+        await _top_up_after_upgrade(
+            conn,
+            user_id=user_id,
+            subscription_id=db_sub_id,
+            from_plan=str(previous["plan_code"]),
+            to_plan=plan_code,
+            sub=sub,
+        )
 
 
 async def _handle_subscription_deleted(conn: asyncpg.Connection, sub: dict[str, Any]) -> None:

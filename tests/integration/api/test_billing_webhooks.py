@@ -5,6 +5,7 @@ parsing), then through the same record-and-handle transaction as
 ``POST /stripe/webhook``. Only the Stripe API calls are replaced.
 """
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -192,3 +193,88 @@ async def test_renewal_invoice_in_basil_shape_grants_the_next_period(
             "select extract(epoch from current_period_end)::bigint from subscriptions"
         )
     assert end == next_end
+
+
+async def start_on_starter(pool, customer, monkeypatch):
+    retrieve_returns(monkeypatch, subscription("sub_1", "cus_fixture", "price_starter"))
+    await deliver(pool, signed("checkout.session.completed", {
+        "id": "cs_1", "object": "checkout.session", "client_reference_id": str(customer),
+        "customer": "cus_fixture", "subscription": "sub_1", "metadata": {},
+    }))
+
+
+def plan_switch(price: str, *, start: int = PERIOD_START, end: int = PERIOD_END):
+    return signed(
+        "customer.subscription.updated",
+        subscription("sub_1", "cus_fixture", price, start=start, end=end),
+    )
+
+
+async def test_upgrade_to_pro_grants_the_difference_once_per_period(
+    db_pool, customer, monkeypatch
+):
+    await start_on_starter(db_pool, customer, monkeypatch)
+    assert await deliver(db_pool, plan_switch("price_pro")) is True
+    expected = [(300, "subscription_grant"), (700, "upgrade_grant")]
+    assert await ledger(db_pool, customer) == expected
+
+    # Another update about the same subscription, then back and forth: nothing more.
+    for price in ("price_pro", "price_starter", "price_pro"):
+        assert await deliver(db_pool, plan_switch(price)) is True
+    assert await ledger(db_pool, customer) == expected
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select plan_code from subscriptions") == "pro"
+
+
+async def test_simultaneous_upgrade_events_grant_once(db_pool, customer, monkeypatch):
+    await start_on_starter(db_pool, customer, monkeypatch)
+    delivered = await asyncio.gather(
+        deliver(db_pool, plan_switch("price_pro")), deliver(db_pool, plan_switch("price_pro"))
+    )
+    assert delivered == [True, True]
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
+    ]
+
+
+async def test_a_period_renewed_on_pro_is_never_topped_up(db_pool, customer, monkeypatch):
+    await start_on_starter(db_pool, customer, monkeypatch)
+    await deliver(db_pool, plan_switch("price_pro"))
+    next_end = PERIOD_END + 28 * 86_400
+    retrieve_returns(monkeypatch, subscription(
+        "sub_1", "cus_fixture", "price_pro", start=PERIOD_END, end=next_end,
+    ))
+    await deliver(db_pool, signed("invoice.paid", {
+        "id": "in_2", "object": "invoice", "billing_reason": "subscription_cycle",
+        "parent": {"type": "subscription_details",
+                   "subscription_details": {"subscription": "sub_1"}},
+    }))
+    for price in ("price_starter", "price_pro"):
+        await deliver(db_pool, plan_switch(price, start=PERIOD_END, end=next_end))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"), (1000, "subscription_renewal"),
+    ]
+
+
+async def test_downgrade_keeps_what_was_granted(db_pool, customer, monkeypatch):
+    await start_on_starter(db_pool, customer, monkeypatch)
+    await deliver(db_pool, plan_switch("price_pro"))
+    await deliver(db_pool, plan_switch("price_starter"))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
+    ]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select plan_code from subscriptions") == "starter"
+
+
+async def test_upgrade_in_a_period_recorded_before_the_period_ledger(
+    db_pool, customer, monkeypatch
+):
+    await start_on_starter(db_pool, customer, monkeypatch)
+    async with db_pool.acquire() as conn:
+        await conn.execute("delete from subscription_period_credits")
+    await deliver(db_pool, plan_switch("price_pro"))
+    # That period received the Starter grant: only the difference is added.
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
+    ]
