@@ -1,0 +1,475 @@
+schema_version: "1"
+id: podcast_interview
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Podcast et interview (deux voix ou plus)", en: "Podcast and interview (two or more voices)" }
+definition:
+  fr: "Une conversation entre un hôte et un ou plusieurs invités, filmée en plan large, en caméras croisées ou déjà montée en multi-caméra. La valeur est dans un échange : une question, une réponse qui surprend, un désaccord, une anecdote. Le défi propre au type est de savoir QUI parle et QUI doit être à l'écran. Les podcasts en français sont une priorité du fondateur."
+  en: "A conversation between a host and one or more guests, filmed wide, with crossed cameras or already edited multi-camera. The value is in an exchange: a question, a surprising answer, a disagreement, an anecdote. The type's own challenge is knowing WHO speaks and WHO must be on screen. French podcasts are a founder priority."
+
+routing:
+  cues:
+    fr: ["Deux voix ou plus pendant une part importante de la vidéo", "Un hôte pose des questions, un invité répond", "Plateau, micros visibles, plans qui alternent entre les personnes"]
+    en: ["Two or more voices for a large share of the video", "A host asks, a guest answers", "Studio, visible microphones, shots alternating between people"]
+  neighbours:
+    - type: infopreneur_business
+      rule: { fr: "Une seule personne parle presque tout le temps : prendre infopreneur_business ou personal_development selon le sujet.", en: "One person speaks almost all the time: use infopreneur_business or personal_development depending on the subject." }
+    - type: news_commentary
+      rule: { fr: "Débat d'actualité à plusieurs, ou propos à attribuer avec rigueur : prendre news_commentary.", en: "A multi-person current-affairs debate, or statements that must be attributed strictly: use news_commentary." }
+    - type: comedy_humor
+      rule: { fr: "Spectacle d'humour sur scène : prendre comedy_humor ; un humoriste invité d'un podcast reste ici.", en: "A comedy show on stage: use comedy_humor; a comedian guesting on a podcast stays here." }
+
+typical_sources:
+  - { fr: "Podcast vidéo YouTube en studio, déjà monté en multi-caméra", en: "YouTube studio video podcast, already edited multi-camera" }
+  - { fr: "Interview en plan large ou à distance", en: "Wide-shot or remote interview" }
+  - { fr: "Table ronde à trois ou quatre voix", en: "Three- or four-voice panel" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Source principale. Le transcript donne les mots mais pas qui les dit : une réponse sans sa question est souvent incompréhensible.", en: "Primary source. The transcript gives the words but not who says them: an answer without its question is often unintelligible." }
+    evidence: { level: cited, sources: [internal_audit_method_b, cr_podcast_campaigns] }
+  - id: speaker_turn
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Qui parle quand : pour inclure la question, cadrer le bon visage et écarter les voix qui se chevauchent. Aucune diarisation dans le pipeline.", en: "Who speaks when: to include the question, frame the right face and drop overlapping voices. No diarization in the pipeline." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, vizard_multicam_doc] }
+  - id: scene_change
+    importance: high
+    pipeline_support: partial
+    how_used: { fr: "Une source déjà montée change de caméra toutes les quelques secondes ; le pipeline ne détecte les changements de plan que pour choisir des images à analyser, et recadre une seule fois par segment.", en: "An already edited source switches camera every few seconds; the pipeline detects shot changes only to pick frames to analyse, and reframes once per segment." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: visual
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Nombre de visages et plan large ou serré : décide le cadrage, estimé sur quelques images.", en: "Number of faces and wide or tight shot: decides the framing, estimated on a few frames." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audio_event
+    importance: medium
+    pipeline_support: absent
+    how_used: { fr: "Rires partagés, éclats de voix : un module de carte audio existe mais n'est pas appelé.", en: "Shared laughter, raised voices: an audio-map module exists but is not called." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audience_heatmap
+    importance: low
+    pipeline_support: supported
+    how_used: { fr: "Courbe « most replayed » quand elle existe.", en: "'Most replayed' curve when it exists." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief de podcast dit qui est mis en avant (invité, hôte, les deux), comment nommer l'émission, et ce qui est exclu : lectures de sponsor, propos de tiers absents, passages hors micro."
+    en: "A podcast brief says who is featured (guest, host, both), how to name the show, and what is excluded: sponsor reads, statements about absent third parties, off-mic passages."
+  base_overrides:
+    - key: audience
+      required: true
+      help: { fr: "Qui doit s'arrêter de défiler : les auditeurs fidèles ou des gens qui ne connaissent pas l'émission.", en: "Who must stop scrolling: loyal listeners or people who do not know the show." }
+      examples: { fr: ["Entrepreneurs francophones qui ne connaissent pas encore l'émission"], en: ["French-speaking entrepreneurs who do not know the show yet"] }
+  fields:
+    - key: show_name
+      required: true
+      kind: text
+      max_chars: 80
+      label: { fr: "Nom de l'émission", en: "Show name" }
+      help: { fr: "À citer en légende quand le brief le demande ; sert aussi au titre écrit.", en: "Cited in the caption when the brief asks; also used for the written title." }
+      examples: { fr: ["Le nom exact de l'émission, tel qu'il s'écrit"], en: ["The show's exact name, as spelled"] }
+      consumed_by: [post_caption, selection_prompt]
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - key: featured_speaker
+      required: true
+      kind: enum
+      options: [guest, host, both, anyone]
+      default: guest
+      label: { fr: "Qui est mis en avant", en: "Who is featured" }
+      help: { fr: "Décide les moments et le cadrage : un clip centré sur l'invité ne montre pas l'hôte qui relance longuement.", en: "Drives moments and framing: a guest-centred clip does not show the host prompting at length." }
+      examples: { fr: ["guest"], en: ["guest"] }
+      consumed_by: [selection_prompt, framing, judge]
+    - key: speaker_names
+      required: false
+      kind: list
+      list_of: text
+      max_items: 6
+      max_chars: 60
+      label: { fr: "Noms des intervenants", en: "Speaker names" }
+      help: { fr: "Orthographe exacte pour les sous-titres, l'attribution des propos et la légende.", en: "Exact spelling for captions, attribution and the post caption." }
+      examples: { fr: ["Prénom Nom de l'invité", "Prénom Nom de l'hôte"], en: ["Guest's first and last name", "Host's first and last name"] }
+      consumed_by: [asr, judge, post_caption]
+    - key: sponsor_reads
+      required: false
+      kind: enum
+      options: [exclude, allow]
+      default: exclude
+      label: { fr: "Lectures de sponsor", en: "Sponsor reads" }
+      help: { fr: "Par défaut, aucun clip ne reprend une publicité lue par l'hôte ou l'invité.", en: "By default no clip reuses an ad read by the host or the guest." }
+      examples: { fr: ["exclude"], en: ["exclude"] }
+      consumed_by: [selection_prompt, judge]
+      evidence: { level: practice, sources: [cr_brief_template], note: "The platform's own brief example for a show asks for no clips of the sponsor reads." }
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: standalone_exchange
+      label: { fr: "Échange autonome", en: "Standalone exchange" }
+      description: { fr: "La question (si elle est nécessaire) et la réponse tiennent seules, sans « comme tu disais ».", en: "The question (when needed) and the answer stand alone, with no 'as you said'." }
+      weight: 0.22
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: surprising_answer
+      label: { fr: "Réponse qui surprend", en: "Surprising answer" }
+      description: { fr: "La phrase la plus inattendue ou la plus tranchée de l'échange, placée au début.", en: "The most unexpected or most decisive line of the exchange, placed first." }
+      weight: 0.20
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: one_story_or_opinion
+      label: { fr: "Une histoire ou une opinion", en: "One story or one opinion" }
+      description: { fr: "Un clip raconte une chose, pas deux sujets collés.", en: "A clip tells one thing, not two topics glued together." }
+      weight: 0.16
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: speaker_on_screen
+      label: { fr: "Locuteur à l'écran", en: "Speaker on screen" }
+      description: { fr: "Celui qui parle est visible et un seul parle à la fois.", en: "The person speaking is visible and one person speaks at a time." }
+      weight: 0.16
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Personne mise en avant, sponsors exclus, sujets évités.", en: "Featured person, excluded sponsors, avoided topics." }
+      weight: 0.14
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: emotional_peak
+      label: { fr: "Pic émotionnel", en: "Emotional peak" }
+      description: { fr: "Rire partagé, tension, aveu.", en: "Shared laugh, tension, admission." }
+      weight: 0.12
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: sponsor_read
+      label: { fr: "Lecture de sponsor", en: "Sponsor read" }
+      rule: { fr: "Publicité lue par l'hôte ou l'invité, quand le brief les exclut.", en: "Ad read by the host or the guest, when the brief excludes them." }
+      severity: reject
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: practice, sources: [cr_brief_template] }
+    - id: reference_back
+      label: { fr: "Renvoi à ce qui précède", en: "Reference to earlier" }
+      rule: { fr: "« Comme tu disais », « ce dont on parlait » sans le contenu dans l'extrait.", en: "'As you said', 'what we were discussing' without the content inside the excerpt." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: crosstalk
+      label: { fr: "Voix qui se chevauchent", en: "Overlapping voices" }
+      rule: { fr: "Une grande part de l'extrait avec deux personnes qui parlent en même temps.", en: "A large share of the excerpt with two people talking at once." }
+      severity: penalize
+      check: llm_video
+      reason_code: audio
+      evidence: { level: hypothesis, sources: [], note: "Threshold to set on the bench (stress source with three or more voices)." }
+    - id: host_filler
+      label: { fr: "Relance sans valeur", en: "Filler prompt" }
+      rule: { fr: "L'extrait est surtout l'hôte qui relance ou reformule.", en: "The excerpt is mostly the host prompting or rephrasing." }
+      severity: penalize
+      check: llm_text
+      reason_code: accroche_faible
+      evidence: { level: hypothesis, sources: [] }
+    - id: cut_ending
+      label: { fr: "Réponse coupée", en: "Cut answer" }
+      rule: { fr: "La réponse s'arrête avant sa dernière phrase.", en: "The answer stops before its last sentence." }
+      severity: reject
+      check: deterministic
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall, lib_judge_interview_vs_vlog] }
+
+durations:
+  min_s: 20
+  ideal_s: 35
+  max_s: 60
+  wanted_max_s: 90
+  evidence: { level: cited, sources: [cr_podcast_campaigns, opus_podcast_layouts, lib_duration_interview] }
+  note:
+    fr: "La plateforme de campagnes cite 20 à 60 s pour les podcasts ; un éditeur d'outil recommande 30 à 90 s, au-dessus de notre plafond de 60 s. Notre seul entretien a une médiane de 30 s (13 clips)."
+    en: "The campaign platform cites 20-60 s for podcasts; a tool vendor recommends 30-90 s, above our 60 s cap. Our only interview has a 30 s median (13 clips)."
+
+structures:
+  - id: qa_exchange
+    fit: primary
+    label: { fr: "Question puis réponse forte", en: "Question then strong answer" }
+    description: { fr: "La question, courte, est dans l'extrait ou en titre écrit ; la réponse est complète.", en: "The short question is in the excerpt or in the written title; the answer is complete." }
+    evidence: { level: cited, sources: [internal_audit_method_b] }
+  - id: story
+    fit: primary
+    label: { fr: "Anecdote", en: "Anecdote" }
+    description: { fr: "Mise en place courte, tension, chute, racontée par une seule personne.", en: "Short setup, tension, punch, told by one person." }
+    evidence: { level: cited, sources: [cr_podcast_campaigns] }
+  - id: claim_proof
+    fit: secondary
+    label: { fr: "Opinion tranchée", en: "Strong opinion" }
+    description: { fr: "Une prise de position puis sa justification.", en: "A stance, then its justification." }
+    evidence: { level: cited, sources: [cr_podcast_campaigns] }
+  - id: reaction
+    fit: secondary
+    label: { fr: "Réaction de l'autre", en: "The other person's reaction" }
+    description: { fr: "La réaction de l'interlocuteur fait la chute ; il faut voir les deux visages, ce que le pipeline ne sait pas faire.", en: "The other person's reaction is the punch; both faces must be visible, which the pipeline cannot do." }
+    evidence: { level: practice, sources: [opus_podcast_layouts] }
+
+hooks:
+  formulas:
+    - id: cold_open_quote
+      label: { fr: "Réplique d'ouverture", en: "Cold-open line" }
+      template: { fr: "Ouvrir sur la phrase la plus forte de la réponse, puis dérouler.", en: "Open on the strongest line of the answer, then unfold." }
+      examples:
+        fr: ["« Le pire conseil qu'on m'ait donné, c'était d'être prudent. »", "« Je suis parti avec un sac et sans plan. »"]
+        en: ["'The worst advice I got was to play it safe.'", "'I left with a bag and no plan.'"]
+      fit: strong
+      use: opening_line
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: open_question
+      label: { fr: "La question de l'hôte", en: "The host's question" }
+      template: { fr: "La question en titre écrit, la réponse comme chute.", en: "The question as the written title, the answer as the payoff." }
+      examples:
+        fr: ["Pourquoi a-t-il tout arrêté à 34 ans ?", "Qu'est-ce que personne ne dit sur ce métier ?"]
+        en: ["Why did he stop everything at 34?", "What does nobody say about this job?"]
+      fit: strong
+      use: hook_title
+      evidence: { level: practice, sources: [highstyle_hooks] }
+    - id: counterintuitive_truth
+      label: { fr: "Contre-pied de l'invité", en: "The guest's contrarian take" }
+      template: { fr: "Une affirmation de l'invité qui contredit l'idée reçue.", en: "A guest statement contradicting received wisdom." }
+      examples:
+        fr: ["« Plus j'ai réussi, moins j'ai travaillé. »", "« Arriver en avance n'a jamais fait de moi le meilleur. »"]
+        en: ["'The more I succeeded, the less I worked.'", "'Showing up early never made me the best.'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: stakes_statement
+      label: { fr: "Ce qui était en jeu", en: "What was at stake" }
+      template: { fr: "Ce que la personne a risqué ou perdu, dit par elle.", en: "What the person risked or lost, in their own words." }
+      examples:
+        fr: ["« J'ai failli perdre la boîte en trois semaines. »", "« À ce moment-là, plus personne ne répondait. »"]
+        en: ["'I almost lost the company in three weeks.'", "'At that point nobody was answering anymore.'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  opening_rules:
+    - id: strongest_line_first
+      rule: { fr: "La phrase la plus surprenante dans les 2 premières secondes, sans bavardage avant.", en: "The most surprising line in the first 2 seconds, no chit-chat before." }
+      window_s: 2
+      check: llm_text
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: speaker_on_screen_at_start
+      rule: { fr: "Le visage de celui qui parle est à l'écran dès la première image.", en: "The speaker's face is on screen from the first frame." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: no_show_intro
+      rule: { fr: "Pas de présentation de l'émission ni de l'invité dans le clip.", en: "No show or guest introduction inside the clip." }
+      window_s: 3
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: answer_finished
+      rule: { fr: "Arrêt après la dernière phrase de la réponse, avant que l'hôte ne relance.", en: "Stop after the answer's last sentence, before the host prompts again." }
+      check: llm_text
+      evidence: { level: measured, sources: [lib_judge_interview_vs_vlog] }
+    - id: terminal_sentence
+      rule: { fr: "Fin sur une phrase terminée de la personne qui répond.", en: "End on a finished sentence by the person answering." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+  rejected_openers:
+    - id: show_intro
+      description: { fr: "Présentation de l'émission ou de l'invité.", en: "Show or guest introduction." }
+      phrases:
+        fr: ["bienvenue dans", "aujourd'hui je reçois", "merci d'être là"]
+        en: ["welcome to", "today my guest is", "thanks for having me"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: reference_back
+      description: { fr: "Renvoi à un passage absent de l'extrait.", en: "Reference to a passage absent from the excerpt." }
+      phrases:
+        fr: ["comme tu disais", "pour revenir à", "tout à l'heure"]
+        en: ["like you said", "going back to", "earlier you said"]
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+edit_preset:
+  layout:
+    default: follow_active_speaker
+    alternatives: [locked_face, fit_blur, split_stack_two]
+    description: { fr: "Cible : source déjà montée en multi-caméra, recadrer chaque plan sur le visage visible, plan par plan ; source en plan large, cadrer la personne qui parle, ou empiler les deux visages pour une réaction. Aujourd'hui : un seul visage verrouillé ou fit_blur par segment, sans suivre les changements de caméra.", en: "Target: for an already edited multi-camera source, reframe every shot on the visible face, shot by shot; for a wide source, frame the person speaking, or stack both faces for a reaction. Today: one locked face or fit_blur per segment, without following camera changes." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, opus_podcast_layouts, vizard_multicam_doc] }
+  captions:
+    theme: standard_karaoke
+    emphasis_keyword: false
+    evidence: { level: cited, sources: [cr_podcast_campaigns], note: "The platform asks for big, easy-to-read captions." }
+  hook_title:
+    enabled: true
+    max_words: 10
+    show_from_s: 0.2
+    show_until_s: 3.0
+    must_differ_from_first_sentence: true
+    evidence: { level: practice, sources: [founder_podcast_edit_ref, internal_audit_effects], note: "Typical use: the host's question as text while the guest answers." }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 2
+        min_gap_s: 6
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.10
+        only_when: { fr: "Sur la phrase forte de la réponse, plan serré sur un seul visage ; jamais en plan à deux.", en: "On the answer's strongest line, tight shot on one face; never on a two-shot." }
+        evidence: { level: practice, sources: [founder_podcast_edit_ref, internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "Music is rare on serious podcast clips and no licensed source is in place." }
+  support:
+    layout: planned
+    captions: supported
+    hook_title: planned
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Un seul entretien noté par le juge : 7 clips publiables sur 9, le meilleur résultat mesuré, sur une source. Aucune note humaine.", en: "A single interview judged: 7 publishable clips out of 9, the best measured result, on one source. No human rating." }
+  checks:
+    - id: ending_complete
+      label: { fr: "Réponse terminée", en: "Answer finished" }
+      question: { fr: "La réponse est-elle terminée avant la relance suivante ?", en: "Is the answer finished before the next prompt?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_interview_vs_vlog] }
+    - id: question_context
+      label: { fr: "Question comprise", en: "Question understood" }
+      question: { fr: "La réponse se comprend-elle sans la question, ou la question est-elle dans le clip ?", en: "Is the answer understandable without the question, or is the question in the clip?" }
+      severity: fatal
+      method: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: right_speaker_on_screen
+      label: { fr: "Bon visage à l'écran", en: "Right face on screen" }
+      question: { fr: "La personne qui parle est-elle visible pendant sa réplique ?", en: "Is the person speaking visible during their line?" }
+      severity: fatal
+      method: llm_video
+      reason_code: mauvais_locuteur
+      evidence: { level: cited, sources: [cr_podcast_campaigns] }
+    - id: attribution
+      label: { fr: "Qui dit quoi", en: "Who says what" }
+      question: { fr: "Le titre et la légende attribuent-ils le propos à la bonne personne ?", en: "Do the title and caption credit the statement to the right person?" }
+      severity: major
+      method: llm_video
+      reason_code: attribution
+      evidence: { level: hypothesis, sources: [] }
+    - id: no_sponsor_read
+      label: { fr: "Pas de sponsor", en: "No sponsor" }
+      question: { fr: "L'extrait est-il exempt de lecture de sponsor quand le brief les exclut ?", en: "Is the excerpt free of sponsor reads when the brief excludes them?" }
+      severity: fatal
+      method: llm_text
+      reason_code: hors_brief
+      evidence: { level: practice, sources: [cr_brief_template] }
+    - id: caption_names
+      label: { fr: "Noms justes", en: "Names right" }
+      question: { fr: "Noms propres, négations et chiffres sont-ils justes dans les sous-titres ?", en: "Are proper names, negations and numbers right in the captions?" }
+      severity: major
+      method: llm_video
+      reason_code: sous_titres
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un extrait de podcast brut est le cas typique du contenu réutilisé : prévoir un titre écrit, un recadrage et des sous-titres de qualité.", en: "A raw podcast excerpt is the textbook case of reused content: plan a written title, reframing and quality captions." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, ig_aggregators_2026, yt_inauthentic_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Le contenu réutilisé n'est monétisable que si l'apport est visible, même avec la permission de l'émission ; au-delà d'une minute, une revendication de droits bloque le Short partout.", en: "Reused content is monetizable only if the contribution is visible, even with the show's permission; past one minute, a copyright claim blocks the Short everywhere." }
+    evidence: { level: cited, sources: [yt_inauthentic_content, yt_shorts_length] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["20 à 60 s le plus souvent ; la durée du brief prime", "Personne qui parle dans le cadre 9:16, gros sous-titres lisibles", "Épisodes fournis uniquement", "Nom de l'émission ou de la marque en légende quand le brief le demande", "Pas de clip des lectures de sponsor"]
+    en: ["Mostly 20 to 60 s; the brief's length wins", "Person speaking inside the 9:16 frame, big readable captions", "Provided episodes only", "Show or brand name in the caption when the brief asks", "No clips of sponsor reads"]
+  typical_rejections:
+    fr: ["Mention absente ou reformulée", "Durée hors brief", "Mention publicitaire absente", "Même publication soumise à deux campagnes"]
+    en: ["Missing or paraphrased mention", "Length outside the brief", "Missing ad disclosure", "Same post submitted to two campaigns"]
+  notes: { fr: "32 campagnes podcast et interview ouvertes le 12/11/2026 sur la plateforme étudiée ; une campagne d'exemple payait 1,50 $ les 1 000 vues, ce n'est pas un taux de marché. Les épisodes complets dépassent souvent les 30 ou 60 min autorisées par nos offres.", en: "32 podcast and interview campaigns open on 2026-11-12 on the platform studied; one example campaign paid 1.50 USD per 1,000 views, which is not a market rate. Full episodes often exceed the 30 or 60 min our plans allow." }
+  evidence: { level: cited, sources: [cr_podcast_campaigns, cr_brief_template, cr_why_rejected] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 3
+  scope_today: { fr: "Podcasts filmés en plan fixe sur une personne ou en plan large (fit_blur), épisodes de 60 min au plus ; les sources déjà montées en multi-caméra ne sont recadrées qu'une fois par segment.", en: "Podcasts filmed with a fixed shot on one person or wide (fit_blur), episodes up to 60 min; already edited multi-camera sources are reframed only once per segment." }
+  reason:
+    fr: "La parole porte la valeur et le seul entretien noté a donné 7 clips publiables sur 9 au juge, le meilleur score mesuré. Mais le pipeline ne sait ni qui parle, ni suivre les changements de caméra d'une source déjà montée : un centre de recadrage par segment peut viser le vide ou la mauvaise personne. Les épisodes complets dépassent souvent les durées des offres."
+    en: "Speech carries the value and the only judged interview gave 7 publishable clips out of 9, the best measured score. But the pipeline knows neither who speaks nor how to follow the camera changes of an edited source: one crop centre per segment can aim at empty space or the wrong person. Full episodes often exceed plan lengths."
+  quality_evidence: judge_only
+  missing:
+    - id: shot_aware_framing
+      description: { fr: "Détecter les changements de caméra et recadrer chaque plan sur le visage visible (détecteur de visages sous licence commerciale).", en: "Detect camera changes and reframe every shot on the visible face (commercially licensed face detector)." }
+      effort: M
+      blocking: true
+    - id: diarization
+      description: { fr: "Qui parle quand : diarisation fournie par l'ASR ou modèle sous licence commerciale.", en: "Who speaks when: diarization from the ASR or a commercially licensed model." }
+      effort: M
+      blocking: false
+    - id: active_speaker_layout
+      description: { fr: "Cadrage sur la personne qui parle et plan à deux visages empilés pour les réactions.", en: "Framing on the person speaking and a stacked two-face layout for reactions." }
+      effort: L
+      blocking: false
+    - id: long_episodes
+      description: { fr: "Épisodes de plus de 60 min : décision d'offre et de crédits, pas seulement technique.", en: "Episodes over 60 min: a plan and credit decision, not only a technical one." }
+      effort: S
+      blocking: false
+    - id: sentence_true_endings
+      description: { fr: "Fins sur phrase terminée (spec B1).", en: "Sentence-true endings (B1 spec)." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=Bsnf52K8Kg4"
+    title: "COMMENT DEVENIR MEILLEUR QUE 99 % DES GENS AU TRAVAIL : LES CONSEILS DE CE GRAND PATRON FRANÇAIS"
+    channel: "LEGEND"
+    language: fr
+    purpose: nominal
+    why: { fr: "Podcast français en studio, déjà monté en multi-caméra : teste le recadrage plan par plan.", en: "French studio podcast, already edited multi-camera: tests shot-by-shot reframing." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=mibOt0yt5Hk"
+    title: "J'aurais pu parler 5h de plus avec Alexandre Astier"
+    channel: "HugoDécrypte - Grands formats"
+    language: fr
+    purpose: nominal
+    why: { fr: "Entretien français avec humour et rires partagés : teste les ruptures de ton.", en: "French interview with humour and shared laughter: tests tone shifts." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=DNKpou9EhaQ"
+    title: "Métadonnées, l'arme invisible, Sommes nous déjà tous fichés ? Alexis Roussel"
+    channel: "Thinkerview"
+    language: fr
+    purpose: stress
+    why: { fr: "Long direct en français, intervieweur hors champ : teste la question incluse et la durée au-delà des offres.", en: "Long French live, interviewer off camera: tests question inclusion and length beyond our plans." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=pz6jhMPA-2w"
+    title: "Ramit Sethi: Never Split The Bill, It's A Red Flag & Renting Isn't Wasting Money!"
+    channel: "The Diary Of A CEO"
+    language: en
+    purpose: nominal
+    why: { fr: "Podcast business anglais en multi-caméra, chiffres d'argent à qualifier.", en: "English multi-camera business podcast, money figures to qualify." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=_Jhu2gMnd0g"
+    title: "Ethan Klein Has Risen + The Great Nanny Lobster Debate"
+    channel: "FLAGRANT"
+    language: en
+    purpose: stress
+    why: { fr: "Trois voix ou plus qui se chevauchent : teste le refus du brouhaha. Contenu adulte.", en: "Three or more overlapping voices: tests crosstalk refusal. Adult content." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_duration_interview, lib_judge_interview_vs_vlog]
+  limits:
+    fr: "La bibliothèque ne contient qu'un entretien (13 clips), toujours cadré sur un visage ; aucune donnée sur le multi-caméra, le locuteur actif ou les voix qui se chevauchent. Les règles viennent de la plateforme de campagnes (exemples illustratifs) et de documentations d'outils."
+    en: "The library holds a single interview (13 clips), always framed on one face; no data on multi-camera, active speaker or overlapping voices. Rules come from the campaign platform (illustrative examples) and tool documentation."

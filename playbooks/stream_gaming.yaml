@@ -1,0 +1,421 @@
+schema_version: "1"
+id: stream_gaming
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Stream et gaming (Twitch, Kick, rediffusions YouTube)", en: "Stream and gaming (Twitch, Kick, YouTube replays)" }
+definition:
+  fr: "Un streamer joue en direct avec une facecam, un chat et parfois des invités, pendant des heures. Les bons moments sont des réactions, des exploits, des échecs drôles ou des échanges avec le chat. Ils sont dans l'image, le son du jeu, les rires et le chat, rarement dans une phrase complète : c'est l'inverse de ce que voit un pipeline piloté par le transcript."
+  en: "A streamer plays live with a facecam, a chat and sometimes guests, for hours. Good moments are reactions, feats, funny failures or chat exchanges. They live in the picture, the game sound, laughter and the chat, rarely in a complete sentence: the opposite of what a transcript-driven pipeline sees."
+
+routing:
+  cues:
+    fr: ["Facecam dans un coin de l'image de jeu", "Direct de plusieurs heures, rediffusion complète", "Chat visible ou mentionné, alertes, invités en vocal"]
+    en: ["Facecam in a corner of the game picture", "Multi-hour live, full replay", "Visible or mentioned chat, alerts, guests on voice"]
+  neighbours:
+    - type: podcast_interview
+      rule: { fr: "Un direct sans jeu, en discussion à plusieurs : prendre podcast_interview.", en: "A live without a game, a multi-person discussion: use podcast_interview." }
+    - type: comedy_humor
+      rule: { fr: "Un humoriste sur scène, même diffusé en direct : prendre comedy_humor.", en: "A comedian on stage, even streamed live: use comedy_humor." }
+
+typical_sources:
+  - { fr: "Rediffusion (VOD) d'un live Twitch ou Kick", en: "Twitch or Kick live replay (VOD)" }
+  - { fr: "Rediffusion d'un live YouTube de jeu avec facecam", en: "YouTube gaming live replay with facecam" }
+  - { fr: "Live à plusieurs invités en vocal", en: "Multi-guest live on voice chat" }
+
+signals:
+  - id: speech
+    importance: medium
+    pipeline_support: supported
+    how_used: { fr: "Réactions parlées, blagues, échanges avec les invités. Les cris et onomatopées ne font pas de phrase et la parole couvre le jeu.", en: "Spoken reactions, jokes, exchanges with guests. Shouts and sound effects are not sentences, and speech overlaps the game." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: chat
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Un pic de messages ou d'émotes marque un moment ; la recherche l'a montré sur des diffusions de jeu, et les clips faits par les spectateurs, triés par vues, sont un signal prêt à l'emploi. Rien n'est ingéré aujourd'hui.", en: "A spike of messages or emotes marks a moment; research showed it on game broadcasts, and viewer-made clips sorted by views are a ready-made signal. Nothing is ingested today." }
+    evidence: { level: cited, sources: [fu_2017_chat_highlights, twitch_api_clips] }
+  - id: audio_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Pics de volume, rires, cris : indices de moments forts ; un module de carte audio existe mais n'est pas appelé.", en: "Volume spikes, laughter, shouts: hints of strong moments; an audio-map module exists but is not called." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: game_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Élimination, victoire, boss : événement lisible à l'image ou par une API du jeu. Rien n'est branché.", en: "Elimination, win, boss: an event readable in the picture or through a game API. Nothing is wired." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: visual
+    importance: high
+    pipeline_support: partial
+    how_used: { fr: "Facecam et jeu doivent rester lisibles tous les deux ; la vision regarde quelques images, sans repérer les deux zones.", en: "Facecam and game must both stay legible; vision looks at a few frames without locating the two areas." }
+    evidence: { level: practice, sources: [eklipse_vertical, internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief de stream dit quel streamer et quel jeu, ce qu'on garde (réaction, exploit, humour), la mise en page, et ce qui est interdit : musique de tiers, extraits d'un autre streamer, sens déformé."
+    en: "A stream brief says which streamer and game, what to keep (reaction, feat, humour), the layout, and what is forbidden: third-party music, another streamer's footage, distorted meaning."
+  base_overrides:
+    - key: music_policy
+      required: true
+      default: no_third_party_music
+      help: { fr: "La musique de tiers d'un stream reste à la charge de celui qui publie.", en: "Third-party music in a stream remains the poster's responsibility." }
+    - key: rights_basis
+      required: true
+      help: { fr: "Pouvoir faire un clip sur Twitch ou Kick ne donne pas le droit de le reposter contre rémunération.", en: "Being able to clip on Twitch or Kick does not give the right to repost it for pay." }
+  fields:
+    - key: streamer_name
+      required: true
+      kind: text
+      max_chars: 60
+      label: { fr: "Streamer", en: "Streamer" }
+      help: { fr: "Nom à citer en légende et à bien orthographier.", en: "Name to cite in the caption and to spell right." }
+      examples: { fr: ["Le pseudo exact du streamer"], en: ["The streamer's exact handle"] }
+      consumed_by: [post_caption, asr]
+    - key: game_title
+      required: true
+      kind: text
+      max_chars: 80
+      label: { fr: "Jeu", en: "Game" }
+      help: { fr: "Le jeu et le mode : aide à comprendre ce qui est un exploit et à écrire les termes justes.", en: "The game and the mode: helps tell what is a feat and write the right terms." }
+      examples: { fr: ["Un jeu de tir en équipe, mode classé"], en: ["A team shooter, ranked mode"] }
+      consumed_by: [selection_prompt, asr]
+    - key: moment_type
+      required: true
+      kind: enum
+      options: [funny_fail, clutch_play, rage_reaction, chat_interaction, story_time]
+      label: { fr: "Type de moment", en: "Moment type" }
+      help: { fr: "Ce que l'on clippe en priorité.", en: "What to clip first." }
+      examples: { fr: ["funny_fail : un échec drôle avec une réaction forte"], en: ["funny_fail: a funny failure with a strong reaction"] }
+      consumed_by: [selection_prompt, judge]
+    - key: layout_preference
+      required: false
+      kind: enum
+      options: [facecam_top_game_bottom, game_top_facecam_bottom, game_only]
+      default: facecam_top_game_bottom
+      label: { fr: "Mise en page", en: "Layout" }
+      help: { fr: "Facecam en haut et jeu en bas par défaut ; jeu seul quand il n'y a pas de facecam utilisable.", en: "Facecam on top and game below by default; game only when there is no usable facecam." }
+      examples: { fr: ["facecam_top_game_bottom"], en: ["facecam_top_game_bottom"] }
+      consumed_by: [render, framing]
+      evidence: { level: practice, sources: [cutpro_gameplay, oakgen_facecam_layout, streamhub_layouts], note: "Two clip guides put the facecam on top; a stream-layout blog describes the opposite for live layouts; one guide says no platform sets the split." }
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: reaction_peak
+      label: { fr: "Pic de réaction", en: "Reaction peak" }
+      description: { fr: "Cri, rire, silence sidéré de la personne à la caméra.", en: "Scream, laugh or stunned silence from the person on camera." }
+      weight: 0.26
+      evidence: { level: practice, sources: [cr_streamers, cutpro_gameplay] }
+    - id: setup_payoff_clear
+      label: { fr: "Situation et chute claires", en: "Clear setup and payoff" }
+      description: { fr: "On comprend la situation de jeu en 3 s et ce qui se passe ensuite.", en: "The game situation is clear within 3 s and so is what happens next." }
+      weight: 0.22
+      evidence: { level: practice, sources: [cr_streamers, cutpro_gameplay] }
+    - id: both_panes_legible
+      label: { fr: "Facecam et jeu lisibles", en: "Facecam and game legible" }
+      description: { fr: "La réaction et l'action se voient sur un téléphone.", en: "The reaction and the action are visible on a phone." }
+      weight: 0.16
+      evidence: { level: practice, sources: [eklipse_vertical, cutpro_gameplay] }
+    - id: crowd_signal
+      label: { fr: "Signal du public", en: "Crowd signal" }
+      description: { fr: "Pic de chat, clip de spectateur ou pic audio qui confirme le moment (indisponible aujourd'hui).", en: "Chat spike, viewer clip or audio spike confirming the moment (unavailable today)." }
+      weight: 0.14
+      evidence: { level: cited, sources: [fu_2017_chat_highlights, twitch_api_clips] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Type de moment, streamer, musique.", en: "Moment type, streamer, music." }
+      weight: 0.12
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: shareability
+      label: { fr: "Partageable hors communauté", en: "Shareable outside the community" }
+      description: { fr: "Compris sans connaître le jeu ni les blagues internes.", en: "Understood without knowing the game or the in-jokes." }
+      weight: 0.10
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: protected_music
+      label: { fr: "Musique protégée", en: "Protected music" }
+      rule: { fr: "Musique de tiers audible : risque de son coupé ou de revendication.", en: "Third-party music audible: mute or claim risk." }
+      severity: reject
+      check: llm_video
+      reason_code: musique_protegee
+      evidence: { level: cited, sources: [cr_streamers, cr_brief_template] }
+    - id: meaning_changed
+      label: { fr: "Sens déformé", en: "Meaning changed" }
+      rule: { fr: "Une coupe qui change ce que le streamer voulait dire.", en: "A cut that changes what the streamer meant." }
+      severity: reject
+      check: llm_text
+      reason_code: sens_deforme
+      evidence: { level: cited, sources: [cr_streamers] }
+    - id: platform_unsafe
+      label: { fr: "Propos hors règles", en: "Statements against the rules" }
+      rule: { fr: "Insultes ciblées ou contenu que la plateforme ou le brief refuse.", en: "Targeted slurs or content the platform or the brief refuses." }
+      severity: reject
+      check: llm_text
+      reason_code: contenu_explicite
+      evidence: { level: practice, sources: [findclout_rejections] }
+    - id: in_joke
+      label: { fr: "Blague interne", en: "In-joke" }
+      rule: { fr: "Dépend d'une référence au live ou au chat que le clip ne montre pas.", en: "Depends on a live or chat reference the clip does not show." }
+      severity: penalize
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: hypothesis, sources: [] }
+
+durations:
+  min_s: 15
+  ideal_s: 30
+  max_s: 60
+  evidence: { level: cited, sources: [cr_streamers, twitch_api_clips, kick_clips_help] }
+  note:
+    fr: "Un clip Twitch dure 5 à 60 s, un clip Kick 10 à 180 s. Aucune durée recommandée chiffrée et fiable n'a été trouvée pour un clip de stream reposté."
+    en: "A Twitch clip lasts 5 to 60 s, a Kick clip 10 to 180 s. No reliable recommended length was found for a reposted stream clip."
+
+structures:
+  - id: reaction
+    fit: primary
+    label: { fr: "Situation puis réaction", en: "Situation then reaction" }
+    description: { fr: "Une situation de jeu claire, puis la réaction du joueur.", en: "A clear game situation, then the player's reaction." }
+    evidence: { level: practice, sources: [cr_streamers, cutpro_gameplay] }
+  - id: highlight_moment
+    fit: primary
+    label: { fr: "Exploit ou échec", en: "Feat or failure" }
+    description: { fr: "Une action réussie ou ratée avec le contexte minimal.", en: "A success or failure with minimal context." }
+    evidence: { level: practice, sources: [cr_streamers] }
+  - id: story
+    fit: secondary
+    label: { fr: "Histoire racontée", en: "Story told" }
+    description: { fr: "Quand le streamer raconte une anecdote : le seul cas où le transcript suffit.", en: "When the streamer tells an anecdote: the only case where the transcript is enough." }
+    evidence: { level: hypothesis, sources: [] }
+
+hooks:
+  formulas:
+    - id: reaction_first
+      label: { fr: "La réaction d'abord", en: "Reaction first" }
+      template: { fr: "Ouvrir au pic, ou juste avant, puis montrer pourquoi.", en: "Open at the peak, or just before it, then show why." }
+      examples:
+        fr: ["Il hurle, puis on voit pourquoi : la porte s'ouvre derrière lui.", "« Non, non, non, pas ça ! » et la partie bascule."]
+        en: ["He screams, then we see why: the door opens behind him.", "'No, no, no, not that!' and the match flips."]
+      fit: strong
+      use: opening_line
+      evidence: { level: practice, sources: [cutpro_gameplay, eklipse_vertical] }
+    - id: challenge_setup
+      label: { fr: "Défi posé", en: "Challenge set" }
+      template: { fr: "Annoncer l'enjeu (gage, dernier point de vie) puis montrer.", en: "Announce the stakes (a dare, the last hit point) then show." }
+      examples:
+        fr: ["S'il perd ce duel, il mange une cuillère de piment.", "Dernier point de vie, et la zone se referme."]
+        en: ["If he loses this duel, he eats a spoon of chili.", "Last hit point, and the zone is closing."]
+      fit: strong
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: cold_open_quote
+      label: { fr: "Réplique d'ouverture", en: "Opening line" }
+      template: { fr: "Une phrase forte du streamer en ouverture.", en: "A strong line from the streamer to open." }
+      examples:
+        fr: ["« Je te jure que je n'ai jamais vu ça de ma vie. »", "« C'est exactement la pire chose qui pouvait arriver. »"]
+        en: ["'I swear I have never seen that in my life.'", "'That is exactly the worst thing that could happen.'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: hypothesis, sources: [] }
+  opening_rules:
+    - id: start_on_action
+      rule: { fr: "Couper le début pour ouvrir sur l'action ou la réaction, sans attente.", en: "Trim the start so the clip opens on action or reaction, no waiting." }
+      window_s: 2
+      check: llm_video
+      evidence: { level: practice, sources: [eklipse_vertical, cutpro_gameplay] }
+    - id: both_visible_first_frame
+      rule: { fr: "La première image montre la facecam et le jeu lisibles, ou le jeu seul s'il n'y a pas de facecam utilisable.", en: "The first frame shows facecam and game legibly, or the game alone when there is no usable facecam." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: practice, sources: [oakgen_facecam_layout, eklipse_vertical] }
+  ending_rules:
+    - id: stop_after_reaction
+      rule: { fr: "Arrêt juste après la réaction, avant la reprise du jeu.", en: "Stop right after the reaction, before play resumes." }
+      check: llm_video
+      evidence: { level: practice, sources: [cutpro_gameplay] }
+    - id: meaning_kept
+      rule: { fr: "Ne jamais couper de façon à changer le sens des propos du streamer.", en: "Never cut so as to change the meaning of the streamer's words." }
+      check: llm_text
+      evidence: { level: cited, sources: [cr_streamers] }
+  rejected_openers:
+    - id: stream_chitchat
+      description: { fr: "Bavardage de début de live, salutations au chat, remerciements pour les dons.", en: "Start-of-stream chit-chat, greeting the chat, thanking for donations." }
+      phrases:
+        fr: ["salut le chat", "merci pour le sub", "on attend encore"]
+        en: ["hey chat", "thanks for the sub", "waiting for people"]
+      evidence: { level: hypothesis, sources: [] }
+    - id: loading_screen
+      description: { fr: "Écran de chargement ou menu du jeu.", en: "Loading screen or game menu." }
+      evidence: { level: practice, sources: [eklipse_vertical] }
+
+edit_preset:
+  layout:
+    default: facecam_over_game
+    alternatives: [fit_blur, locked_face]
+    description: { fr: "Cible, comme le demande le fondateur : facecam en haut, jeu en bas, découpés séparément (point de départ cité : 1080×640 au-dessus de 1080×1280) ; jeu seul quand il n'y a pas de facecam utilisable. Le moteur de rendu n'a aucune mise en page à deux zones : aujourd'hui, seulement fit_blur ou un visage verrouillé.", en: "Target, as the founder asks: facecam on top, game below, cropped separately (a cited starting point: 1080x640 above 1080x1280); game alone when there is no usable facecam. The renderer has no two-area layout: today, only fit_blur or a locked face." }
+    evidence: { level: practice, sources: [cutpro_gameplay, oakgen_facecam_layout, internal_audit_pipeline] }
+  captions:
+    theme: reaction_pop
+    emphasis_keyword: false
+    evidence: { level: practice, sources: [internal_audit_effects], note: "Two words per group; captions belong at the seam between facecam and game, a position the renderer cannot choose yet." }
+  hook_title:
+    enabled: false
+    max_words: 6
+    show_from_s: 0.2
+    show_until_s: 2.0
+    must_differ_from_first_sentence: true
+    evidence: { level: hypothesis, sources: [] }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 2
+        min_gap_s: 6
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.10
+        only_when: { fr: "Sur la zone facecam au pic de réaction ; jamais sur la zone de jeu.", en: "On the facecam area at the reaction peak; never on the game area." }
+        evidence: { level: hypothesis, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: cited, sources: [cr_streamers], note: "No music is added: anything not the streamer's or the campaign's must be cleared by the poster." }
+  support:
+    layout: planned
+    captions: partial
+    hook_title: supported
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun clip de stream dans la bibliothèque, et aucun signal audio ou de chat pour recouper le juge.", en: "No stream clip in the library, and no audio or chat signal to cross-check the judge." }
+  checks:
+    - id: reaction_complete
+      label: { fr: "Réaction complète", en: "Reaction complete" }
+      question: { fr: "La réaction ou l'exploit arrive-t-il en entier dans le clip ?", en: "Does the reaction or the feat land in full inside the clip?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: practice, sources: [cr_streamers] }
+    - id: both_panes_legible
+      label: { fr: "Deux zones lisibles", en: "Both areas legible" }
+      question: { fr: "Facecam et jeu sont-ils lisibles sur un téléphone, sans bandes noires ?", en: "Are facecam and game legible on a phone, with no black bars?" }
+      severity: fatal
+      method: llm_video
+      reason_code: cadrage
+      evidence: { level: practice, sources: [eklipse_vertical] }
+    - id: music_clear
+      label: { fr: "Pas de musique protégée", en: "No protected music" }
+      question: { fr: "Aucune musique de tiers audible ?", en: "No third-party music audible?" }
+      severity: fatal
+      method: llm_video
+      reason_code: musique_protegee
+      evidence: { level: cited, sources: [cr_streamers] }
+    - id: meaning_unchanged
+      label: { fr: "Sens inchangé", en: "Meaning unchanged" }
+      question: { fr: "La coupe garde-t-elle le sens des propos ?", en: "Does the cut keep the meaning of the words?" }
+      severity: fatal
+      method: llm_text
+      reason_code: sens_deforme
+      evidence: { level: cited, sources: [cr_streamers] }
+    - id: understood_without_game
+      label: { fr: "Compris sans connaître le jeu", en: "Understood without knowing the game" }
+      question: { fr: "Un spectateur qui ne connaît pas le jeu comprend-il ?", en: "Does a viewer who does not know the game understand?" }
+      severity: major
+      method: llm_video
+      reason_code: ouverture_sans_contexte
+      evidence: { level: hypothesis, sources: [] }
+
+platform_rules:
+  - platform: twitch
+    rule: { fr: "Un clip Twitch dure au plus 60 s ; l'API renvoie les clips des spectateurs triés par vues. Pouvoir faire un clip ne donne pas le droit de le reposter contre rémunération hors d'une campagne.", en: "A Twitch clip lasts at most 60 s; the API returns viewers' clips sorted by views. Being able to clip does not give the right to repost it for pay outside a campaign." }
+    evidence: { level: cited, sources: [twitch_api_clips, cr_streamers] }
+  - platform: kick
+    rule: { fr: "Un clip Kick dure 10 à 180 s.", en: "A Kick clip lasts 10 to 180 s." }
+    evidence: { level: cited, sources: [kick_clips_help] }
+  - platform: all_short_form
+    rule: { fr: "Tout ce qui n'appartient ni au streamer ni à la campagne, musique comprise, reste à la charge de celui qui publie ; un extrait sans apport tombe sous les règles de contenu non original.", en: "Anything belonging to neither the streamer nor the campaign, music included, remains the poster's responsibility; an excerpt with nothing added falls under unoriginal-content rules." }
+    evidence: { level: cited, sources: [cr_streamers, tiktok_integrity, ig_aggregators_2026] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Recadrage 9:16 qui garde la caméra et le jeu", "Sous-titres courts", "Images fournies par la campagne, sous licence pour cette campagne seulement", "Mention du streamer", "Mention publicitaire au début du clip"]
+    en: ["9:16 crop keeping camera and game", "Short captions", "Campaign footage, licensed for that campaign only", "Streamer mention", "Ad disclosure at the start of the clip"]
+  typical_rejections:
+    fr: ["Logo masqué par les sous-titres ou mauvais format", "Musique commerciale ajoutée", "Source hors de celles autorisées", "Règle invoquée qui n'est que dans le chat"]
+    en: ["Logo hidden by captions or wrong format", "Commercial music added", "Source outside the allowed ones", "A rule invoked that only lives in the chat"]
+  notes: { fr: "23 campagnes de streamers ouvertes le 10/12/2026 sur la plateforme étudiée : la demande existe. Certaines fournissent des VOD complètes. Une règle écrite seulement dans le chat ne peut pas servir à refuser un clip.", en: "23 streamer campaigns open on 2026-12-10 on the platform studied: the demand exists. Some provide full VODs. A rule written only in the chat cannot be used to reject a clip." }
+  evidence: { level: cited, sources: [cr_streamers, findclout_rejections] }
+
+readiness:
+  level: not_ready
+  assessed_on: "2026-12-21"
+  launch_order: 8
+  scope_today: { fr: "Aucun. Seule exception : un streamer qui raconte une histoire face caméra, traité comme personal_development.", en: "None. Only exception: a streamer telling a story to camera, handled as personal_development." }
+  reason:
+    fr: "Quatre blocages cumulés : l'entrée n'accepte que YouTube et Vimeo, les offres limitent les sources à 30 ou 60 min alors qu'une rediffusion dure des heures, les signaux du moment (chat, clips des spectateurs, pics audio, événement de jeu) ne sont pas lus, et la mise en page facecam au-dessus du jeu n'existe pas. La demande, elle, existe."
+    en: "Four stacked blockers: input accepts only YouTube and Vimeo, plans cap sources at 30 or 60 min while a replay lasts hours, the moment signals (chat, viewer clips, audio spikes, game events) are not read, and the facecam-over-game layout does not exist. The demand does exist."
+  quality_evidence: none
+  missing:
+    - id: long_replay_ingestion
+      description: { fr: "Accepter les rediffusions de plusieurs heures (YouTube d'abord, Twitch et Kick ensuite) avec un autre modèle de crédits.", en: "Accept multi-hour replays (YouTube first, then Twitch and Kick) with a different credit model." }
+      effort: L
+      blocking: true
+    - id: crowd_signals
+      description: { fr: "Présélectionner les moments par les clips des spectateurs, le chat et les pics audio, avant tout appel de modèle.", en: "Pre-select moments from viewer clips, chat and audio spikes, before any model call." }
+      effort: L
+      blocking: true
+    - id: facecam_over_game_layout
+      description: { fr: "Repérer la zone facecam une fois par source, découper les deux zones, les empiler ; sous-titres à la jonction.", en: "Locate the facecam area once per source, crop both areas, stack them; captions at the seam." }
+      effort: L
+      blocking: true
+    - id: native_video_pass
+      description: { fr: "Passe vidéo native avec le son sur les moments présélectionnés.", en: "Native video pass with sound on pre-selected moments." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=ehB-xbbO8fo"
+    title: "MASTERKILL FORTNITE AVEC MICHOU, INOXTAG ET DOIGBY - Live Complet GOTAGA"
+    channel: "Gotaga Replay"
+    language: fr
+    purpose: nominal
+    why: { fr: "Rediffusion YouTube d'un live à plusieurs voix : facecam et jeu, pics d'excitation.", en: "YouTube replay of a multi-voice live: facecam and game, excitement spikes." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=9Z2nWDw9_Fk"
+    title: "UN ASSASSIN EST PARMI NOUS 👀 (Haunted Heist ft. Squeezie, Locklear, Doigby & Yann) - Live Complet"
+    channel: "Gotaga Replay"
+    language: fr
+    purpose: nominal
+    why: { fr: "Jeu social à plusieurs invités et longues manches.", en: "Social game with several guests and long rounds." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=OwsCtm3HMYc"
+    title: "NINJA LIVE ON YOUTUBE-FORTNITE WITH TIMTHETATMAN, COURAGE, AND DRLUPO"
+    channel: "Ninja"
+    language: en
+    purpose: nominal
+    why: { fr: "Live en anglais, facecam et jeu, plusieurs invités.", en: "English live, facecam and game, several guests." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=auQtPDVbumw"
+    title: "Une line-up IMPROBABLE - Among Us (rediffusion complète)"
+    channel: "Ponce Replay"
+    language: fr
+    purpose: stress
+    why: { fr: "Discussion à beaucoup de voix, avec ou sans écran de jeu : cas où la parole domine.", en: "Many voices, with or without the game screen: a case where speech dominates." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucun clip de stream en interne. Les formats viennent de la plateforme de campagnes, de documentations officielles et de blogs d'outils qui se contredisent sur la mise en page. La détection de moments par le chat repose sur une étude de 2017 sur un seul jeu."
+    en: "No stream clip internally. Formats come from the campaign platform, official documentation and tool blogs that contradict each other on layout. Chat-based moment detection rests on a 2017 study of a single game."

@@ -1,0 +1,250 @@
+# Base brief shared by every campaign type.
+# - stored_today: true  -> the field is a column of public.campaigns today (db/migrations/0002_campaigns_costs_vision.sql).
+#   validate.py checks the column, its length limit and the API/sanitizer limits against the code.
+# - stored_today: false -> proposed field. It needs the migration described in docs/second-brain.md
+#   (campaigns.playbook_id + campaigns.brief jsonb), which waits for Augustin's approval.
+# - consumed_today: what reads the field in production today (internal pipeline audit, 2026-12-21).
+# - consumed_by: what must read it once playbooks are wired. A field nothing reads is not allowed.
+# Type playbooks can make a base field required or give type-specific help (brief.base_overrides).
+schema_version: "1"
+fields:
+  - key: name
+    stored_today: true
+    column: campaigns.name
+    required: true
+    kind: text
+    max_chars: 80
+    label: { fr: "Nom de la campagne", en: "Campaign name" }
+    help:
+      fr: "Un nom pour vous retrouver : client et objet. Il n'influence presque pas la sélection."
+      en: "A name to find it again: client and purpose. It barely influences selection."
+    examples: { fr: ["Lancement formation e-commerce, janvier"], en: ["E-commerce course launch, January"] }
+    consumed_today: [selection_prompt]
+    consumed_by: [selection_prompt, delivery_report]
+
+  - key: audience
+    stored_today: true
+    column: campaigns.audience
+    required: false
+    kind: text
+    max_chars: 400
+    label: { fr: "Audience visée", en: "Target audience" }
+    help:
+      fr: "Une personne précise plutôt qu'un marché : situation, niveau, ce qu'elle veut obtenir ou éviter."
+      en: "A specific person rather than a market: situation, level, what they want to get or avoid."
+    examples: { fr: ["Salariés de 25-35 ans qui veulent lancer une activité le soir"], en: ["Employees aged 25-35 who want to start a side business"] }
+    consumed_today: [selection_prompt, score]
+    consumed_by: [selection_prompt, editorial_audit, judge, score]
+
+  - key: niche
+    stored_today: true
+    column: campaigns.niche
+    required: false
+    kind: text
+    max_chars: 120
+    label: { fr: "Niche", en: "Niche" }
+    help:
+      fr: "Le sujet de la chaîne en quelques mots. Le type de campagne décrit le format ; la niche décrit le sujet."
+      en: "The channel's subject in a few words. The campaign type describes the format; the niche describes the subject."
+    examples: { fr: ["E-commerce et dropshipping"], en: ["E-commerce and dropshipping"] }
+    consumed_today: [selection_prompt, score]
+    consumed_by: [selection_prompt, score]
+
+  - key: tone
+    stored_today: true
+    column: campaigns.tone
+    required: false
+    kind: text
+    max_chars: 120
+    label: { fr: "Ton", en: "Tone" }
+    help:
+      fr: "Sert à départager deux moments de valeur égale. Ne remplace pas une règle : une interdiction va dans « sujets à éviter »."
+      en: "Used to break ties between two moments of equal value. It is not a rule: a ban goes in 'topics to avoid'."
+    examples: { fr: ["Direct, concret, sans jargon"], en: ["Direct, concrete, jargon-free"] }
+    consumed_today: [selection_prompt]
+    consumed_by: [selection_prompt, editorial_audit]
+
+  - key: goal
+    stored_today: true
+    column: campaigns.goal
+    required: false
+    kind: text
+    max_chars: 400
+    label: { fr: "Objectif", en: "Goal" }
+    help:
+      fr: "Le résultat attendu des clips, en une phrase : faire connaître, amener vers une offre, faire écouter un épisode."
+      en: "The result expected from the clips, in one sentence: awareness, drive to an offer, get an episode played."
+    examples: { fr: ["Amener vers la formation gratuite en bio"], en: ["Drive viewers to the free training in the bio"] }
+    consumed_today: [selection_prompt, score]
+    consumed_by: [selection_prompt, editorial_audit, score]
+
+  - key: avoid_topics
+    stored_today: true
+    column: campaigns.avoid_topics
+    required: false
+    kind: list
+    list_of: text
+    max_items: 20
+    max_chars: 80
+    label: { fr: "Sujets à éviter", en: "Topics to avoid" }
+    help:
+      fr: "Tout ce qui ferait refuser un clip : concurrents, sujets sensibles, personnes à ne pas montrer. Un élément par ligne."
+      en: "Anything that would get a clip refused: competitors, sensitive subjects, people not to show. One item per line."
+    examples: { fr: ["Crypto", "Vie privée de l'invité"], en: ["Crypto", "The guest's private life"] }
+    consumed_today: [selection_prompt, score]
+    consumed_by: [selection_prompt, editorial_audit, judge, score]
+
+  - key: example_hooks
+    stored_today: true
+    column: campaigns.example_hooks
+    required: false
+    kind: list
+    list_of: text
+    max_items: 10
+    max_chars: 160
+    label: { fr: "Accroches d'exemple", en: "Example hooks" }
+    help:
+      fr: "Deux ou trois accroches que vous aimez. Elles donnent un registre ; elles ne sont jamais recopiées."
+      en: "Two or three hooks you like. They set a register; they are never copied."
+    examples: { fr: ["L'erreur qui coûte le plus cher aux débutants"], en: ["The mistake that costs beginners the most"] }
+    consumed_today: [selection_prompt]
+    consumed_by: [selection_prompt, editorial_audit]
+
+  - key: playbook_id
+    stored_today: false
+    required: true
+    kind: enum
+    options: [infopreneur_business, personal_development, podcast_interview, lifestyle_vlog, stream_gaming, education_tutorial, conference_talk, comedy_humor, news_commentary, sport_highlights]
+    label: { fr: "Type de campagne", en: "Campaign type" }
+    help:
+      fr: "Choisi d'après le FORMAT de la source (une personne face caméra, une conversation, un écran, une scène…). Le sujet va dans « niche »."
+      en: "Chosen from the source FORMAT (one person to camera, a conversation, a screen, a stage…). The subject goes in 'niche'."
+    examples: { fr: ["podcast_interview pour un podcast business à deux voix"], en: ["podcast_interview for a two-voice business podcast"] }
+    consumed_by: [form, selection_prompt, editorial_audit, render, judge]
+
+  - key: language
+    stored_today: false
+    required: false
+    kind: enum
+    options: [fr, en]
+    label: { fr: "Langue de la vidéo", en: "Video language" }
+    help:
+      fr: "Langue parlée dans la source. Si vide, elle est détectée ; une détection ratée a déjà produit une transcription traduite en anglais d'une vidéo française."
+      en: "Language spoken in the source. If empty it is detected; a failed detection once produced an English translation of a French video instead of a transcript."
+    examples: { fr: ["fr"], en: ["en"] }
+    consumed_by: [asr, selection_prompt, judge]
+    evidence: { level: cited, sources: [internal_audit_method_b], note: "Lab run: whisper-large-v3 without a language parameter translated a French source into English." }
+
+  - key: platforms
+    stored_today: false
+    required: false
+    kind: list
+    list_of: enum
+    options: [tiktok, instagram_reels, youtube_shorts]
+    max_items: 3
+    label: { fr: "Plateformes", en: "Platforms" }
+    help:
+      fr: "Où les clips seront publiés : fixe les zones sûres, les règles de durée et la légende proposée."
+      en: "Where the clips will be posted: sets safe zones, duration rules and the suggested caption."
+    examples: { fr: ["tiktok", "instagram_reels"], en: ["tiktok", "youtube_shorts"] }
+    consumed_by: [render, deterministic_check, post_caption]
+    evidence: { level: cited, sources: [cr_brief_template, yt_shorts_length] }
+
+  - key: duration_min_s
+    stored_today: false
+    required: false
+    kind: number
+    min: 12
+    max: 60
+    label: { fr: "Durée minimale (s)", en: "Minimum length (s)" }
+    help:
+      fr: "La règle de durée de la campagne. Elle prime sur la fourchette du type. Une mauvaise durée est un motif de refus."
+      en: "The campaign's duration rule. It overrides the type's range. A wrong length is a rejection reason."
+    examples: { fr: ["20"], en: ["20"] }
+    consumed_by: [selection_prompt, deterministic_check]
+    evidence: { level: cited, sources: [cr_why_rejected, cr_brief_template] }
+
+  - key: duration_max_s
+    stored_today: false
+    required: false
+    kind: number
+    min: 12
+    max: 60
+    label: { fr: "Durée maximale (s)", en: "Maximum length (s)" }
+    help:
+      fr: "Plafond de la campagne ; le pipeline ne dépasse jamais 60 s aujourd'hui."
+      en: "The campaign's cap; the pipeline never exceeds 60 s today."
+    examples: { fr: ["60"], en: ["60"] }
+    consumed_by: [selection_prompt, deterministic_check]
+    evidence: { level: cited, sources: [cr_why_rejected, cr_brief_template, code_worker_pipeline] }
+
+  - key: required_caption_text
+    stored_today: false
+    required: false
+    kind: list
+    list_of: text
+    max_items: 10
+    max_chars: 150
+    label: { fr: "Texte obligatoire en légende", en: "Required caption text" }
+    help:
+      fr: "Mentions et hashtags exigés par la campagne, copiés mot pour mot dans la légende proposée. Une mention reformulée ou absente est un motif de refus."
+      en: "Mentions and hashtags the campaign requires, copied word for word into the suggested caption. A paraphrased or missing mention is a rejection reason."
+    examples: { fr: ["@marque", "#campagneclips"], en: ["@brand", "#campaignclips"] }
+    consumed_by: [post_caption, deterministic_check]
+    evidence: { level: cited, sources: [cr_brief_template, cr_why_rejected, openclip_campaign_rules] }
+
+  - key: disclosure
+    stored_today: false
+    required: false
+    kind: enum
+    options: [required, not_required]
+    default: required
+    label: { fr: "Mention publicitaire", en: "Ad disclosure" }
+    help:
+      fr: "Obligatoire dès que le clip est publié contre rémunération. « not_required » seulement pour vos propres contenus non sponsorisés. ClipFactory ne propose pas de masquer une collaboration payée."
+      en: "Required whenever the clip is posted for pay. 'not_required' only for your own unsponsored content. ClipFactory offers no way to hide a paid collaboration."
+    examples: { fr: ["required"], en: ["required"] }
+    consumed_by: [render, post_caption, judge]
+    evidence: { level: cited, sources: [cr_why_rejected, cr_streamers, ftc_disclosures_101, tiktok_commercial_disclosure] }
+
+  - key: claims_policy
+    stored_today: false
+    required: false
+    kind: enum
+    options: [no_figures, figures_with_context, figures_allowed]
+    default: figures_with_context
+    label: { fr: "Chiffres et promesses", en: "Figures and promises" }
+    help:
+      fr: "Que faire d'un montant de gains, d'un résultat de santé ou d'un rendement : refuser, garder seulement avec sa durée et son point de départ dans le même extrait, ou tout autoriser."
+      en: "What to do with an earnings figure, a health result or a return: refuse, keep only with its timeframe and starting point inside the same excerpt, or allow everything."
+    examples: { fr: ["figures_with_context"], en: ["figures_with_context"] }
+    consumed_by: [selection_prompt, editorial_audit, judge]
+    evidence: { level: hypothesis, sources: [internal_audit_method_b], note: "No official page on earnings or health claims was read for this version; the risk is inferred from the editorial audit, which rejects distorted amounts and lost qualifiers." }
+
+  - key: music_policy
+    stored_today: false
+    required: false
+    kind: enum
+    options: [keep_source_audio, no_third_party_music]
+    default: keep_source_audio
+    label: { fr: "Musique de la source", en: "Music in the source" }
+    help:
+      fr: "ClipFactory n'ajoute aucune musique. Choisissez « no_third_party_music » si une musique de tiers audible doit faire écarter le passage."
+      en: "ClipFactory adds no music. Choose 'no_third_party_music' if audible third-party music must rule a passage out."
+    examples: { fr: ["no_third_party_music"], en: ["no_third_party_music"] }
+    consumed_by: [selection_prompt, judge]
+    evidence: { level: cited, sources: [cr_brief_template, cr_streamers, yt_shorts_length] }
+
+  - key: rights_basis
+    stored_today: false
+    required: false
+    kind: enum
+    options: [own_content, campaign_licence, written_permission, unknown]
+    default: unknown
+    label: { fr: "Droit d'utiliser la source", en: "Right to use the source" }
+    help:
+      fr: "Sur quoi repose le droit de reposter : vos contenus, la licence de la campagne, un accord écrit. Pouvoir cliper une vidéo ne donne pas le droit de la reposter contre rémunération."
+      en: "What the right to repost rests on: your own content, the campaign's licence, a written agreement. Being able to clip a video does not give the right to repost it for pay."
+    examples: { fr: ["campaign_licence"], en: ["campaign_licence"] }
+    consumed_by: [form, delivery_report]
+    evidence: { level: cited, sources: [cr_streamers, ted_usage_policy, cr_brief_template] }

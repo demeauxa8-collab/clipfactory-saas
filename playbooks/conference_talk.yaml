@@ -1,0 +1,412 @@
+schema_version: "1"
+id: conference_talk
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Conférence, keynote, discours", en: "Conference, keynote, speech" }
+definition:
+  fr: "Un orateur seul, ou un panel, sur scène, souvent filmé en plan large avec des diapositives et un public. Les bons moments sont une idée complète, une démonstration ou une anecdote ; les mauvais sont les remerciements, les transitions de diapositives et les passages qui exigent la diapositive. Le risque propre au type est le droit : beaucoup de captations interdisent les extraits."
+  en: "A single speaker, or a panel, on stage, often filmed wide with slides and an audience. Good moments are a complete idea, a demo or an anecdote; bad ones are thank-yous, slide transitions and passages that need the slide. The type's own risk is rights: many recordings forbid excerpts."
+
+routing:
+  cues:
+    fr: ["Une scène, un pupitre ou un micro-casque, un public", "Des diapositives projetées", "Une captation d'événement : keynote, salon, remise de diplômes"]
+    en: ["A stage, a lectern or a headset mic, an audience", "Projected slides", "An event recording: keynote, trade show, commencement"]
+  neighbours:
+    - type: education_tutorial
+      rule: { fr: "Un cours enregistré sans public, écran partagé : prendre education_tutorial.", en: "A recorded course without an audience, shared screen: use education_tutorial." }
+    - type: podcast_interview
+      rule: { fr: "Une conversation assise à deux, même devant un public : la prendre comme podcast_interview si la scène ne compte pas.", en: "A seated two-person conversation, even before an audience: treat it as podcast_interview if the stage does not matter." }
+
+typical_sources:
+  - { fr: "Captation de conférence ou de keynote", en: "Conference or keynote recording" }
+  - { fr: "Discours d'événement, remise de diplômes", en: "Event speech, commencement" }
+  - { fr: "Panel ou conversation sur scène", en: "Panel or on-stage conversation" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Source principale : une idée complète, une anecdote, une démonstration racontée.", en: "Primary source: a complete idea, an anecdote, a narrated demo." }
+    evidence: { level: practice, sources: [openclip_conference] }
+  - id: on_screen_text
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Diapositives : un moment qui renvoie à « ce graphique » est inutilisable si le graphique ne se lit pas en vertical ; aucun texte à l'écran n'est lu.", en: "Slides: a moment referring to 'this chart' is useless if the chart cannot be read in vertical; no on-screen text is read." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: scene_change
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Bascules de réalisation entre orateur, diapositive et public ; détectées seulement pour choisir des images à analyser.", en: "Director cuts between speaker, slide and audience; detected only to pick frames to analyse." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audio_event
+    importance: low
+    pipeline_support: absent
+    how_used: { fr: "Rires et applaudissements : indices qu'une phrase a porté ; non lus.", en: "Laughter and applause: hints that a line landed; not read." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief de conférence dit qui est mis en avant, si les diapositives peuvent être montrées, et sur quoi repose le droit de cliper : l'accord de l'organisateur ou de l'orateur, par écrit."
+    en: "A conference brief says who is featured, whether slides may be shown, and what the right to clip rests on: the organiser's or speaker's agreement, in writing."
+  base_overrides:
+    - key: rights_basis
+      required: true
+      help: { fr: "Beaucoup d'organisateurs interdisent les extraits : TED, par exemple, interdit les versions tronquées et l'usage commercial sans licence.", en: "Many organisers forbid excerpts: TED, for one, forbids truncated versions and commercial use without a licence." }
+      examples: { fr: ["written_permission"], en: ["written_permission"] }
+    - key: audience
+      required: true
+      help: { fr: "Praticiens, décideurs ou grand public : change le jargon acceptable.", en: "Practitioners, decision makers or general public: changes the acceptable jargon." }
+      examples: { fr: ["Développeurs qui suivent l'actualité de l'IA"], en: ["Developers following AI news"] }
+  fields:
+    - key: event_name
+      required: false
+      kind: text
+      max_chars: 80
+      label: { fr: "Événement", en: "Event" }
+      help: { fr: "Nom et année à citer en légende quand le brief le demande.", en: "Name and year to cite in the caption when the brief asks." }
+      examples: { fr: ["Le nom de la conférence et son année"], en: ["The conference name and year"] }
+      consumed_by: [post_caption]
+    - key: speaker_name
+      required: true
+      kind: text
+      max_chars: 60
+      label: { fr: "Orateur", en: "Speaker" }
+      help: { fr: "Orthographe exacte pour les sous-titres et l'attribution.", en: "Exact spelling for captions and attribution." }
+      examples: { fr: ["Prénom Nom de l'orateur"], en: ["Speaker's first and last name"] }
+      consumed_by: [asr, post_caption, judge]
+    - key: slides_policy
+      required: false
+      kind: enum
+      options: [avoid_slide_dependent, show_slides_when_needed]
+      default: avoid_slide_dependent
+      label: { fr: "Diapositives", en: "Slides" }
+      help: { fr: "Éviter les moments qui exigent la diapositive, ou la montrer quand elle porte l'idée et reste lisible.", en: "Avoid slide-dependent moments, or show the slide when it carries the idea and stays legible." }
+      examples: { fr: ["avoid_slide_dependent"], en: ["avoid_slide_dependent"] }
+      consumed_by: [selection_prompt, framing, judge]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: complete_idea
+      label: { fr: "Idée complète", en: "Complete idea" }
+      description: { fr: "Une thèse et sa justification tiennent dans l'extrait.", en: "A thesis and its justification fit inside the excerpt." }
+      weight: 0.26
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: slide_independence
+      label: { fr: "Sans la diapositive", en: "Without the slide" }
+      description: { fr: "Se comprend à l'oreille, ou la diapositive utile se lit en vertical.", en: "Understood by ear, or the useful slide reads in vertical." }
+      weight: 0.20
+      evidence: { level: hypothesis, sources: [], note: "Our own reasoning: no source read covers slides in vertical clips." }
+    - id: opening_statement
+      label: { fr: "Affirmation d'ouverture", en: "Opening statement" }
+      description: { fr: "Une phrase forte et autonome en ouverture, pas une transition.", en: "A strong standalone sentence to open, not a transition." }
+      weight: 0.18
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: speaker_presence
+      label: { fr: "Présence de l'orateur", en: "Speaker presence" }
+      description: { fr: "Énergie, humour ou émotion visible.", en: "Visible energy, humour or emotion." }
+      weight: 0.14
+      evidence: { level: hypothesis, sources: [] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Audience, droits, sujets évités.", en: "Audience, rights, avoided topics." }
+      weight: 0.14
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: audience_reaction
+      label: { fr: "Réaction du public", en: "Audience reaction" }
+      description: { fr: "Rire ou applaudissements qui confirment le moment.", en: "Laughter or applause confirming the moment." }
+      weight: 0.08
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: housekeeping
+      label: { fr: "Remerciements et logistique", en: "Thank-yous and housekeeping" }
+      rule: { fr: "Remerciements, présentation de l'orateur, plan de l'exposé.", en: "Thank-yous, speaker introduction, talk outline." }
+      severity: reject
+      check: llm_text
+      reason_code: accroche_faible
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: slide_required
+      label: { fr: "Diapositive indispensable et illisible", en: "Needed slide unreadable" }
+      rule: { fr: "L'idée dépend d'une diapositive dont le texte ne se lit pas sur un téléphone.", en: "The idea depends on a slide whose text cannot be read on a phone." }
+      severity: reject
+      check: llm_video
+      reason_code: preuve_illisible
+      evidence: { level: hypothesis, sources: [] }
+    - id: unheard_question
+      label: { fr: "Question de la salle inaudible", en: "Inaudible room question" }
+      rule: { fr: "Une réponse à une question du public qu'on n'entend pas dans l'extrait.", en: "An answer to an audience question that is not heard in the excerpt." }
+      severity: penalize
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: hypothesis, sources: [] }
+    - id: cut_ending
+      label: { fr: "Fin coupée", en: "Cut-off ending" }
+      rule: { fr: "L'idée s'arrête avant sa dernière phrase.", en: "The idea stops before its last sentence." }
+      severity: reject
+      check: deterministic
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+
+durations:
+  min_s: 20
+  ideal_s: 40
+  max_s: 60
+  wanted_max_s: 90
+  evidence: { level: practice, sources: [openclip_conference, cr_brief_template] }
+  note:
+    fr: "Un éditeur d'outil recommande 30 à 90 s pour les conférences ; le modèle de brief propose 15 à 60 s. Notre plafond de 60 s coupe le haut de la fourchette ; un discours construit demande souvent plus de 30 s."
+    en: "A tool vendor recommends 30-90 s for talks; the brief template suggests 15-60 s. Our 60 s cap trims the top of the range; a built argument often needs more than 30 s."
+
+structures:
+  - id: claim_proof
+    fit: primary
+    label: { fr: "Thèse puis justification", en: "Thesis then justification" }
+    description: { fr: "L'orateur pose une idée et la défend en moins d'une minute.", en: "The speaker states an idea and defends it in under a minute." }
+    evidence: { level: practice, sources: [openclip_conference] }
+  - id: story
+    fit: primary
+    label: { fr: "Anecdote de scène", en: "Stage anecdote" }
+    description: { fr: "Un récit court avec une chute.", en: "A short story with a punch." }
+    evidence: { level: practice, sources: [openclip_conference] }
+  - id: demo_result
+    fit: secondary
+    label: { fr: "Démonstration racontée", en: "Narrated demo" }
+    description: { fr: "Seulement si l'action se comprend à l'oreille ou se lit à l'écran.", en: "Only if the action is understood by ear or legible on screen." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: list
+    fit: avoid
+    label: { fr: "Longue liste", en: "Long list" }
+    description: { fr: "Une liste en cinq points exige la diapositive et dépasse 60 s.", en: "A five-point list needs the slide and runs past 60 s." }
+    evidence: { level: hypothesis, sources: [] }
+
+hooks:
+  formulas:
+    - id: counterintuitive_truth
+      label: { fr: "Contre-pied de l'orateur", en: "The speaker's contrarian take" }
+      template: { fr: "Une affirmation de l'orateur qui contredit l'idée reçue du secteur.", en: "A speaker statement contradicting the sector's received wisdom." }
+      examples:
+        fr: ["« La plupart des équipes n'ont pas un problème de code, mais de décisions. »", "« Plus on automatise, plus la confiance devient le sujet. »"]
+        en: ["'Most teams do not have a code problem, they have a decision problem.'", "'The more we automate, the more trust becomes the topic.'"]
+      fit: strong
+      use: opening_line
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: stakes_statement
+      label: { fr: "Enjeu énoncé", en: "Stakes statement" }
+      template: { fr: "Ce que l'on perd ou gagne selon la réponse.", en: "What is lost or gained depending on the answer." }
+      examples:
+        fr: ["« Si vous ratez ça, vous le paierez dans deux ans. »", "« Voilà l'erreur qui a coûté un trimestre à toute l'équipe. »"]
+        en: ["'If you miss this, you will pay for it in two years.'", "'This is the mistake that cost the whole team a quarter.'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: open_question
+      label: { fr: "Question à la salle", en: "Question to the room" }
+      template: { fr: "Une question posée au public, avec la réponse juste après.", en: "A question put to the audience, answered right after." }
+      examples:
+        fr: ["« Qui ici a déjà supprimé une base de production ? »", "« Pourquoi nos réunions durent-elles toujours une heure ? »"]
+        en: ["'Who here has ever deleted a production database?'", "'Why do our meetings always last an hour?'"]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [highstyle_hooks] }
+  opening_rules:
+    - id: statement_first
+      rule: { fr: "La première phrase est une affirmation autonome, pas « alors, on va parler de… ».", en: "The first sentence is a standalone statement, not 'so, we are going to talk about…'." }
+      window_s: 2
+      check: llm_text
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: speaker_visible
+      rule: { fr: "L'orateur est visible et net dès la première image, pas un plan de salle.", en: "The speaker is visible and sharp from the first frame, not a room shot." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: practice, sources: [openclip_conference] }
+    - id: no_housekeeping
+      rule: { fr: "Aucun remerciement ni plan d'exposé dans les 3 premières secondes.", en: "No thank-yous or talk outline in the first 3 seconds." }
+      window_s: 3
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: terminal_sentence
+      rule: { fr: "Fin sur une phrase terminée, pas sur le passage à la diapositive suivante.", en: "End on a finished sentence, not on the move to the next slide." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: let_the_laugh_land
+      rule: { fr: "Si la salle rit ou applaudit juste après la chute, garder ce temps ; aujourd'hui la fin est coupée 0,4 s après le dernier mot.", en: "If the room laughs or applauds right after the punch, keep that beat; today the end is cut 0.4 s after the last word." }
+      check: llm_video
+      evidence: { level: practice, sources: [cutpro_standup, code_worker_pipeline] }
+  rejected_openers:
+    - id: thanks
+      description: { fr: "« Merci d'être venus », « merci aux organisateurs ».", en: "'Thanks for coming', 'thanks to the organisers'." }
+      phrases:
+        fr: ["merci d'être venus", "merci aux organisateurs", "je vais vous parler de"]
+        en: ["thanks for coming", "thank you to the organizers", "I'm going to talk about"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: next_slide
+      description: { fr: "« Sur cette diapositive… », « comme vous le voyez ici ».", en: "'On this slide…', 'as you can see here'." }
+      phrases:
+        fr: ["sur cette diapositive", "comme vous le voyez ici"]
+        en: ["on this slide", "as you can see here"]
+      evidence: { level: hypothesis, sources: [] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur, screen_focus]
+    description: { fr: "Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la diapositive quand elle porte l'idée. Sur un plan large en 720p, le recadrage vertical agrandit beaucoup : l'orateur peut sortir flou.", en: "Speaker's face locked on a tight shot; fit_blur or slide framing when the slide carries the idea. On a wide 720p shot, the vertical crop magnifies a lot: the speaker can come out soft." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  captions:
+    theme: proof_clean
+    emphasis_keyword: false
+    evidence: { level: hypothesis, sources: [internal_audit_effects], note: "Calmer captions so they do not compete with slides; to test." }
+  hook_title:
+    enabled: true
+    max_words: 8
+    show_from_s: 0.2
+    show_until_s: 2.8
+    must_differ_from_first_sentence: true
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.06
+        only_when: { fr: "Sur l'affirmation clé, plan serré de l'orateur seulement ; jamais sur une diapositive ni un plan large en 720p.", en: "On the key statement, tight speaker shot only; never on a slide or a wide 720p shot." }
+        evidence: { level: practice, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  support:
+    layout: supported
+    captions: partial
+    hook_title: planned
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun clip de conférence dans la bibliothèque : aucune calibration possible avant le banc golden.", en: "No conference clip in the library: no calibration possible before the golden bench." }
+  checks:
+    - id: ending_complete
+      label: { fr: "Idée conclue", en: "Idea concluded" }
+      question: { fr: "L'idée est-elle conclue avant la transition de diapositive ?", en: "Is the idea concluded before the slide transition?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: slide_legible
+      label: { fr: "Diapositive lisible", en: "Slide legible" }
+      question: { fr: "Toute diapositive nécessaire est-elle lisible et non masquée par les sous-titres ?", en: "Is every needed slide legible and not covered by captions?" }
+      severity: fatal
+      method: llm_video
+      reason_code: preuve_illisible
+      evidence: { level: hypothesis, sources: [] }
+    - id: standalone
+      label: { fr: "Compréhensible hors contexte", en: "Understandable without context" }
+      question: { fr: "Un inconnu comprend-il sans avoir vu le reste de l'exposé ?", en: "Does a stranger understand without the rest of the talk?" }
+      severity: fatal
+      method: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: speaker_sharp
+      label: { fr: "Orateur net", en: "Speaker sharp" }
+      question: { fr: "Le recadrage vertical garde-t-il l'orateur net et dans le cadre ?", en: "Does the vertical crop keep the speaker sharp and in frame?" }
+      severity: major
+      method: llm_video
+      reason_code: cadrage
+      evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un extrait d'exposé sans apport est du contenu réutilisé : titre écrit, recadrage et sous-titres de qualité sont le minimum.", en: "A talk excerpt with nothing added is reused content: a written title, reframing and quality captions are the minimum." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, yt_inauthentic_content] }
+  - platform: all_short_form
+    rule: { fr: "Licence de la captation : TED interdit d'éditer ses talks en extraits et tout usage commercial sans licence ; vérifier la licence de chaque événement avant d'accepter une campagne.", en: "Recording licence: TED forbids editing its talks into clips and any commercial use without a licence; check each event's licence before accepting a campaign." }
+    evidence: { level: cited, sources: [ted_usage_policy] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Accord écrit de l'organisateur ou de l'orateur", "Nom de l'événement et de l'orateur en légende", "Format 9:16, sous-titres qui ne masquent pas les diapositives"]
+    en: ["Written agreement from the organiser or the speaker", "Event and speaker names in the caption", "9:16, captions that do not cover slides"]
+  typical_rejections:
+    fr: ["Diapositive illisible", "Orateur flou après recadrage", "Mention de l'événement absente"]
+    en: ["Illegible slide", "Speaker soft after reframing", "Missing event mention"]
+  notes: { fr: "Aucun brief public de campagne de conférence lu. Le droit de cliper un exposé appartient à l'organisateur ou à l'orateur : c'est une condition d'éligibilité, pas une option.", en: "No public conference campaign brief was read. The right to clip a talk belongs to the organiser or the speaker: it is an eligibility condition, not an option." }
+  evidence: { level: cited, sources: [ted_usage_policy, cr_brief_template] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 4
+  scope_today: { fr: "Orateur seul sur un plan serré, idées comprises sans diapositive, droits confirmés par écrit.", en: "A single speaker on a tight shot, ideas understood without slides, rights confirmed in writing." }
+  reason:
+    fr: "Un orateur seul : la parole et le visage verrouillé fonctionnent. Mais le pipeline télécharge en 720p (un plan large recadré devient flou), ne lit pas les diapositives, coupe le rire ou l'applaudissement 0,4 s après le dernier mot et ne connaît pas les droits, alors que des organisateurs comme TED interdisent les extraits."
+    en: "A single speaker: speech and the locked face work. But the pipeline downloads at 720p (a cropped wide shot goes soft), does not read slides, cuts laughter or applause 0.4 s after the last word and knows nothing of rights, while organisers such as TED forbid excerpts."
+  quality_evidence: none
+  missing:
+    - id: rights_gate
+      description: { fr: "Champ « droit d'utiliser la source » obligatoire et avertissement avant le traitement.", en: "Mandatory 'right to use the source' field and a warning before processing." }
+      effort: S
+      blocking: true
+    - id: source_1080p
+      description: { fr: "Télécharger en 1080p pour les plans larges de scène.", en: "Download 1080p for wide stage shots." }
+      effort: S
+      blocking: false
+    - id: slide_aware_framing
+      description: { fr: "Choisir entre visage et diapositive, plan par plan, avec une preuve lisible.", en: "Choose between face and slide, shot by shot, with legible proof." }
+      effort: M
+      blocking: false
+    - id: laugh_tail
+      description: { fr: "Garder le rire ou l'applaudissement après la chute (fin variable au-delà de 0,4 s).", en: "Keep laughter or applause after the punch (variable end beyond 0.4 s)." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=UF8uR6Z6KLc"
+    title: "Steve Jobs' 2005 Stanford Commencement Address"
+    channel: "Stanford"
+    language: en
+    purpose: nominal
+    why: { fr: "Orateur seul au pupitre, trois histoires complètes : le cas nominal.", en: "A single speaker at a lectern, three complete stories: the nominal case." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=wYSncx9zLIU"
+    title: "Google I/O '26 Keynote"
+    channel: "Google"
+    language: en
+    purpose: stress
+    why: { fr: "Keynote avec diapositives, démos et vidéos intégrées : teste le refus des moments qui dépendent des diapositives.", en: "Keynote with slides, demos and embedded videos: tests refusal of slide-dependent moments." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=47BlShlc4E8"
+    title: "Comment ça marche l'IA Générative ? LLM, RAG sous le capot."
+    channel: "Devoxx France"
+    language: fr
+    purpose: nominal
+    why: { fr: "Exposé technique en français, orateur seul avec diapositives.", en: "French technical talk, single speaker with slides." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=joOgIwRivIA"
+    title: "Faut-il encore savoir coder pour vibe coder ? - Nicolas Grenié"
+    channel: "Devoxx France"
+    language: fr
+    purpose: nominal
+    why: { fr: "Exposé en français devant un public : teste le rire et l'applaudissement après la chute.", en: "French talk before an audience: tests laughter and applause after the punch." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucun clip de ce type dans la bibliothèque. Les règles viennent d'un blog d'éditeur d'outil (chiffres promotionnels écartés), d'une politique officielle de licence (TED) et de la pratique ; rien n'est mesuré chez nous."
+    en: "No clip of this type in the library. Rules come from a tool vendor blog (promotional figures discarded), an official licence policy (TED) and practice; nothing is measured on our side."

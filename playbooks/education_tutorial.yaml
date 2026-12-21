@@ -1,0 +1,408 @@
+schema_version: "1"
+id: education_tutorial
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Éducation et tutoriel", en: "Education and tutorial" }
+definition:
+  fr: "Un formateur enseigne une compétence ou un outil, souvent avec un écran partagé (code, logiciel, tableur, diapositives) et une voix. La parole ne suffit pas : un clip utile montre un problème, un geste et un résultat, et l'écran est le contenu."
+  en: "A teacher shows a skill or a tool, often with a shared screen (code, software, spreadsheet, slides) and a voice. Speech is not enough: a useful clip shows a problem, a gesture and a result, and the screen is the content."
+
+routing:
+  cues:
+    fr: ["Un écran partagé occupe l'essentiel de l'image", "Des étapes : « ensuite, on clique », « on lance »", "Un résultat visible à l'écran : un calcul, un rendu, une sortie de programme"]
+    en: ["A shared screen fills most of the picture", "Steps: 'next, click', 'now run'", "A result visible on screen: a calculation, a render, a program output"]
+  neighbours:
+    - type: infopreneur_business
+      rule: { fr: "Si la personne enseigne face caméra sans écran et pour vendre une offre business : prendre infopreneur_business.", en: "If the person teaches to camera without a screen to sell a business offer: use infopreneur_business." }
+    - type: conference_talk
+      rule: { fr: "Un exposé sur scène avec diapositives : prendre conference_talk.", en: "A talk on stage with slides: use conference_talk." }
+
+typical_sources:
+  - { fr: "Tutoriel logiciel ou code en screencast", en: "Software or code tutorial as a screencast" }
+  - { fr: "Cours en ligne avec présentateur et diapositives", en: "Online course with presenter and slides" }
+  - { fr: "Formation gratuite longue, de 2 h ou plus", en: "Long free course, 2 h or more" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Repère les explications et les résultats annoncés ; ne voit pas ce qui se passe à l'écran.", en: "Finds explanations and announced results; does not see what happens on screen." }
+    evidence: { level: practice, sources: [capcut_tutorial_clips] }
+  - id: visual
+    importance: high
+    pipeline_support: partial
+    how_used: { fr: "Le résultat à l'écran (valeur calculée, rendu, sortie) : vu sur quelques images par segment, sans suivi du curseur ni de la zone active.", en: "The result on screen (computed value, render, output): seen on a few frames per segment, without cursor or active-area tracking." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: on_screen_text
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Noms de commandes, raccourcis, code : doivent rester lisibles ; aucun texte à l'écran n'est lu.", en: "Command names, shortcuts, code: must stay legible; no on-screen text is read." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: scene_change
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Un changement d'écran ou de diapositive marque une étape ; détecté seulement pour choisir des images à analyser.", en: "A screen or slide change marks a step; detected only to pick frames to analyse." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief de tutoriel nomme l'outil ou la compétence, le niveau du public et ce qu'un clip doit montrer : un résultat, une astuce ou une erreur évitée."
+    en: "A tutorial brief names the tool or skill, the audience level and what a clip must show: a result, a trick or a mistake avoided."
+  base_overrides:
+    - key: goal
+      required: true
+      help: { fr: "Amener vers un cours, prouver une méthode ou faire connaître une chaîne.", en: "Drive to a course, prove a method or grow a channel." }
+      examples: { fr: ["Faire découvrir la formation complète"], en: ["Drive viewers to the full course"] }
+  fields:
+    - key: subject_tool
+      required: true
+      kind: text
+      max_chars: 80
+      label: { fr: "Outil ou compétence", en: "Tool or skill" }
+      help: { fr: "Ce que l'on enseigne : sert à transcrire juste les termes techniques et à vérifier les sous-titres.", en: "What is taught: used to transcribe technical terms right and to check captions." }
+      examples: { fr: ["Excel : tableaux croisés dynamiques"], en: ["Excel: pivot tables"] }
+      consumed_by: [asr, selection_prompt, judge]
+    - key: audience_level
+      required: true
+      kind: enum
+      options: [beginner, intermediate, advanced]
+      label: { fr: "Niveau du public", en: "Audience level" }
+      help: { fr: "Un débutant a besoin du contexte ; un public avancé veut l'astuce tout de suite.", en: "A beginner needs context; an advanced audience wants the trick at once." }
+      examples: { fr: ["beginner"], en: ["beginner"] }
+      consumed_by: [selection_prompt, editorial_audit]
+    - key: clip_unit
+      required: false
+      kind: enum
+      options: [one_result, one_trick, one_mistake]
+      default: one_result
+      label: { fr: "Un clip montre…", en: "A clip shows…" }
+      help: { fr: "Un résultat, une astuce ou une erreur : un seul par clip.", en: "One result, one trick or one mistake: only one per clip." }
+      examples: { fr: ["one_trick : une astuce complète avec son résultat visible"], en: ["one_trick: one complete trick with its result visible"] }
+      consumed_by: [selection_prompt, editorial_audit]
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: problem_action_result
+      label: { fr: "Problème, geste, résultat", en: "Problem, gesture, result" }
+      description: { fr: "Les trois temps sont dans l'extrait.", en: "All three beats are inside the excerpt." }
+      weight: 0.28
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: screen_legibility
+      label: { fr: "Écran lisible", en: "Legible screen" }
+      description: { fr: "La zone utile se lit en vertical : menus, code, valeurs.", en: "The useful area reads in vertical: menus, code, values." }
+      weight: 0.22
+      evidence: { level: practice, sources: [capcut_tutorial_clips, techsmith_vertical] }
+    - id: single_unit
+      label: { fr: "Une seule unité", en: "One unit" }
+      description: { fr: "Un résultat ou une étape, pas un cours condensé.", en: "One result or step, not a condensed course." }
+      weight: 0.18
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: result_named_first
+      label: { fr: "Résultat nommé d'abord", en: "Result named first" }
+      description: { fr: "La première phrase nomme le problème ou le résultat.", en: "The first sentence names the problem or the result." }
+      weight: 0.16
+      evidence: { level: practice, sources: [capcut_tutorial_clips, founder_hook_talk] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Niveau du public, outil, objectif.", en: "Audience level, tool, goal." }
+      weight: 0.10
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: term_accuracy
+      label: { fr: "Termes exacts", en: "Exact terms" }
+      description: { fr: "Noms d'outils, raccourcis et sigles justes.", en: "Tool names, shortcuts and acronyms right." }
+      weight: 0.06
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+  exclusions:
+    - id: unseen_action
+      label: { fr: "Geste invisible", en: "Unseen gesture" }
+      rule: { fr: "L'explication renvoie à une zone de l'écran absente du cadre vertical.", en: "The explanation refers to a screen area missing from the vertical frame." }
+      severity: reject
+      check: llm_video
+      reason_code: cadrage
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: mid_step
+      label: { fr: "Étape au milieu", en: "Mid-step" }
+      rule: { fr: "Commence ou finit au milieu d'une procédure (« maintenant, cliquez ici » sans le problème posé).", en: "Starts or ends mid-procedure ('now click here' without the problem stated)." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: dead_waiting
+      label: { fr: "Attente muette", en: "Silent waiting" }
+      rule: { fr: "Plusieurs secondes d'écran de chargement ou de silence : couper ou écarter.", en: "Several seconds of loading screen or silence: trim or drop." }
+      severity: penalize
+      check: deterministic
+      reason_code: trop_long
+      evidence: { level: hypothesis, sources: [], note: "Threshold to set on the bench." }
+    - id: private_screen_data
+      label: { fr: "Données privées à l'écran", en: "Private data on screen" }
+      rule: { fr: "Informations de clients, clés d'API ou adresses visibles.", en: "Client information, API keys or addresses visible." }
+      severity: reject
+      check: llm_video
+      reason_code: donnees_privees
+      evidence: { level: hypothesis, sources: [] }
+
+durations:
+  min_s: 20
+  ideal_s: 40
+  max_s: 60
+  evidence: { level: practice, sources: [capcut_tutorial_clips] }
+  note:
+    fr: "Pas de durée universelle : la plus courte qui laisse comprendre la mise en place, le geste et le résultat. Une démonstration complète dépasse souvent 60 s, notre plafond."
+    en: "No universal length: the shortest that lets a viewer follow setup, gesture and result. A full demonstration often exceeds 60 s, our cap."
+
+structures:
+  - id: demo_result
+    fit: primary
+    label: { fr: "Démonstration puis résultat", en: "Demo then result" }
+    description: { fr: "Problème, geste à l'écran, résultat visible.", en: "Problem, on-screen gesture, visible result." }
+    evidence: { level: practice, sources: [capcut_tutorial_clips] }
+  - id: setup_payoff
+    fit: primary
+    label: { fr: "Erreur puis correction", en: "Mistake then fix" }
+    description: { fr: "Une erreur courante et sa correction complète.", en: "A common mistake and its complete fix." }
+    evidence: { level: practice, sources: [capcut_tutorial_clips] }
+  - id: list
+    fit: secondary
+    label: { fr: "Astuces en liste", en: "Tips as a list" }
+    description: { fr: "Trois astuces au plus, chacune fermée.", en: "Three tips at most, each closed." }
+    evidence: { level: practice, sources: [highstyle_hooks] }
+  - id: story
+    fit: avoid
+    label: { fr: "Cours condensé", en: "Condensed course" }
+    description: { fr: "Une leçon entière en 60 s n'apprend rien.", en: "A whole lesson in 60 s teaches nothing." }
+    evidence: { level: practice, sources: [capcut_tutorial_clips] }
+
+hooks:
+  formulas:
+    - id: result_then_how
+      label: { fr: "Résultat puis comment", en: "Result then how" }
+      template: { fr: "Nommer le résultat obtenu, puis montrer comment.", en: "Name the result obtained, then show how." }
+      examples:
+        fr: ["Voici comment empêcher les étiquettes du graphique de se chevaucher.", "Ce tableau se met à jour tout seul : voici la formule."]
+        en: ["Here is how to stop chart labels from overlapping.", "This table updates itself: here is the formula."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: mistake_reveal
+      label: { fr: "L'erreur courante", en: "The common mistake" }
+      template: { fr: "L'erreur que presque tout débutant fait avec [outil].", en: "The mistake almost every beginner makes with [tool]." }
+      examples:
+        fr: ["L'erreur qui fait planter votre fichier à chaque ouverture.", "Ne copiez jamais cette cellule comme ça."]
+        en: ["The mistake that crashes your file every time you open it.", "Never copy this cell this way."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: secret_reveal
+      label: { fr: "La fonction méconnue", en: "The hidden feature" }
+      template: { fr: "Une fonction réelle que peu de gens utilisent, montrée en entier.", en: "A real feature few people use, shown in full." }
+      examples:
+        fr: ["Le raccourci caché dans ce menu.", "Une option que personne ne vous a montrée."]
+        en: ["The shortcut hidden in this menu.", "An option nobody showed you."]
+      fit: ok
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  opening_rules:
+    - id: name_the_problem
+      rule: { fr: "La première phrase nomme le problème ou le résultat.", en: "The first sentence names the problem or the result." }
+      window_s: 3
+      check: llm_text
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: result_or_problem_visible
+      rule: { fr: "L'image d'ouverture montre le problème ou le résultat, pas un menu d'accueil.", en: "The opening frame shows the problem or the result, not a home menu." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: no_course_intro
+      rule: { fr: "Pas de « dans cette leçon, nous allons voir ».", en: "No 'in this lesson we are going to see'." }
+      window_s: 3
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: result_hold
+      rule: { fr: "Laisser le résultat visible un instant avant la fin, pour qu'on puisse le regarder.", en: "Hold the result on screen a moment before the end, so it can be inspected." }
+      check: llm_video
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: terminal_sentence
+      rule: { fr: "Fin sur une phrase terminée.", en: "End on a finished sentence." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+  rejected_openers:
+    - id: lesson_intro
+      description: { fr: "« Bonjour, bienvenue dans ce cours… »", en: "'Hello, welcome to this course…'" }
+      phrases:
+        fr: ["bienvenue dans ce cours", "dans cette leçon", "aujourd'hui on va voir"]
+        en: ["welcome to this course", "in this lesson", "today we are going to"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: now_click
+      description: { fr: "« Maintenant, on clique ici » sans le problème posé.", en: "'Now we click here' without the problem stated." }
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+
+edit_preset:
+  layout:
+    default: screen_focus
+    alternatives: [fit_blur, locked_face]
+    description: { fr: "Cadrer la zone utile de l'écran, pas son centre ; écran en haut et présentateur en dessous quand il apparaît. Le mode screen_focus existe dans le moteur de rendu (recadrage centré, ou zone fournie) mais le runner ne le choisit jamais et rien ne détecte la zone active.", en: "Frame the useful screen area, not its centre; screen on top and presenter below when shown. The screen_focus mode exists in the renderer (centre crop, or a supplied region) but the runner never selects it and nothing detects the active area." }
+    evidence: { level: practice, sources: [capcut_tutorial_clips, techsmith_vertical, internal_audit_pipeline] }
+  captions:
+    theme: proof_clean
+    emphasis_keyword: false
+    evidence: { level: hypothesis, sources: [capcut_tutorial_clips], note: "Smaller, calmer captions placed high so they do not cover the active screen area; to test." }
+  hook_title:
+    enabled: true
+    max_words: 8
+    show_from_s: 0.2
+    show_until_s: 2.8
+    must_differ_from_first_sentence: true
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.08
+        only_when: { fr: "Seulement sur un plan du présentateur ; jamais sur l'écran partagé (agrandir un écran le rend flou).", en: "Presenter shots only; never on the shared screen (enlarging a screen blurs it)." }
+        evidence: { level: practice, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  support:
+    layout: partial
+    captions: partial
+    hook_title: planned
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun tutoriel dans la bibliothèque.", en: "No tutorial in the library." }
+  checks:
+    - id: result_visible
+      label: { fr: "Résultat visible", en: "Result visible" }
+      question: { fr: "Le résultat annoncé est-il visible et lisible à l'écran ?", en: "Is the announced result visible and legible on screen?" }
+      severity: fatal
+      method: llm_video
+      reason_code: preuve_illisible
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: action_followable
+      label: { fr: "Geste suivable", en: "Followable gesture" }
+      question: { fr: "Un débutant peut-il suivre le geste dans le cadre vertical ?", en: "Can a beginner follow the gesture in the vertical frame?" }
+      severity: fatal
+      method: llm_video
+      reason_code: cadrage
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: ending_complete
+      label: { fr: "Étape terminée", en: "Step finished" }
+      question: { fr: "L'étape est-elle terminée avec son résultat ?", en: "Is the step finished with its result?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: terms_correct
+      label: { fr: "Termes justes", en: "Terms right" }
+      question: { fr: "Commandes, raccourcis et chiffres sont-ils exacts dans les sous-titres ?", en: "Are commands, shortcuts and numbers exact in the captions?" }
+      severity: major
+      method: llm_video
+      reason_code: sous_titres
+      evidence: { level: practice, sources: [capcut_tutorial_clips] }
+    - id: no_private_data
+      label: { fr: "Pas de données privées", en: "No private data" }
+      question: { fr: "Aucune donnée de client ni clé visible ?", en: "No client data or key visible?" }
+      severity: fatal
+      method: llm_video
+      reason_code: donnees_privees
+      evidence: { level: hypothesis, sources: [] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un extrait de cours sans transformation est du contenu réutilisé ; titre écrit, cadrage de la zone utile et sous-titres corrigés font partie du minimum.", en: "A course excerpt without transformation is reused content; a written title, framing of the useful area and corrected captions are part of the minimum." }
+    evidence: { level: cited, sources: [tiktok_integrity, yt_inauthentic_content, ig_original_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Les Shorts vont jusqu'à 3 minutes : un tutoriel peut dépasser 60 s sur YouTube, notre pipeline non.", en: "Shorts run up to 3 minutes: a tutorial may exceed 60 s on YouTube, our pipeline may not." }
+    evidence: { level: cited, sources: [yt_shorts_length, code_worker_pipeline] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Format 9:16, sous-titres incrustés", "Mention de l'outil ou de la marque", "Durée du brief"]
+    en: ["9:16, burned-in captions", "Tool or brand mention", "The brief's length"]
+  typical_rejections:
+    fr: ["Écran illisible", "Logo ou interface masqués par les sous-titres", "Mauvais format"]
+    en: ["Illegible screen", "Logo or interface hidden by captions", "Wrong format"]
+  notes: { fr: "Aucun brief public de campagne éducative lu ; les rejets typiques viennent d'un guide tiers.", en: "No public educational campaign brief was read; typical rejections come from a third-party guide." }
+  evidence: { level: practice, sources: [findclout_rejections] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 5
+  scope_today: { fr: "Cours face caméra et tutoriels dont l'écran reste lisible en plein cadre (fit_blur), sans lecture du texte à l'écran.", en: "Talking-head lessons and tutorials whose screen stays legible full-frame (fit_blur), without reading on-screen text." }
+  reason:
+    fr: "La parole repère les explications, mais ce qui compte est à l'écran : zone utile, texte, résultat. Le pipeline lit quelques images, ne suit ni la zone active ni le curseur, et télécharge en 720p : un écran de code recadré en vertical devient souvent illisible."
+    en: "Speech finds the explanations, but what matters is on screen: useful area, text, result. The pipeline reads a few frames, follows neither the active area nor the cursor, and downloads at 720p: a code screen cropped to vertical often becomes unreadable."
+  quality_evidence: none
+  missing:
+    - id: active_area_framing
+      description: { fr: "Détecter la zone active de l'écran (curseur, changements locaux) et la passer au mode screen_focus.", en: "Detect the active screen area (cursor, local changes) and pass it to the screen_focus mode." }
+      effort: L
+      blocking: true
+    - id: source_1080p
+      description: { fr: "Télécharger en 1080p : un recadrage de screencast en 720p est agrandi 2,7 fois.", en: "Download at 1080p: a 720p screencast crop is enlarged 2.7 times." }
+      effort: S
+      blocking: true
+    - id: on_screen_text_read
+      description: { fr: "Lire le texte à l'écran pour vérifier les termes et la lisibilité.", en: "Read on-screen text to check terms and legibility." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=kCc8FmEb1nY"
+    title: "Let's build GPT: from scratch, in code, spelled out."
+    channel: "Andrej Karpathy"
+    language: en
+    purpose: stress
+    why: { fr: "Presque uniquement du code à l'écran : teste la lisibilité du texte.", en: "Almost only code on screen: tests text legibility." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=32M1al-Y6Ag"
+    title: "Node.js Crash Course"
+    channel: "Traversy Media"
+    language: en
+    purpose: nominal
+    why: { fr: "Terminal et code en écran partagé avec le présentateur.", en: "Terminal and code on a shared screen with the presenter." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=aZ-SY0ORaoA"
+    title: "MEGA TUTO : Les BASES de EXCEL - 2H30 de formation gratuite pour débutant sur Excel 2024 !"
+    channel: "Bertrand . Tech"
+    language: fr
+    purpose: nominal
+    why: { fr: "Logiciel en screencast, en français, étapes nettes.", en: "French software screencast with clear steps." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=Mx0Vi7UnTuY"
+    title: "Apprendre Blender - Tutoriel gratuit pour débutant fr [COMPLET]"
+    channel: "Apprendre Blender"
+    language: fr
+    purpose: stress
+    why: { fr: "Interface 3D : moments visuels sans parole, ce que la parole ne voit pas.", en: "3D interface: visual moments without speech, what speech cannot see." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucun tutoriel dans la bibliothèque. Les règles viennent de guides d'éditeurs d'outils (CapCut, TechSmith) et de la pratique ; aucun brief public de campagne éducative n'a été lu."
+    en: "No tutorial in the library. Rules come from tool vendors' guides (CapCut, TechSmith) and practice; no public educational campaign brief was read."

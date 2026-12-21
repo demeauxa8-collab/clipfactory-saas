@@ -1,0 +1,396 @@
+schema_version: "1"
+id: sport_highlights
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Sport : débriefs, consultants, moments de match", en: "Sport: debriefs, pundits, match moments" }
+definition:
+  fr: "Deux mondes très différents. La parole (débriefs, plateaux de consultants, interviews d'athlètes) ressemble à une émission de commentaire. Les actions de jeu sont visuelles, sonores et surtout protégées par des droits de diffusion que les ligues défendent de près."
+  en: "Two very different worlds. Speech (debriefs, pundit panels, athlete interviews) looks like a commentary show. In-game actions are visual, audio-driven and above all protected by broadcast rights that leagues guard closely."
+
+routing:
+  cues:
+    fr: ["Plateau de consultants ou débrief après match", "Interview d'athlète ou d'entraîneur", "Images de match, tableau de score"]
+    en: ["Pundit panel or post-match debrief", "Athlete or coach interview", "Match footage, scoreboard"]
+  neighbours:
+    - type: news_commentary
+      rule: { fr: "Un débat sportif sans aucune image de match se traite avec les garde-fous de news_commentary.", en: "A sports debate without any match footage is handled with the news_commentary guard rails." }
+    - type: podcast_interview
+      rule: { fr: "Un athlète invité d'un podcast : prendre podcast_interview.", en: "An athlete guesting on a podcast: use podcast_interview." }
+
+typical_sources:
+  - { fr: "Plateau de débrief après match", en: "Post-match debrief panel" }
+  - { fr: "Émission de consultants en direct", en: "Live pundit show" }
+  - { fr: "Interview d'athlète ou d'entraîneur", en: "Athlete or coach interview" }
+  - { fr: "Match complet (hors périmètre)", en: "Full match (out of scope)" }
+
+signals:
+  - id: speech
+    importance: medium
+    pipeline_support: supported
+    how_used: { fr: "Le seul signal lu : opinions, polémiques, anecdotes. Il ne couvre pas les actions de jeu.", en: "The only signal read: opinions, controversies, anecdotes. It does not cover in-game actions." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: game_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "But, essai, point décisif : événement à détecter dans l'image ou par des données. Rien n'existe.", en: "Goal, try, decisive point: an event to detect in the picture or from data. Nothing exists." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: audio_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Clameur du stade, ton du commentateur : indices de moments forts ; non lus.", en: "Stadium roar, commentator tone: hints of strong moments; not read." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: visual
+    importance: high
+    pipeline_support: partial
+    how_used: { fr: "Plan large de match presque sans parole : la vision regarde quelques images et ne suit pas l'action.", en: "Wide match shot with almost no speech: vision looks at a few frames and does not follow the action." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief de sport établit les droits avant tout : qui détient les images, ce qui est autorisé (parole seule ou images de match), puis le type de moment."
+    en: "A sport brief settles rights first: who owns the footage, what is allowed (speech only or match footage), then the moment type."
+  base_overrides:
+    - key: rights_basis
+      required: true
+      help: { fr: "Les images de match appartiennent aux ligues et aux diffuseurs ; sans accord, seulement la parole sans images de match.", en: "Match footage belongs to leagues and broadcasters; without clearance, speech only with no match footage." }
+      examples: { fr: ["own_content"], en: ["own_content"] }
+  fields:
+    - key: match_footage
+      required: true
+      kind: enum
+      options: [excluded, cleared_by_rightsholder]
+      default: excluded
+      label: { fr: "Images de match", en: "Match footage" }
+      help: { fr: "Par défaut, tout passage montrant des images de match est écarté.", en: "By default, any passage showing match footage is dropped." }
+      examples: { fr: ["excluded"], en: ["excluded"] }
+      consumed_by: [selection_prompt, judge]
+      evidence: { level: cited, sources: [cr_sports_campaigns] }
+    - key: sport_and_competition
+      required: true
+      kind: text
+      max_chars: 80
+      label: { fr: "Sport et compétition", en: "Sport and competition" }
+      help: { fr: "Aide à transcrire juste les noms propres et les termes techniques.", en: "Helps transcribe proper names and technical terms right." }
+      examples: { fr: ["Football, championnat national"], en: ["Football, national league"] }
+      consumed_by: [asr, selection_prompt]
+    - key: moment_type
+      required: false
+      kind: enum
+      options: [hot_take, tactical_insight, athlete_story, funny_moment]
+      default: hot_take
+      label: { fr: "Type de moment", en: "Moment type" }
+      help: { fr: "Opinion tranchée, lecture tactique, récit d'athlète ou moment drôle.", en: "Hot take, tactical read, athlete story or funny moment." }
+      examples: { fr: ["hot_take"], en: ["hot_take"] }
+      consumed_by: [selection_prompt]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: rights_safe
+      label: { fr: "Droits sûrs", en: "Rights safe" }
+      description: { fr: "Aucune image de match sans accord.", en: "No match footage without clearance." }
+      weight: 0.24
+      evidence: { level: cited, sources: [cr_sports_campaigns] }
+    - id: clear_take
+      label: { fr: "Opinion tranchée", en: "Clear take" }
+      description: { fr: "Une position nette avec un argument.", en: "A clear position with an argument." }
+      weight: 0.24
+      evidence: { level: hypothesis, sources: [] }
+    - id: standalone_context
+      label: { fr: "Contexte autonome", en: "Standalone context" }
+      description: { fr: "Le match ou l'enjeu est nommé dans l'extrait.", en: "The match or the stakes are named in the excerpt." }
+      weight: 0.22
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: emotional_peak
+      label: { fr: "Pic émotionnel", en: "Emotional peak" }
+      description: { fr: "Passion, colère ou humour visibles.", en: "Visible passion, anger or humour." }
+      weight: 0.14
+      evidence: { level: hypothesis, sources: [] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Type de moment, ton, sujets évités.", en: "Moment type, tone, avoided topics." }
+      weight: 0.10
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: timeliness
+      label: { fr: "Fraîcheur", en: "Freshness" }
+      description: { fr: "Le sujet reste frais à la publication.", en: "The subject is still fresh at publishing." }
+      weight: 0.06
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: match_footage_unlicensed
+      label: { fr: "Images de match sans accord", en: "Unlicensed match footage" }
+      rule: { fr: "Le clip contient des images de match ou de compétition sans accord du détenteur.", en: "The clip contains match or competition footage without the rightsholder's clearance." }
+      severity: reject
+      check: llm_video
+      reason_code: images_sous_droits
+      evidence: { level: cited, sources: [cr_sports_campaigns] }
+    - id: betting_or_rumour
+      label: { fr: "Paris ou rumeur", en: "Betting or rumour" }
+      rule: { fr: "Promotion de paris sportifs ou rumeur de transfert présentée comme un fait.", en: "Sports-betting promotion or a transfer rumour stated as fact." }
+      severity: reject
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+    - id: depends_on_unshown_play
+      label: { fr: "Action non montrée", en: "Unshown play" }
+      rule: { fr: "Le commentaire renvoie à une phase de jeu absente du clip.", en: "The comment refers to a play absent from the clip." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: abusive_language
+      label: { fr: "Insultes", en: "Abuse" }
+      rule: { fr: "Insultes ou propos haineux ciblés.", en: "Targeted insults or hateful statements." }
+      severity: reject
+      check: llm_text
+      reason_code: contenu_explicite
+      evidence: { level: practice, sources: [findclout_rejections] }
+
+durations:
+  min_s: 12
+  ideal_s: 25
+  max_s: 45
+  evidence: { level: hypothesis, sources: [], note: "No reliable length for sport clips was found." }
+  note:
+    fr: "Aucune source fiable. Valeurs de départ prudentes pour une opinion ou un moment bref."
+    en: "No reliable source. Cautious starting values for an opinion or a short moment."
+
+structures:
+  - id: claim_proof
+    fit: primary
+    label: { fr: "Opinion puis argument", en: "Opinion then argument" }
+    description: { fr: "Une prise de position et sa justification.", en: "A stance and its justification." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: story
+    fit: secondary
+    label: { fr: "Récit d'athlète", en: "Athlete story" }
+    description: { fr: "Une anecdote de carrière ou de vestiaire.", en: "A career or locker-room anecdote." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: highlight_moment
+    fit: avoid
+    label: { fr: "Action de jeu", en: "In-game action" }
+    description: { fr: "Hors périmètre tant que ni les droits ni la détection d'événements ne sont réglés.", en: "Out of scope until rights and event detection are both settled." }
+    evidence: { level: cited, sources: [cr_sports_campaigns] }
+
+hooks:
+  formulas:
+    - id: stakes_statement
+      label: { fr: "Ce que ça change", en: "What it changes" }
+      template: { fr: "Dire ce que ce résultat ou cette décision change, avec les mots du consultant.", en: "Say what this result or decision changes, in the pundit's words." }
+      examples:
+        fr: ["Cette défaite change toute la saison, et voici pourquoi.", "Si ce choix de coach échoue, il perd le vestiaire."]
+        en: ["This defeat changes the whole season, and here is why.", "If this coaching call fails, he loses the dressing room."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: counterintuitive_truth
+      label: { fr: "Opinion à contre-courant", en: "Against-the-grain opinion" }
+      template: { fr: "Une position qui contredit le consensus des supporters.", en: "A position contradicting the fans' consensus." }
+      examples:
+        fr: ["Le vrai problème de cette équipe n'est pas l'attaque.", "Le meilleur joueur de ce match n'a presque pas touché le ballon."]
+        en: ["This team's real problem is not the attack.", "The best player in this match barely touched the ball."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: numbers_first
+      label: { fr: "Chiffre d'abord", en: "Number first" }
+      template: { fr: "Un chiffre précis, dit dans le clip, qui pose le sujet.", en: "A precise number, said in the clip, that sets the subject." }
+      examples:
+        fr: ["Trois matchs, zéro tir cadré : voici ce qui cloche.", "Douze victoires de suite, personne n'avait vu ça."]
+        en: ["Three games, zero shots on target: here is what is wrong.", "Twelve wins in a row, nobody had seen that."]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [cr_business_campaigns, founder_hook_talk] }
+  opening_rules:
+    - id: stakes_in_two_seconds
+      rule: { fr: "Le sujet et l'enjeu sont dits dans les 2 premières secondes.", en: "Subject and stakes are said in the first 2 seconds." }
+      window_s: 2
+      check: llm_text
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: speaker_identified
+      rule: { fr: "La personne qui parle est identifiable dès les premières secondes.", en: "The speaker is identifiable from the first seconds." }
+      window_s: 3
+      check: llm_video
+      evidence: { level: hypothesis, sources: [] }
+  ending_rules:
+    - id: terminal_sentence
+      rule: { fr: "Fin sur une phrase terminée qui conclut l'argument.", en: "End on a finished sentence that concludes the argument." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: stop_before_rebuttal
+      rule: { fr: "Arrêt avant la riposte d'un autre intervenant, sauf si elle fait la chute.", en: "Stop before another panellist's rebuttal, unless it is the payoff." }
+      check: llm_text
+      evidence: { level: hypothesis, sources: [] }
+  rejected_openers:
+    - id: show_intro
+      description: { fr: "Générique ou présentation du plateau.", en: "Opening titles or panel introduction." }
+      phrases:
+        fr: ["bonsoir à tous", "bienvenue dans", "autour de la table"]
+        en: ["welcome to", "joining me tonight", "around the table"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: refers_to_play
+      description: { fr: "« Sur cette action… » sans l'action.", en: "'On this play…' without the play." }
+      phrases:
+        fr: ["sur cette action", "regardez ici"]
+        en: ["on this play", "look at this"]
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur, split_stack_two]
+    description: { fr: "Seuls les plateaux et les interviews sont couverts : visage verrouillé ou fit_blur. Aucune mise en page pour des actions de match.", en: "Only panels and interviews are covered: locked face or fit_blur. No layout exists for match actions." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  captions:
+    theme: reaction_pop
+    emphasis_keyword: false
+    evidence: { level: hypothesis, sources: [internal_audit_effects] }
+  hook_title:
+    enabled: true
+    max_words: 8
+    show_from_s: 0.2
+    show_until_s: 2.8
+    must_differ_from_first_sentence: true
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.08
+        only_when: { fr: "Sur l'opinion clé d'un visage verrouillé.", en: "On the key opinion of a locked face." }
+        evidence: { level: hypothesis, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  support:
+    layout: supported
+    captions: partial
+    hook_title: planned
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun clip de sport dans la bibliothèque.", en: "No sport clip in the library." }
+  checks:
+    - id: no_match_footage
+      label: { fr: "Pas d'images de match", en: "No match footage" }
+      question: { fr: "Le clip est-il exempt d'images de match non autorisées ?", en: "Is the clip free of unauthorised match footage?" }
+      severity: fatal
+      method: llm_video
+      reason_code: images_sous_droits
+      evidence: { level: cited, sources: [cr_sports_campaigns] }
+    - id: ending_complete
+      label: { fr: "Argument conclu", en: "Argument concluded" }
+      question: { fr: "L'argument est-il conclu ?", en: "Is the argument concluded?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: standalone
+      label: { fr: "Contexte autonome", en: "Standalone context" }
+      question: { fr: "Sait-on de quel match ou de quel enjeu on parle ?", en: "Do we know which match or stakes are discussed?" }
+      severity: fatal
+      method: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: rumour_as_fact
+      label: { fr: "Rumeur ou fait", en: "Rumour or fact" }
+      question: { fr: "Aucune rumeur n'est présentée comme un fait ?", en: "No rumour is presented as a fact?" }
+      severity: major
+      method: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Les ligues et diffuseurs surveillent de près leurs images ; les campagnes de sport les plus sûres fournissent des émissions entières à découper, pas des matchs.", en: "Leagues and broadcasters watch their footage closely; the safest sport campaigns supply whole shows to cut, not matches." }
+    evidence: { level: cited, sources: [cr_sports_campaigns] }
+  - platform: youtube_shorts
+    rule: { fr: "Un Short de plus d'une minute visé par une revendication de droits est bloqué partout.", en: "A Short over one minute under a copyright claim is blocked everywhere." }
+    evidence: { level: cited, sources: [yt_shorts_length] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Émissions ou épisodes fournis par la campagne", "Mention de l'athlète ou de l'émission", "Mention publicitaire au début du clip"]
+    en: ["Shows or episodes supplied by the campaign", "Athlete or show mention", "Ad disclosure at the start of the clip"]
+  typical_rejections:
+    fr: ["Images de match sans droits", "Sujet ou langage hors brief"]
+    en: ["Match footage without rights", "Subject or language outside the brief"]
+  notes: { fr: "Sur la plateforme étudiée, les campagnes de sport avaient un taux médian de 1,50 $ les 1 000 vues le 10/11/2026. Un exemple de 2015 montre des comptes suspendus après des signalements de ligues : la règle reste « pas d'images de match sans accord ».", en: "On the platform studied, sport campaigns had a 1.50 USD median per 1,000 views on 2026-11-10. A 2015 example shows accounts suspended after league complaints: the rule stays 'no match footage without clearance'." }
+  evidence: { level: cited, sources: [cr_sports_campaigns, digiday_sports_2015] }
+
+readiness:
+  level: not_ready
+  assessed_on: "2026-12-21"
+  launch_order: 10
+  scope_today: { fr: "Aucun pour les actions de jeu. Un débrief parlé sans image de match se traite avec les garde-fous de news_commentary.", en: "None for in-game actions. A spoken debrief without match footage is handled with the news_commentary guard rails." }
+  reason:
+    fr: "Deux problèmes qui s'additionnent : la valeur d'un moment de match est dans l'image et le son, que le pipeline ne lit pas, et les images de match sont protégées. Seuls les débriefs parlés sans images ressemblent à un type commentaire, lui-même partiel."
+    en: "Two problems that add up: the value of a match moment lives in picture and sound, which the pipeline does not read, and match footage is protected. Only spoken debriefs without footage resemble a commentary type, itself partial."
+  quality_evidence: none
+  missing:
+    - id: rights_clearance
+      description: { fr: "Accord du détenteur des droits, ou périmètre « parole seule, sans images de match ».", en: "Rightsholder clearance, or a 'speech only, no match footage' scope." }
+      effort: L
+      blocking: true
+    - id: event_detection
+      description: { fr: "Détection d'événements de jeu et de pics sonores du stade.", en: "In-game event and stadium sound-spike detection." }
+      effort: XL
+      blocking: true
+    - id: match_footage_detection
+      description: { fr: "Repérer les images de match dans un débrief pour les écarter.", en: "Spot match footage inside a debrief to drop it." }
+      effort: L
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=lK6j4iZ5eFU"
+    title: "ROTHEN  S'ENFLAMME en direct et en public au Flora Caffé"
+    channel: "RMCSport"
+    language: fr
+    purpose: nominal
+    why: { fr: "Débat sportif en direct devant un public : le cas « parole seule » le plus proche d'un clip possible.", en: "Live sports debate before an audience: the speech-only case closest to a possible clip." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=JR8YbYtB5pE"
+    title: "Arsenal vs Man United: Rivalry, Bragging Rights & Predictions! | Big Game Preview With Gary Neville"
+    channel: "The Overlap"
+    language: en
+    purpose: nominal
+    why: { fr: "Analyse à plusieurs, tactique ; extraits de match possibles.", en: "Multi-person tactical analysis; match excerpts possible." }
+    rights_risk: high
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=QIC9cNL-4qE"
+    title: "⚽ Debrief France - Espagne (0-2) / Coupe du Monde 2026"
+    channel: "Winamax Sport"
+    language: fr
+    purpose: stress
+    why: { fr: "Débrief à plusieurs avec extraits du match : teste le refus des images sous droits.", en: "Multi-person debrief with match excerpts: tests refusal of rights-protected footage." }
+    rights_risk: high
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=FRHXltgTDHo"
+    title: "Zverev vs Cobolli | Full match | Roland-Garros final 2026"
+    channel: "Roland-Garros"
+    language: en
+    purpose: expected_failure
+    why: { fr: "Match complet presque sans parole : montre ce que la parole ne voit pas. Test d'échec attendu, jamais de rendu publié.", en: "Full match with almost no speech: shows what speech cannot see. Expected-failure test, never a published render." }
+    rights_risk: high
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucune donnée interne. Les règles de droits viennent de la plateforme de campagnes et d'un article de 2015 ; aucune durée, accroche ou brief de sport fiable n'a été trouvé : ce playbook est surtout un avertissement."
+    en: "No internal data. Rights rules come from the campaign platform and a 2015 article; no reliable sport length, hook or brief was found: this playbook is mostly a warning."

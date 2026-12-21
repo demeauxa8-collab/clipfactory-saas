@@ -1,0 +1,502 @@
+schema_version: "1"
+id: infopreneur_business
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Infopreneur et business (face caméra)", en: "Infopreneur and business (to camera)" }
+definition:
+  fr: "Une personne seule, ou qui mène son propre format, enseigne, prouve un résultat ou raconte un parcours : business, argent, e-commerce, marketing, vente. La valeur tient dans une phrase (promesse, chiffre, méthode, erreur) ou dans une histoire courte (pari, épreuve, preuve). C'est le format que le pipeline connaît le mieux et une priorité du fondateur."
+  en: "One person, or someone running their own format, teaches, proves a result or tells a journey: business, money, e-commerce, marketing, sales. The value sits in a sentence (promise, number, method, mistake) or in a short story (bet, struggle, proof). It is the format the pipeline knows best and a founder priority."
+
+routing:
+  cues:
+    fr: ["Une seule personne parle la plupart du temps, face caméra ou en voix sur des visuels", "Le sujet est l'argent, le business, la vente ou le marketing", "Une offre apparaît souvent à la fin : formation, coaching, lien en bio"]
+    en: ["One person speaks most of the time, to camera or over visuals", "The subject is money, business, sales or marketing", "An offer often appears at the end: course, coaching, link in bio"]
+  neighbours:
+    - type: personal_development
+      rule: { fr: "Même format, mais le sujet est la vie personnelle (habitudes, mental, relations) : prendre personal_development, dont les garde-fous de santé diffèrent.", en: "Same format, but the subject is personal life (habits, mindset, relationships): use personal_development, whose health guard rails differ." }
+    - type: podcast_interview
+      rule: { fr: "Deux voix ou plus pendant une part importante de la vidéo : prendre podcast_interview, même si le sujet est le business. Le cadrage et l'attribution priment sur la niche.", en: "Two or more voices for a large share of the video: use podcast_interview even if the subject is business. Framing and attribution matter more than the niche." }
+    - type: conference_talk
+      rule: { fr: "Sur une scène, devant un public, avec des diapositives : prendre conference_talk.", en: "On a stage, in front of an audience, with slides: use conference_talk." }
+
+typical_sources:
+  - { fr: "Vidéo YouTube face caméra d'un formateur ou d'un entrepreneur", en: "YouTube talking-head video by a trainer or entrepreneur" }
+  - { fr: "Webinaire ou live de vente", en: "Sales webinar or live" }
+  - { fr: "Vidéo « parcours » : avant, épreuve, après", en: "Journey video: before, struggle, after" }
+  - { fr: "Session de questions-réponses en direct", en: "Live Q&A session" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Source principale : promesse, chiffre, méthode, objection, leçon ou histoire, lus dans le transcript mot à mot.", en: "Primary source: promise, number, method, objection, lesson or story, read in the word-level transcript." }
+    evidence: { level: practice, sources: [founder_hook_talk, internal_audit_method_b] }
+  - id: visual
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Preuve montrée à l'écran (capture, tableau, graphique) : vue sur quelques images par segment, sans lecture du texte.", en: "Proof shown on screen (screenshot, table, chart): seen on a few frames per segment, without reading the text." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: on_screen_text
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Sous-titres déjà incrustés et graphiques : la vision les repère mais le code ne lit jamais ce champ, d'où un risque de double sous-titrage.", en: "Burned-in captions and graphics: vision spots them but the code never reads that field, hence a risk of double captions." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audience_heatmap
+    importance: low
+    pipeline_support: supported
+    how_used: { fr: "Courbe « most replayed » de YouTube quand elle existe : 12 % du score, absente sur beaucoup de vidéos récentes.", en: "YouTube 'most replayed' curve when it exists: 12 % of the score, missing on many recent videos." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Le brief de ce type dit QUI convaincre, QUELLE promesse est permise et ce qu'on n'affirme jamais (gain garanti, chiffre sans contexte). Les règles de campagne (durée, mentions, mention publicitaire) viennent du brief commun."
+    en: "This type's brief says WHO to convince, WHICH promise is allowed and what is never claimed (guaranteed income, numbers without context). Campaign rules (length, mentions, ad disclosure) come from the base brief."
+  base_overrides:
+    - key: audience
+      required: true
+      help: { fr: "Une personne précise : situation, niveau, ce qu'elle veut gagner ou éviter. « Les entrepreneurs » ne suffit pas.", en: "A specific person: situation, level, what they want to gain or avoid. 'Entrepreneurs' is not enough." }
+      examples: { fr: ["Salariés de 25-35 ans qui veulent lancer une boutique en ligne le soir"], en: ["Employees aged 25-35 who want to start an online store in the evenings"] }
+    - key: goal
+      required: true
+      help: { fr: "Faire connaître, amener vers l'offre ou installer une expertise : cela change le choix entre preuve et pédagogie.", en: "Awareness, drive to the offer or build authority: it changes the balance between proof and teaching." }
+      examples: { fr: ["Amener vers la formation gratuite en bio"], en: ["Drive viewers to the free training in the bio"] }
+    - key: claims_policy
+      required: true
+      default: figures_with_context
+      help: { fr: "Un montant de gains sans durée ni point de départ est le risque n°1 du type : pour la plateforme, la réputation et la promesse tenue.", en: "An earnings figure without timeframe or starting point is the type's top risk: for the platform, reputation and a kept promise." }
+      examples: { fr: ["figures_with_context"], en: ["figures_with_context"] }
+  fields:
+    - key: allowed_promise
+      required: true
+      kind: text
+      max_chars: 200
+      label: { fr: "Promesse autorisée", en: "Allowed promise" }
+      help: { fr: "La promesse que les clips peuvent faire, si possible avec les mots du créateur. Un clip ou un titre qui promet davantage est refusé.", en: "The promise clips may make, ideally in the creator's words. A clip or title promising more is refused." }
+      examples: { fr: ["Montrer comment trouver un produit en 24 h, jamais un revenu garanti"], en: ["Show how to find a product in 24 hours, never a guaranteed income"] }
+      consumed_by: [selection_prompt, editorial_audit, judge]
+    - key: cta_policy
+      required: false
+      kind: enum
+      options: [no_cta, caption_only, on_screen_end]
+      default: caption_only
+      label: { fr: "Appel à l'action", en: "Call to action" }
+      help: { fr: "Où l'appel à l'action peut apparaître : nulle part, dans la légende seulement, ou en texte sur les dernières secondes. Jamais avant que la valeur soit livrée.", en: "Where the call to action may appear: nowhere, in the caption only, or as text over the last seconds. Never before the value is delivered." }
+      examples: { fr: ["on_screen_end : « Lien en bio » sur les deux dernières secondes"], en: ["on_screen_end: 'Link in bio' over the last two seconds"] }
+      consumed_by: [render, post_caption, editorial_audit]
+      evidence: { level: measured, sources: [agency_refs_views, founder_hook_talk], note: "The winning agency version ends on a written call to action; one post, one account. The founder's reference scripts a CTA into every video." }
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: standalone_payoff
+      label: { fr: "Valeur autonome, chute complète", en: "Standalone value, complete payoff" }
+      description: { fr: "Le clip se comprend à froid et livre ce qu'il annonce, jusqu'à la fin de la phrase.", en: "The clip makes sense cold and delivers what it announces, to the end of the sentence." }
+      weight: 0.22
+      evidence: { level: measured, sources: [lib_judge_overall, b0_mini_run_automatic, internal_audit_method_b], note: "Cut endings are the most frequent judge failure (5 of 18) and 11 of 16 product clips on this type's sources ended mid-sentence." }
+    - id: hook_in_three_seconds
+      label: { fr: "Enjeu dans les 3 premières secondes", en: "Stakes in the first 3 seconds" }
+      description: { fr: "Une promesse, un chiffre ou une contradiction ouvre le clip ; la réponse vient après.", en: "A promise, a number or a contradiction opens the clip; the answer comes later." }
+      weight: 0.20
+      evidence: { level: practice, sources: [founder_hook_talk, cr_business_campaigns] }
+    - id: specificity_stakes
+      label: { fr: "Spécificité", en: "Specificity" }
+      description: { fr: "Un chiffre, un cas, un nom plutôt qu'une généralité ; une conséquence concrète.", en: "A number, a case, a name rather than a generality; a concrete consequence." }
+      weight: 0.16
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Audience, promesse autorisée, politique de chiffres, sujets évités : seules les règles écrites comptent.", en: "Audience, allowed promise, figures policy, avoided topics: only written rules count." }
+      weight: 0.14
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: story_arc
+      label: { fr: "Histoire courte complète", en: "Complete short story" }
+      description: { fr: "Un pari ou une épreuve, un saut dans le temps, une preuve : quand la source contient l'histoire entière, elle passe devant une maxime isolée.", en: "A bet or a struggle, a time jump, a proof: when the source holds the whole story, it beats an isolated maxim." }
+      weight: 0.10
+      evidence: { level: measured, sources: [agency_refs_views], note: "One winning post out of five versions on one account: a direction to test, not a law." }
+    - id: legible_proof
+      label: { fr: "Preuve lisible", en: "Legible proof" }
+      description: { fr: "Si une capture ou un chiffre soutient la promesse, il se lit sur un téléphone et reste qualifié.", en: "If a screenshot or number backs the promise, it reads on a phone and stays qualified." }
+      weight: 0.10
+      evidence: { level: practice, sources: [founder_hook_talk, prior_director_report] }
+    - id: angle_variety
+      label: { fr: "Angles différents", en: "Different angles" }
+      description: { fr: "Trois clips d'une même vidéo ne racontent pas la même chose.", en: "Three clips from one video do not tell the same thing." }
+      weight: 0.08
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+  exclusions:
+    - id: greeting_intro
+      label: { fr: "Salutation ou présentation", en: "Greeting or self-introduction" }
+      rule: { fr: "Le clip commence par « salut », « bienvenue », « moi c'est… » : démarrer plus loin ou écarter.", en: "The clip starts with 'hi', 'welcome', 'my name is…': start later or drop it." }
+      severity: reject
+      check: deterministic
+      reason_code: accroche_faible
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: unqualified_income_claim
+      label: { fr: "Gain chiffré sans contexte", en: "Unqualified income figure" }
+      rule: { fr: "Un montant de gains sans durée ni point de départ dans le même extrait, ou contraire à la politique de chiffres du brief.", en: "An earnings amount without timeframe or starting point inside the excerpt, or against the brief's figures policy." }
+      severity: reject
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [], note: "No official page on earnings claims was read for this version." }
+    - id: pitch_before_value
+      label: { fr: "Vente avant la valeur", en: "Pitch before value" }
+      rule: { fr: "L'extrait est surtout un argumentaire de vente : la valeur promise arrive après l'appel à l'action, ou jamais.", en: "The excerpt is mostly a sales pitch: the promised value comes after the call to action, or never." }
+      severity: reject
+      check: llm_text
+      reason_code: chute_absente
+      evidence: { level: hypothesis, sources: [] }
+    - id: dependent_opening
+      label: { fr: "Ouverture dépendante", en: "Dependent opening" }
+      rule: { fr: "Commence par « et donc », « ça », « comme je disais » sans référent dans l'extrait.", en: "Starts with 'and so', 'that', 'as I said' with no referent inside the excerpt." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: measured, sources: [lib_judge_overall, internal_audit_method_b] }
+    - id: cut_ending
+      label: { fr: "Fin coupée", en: "Cut-off ending" }
+      rule: { fr: "La dernière phrase n'est pas terminée ou la question posée reste sans réponse.", en: "The last sentence is unfinished or the question asked stays unanswered." }
+      severity: reject
+      check: deterministic
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall, b0_mini_run_automatic] }
+
+durations:
+  min_s: 15
+  ideal_s: 28
+  max_s: 50
+  evidence: { level: measured, sources: [lib_judge_by_method, agency_refs_views, cr_brief_template] }
+  note:
+    fr: "Deux signaux faibles et opposés. Le juge préfère les extraits éditoriaux de 26 à 50 s (médianes 30-33 s contre 17 s pour la méthode produit). Le seul échantillon de vues réelles (8 posts d'un compte) dure 11 à 19 s, gagnant à 16 s, mais c'est un montage, pas un extrait. Fourchette volontairement large ; la durée du brief prime ; à trancher en comparant 20 s et 35 s sur le banc puis en publication réelle."
+    en: "Two weak, opposite signals. The judge prefers editorial excerpts of 26-50 s (medians 30-33 s against 17 s for the product method). The only real-view sample (8 posts from one account) runs 11-19 s, winner at 16 s, but it is a montage, not an excerpt. The range is deliberately wide; the brief's length wins; settle it by comparing 20 s and 35 s on the bench, then in real posts."
+
+structures:
+  - id: claim_proof
+    fit: primary
+    label: { fr: "Affirmation puis preuve", en: "Claim then proof" }
+    description: { fr: "Un résultat ou une thèse, puis le mécanisme ou la preuve, dans le même extrait.", en: "A result or a thesis, then the mechanism or the proof, inside the same excerpt." }
+    evidence: { level: practice, sources: [founder_hook_talk, highstyle_hooks] }
+  - id: setup_payoff
+    fit: primary
+    label: { fr: "Erreur puis correction", en: "Mistake then fix" }
+    description: { fr: "Un problème ou une erreur courante, puis la correction complète.", en: "A common problem or mistake, then the complete fix." }
+    evidence: { level: practice, sources: [founder_hook_talk] }
+  - id: story
+    fit: primary
+    label: { fr: "Récit de parcours", en: "Journey story" }
+    description: { fr: "Avant, épreuve, après, raconté par la personne dans un passage continu.", en: "Before, struggle, after, told by the person in one continuous passage." }
+    evidence: { level: practice, sources: [founder_hook_talk] }
+  - id: story_montage
+    fit: secondary
+    label: { fr: "Montage d'histoire", en: "Story montage" }
+    description: { fr: "Accroche écrite (pari ou doute), carte de saut dans le temps, plans de preuve, appel à l'action écrit. C'est la version gagnante de l'échantillon d'agence ; le pipeline joint au plus 3 segments et n'a pas de carte écrite entre eux.", en: "Written hook (a bet or a doubt), a time-jump card, proof shots, a written call to action. It is the winning version of the agency sample; the pipeline joins at most 3 segments and has no written card between them." }
+    evidence: { level: measured, sources: [agency_refs_views], note: "n = 5 versions of one post, one winner." }
+  - id: list
+    fit: secondary
+    label: { fr: "Liste courte", en: "Short list" }
+    description: { fr: "Trois points au plus, chacun fermé ; sinon le clip dépasse la durée.", en: "Three points at most, each closed; otherwise the clip runs too long." }
+    evidence: { level: practice, sources: [highstyle_hooks] }
+
+hooks:
+  formulas:
+    - id: mistake_reveal
+      label: { fr: "L'erreur qui coûte", en: "The costly mistake" }
+      template: { fr: "L'erreur n°1 que fait [audience] avec [sujet], et ce qu'elle coûte.", en: "The number one mistake [audience] makes with [topic], and what it costs." }
+      examples:
+        fr: ["L'erreur n°1 des débutants en e-commerce, et ce qu'elle leur coûte.", "Ce que la plupart des coachs ratent dans leur première offre."]
+        en: ["The number one beginner e-commerce mistake, and what it costs.", "What most coaches get wrong in their first offer."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: counterintuitive_truth
+      label: { fr: "Vérité contre-intuitive", en: "Counterintuitive truth" }
+      template: { fr: "Pourquoi [croyance courante] freine en réalité [résultat voulu].", en: "Why [common belief] actually holds back [desired result]." }
+      examples:
+        fr: ["Pourquoi publier tous les jours peut freiner votre croissance.", "Pourquoi baisser vos prix attire les pires clients."]
+        en: ["Why posting every day can slow your growth.", "Why cutting your prices attracts the worst clients."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk, highstyle_hooks] }
+    - id: doubt_then_proof
+      label: { fr: "Le pari moqué", en: "The doubted bet" }
+      template: { fr: "Une ambition annoncée et moquée, puis la preuve. Seulement si la personne raconte elle-même ce doute dans le clip.", en: "An ambition announced and mocked, then the proof. Only if the person tells that doubt in the clip." }
+      examples:
+        fr: ["Il a quitté son CDI pour sa boutique. Personne n'y croyait.", "Sa famille riait de son projet. Voilà où il en est."]
+        en: ["He quit his job for his store. Nobody believed in it.", "Her family laughed at her plan. Here is where she is now."]
+      fit: strong
+      use: hook_title
+      evidence: { level: measured, sources: [agency_refs_views], note: "Structure of the winning agency version; our own wording, never the agency's text. One winner: test before generalising." }
+    - id: transformation_tease
+      label: { fr: "Avant, après", en: "Before, after" }
+      template: { fr: "De [avant] à [après] en [durée] : seulement avec les chiffres que la personne donne dans le clip.", en: "From [before] to [after] in [timeframe]: only with the numbers the person gives in the clip." }
+      examples:
+        fr: ["De zéro vente à une vente par jour : l'ordre exact qu'elle a suivi.", "Comment un salarié a quitté son poste en huit mois."]
+        en: ["From zero sales to one a day: the exact order she followed.", "How an employee left their job in eight months."]
+      fit: strong
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: result_then_how
+      label: { fr: "Résultat puis comment", en: "Result then how" }
+      template: { fr: "Un résultat concret d'abord ; le mécanisme suit dans les secondes suivantes.", en: "A concrete result first; the mechanism follows in the next seconds." }
+      examples:
+        fr: ["Une seule page a doublé ses inscriptions : voilà ce qu'elle contient.", "Ce modèle d'e-mail lui a ramené ses premiers clients."]
+        en: ["One page doubled her sign-ups: here is what is on it.", "This e-mail template brought him his first clients."]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk, loewenstein_1994], note: "The founder's reference both praises specific results up front and warns against revealing the lesson: compare both openings on the bench." }
+    - id: urgent_warning
+      label: { fr: "Avertissement", en: "Warning" }
+      template: { fr: "Arrêtez de [pratique] avant que [conséquence].", en: "Stop [practice] before [consequence]." }
+      examples:
+        fr: ["Arrêtez de lancer des pubs avant d'avoir vérifié ce chiffre.", "Ne signez rien avant d'avoir lu cette clause."]
+        en: ["Stop running ads before you check this number.", "Do not sign anything before you read this clause."]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: secret_reveal
+      label: { fr: "Le secret", en: "The secret" }
+      template: { fr: "Ce que [autorité] ne vous dit pas sur [sujet]. À éviter sauf si le clip le prouve : la formule pousse vers une promesse non tenue.", en: "What [authority] does not tell you about [topic]. Avoid unless the clip proves it: the formula pushes towards a broken promise." }
+      examples:
+        fr: ["Ce que les banques ne disent pas sur le découvert.", "Le réglage que les vendeurs débutants ignorent."]
+        en: ["What banks do not tell you about overdrafts.", "The setting beginner sellers ignore."]
+      fit: weak
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  opening_rules:
+    - id: no_greeting
+      rule: { fr: "Aucune salutation ni présentation dans les 2 premières secondes.", en: "No greeting or self-introduction in the first 2 seconds." }
+      window_s: 2
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: stakes_in_three_seconds
+      rule: { fr: "La première phrase pose un sujet identifiable et une raison de rester : chiffre, promesse, contradiction.", en: "The first sentence names an identifiable subject and a reason to stay: number, promise, contradiction." }
+      window_s: 3
+      check: llm_text
+      evidence: { level: practice, sources: [founder_hook_talk, cr_business_campaigns] }
+    - id: written_hook_on_screen
+      rule: { fr: "Un titre écrit apparaît dès la première seconde, différent de la phrase prononcée et soutenu par les mots du clip.", en: "A written title appears from the first second, different from the spoken sentence and supported by the clip's words." }
+      window_s: 1
+      check: deterministic
+      evidence: { level: measured, sources: [agency_refs_views, founder_hook_talk, ig_original_content], note: "Present in the winning agency version only; the founder's reference recommends text overlays; Instagram counts original text as an original contribution." }
+    - id: compelling_first_frame
+      rule: { fr: "La première image montre un visage expressif ou la preuve, jamais un écran noir ou un plan d'attente.", en: "The first frame shows an expressive face or the proof, never a black screen or a waiting shot." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: terminal_sentence
+      rule: { fr: "Le clip finit sur une phrase terminée qui répond à la promesse d'ouverture.", en: "The clip ends on a finished sentence that answers the opening promise." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall, b0_mini_run_automatic] }
+    - id: value_before_cta
+      rule: { fr: "La valeur est livrée avant tout appel à l'action ; s'il est permis, l'appel à l'action tient dans les dernières secondes.", en: "The value is delivered before any call to action; when allowed, the call to action fits in the last seconds." }
+      check: llm_text
+      evidence: { level: measured, sources: [agency_refs_views, founder_hook_talk] }
+  rejected_openers:
+    - id: greeting
+      description: { fr: "Salutation, présentation ou annonce du programme de la vidéo.", en: "Greeting, introduction or an outline of the video." }
+      phrases:
+        fr: ["salut", "bienvenue", "aujourd'hui je vais vous parler", "moi c'est"]
+        en: ["hey everyone", "welcome back", "today I'm going to talk about", "my name is"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: dependent_connector
+      description: { fr: "Connecteur ou pronom sans sujet autonome.", en: "Connector or pronoun without a standalone subject." }
+      phrases:
+        fr: ["et donc", "du coup", "comme je disais", "ça"]
+        en: ["and so", "so", "like I said", "that"]
+      evidence: { level: measured, sources: [lib_judge_overall, internal_audit_method_b] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur]
+    description: { fr: "Visage verrouillé, plein cadre vertical ; fit_blur quand une capture ou un graphique porte la preuve. Jamais de bandes noires : dans l'échantillon d'agence, les quatre versions perdantes étaient recadrées avec des bandes noires.", en: "Face locked, full vertical frame; fit_blur when a screenshot or chart carries the proof. Never black bars: in the agency sample, the four losing versions were letterboxed with black bars." }
+    evidence: { level: measured, sources: [agency_refs_views, internal_audit_pipeline] }
+  captions:
+    theme: standard_karaoke
+    emphasis_keyword: false
+    evidence: { level: practice, sources: [internal_audit_effects, agency_refs_views], note: "Word highlighting is common practice; the agency's one-word subtitles appear in winner and losers alike, so they do not explain the gap. No theme shows one word at a time today." }
+  hook_title:
+    enabled: true
+    max_words: 10
+    show_from_s: 0.2
+    show_until_s: 3.0
+    must_differ_from_first_sentence: true
+    evidence: { level: measured, sources: [agency_refs_views, founder_hook_talk, internal_audit_effects], note: "The editing audit suggests 8 words; the winning agency hook was a little longer. Ten words, two lines at most." }
+  pace: tight
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 2
+        min_gap_s: 6
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.10
+        only_when: { fr: "Sur la phrase de chute ou de chiffre, visage verrouillé, jamais sur une capture d'écran.", en: "On the payoff or number sentence, face locked, never over a screenshot." }
+        evidence: { level: practice, sources: [internal_audit_effects, founder_podcast_edit_ref] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "No licensed music or sound source is in place; -14 LUFS is our own target, not a platform rule." }
+  support:
+    layout: supported
+    captions: supported
+    hook_title: planned
+    pace: planned
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Sur les sources de ce type (banc B0, méthode produit), le juge n'a trouvé qu'un clip publiable sur 16. Aucune note humaine ; seuil de qualité calibré sur un modèle plus fort : le juge trie, il ne bloque que sur les motifs fatals.", en: "On this type's sources (B0 bench, product method), the judge found one publishable clip out of 16. No human rating; the quality threshold was calibrated on a stronger model: the judge ranks and blocks only on fatal reasons." }
+  checks:
+    - id: ending_complete
+      label: { fr: "Fin complète", en: "Complete ending" }
+      question: { fr: "La dernière phrase est-elle terminée et répond-elle à la promesse ?", en: "Is the last sentence finished and does it answer the promise?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall, b0_mini_run_automatic] }
+    - id: promise_kept
+      label: { fr: "Promesse tenue", en: "Promise kept" }
+      question: { fr: "Le titre et l'ouverture promettent-ils ce que le clip livre vraiment, mécanisme compris ?", en: "Do the title and the opening promise what the clip really delivers, mechanism included?" }
+      severity: fatal
+      method: llm_text
+      reason_code: promesse_non_tenue
+      evidence: { level: cited, sources: [prior_director_report] }
+    - id: hook_title_grounded
+      label: { fr: "Titre fidèle", en: "Grounded title" }
+      question: { fr: "Chaque affirmation et chaque chiffre du titre écrit sont-ils dits dans le clip ?", en: "Is every claim and number in the written title said in the clip?" }
+      severity: fatal
+      method: llm_text
+      reason_code: promesse_non_tenue
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: cold_open
+      label: { fr: "Compréhensible à froid", en: "Understandable cold" }
+      question: { fr: "Un inconnu comprend-il le sujet dès la première phrase ?", en: "Does a stranger understand the subject from the first sentence?" }
+      severity: fatal
+      method: llm_video
+      reason_code: ouverture_sans_contexte
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: claims_within_policy
+      label: { fr: "Chiffres conformes", en: "Figures within policy" }
+      question: { fr: "Chaque montant de gains respecte-t-il la politique de chiffres du brief, avec sa durée et son contexte ?", en: "Does every earnings amount respect the brief's figures policy, with timeframe and context?" }
+      severity: fatal
+      method: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+    - id: proof_legible
+      label: { fr: "Preuve lisible", en: "Legible proof" }
+      question: { fr: "Si une capture ou un chiffre est montré, se lit-il sur un téléphone ?", en: "If a screenshot or number is shown, does it read on a phone?" }
+      severity: major
+      method: llm_video
+      reason_code: preuve_illisible
+      evidence: { level: practice, sources: [prior_director_report] }
+    - id: caption_fidelity
+      label: { fr: "Sous-titres fidèles", en: "Faithful captions" }
+      question: { fr: "Négations, chiffres et noms propres sont-ils justes dans les sous-titres ?", en: "Are negations, numbers and proper names right in the captions?" }
+      severity: major
+      method: llm_video
+      reason_code: sous_titres
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un extrait brut republié sans rien ajouter est le format le plus exposé : TikTok l'exclut du fil Pour toi, Instagram retire des recommandations les comptes qui republient surtout le travail d'autrui (filigrane, bordure, vitesse ou crédit ne suffisent pas), YouTube exige un apport visible même avec la permission du créateur. Un titre écrit qui n'est pas la transcription est un apport ; des sous-titres seuls, rien ne dit que cela suffise.", en: "A raw excerpt reposted with nothing added is the most exposed format: TikTok excludes it from the For You feed, Instagram removes from recommendations accounts that mostly repost others' work (watermark, border, speed or credit are not enough), YouTube requires a visible contribution even with the creator's permission. A written title that is not the transcript is a contribution; nothing says captions alone are enough." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, ig_aggregators_2026, yt_inauthentic_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Les Shorts vont jusqu'à 3 minutes, mais un Short de plus d'une minute visé par une revendication de droits est bloqué partout : rester à 60 s au plus.", en: "Shorts run up to 3 minutes, but a Short over one minute under a copyright claim is blocked everywhere: stay at 60 s or less." }
+    evidence: { level: cited, sources: [yt_shorts_length] }
+  - platform: tiktok
+    rule: { fr: "Une publication rémunérée doit activer le réglage de divulgation de contenu commercial du compte qui publie ; ClipFactory ne peut que le rappeler.", en: "A paid post must turn on the posting account's commercial content disclosure setting; ClipFactory can only remind." }
+    evidence: { level: cited, sources: [tiktok_commercial_disclosure] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["9:16, durée fixée par le brief (modèle public : 15 à 60 s), sous-titres incrustés, son activé", "Images uniquement depuis le dossier de la campagne", "Mention et hashtag copiés mot pour mot dans la légende", "Mention publicitaire claire au début du clip", "Preuve de statistiques après publication"]
+    en: ["9:16, length set by the brief (public template: 15 to 60 s), burned-in captions, sound on", "Footage only from the campaign folder", "Mention and hashtag copied word for word into the caption", "Clear ad disclosure at the start of the clip", "Analytics proof after posting"]
+  typical_rejections:
+    fr: ["Détail du brief manquant : accroche, mention, durée, élément interdit", "Mention publicitaire absente", "Même publication soumise à deux campagnes", "Lien soumis plus de 30 minutes après publication", "Montage réutilisé d'une autre campagne"]
+    en: ["Missing brief detail: hook, mention, length, banned element", "Missing ad disclosure", "Same post submitted to two campaigns", "Link submitted more than 30 minutes after posting", "Edit reused from another campaign"]
+  notes: { fr: "Sur la plateforme étudiée, 44 campagnes « business ou marque personnelle » étaient ouvertes le 14/12/2026, payées surtout 1 à 2 $ les 1 000 vues ; une règle écrite ailleurs que dans le brief ne vaut pas refus. Chiffres publiés par la plateforme elle-même.", en: "On the platform studied, 44 'business or personal brand' campaigns were open on 2026-12-14, mostly paying 1 to 2 USD per 1,000 views; a rule written anywhere but the brief is not grounds for rejection. Figures published by the platform itself." }
+  evidence: { level: cited, sources: [cr_brief_template, cr_why_rejected, cr_business_campaigns, cr_payouts] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 1
+  scope_today: { fr: "Extraits continus et sous-titrés d'une personne qui parle face caméra (FR ou EN, source de 30 min au plus en Starter, 60 min en Pro), sans titre écrit ni montage d'histoire.", en: "Continuous captioned excerpts of one person talking to camera (FR or EN, source up to 30 min on Starter, 60 min on Pro), without a written title or a story montage." }
+  reason:
+    fr: "Le format le plus proche de ce que sait faire le pipeline : la parole porte la valeur et un seul visage suffit. Mais sur les sources de ce type, la méthode produit a laissé 11 fins suspendues sur 16 et le juge n'a jugé publiable qu'un clip sur 16 ; la méthode éditoriale n'est pas portée ; et le seul échantillon de vues réelles montre une version gagnante avec titre écrit et montage d'histoire, deux choses que nous ne faisons pas. À lancer en premier, comme bêta."
+    en: "The format closest to what the pipeline can do: speech carries the value and one face is enough. But on this type's sources the product method left 11 suspended endings out of 16 and the judge found one publishable clip out of 16; the editorial method is not ported; and the only real-view sample shows a winning version with a written title and a story montage, two things we do not do. Launch it first, as a beta."
+  quality_evidence: judge_only
+  missing:
+    - id: sentence_true_endings
+      description: { fr: "Fins sur phrase terminée (spec B1, phrases ponctuées de la méthode éditoriale) : 11 fins suspendues sur 16 au banc B0.", en: "Sentence-true endings (B1 spec, punctuated sentences of the editorial method): 11 suspended endings out of 16 on the B0 bench." }
+      effort: M
+      blocking: true
+    - id: written_hook_overlay
+      description: { fr: "Titre écrit des 3 premières secondes, vérifié contre les mots du clip ; le code d'overlay existe mais n'est pas branché.", en: "Written title for the first 3 seconds, checked against the clip's words; overlay code exists but is not wired." }
+      effort: M
+      blocking: true
+    - id: editorial_method_port
+      description: { fr: "Porter la méthode éditoriale (audit, vérification audio, juge qui filtre) dans le runner, derrière un flag.", en: "Port the editorial method (audit, audio check, filtering judge) into the runner, behind a flag." }
+      effort: L
+      blocking: false
+    - id: story_montage
+      description: { fr: "Montage d'histoire : 2 à 3 segments éloignés, carte écrite de saut dans le temps, appel à l'action final ; à tester avant de généraliser.", en: "Story montage: 2-3 distant segments, a written time-jump card, a final call to action; test before generalising." }
+      effort: L
+      blocking: false
+    - id: type_brief_fields
+      description: { fr: "Champs du type (promesse autorisée, appel à l'action, politique de chiffres) non stockés aujourd'hui.", en: "Type fields (allowed promise, call to action, figures policy) not stored today." }
+      effort: M
+      blocking: false
+    - id: human_labels
+      description: { fr: "Aucune note humaine : poids, durées et seuil du juge restent des hypothèses.", en: "No human rating: weights, lengths and the judge threshold remain hypotheses." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=q2Tz8rYecYs"
+    title: "Adieu L’Agenda Plein"
+    channel: "Olivier Roland"
+    language: fr
+    purpose: nominal
+    why: { fr: "Créateur business seul face caméra, en français (format vu sur la miniature seulement).", en: "Solo business creator to camera, in French (format seen on the thumbnail only)." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=3N8Xx4xpbTo"
+    title: "2 Ironman : Incapable De Tenir 3 Mois Pour Son Business !"
+    channel: "Olivier Roland"
+    language: fr
+    purpose: nominal
+    why: { fr: "Récit et leçon : teste la structure épreuve puis preuve.", en: "Story and lesson: tests the struggle-then-proof structure." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=tHSsOquoU5U"
+    title: "Making Money Isn't Hard. It's Misunderstood."
+    channel: "Alex Hormozi"
+    language: en
+    purpose: nominal
+    why: { fr: "Business en anglais, seul, avec graphiques à l'écran : teste le choix entre visage et preuve.", en: "Business in English, solo, with on-screen graphics: tests the choice between face and proof." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=oUmxbNB6BH0"
+    title: "Give Me 21 Minutes and I'll Make You Disgustingly Good at Making Money"
+    channel: "Alex Hormozi"
+    language: en
+    purpose: stress
+    why: { fr: "Maximes très denses et chiffres : teste la politique de chiffres et les fins de phrase.", en: "Very dense maxims and numbers: tests the figures policy and sentence endings." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_composition, lib_duration_infopreneur_fr, lib_duration_infopreneur_en, b0_mini_run_automatic, agency_refs_views]
+  limits:
+    fr: "83 clips de la bibliothèque relèvent de ce type, issus de quatre vidéos, sans note humaine ni vue. Le seul signal de vues réelles vient de 8 posts d'un même compte d'agence, dont 5 versions d'une publication : un gagnant, aucune puissance statistique, plusieurs différences à la fois. Les formules d'accroche viennent d'une vidéo d'agence qui vend ce service : pratique de métier, pas mesure."
+    en: "83 library clips belong to this type, from four videos, with no human rating and no views. The only real-view signal comes from 8 posts of one agency account, 5 of them versions of one post: one winner, no statistical power, several differences at once. The hook formulas come from an agency video that sells this service: craft practice, not measurement."

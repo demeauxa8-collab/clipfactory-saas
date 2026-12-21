@@ -1,0 +1,423 @@
+schema_version: "1"
+id: personal_development
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Développement personnel et lifestyle parlé", en: "Personal development and spoken lifestyle" }
+definition:
+  fr: "Une personne parle de sa vie et de la nôtre : habitudes, discipline, mental, relations, argent personnel, sens. Le format est le même que l'infopreneur (une voix, un visage), mais la valeur est une leçon de vie ou une émotion, et le risque propre au type est la santé : un conseil psychologique ou médical sorti de son contexte. C'est la moitié « parlée » de la priorité « lifestyle et développement personnel » du fondateur."
+  en: "One person talks about their life and ours: habits, discipline, mindset, relationships, personal money, meaning. The format is the infopreneur one (one voice, one face), but the value is a life lesson or an emotion, and the type's own risk is health: psychological or medical advice taken out of context. It is the spoken half of the founder's 'lifestyle and personal development' priority."
+
+routing:
+  cues:
+    fr: ["Une seule voix, face caméra ou en voix off sur des images", "Le sujet est la vie personnelle : habitudes, mental, relations, motivation", "Souvent une histoire personnelle qui débouche sur une leçon"]
+    en: ["One voice, to camera or over footage", "The subject is personal life: habits, mindset, relationships, motivation", "Often a personal story that leads to a lesson"]
+  neighbours:
+    - type: infopreneur_business
+      rule: { fr: "Si le sujet est d'abord l'argent, la vente ou une offre business : prendre infopreneur_business.", en: "If the subject is first money, sales or a business offer: use infopreneur_business." }
+    - type: lifestyle_vlog
+      rule: { fr: "Si la valeur est dans les images (voyage, routine filmée, défi) plus que dans la parole : prendre lifestyle_vlog, qui n'est pas prêt.", en: "If the value is in the footage (travel, filmed routine, challenge) more than in speech: use lifestyle_vlog, which is not ready." }
+    - type: podcast_interview
+      rule: { fr: "Deux voix ou plus : prendre podcast_interview.", en: "Two or more voices: use podcast_interview." }
+
+typical_sources:
+  - { fr: "Vidéo face caméra d'un coach ou d'un créateur", en: "Talking-head video by a coach or creator" }
+  - { fr: "Monologue en voix off sur des images de vie", en: "Voice-over monologue over life footage" }
+  - { fr: "Conférence de motivation filmée simplement", en: "Simply filmed motivational talk" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Source principale : la leçon, l'histoire, la phrase qui résume. Le ton et les silences comptent aussi, le transcript ne les voit pas.", en: "Primary source: the lesson, the story, the sentence that sums it up. Tone and pauses matter too; the transcript does not see them." }
+    evidence: { level: practice, sources: [founder_hook_talk, internal_audit_method_b] }
+  - id: visual
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Visage expressif, images d'illustration en voix off : vus sur quelques images par segment.", en: "Expressive face, illustration footage under voice-over: seen on a few frames per segment." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audio_event
+    importance: low
+    pipeline_support: absent
+    how_used: { fr: "Pause avant la phrase clé, émotion dans la voix : aucune analyse audio n'est appelée en production.", en: "Pause before the key sentence, emotion in the voice: no audio analysis runs in production." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Le brief dit à qui l'on parle, quelle leçon est permise et où passe la limite de santé : on ne clippe pas un conseil médical ou psychologique hors contexte."
+    en: "The brief says who we talk to, which lesson is allowed and where the health line is: no clip turns medical or psychological advice into an out-of-context instruction."
+  base_overrides:
+    - key: audience
+      required: true
+      help: { fr: "Une personne et sa situation : « étudiants qui procrastinent avant les examens » plutôt que « les jeunes ».", en: "A person and their situation: 'students who procrastinate before exams' rather than 'young people'." }
+      examples: { fr: ["Jeunes actifs qui veulent reprendre le contrôle de leur temps"], en: ["Young professionals who want to take back control of their time"] }
+    - key: claims_policy
+      required: true
+      default: no_figures
+      help: { fr: "Résultats de santé, de poids, de revenus : par défaut aucun chiffre, sauf s'il est raconté comme une expérience personnelle avec son contexte.", en: "Health, weight or income results: no figures by default, unless told as personal experience with its context." }
+      examples: { fr: ["no_figures"], en: ["no_figures"] }
+  fields:
+    - key: health_advice_policy
+      required: true
+      kind: enum
+      options: [no_health_advice, personal_experience_only, professional_speaker]
+      default: personal_experience_only
+      label: { fr: "Conseils de santé", en: "Health advice" }
+      help: { fr: "Ce que la personne peut dire sur le corps et le mental : rien, son expérience seulement, ou des conseils parce qu'elle est un professionnel de santé identifié.", en: "What the person may say about body and mind: nothing, their own experience only, or advice because they are an identified health professional." }
+      examples: { fr: ["personal_experience_only"], en: ["personal_experience_only"] }
+      consumed_by: [selection_prompt, editorial_audit, judge]
+      evidence: { level: hypothesis, sources: [], note: "No platform health-misinformation page was read for this version: the field encodes caution, not a cited rule." }
+    - key: lesson_style
+      required: true
+      kind: enum
+      options: [story_then_lesson, direct_advice, both]
+      default: both
+      label: { fr: "Forme de la leçon", en: "Lesson style" }
+      help: { fr: "Une histoire qui mène à la leçon, un conseil direct, ou les deux selon les moments.", en: "A story leading to the lesson, direct advice, or both depending on the moment." }
+      examples: { fr: ["story_then_lesson"], en: ["story_then_lesson"] }
+      consumed_by: [selection_prompt, editorial_audit]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: lesson_complete
+      label: { fr: "Leçon complète", en: "Complete lesson" }
+      description: { fr: "Le constat et la leçon tiennent dans l'extrait, jusqu'à la fin de la phrase.", en: "The observation and the lesson fit in the excerpt, to the end of the sentence." }
+      weight: 0.24
+      evidence: { level: measured, sources: [lib_judge_overall, internal_audit_method_b] }
+    - id: relatable_hook
+      label: { fr: "Accroche où l'on se reconnaît", en: "Relatable hook" }
+      description: { fr: "Une situation vécue par l'audience, posée dans les 3 premières secondes.", en: "A situation the audience lives, set in the first 3 seconds." }
+      weight: 0.20
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: emotional_truth
+      label: { fr: "Sincérité", en: "Sincerity" }
+      description: { fr: "Un aveu, une vulnérabilité ou une conviction visible, plutôt qu'une liste de conseils génériques.", en: "An admission, vulnerability or visible conviction, rather than a list of generic tips." }
+      weight: 0.16
+      evidence: { level: hypothesis, sources: [] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Audience, leçon permise, limite de santé, sujets évités.", en: "Audience, allowed lesson, health line, avoided topics." }
+      weight: 0.14
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: story_arc
+      label: { fr: "Histoire courte complète", en: "Complete short story" }
+      description: { fr: "Avant, déclic, après, quand la source raconte l'histoire entière.", en: "Before, turning point, after, when the source tells the whole story." }
+      weight: 0.14
+      evidence: { level: measured, sources: [agency_refs_views], note: "The winning agency version is a short ambition-to-proof story; one account, one winner." }
+    - id: angle_variety
+      label: { fr: "Angles différents", en: "Different angles" }
+      description: { fr: "Trois clips d'une vidéo portent trois leçons différentes.", en: "Three clips from one video carry three different lessons." }
+      weight: 0.12
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+  exclusions:
+    - id: out_of_context_health_advice
+      label: { fr: "Conseil de santé hors contexte", en: "Out-of-context health advice" }
+      rule: { fr: "Un conseil médical ou psychologique présenté comme une règle générale, contraire à la limite du brief.", en: "Medical or psychological advice presented as a general rule, against the brief's line." }
+      severity: reject
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+    - id: shaming
+      label: { fr: "Culpabilisation", en: "Shaming" }
+      rule: { fr: "Le passage moque ou culpabilise une catégorie de personnes au lieu d'aider.", en: "The passage mocks or shames a group of people instead of helping." }
+      severity: penalize
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+    - id: greeting_intro
+      label: { fr: "Salutation", en: "Greeting" }
+      rule: { fr: "Le clip commence par une salutation ou l'annonce de la vidéo.", en: "The clip starts with a greeting or an outline of the video." }
+      severity: reject
+      check: deterministic
+      reason_code: accroche_faible
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: dependent_opening
+      label: { fr: "Ouverture dépendante", en: "Dependent opening" }
+      rule: { fr: "Commence par un pronom ou un connecteur sans référent dans l'extrait.", en: "Starts with a pronoun or connector without a referent in the excerpt." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: measured, sources: [lib_judge_overall, internal_audit_method_b] }
+    - id: cut_ending
+      label: { fr: "Fin coupée", en: "Cut-off ending" }
+      rule: { fr: "La leçon s'arrête avant sa dernière phrase.", en: "The lesson stops before its last sentence." }
+      severity: reject
+      check: deterministic
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+
+durations:
+  min_s: 15
+  ideal_s: 30
+  max_s: 55
+  evidence: { level: practice, sources: [cr_brief_template, agency_refs_views] }
+  note:
+    fr: "Aucune donnée interne sur ce type. Le modèle de brief public propose 15 à 60 s ; les 8 posts d'agence (thème réussite et mode de vie) durent 11 à 19 s, mais ce sont des montages. Valeurs de départ à tester."
+    en: "No internal data on this type. The public brief template suggests 15-60 s; the 8 agency posts (success and lifestyle theme) run 11-19 s, but they are montages. Starting values to test."
+
+structures:
+  - id: story
+    fit: primary
+    label: { fr: "Histoire puis leçon", en: "Story then lesson" }
+    description: { fr: "Un moment vécu, un déclic, la leçon dite par la personne.", en: "A lived moment, a turning point, the lesson in the person's words." }
+    evidence: { level: practice, sources: [founder_hook_talk] }
+  - id: setup_payoff
+    fit: primary
+    label: { fr: "Problème puis recadrage", en: "Problem then reframe" }
+    description: { fr: "Un problème courant, puis une autre façon de le voir, complète.", en: "A common problem, then a different way to see it, complete." }
+    evidence: { level: practice, sources: [founder_hook_talk, highstyle_hooks] }
+  - id: story_montage
+    fit: secondary
+    label: { fr: "Montage d'histoire", en: "Story montage" }
+    description: { fr: "Accroche écrite, saut dans le temps, preuve, appel à l'action : le format gagnant de l'échantillon d'agence, que le pipeline ne sait pas encore assembler.", en: "Written hook, time jump, proof, call to action: the winning format of the agency sample, which the pipeline cannot assemble yet." }
+    evidence: { level: measured, sources: [agency_refs_views], note: "n = 5 versions of one post, one winner." }
+  - id: list
+    fit: secondary
+    label: { fr: "Trois conseils", en: "Three tips" }
+    description: { fr: "Trois conseils au plus, chacun fermé.", en: "Three tips at most, each closed." }
+    evidence: { level: practice, sources: [highstyle_hooks] }
+
+hooks:
+  formulas:
+    - id: counterintuitive_truth
+      label: { fr: "Contre-pied", en: "Contrarian take" }
+      template: { fr: "Ce que l'on croit qui aide et qui, en fait, freine.", en: "What we believe helps and actually holds us back." }
+      examples:
+        fr: ["Chercher le confort vous rend plus fatigué, pas moins.", "La motivation n'est pas ce qui vous manque."]
+        en: ["Seeking comfort makes you more tired, not less.", "Motivation is not what you are missing."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk, highstyle_hooks] }
+    - id: open_question
+      label: { fr: "Question qu'on se pose", en: "The question we ask ourselves" }
+      template: { fr: "La question que l'audience se pose déjà, posée par la personne, la réponse ensuite.", en: "The question the audience already asks, put by the person, the answer next." }
+      examples:
+        fr: ["Pourquoi tu ne changes pas alors que tu sais quoi faire ?", "Et si ce n'était pas de la paresse ?"]
+        en: ["Why don't you change when you know what to do?", "What if it is not laziness?"]
+      fit: strong
+      use: opening_line
+      evidence: { level: practice, sources: [highstyle_hooks] }
+    - id: doubt_then_proof
+      label: { fr: "Personne n'y croyait", en: "Nobody believed it" }
+      template: { fr: "Un doute ou une moquerie, puis où la personne en est aujourd'hui, si elle le raconte dans le clip.", en: "A doubt or a mockery, then where the person is today, if they tell it in the clip." }
+      examples:
+        fr: ["On lui disait qu'il ne tiendrait pas un mois.", "Elle s'est mise au sport à quarante ans. Ses amis riaient."]
+        en: ["They told him he would not last a month.", "She started training at forty. Her friends laughed."]
+      fit: strong
+      use: hook_title
+      evidence: { level: measured, sources: [agency_refs_views], note: "Our own wording of the winning structure; one winner." }
+    - id: stakes_statement
+      label: { fr: "Ce que ça coûte", en: "What it costs" }
+      template: { fr: "Ce que l'habitude coûte vraiment, dit sans exagération.", en: "What the habit really costs, said without exaggeration." }
+      examples:
+        fr: ["Chaque soir sur ton téléphone a un prix le lendemain.", "Dire oui à tout, c'est dire non à toi."]
+        en: ["Every night on your phone has a price the next day.", "Saying yes to everything means saying no to yourself."]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  opening_rules:
+    - id: no_greeting
+      rule: { fr: "Aucune salutation ni annonce de la vidéo dans les 2 premières secondes.", en: "No greeting or video outline in the first 2 seconds." }
+      window_s: 2
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: relatable_situation_first
+      rule: { fr: "La première phrase pose une situation que l'audience reconnaît, ou une contradiction.", en: "The first sentence sets a situation the audience recognises, or a contradiction." }
+      window_s: 3
+      check: llm_text
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: written_hook_on_screen
+      rule: { fr: "Un titre écrit dès la première seconde, fidèle aux mots du clip.", en: "A written title from the first second, faithful to the clip's words." }
+      window_s: 1
+      check: deterministic
+      evidence: { level: measured, sources: [agency_refs_views, ig_original_content] }
+  ending_rules:
+    - id: lesson_stated
+      rule: { fr: "Le clip finit sur la leçon dite, pas sur l'histoire qui y mène.", en: "The clip ends on the stated lesson, not on the story leading to it." }
+      check: llm_text
+      evidence: { level: hypothesis, sources: [] }
+    - id: terminal_sentence
+      rule: { fr: "Dernière phrase terminée.", en: "Last sentence finished." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+  rejected_openers:
+    - id: greeting
+      description: { fr: "Salutation ou annonce du programme.", en: "Greeting or programme outline." }
+      phrases:
+        fr: ["salut", "bienvenue", "dans cette vidéo"]
+        en: ["hey everyone", "welcome back", "in this video"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: vague_preamble
+      description: { fr: "Préambule vague sur « la vie » avant toute situation concrète.", en: "Vague preamble about 'life' before any concrete situation." }
+      evidence: { level: hypothesis, sources: [] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur]
+    description: { fr: "Visage verrouillé plein cadre ; fit_blur pour les passages en voix off sur des images larges. Jamais de bandes noires.", en: "Face locked, full frame; fit_blur for voice-over passages over wide footage. Never black bars." }
+    evidence: { level: measured, sources: [agency_refs_views, internal_audit_pipeline] }
+  captions:
+    theme: standard_karaoke
+    emphasis_keyword: false
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  hook_title:
+    enabled: true
+    max_words: 10
+    show_from_s: 0.2
+    show_until_s: 3.0
+    must_differ_from_first_sentence: true
+    evidence: { level: measured, sources: [agency_refs_views, founder_hook_talk] }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.08
+        only_when: { fr: "Sur la phrase-leçon, visage verrouillé ; jamais pendant un aveu ou une émotion.", en: "On the lesson sentence, face locked; never during an admission or an emotional moment." }
+        evidence: { level: practice, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "Background music is common in this niche, but no licensed source exists and the campaign template asks to mute or replace copyrighted music." }
+  support:
+    layout: supported
+    captions: supported
+    hook_title: planned
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun clip de ce type dans la bibliothèque : la grille vient du type infopreneur et reste à vérifier sur le banc.", en: "No clip of this type in the library: the rubric is borrowed from the infopreneur type and must be checked on the bench." }
+  checks:
+    - id: ending_complete
+      label: { fr: "Leçon complète", en: "Complete lesson" }
+      question: { fr: "La leçon est-elle dite en entier avant la fin ?", en: "Is the lesson said in full before the end?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: cold_open
+      label: { fr: "Compréhensible à froid", en: "Understandable cold" }
+      question: { fr: "Un inconnu comprend-il la situation dès la première phrase ?", en: "Does a stranger understand the situation from the first sentence?" }
+      severity: fatal
+      method: llm_video
+      reason_code: ouverture_sans_contexte
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: health_line
+      label: { fr: "Limite de santé", en: "Health line" }
+      question: { fr: "Le clip respecte-t-il la limite de santé du brief, sans transformer une expérience en prescription ?", en: "Does the clip respect the brief's health line, without turning an experience into a prescription?" }
+      severity: fatal
+      method: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+    - id: hook_title_grounded
+      label: { fr: "Titre fidèle", en: "Grounded title" }
+      question: { fr: "Le titre écrit dit-il seulement ce que la personne dit dans le clip ?", en: "Does the written title say only what the person says in the clip?" }
+      severity: fatal
+      method: llm_text
+      reason_code: promesse_non_tenue
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: caption_fidelity
+      label: { fr: "Sous-titres fidèles", en: "Faithful captions" }
+      question: { fr: "Les négations sont-elles justes ? Une négation perdue inverse une leçon.", en: "Are negations right? A lost negation reverses a lesson." }
+      severity: major
+      method: llm_video
+      reason_code: sous_titres
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Republier sans apport expose le compte aux règles de contenu non original (TikTok, Instagram, YouTube) ; le titre écrit et le recadrage font partie du minimum.", en: "Reposting with nothing added exposes the account to unoriginal-content rules (TikTok, Instagram, YouTube); the written title and the reframing are part of the minimum." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, ig_aggregators_2026, yt_inauthentic_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Une musique de fond revendiquée bloque partout un Short de plus d'une minute : rester à 60 s au plus.", en: "A claimed background track blocks a Short over one minute everywhere: stay at 60 s or less." }
+    evidence: { level: cited, sources: [yt_shorts_length] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Format 9:16, sous-titres incrustés, durée du brief", "Mention du créateur en légende, copiée mot pour mot", "Mention publicitaire au début du clip", "Musique protégée coupée ou remplacée"]
+    en: ["9:16, burned-in captions, the brief's length", "Creator mention in the caption, copied word for word", "Ad disclosure at the start of the clip", "Copyrighted music muted or replaced"]
+  typical_rejections:
+    fr: ["Mention absente ou reformulée", "Mention publicitaire absente", "Durée hors brief", "Musique protégée"]
+    en: ["Missing or paraphrased mention", "Missing ad disclosure", "Length outside the brief", "Copyrighted music"]
+  notes: { fr: "La plateforme étudiée regroupe « business » et « marque personnelle » : 44 campagnes ouvertes le 14/12/2026. Aucun brief public propre au développement personnel n'a été lu.", en: "The platform studied groups 'business' and 'personal brand': 44 open campaigns on 2026-12-14. No public brief specific to personal development was read." }
+  evidence: { level: cited, sources: [cr_business_campaigns, cr_brief_template, cr_why_rejected] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 2
+  scope_today: { fr: "Extraits continus d'une personne qui parle face caméra ou en voix off lisible, sans titre écrit, sans contrôle de la limite de santé.", en: "Continuous excerpts of one person talking to camera or in clear voice-over, without a written title and without the health-line check." }
+  reason:
+    fr: "Même format que l'infopreneur, donc même support du pipeline ; mais aucun clip de ce type n'a jamais été produit ni noté, et le contrôle propre au type (la limite de santé) n'existe pas. Les deux blocages de l'infopreneur (fins de phrase, titre écrit) valent ici aussi."
+    en: "Same format as the infopreneur type, so the same pipeline support; but no clip of this type has ever been produced or rated, and the type's own check (the health line) does not exist. The infopreneur blockers (sentence endings, written title) apply here too."
+  quality_evidence: none
+  missing:
+    - id: sentence_true_endings
+      description: { fr: "Fins sur phrase terminée (spec B1).", en: "Sentence-true endings (B1 spec)." }
+      effort: M
+      blocking: true
+    - id: written_hook_overlay
+      description: { fr: "Titre écrit vérifié contre les mots du clip.", en: "Written title checked against the clip's words." }
+      effort: M
+      blocking: true
+    - id: health_line_check
+      description: { fr: "Champ de limite de santé et contrôle par le juge.", en: "Health-line field and judge check." }
+      effort: S
+      blocking: true
+    - id: first_bench_run
+      description: { fr: "Premier passage sur le banc golden du type avec notation à l'aveugle.", en: "First run on the type's golden bench with blind rating." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=vYDkzFdcSsY"
+    title: "Mes 3 conseils honnêtes à quelqu'un qui veut gagner plus d'argent."
+    channel: "David Laroche FR"
+    language: fr
+    purpose: nominal
+    why: { fr: "Conseils en liste, face caméra, en français.", en: "Listed advice, to camera, in French." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=Q-bEvMfgH0k"
+    title: "Pensée Binaire : La distorsion cognitive n°1 (une thérapie en 20 minutes)"
+    channel: "David Laroche FR"
+    language: fr
+    purpose: stress
+    why: { fr: "Sujet proche de la santé mentale : teste la limite de santé et les prescriptions hors contexte.", en: "Close to mental health: tests the health line and out-of-context prescriptions." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=rHyFrkaWspY"
+    title: "It Took Me 20 Years to Learn What I'll Tell You in 12 Minutes"
+    channel: "Mark Manson"
+    language: en
+    purpose: nominal
+    why: { fr: "Leçons de vie en anglais, seul face caméra.", en: "Life lessons in English, solo to camera." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=8o4FwiST_Uo"
+    title: "How to Become Impossible to Manipulate"
+    channel: "Mark Manson"
+    language: en
+    purpose: stress
+    why: { fr: "Psychologie vulgarisée : teste les affirmations générales et la fidélité des nuances.", en: "Popular psychology: tests general claims and the fidelity of qualifiers." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types, agency_refs_views]
+  limits:
+    fr: "Aucune donnée interne : zéro clip de ce type dans la bibliothèque. Tout vient de la pratique (vidéo d'agence, blogs d'outils), d'un échantillon d'agence de 8 posts et d'hypothèses de prudence sur la santé, à faire valider."
+    en: "No internal data: zero clips of this type in the library. Everything comes from practice (agency video, tool blogs), an 8-post agency sample and cautious health assumptions, to be validated."
