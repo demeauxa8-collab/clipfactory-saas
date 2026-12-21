@@ -105,6 +105,10 @@ def test_layout_lines_balances_and_refuses_overflow():
     lines = layout_lines("Il dormait dans les bus, puis un appel a tout changé")
     assert lines == ("Il dormait dans les bus,", "puis un appel a tout changé")
     assert all(len(line) <= 38 for line in lines)
+    assert layout_lines("Plus jeune, il tapait dans les murs tellement il avait la haine") == (
+        "Plus jeune, il tapait dans les murs",
+        "tellement il avait la haine",
+    )
     assert layout_lines("x" * 39) is None
     assert layout_lines(" ".join(["mot"] * 30)) is None
 
@@ -137,6 +141,11 @@ def _violations(text, support="dormi dehors pendant deux ans"):
 )
 def test_hook_rules_are_enforced_by_code(text, issue):
     assert issue in _violations(text)
+
+
+def test_hook_numbers_must_be_spoken_in_the_clip():
+    assert "invented_number" in _violations("3 ans à dormir dehors, seul")
+    assert "invented_number" not in _violations("Deux ans à dormir dehors, seul")
 
 
 def test_hook_support_must_be_a_verbatim_quote():

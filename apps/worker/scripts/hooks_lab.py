@@ -545,7 +545,9 @@ def build_v2(
     windows, rejected = zoom_plan(
         edl, transcript, framed, samples_by_segment, aspect, settings, rhythm
     )
-    lines = tuple(plan["hook"]["lines"])
+    lines = layout_lines(plan["hook"]["text"])
+    if not lines:
+        raise ValueError("hook_does_not_fit_two_lines")
     hook = make_hook_title(
         lines,
         0.0,

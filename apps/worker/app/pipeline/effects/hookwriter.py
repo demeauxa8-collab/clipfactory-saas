@@ -89,9 +89,11 @@ def layout_lines(
         a, b = " ".join(words[:i]), " ".join(words[i:])
         if len(a) > max_chars or len(b) > max_chars:
             continue
-        # Prefer breaking after punctuation, then the most balanced pair.
+        # Prefer breaking after punctuation, never after a function word ("dans les /
+        # murs"), then the most balanced pair.
         punct = 0 if re.search(r"[,:;?!]$", a) else 1
-        key = (punct, max(len(a), len(b)), abs(len(a) - len(b)))
+        dangling = 1 if normalized_tokens(a)[-1:] and normalized_tokens(a)[-1] in _DANGLING else 0
+        key = (dangling, punct, max(len(a), len(b)), abs(len(a) - len(b)))
         if best is None or key < best[0]:
             best = (key, (a, b))
     return best[1] if best else None
@@ -141,6 +143,9 @@ def hook_violations(
     hits = content_words(clean) & words
     if len(hits) >= 2 or numbers(clean) & nums:
         issues.append("reveals_payoff")
+    # A number nobody says in the clip is an invention (same rule as the montage planner).
+    if numbers(clean) - numbers(transcript_text):
+        issues.append("invented_number")
     if support:
         quote = " ".join(normalized_tokens(support))
         if len(quote.split()) < 3 or quote not in " ".join(normalized_tokens(transcript_text)):
