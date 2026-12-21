@@ -1,4 +1,6 @@
+import sys
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -9,6 +11,12 @@ from . import models_lock
 
 def _locked(stage: str):
     return Field(default_factory=lambda: models_lock.stage_model(stage))
+
+
+def _bundled_tool(name: str) -> str:
+    """The console script installed next to this interpreter, else the bare name."""
+    candidate = Path(sys.executable).parent / name
+    return str(candidate) if candidate.is_file() else name
 
 
 class Settings(BaseSettings):
@@ -81,7 +89,10 @@ class Settings(BaseSettings):
     worker_poll_interval: int = 2
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
-    yt_dlp_bin: str = "yt-dlp"
+    # Defaults to the yt-dlp pinned in this environment (requirements.lock), so
+    # an unset YT_DLP_BIN runs the reviewed version rather than whatever the
+    # system PATH happens to carry. YT_DLP_BIN still overrides it.
+    yt_dlp_bin: str = Field(default_factory=lambda: _bundled_tool("yt-dlp"))
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge

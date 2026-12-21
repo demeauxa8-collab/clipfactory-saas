@@ -140,3 +140,16 @@ async def test_stalled_download_is_categorised_as_timeout(tmp_path, monkeypatch)
     with pytest.raises(ffmpeg.YtDlpError) as raised:
         await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
     assert raised.value.category == "timeout"
+
+
+def test_default_yt_dlp_is_the_pinned_one_installed_next_to_python(tmp_path, monkeypatch):
+    from app import settings as settings_module
+
+    venv_bin = tmp_path / "venv-bin"
+    venv_bin.mkdir()
+    (venv_bin / "yt-dlp").write_text("#!/bin/sh\n")
+    monkeypatch.setattr(settings_module.sys, "executable", str(venv_bin / "python"))
+    assert settings_module._bundled_tool("yt-dlp") == str(venv_bin / "yt-dlp")
+    # Outside an environment that ships it, the PATH lookup is kept.
+    monkeypatch.setattr(settings_module.sys, "executable", str(tmp_path / "python"))
+    assert settings_module._bundled_tool("yt-dlp") == "yt-dlp"
