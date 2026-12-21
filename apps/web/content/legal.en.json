@@ -1,0 +1,640 @@
+{
+  "notice": {
+    "meta": {
+      "title": "Legal notice",
+      "description": "Publisher, publication director, hosts and contact details of ClipFactory (www.clipsfactory.app)."
+    },
+    "eyebrow": "Legal",
+    "titleA": "Legal notice",
+    "titleB": "",
+    "updated": "Last updated: 21 December 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Contents",
+    "sections": [
+      {
+        "id": "publisher",
+        "title": "Publisher",
+        "blocks": [
+          "The website www.clipsfactory.app and the ClipFactory service are published by:",
+          {
+            "kv": [
+              [
+                "Name or company name",
+                "{{publisherName}}"
+              ],
+              [
+                "Legal form",
+                "{{legalForm}}"
+              ],
+              [
+                "Share capital",
+                "{{shareCapital}}"
+              ],
+              [
+                "Address",
+                "{{address}}"
+              ],
+              [
+                "Registration",
+                "{{registration}}"
+              ],
+              [
+                "VAT",
+                "{{vatNumber}}"
+              ],
+              [
+                "E-mail",
+                "{{email}}"
+              ],
+              [
+                "Phone",
+                "{{phone}}"
+              ]
+            ]
+          },
+          "This English text is a courtesy translation of the French original, which prevails."
+        ]
+      },
+      {
+        "id": "director",
+        "title": "Publication director",
+        "blocks": [
+          "The publication director is {{publicationDirector}}."
+        ]
+      },
+      {
+        "id": "hosting",
+        "title": "Hosting",
+        "blocks": [
+          {
+            "kv": [
+              [
+                "Website and interface (Vercel Inc.)",
+                "vercel.com — {{vercelAddress}}. The site’s functions run in the Dublin region (Ireland)."
+              ],
+              [
+                "Database and accounts (Supabase)",
+                "supabase.com — {{supabaseAddress}}. Project hosted in the European Union."
+              ],
+              [
+                "Video processing",
+                "Server operated by the publisher, located: {{processingLocation}}. Videos are downloaded, analysed and edited there, and clips are stored there."
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ip",
+        "title": "Intellectual property",
+        "blocks": [
+          "The ClipFactory name, logo, website, software and texts belong to the publisher. Unauthorised reproduction is prohibited.",
+          "The videos you submit and the clips made from them do not belong to us: see the [terms of use](/en/legal/terms), section “Ownership of clips”. Illustrative photos: Cody Board (Unsplash), cottonbro studio (Pexels)."
+        ]
+      },
+      {
+        "id": "reporting",
+        "title": "Reporting content",
+        "blocks": [
+          "To report content you believe is unlawful or infringes your rights, write to {{email}} with the address concerned, the nature of the infringement and, if possible, proof of your rights."
+        ]
+      },
+      {
+        "id": "data",
+        "title": "Personal data and disputes",
+        "blocks": [
+          "How your personal data is processed is described in the [privacy policy](/en/legal/privacy). Sales conditions, the withdrawal right and consumer mediation are in the [terms of sale](/en/legal/sales)."
+        ]
+      }
+    ]
+  },
+  "terms": {
+    "meta": {
+      "title": "Terms of use",
+      "description": "The rules for using ClipFactory: account, rights in your videos, AI-generated content, availability and liability."
+    },
+    "eyebrow": "Legal",
+    "titleA": "Terms of use",
+    "titleB": "",
+    "updated": "Last updated: 21 December 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Contents",
+    "sections": [
+      {
+        "id": "purpose",
+        "title": "1. Purpose",
+        "blocks": [
+          "These terms of use govern access to and use of ClipFactory, an online service published by {{publisherName}} (the “Publisher”, see the [legal notice](/en/legal/notice)) that turns public YouTube videos into short vertical, captioned clips chosen for a campaign.",
+          "By creating an account or using the service you accept these terms. Payment terms are in the [terms of sale](/en/legal/sales); personal data is covered by the [privacy policy](/en/legal/privacy).",
+          "This English text is a courtesy translation of the French original, which prevails."
+        ]
+      },
+      {
+        "id": "account",
+        "title": "2. Account",
+        "blocks": [
+          "You need an account to run an analysis. You sign in with a link sent by e-mail or with your Google account. An anti-bot check (Cloudflare Turnstile) may be required.",
+          {
+            "ul": [
+              "You must be of legal age, or have the legal capacity to enter into a contract.",
+              "The information you provide must be accurate. An account is personal: do not share it.",
+              "You are responsible for what happens from your account. Tell us immediately about any unauthorised access.",
+              "You can close your account at any time by writing to {{email}}."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "title": "3. The service",
+        "blocks": [
+          "You write a campaign brief (audience, goal, tone, topics to avoid), paste the link of a public YouTube video, and ClipFactory transcribes and analyses it, then delivers up to three captioned vertical clips, each with a score and its reason. Each analysis uses credits, as set out in the [terms of sale](/en/legal/sales).",
+          "The service has limits that we display: public YouTube links only (no file upload), a maximum video length depending on your plan, one analysis at a time on some plans, no built-in editor, no automatic publishing. You download your clips and publish them yourself."
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "4. The videos you submit",
+        "blocks": [
+          "**You warrant that you hold the necessary rights in every video you submit**, or have the permission of its rights holders, to have it analysed, cut, captioned, turned into clips and published. This covers the video, its music, its images, and the people who appear or speak in it (image rights, voice, personal data).",
+          "A YouTube link being public does not entitle you to reuse its content. You also comply with the terms of YouTube and of the platforms where you publish your clips.",
+          "Do not submit videos containing sensitive data or third parties’ confidential information without their agreement.",
+          "To the extent permitted by law, you indemnify us against third-party claims arising from a video you submitted without holding the rights. We may remove content or refuse an analysis if we have serious doubts about your rights."
+        ]
+      },
+      {
+        "id": "prohibited",
+        "title": "5. Prohibited uses",
+        "blocks": [
+          "You agree not to:",
+          {
+            "ul": [
+              "submit unlawful content: copyright infringement, counterfeiting, defamation, hate or discrimination, incitement to violence, sexual content involving minors, invasion of privacy;",
+              "use the service to deceive (fake testimonials, cuts that make someone say the opposite of what they said, impersonation);",
+              "bypass technical limits, credits, the anti-bot check or security measures;",
+              "send automated requests in bulk, try to access other people’s accounts or data, or disrupt the service;",
+              "resell or sublicense access to the service without the Publisher’s written agreement."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ai",
+        "title": "6. AI-generated content",
+        "blocks": [
+          "Clips, selected passages, scores, reasons and captions are produced with the help of artificial intelligence models. They can contain errors: a mistranscribed word, a crop that cuts a face, a passage that loses its meaning once isolated.",
+          {
+            "ul": [
+              "**Review before you publish.** You are responsible for what you publish: check the meaning, the captions and that the speaker is represented fairly.",
+              "**The score is not a promise.** It is a ranking to help you choose. We do not guarantee views, virality or a number of clips: an analysis may deliver fewer than three clips, or none, when the video has no good ones.",
+              "**Disclose AI where required.** Some platforms and rules (including the EU AI Act) require indicating that content was generated or altered by AI. Applying those rules to your publications is up to you."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ownership",
+        "title": "7. Ownership of clips",
+        "blocks": [
+          "We claim no ownership of your source videos or of the clips made from them. You keep the rights you hold in the source; clips are adaptations of it and give you no rights beyond those you already had.",
+          "You grant us a limited, non-exclusive, royalty-free licence, for as long as needed to run the service, to host, download, analyse, transform and display your video and clips, solely to provide the service to you. We do not use your content to train an AI model of our own.",
+          "The software, the ClipFactory brand, the interface and the website texts remain the Publisher’s property."
+        ]
+      },
+      {
+        "id": "availability",
+        "title": "8. Availability and changes",
+        "blocks": [
+          "We do our best to keep the service available but do not guarantee uninterrupted operation: maintenance, a provider outage, or unavailability of YouTube or an AI model may delay or prevent an analysis. Processing time depends on the video length and load. If an analysis fails, the credits are returned (see the [terms of sale](/en/legal/sales)).",
+          "The service evolves: we may change, add or remove a feature. If a change significantly degrades what you paid for, we will tell you in advance and you may cancel."
+        ]
+      },
+      {
+        "id": "suspension",
+        "title": "9. Suspension and closure",
+        "blocks": [
+          "If you breach these terms we may suspend or close your account after warning you by e-mail and giving you time to comply, except in urgent cases (manifestly unlawful content, security breach, fraud) where suspension can be immediate. If an account is closed for breach, amounts already paid are not refunded, subject to your statutory rights.",
+          "You can close your account at any time. Cancelling the subscription is described in the [terms of sale](/en/legal/sales)."
+        ]
+      },
+      {
+        "id": "liability",
+        "title": "10. Liability",
+        "blocks": [
+          "The Publisher is liable for direct damage resulting from its breaches. It is not liable for: content you submit and publish; the consequences of a publication on a platform (removal, warning, account block, rights claim); unavailability of third-party services (YouTube, Stripe, AI providers); or indirect losses such as lost revenue or audience.",
+          "If the Publisher is ordered to compensate a business customer, its liability is limited to the amounts that customer paid in the twelve months before the event. Nothing in these terms limits the rights the law gives you as a consumer, or the Publisher’s liability for gross negligence, wilful misconduct or personal injury."
+        ]
+      },
+      {
+        "id": "law",
+        "title": "11. Governing law and changes",
+        "blocks": [
+          "These terms are governed by French law. Jurisdiction and mediation rules are those of the “Governing law and disputes” section of the [terms of sale](/en/legal/sales). If a clause is invalid, the others still apply.",
+          "We may change these terms; the version in force is the one published on this page with its update date. For important changes we will tell you by e-mail. Contact: {{email}}."
+        ]
+      }
+    ]
+  },
+  "sales": {
+    "meta": {
+      "title": "Terms of sale",
+      "description": "Plans, prices including VAT, credits, trial, monthly subscription, cancellation, refunds, withdrawal right and consumer mediation for ClipFactory."
+    },
+    "eyebrow": "Legal",
+    "titleA": "Terms of sale",
+    "titleB": "",
+    "updated": "Last updated: 21 December 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Contents",
+    "sections": [
+      {
+        "id": "purpose",
+        "title": "1. Purpose and seller",
+        "blocks": [
+          "These terms of sale govern the sale of ClipFactory subscriptions by {{publisherName}} (the “Seller”, see the [legal notice](/en/legal/notice)) to anyone who subscribes, consumer or business (the “Customer”).",
+          "They apply to every order placed on www.clipsfactory.app and supplement the [terms of use](/en/legal/terms). Placing an order means accepting them. The Customer is of legal age or has the capacity to contract.",
+          "This English text is a courtesy translation of the French original, which prevails."
+        ]
+      },
+      {
+        "id": "service",
+        "title": "2. What is sold",
+        "blocks": [
+          "ClipFactory turns a public YouTube video into up to three captioned vertical clips chosen for a campaign, each with a score and its reason. The service is supplied online, with no physical medium. It does not include a built-in video editor or automatic publishing."
+        ]
+      },
+      {
+        "id": "plans",
+        "title": "3. Plans and prices",
+        "blocks": [
+          "Prices are in euros, including all taxes (VAT). VAT mention: {{vatNumber}}.",
+          {
+            "table": {
+              "head": [
+                "Plan",
+                "Price",
+                "Contents"
+              ],
+              "rows": [
+                [
+                  "Trial (when offered)",
+                  "Free",
+                  "15 credits, one video of at most 15 minutes, preview of the clips. Downloading files is reserved for paid plans."
+                ],
+                [
+                  "Starter",
+                  "€29 incl. VAT per month",
+                  "300 credits per month, videos up to 30 minutes, up to 3 clips per video, watermark-free download."
+                ],
+                [
+                  "Pro (once open)",
+                  "€79 incl. VAT per month",
+                  "1,000 credits per month, videos up to 60 minutes, watermark-free download."
+                ],
+                [
+                  "Agency",
+                  "Quote",
+                  "Volume and terms agreed in writing with the Seller; these terms apply for the rest."
+                ]
+              ]
+            }
+          },
+          "Plans, their limits and availability are described on the [Pricing](/en/pricing) page. The Seller may change its prices; a new price applies from the next renewal, after 30 days’ notice by e-mail, and never to a period already paid."
+        ]
+      },
+      {
+        "id": "credits",
+        "title": "4. Credits",
+        "blocks": [
+          "**One credit equals one started minute of source video.** A 12 min 20 s video costs 13 credits. Credits are debited once the real duration of the video is known. The number of clips delivered (up to three) does not change the debit.",
+          {
+            "ul": [
+              "A subscription’s credits are granted each monthly period. Credits unused at the end of the period do not carry over.",
+              "If an analysis fails, the credits for that video are returned automatically.",
+              "If the balance is too low, the analysis does not start: the Customer waits for the next period or changes plan."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "trial",
+        "title": "5. Free trial",
+        "blocks": [
+          "When the trial is offered, it lets you analyse one video of at most 15 minutes with 15 credits and see a preview of the clips. Downloading clips is reserved for paid plans. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
+        ]
+      },
+      {
+        "id": "order",
+        "title": "6. Order, payment and renewal",
+        "blocks": [
+          "The subscription is taken online on Stripe’s secure payment page, by bank card. The Customer receives an e-mail confirmation and an invoice. The contract is formed when payment is validated.",
+          "**The subscription is monthly and renews automatically** each month on the same date, at the price then in force, until cancelled. If a payment fails, Stripe may retry it; if it is not paid, the Seller may suspend access to the period’s credits until the situation is regularised."
+        ]
+      },
+      {
+        "id": "cancellation",
+        "title": "7. Term and cancellation",
+        "blocks": [
+          "The subscription has no minimum term. **The Customer can cancel at any time** from the Billing page of their account, which opens the Stripe customer portal. Cancellation takes effect at the end of the current monthly period: the Customer keeps access and credits until then and is not charged again.",
+          "No pro-rata refund is made for the period already started, subject to the Customer’s statutory rights. The Seller may terminate the subscription for serious breach of the [terms of use](/en/legal/terms)."
+        ]
+      },
+      {
+        "id": "withdrawal",
+        "title": "8. Right of withdrawal (consumers)",
+        "blocks": [
+          "A consumer normally has 14 days to withdraw from a distance purchase. **This right does not apply to the supply of digital content not supplied on a tangible medium whose performance has begun after the consumer’s prior express consent and express waiver of the right of withdrawal** (article L. 221-28, 13° of the French Consumer Code).",
+          "This service is supplied immediately. At payment, the consumer is asked to: (1) expressly request that the service be supplied immediately; (2) acknowledge that they lose their right of withdrawal as soon as performance begins, that is, as soon as the service is accessible. **Subscribing is only possible after both confirmations.**",
+          "Businesses have no right of withdrawal."
+        ]
+      },
+      {
+        "id": "refunds",
+        "title": "9. Refunds",
+        "blocks": [
+          {
+            "ul": [
+              "Credits for an analysis that fails are returned automatically.",
+              "A double payment or billing error is refunded on request to {{email}}.",
+              "Outside these cases and the Customer’s statutory rights (legal guarantee of conformity in particular), unused credits and the current period are not refunded. The Seller may make a goodwill gesture without creating any right."
+            ]
+          },
+          "Refunds are made to the payment method used, within 14 days."
+        ]
+      },
+      {
+        "id": "guarantees",
+        "title": "10. Legal guarantees and liability",
+        "blocks": [
+          "Consumers benefit from the legal guarantee of conformity applicable to digital content and services (articles L. 224-25-1 et seq. of the French Consumer Code). To invoke it, write to {{email}}.",
+          "The Seller is bound to use reasonable means, not to achieve a result: the choice of clips, scores and their effect on audience are not guaranteed (see the [terms of use](/en/legal/terms)). The liability limits of the terms of use apply."
+        ]
+      },
+      {
+        "id": "data",
+        "title": "11. Personal data",
+        "blocks": [
+          "The Seller processes the data needed for the sale and delivery of the service, as explained in the [privacy policy](/en/legal/privacy). Card data is processed by Stripe; the Seller does not have access to it."
+        ]
+      },
+      {
+        "id": "mediation",
+        "title": "12. Complaints and consumer mediation",
+        "blocks": [
+          "For any complaint, first write to {{email}}: we reply as soon as possible.",
+          "Under articles L. 611-1 et seq. of the French Consumer Code, a consumer whose dispute is not resolved may use, free of charge, the consumer mediator: {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}."
+        ]
+      },
+      {
+        "id": "law",
+        "title": "13. Governing law and disputes",
+        "blocks": [
+          "These terms are governed by French law. Consumers keep the benefit of the mandatory protective provisions of the country where they live, and may bring proceedings before the court of their home or of the place of the harmful event. For business customers, failing an amicable settlement, the courts of the Seller’s registered office have jurisdiction.",
+          "The French version prevails over this translation."
+        ]
+      },
+      {
+        "id": "changes",
+        "title": "14. Changes",
+        "blocks": [
+          "The terms applicable are those in force on the date of the order. A change applies to subsequent orders and renewals, after 30 days’ notice by e-mail for subscribers. Contact: {{email}}."
+        ]
+      }
+    ]
+  },
+  "privacy": {
+    "meta": {
+      "title": "Privacy policy",
+      "description": "What data ClipFactory processes, why, with whom, for how long, and how to exercise your GDPR rights."
+    },
+    "eyebrow": "Legal",
+    "titleA": "Privacy policy",
+    "titleB": "",
+    "updated": "Last updated: 21 December 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Contents",
+    "sections": [
+      {
+        "id": "controller",
+        "title": "1. Who is responsible for your data",
+        "blocks": [
+          "The data controller is {{publisherName}}, {{address}} (see the [legal notice](/en/legal/notice)). For any question or to exercise your rights: {{email}}.",
+          "This policy explains what we do with your data under the General Data Protection Regulation (GDPR) and the French Data Protection Act.",
+          "This English text is a courtesy translation of the French original, which prevails."
+        ]
+      },
+      {
+        "id": "data",
+        "title": "2. Data we process",
+        "blocks": [
+          {
+            "ul": [
+              "**Your account**: e-mail address, account identifier and, if you sign in with Google, the identifier Google sends us.",
+              "**Your use of the service**: campaign briefs, YouTube links submitted, status and result of analyses, credits, ratings you give clips.",
+              "**Your videos and what is derived from them**: the video downloaded from the YouTube link, its transcript, extracted images, the clips produced. This content may contain third parties’ personal data (voices, faces); it is your responsibility to have the right to submit it (see the [terms of use](/en/legal/terms)).",
+              "**Your subscription**: plan, status, renewal dates, Stripe customer identifier. Card data is collected by Stripe, not by us.",
+              "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in.",
+              "**Your messages**: what you write to us."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "purposes",
+        "title": "3. Why, and on what legal basis",
+        "blocks": [
+          {
+            "table": {
+              "head": [
+                "Purpose",
+                "Legal basis",
+                "Data"
+              ],
+              "rows": [
+                [
+                  "Create and secure your account, sign you in",
+                  "Performance of the contract",
+                  "E-mail, identifier, anti-bot check"
+                ],
+                [
+                  "Provide the service: transcribe, analyse, edit and deliver your clips",
+                  "Performance of the contract",
+                  "Briefs, links, videos, transcripts, images, clips"
+                ],
+                [
+                  "Manage the subscription, credits and billing",
+                  "Performance of the contract; legal obligation (accounting)",
+                  "Subscription data, invoices"
+                ],
+                [
+                  "Prevent abuse and fraud, ensure security",
+                  "Legitimate interest",
+                  "IP, logs, events"
+                ],
+                [
+                  "Measure and improve the signed-in product",
+                  "Legitimate interest",
+                  "Usage events linked to your account"
+                ],
+                [
+                  "Answer your requests, support",
+                  "Performance of the contract; legitimate interest",
+                  "E-mail, messages"
+                ]
+              ]
+            }
+          },
+          "We do not use your data for advertising, we do not sell it, and we do not use your videos or clips to train an AI model of our own."
+        ]
+      },
+      {
+        "id": "recipients",
+        "title": "4. Who receives your data",
+        "blocks": [
+          "We use service providers (processors) to run the service. Content is sent to AI providers through their programming interface (API), only to carry out your analysis.",
+          {
+            "table": {
+              "head": [
+                "Provider",
+                "Role",
+                "Location and safeguards"
+              ],
+              "rows": [
+                [
+                  "Supabase",
+                  "Database and authentication",
+                  "Project hosted in the European Union"
+                ],
+                [
+                  "Vercel",
+                  "Hosting of the website and interface",
+                  "Functions in Ireland; US company (transfer safeguards below)"
+                ],
+                [
+                  "Stripe",
+                  "Subscription payments, billing portal",
+                  "Stripe Payments Europe (Ireland); may process some data as a separate controller (fraud, legal obligations)"
+                ],
+                [
+                  "OpenRouter and the AI model providers reached through OpenRouter",
+                  "Analysis of the transcript and of images extracted from the video, moment selection, scoring",
+                  "United States and other countries depending on the model used; transfer safeguards below"
+                ],
+                [
+                  "Anthropic, OpenAI",
+                  "Fallback AI models and transcription, called directly when needed",
+                  "United States; transfer safeguards below"
+                ],
+                [
+                  "Cloudflare (Turnstile)",
+                  "Anti-bot check on the sign-in page",
+                  "US company; transfer safeguards below"
+                ],
+                [
+                  "Google",
+                  "Sign-in with a Google account, if you choose it",
+                  "Google’s privacy policy applies to your Google account"
+                ]
+              ]
+            }
+          },
+          "Videos are downloaded and processed and clips are stored on a server operated by the Publisher ({{processingLocation}}). Only the Publisher and its technical providers can access the data, within the limits of their tasks."
+        ]
+      },
+      {
+        "id": "transfers",
+        "title": "5. Transfers outside the European Union",
+        "blocks": [
+          "Some providers are established in the United States or process data there. These transfers rely on an adequacy decision (the EU–US Data Privacy Framework, where the provider is certified) or on the European Commission’s standard contractual clauses. To get information on these safeguards, write to {{email}}."
+        ]
+      },
+      {
+        "id": "retention",
+        "title": "6. How long we keep it",
+        "blocks": [
+          {
+            "kv": [
+              [
+                "Account and usage data",
+                "As long as your account is open, then {{retentionAccount}} after closure."
+              ],
+              [
+                "Source videos and intermediate files",
+                "{{retentionSources}}."
+              ],
+              [
+                "Clips produced",
+                "{{retentionClips}}."
+              ],
+              [
+                "Invoices and accounting records",
+                "10 years, as the law requires."
+              ],
+              [
+                "Technical security logs",
+                "Only as long as strictly needed for security and abuse prevention."
+              ]
+            ]
+          },
+          "You can ask for your account and content to be deleted at any time: we reply within one month."
+        ]
+      },
+      {
+        "id": "rights",
+        "title": "7. Your rights",
+        "blocks": [
+          "At any time you can request access to your data, its rectification, erasure, restriction of processing, portability, and object to processing based on our legitimate interest. You can also set directives for what happens to your data after your death.",
+          "To exercise these rights write to {{email}}; we may ask you to prove your identity. We reply within one month. If you believe your rights are not respected, you can lodge a complaint with the CNIL: [cnil.fr](https://www.cnil.fr/en/complaints), 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07, France."
+        ]
+      },
+      {
+        "id": "cookies",
+        "title": "8. Cookies and trackers",
+        "blocks": [
+          "The site’s public pages set no advertising cookie and no third-party audience-measurement tracker. What we do use, and why:",
+          {
+            "table": {
+              "head": [
+                "Tracker",
+                "Why",
+                "Duration"
+              ],
+              "rows": [
+                [
+                  "Supabase session cookies (“sb-…”)",
+                  "Keep you signed in. Set only when you sign in; essential to the service, so no consent is needed.",
+                  "Length of your session"
+                ],
+                [
+                  "Cloudflare Turnstile",
+                  "Anti-bot check on the sign-in page; essential to the service’s security.",
+                  "For the duration of the check"
+                ],
+                [
+                  "Usage identifier in your browser’s local storage (“cf_anon_id”)",
+                  "Link product usage events to your session, only inside the signed-in area.",
+                  "Until you clear it"
+                ]
+              ]
+            }
+          },
+          "If we ever add an audience-measurement or advertising tool that requires consent, we will first show a banner letting you accept or refuse. You can also clear your browser data at any time."
+        ]
+      },
+      {
+        "id": "security",
+        "title": "9. Security",
+        "blocks": [
+          "Exchanges with the site are encrypted (HTTPS). Access to data is restricted; clips are served through temporary links and are only accessible to their owner. No system is infallible: in the event of a data breach likely to harm you, we will notify you and the CNIL as the law requires."
+        ]
+      },
+      {
+        "id": "changes",
+        "title": "10. Changes",
+        "blocks": [
+          "We update this policy when our processing changes. The date of the last update is at the top of the page; for an important change we will tell you by e-mail."
+        ]
+      }
+    ]
+  }
+}

@@ -1,8 +1,8 @@
 {
   "locale": "en",
   "meta": {
-    "title": "ClipFactory — One link. A pro’s cut.",
-    "description": "ClipFactory is an AI editor for long videos. Paste a YouTube link and describe your campaign: it watches the whole video, picks the moments that serve it and returns captioned vertical clips, with the reason for each pick."
+    "title": "ClipFactory — AI clipping tool for Shorts and Reels",
+    "description": "AI clipping tool: paste a YouTube link, describe your campaign and get captioned vertical clips, each with the reason it was picked."
   },
   "nav": {
     "aria": "Main navigation",
@@ -449,10 +449,14 @@
     "legal": "Legal",
     "faq": "FAQ",
     "about": "About",
-    "terms": "Terms",
+    "terms": "Terms of use",
     "privacy": "Privacy",
     "tagline": "The whole story, to the word.",
     "photos": "Illustrative photos: Cody Board (Unsplash), cottonbro studio (Pexels).",
-    "contact": "Contact"
+    "contact": "Contact",
+    "sales": "Terms of sale",
+    "notice": "Legal notice",
+    "guides": "Guides",
+    "clippingIa": "Clipping IA (FR)"
   }
 }

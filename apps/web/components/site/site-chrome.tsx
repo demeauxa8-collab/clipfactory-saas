@@ -6,6 +6,7 @@ import { ArrowUpRight, Clock3 } from "lucide-react";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 
+import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
 import hero from "@/components/prototypes/redesign/apple-edit-axis.module.css";
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
@@ -14,11 +15,11 @@ import {
   getPages,
   LOGIN_URL,
   otherSiteLocale,
-  PRIVACY_URL,
+  LEGAL_ROUTE_KEYS,
+  SEO_ROUTES,
   SITE_ROUTES,
   siteAlternates,
   START_URL,
-  TERMS_URL,
   type SiteLocale,
   type SiteRouteKey,
 } from "@/content/pages";
@@ -45,6 +46,31 @@ export function siteMetadata(
       url: alternates.canonical,
       title: `${meta.title} · ${SITE.name}`,
       description: meta.description,
+      // A page-level openGraph replaces the layout's, so the card image is restated.
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
+    },
+  };
+}
+
+/** Metadata for a page that is not one of SITE_ROUTES (articles, guides). */
+export function pageMetadata(
+  locale: SiteLocale,
+  path: string,
+  meta: { title: string; description: string },
+  options: { article?: boolean; languages?: Record<string, string> } = {},
+): Metadata {
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: path, ...(options.languages ? { languages: options.languages } : {}) },
+    openGraph: {
+      type: options.article ? "article" : "website",
+      siteName: SITE.name,
+      locale: locale === "fr" ? "fr_FR" : "en_US",
+      url: path,
+      title: `${meta.title} · ${SITE.name}`,
+      description: meta.description,
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
     },
   };
 }
@@ -59,10 +85,19 @@ function BrandMark() {
   );
 }
 
-function SiteHeader({ locale, routeKey }: { locale: SiteLocale; routeKey: SiteRouteKey }) {
+function SiteHeader({
+  locale,
+  routeKey,
+  switchHref,
+}: {
+  locale: SiteLocale;
+  routeKey?: SiteRouteKey;
+  switchHref?: string;
+}) {
   const landing = getLandingJson(locale);
   const pages = getPages(locale);
   const other = otherSiteLocale(locale);
+  const switchTarget = routeKey ? SITE_ROUTES[routeKey][other] : (switchHref ?? SITE_ROUTES.home[other]);
   const main: { key: SiteRouteKey; label: string }[] = [
     { key: "how", label: pages.nav.how },
     { key: "who", label: pages.nav.who },
@@ -93,7 +128,7 @@ function SiteHeader({ locale, routeKey }: { locale: SiteLocale; routeKey: SiteRo
         <div className={hero.headerActions}>
           <Link
             className={`${hero.signIn} ${kit.locale}`}
-            href={href(SITE_ROUTES[routeKey][other])}
+            href={href(switchTarget)}
             hrefLang={other}
             lang={other}
             aria-label={landing.nav.switchLabel}
@@ -109,7 +144,7 @@ function SiteHeader({ locale, routeKey }: { locale: SiteLocale; routeKey: SiteRo
           <MobileMenu
             links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
             homeHref={SITE_ROUTES.home[locale]}
-            languageLink={{ href: SITE_ROUTES[routeKey][other], label: landing.nav.switchLabel, lang: other }}
+            languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
             labels={{
               open: landing.nav.menuOpen,
               close: landing.nav.menuClose,
@@ -183,13 +218,18 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           <span>{landing.footer.support}</span>
           {link("faq", pages.nav.faq)}
           {link("about", pages.nav.about)}
+          <Link href={href(SEO_ROUTES.guides)}>{landing.footer.guides}</Link>
+          {locale === "fr" ? <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link> : null}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>
           <a href={`mailto:${SITE.contactEmail}`}>{landing.footer.contact}</a>
         </div>
         <div>
           <span>{landing.footer.legal}</span>
-          <Link href={href(TERMS_URL)}>{landing.footer.terms}</Link>
-          <Link href={href(PRIVACY_URL)}>{landing.footer.privacy}</Link>
+          {LEGAL_ROUTE_KEYS.map((key) => (
+            <Link key={key} href={href(SITE_ROUTES[key][locale])}>
+              {landing.footer[key]}
+            </Link>
+          ))}
         </div>
       </div>
       <div className={story.footerNote}>
@@ -208,15 +248,29 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
 export function SitePage({
   locale,
   routeKey,
+  switchHref,
   children,
 }: {
   locale: SiteLocale;
-  routeKey: SiteRouteKey;
+  /** The marketing page this one is, when it has a twin in the other language. */
+  routeKey?: SiteRouteKey;
+  /** Target of the language switch for pages without a twin. */
+  switchHref?: string;
   children: React.ReactNode;
 }) {
+  const pages = getPages(locale);
+  const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
     <div className={`${hero.page} ${kit.page}`} lang={locale}>
-      <SiteHeader locale={locale} routeKey={routeKey} />
+      {routeKey && crumb ? (
+        <BreadcrumbJsonLd
+          items={[
+            { name: SITE.name, href: SITE_ROUTES.home[locale] },
+            { name: crumb, href: SITE_ROUTES[routeKey][locale] },
+          ]}
+        />
+      ) : null}
+      <SiteHeader locale={locale} routeKey={routeKey} switchHref={switchHref} />
       <div className={story.rest}>
         <main id="main-content">{children}</main>
         <SiteClosing locale={locale} />
