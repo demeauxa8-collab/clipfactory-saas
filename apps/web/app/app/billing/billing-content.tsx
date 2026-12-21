@@ -1,99 +1,352 @@
-import { Container } from "@/components/ui/container";
+import Link from "next/link";
+import { AlertTriangle, CreditCard, Play, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  ProductCheck,
+  ProductCheckList,
+  ProductPageIntro,
+  ProductPanel,
+  ProductSectionTitle,
+  ProductStatus,
+} from "@/components/product/product-primitives";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDate, formatEuros } from "@/lib/i18n/format";
+import type { Translator } from "@/lib/i18n/translate";
+import { SITE } from "@/lib/site";
+import {
+  billingState,
+  purchasablePlans,
+  type BillingState,
+  type LiveSubscription,
+  type PlanRow,
+  type TrialRow,
+} from "./billing-state";
 import { CheckoutButton } from "./checkout-button";
+import { CheckoutReturn } from "./checkout-return";
+import styles from "./billing.module.css";
 
-export type Plan = {
-  code: "starter" | "pro";
-  name: string;
-  price_eur_cents: number;
-  credits_per_period: number;
-  max_series_sources: number;
-  stripe_price_id: string | null;
-  is_active: boolean;
+export type BillingContentProps = {
+  t: Translator;
+  locale: Locale;
+  checkoutStatus?: string;
+  subscription: LiveSubscription | null;
+  trial: TrialRow | null;
+  plans: PlanRow[];
+  balance: number;
+  hadSubscription: boolean;
+  canOpenPortal: boolean;
+  loadError: boolean;
 };
 
-export type Subscription = {
-  plan_code: string;
-  status: string;
-  current_period_end: string | null;
-};
-
-export function BillingContent({ status, sub, plans }: {
-  status?: string;
-  sub: Subscription | null;
-  plans: Plan[];
-}) {
-  const currentPlan = plans.find((plan) => plan.code === sub?.plan_code);
-  return (
-    <Container className="py-10">
-      <div className="max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
-        <p className="mt-2 text-sm text-[var(--color-muted-foreground)]">
-          Manage your ClipFactory subscription.
+export function BillingContent(props: BillingContentProps) {
+  const { t, locale, checkoutStatus, balance, canOpenPortal, loadError } = props;
+  const state = billingState(props);
+  const offers = purchasablePlans(props.plans);
+  const planNames = Object.fromEntries(props.plans.map((plan) => [plan.code, plan.name]));
+  const showsOffers = state.kind === "trial" || state.kind === "none";
+  // Without a plan to use (trial spent, no plan, plan ended), buying is the
+  // page's job: plans come first.
+  const plansFirst = state.kind === "none" || (state.kind === "trial" && state.used);
+  const offersSection = showsOffers ? (
+    <section className={styles.plans} aria-labelledby="billing-plans">
+      <h2 id="billing-plans" className={styles.plansTitle}>
+        {t("billing.plans.title")}
+      </h2>
+      <div className={styles.planGrid}>
+        {offers.map((plan) => (
+          <PlanCard key={plan.code} plan={plan} t={t} locale={locale} />
+        ))}
+      </div>
+      <div className={styles.planNotes}>
+        <p>
+          <ShieldCheck aria-hidden="true" /> {t("billing.plans.secure")}
         </p>
+        <p>{t("billing.plans.invoice")}</p>
+      </div>
+    </section>
+  ) : null;
 
-        {status === "success" && (
-          <div className="mt-4 rounded-md border border-[var(--color-border)] bg-[var(--color-muted)] p-3 text-sm text-[var(--color-foreground)]">
-            Payment successful. Credits should appear within a minute.
-          </div>
-        )}
-        {status === "cancel" && (
-          <div className="mt-4 rounded-md border border-[var(--color-border)] bg-[var(--color-muted)] p-3 text-sm text-[var(--color-muted-foreground)]">
-            Checkout canceled. You can resume any time.
-          </div>
-        )}
+  return (
+    <div className="cf-page cf-page--narrow">
+      <ProductPageIntro
+        eyebrow={t("billing.eyebrow")}
+        title={
+          state.kind === "trial"
+            ? t("billing.titleTrial")
+            : state.kind === "none"
+              ? t("billing.titleNone")
+              : t("billing.titleActive")
+        }
+        description={
+          state.kind === "trial"
+            ? t("billing.descriptionTrial")
+            : state.kind === "none"
+              ? t("billing.descriptionNone")
+              : t("billing.descriptionActive")
+        }
+        actions={<StateStatus state={state} t={t} locale={locale} />}
+      />
 
-        <div className="pro-panel mt-8 rounded-lg p-6">
-          <div className="flex items-baseline justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">Plan</p>
-              <p className="mt-1 text-xl font-semibold">{sub ? `${currentPlan?.name ?? sub.plan_code} — ${sub.status}` : "No active plan"}</p>
-            </div>
-            <div className="text-right text-sm text-[var(--color-muted-foreground)]">
-              {currentPlan && <p>{(currentPlan.price_eur_cents / 100).toFixed(0)}€ / month</p>}
-              {currentPlan && <p>{currentPlan.credits_per_period.toLocaleString()} credits / month</p>}
-            </div>
+      {checkoutStatus === "success" ? (
+        <CheckoutReturn
+          initiallyActive={state.kind === "paid"}
+          planNames={planNames}
+          hadTrial={props.trial !== null}
+        />
+      ) : null}
+      {checkoutStatus === "cancel" ? (
+        <ProductPanel className={styles.notice}>
+          <AlertTriangle aria-hidden="true" />
+          <div>
+            <strong>{t("billing.checkoutReturn.cancelTitle")}</strong>
+            <p>{t("billing.checkoutReturn.cancelBody")}</p>
           </div>
-          {sub?.current_period_end && (
-            <p className="mt-2 text-sm text-[var(--color-muted-foreground)]">
-              Renews on {new Date(sub.current_period_end).toLocaleDateString()}.
-            </p>
+        </ProductPanel>
+      ) : null}
+      {loadError ? (
+        <ProductPanel tone="signal" className={styles.notice}>
+          <AlertTriangle aria-hidden="true" />
+          <div>
+            <strong>{t("billing.loadError")}</strong>
+          </div>
+        </ProductPanel>
+      ) : null}
+      {state.kind === "past_due" ? (
+        <ProductPanel tone="signal" className={styles.notice} as="div">
+          <AlertTriangle aria-hidden="true" />
+          <div>
+            <strong>{t("billing.pastDue.title")}</strong>
+            <p>{t("billing.pastDue.body")}</p>
+          </div>
+        </ProductPanel>
+      ) : null}
+      {state.kind === "none" && state.ended ? (
+        <ProductPanel className={styles.notice} as="div">
+          <AlertTriangle aria-hidden="true" />
+          <div>
+            <strong>{t("billing.ended.title")}</strong>
+            <p>{t("billing.ended.body")}</p>
+          </div>
+        </ProductPanel>
+      ) : null}
+
+      {plansFirst ? offersSection : null}
+      {state.kind !== "none" ? (
+        <div className={styles.ledgerGrid}>
+          <CurrentPlan state={state} balance={balance} t={t} locale={locale} />
+          {state.kind === "trial" ? (
+            <ProductPanel className={styles.accountPanel}>
+              <Play aria-hidden="true" />
+              <h2>{t("billing.trial.panelTitle")}</h2>
+              <p>{state.used ? t("billing.trial.used") : t("billing.trial.unused")}</p>
+              {state.used ? null : (
+                <div className={styles.accountAction}>
+                  <Button asChild variant="secondary">
+                    <Link href="/app">{t("billing.trial.unusedAction")}</Link>
+                  </Button>
+                </div>
+              )}
+            </ProductPanel>
+          ) : (
+            <AccountPanel
+              t={t}
+              canOpenPortal={canOpenPortal}
+              offersPro={
+                state.subscription.plan_code === "starter" &&
+                offers.some((plan) => plan.code === "pro" && plan.ready)
+              }
+            />
           )}
-
-          {sub && <div className="mt-6"><CheckoutButton portal label="Manage billing" /></div>}
         </div>
+      ) : canOpenPortal ? (
+        <div className={styles.accountRow}>
+          <AccountPanel t={t} canOpenPortal offersPro={false} />
+        </div>
+      ) : null}
 
-        {!sub && (
-          <section className="mt-8">
-            <h2 className="text-lg font-semibold">Choose a plan</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {plans.map((plan) => {
-                const ready = plan.is_active && (plan.code === "starter" || Boolean(plan.stripe_price_id));
-                return (
-                  <div key={plan.code} className="pro-card flex flex-col rounded-lg p-5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="font-semibold">{plan.name}</h3>
-                      <p className="text-lg font-semibold">{(plan.price_eur_cents / 100).toFixed(0)}€<span className="text-xs font-normal text-[var(--color-muted-foreground)]"> / month</span></p>
-                    </div>
-                    <p className="mt-3 text-sm text-[var(--color-muted-foreground)]">
-                      {plan.credits_per_period.toLocaleString()} credits / month · {plan.max_series_sources > 1 ? `up to ${plan.max_series_sources} source videos per series` : "one video per job"}
-                    </p>
-                    <div className="mt-auto pt-6">
-                      {ready
-                        ? <CheckoutButton planCode={plan.code} label={`Start ${plan.name}`} />
-                        : <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20plan%20waitlist" className="text-sm font-medium text-[var(--color-brand)] hover:underline">Ask about Pro availability →</a>}
-                    </div>
-                  </div>
-                );
+      {plansFirst ? null : offersSection}
+    </div>
+  );
+}
+
+function StateStatus({
+  state,
+  t,
+  locale,
+}: {
+  state: BillingState;
+  t: Translator;
+  locale: Locale;
+}) {
+  if (state.kind === "trial") {
+    return (
+      <ProductStatus tone={state.used ? "warning" : "action"}>
+        {state.used ? t("billing.status.trialUsed") : t("billing.status.trial")}
+      </ProductStatus>
+    );
+  }
+  if (state.kind === "past_due") {
+    return <ProductStatus tone="danger">{t("billing.status.past_due")}</ProductStatus>;
+  }
+  if (state.kind === "paid") {
+    const { subscription } = state;
+    if (subscription.cancel_at_period_end && subscription.current_period_end) {
+      return (
+        <ProductStatus tone="warning">
+          {t("billing.status.canceling", {
+            date: formatDate(subscription.current_period_end, locale),
+          })}
+        </ProductStatus>
+      );
+    }
+    return <ProductStatus tone="success">{t("billing.status.active")}</ProductStatus>;
+  }
+  return null;
+}
+
+function CurrentPlan({
+  state,
+  balance,
+  t,
+  locale,
+}: {
+  state: Exclude<BillingState, { kind: "none" }>;
+  balance: number;
+  t: Translator;
+  locale: Locale;
+}) {
+  const plan = state.plan;
+  const periodCredits = plan?.credits_per_period ?? 0;
+  const ratio = periodCredits > 0 ? Math.max(0, Math.min(1, balance / periodCredits)) : 0;
+  const subscription = state.kind === "trial" ? null : state.subscription;
+  const name = state.kind === "trial" ? t("billing.plan.trialName") : (plan?.name ?? "—");
+  const period = subscription
+    ? subscription.current_period_end
+      ? t(subscription.cancel_at_period_end ? "billing.plan.ends" : "billing.plan.renews", {
+          date: formatDate(subscription.current_period_end, locale),
+        })
+      : t("billing.plan.syncing")
+    : undefined;
+
+  return (
+    <ProductPanel className={styles.ledgerMain}>
+      <ProductSectionTitle eyebrow={t("paywall.planLabel")} title={name} description={period} />
+      <div className={styles.creditLedger}>
+        <div className={styles.creditNumber}>
+          <span>{t("billing.plan.creditsLabel")}</span>
+          <strong>{new Intl.NumberFormat(locale).format(balance)}</strong>
+          {periodCredits > 0 ? (
+            <small>
+              {t(state.kind === "trial" ? "billing.plan.creditsTrial" : "billing.plan.creditsOf", {
+                credits: periodCredits,
               })}
-            </div>
-          </section>
-        )}
-        {sub?.plan_code === "starter" && (
-          <p className="mt-6 text-sm text-[var(--color-muted-foreground)]">
-            Need more than three videos per series? <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20upgrade" className="text-[var(--color-brand)] hover:underline">Ask us about Pro</a>.
+            </small>
+          ) : null}
+        </div>
+        <div className={styles.creditMeter} aria-hidden="true">
+          <span style={{ transform: `scaleX(${ratio})` }} />
+        </div>
+      </div>
+      {plan ? (
+        <dl className={styles.planFacts}>
+          <div>
+            <dt>{t("billing.plan.factVideo")}</dt>
+            <dd>{t("billing.plan.minutesValue", { count: plan.max_video_minutes })}</dd>
+          </div>
+          <div>
+            <dt>{t("billing.plan.factClips")}</dt>
+            <dd>{t("billing.plan.upTo", { count: plan.max_clips_per_video })}</dd>
+          </div>
+          <div>
+            <dt>{t("billing.plan.factSeries")}</dt>
+            <dd>
+              {plan.max_series_sources > 1
+                ? t("billing.plan.upTo", { count: plan.max_series_sources })
+                : "1"}
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+    </ProductPanel>
+  );
+}
+
+function AccountPanel({
+  t,
+  canOpenPortal,
+  offersPro,
+}: {
+  t: Translator;
+  canOpenPortal: boolean;
+  offersPro: boolean;
+}) {
+  return (
+    <ProductPanel className={styles.accountPanel}>
+      <CreditCard aria-hidden="true" />
+      <h2>{t("billing.account.title")}</h2>
+      <p>{t("billing.account.body")}</p>
+      {offersPro ? <p>{t("billing.account.upgradeHint")}</p> : null}
+      {canOpenPortal ? (
+        <div className={styles.accountAction}>
+          <CheckoutButton portal label={t("billing.account.portal")} variant="secondary" />
+        </div>
+      ) : null}
+      <p className={styles.accountNote}>{t("billing.account.cancelHint")}</p>
+    </ProductPanel>
+  );
+}
+
+function PlanCard({
+  plan,
+  t,
+  locale,
+}: {
+  plan: PlanRow & { ready: boolean };
+  t: Translator;
+  locale: Locale;
+}) {
+  const recommended = plan.code === "starter";
+  return (
+    <ProductPanel
+      as="article"
+      tone={recommended ? "paper" : "default"}
+      className={styles.planCard}
+    >
+      <div className={styles.planCardHead}>
+        <h3>{plan.name}</h3>
+        {recommended ? <span className={styles.recommended}>{t("billing.plans.recommended")}</span> : null}
+      </div>
+      <p className={styles.planPrice}>
+        <strong>{formatEuros(plan.price_eur_cents, locale)}</strong>
+        <span>{t("common.perMonth")}</span>
+      </p>
+      <ProductCheckList>
+        <ProductCheck>{t("billing.plans.credits", { credits: plan.credits_per_period })}</ProductCheck>
+        <ProductCheck>{t("billing.plans.minutes", { minutes: plan.max_video_minutes })}</ProductCheck>
+        <ProductCheck>{t("billing.plans.clips", { clips: plan.max_clips_per_video })}</ProductCheck>
+        <ProductCheck>
+          {plan.max_series_sources > 1
+            ? t("billing.plans.series", { count: plan.max_series_sources })
+            : t("billing.plans.single")}
+        </ProductCheck>
+        <ProductCheck>{t("billing.plans.download")}</ProductCheck>
+      </ProductCheckList>
+      <div className={styles.planAction}>
+        {plan.ready ? (
+          <CheckoutButton
+            planCode={plan.code as "starter" | "pro"}
+            label={t("billing.plans.choose", { plan: plan.name })}
+            variant={recommended ? "primary" : "secondary"}
+          />
+        ) : (
+          <p className={styles.planSoon}>
+            {t("billing.plans.soon")} ·{" "}
+            <a href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent(plan.name)}`}>
+              {t("billing.plans.soonHint")}
+            </a>
           </p>
         )}
       </div>
-    </Container>
+    </ProductPanel>
   );
 }

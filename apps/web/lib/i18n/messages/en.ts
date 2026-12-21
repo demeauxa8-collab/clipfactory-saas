@@ -365,6 +365,7 @@ export const en: Messages = {
       upTo: "Up to {count}",
     },
     trial: {
+      panelTitle: "Your free video",
       unused: "Your trial video is waiting: paste a link in a campaign to start it.",
       unusedAction: "Start my video",
       used: "Your trial video has been used. Choose a plan to download your clips and start more videos.",
@@ -405,10 +406,12 @@ export const en: Messages = {
       pendingTitle: "Payment received. Activating your subscription…",
       pendingBody: "It usually takes a few seconds. You can stay on this page.",
       activeTitle: "Your {plan} subscription is active.",
-      activeBody: "{credits} available. Your trial clips can be downloaded.",
+      activeBody: "{credits} available.",
+      activeTrialClips: "Your trial clips can be downloaded.",
       timeoutTitle: "Activation is taking longer than expected.",
       timeoutBody:
-        "Your payment is recorded at Stripe. Reload this page in a minute; if nothing changes, write to us at {email}.",
+        "Your payment is recorded at Stripe. Reload this page in a minute; if nothing changes, write to us.",
+      contact: "Write to {email}",
       reload: "Reload the page",
       cancelTitle: "Payment canceled.",
       cancelBody: "Nothing was charged. Your campaigns and clips are where you left them.",

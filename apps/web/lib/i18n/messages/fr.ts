@@ -365,6 +365,7 @@ export const fr = {
       upTo: "Jusqu'à {count}",
     },
     trial: {
+      panelTitle: "Ta vidéo offerte",
       unused: "Ta vidéo d'essai t'attend : colle un lien dans une campagne pour la lancer.",
       unusedAction: "Lancer ma vidéo",
       used: "Ta vidéo d'essai est utilisée. Choisis un plan pour télécharger tes clips et lancer d'autres vidéos.",
@@ -405,10 +406,12 @@ export const fr = {
       pendingTitle: "Paiement reçu. Activation de ton abonnement…",
       pendingBody: "Ça prend en général quelques secondes. Tu peux rester sur cette page.",
       activeTitle: "Ton abonnement {plan} est actif.",
-      activeBody: "{credits} disponibles. Tes clips d'essai sont téléchargeables.",
+      activeBody: "{credits} disponibles.",
+      activeTrialClips: "Tes clips d'essai sont téléchargeables.",
       timeoutTitle: "L'activation prend plus de temps que prévu.",
       timeoutBody:
-        "Ton paiement est enregistré chez Stripe. Recharge cette page dans une minute ; si rien ne change, écris-nous à {email}.",
+        "Ton paiement est enregistré chez Stripe. Recharge cette page dans une minute ; si rien ne change, écris-nous.",
+      contact: "Écrire à {email}",
       reload: "Recharger la page",
       cancelTitle: "Paiement annulé.",
       cancelBody: "Rien n'a été débité. Tes campagnes et tes clips sont là où tu les as laissés.",
