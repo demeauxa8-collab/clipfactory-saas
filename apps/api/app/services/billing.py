@@ -250,9 +250,20 @@ async def _grant_credits_once(
     )
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    """Plain dict for a Stripe payload object.
+
+    The locked SDK (stripe 15) parses webhook payloads into StripeObjects that
+    no longer behave like dicts: they have no ``.get``. Handlers read plain dicts.
+    """
+    if isinstance(value, dict):
+        return value
+    return value.to_dict()
+
+
 async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> None:
     etype = event["type"]
-    obj = event["data"]["object"]
+    obj = _as_dict(event["data"]["object"])
 
     if etype == "checkout.session.completed":
         await _handle_checkout_completed(conn, obj)
