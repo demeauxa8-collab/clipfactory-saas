@@ -913,6 +913,58 @@ async def fetch_audience_heatmap(url: str, out_dir: str) -> list[dict[str, float
     return points
 
 
+# ---------------- download: spoken language (ASR hint) ----------------
+
+LANGUAGE_CACHE_FILENAME = "language.json"
+_LANGUAGE_RE = re.compile(r"^([A-Za-z]{2,3})(?:[-_][A-Za-z0-9]{2,8})*$")
+
+
+_NO_LANGUAGE = frozenset({"na", "none", "null", "und", "zxx", "mul"})
+
+
+def normalize_language_code(raw: object) -> str | None:
+    """"fr", "fr-FR", "en-US" -> "fr", "en"; anything else (NA, empty) -> None."""
+    match = _LANGUAGE_RE.match(str(raw or "").strip())
+    if match is None or match.group(1).lower() in _NO_LANGUAGE:
+        return None
+    return match.group(1).lower()
+
+
+async def fetch_source_language(url: str, out_dir: str) -> str | None:
+    """The language YouTube declares for the video, as an ISO 639-1 code.
+
+    whisper-large-v3 without a language parameter translated a French source
+    into English (October experiment). The ASR gets this hint when it exists;
+    like the heatmap it is best effort: None on any failure, cached in the
+    workdir (the golden harness preloads it from the frozen source's metadata).
+    """
+    cache = Path(out_dir) / LANGUAGE_CACHE_FILENAME
+    try:
+        payload = json.loads(cache.read_text(encoding="utf-8"))
+        if isinstance(payload, dict) and "language" in payload:
+            return normalize_language_code(payload["language"])
+    except (OSError, ValueError):
+        pass
+    settings = get_settings()
+    cmd = [settings.yt_dlp_bin, "--skip-download", "--no-playlist", "--quiet",
+           "--no-warnings", "--print", "%(language)s"]
+    if settings.yt_dlp_cookies_from_browser:
+        cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
+    cmd.append(url)
+    try:
+        code, stdout, _ = await _run(cmd, timeout_seconds=HEATMAP_TIMEOUT_SECONDS)
+    except Exception:
+        return None
+    if code != 0:
+        return None
+    language = normalize_language_code(stdout.strip().splitlines()[-1] if stdout.strip() else "")
+    try:
+        cache.write_text(json.dumps({"language": language}), encoding="utf-8")
+    except OSError:
+        pass
+    return language
+
+
 # ---------------- render: single-window ----------------
 
 

@@ -70,6 +70,7 @@ from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
     fetch_audience_heatmap,
+    fetch_source_language,
     probe_duration_seconds,
     probe_media,
     yt_dlp_download,
@@ -829,6 +830,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         else:
             log_ctx.info("pipeline.audience_heatmap_absent")
 
+        # Step 2c — spoken language hint for the ASR (bonus, never blocking)
+        ctx.source_language = await fetch_source_language(ctx.source_url, workdir)
+        log_ctx.info("pipeline.source_language", language=ctx.source_language)
+
         # Step 3 — probe
         async with pool.acquire() as conn:
             await _set_status(conn, job_id, token=token, status="downloading", current_step="probe")
@@ -873,7 +878,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             await _set_status(
                 conn, job_id, token=token, status="transcribing", current_step="transcribe"
             )
-        ctx.transcript = await transcribe(ctx.source_path, trace_ctx=ctx)
+        ctx.transcript = await transcribe(
+            ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+        )
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
             else round(minutes * settings.cost_transcribe_cents_per_min)

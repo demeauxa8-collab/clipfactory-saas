@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import tempfile
 
 import httpx
@@ -98,6 +99,71 @@ def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
         out.append(cur)
         i += 1
     return out
+
+
+# --- Hallucinated opening ------------------------------------------------------
+# Whisper invents captions over music or silence at the start of a video. Real
+# whisper-large-v3 output of the October reference source opened on "...",
+# "Sous-titrage ST' 501" and "Merci." (24 s of junk before the first real word).
+# Only the LEADING run of such segments is removed: the same "Merci." later in
+# the video is speech.
+_HALLUCINATED_SEGMENT_RES = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"^sous[- ]?titr(age|es?|és?)\b",
+        r"amara\.org",
+        r"^merci( beaucoup)?( à tous)?[.!…]*$",
+        r"^merci d'avoir regard",
+        r"^(thank you|thanks)( (so much|very much|for watching))?[.!…]*$",
+        r"^subtitles? (by|from)\b",
+        r"^transcri(bed|ption) by\b",
+        r"^\[?(musique|music|applaudissements|applause)\]?$",
+    )
+)
+_HEAD_WINDOW_SECONDS = 90.0
+
+
+def _normalized_chars(text: str) -> str:
+    return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+
+def _is_hallucinated_head(text: str) -> bool:
+    stripped = text.strip()
+    if not _normalized_chars(stripped):
+        return True  # "...", "♪", "-"
+    return any(pattern.search(stripped) for pattern in _HALLUCINATED_SEGMENT_RES)
+
+
+def drop_hallucinated_head(
+    words: list[TranscriptWord], sentences: list[TranscriptSentence]
+) -> tuple[list[TranscriptWord], list[TranscriptSentence], list[str]]:
+    """Remove the leading run of known Whisper hallucinations (words + segments).
+
+    Words are matched to the junk by TEXT, not time: large-v3's word clocks can
+    lie outside their own segment ("Sous" at 18.32 s in a segment ending at
+    18.46 s that started at 3.18 s). Returns (words, sentences, removed_texts).
+    """
+    head: list[TranscriptSentence] = []
+    for sentence in sentences:
+        if sentence.start > _HEAD_WINDOW_SECONDS or not _is_hallucinated_head(sentence.text):
+            break
+        head.append(sentence)
+    if not head:
+        return words, sentences, []
+    target = "".join(_normalized_chars(sentence.text) for sentence in head)
+    consumed, matched = 0, ""
+    for word in words:
+        piece = _normalized_chars(word.word)
+        if piece and not target.startswith(matched + piece):
+            break
+        matched += piece
+        consumed += 1
+        if matched == target:
+            break
+    if matched != target:
+        # The words do not spell the junk: keep everything rather than guess.
+        return words, sentences, []
+    return words[consumed:], sentences[len(head):], [sentence.text for sentence in head]
 
 
 async def _extract_audio(src_path: str, ffmpeg_bin: str) -> str:
@@ -248,6 +314,10 @@ def build_transcript(
             continue
     words = repair_zero_duration_words(merge_french_elisions([w for w in words if w.word]))
     sentences = parse_sentences(raw_segments)
+    words, sentences, removed = drop_hallucinated_head(words, sentences)
+    if removed:
+        log.warning("transcribe.hallucinated_head_removed", backend=backend,
+                    segments=len(removed), texts=[text[:60] for text in removed])
     log.info("transcribe.done", backend=backend, words=len(words),
              sentences=len(sentences), language=language)
     if not sentences:
@@ -272,8 +342,14 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
                             language=getattr(resp, "language", None), backend="openai")
 
 
-async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcript:
-    """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply."""
+async def _transcribe_openrouter(
+    audio_path: str, settings: object, language: str | None = None
+) -> Transcript:
+    """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply.
+
+    ``language`` (ISO 639-1) pins the spoken language: without it large-v3
+    translated a French source into English on the October experiment.
+    """
     url = settings.openrouter_base_url.rstrip("/") + "/audio/transcriptions"
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     data = {
@@ -281,6 +357,8 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
         "response_format": "verbose_json",
         "timestamp_granularities[]": ["word", "segment"],
     }
+    if language:
+        data["language"] = language
     async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=20.0)) as client:
         with open(audio_path, "rb") as fh:
             resp = await client.post(
@@ -290,6 +368,9 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
     if resp.status_code != 200:
         raise RuntimeError(f"openrouter_transcription_http_{resp.status_code}")
     payload = resp.json()
+    returned = payload.get("language")
+    if language and returned and str(returned).lower()[:2] != language[:2]:
+        log.warning("transcribe.language_mismatch", requested=language, returned=returned)
     raw_words = payload.get("words")
     if not raw_words and isinstance(payload.get("segments"), list):
         raw_words = [w for s in payload["segments"] for w in (s.get("words") or [])]
@@ -302,9 +383,12 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
 
 async def transcribe(
     audio_or_video_path: str, *, trace_ctx: JobContext | None = None,
+    language: str | None = None,
 ) -> Transcript:
     settings = get_settings()
     audio_path = await _extract_audio(audio_or_video_path, settings.ffmpeg_bin)
+    if trace_ctx is not None or language:
+        log.info("transcribe.language_hint", language=language)
 
     async def observed(backend, model, call, *, fallback=False):
         metadata = {
@@ -342,7 +426,7 @@ async def transcribe(
             try:
                 return await observed(
                     "openrouter", settings.openrouter_transcribe_model,
-                    lambda: _transcribe_openrouter(audio_path, settings),
+                    lambda: _transcribe_openrouter(audio_path, settings, language),
                 )
             except Exception as exc:
                 if not can_fall_back("openrouter", exc):
