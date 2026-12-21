@@ -1,38 +1,61 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import type { Route } from "next";
 import { Plus, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  PaywallDialog,
+  type PaywallPlan,
+  type PaywallReason,
+} from "@/components/product/paywall-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
+import { useI18n } from "@/lib/i18n/client";
 
 type Created = { id: string };
 
-function messageFromError(error: unknown): string {
-  if (error instanceof ApiError) {
-    const detail = (error.detail as { detail?: { message?: string } } | undefined)?.detail;
-    if (detail?.message) return detail.message;
-    if (error.status === 401) return "Sign in again, then retry.";
-  }
-  return "The videos could not be submitted. Please retry.";
-}
+/** What admission will allow, read by the page from the account's plan or trial. */
+export type Admission = {
+  maxSources: number;
+  maxClips: number;
+  trial: { used: boolean; maxVideoMinutes: number; maxClips: number } | null;
+  subscriptionStatus: string | null;
+  balance: number;
+};
 
-export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; maxSources: number }) {
+type FormError = { message: string; paywall?: PaywallReason; signIn?: boolean };
+
+export function SubmitJobForm({
+  campaignId,
+  admission,
+  paywallPlan,
+}: {
+  campaignId: string;
+  admission: Admission;
+  paywallPlan: PaywallPlan | null;
+}) {
   const router = useRouter();
-  const sourceLimit = Math.min(5, Math.max(1, maxSources));
+  const pathname = usePathname();
+  const { t } = useI18n();
+  const sourceLimit = Math.min(5, Math.max(1, admission.maxSources));
+  const clipLimit = Math.min(3, Math.max(1, admission.maxClips));
   const [sources, setSources] = React.useState([""]);
-  const [clipCount, setClipCount] = React.useState(3);
+  const [clipCount, setClipCount] = React.useState(clipLimit);
   const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<FormError | null>(null);
+  const [paywall, setPaywall] = React.useState<PaywallReason | null>(null);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const urls = sources.map((source) => source.trim());
     if (new Set(urls).size !== urls.length) {
-      setError("Each source video must be different.");
+      setError({ message: t("submit.duplicate") });
       return;
     }
     setBusy(true);
@@ -58,11 +81,30 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
         router.push(`/app/series/${series.id}`);
       }
       router.refresh();
-    } catch (err) {
-      setError(messageFromError(err));
+    } catch (caught) {
+      const described = describeApiError(caught, t, {
+        subscriptionStatus: admission.subscriptionStatus,
+        maxClips: clipLimit,
+        maxSources: sourceLimit,
+      });
+      setError(described);
+      if (described.paywall && paywallPlan) setPaywall(described.paywall);
       setBusy(false);
     }
   }
+
+  const hint = admission.trial
+    ? admission.trial.used
+      ? t("submit.trialUsed")
+      : t("submit.trial", {
+          minutes: admission.trial.maxVideoMinutes,
+          clips: admission.trial.maxClips,
+        })
+    : sourceLimit === 1
+      ? t("submit.oneAtATime")
+      : sources.length === 1
+        ? t("submit.single")
+        : t("submit.many", { count: sources.length });
 
   return (
     <form onSubmit={handleSubmit} className="max-w-2xl space-y-5">
@@ -70,12 +112,14 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
         {sources.map((source, index) => (
           <div key={index} className="space-y-1.5">
             <label htmlFor={`source_url_${index}`} className="text-sm font-medium">
-              YouTube video {index + 1}
+              {t("submit.sourceLabel", { index: index + 1 })}
             </label>
             <div className="flex gap-2">
               <Input
                 id={`source_url_${index}`}
                 type="url"
+                inputMode="url"
+                autoComplete="off"
                 required
                 value={source}
                 onChange={(event) => {
@@ -84,7 +128,7 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
                 }}
                 onBlur={(event) => {
                   if (event.target.value && !event.target.validity.valid) {
-                    setError(`Video ${index + 1} needs a valid URL.`);
+                    setError({ message: t("submit.invalidUrl", { index: index + 1 }) });
                   }
                 }}
                 placeholder="https://www.youtube.com/watch?v=..."
@@ -94,10 +138,10 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
                   type="button"
                   variant="secondary"
                   size="sm"
-                  aria-label={`Remove video ${index + 1}`}
+                  aria-label={t("submit.remove", { index: index + 1 })}
                   onClick={() => setSources((current) => current.filter((_, i) => i !== index))}
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -105,18 +149,18 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
         ))}
         {sources.length < sourceLimit && (
           <Button type="button" variant="secondary" size="sm" onClick={() => setSources((current) => [...current, ""])}>
-            <Plus className="h-4 w-4" /> Add video
+            <Plus className="h-4 w-4" aria-hidden="true" /> {t("submit.add")}
           </Button>
         )}
       </div>
 
       <div className="space-y-1.5">
-        <label htmlFor="target_clip_count" className="text-sm font-medium">Clips per video</label>
+        <label htmlFor="target_clip_count" className="text-sm font-medium">{t("submit.clipCount")}</label>
         <Input
           id="target_clip_count"
           type="number"
           min={1}
-          max={3}
+          max={clipLimit}
           required
           value={clipCount}
           onChange={(event) => setClipCount(Number(event.target.value))}
@@ -124,17 +168,40 @@ export function SubmitJobForm({ campaignId, maxSources }: { campaignId: string; 
         />
       </div>
       <p className="text-sm text-[var(--color-muted-foreground)]">
-        {sourceLimit === 1
-          ? "Your plan includes single-video jobs. Multi-video series are available on eligible plans."
-          : sources.length === 1
-          ? "This video is processed as one job."
-          : `${sources.length} videos will be processed in order. Each clip keeps its source video.`}
-        {" "}Credits are charged for the minutes processed in each video.
+        {hint} {t("submit.creditRule")}
       </p>
-      {error && <p role="alert" className="text-sm text-[var(--color-danger)]">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-[var(--color-danger)]">
+          {error.message}{" "}
+          {error.paywall ? (
+            <Link href="/app/billing" className="font-medium underline underline-offset-4">
+              {t("common.seePlans")}
+            </Link>
+          ) : error.signIn ? (
+            <Link
+              href={`/login?next=${encodeURIComponent(pathname)}` as Route}
+              className="font-medium underline underline-offset-4"
+            >
+              {t("common.signInAgain")}
+            </Link>
+          ) : null}
+        </p>
+      )}
       <Button type="submit" disabled={busy}>
-        {busy ? "Starting…" : sources.length === 1 ? "Create clips" : "Create clip series"}
+        {busy ? t("submit.busy") : sources.length === 1 ? t("submit.submitOne") : t("submit.submitMany")}
       </Button>
+      {paywall && paywallPlan ? (
+        <PaywallDialog
+          reason={paywall}
+          plan={paywallPlan}
+          open
+          onOpenChange={(open) => {
+            if (!open) setPaywall(null);
+          }}
+          sourceContext={sources[0]?.trim() || undefined}
+          availableCredits={paywall === "insufficient_credits" ? admission.balance : undefined}
+        />
+      ) : null}
     </form>
   );
 }
