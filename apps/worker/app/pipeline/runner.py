@@ -59,7 +59,7 @@ from .boundaries import (
     filter_arcs_by_duration,
     snap_arc_segments,
 )
-from .clip_judge import judge_clip
+from .clip_judge import judge_clip, prepare_judge_input
 from .clip_render import (
     ClipRejected,
     file_sha256,
@@ -281,13 +281,26 @@ async def _mark_failed(
 async def _advisory_clip_verdict(
     clip_path: str, *, log_ctx, ctx: JobContext | None = None,
 ) -> dict | None:
-    """Optional native-video judge (CLIP_JUDGE_ENABLED). Never blocks delivery."""
+    """Optional native-video judge (CLIP_JUDGE_ENABLED), in observation mode.
+
+    None when disabled. When enabled, always a record: the verdict with
+    ``status="ok"``, or ``status="failed"`` and the error type — a failed
+    judge is logged and recorded, and the clip is delivered either way.
+    """
     settings = get_settings()
-    if not settings.clip_judge_enabled or not settings.openrouter_api_key:
+    if not settings.clip_judge_enabled:
         return None
+    record: dict = {"mode": "observation_only", "model": settings.clip_judge_model}
+    if not settings.openrouter_api_key:
+        log_ctx.warning("pipeline.clip_judge_failed", error_type="missing_openrouter_key")
+        return {**record, "status": "failed", "error_type": "missing_openrouter_key"}
+    proxy = str(Path(clip_path).with_suffix(".judge-input.mp4"))
     try:
+        judge_input, input_media = await prepare_judge_input(
+            clip_path, max_video_mb=settings.clip_judge_max_video_mb, proxy_path=proxy
+        )
         verdict = await judge_clip(
-            clip_path,
+            judge_input,
             provider=(TracedProvider(OpenRouterProvider(), ctx, "judge", "clip_judge")
                       if ctx is not None else OpenRouterProvider()),
             model=settings.clip_judge_model,
@@ -295,7 +308,9 @@ async def _advisory_clip_verdict(
         )
     except Exception as exc:
         log_ctx.warning("pipeline.clip_judge_failed", error_type=type(exc).__name__)
-        return None
+        return {**record, "status": "failed", "error_type": type(exc).__name__}
+    finally:
+        Path(proxy).unlink(missing_ok=True)
     log_ctx.info(
         "pipeline.clip_judge",
         publishable=verdict.publishable,
@@ -303,8 +318,20 @@ async def _advisory_clip_verdict(
         cut_mid_sentence=verdict.cut_mid_sentence,
         framing_ok=verdict.framing_ok,
         caption_overlap=verdict.caption_overlap,
+        input_media=input_media,
     )
-    return verdict.as_dict()
+    return {**record, **verdict.as_dict(), "status": "ok", "input_media": input_media}
+
+
+def _amend_manifest(manifest_path: str, fields: dict) -> None:
+    """Add post-render evidence (the judge) to the clip sidecar before upload."""
+    path = Path(manifest_path)
+    manifest = json.loads(path.read_text())
+    for key in fields:
+        if key in manifest:
+            raise RuntimeError(f"manifest already has {key!r}")
+    manifest.update(fields)
+    path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
 
 async def _log_source_media(path: str, *, log_ctx) -> None:
@@ -1035,6 +1062,11 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 ctx.analysis_tokens += int(verdict.get("tokens_in", 0)) + int(
                     verdict.get("tokens_out", 0)
                 )
+            # Observation only: recorded with the clip, never a delivery gate.
+            _amend_manifest(
+                delivered.manifest_path,
+                {"clip_judge": verdict if verdict is not None else {"status": "disabled"}},
+            )
 
             clip_idx = clips_saved
             clip_key = f"clips/{user_id}/{job_id}/{token}/{clip_idx}.mp4"
@@ -1077,7 +1109,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     end_seconds,
                     cand.score_total,
                     json.dumps(cand.score_breakdown),
-                    _segments_to_jsonb(cand),
+                    _segments_to_jsonb(
+                        cand, clip_fields={"judge": verdict} if verdict is not None else None
+                    ),
                     round(rendered_dur, 3),
                     clip_key,
                     bytes_uploaded,

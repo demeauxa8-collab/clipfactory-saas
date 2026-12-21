@@ -2,7 +2,8 @@
 
 Off by default (``CLIP_JUDGE_ENABLED``): one paid call per delivered clip. The
 model comes from the ``clip_judge`` stage of models.lock.toml. The verdict is
-advisory — the runner logs it with the render outcome, it never blocks delivery.
+observation only: the runner records it in the clip manifest and in
+clips.segments, and it never blocks, reorders or retries a delivery.
 
 The answer must be strict JSON with exactly these keys:
 
@@ -17,6 +18,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..providers.base import LLMCallResult
+from ..settings import get_settings
+from .ffmpeg import _run
 
 JUDGE_SYSTEM_PROMPT = """You review a short vertical video clip cut from a longer video.
 Watch the whole clip, with sound. Answer with one JSON object and nothing else:
@@ -136,3 +139,26 @@ async def judge_clip(
         tokens_in=result.tokens_in,
         tokens_out=result.tokens_out,
     )
+
+
+async def prepare_judge_input(
+    clip_path: str, *, max_video_mb: float, proxy_path: str
+) -> tuple[str, str]:
+    """(path to send, "original" | "720p_judge_proxy").
+
+    A delivered clip above the inline limit (CRF 18 at 1080x1920 often is) is
+    judged through a 720p proxy with the full audio and duration; the
+    delivered file itself is never touched. The proxy is the caller's to
+    delete.
+    """
+    if Path(clip_path).stat().st_size <= max_video_mb * 1024 * 1024:
+        return clip_path, "original"
+    code, _, err = await _run([
+        get_settings().ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", clip_path, "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "fast",
+        "-crf", "24", "-maxrate", "1500k", "-bufsize", "3000k",
+        "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", proxy_path,
+    ])
+    if code != 0 or not Path(proxy_path).is_file():
+        raise ClipJudgeError(f"judge proxy failed: {err.strip()[-200:]}")
+    return proxy_path, "720p_judge_proxy"

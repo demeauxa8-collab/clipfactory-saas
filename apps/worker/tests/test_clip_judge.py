@@ -121,3 +121,83 @@ async def test_openrouter_sends_native_video(monkeypatch):
     assert part["type"] == "video_url"
     assert part["video_url"]["url"].startswith("data:video/mp4;base64,")
     assert requests[0]["max_tokens"] >= 6000
+
+
+def _enabled(monkeypatch, **overrides):
+    settings = runner.get_settings().model_copy(
+        update={"clip_judge_enabled": True, "openrouter_api_key": "test-key", **overrides}
+    )
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    return settings
+
+
+async def test_observation_verdict_is_a_complete_record(monkeypatch, clip):
+    _enabled(monkeypatch)
+    from app.pipeline.clip_judge import ClipVerdict
+
+    async def fake_judge(path, **kwargs):
+        assert path == clip  # small clip: sent as delivered
+        return ClipVerdict(**GOOD, model="judge-model", tokens_in=900, tokens_out=40)
+
+    monkeypatch.setattr(runner, "judge_clip", fake_judge)
+    monkeypatch.setattr(runner, "OpenRouterProvider", lambda: object())
+    record = await runner._advisory_clip_verdict(clip, log_ctx=structlog.get_logger())
+    assert record["status"] == "ok" and record["mode"] == "observation_only"
+    assert record["publishable"] is True and record["input_media"] == "original"
+    assert (record["tokens_in"], record["tokens_out"]) == (900, 40)
+
+
+async def test_failed_judge_is_recorded_not_swallowed(monkeypatch, clip, capsys):
+    _enabled(monkeypatch)
+
+    async def broken(*_a, **_k):
+        raise ClipJudgeError("judge answer keys mismatch")
+
+    monkeypatch.setattr(runner, "judge_clip", broken)
+    monkeypatch.setattr(runner, "OpenRouterProvider", lambda: object())
+    record = await runner._advisory_clip_verdict(clip, log_ctx=structlog.get_logger())
+    assert record == {
+        "mode": "observation_only", "model": runner.get_settings().clip_judge_model,
+        "status": "failed", "error_type": "ClipJudgeError",
+    }
+    assert "pipeline.clip_judge_failed" in capsys.readouterr().out
+
+
+async def test_enabled_judge_without_key_says_so(monkeypatch, clip):
+    _enabled(monkeypatch, openrouter_api_key="")
+    record = await runner._advisory_clip_verdict(clip, log_ctx=structlog.get_logger())
+    assert record["status"] == "failed" and record["error_type"] == "missing_openrouter_key"
+
+
+def test_manifest_amendment_adds_and_never_overwrites(tmp_path):
+    manifest = tmp_path / "clip.manifest.json"
+    manifest.write_text(json.dumps({"edl": {}}))
+    runner._amend_manifest(str(manifest), {"clip_judge": {"status": "disabled"}})
+    assert json.loads(manifest.read_text())["clip_judge"] == {"status": "disabled"}
+    with pytest.raises(RuntimeError):
+        runner._amend_manifest(str(manifest), {"edl": None})
+
+
+@pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="ffmpeg required")
+async def test_oversized_clip_is_judged_through_a_720p_proxy(tmp_path):
+    import asyncio
+
+    from app.pipeline.clip_judge import prepare_judge_input
+    from app.pipeline.ffmpeg import probe_media
+
+    big = tmp_path / "clip.mp4"
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", "testsrc=size=1080x1920:rate=30:duration=2",
+        "-f", "lavfi", "-i", "sine=duration=2", "-shortest",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-c:a", "aac", str(big),
+    )
+    assert await proc.wait() == 0
+    small, kind = await prepare_judge_input(str(big), max_video_mb=1000, proxy_path="unused")
+    assert (small, kind) == (str(big), "original")
+    proxy = tmp_path / "clip.judge-input.mp4"
+    sent, kind = await prepare_judge_input(str(big), max_video_mb=0.01, proxy_path=str(proxy))
+    assert kind == "720p_judge_proxy" and sent == str(proxy)
+    probe = await probe_media(sent)
+    assert probe.height == 720 and probe.has_audio
+    assert abs(probe.duration_seconds - 2.0) < 0.1

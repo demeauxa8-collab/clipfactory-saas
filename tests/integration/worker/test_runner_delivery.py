@@ -235,3 +235,45 @@ async def test_download_failure_category_reaches_the_job_error(
     assert job["status"] == "failed"
     assert job["error_code"] == "download_failed"
     assert job["error_message"].startswith("[login_required] yt-dlp:")
+
+
+async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    settings = runner.get_settings().model_copy(
+        update={"clip_judge_enabled": True, "openrouter_api_key": "test-key"}
+    )
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    verdicts = iter([
+        {"mode": "observation_only", "status": "ok", "publishable": False,
+         "reason": "Ends mid-sentence.", "tokens_in": 10, "tokens_out": 2},
+        {"mode": "observation_only", "status": "failed", "error_type": "ClipJudgeError"},
+    ])
+    monkeypatch.setattr(
+        runner, "_advisory_clip_verdict", AsyncMock(side_effect=lambda *a, **k: next(verdicts))
+    )
+    manifests = []
+
+    async def render(**kwargs):
+        if len(manifests) == 0 and not hasattr(render, "rejected"):
+            render.rejected = True
+            raise ClipRejected("test: rejected first candidate")
+        output = Path(kwargs["out_path"])
+        output.write_bytes(b"mock rendered bytes")
+        manifest = output.with_suffix(".manifest.json")
+        manifest.write_text("{}")
+        manifests.append(manifest)
+        return SimpleNamespace(rendered_duration_seconds=14.45, manifest_path=str(manifest))
+
+    monkeypatch.setattr(runner, "render_prepared_candidate", render)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetch("select * from clips where job_id = $1 order by idx", job_id)
+    assert job["status"] == "completed", job["error_message"]
+    assert len(clips) == 2  # a negative verdict and a failed judge deliver anyway
+    first, second = (json.loads(c["segments"])[0]["judge"] for c in clips)
+    assert first["publishable"] is False and first["status"] == "ok"
+    assert second == {"mode": "observation_only", "status": "failed",
+                      "error_type": "ClipJudgeError"}
