@@ -40,16 +40,19 @@ class Settings(BaseSettings):
 
     # ---------------- Providers ----------------
 
-    # Transcription (OpenAI direct — no equivalent cheaper)
-    openai_api_key: str
-    # Every model default below comes from apps/worker/models.lock.toml (the
-    # single source of truth). Env vars still override a stage for one host.
-    # whisper-1 is required for word timestamps: the gpt-4o-*-transcribe family
-    # rejects verbose_json, which transcribe() asks for.
-    openai_transcribe_model: str = _locked("transcription")
-    asr_backend: Literal["openai", "mlx_whisper", "openrouter"] = "openai"
-    openrouter_transcribe_model: str = _locked("transcription_openrouter")
+    # Transcription. Every model default below comes from
+    # apps/worker/models.lock.toml (the single source of truth); env vars still
+    # override a stage for one host. Production transcribes through OpenRouter
+    # (openai/whisper-large-v3). OpenAI direct (whisper-1, retiring 2027-02-26)
+    # is only the documented fallback, so its key is optional unless
+    # ASR_BACKEND=openai.
+    asr_backend: Literal["openai", "mlx_whisper", "openrouter"] = "openrouter"
+    openrouter_transcribe_model: str = _locked("transcription")
+    openai_api_key: str = ""
+    openai_transcribe_model: str = _locked("transcription_fallback")
     mlx_whisper_model: str = _locked("transcription_local")
+    # Fall back to OpenAI when the primary ASR fails; effective only when
+    # OPENAI_API_KEY is set (otherwise the primary error is raised as is).
     asr_fallback_to_openai: bool = True
 
     # Primary LLM stack (OpenRouter — text + vision deep + vision cheap)
@@ -134,6 +137,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _derive_costs(self) -> "Settings":
+        if self.asr_backend == "openai" and not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY is required when ASR_BACKEND=openai")
         if self.storage_backend == "local" and not self.storage_local_dir:
             raise ValueError("STORAGE_LOCAL_DIR is required for local storage")
         if self.storage_backend == "r2" and not all(

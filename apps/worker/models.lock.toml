@@ -11,19 +11,23 @@
 schema_version = 1
 
 [stages.transcription]
-# OpenAI direct. Must return word + segment timestamps (verbose_json);
-# gpt-4o-*-transcribe models reject that format.
-provider = "openai"
-model = "whisper-1"
-env = "OPENAI_TRANSCRIBE_MODEL"
-
-[stages.transcription_openrouter]
-# OpenRouter STT (OpenAI-compatible verbose_json with word + segment timestamps).
-# Pre-test 2026-09-29: 0 zero-duration words on 2 min of French, ~3x cheaper
-# than whisper-1. Segment text comes back without punctuation.
+# Production ASR (ASR_BACKEND=openrouter, the default): OpenRouter STT with an
+# OpenAI-compatible verbose_json reply (word + segment timestamps). Measured on
+# 2026-09-29: 0 zero-duration words on 2 min of French, ~3x cheaper than
+# whisper-1; segment punctuation is partial (78% of segments end on . ? ! on
+# the October reference source).
 provider = "openrouter"
 model = "openai/whisper-large-v3"
 env = "OPENROUTER_TRANSCRIBE_MODEL"
+
+[stages.transcription_fallback]
+# Documented fallback only: OpenAI direct, used when the primary ASR fails and
+# ASR_FALLBACK_TO_OPENAI=true and OPENAI_API_KEY is set (or ASR_BACKEND=openai).
+# OpenAI announced the retirement of whisper-1 for 2027-02-26: this fallback
+# stops working on that date. gpt-4o-*-transcribe models reject verbose_json.
+provider = "openai"
+model = "whisper-1"
+env = "OPENAI_TRANSCRIBE_MODEL"
 
 [stages.transcription_local]
 provider = "mlx_whisper"

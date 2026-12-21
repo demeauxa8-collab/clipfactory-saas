@@ -312,6 +312,17 @@ async def transcribe(
                         model=model, model_source="request")
         return result
 
+    def can_fall_back(backend: str, exc: Exception) -> bool:
+        """The whisper-1 fallback needs both the switch and an OpenAI key."""
+        if not settings.asr_fallback_to_openai:
+            return False
+        if not getattr(settings, "openai_api_key", ""):
+            log.warning("transcribe.fallback_unavailable", backend=backend,
+                        error_type=type(exc).__name__, reason="no_openai_api_key")
+            return False
+        log.warning(f"transcribe.{backend}_failed", error_type=type(exc).__name__)
+        return True
+
     fallback = False
     try:
         if settings.asr_backend == "openrouter":
@@ -321,9 +332,8 @@ async def transcribe(
                     lambda: _transcribe_openrouter(audio_path, settings),
                 )
             except Exception as exc:
-                if not settings.asr_fallback_to_openai:
+                if not can_fall_back("openrouter", exc):
                     raise
-                log.warning("transcribe.openrouter_failed", error_type=type(exc).__name__)
                 fallback = True
         if settings.asr_backend == "mlx_whisper":
             try:
@@ -333,9 +343,8 @@ async def transcribe(
                     lambda: transcribe_mlx(audio_path, settings.mlx_whisper_model),
                 )
             except Exception as exc:
-                if not settings.asr_fallback_to_openai:
+                if not can_fall_back("mlx", exc):
                     raise
-                log.warning("transcribe.mlx_failed", error_type=type(exc).__name__)
                 fallback = True
         return await observed(
             "openai", settings.openai_transcribe_model,

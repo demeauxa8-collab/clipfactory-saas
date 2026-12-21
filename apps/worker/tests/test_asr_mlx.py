@@ -50,7 +50,7 @@ async def test_mlx_failure_falls_back_to_openai(monkeypatch, tmp_path):
     audio.write_bytes(b"test")
     settings = SimpleNamespace(asr_backend="mlx_whisper", ffmpeg_bin="ffmpeg",
                                mlx_whisper_model="model", asr_fallback_to_openai=True,
-                               openai_transcribe_model="whisper-1")
+                               openai_transcribe_model="whisper-1", openai_api_key="sk-test")
     monkeypatch.setattr(transcribe, "get_settings", lambda: settings)
     async def extract(*_):
         return str(audio)
@@ -62,6 +62,11 @@ async def test_mlx_failure_falls_back_to_openai(monkeypatch, tmp_path):
     monkeypatch.setattr(asr_mlx, "transcribe_mlx", fail)
     monkeypatch.setattr(transcribe, "_transcribe_openai", openai)
     assert await transcribe.transcribe("unused") == "fallback"
+    # Without an OpenAI key the fallback cannot run: the MLX error surfaces.
+    settings.openai_api_key = ""
+    audio.write_bytes(b"test")
+    with pytest.raises(RuntimeError, match="GPU failure"):
+        await transcribe.transcribe("unused")
 
 
 @pytest.mark.mlx
