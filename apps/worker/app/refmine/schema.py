@@ -144,6 +144,8 @@ class ShortReading(BaseModel):
     structure: Literal[STRUCTURES]  # type: ignore[valid-type]
     ending: Literal[ENDINGS]  # type: ignore[valid-type]
     summary: str = Field(max_length=600)
+    # Set by ``anchored``, not by the model.
+    cuts_dropped: int = 0
 
     @field_validator("hook_text_on_screen", "caption_emphasis_color", mode="before")
     @classmethod
@@ -194,6 +196,33 @@ class ShortReading(BaseModel):
         shots = sorted(b - a for a, b in pairwise(edges) if b > a)
         middle = len(shots) // 2
         return shots[middle] if len(shots) % 2 else (shots[middle - 1] + shots[middle]) / 2
+
+    def anchored(self, true_duration_s: float | None) -> ShortReading:
+        """Replace the model's duration by the platform's and drop times past the end.
+
+        The model sometimes misreads the length while its timestamps are right; the
+        platform duration is the authority. Dropped cuts are counted, never hidden.
+        """
+        if not true_duration_s or true_duration_s <= 0:
+            return self
+        end = true_duration_s + 0.5
+        kept = [t for t in self.cut_times_s if t <= end]
+        visible = self.hook_text_visible_until_s
+        return self.model_copy(
+            update={
+                "duration_s": float(true_duration_s),
+                "cut_times_s": kept,
+                "cuts_dropped": self.cuts_dropped + len(self.cut_times_s) - len(kept),
+                "hook_text_visible_until_s": (
+                    min(visible, float(true_duration_s)) if visible is not None else None
+                ),
+                "speech_starts_s": (
+                    self.speech_starts_s
+                    if self.speech_starts_s is None or self.speech_starts_s <= end
+                    else None
+                ),
+            }
+        )
 
     def checked(self) -> ShortReading:
         """Cross-field coherence; raises on an internally inconsistent reading."""

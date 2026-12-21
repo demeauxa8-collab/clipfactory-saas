@@ -84,6 +84,16 @@ def test_parse_reading_rejects_invalid_answers(bad):
         parse_reading(bad)
 
 
+def test_platform_duration_is_the_authority():
+    raw = json.dumps(_reading(duration_s=20.0, cut_times_s=[2.0, 25.0, 61.0]))
+    with pytest.raises(ReadingError):
+        parse_reading(raw)  # the model's own duration contradicts its cuts
+    reading = parse_reading(raw, true_duration_s=30.0)
+    assert reading.duration_s == 30.0
+    assert reading.cut_times_s == [2.0, 25.0]
+    assert reading.cuts_dropped == 1
+
+
 def test_parse_reading_accepts_fenced_json():
     assert parse_reading("```json\n" + json.dumps(_reading()) + "\n```").cut_count == 12
 

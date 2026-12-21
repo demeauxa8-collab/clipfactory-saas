@@ -181,7 +181,7 @@ def _read_one(reader, store, item, model, row_out) -> bool:
         "analyzer_version": ANALYZER_VERSION,
     }
     try:
-        reading, result = reader.read(item["source"], item["id"])
+        reading, result = reader.read(item["source"], item["id"], item.get("duration_s"))
         row.update(
             ok=True,
             reading=reading.model_dump(),
@@ -191,7 +191,7 @@ def _read_one(reader, store, item, model, row_out) -> bool:
             reasoning_tokens=result.reasoning_tokens,
         )
     except (OpenRouterError, ReadingError) as exc:
-        row.update(ok=False, error=str(exc)[:300], cost_usd=0.0)
+        row.update(ok=False, error=str(exc)[:300], cost_usd=getattr(exc, "cost_usd", 0.0))
     row["seconds"] = round(time.perf_counter() - started, 2)
     store.add_analysis(row)
     if row_out:

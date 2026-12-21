@@ -43,7 +43,9 @@ USER_PROMPT = "Audit this short video and fill every field of the schema."
 
 
 class VideoReader(Protocol):
-    def read(self, source: str | Path, item: str) -> tuple[ShortReading, ChatResult]: ...
+    def read(
+        self, source: str | Path, item: str, true_duration_s: float | None = None
+    ) -> tuple[ShortReading, ChatResult]: ...
 
 
 @dataclass
@@ -57,7 +59,9 @@ class GeminiVideoReader:
     reasoning_effort: str | None = "low"
     stage: str = "refmine_read"
 
-    def read(self, source: str | Path, item: str) -> tuple[ShortReading, ChatResult]:
+    def read(
+        self, source: str | Path, item: str, true_duration_s: float | None = None
+    ) -> tuple[ShortReading, ChatResult]:
         part = video_part(source)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -75,14 +79,20 @@ class GeminiVideoReader:
             provider_order=(YOUTUBE_PROVIDER,),
             reasoning_effort=self.reasoning_effort,
         )
-        return parse_reading(result.content), result
+        try:
+            return parse_reading(result.content, true_duration_s), result
+        except ReadingError as exc:
+            exc.cost_usd = result.cost_usd
+            raise
 
 
 class ReadingError(ValueError):
     """The model answer is not a valid, coherent reading."""
 
+    cost_usd: float = 0.0
 
-def parse_reading(content: str) -> ShortReading:
+
+def parse_reading(content: str, true_duration_s: float | None = None) -> ShortReading:
     text = content.strip()
     if text.startswith("```"):
         text = text.strip("`")
@@ -94,6 +104,6 @@ def parse_reading(content: str) -> ShortReading:
     if not isinstance(data, dict):
         raise ReadingError("not_object")
     try:
-        return ShortReading.model_validate(data).checked()
+        return ShortReading.model_validate(data).anchored(true_duration_s).checked()
     except (ValidationError, ValueError) as exc:
         raise ReadingError(str(exc)[:300]) from exc
