@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 import unicodedata
 
 ENDING = frozenset(
@@ -108,4 +109,45 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
         "duration_seconds": duration,
         "duration_in_target_15_60": 15 <= duration <= 60,
         "audience_overlap": audience_overlap(intervals, heatmap, source_duration),
+    }
+
+
+_TERMINAL_MARK = re.compile(r"[.!?…]")
+
+
+def boundary_diagnostic(manifest, transcript, marks):
+    """B1 step 0: where each clip really ends, measured on the transcript.
+
+    ``marks`` is phrases.punctuation_marks of the source transcript (word index
+    -> trailing punctuation). For the last shot: the last word, its mark,
+    whether that is a sentence end, how far the next sentence end was, and the
+    ASR gap after the cut (a long gap can hide untranscribed speech). For the
+    first shot: the opening word.
+    """
+    words = transcript["words"]
+    shots = manifest["edl"]["shots"]
+    if not shots:
+        return None
+    last = shots[-1]["to_word_id"]
+    first = shots[0]["from_word_id"]
+    mark = marks.get(last, "")
+    following = next(
+        (i for i in range(last + 1, min(len(words), last + 400))
+         if _TERMINAL_MARK.search(marks.get(i, ""))),
+        None,
+    )
+    return {
+        "last_word": words[last]["word"],
+        "last_mark": mark,
+        "ends_on_sentence_end": bool(_TERMINAL_MARK.search(mark)),
+        "words_to_next_sentence_end": None if following is None else following - last,
+        "seconds_to_next_sentence_end": (
+            None if following is None else round(words[following]["end"] - words[last]["end"], 2)
+        ),
+        "gap_after_seconds": (
+            round(words[last + 1]["start"] - words[last]["end"], 3)
+            if last + 1 < len(words) else None
+        ),
+        "first_word": words[first]["word"],
+        "opens_on_dependent_word": normalize(words[first]["word"]) in OPENING,
     }

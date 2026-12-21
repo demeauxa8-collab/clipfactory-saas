@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import importlib.metadata
 import importlib.util
 import json
@@ -21,14 +22,19 @@ from uuid import uuid4
 import asyncpg
 from dotenv import dotenv_values
 
-from .budget import Budget, duration_context, source_context
-from .database import disposable_postgres
+from .budget import Budget, duration_context, source_context, variant_context
+from .database import disposable_postgres, disposable_postgres_docker
 from .judge import judge_clip
-from .metrics import clip_metrics
+from .metrics import boundary_diagnostic, clip_metrics
 from .review import generate_review
 from .sources import read_sources, sha256, verify_source
 
 ROOT = Path(__file__).resolve().parents[4]
+SELECTION_METHODS = ("legacy", "editorial")
+# Price changes announced for 2027-01-01 (gemini-3.8-flash 0.75/3.75 ->
+# 1.50/7.50 $/Mtok, both x2; to be confirmed on OpenRouter). Costs are also
+# reported at these prices; models absent here keep their price.
+PRICE_FACTORS_2027_01_01 = {"google/gemini-3.8-flash": Decimal(2)}
 
 
 def write_json(path, data):
@@ -54,6 +60,28 @@ class PreloadJournal:
         if not isinstance(data, dict):
             data = {"points": data}
         write_json(destination / "heatmap.json", data)
+        # The declared language the worker hands to the ASR, from the frozen
+        # metadata: no network call, same value as the platform's.
+        metadata = json.loads((self.source_directory / "meta.json").read_text())
+        write_json(destination / "language.json", {"language": metadata.get("language")})
+
+
+class SharedTranscription:
+    """One paid ASR pass per source, reused by every variant of that source.
+
+    Variants must be compared on the same transcript; this also halves the ASR
+    spend. Each job still gets its own deep copy.
+    """
+
+    def __init__(self, original):
+        self.original, self.cache, self.paid_calls = original, {}, 0
+
+    async def __call__(self, path, *, trace_ctx=None, language=None):
+        key = (source_context.get(), language)
+        if key not in self.cache:
+            self.cache[key] = await self.original(path, trace_ctx=trace_ctx, language=language)
+            self.paid_calls += 1
+        return copy.deepcopy(self.cache[key])
 
 
 async def seed_source(pool, source, *, target=5):
@@ -113,15 +141,29 @@ async def observe_steps(pool, job_id, done):
     return dict(times)
 
 
-def export_source(directory, metadata, job, rows):
+def _transcript_marks(transcript):
+    if not transcript:
+        return {}
+    from ..models import Transcript, TranscriptSentence, TranscriptWord
+    from ..pipeline.phrases import punctuation_marks
+
+    return punctuation_marks(Transcript(
+        text=transcript.get("text", ""),
+        words=[TranscriptWord(**w) for w in transcript["words"]],
+        sentences=[TranscriptSentence(**s) for s in transcript.get("sentences", [])],
+    ))
+
+
+def export_source(directory, metadata, job, rows, *, variant="legacy", relative_directory=None):
     checkpoints = {}
-    for stage in ("transcript", "selection", "render_outcomes", "model_trace"):
+    for stage in ("transcript", "selection", "render_outcomes", "model_trace", "editorial"):
         files = list((directory / "jobs").rglob(stage + ".json"))
         if files:
             shutil.copyfile(files[-1], directory / (stage + ".json"))
             checkpoints[stage] = json.loads(files[-1].read_text())
     transcript = checkpoints.get("transcript", {}).get("transcript")
     heatmap = metadata.get("heatmap_points")
+    marks = _transcript_marks(transcript)
     clips = []
     outcomes = checkpoints.get("render_outcomes", {}).get("outcomes", [])
     for row in rows:
@@ -146,22 +188,33 @@ def export_source(directory, metadata, job, rows):
             }
             for s in shots
         ]
+        stored = row["segments"]
+        stored = json.loads(stored) if isinstance(stored, str) else (stored or [])
+        first_row = stored[0] if stored else {}
         clips.append(
             {
                 "idx": idx,
                 "media": media,
                 "sha256": sha256(directory / media),
                 "title": row["title"],
+                "hook": row["hook_text"],
                 "rationale": row["rationale"],
                 "score_total": row["score_total"],
                 "score_breakdown": row["score_breakdown"],
                 "segments": segments,
                 "transcript_excerpt": " … ".join(s["quote"] for s in segments),
+                "link_reason": first_row.get("link_reason"),
+                "campaign_fit_reason": first_row.get("campaign_fit_reason"),
+                "editorial": first_row.get("editorial"),
+                "leads": render.get("leads"),
                 "metrics": clip_metrics(render, transcript, heatmap, metadata["duration"]),
+                "boundary": boundary_diagnostic(render, transcript, marks) if transcript else None,
             }
         )
     return {
         "source_id": metadata["id"],
+        "variant": variant,
+        "directory": relative_directory or metadata["id"],
         "source_sha256": metadata["sha256"],
         "duration_seconds": metadata["duration"],
         "heatmap_available": metadata["heatmap_available"],
@@ -170,16 +223,13 @@ def export_source(directory, metadata, job, rows):
         "requested_clips": job["target_clip_count"],
         "clips": clips,
         "model_trace": checkpoints.get("model_trace", {}).get("model_trace", {}),
+        "editorial_report": checkpoints.get("editorial", {}).get("report"),
     }
 
 
-def report(run, sources, budget, start, identity):
-    clips = [c for s in sources for c in s["clips"]]
-    costs = defaultdict(Decimal)
-    for entry in budget.entries:
-        costs[entry["stage"]] += Decimal(entry["charged_or_reserved_usd"])
+def _rates(clips):
     n = len(clips)
-    rates = {
+    return {
         key: sum(bool(c["metrics"][key]) for c in clips) / n if n else None
         for key in (
             "suspended_ending",
@@ -189,21 +239,94 @@ def report(run, sources, budget, start, identity):
             "duration_in_target_15_60",
         )
     }
+
+
+def _durations(clips):
+    if not clips:
+        return None
+    values = [c["metrics"]["duration_seconds"] for c in clips]
+    return {"min": min(values), "median": statistics.median(values), "max": max(values)}
+
+
+def _cost_2027(entry):
+    factor = PRICE_FACTORS_2027_01_01.get(entry.get("model") or "", Decimal(1))
+    return Decimal(entry["charged_or_reserved_usd"]) * factor
+
+
+def variant_costs(entries, sources, variant):
+    """Production-equivalent cost per clip of one variant, at today's and at
+    the 2027-01-01 prices. The bench judge is reported apart (production runs
+    it only with CLIP_JUDGE_ENABLED); the shared ASR pass is charged in full
+    to every variant, as each production job pays its own."""
+    source_ids = {s["source_id"] for s in sources if s.get("variant", "legacy") == variant}
+    clips = sum(len(s["clips"]) for s in sources if s.get("variant", "legacy") == variant)
+    pipeline = [
+        e for e in entries
+        if e.get("variant", "legacy") == variant and e["stage"] not in {"transcription", "judge"}
+    ]
+    asr = [e for e in entries if e["stage"] == "transcription" and e["source"] in source_ids]
+    judge = [e for e in entries if e.get("variant", "legacy") == variant and e["stage"] == "judge"]
+
+    def total(items, cost=lambda e: Decimal(e["charged_or_reserved_usd"])):
+        return sum((cost(e) for e in items), Decimal(0))
+
+    today = total(pipeline) + total(asr)
+    after = total(pipeline, _cost_2027) + total(asr, _cost_2027)
+    by_stage = defaultdict(Decimal)
+    for entry in pipeline + asr:
+        by_stage[entry["stage"]] += Decimal(entry["charged_or_reserved_usd"])
+    return {
+        "clips": clips,
+        "production_cost_usd": str(today),
+        "production_cost_per_clip_usd": str(today / clips) if clips else None,
+        "production_cost_per_clip_usd_2027_01_01": str(after / clips) if clips else None,
+        "production_cost_by_stage_usd": {k: str(v) for k, v in by_stage.items()},
+        "bench_judge_usd": str(total(judge)),
+        "requests": len(pipeline),
+    }
+
+
+def report(run, sources, budget, start, identity):
+    clips = [c for s in sources for c in s["clips"]]
+    costs = defaultdict(Decimal)
+    for entry in budget.entries:
+        costs[entry["stage"]] += Decimal(entry["charged_or_reserved_usd"])
+    n = len(clips)
+    rates = _rates(clips)
     verdicts = [c["judge"] for c in clips if "publishable" in c.get("judge", {})]
+    variants = sorted({s.get("variant", "legacy") for s in sources})
+    per_variant = {}
+    for variant in variants:
+        variant_sources = [s for s in sources if s.get("variant", "legacy") == variant]
+        variant_clips = [c for s in variant_sources for c in s["clips"]]
+        variant_verdicts = [
+            c["judge"] for c in variant_clips if "publishable" in c.get("judge", {})
+        ]
+        per_variant[variant] = {
+            "delivered_clips": len(variant_clips),
+            "requested_clips": sum(s["requested_clips"] for s in variant_sources),
+            "metrics": _rates(variant_clips),
+            "duration_summary_seconds": _durations(variant_clips),
+            "judge_count": len(variant_verdicts),
+            "judge_publishable_count": sum(v["publishable"] for v in variant_verdicts),
+            "judge_hook_mean": (
+                statistics.mean(v["hook_0_3s"] for v in variant_verdicts)
+                if variant_verdicts else None
+            ),
+            "judge_rejection_reasons": dict(Counter(
+                r for v in variant_verdicts if not v["publishable"] for r in set(v["reasons"])
+            )),
+            **variant_costs(budget.entries, sources, variant),
+        }
     data = {
         **identity,
         "sources": sources,
+        "variants": per_variant,
         "delivered_clips": n,
         "requested_clips": sum(s["requested_clips"] for s in sources),
         "metrics": rates,
         "durations_seconds": sorted(c["metrics"]["duration_seconds"] for c in clips),
-        "duration_summary_seconds": {
-            "min": min(c["metrics"]["duration_seconds"] for c in clips),
-            "median": statistics.median(c["metrics"]["duration_seconds"] for c in clips),
-            "max": max(c["metrics"]["duration_seconds"] for c in clips),
-        }
-        if clips
-        else None,
+        "duration_summary_seconds": _durations(clips),
         "black_seconds": sum(c["metrics"]["black_seconds"] for c in clips),
         "silence_seconds": sum(c["metrics"]["silence_seconds"] for c in clips),
         "heatmap_sources": sum(s["heatmap_available"] for s in sources),
@@ -267,6 +390,42 @@ def report(run, sources, budget, start, identity):
         f"{data['judge_publishable_count']} publishable (model opinion).",
         "Human publishability and judge agreement: pending human ratings.",
         "",
+    ]
+    if len(variants) > 1 or variants != ["legacy"]:
+        keys = list(next(iter(per_variant.values()))["metrics"]) if per_variant else []
+        lines += [
+            "## Variants (same sources, same transcript, same models)",
+            "",
+            "| Measure | " + " | ".join(variants) + " |",
+            "|---|" + "---:|" * len(variants),
+            "| Delivered / requested | " + " | ".join(
+                f"{per_variant[v]['delivered_clips']}/{per_variant[v]['requested_clips']}"
+                for v in variants) + " |",
+            *[
+                f"| {key} | " + " | ".join(
+                    f"{per_variant[v]['metrics'][key]:.1%}"
+                    if per_variant[v]["metrics"][key] is not None else "N/A" for v in variants
+                ) + " |"
+                for key in keys
+            ],
+            "| Median duration (s) | " + " | ".join(
+                f"{per_variant[v]['duration_summary_seconds']['median']:.1f}"
+                if per_variant[v]["duration_summary_seconds"] else "N/A" for v in variants
+            ) + " |",
+            "| Judge publishable (model opinion) | " + " | ".join(
+                f"{per_variant[v]['judge_publishable_count']}/{per_variant[v]['judge_count']}"
+                for v in variants) + " |",
+            "| Cost per clip, today (USD) | " + " | ".join(
+                str(per_variant[v]["production_cost_per_clip_usd"]) for v in variants) + " |",
+            "| Cost per clip, 2027-01-01 prices (USD) | " + " | ".join(
+                str(per_variant[v]["production_cost_per_clip_usd_2027_01_01"])
+                for v in variants) + " |",
+            "",
+            "Production-equivalent cost: pipeline calls of the variant plus the full ASR "
+            "pass of its sources; the bench judge is excluded (reported in report.json).",
+            "",
+        ]
+    lines += [
         "| Metric | Value |",
         "|---|---:|",
         *[f"| {k} | {v:.1%} |" if v is not None else f"| {k} | N/A |" for k, v in rates.items()],
@@ -285,9 +444,9 @@ def report(run, sources, budget, start, identity):
         "1,000 seeded "
         "same-duration random windows. Missing curves are N/A.",
         "OpenRouter cost uses response usage.cost including discarded answers and retries. "
-        "ASR uses returned duration at $0.006/min rounded up to seconds; Anthropic uses usage "
-        "tariffs. Ambiguous requests retain the pre-call upper bound. Provider invoices are "
-        "not reconciled.",
+        "ASR uses OpenRouter usage.cost (or returned duration at $0.006/min for whisper-1); "
+        "Anthropic uses usage tariffs. Ambiguous requests retain the pre-call upper bound. "
+        "Provider invoices are not reconciled.",
         "Stage wall times are sampled every 0.5s; HTTP ledger contains precise request "
         "durations. Budget guard stops before a request whose conservative bound does not "
         "fit. No paid call is silently retried by the harness.",
@@ -297,7 +456,7 @@ def report(run, sources, budget, start, identity):
     ]
     for s in sources:
         lines.append(
-            f"- {s['source_id']}: {s['job_status']}, "
+            f"- {s['source_id']} ({s.get('variant', 'legacy')}): {s['job_status']}, "
             f"{len(s['clips'])}/{s['requested_clips']}; "
             f"${s.get('cost_usd', '0')}; {s.get('elapsed_seconds', 0):.1f}s."
         )
@@ -338,7 +497,17 @@ def report(run, sources, budget, start, identity):
     return data
 
 
+def selection_methods(args) -> list[str]:
+    methods = [m.strip() for m in (getattr(args, "selection_methods", None) or "legacy").split(",")]
+    if not methods or any(m not in SELECTION_METHODS for m in methods) or len(set(methods)) != len(
+        methods
+    ):
+        raise ValueError(f"selection methods must be distinct values of {SELECTION_METHODS}")
+    return methods
+
+
 async def run_sources(args, dsn, run, budget, identity):
+    from app.pipeline import runner as pipeline_runner
     from app.pipeline.runner import run_job
     from app.providers.openrouter import OpenRouterProvider
     from app.settings import get_settings
@@ -350,6 +519,11 @@ async def run_sources(args, dsn, run, budget, identity):
     spec.loader.exec_module(schema)
     pool = await asyncpg.create_pool(dsn, min_size=1, max_size=5)
     results, start = [], time.monotonic()
+    methods = selection_methods(args)
+    multi = len(methods) > 1 or methods != ["legacy"]
+    target = int(getattr(args, "target", 5) or 5)
+    shared_asr = SharedTranscription(pipeline_runner.transcribe)
+    pipeline_runner.transcribe = shared_asr
     try:
         async with pool.acquire() as conn:
             await schema.apply_schema(conn)
@@ -360,73 +534,88 @@ async def run_sources(args, dsn, run, budget, identity):
             metadata["heatmap_points"] = (
                 heatmap.get("points") if isinstance(heatmap, dict) else heatmap
             )
-            directory = run / source["id"]
-            directory.mkdir(mode=0o700)
-            os.environ["STORAGE_LOCAL_DIR"] = str(directory)
-            get_settings.cache_clear()
-            source_context.set(source["id"])
-            duration_context.set(metadata["duration"])
-            jid = await seed_source(pool, source)
-            done = asyncio.Event()
-            watch = asyncio.create_task(observe_steps(pool, jid, done))
-            source_start = time.monotonic()
-            try:
-                await run_job(
-                    pool, jid, attempt_journal=PreloadJournal(source_directory, run / ".work")
-                )
-            finally:
-                done.set()
-                steps = await watch
-            async with pool.acquire() as conn:
-                job = dict(await conn.fetchrow("select * from jobs where id=$1", jid))
-                rows = await conn.fetch("select * from clips where job_id=$1 order by idx", jid)
-            result = export_source(directory, metadata, job, rows)
-            write_json(directory / "job.json", job)
-            result["stage_wall_seconds"] = steps
-            if args.judge:
-                for clip in result["clips"]:
-                    duration_context.set(clip["metrics"]["duration_seconds"])
-                    try:
-                        verdict = await judge_clip(
-                            directory / clip["media"],
-                            provider=OpenRouterProvider(),
-                            model=get_settings().clip_judge_model,
-                            campaign=source["campaign"],
-                            transcript=clip["transcript_excerpt"],
-                        )
-                    except Exception as exc:
-                        verdict = {"mode": "observation_only", "error_type": type(exc).__name__}
-                    clip["judge"] = verdict
-                    write_json(directory / f"clip_{clip['idx']:02d}.judge.json", verdict)
-            result["elapsed_seconds"] = time.monotonic() - source_start
-            entries = [e for e in budget.entries if e["source"] == source["id"]]
-            result["cost_usd"] = str(
-                sum((Decimal(e["charged_or_reserved_usd"]) for e in entries), Decimal(0))
-            )
-            result["costs_by_stage_usd"] = {
-                stage: str(
-                    sum(
-                        (
-                            Decimal(e["charged_or_reserved_usd"])
-                            for e in entries
-                            if e["stage"] == stage
-                        ),
-                        Decimal(0),
+            for method in methods:
+                relative = f"{source['id']}/{method}" if multi else source["id"]
+                directory = run / relative
+                directory.mkdir(mode=0o700, parents=True)
+                os.environ["STORAGE_LOCAL_DIR"] = str(directory)
+                os.environ["SELECTION_METHOD"] = method
+                get_settings.cache_clear()
+                source_context.set(source["id"])
+                variant_context.set(method)
+                duration_context.set(metadata["duration"])
+                jid = await seed_source(pool, source, target=target)
+                done = asyncio.Event()
+                watch = asyncio.create_task(observe_steps(pool, jid, done))
+                source_start = time.monotonic()
+                try:
+                    await run_job(
+                        pool, jid, attempt_journal=PreloadJournal(source_directory, run / ".work")
                     )
+                finally:
+                    done.set()
+                    steps = await watch
+                async with pool.acquire() as conn:
+                    job = dict(await conn.fetchrow("select * from jobs where id=$1", jid))
+                    rows = await conn.fetch(
+                        "select * from clips where job_id=$1 order by idx", jid
+                    )
+                result = export_source(
+                    directory, metadata, job, rows, variant=method, relative_directory=relative
                 )
-                for stage in {e["stage"] for e in entries}
-            }
-            write_json(directory / "manifest.json", result)
-            results.append(result)
-            report(run, results, budget, start, identity)
-            generate_review(run)
-            print(
-                f"Source complete: {len(result['clips'])}/5 clips, "
-                f"{result['job_status']}; total ${budget.committed}",
-                flush=True,
-            )
+                write_json(directory / "job.json", job)
+                result["stage_wall_seconds"] = steps
+                if args.judge:
+                    for clip in result["clips"]:
+                        duration_context.set(clip["metrics"]["duration_seconds"])
+                        try:
+                            verdict = await judge_clip(
+                                directory / clip["media"],
+                                provider=OpenRouterProvider(),
+                                model=get_settings().clip_judge_model,
+                                campaign=source["campaign"],
+                                transcript=clip["transcript_excerpt"],
+                            )
+                        except Exception as exc:
+                            verdict = {"mode": "observation_only",
+                                       "error_type": type(exc).__name__}
+                        clip["judge"] = verdict
+                        write_json(directory / f"clip_{clip['idx']:02d}.judge.json", verdict)
+                result["elapsed_seconds"] = time.monotonic() - source_start
+                entries = [
+                    e for e in budget.entries
+                    if e["source"] == source["id"] and e.get("variant", "legacy") == method
+                ]
+                result["cost_usd"] = str(
+                    sum((Decimal(e["charged_or_reserved_usd"]) for e in entries), Decimal(0))
+                )
+                result["costs_by_stage_usd"] = {
+                    stage: str(
+                        sum(
+                            (
+                                Decimal(e["charged_or_reserved_usd"])
+                                for e in entries
+                                if e["stage"] == stage
+                            ),
+                            Decimal(0),
+                        )
+                    )
+                    for stage in {e["stage"] for e in entries}
+                }
+                write_json(directory / "manifest.json", result)
+                results.append(result)
+                report(run, results, budget, start, identity)
+                generate_review(run)
+                print(
+                    f"Source complete: {source['id']} [{method}] "
+                    f"{len(result['clips'])}/{target} clips, "
+                    f"{result['job_status']}; total ${budget.committed}",
+                    flush=True,
+                )
     finally:
+        pipeline_runner.transcribe = shared_asr.original
         await pool.close()
+    identity["asr_paid_passes"] = shared_asr.paid_calls
     report(run, results, budget, start, identity)
     generate_review(run)
     return run
@@ -501,7 +690,12 @@ def execute(args):
     }
     prior = json.loads(args.prior_ledger.read_text())["requests"] if args.prior_ledger else []
     budget = Budget(args.budget, run / "cost_ledger.json", prices, prior)
-    with disposable_postgres(args.pg_bin) as dsn:
+    identity["selection_methods"] = selection_methods(args)
+    database = (
+        disposable_postgres_docker(args.pg_docker) if getattr(args, "pg_docker", None)
+        else disposable_postgres(args.pg_bin)
+    )
+    with database as dsn:
         os.environ.update(
             DATABASE_URL=dsn,
             STORAGE_BACKEND="local",

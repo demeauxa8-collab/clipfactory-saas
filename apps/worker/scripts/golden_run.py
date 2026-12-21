@@ -25,6 +25,17 @@ def main():
         help="Carry earlier interrupted attempts into the same mission cap",
     )
     parser.add_argument("--pg-bin", type=Path, default=Path("/opt/homebrew/opt/postgresql@17/bin"))
+    parser.add_argument(
+        "--pg-docker",
+        metavar="IMAGE",
+        help="Use a throwaway container (e.g. postgres:17) bound to 127.0.0.1 instead of --pg-bin",
+    )
+    parser.add_argument(
+        "--selection-methods",
+        default="legacy",
+        help="Comma-separated: legacy,editorial. Variants share one ASR pass per source",
+    )
+    parser.add_argument("--target", type=int, default=5, help="Clips requested per source")
     parser.add_argument("--judge", action=argparse.BooleanOptionalAction, default=True)
     execute(parser.parse_args())
 

@@ -20,6 +20,9 @@ import httpx
 
 source_context = contextvars.ContextVar("golden_source", default="")
 duration_context = contextvars.ContextVar("golden_duration", default=0.0)
+# Selection method of the job being run, so every ledger entry says which
+# variant paid for it (the shared ASR pass is tagged with the first variant).
+variant_context = contextvars.ContextVar("golden_variant", default="")
 
 
 class BudgetExceeded(RuntimeError):
@@ -67,6 +70,7 @@ class Budget:
             self.entries.append(
                 {
                     "source": source_context.get(),
+                    "variant": variant_context.get(),
                     "stage": stage,
                     "model": model,
                     "charged_or_reserved_usd": "0",
@@ -78,6 +82,7 @@ class Budget:
             raise BudgetExceeded("request blocked before sending: golden budget exhausted")
         entry = {
             "source": source_context.get(),
+            "variant": variant_context.get(),
             "stage": stage,
             "model": model,
             "reserved_usd": str(amount),
