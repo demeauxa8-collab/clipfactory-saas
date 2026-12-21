@@ -119,3 +119,19 @@ def test_editorial_windows_keep_only_the_chosen_words():
     assert segment.end == pytest.approx(t.words[last].end + 0.025)  # half the gap
     assert t.words[first - 1].end <= segment.start
     assert t.words[last + 1].start >= segment.end
+
+
+def test_a_measured_end_pause_moves_the_cut_into_it():
+    # A 0.30 s ASR gap after phrase 8 (sentence 9: phrases 1-2 share a sentence).
+    t = _talk(SENTENCES, pause_after={9: 0.25})
+    phrases = build_phrases(t)
+    bounds = word_bounds([(5, 8)], phrases)
+    last = t.words[bounds[0][1]]
+    [plain] = runner._editorial_segments(t, bounds)
+    [paused] = runner._editorial_segments(t, bounds, end_pause_ms=100)
+    assert plain.end == pytest.approx(last.end + 0.15)  # half the gap
+    assert paused.end == pytest.approx(last.end + 0.16)  # 60 ms into the pause
+    # Never past the next word, whatever the pause measurement says.
+    tight_bounds = word_bounds([(5, 7)], phrases)
+    [tight] = runner._editorial_segments(t, tight_bounds, end_pause_ms=40)
+    assert tight.end <= t.words[tight_bounds[0][1] + 1].start + 1e-9

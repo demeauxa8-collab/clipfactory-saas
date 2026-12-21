@@ -63,6 +63,7 @@ from .boundaries import (
 )
 from .boundary_repair import (
     EditorialRejection,
+    next_clean_ending,
     repair_candidate,
     shorten_last_segment,
     total_seconds,
@@ -105,7 +106,7 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
-from .onset import HOLE_GAP_SECONDS, decide_leads, speech_continues_after
+from .onset import HOLE_GAP_SECONDS, decide_leads, pause_after_word, speech_continues_after
 from .phrases import build_phrases, phrase_lines, phrase_stats, punctuation_marks
 from .retention import finalize_attempt_files, kept_sources_root
 from .score import (
@@ -1384,17 +1385,22 @@ EDITORIAL_MIN_TERMINAL_SHARE = 0.20  # below this the transcript is unpunctuated
 
 
 def _editorial_segments(
-    transcript, bounds: list[tuple[int, int]]
+    transcript, bounds: list[tuple[int, int]], *, end_pause_ms: int | None = None
 ) -> list[MontageSegment]:
     """Windows on the ASR word clock: a small pre-roll (the lead rules refine
-    it), a post-roll of min(250 ms, half the gap), never into a neighbour."""
+    it), a post-roll of min(250 ms, half the gap), never into a neighbour.
+    With a measured pause after the final word, the cut moves 60 ms into it
+    (still capped at 250 ms and before the next word)."""
     words = transcript.words
     segments = []
     for index, (first, last) in enumerate(bounds):
         previous_end = words[first - 1].end if first > 0 else 0.0
         next_start = words[last + 1].start if last + 1 < len(words) else words[last].end + 0.5
+        gap = next_start - words[last].end
         pre = max(0.0, min(0.12, words[first].start - previous_end))
-        post = max(0.0, min(0.25, 0.5 * (next_start - words[last].end)))
+        post = max(0.0, min(0.25, 0.5 * gap))
+        if end_pause_ms is not None and index == len(bounds) - 1:
+            post = max(post, min(0.25, (end_pause_ms + 60) / 1000, max(0.0, gap)))
         role = "single" if len(bounds) == 1 else ("setup" if index == 0 else "payoff")
         segments.append(MontageSegment(
             role=role,
@@ -1466,13 +1472,62 @@ async def _guard_transcript_holes(ctx: JobContext, candidate, phrases, *, log_ct
     raise EditorialRejection("untranscribed_speech_after_end")
 
 
+async def _settle_end_on_a_pause(ctx: JobContext, candidate, phrases, *, log_ctx):
+    """Prefer an ending the speaker lets breathe.
+
+    If the final sentence end runs straight into more speech (no >= 100 ms
+    pause, measured on the audio), try the next one or two clean terminal
+    phrases, within 58 s and without crossing a turn-sized pause; keep the
+    original end when none has a pause. Recorded as a repair either way.
+    """
+    words = ctx.transcript.words
+    original = list(candidate.spans)
+    spans = list(original)
+    for step in range(3):
+        last_word = words[phrases[spans[-1][1]].to_word]
+        pause_ms, detail = await pause_after_word(
+            ctx.source_path or "", word_start=last_word.start, word_end=last_word.end,
+            workdir=ctx.workdir,
+        )
+        if detail.startswith("audio_unreadable"):
+            log_ctx.warning("editorial.end_pause_unreadable", detail=detail)
+            return candidate
+        if pause_ms is not None:
+            if step:
+                candidate.repairs.append({
+                    "action": "extended_to_a_pause", "segment": len(spans) - 1,
+                    "before": list(original[-1]), "after": list(spans[-1]),
+                    "reason": "speech_goes_on_after_end",
+                })
+                candidate.spans = spans
+                candidate.bounds = word_bounds(spans, phrases)
+                candidate.duration_seconds = total_seconds(spans, phrases)
+                candidate.excerpt = _editorial_excerpt(ctx.transcript, candidate.bounds)
+            candidate.end_pause_ms = pause_ms
+            log_ctx.info("editorial.end_pause", steps=step, pause_ms=pause_ms)
+            return candidate
+        extended = next_clean_ending(spans, phrases, ctx.transcript)
+        if extended is None:
+            break
+        spans = extended
+    candidate.repairs.append({
+        "action": "kept_without_pause", "segment": len(original) - 1,
+        "before": list(original[-1]), "after": list(original[-1]),
+        "reason": "no_pause_within_two_sentences",
+    })
+    log_ctx.info("editorial.end_pause", steps=None, pause_ms=None)
+    return candidate
+
+
 async def _editorial_montage_candidate(
     ctx: JobContext, candidate, *, primary, fallback, arc_idx: int
 ) -> MontageCandidate:
     """Turn an editorial candidate into the shared render contract, with deep
     vision for framing and joints (the same per-segment vision as legacy)."""
     settings = get_settings()
-    segments = _editorial_segments(ctx.transcript, candidate.bounds)
+    segments = _editorial_segments(
+        ctx.transcript, candidate.bounds, end_pause_ms=candidate.end_pause_ms
+    )
     arc = StoryArc(
         title=candidate.title or "Clip",
         arc_type="continuous",
@@ -1637,6 +1692,11 @@ async def _run_editorial(
                     )
                 except EditorialRejection as exc:
                     skip = exc.reason
+            if skip is None:
+                candidate = await _settle_end_on_a_pause(ctx, candidate, phrases, log_ctx=log_ctx)
+                if any(word_overlap(candidate.bounds, k.bounds) > EDITORIAL_MAX_OVERLAP
+                       for k in kept):
+                    skip = "repeats_a_kept_clip"
             if skip is not None:
                 round_report["skipped"][skip] = round_report["skipped"].get(skip, 0) + 1
                 rejections.append({

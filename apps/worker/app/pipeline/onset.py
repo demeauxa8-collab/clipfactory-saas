@@ -283,3 +283,56 @@ async def speech_continues_after(
         return None, "last_word_too_quiet"
     median = after[len(after) // 2]
     return median > reference - SPEECH_AFTER_DROP_DB, f"after={median:.1f}dB word={reference:.1f}dB"
+
+
+# --- natural pause after a sentence end -----------------------------------------
+
+END_PAUSE_DROP_DB = 18.0
+END_PAUSE_MIN_MS = 100
+END_PAUSE_SEARCH_MS = 350
+
+
+def find_end_pause(
+    levels: Sequence[tuple[float, float]], *, word_start_s: float, word_end_s: float
+) -> int | None:
+    """Offset (ms after the ASR word end) where a >= 100 ms pause begins.
+
+    A pause is a run of frames >= 18 dB below the last word's peak. Measured on
+    the reference source, only 22% of sentence ends have one: a speaker who
+    goes straight on makes a grammatically complete ending sound cut off.
+    """
+    word = [db for t, db in levels if word_start_s <= t <= word_end_s]
+    if not word or len(levels) < 2:
+        return None
+    reference = max(word)
+    hop = levels[1][0] - levels[0][0]
+    need = max(1, round(END_PAUSE_MIN_MS / 1000 / hop))
+    run = 0
+    for t, db in levels:
+        if t < word_end_s - 0.03 or t > word_end_s + END_PAUSE_SEARCH_MS / 1000:
+            continue
+        run = run + 1 if db <= reference - END_PAUSE_DROP_DB else 0
+        if run >= need:
+            return max(0, round((t - (need - 1) * hop - word_end_s) * 1000))
+    return None
+
+
+async def pause_after_word(
+    source: str, *, word_start: float, word_end: float, workdir: str
+) -> tuple[int | None, str]:
+    """(pause start in ms after the word end, or None; reason) from the audio."""
+    window_start = max(0.0, word_start - 0.05)
+    try:
+        samples = await _decode_pcm(
+            source, start_s=window_start,
+            duration_s=(word_end - window_start) + END_PAUSE_SEARCH_MS / 1000 + 0.15,
+            workdir=workdir,
+        )
+    except (FFmpegError, OSError) as exc:
+        return None, f"audio_unreadable:{type(exc).__name__}"
+    pause = find_end_pause(
+        frame_levels_db(samples),
+        word_start_s=word_start - window_start,
+        word_end_s=word_end - window_start,
+    )
+    return pause, "pause" if pause is not None else "speech_goes_on"

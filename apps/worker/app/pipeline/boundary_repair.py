@@ -270,3 +270,20 @@ def shorten_last_segment(
             return candidate
         return None
     return None
+
+
+def next_clean_ending(
+    spans: list[tuple[int, int]], phrases: list[EditorialPhrase], transcript: Transcript
+) -> list[tuple[int, int]] | None:
+    """Extend the last segment to the next clean terminal phrase, if it stays
+    continuous (no turn-sized pause) and within the 58 s target."""
+    a, b = spans[-1]
+    for c in range(b + 1, len(phrases)):
+        if not _continuous(phrases, b, c):
+            return None
+        candidate = [*spans[:-1], (a, c)]
+        if total_seconds(candidate, phrases) > TARGET_MAX_SECONDS:
+            return None
+        if _ends_cleanly(phrases[c], transcript):
+            return candidate
+    return None

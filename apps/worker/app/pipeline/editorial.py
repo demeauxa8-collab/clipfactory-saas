@@ -106,6 +106,9 @@ class EditorialCandidate:
     excerpt: str
     repairs: list[dict[str, Any]] = field(default_factory=list)
     audit: dict[str, Any] = field(default_factory=dict)
+    # Measured start of the natural pause after the last word (ms after its
+    # ASR end), when one exists: the cut is placed inside it.
+    end_pause_ms: int | None = None
 
     @property
     def approved(self) -> bool:
