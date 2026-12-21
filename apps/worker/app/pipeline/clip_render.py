@@ -232,10 +232,11 @@ async def render_prepared_candidate(
     except EDLCaptionError as exc:
         raise ClipRejected(f"invalid_required_captions:{exc}") from exc
     intended = prepared.edl.duration_frames / prepared.edl.fps
+    render_log: dict = {}
     try:
         await render_compiled_edl(
             source=source, edl=prepared.edl, transcript=transcript,
-            out_path=str(output), subtitles_path=subtitles,
+            out_path=str(output), subtitles_path=subtitles, render_log=render_log,
         )
         quality = await validate_rendered_clip(
             path=str(output), expected_duration_seconds=intended,
@@ -258,6 +259,7 @@ async def render_prepared_candidate(
         "edl": asdict(prepared.edl), "editorial_qc": asdict(prepared.qc),
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
         "audio_joints": [asdict(fade) for fade in joint_fades(prepared.edl, transcript)],
+        "render": render_log,
     }
     for key, value in (extra_manifest or {}).items():
         if key in manifest:

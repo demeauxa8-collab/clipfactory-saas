@@ -190,6 +190,9 @@ class FFmpegRenderPlan:
     height: int
     requires_source_audio: bool = True
     joint_fades: tuple[JointFade, ...] = ()
+    # The same dialogue chain without any video, ending on [audio_label]: lets
+    # the renderer measure loudness before the real encode.
+    audio_filter_complex: str = ""
     deferred_music_asset_ids: tuple[str, ...] = ()
     deferred_sfx_asset_ids: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
@@ -984,6 +987,8 @@ def compile_ffmpeg_render_plan(
     }
 
     lines: list[str] = []
+    # The dialogue chain alone, for the loudness measurement pass.
+    audio_lines: list[str] = []
     video_source_by_shot: dict[str, str] = {}
     audio_source_by_shot: dict[str, str] = {}
     # Each accurately sought island is decoded exactly once.  Split that
@@ -1011,10 +1016,12 @@ def compile_ffmpeg_render_plan(
                 for index in range(len(ordered_shot_ids))
             )
             if len(audio_labels) == 1:
-                lines.append(f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]")
+                audio_line = f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]"
             else:
                 labels = "".join(f"[{label}]" for label in audio_labels)
-                lines.append(f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}")
+                audio_line = f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}"
+            lines.append(audio_line)
+            audio_lines.append(audio_line)
             audio_source_by_shot.update(dict(zip(ordered_shot_ids, audio_labels, strict=True)))
 
     rendered_shots: list[RenderedShot] = []
@@ -1059,7 +1066,7 @@ def compile_ffmpeg_render_plan(
                 joint_audio += (
                     f",afade=t=out:st={_number(fade_start)}:d={_number(fade_out)}"
                 )
-            lines.append(
+            audio_line = (
                 f"[{audio_source_by_shot[shot.shot_id]}]"
                 f"atrim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
                 f"asetpts=PTS-STARTPTS,atempo={speed},aresample=48000,"
@@ -1068,10 +1075,12 @@ def compile_ffmpeg_render_plan(
                 f"asetpts=PTS-STARTPTS{joint_audio}[{base_audio}]"
             )
         else:
-            lines.append(
+            audio_line = (
                 "anullsrc=r=48000:cl=stereo,"
                 f"atrim=duration={shot_duration},asetpts=PTS-STARTPTS[{base_audio}]"
             )
+        lines.append(audio_line)
+        audio_lines.append(audio_line)
         video_label, effect_records = _apply_effects(
             lines,
             shot=shot,
@@ -1114,14 +1123,16 @@ def compile_ffmpeg_render_plan(
         + f"concat=n={len(edl.shots)}:v=1:a=0[v_concat]"
     )
     if len(audio_concat_inputs) == 1:
-        lines.append(f"{audio_concat_inputs[0]}anull[a_concat]")
+        audio_line = f"{audio_concat_inputs[0]}anull[a_concat]"
     else:
         # Joint fades are already applied per shot: a plain butt join keeps
         # every shot at its exact EDL length.
-        lines.append(
+        audio_line = (
             "".join(audio_concat_inputs)
             + f"concat=n={len(audio_concat_inputs)}:v=0:a=1[a_concat]"
         )
+    lines.append(audio_line)
+    audio_lines.append(audio_line)
     transitioned_video, transitions = _apply_transitions(
         lines, edl=edl, source_label="v_concat"
     )
@@ -1132,10 +1143,12 @@ def compile_ffmpeg_render_plan(
         f"[{transitioned_video}]tpad=stop_mode=clone:stop_duration=0.100,"
         f"trim=end_frame={edl.duration_frames},setpts=N/({edl.fps}*TB)[v_dialogue]"
     )
-    lines.append(
+    audio_line = (
         f"[a_concat]apad=pad_dur={duration},atrim=duration={duration},"
         "asetpts=PTS-STARTPTS[a_dialogue]"
     )
+    lines.append(audio_line)
+    audio_lines.append(audio_line)
     limitations = (
         "Music and SFX catalogue IDs are deferred until a trusted asset resolver provides paths.",
         "pip_proof is rejected until the EDL carries an authorised visual insert asset.",
@@ -1148,6 +1161,7 @@ def compile_ffmpeg_render_plan(
         effects=tuple(rendered_effects),
         transitions=tuple(transitions),
         filter_complex=";".join(lines),
+        audio_filter_complex=";".join(audio_lines),
         video_label="v_dialogue",
         audio_label="a_dialogue",
         duration_ms=edl.duration_ms,

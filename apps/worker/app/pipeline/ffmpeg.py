@@ -6,8 +6,9 @@ import math
 import os
 import re
 import signal
+import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,9 +25,22 @@ class FFmpegError(RuntimeError):
     pass
 
 
-LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
+# Delivery loudness: -14 LUFS integrated, -1 dBTP. The EDL renderer measures
+# the edited dialogue first and normalises in a second, linear pass; this
+# single-pass dynamic filter is only the fallback (and the legacy renderers').
+LOUDNORM_TARGET_I = -14.0
+LOUDNORM_TARGET_TP = -1.0
+LOUDNORM_TARGET_LRA = 11.0
+LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
+# Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
+# the master keeps headroom: High profile, CRF 18, 192 kb/s AAC.
+DELIVERY_X264_ARGS = (
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+    "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.1",
+)
+DELIVERY_AAC_ARGS = ("-c:a", "aac", "-b:a", "192k")
 
 # Intentional dip-to-white at a montage joint: the outgoing segment fades to
 # white over its last WHITE_DIP_SECONDS and the incoming one fades in from white
@@ -61,6 +75,69 @@ class RenderQualityReport:
     black_intervals: tuple[tuple[float, float], ...] = ()
     silence_intervals: tuple[tuple[float, float], ...] = ()
     max_volume_db: float | None = None
+    # EBU R128 measurements of the delivered file (reported, not gated).
+    integrated_lufs: float | None = None
+    true_peak_dbfs: float | None = None
+
+
+@dataclass(frozen=True)
+class LoudnessMeasurement:
+    """First-pass loudnorm analysis of the edited dialogue."""
+
+    input_i: float
+    input_tp: float
+    input_lra: float
+    input_thresh: float
+    target_offset: float
+
+
+_LOUDNORM_JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
+_EBUR128_I_RE = re.compile(r"Integrated loudness:\s*I:\s*(-?\d+(?:\.\d+)?|-inf)\s*LUFS")
+_EBUR128_TP_RE = re.compile(r"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?|-inf)\s*dBFS")
+
+
+def parse_loudnorm_measurement(stderr: str) -> LoudnessMeasurement | None:
+    """The last loudnorm JSON block, or None when absent or not finite (silence)."""
+    blocks = _LOUDNORM_JSON_RE.findall(stderr or "")
+    if not blocks:
+        return None
+    try:
+        data = json.loads(blocks[-1])
+        values = {
+            name: float(data[name])
+            for name in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+        }
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not all(math.isfinite(value) for value in values.values()):
+        return None
+    return LoudnessMeasurement(**values)
+
+
+def two_pass_loudnorm_filter(measured: LoudnessMeasurement) -> str:
+    """Second pass: linear gain from the measurement (loudnorm itself falls back
+    to dynamic mode if a linear gain would break the true-peak ceiling)."""
+    return (
+        f"loudnorm=I={_ffmpeg_number(LOUDNORM_TARGET_I, label='target')}"
+        f":TP={_ffmpeg_number(LOUDNORM_TARGET_TP, label='true peak')}"
+        f":LRA={_ffmpeg_number(LOUDNORM_TARGET_LRA, label='range')}"
+        f":measured_I={_ffmpeg_number(measured.input_i, label='measured I')}"
+        f":measured_TP={_ffmpeg_number(measured.input_tp, label='measured TP')}"
+        f":measured_LRA={_ffmpeg_number(measured.input_lra, label='measured LRA')}"
+        f":measured_thresh={_ffmpeg_number(measured.input_thresh, label='measured threshold')}"
+        f":offset={_ffmpeg_number(measured.target_offset, label='offset')}"
+        ":linear=true"
+    )
+
+
+def _parse_ebur128_summary(stderr: str) -> tuple[float | None, float | None]:
+    def last(pattern: re.Pattern[str]) -> float | None:
+        found = pattern.findall(stderr or "")
+        if not found or found[-1] == "-inf":
+            return None
+        return float(found[-1])
+
+    return last(_EBUR128_I_RE), last(_EBUR128_TP_RE)
 
 
 async def _run(
@@ -521,6 +598,7 @@ async def validate_rendered_clip(
 
     mean_volume = None
     max_volume = None
+    integrated_lufs = true_peak = None
     black: tuple[tuple[float, float], ...] = ()
     silences: tuple[tuple[float, float], ...] = ()
     if probe.has_audio and probe.has_video:
@@ -528,7 +606,7 @@ async def validate_rendered_clip(
             code, _, diagnostic = await _run([
                 get_settings().ffmpeg_bin, "-hide_banner", "-nostats", "-i", path,
                 "-vf", "scale=320:-2,blackdetect=d=0.1:pix_th=0.10",
-                "-af", "silencedetect=noise=-50dB:d=0.2,volumedetect",
+                "-af", "silencedetect=noise=-50dB:d=0.2,volumedetect,ebur128=peak=true",
                 "-f", "null", "-",
             ])
             if code != 0:
@@ -537,6 +615,7 @@ async def validate_rendered_clip(
             peak_match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", diagnostic)
             mean_volume = float(mean_match.group(1)) if mean_match else None
             max_volume = float(peak_match.group(1)) if peak_match else None
+            integrated_lufs, true_peak = _parse_ebur128_summary(diagnostic)
             black = tuple((float(m[1]), float(m[2])) for m in _BLACK_RE.finditer(diagnostic))
             silences = tuple(
                 (s.start, s.end)
@@ -580,6 +659,8 @@ async def validate_rendered_clip(
         black_intervals=black,
         silence_intervals=silences,
         max_volume_db=max_volume,
+        integrated_lufs=integrated_lufs,
+        true_peak_dbfs=true_peak,
     )
 
 
@@ -1334,6 +1415,7 @@ def _resolved_audio_mix_graph(
     first_input_index: int,
     dialogue_label: str,
     source_has_audio: bool,
+    loudnorm_filter: str | None = None,
 ) -> tuple[list[str], list[str]]:
     """Build trusted asset inputs and the final dialogue/music/SFX master.
 
@@ -1470,7 +1552,7 @@ def _resolved_audio_mix_graph(
         )
         loudnorm = f"loudnorm=I={target_lufs}:TP={true_peak}:LRA=11"
     else:
-        loudnorm = LOUDNORM_FILTER
+        loudnorm = loudnorm_filter or LOUDNORM_FILTER
     audio_finish = (
         f"{loudnorm},aresample={OUTPUT_AUDIO_SAMPLE_RATE},"
         "aformat=sample_rates=48000:channel_layouts=stereo"
@@ -1487,6 +1569,30 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
+async def _measure_dialogue_loudness(
+    plan, *, source: str, ffmpeg_bin: str
+) -> tuple[LoudnessMeasurement | None, str]:
+    """Pass 1: decode only the edited dialogue and let loudnorm analyse it."""
+    graph = (
+        f"{plan.audio_filter_complex};[{plan.audio_label}]"
+        f"loudnorm=I={_ffmpeg_number(LOUDNORM_TARGET_I, label='target')}"
+        f":TP={_ffmpeg_number(LOUDNORM_TARGET_TP, label='true peak')}"
+        f":LRA={_ffmpeg_number(LOUDNORM_TARGET_LRA, label='range')}"
+        ":print_format=json[a_loudness_probe]"
+    )
+    # loudnorm prints its analysis at the info level: no "-loglevel error".
+    code, _, err = await _run([
+        ffmpeg_bin, "-hide_banner", "-nostats", *plan.input_args(source),
+        "-filter_complex", graph, "-map", "[a_loudness_probe]", "-f", "null", "-",
+    ])
+    if code != 0:
+        return None, f"measure_failed:{err.strip()[-200:]}"
+    measured = parse_loudnorm_measurement(err)
+    if measured is None:
+        return None, "measurement_missing_or_not_finite"
+    return measured, ""
+
+
 async def render_compiled_edl(
     *,
     source: str,
@@ -1497,6 +1603,7 @@ async def render_compiled_edl(
     audio_plan: AudioRenderPlan | None = None,
     ffmpeg_bin: str | None = None,
     ffprobe_bin: str | None = None,
+    render_log: dict | None = None,
 ) -> float:
     """Execute a validated V2 EDL as one island-aware FFmpeg render.
 
@@ -1505,6 +1612,11 @@ async def render_compiled_edl(
     vocabularies.  External music/SFX IDs are deliberately rejected here until
     a trusted asset resolver supplies concrete inputs; they are never ignored
     and an LLM-provided path can never reach this command.
+
+    Dialogue loudness is normalised in two passes: the edited dialogue chain is
+    measured alone first (audio decode only), then the encode applies a linear
+    gain to -14 LUFS / -1 dBTP. ``render_log`` (optional) receives the mode,
+    the measurement and the elapsed time of each pass.
     """
     from .edl_render import EDLRenderError, compile_ffmpeg_render_plan
 
@@ -1531,6 +1643,24 @@ async def render_compiled_edl(
             "EDL contains unresolved audio catalogue assets; resolve them before rendering"
         )
 
+    loudnorm_filter = None
+    loudness_log: dict = {"mode": "none" if not source_probe.has_audio else "single_pass"}
+    if source_probe.has_audio and audio_plan is None:
+        measure_started = time.monotonic()
+        measured, reason = await _measure_dialogue_loudness(
+            plan, source=source, ffmpeg_bin=ffmpeg_bin
+        )
+        loudness_log["measure_seconds"] = round(time.monotonic() - measure_started, 3)
+        if measured is not None:
+            loudnorm_filter = two_pass_loudnorm_filter(measured)
+            loudness_log.update(mode="two_pass", measurement=asdict(measured))
+        else:
+            # Explicit, recorded degradation: the clip keeps the dynamic
+            # single-pass normalisation rather than being lost.
+            loudness_log.update(mode="single_pass_fallback", reason=reason)
+    if render_log is not None:
+        render_log["loudnorm"] = loudness_log
+
     graph_parts = [plan.filter_complex]
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
@@ -1544,6 +1674,7 @@ async def render_compiled_edl(
         first_input_index=len(plan.inputs),
         dialogue_label=plan.audio_label,
         source_has_audio=source_probe.has_audio,
+        loudnorm_filter=loudnorm_filter,
     )
     graph_parts.extend(audio_graph)
     intended_seconds = edl.duration_frames / edl.fps
@@ -1564,26 +1695,12 @@ async def render_compiled_edl(
         video_map,
         "-map",
         "[a_edl_out]",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
-        "-profile:v",
-        "main",
-        "-level",
-        "4.1",
+        *DELIVERY_X264_ARGS,
         "-r",
         str(edl.fps),
         "-frames:v",
         str(edl.duration_frames),
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
+        *DELIVERY_AAC_ARGS,
         "-ar",
         str(OUTPUT_AUDIO_SAMPLE_RATE),
         "-ac",
@@ -1592,7 +1709,10 @@ async def render_compiled_edl(
         "+faststart",
         str(output),
     ]
+    encode_started = time.monotonic()
     code, _, err = await _run(cmd)
+    if render_log is not None:
+        render_log["encode_seconds"] = round(time.monotonic() - encode_started, 3)
     if code != 0 or not output.exists():
         raise FFmpegError(f"EDL render failed: {err.strip()[-1200:]}")
 
