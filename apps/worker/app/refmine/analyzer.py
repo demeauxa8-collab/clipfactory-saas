@@ -12,6 +12,9 @@ from pydantic import ValidationError
 from .openrouter import YOUTUBE_PROVIDER, ChatResult, OpenRouterClient, video_part
 from .schema import RESPONSE_SCHEMA, ShortReading
 
+# Bump when the prompt or the schema changes: readings of two versions do not mix.
+ANALYZER_VERSION = "reading-v2-cut-list"
+
 SYSTEM_PROMPT = """You are a meticulous short-form video editor auditing a vertical clip.
 Watch AND listen to the whole video. Report only what you can see or hear; never guess
 from the title. Times are seconds from the start of the video.
