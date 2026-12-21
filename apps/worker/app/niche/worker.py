@@ -1,0 +1,188 @@
+"""Run from apps/worker: python -m app.niche.worker.
+
+The research DB rows form a durable outbox. Dedicated Redis messages wake the
+consumer; a lost/duplicate notification cannot lose or repeat a paid run.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import signal
+from decimal import Decimal
+from uuid import UUID
+
+import asyncpg
+import redis.asyncio as redis_async
+import structlog
+from redis.exceptions import RedisError
+
+from .budget import Budget
+from .models import ResearchError
+from .providers.exa import ExaProvider
+from .providers.youtube import YouTubeProvider
+from .repository import ResearchRepository
+from .settings import NicheSettings, get_niche_settings
+from .synthesis import synthesize
+from .validator import build_profile
+
+QUEUE_KEY = "clipfactory:niche:queue"
+log = structlog.get_logger()
+
+
+async def process_run(run, repository: ResearchRepository, settings: NicheSettings) -> None:
+    async def checkpoint(cost: Decimal, quota: int) -> None:
+        await repository.checkpoint(run["id"], cost, quota)
+
+    budget = Budget(min(run["max_cost_usd"], settings.niche_max_cost_usd), checkpoint=checkpoint)
+    evidence, items, gaps, hashes = [], [], [], []
+    error_code = None
+    try:
+        for step, provider in (
+            ("youtube", YouTubeProvider(settings, budget)),
+            ("exa", ExaProvider(settings, budget)),
+        ):
+            await repository.step(run["id"], step)
+            try:
+                collected = await provider.search(run["niche_key"], run["lang"])
+                await repository.evidence(run["id"], collected)
+                evidence.extend(collected)
+                if not collected:
+                    gaps.append(f"{step}_empty")
+            except ResearchError as exc:
+                if exc.code == "niche_cost_limit":
+                    raise
+                log.warning(
+                    "niche.provider_failed", run_id=str(run["id"]), provider=step, code=exc.code
+                )
+                gaps.append(exc.code)
+                error_code = exc.code
+        await repository.step(run["id"], "synthesis")
+        items, synthesis_gaps, hashes = await synthesize(
+            evidence, run["niche_key"], run["lang"], settings, budget
+        )
+        gaps.extend(synthesis_gaps)
+        if synthesis_gaps and error_code is None:
+            error_code = synthesis_gaps[0]
+    except ResearchError as exc:
+        log.warning("niche.research_partial", run_id=str(run["id"]), code=exc.code)
+        gaps.append(exc.code)
+        error_code = exc.code
+    except asyncio.CancelledError:
+        await repository.finish(run, status="interrupted", error_code="niche_worker_interrupted")
+        raise
+    except Exception as exc:
+        log.error("niche.research_failed", run_id=str(run["id"]), exception_type=type(exc).__name__)
+        await repository.finish(run, status="failed", error_code="niche_internal_error")
+        raise
+    profile = build_profile(
+        run["niche_key"], run["lang"], items, evidence, expires_at=run["expires_at"], gaps=gaps
+    )
+    status = "completed" if items and not gaps else "partial"
+    request_hash = hashlib.sha256(
+        json.dumps({"niche": run["niche_key"], "lang": run["lang"]}, sort_keys=True).encode()
+    ).hexdigest()
+    await repository.finish(
+        run,
+        status=status,
+        profile=profile,
+        error_code=error_code,
+        audit={
+            "request_hash": request_hash,
+            "synthesis_response_hashes": hashes,
+            "http_response_hashes": budget.response_hashes,
+            "cost_kind": "reserved_upper_estimate_usd",
+        },
+    )
+    log.info(
+        "niche.finished",
+        run_id=str(run["id"]),
+        status=status,
+        evidence_count=len(evidence),
+        item_count=len(items),
+        cost_upper_usd=str(budget.spent),
+    )
+
+
+async def consume(
+    repository: ResearchRepository, client, settings: NicheSettings, stop: asyncio.Event
+) -> None:
+    loop = asyncio.get_running_loop()
+    next_maintenance = 0.0
+    log.info("niche.consumer_ready", queue=QUEUE_KEY)
+    while not stop.is_set():
+        if loop.time() >= next_maintenance:
+            await repository.maintenance(settings.niche_run_timeout_seconds)
+            next_maintenance = loop.time() + settings.niche_maintenance_seconds
+        run = await repository.claim()
+        if run is None:
+            try:
+                message = await client.blpop(QUEUE_KEY, timeout=settings.niche_poll_seconds)
+            except RedisError:
+                log.warning("niche.redis_unavailable", recovery="database_poll")
+                await asyncio.sleep(settings.niche_poll_seconds)
+                continue
+            if message:
+                try:
+                    run_id = UUID(message[1])
+                except (ValueError, TypeError, AttributeError):
+                    log.warning("niche.invalid_queue_message")
+                    continue
+                run = await repository.claim(run_id)
+        if run is not None:
+            try:
+                await asyncio.wait_for(
+                    process_run(run, repository, settings),
+                    timeout=settings.niche_run_timeout_seconds,
+                )
+            except TimeoutError:
+                log.warning("niche.timeout", run_id=str(run["id"]))
+            except Exception as exc:
+                # process_run persists the error and re-raises; keep consuming.
+                log.error(
+                    "niche.consumer_run_failed",
+                    run_id=str(run["id"]),
+                    exception_type=type(exc).__name__,
+                )
+    log.info("niche.consumer_stopped")
+
+
+async def serve() -> None:
+    settings = get_niche_settings()
+    if not all((settings.youtube_api_key, settings.exa_api_key, settings.openrouter_api_key)):
+        raise ResearchError(
+            "niche_research_unavailable",
+            "YOUTUBE_API_KEY, EXA_API_KEY and OPENROUTER_API_KEY are required.",
+        )
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(signum, stop.set)
+    pool, client = None, None
+    try:
+        pool = await asyncpg.create_pool(
+            settings.database_url,
+            min_size=1,
+            max_size=4,
+            statement_cache_size=0,
+            command_timeout=30,
+        )
+        client = redis_async.from_url(
+            settings.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=3,
+            socket_timeout=settings.niche_poll_seconds + 3,
+        )
+        await consume(ResearchRepository(pool), client, settings, stop)
+    finally:
+        if client is not None:
+            await client.aclose()
+        if pool is not None:
+            await pool.close()
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            loop.remove_signal_handler(signum)
+
+
+if __name__ == "__main__":
+    asyncio.run(serve())

@@ -1,0 +1,44 @@
+{
+  "evidence": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "kind": "youtube_video",
+      "url": "https://www.youtube.com/watch?v=fixture0001",
+      "title": "Explain your work clearly",
+      "channel": "Example channel",
+      "published_at": "2026-12-01T12:00:00Z",
+      "metrics": {
+        "view_count": 1200,
+        "duration_seconds": 90
+      },
+      "excerpt": "The audience wants concrete stories and accessible advice.",
+      "content_hash": "9cfac486ff58159c301989070fa65ddb22811ddaffeda65b022d1c34cafe6b27"
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "kind": "web_page",
+      "url": "https://example.com/audience",
+      "title": "Example audience research",
+      "excerpt": "The audience wants concrete stories and accessible advice.",
+      "content_hash": "9cfac486ff58159c301989070fa65ddb22811ddaffeda65b022d1c34cafe6b27"
+    }
+  ],
+  "synthesis": {
+    "items": [
+      {
+        "category": "pains",
+        "text": "The audience wants accessible advice",
+        "evidence_ids": [
+          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        ]
+      },
+      {
+        "category": "hook_patterns",
+        "text": "Open with a concrete difficulty",
+        "evidence_ids": [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        ]
+      }
+    ]
+  }
+}
