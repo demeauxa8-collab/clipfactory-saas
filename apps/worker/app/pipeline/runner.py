@@ -16,7 +16,6 @@ import ipaddress
 import json
 import math
 import os
-import shutil
 import socket
 import time
 from dataclasses import asdict
@@ -60,7 +59,7 @@ from .boundaries import (
     filter_arcs_by_duration,
     snap_arc_segments,
 )
-from .clip_judge import judge_clip
+from .clip_judge import judge_clip, prepare_judge_input
 from .clip_render import (
     ClipRejected,
     file_sha256,
@@ -71,7 +70,9 @@ from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
     fetch_audience_heatmap,
+    fetch_source_language,
     probe_duration_seconds,
+    probe_media,
     yt_dlp_download,
 )
 from .job_artifacts import checkpoint_job
@@ -84,6 +85,8 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
+from .onset import decide_leads
+from .retention import finalize_attempt_files, kept_sources_root
 from .score import (
     HOOK_OPENING_WINDOW_SECONDS,
     joint_compatibility,
@@ -279,13 +282,26 @@ async def _mark_failed(
 async def _advisory_clip_verdict(
     clip_path: str, *, log_ctx, ctx: JobContext | None = None,
 ) -> dict | None:
-    """Optional native-video judge (CLIP_JUDGE_ENABLED). Never blocks delivery."""
+    """Optional native-video judge (CLIP_JUDGE_ENABLED), in observation mode.
+
+    None when disabled. When enabled, always a record: the verdict with
+    ``status="ok"``, or ``status="failed"`` and the error type — a failed
+    judge is logged and recorded, and the clip is delivered either way.
+    """
     settings = get_settings()
-    if not settings.clip_judge_enabled or not settings.openrouter_api_key:
+    if not settings.clip_judge_enabled:
         return None
+    record: dict = {"mode": "observation_only", "model": settings.clip_judge_model}
+    if not settings.openrouter_api_key:
+        log_ctx.warning("pipeline.clip_judge_failed", error_type="missing_openrouter_key")
+        return {**record, "status": "failed", "error_type": "missing_openrouter_key"}
+    proxy = str(Path(clip_path).with_suffix(".judge-input.mp4"))
     try:
+        judge_input, input_media = await prepare_judge_input(
+            clip_path, max_video_mb=settings.clip_judge_max_video_mb, proxy_path=proxy
+        )
         verdict = await judge_clip(
-            clip_path,
+            judge_input,
             provider=(TracedProvider(OpenRouterProvider(), ctx, "judge", "clip_judge")
                       if ctx is not None else OpenRouterProvider()),
             model=settings.clip_judge_model,
@@ -293,7 +309,9 @@ async def _advisory_clip_verdict(
         )
     except Exception as exc:
         log_ctx.warning("pipeline.clip_judge_failed", error_type=type(exc).__name__)
-        return None
+        return {**record, "status": "failed", "error_type": type(exc).__name__}
+    finally:
+        Path(proxy).unlink(missing_ok=True)
     log_ctx.info(
         "pipeline.clip_judge",
         publishable=verdict.publishable,
@@ -301,8 +319,42 @@ async def _advisory_clip_verdict(
         cut_mid_sentence=verdict.cut_mid_sentence,
         framing_ok=verdict.framing_ok,
         caption_overlap=verdict.caption_overlap,
+        input_media=input_media,
     )
-    return verdict.as_dict()
+    return {**record, **verdict.as_dict(), "status": "ok", "input_media": input_media}
+
+
+def _amend_manifest(manifest_path: str, fields: dict) -> None:
+    """Add post-render evidence (the judge) to the clip sidecar before upload."""
+    path = Path(manifest_path)
+    manifest = json.loads(path.read_text())
+    for key in fields:
+        if key in manifest:
+            raise RuntimeError(f"manifest already has {key!r}")
+    manifest.update(fields)
+    path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+
+
+async def _log_source_media(path: str, *, log_ctx) -> None:
+    """Record what was actually downloaded (resolution drives crop sharpness).
+
+    Diagnostic only: a probe failure here is logged, and the mandatory duration
+    probe right after it fails the job with its own error.
+    """
+    try:
+        probe = await probe_media(path)
+        size = os.path.getsize(path)
+    except (FFmpegError, OSError) as exc:
+        log_ctx.warning("pipeline.source_media_unreadable", error_type=type(exc).__name__)
+        return
+    log_ctx.info(
+        "pipeline.source_media",
+        width=probe.width,
+        height=probe.height,
+        fps=round(probe.video_fps, 3) if probe.video_fps else None,
+        megabytes=round(size / 1_000_000, 1),
+        duration_seconds=round(probe.duration_seconds, 1),
+    )
 
 
 def _provider_pair() -> tuple[LLMProvider, LLMProvider | None]:
@@ -351,7 +403,16 @@ async def _call_with_fallback(
         raise
 
 
-def _segments_to_jsonb(candidate: MontageCandidate) -> str:
+def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None = None) -> str:
+    """Per-segment rows, each carrying the arc-level reasons (and clip-level
+    evidence such as the judge verdict) so any reader of the list gets them
+    without a positional convention. Stored in clips.segments: no migration."""
+    arc = candidate.arc
+    shared = {
+        "link_reason": arc.link_reason if arc is not None else None,
+        "campaign_fit_reason": arc.campaign_fit_reason if arc is not None else None,
+        **(clip_fields or {}),
+    }
     return json.dumps(
         [
             {
@@ -360,10 +421,27 @@ def _segments_to_jsonb(candidate: MontageCandidate) -> str:
                 "end": round(s.end, 3),
                 "transcript_excerpt": s.transcript_excerpt,
                 "why": s.why,
+                **shared,
             }
             for s in candidate.segments
-        ]
+        ],
+        ensure_ascii=False,
     )
+
+
+def _edited_span_seconds(candidate: MontageCandidate) -> tuple[float, float]:
+    """(start_seconds, end_seconds) for the clips row.
+
+    duration_seconds is a generated column (end - start). For a montage the
+    old (first start, last end) pair made it the distance between two distant
+    moments (1,226 s for a 23 s + 1,233 s montage). The end is therefore the
+    start plus the summed segment durations, so duration_seconds is the edited
+    length; the real source windows stay in clips.segments. A single segment
+    is unchanged: start + its duration is its own source end.
+    """
+    start = candidate.segments[0].start
+    total = sum(segment.end - segment.start for segment in candidate.segments)
+    return round(start, 3), round(start + total, 3)
 
 
 # --- Render-time decisions from deep vision --------------------------------
@@ -420,12 +498,18 @@ def _framing_for_candidate(
     is taken with an explicit None-check.
     """
     visions = _visions_by_idx(cand)
+    source_captioned = _source_captioned_segments(cand)
     framings: list[tuple[str, float]] = []
     for seg_idx, seg in enumerate(cand.segments):
         vision = visions.get(seg_idx)
         ratio = _face_time_ratio(ctx, seg.start, seg.end)
         mode, center = "fit_blur", 0.5
-        if vision is not None and vision.person_visible:
+        if source_captioned[seg_idx]:
+            # The source's own captions only stay whole in the fit+blur frame:
+            # a 9:16 crop keeps ~31% of the width and slices them into
+            # fragments that no second caption layer can make readable.
+            pass
+        elif vision is not None and vision.person_visible:
             face = vision.face_center_x if vision.face_center_x is not None else 0.5
             if vision.decor != "desktop screen" and "unreadable slide" not in vision.problems:
                 mode, center = "face_crop", face
@@ -441,8 +525,26 @@ def _framing_for_candidate(
             seg_idx=seg_idx,
             mode=mode,
             center_x=center,
+            source_captions=source_captioned[seg_idx],
         )
     return framings
+
+
+def _source_captioned_segments(cand: MontageCandidate) -> list[bool]:
+    """Per segment: does deep vision see captions already burned into the source?
+
+    Rule: such a segment keeps the source's captions — framed fit+blur so they
+    stay whole — and gets none of ours, because a second layer over (or next
+    to) an existing one is the illegible double caption this avoids. Vision
+    gives a boolean, not a position, so moving our captions elsewhere could
+    still collide; one complete caption track beats two partial ones. Missing
+    vision means "not seen": our captions as usual.
+    """
+    visions = _visions_by_idx(cand)
+    return [
+        bool(visions.get(seg_idx) is not None and visions[seg_idx].burned_captions)
+        for seg_idx in range(len(cand.segments))
+    ]
 
 
 def _transitions_for_candidate(
@@ -547,6 +649,7 @@ async def _guard_black_open(
     cand: MontageCandidate,
     candidate_idx: int,
     log_ctx,
+    guarded: set[int] | None = None,
 ) -> bool:
     """Kill clips whose segments open on a black frame (the judges measured one
     opening on 0.833 s of black). For EVERY segment, detect black over its first
@@ -590,6 +693,8 @@ async def _guard_black_open(
             return False
         old_start = seg.start
         seg.start = new_start
+        if guarded is not None:
+            guarded.add(seg_idx)
         log_ctx.info(
             "pipeline.black_open_fixed",
             candidate_idx=candidate_idx,
@@ -695,7 +800,19 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         try:
             ctx.source_path = await yt_dlp_download(ctx.source_url, workdir)
         except FFmpegError as exc:
-            raise PipelineFailure("download_failed", "download", str(exc)) from exc
+            category = getattr(exc, "category", "unknown")
+            log_ctx.warning(
+                "pipeline.download_failed",
+                category=category,
+                stderr_tail=getattr(exc, "stderr_tail", "")[-2000:],
+            )
+            # error_code stays "download_failed" (the web maps it); the closed
+            # category leads the message so an operator can act on it at once.
+            message = str(exc)
+            if not message.startswith("["):
+                message = f"[{category}] {message}"
+            raise PipelineFailure("download_failed", "download", message[:500]) from exc
+        await _log_source_media(ctx.source_path, log_ctx=log_ctx)
 
         # Step 2b — audience heatmap (bonus, never blocking)
         ctx.audience_heatmap = AudienceHeatmap.from_points(
@@ -713,6 +830,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         else:
             log_ctx.info("pipeline.audience_heatmap_absent")
 
+        # Step 2c — spoken language hint for the ASR (bonus, never blocking)
+        ctx.source_language = await fetch_source_language(ctx.source_url, workdir)
+        log_ctx.info("pipeline.source_language", language=ctx.source_language)
+
         # Step 3 — probe
         async with pool.acquire() as conn:
             await _set_status(conn, job_id, token=token, status="downloading", current_step="probe")
@@ -729,9 +850,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 conn, job_id=job_id, user_id=user_id, token=token, minutes=minutes
             )
 
-        # Local storage retains delivered clips only. The workdir (including
-        # the downloaded source) is removed in the finally block below.
-        if settings.storage_backend != "local":
+        # Storage retains delivered clips and manifests only. The workdir
+        # (including the downloaded source) is removed in the finally block
+        # below; a remote copy of the source is made only when it is kept.
+        if settings.storage_backend != "local" and settings.keep_sources:
             try:
                 ctx.source_r2_key = f"sources/{user_id}/{job_id}/{token}.mp4"
                 ctx.storage_bytes += await asyncio.to_thread(
@@ -756,7 +878,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             await _set_status(
                 conn, job_id, token=token, status="transcribing", current_step="transcribe"
             )
-        ctx.transcript = await transcribe(ctx.source_path, trace_ctx=ctx)
+        ctx.transcript = await transcribe(
+            ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+        )
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
             else round(minutes * settings.cost_transcribe_cents_per_min)
@@ -885,18 +1009,38 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 break
             out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
             try:
+                guarded: set[int] = set()
                 if not await _guard_black_open(
-                    ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+                    ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx,
+                    guarded=guarded,
                 ):
                     raise ClipRejected("unsafe_black_opening")
                 framings = _framing_for_candidate(
                     ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
                 )
+                transitions = _transitions_for_candidate(
+                    cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+                )
+                leads = await decide_leads(
+                    source=ctx.source_path or "",
+                    transcript=ctx.transcript,
+                    segments=cand.segments,
+                    guarded_segments=frozenset(guarded),
+                    workdir=workdir,
+                )
+                for seg_idx, lead in enumerate(leads):
+                    log_ctx.info(
+                        "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx,
+                        **asdict(lead),
+                    )
                 prepared = prepare_candidate_edit(
                     cand,
                     ctx.transcript,
                     source_duration_seconds=dur,
                     framings=framings,
+                    leads=leads,
+                    transitions=transitions,
+                    source_captioned=_source_captioned_segments(cand),
                 )
                 delivered = await render_prepared_candidate(
                     prepared=prepared,
@@ -904,6 +1048,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     transcript=ctx.transcript,
                     out_path=out_clip,
                     source_sha256=source_digest,
+                    extra_manifest={"leads": [asdict(lead) for lead in leads]},
                 )
             except (ClipRejected, FFmpegError) as exc:
                 render_outcomes.append(
@@ -924,6 +1069,11 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 ctx.analysis_tokens += int(verdict.get("tokens_in", 0)) + int(
                     verdict.get("tokens_out", 0)
                 )
+            # Observation only: recorded with the clip, never a delivery gate.
+            _amend_manifest(
+                delivered.manifest_path,
+                {"clip_judge": verdict if verdict is not None else {"status": "disabled"}},
+            )
 
             clip_idx = clips_saved
             clip_key = f"clips/{user_id}/{job_id}/{token}/{clip_idx}.mp4"
@@ -934,8 +1084,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             )
             ctx.storage_bytes += bytes_uploaded
 
-            first_seg = cand.segments[0]
-            last_seg = cand.segments[-1]
+            start_seconds, end_seconds = _edited_span_seconds(cand)
 
             async with pool.acquire() as conn:
                 saved = await conn.fetchval(
@@ -963,11 +1112,13 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     cand.rationale,
                     cand.visual_summary,
                     cand.transcript_excerpt,
-                    first_seg.start,
-                    last_seg.end,
+                    start_seconds,
+                    end_seconds,
                     cand.score_total,
                     json.dumps(cand.score_breakdown),
-                    _segments_to_jsonb(cand),
+                    _segments_to_jsonb(
+                        cand, clip_fields={"judge": verdict} if verdict is not None else None
+                    ),
                     round(rendered_dur, 3),
                     clip_key,
                     bytes_uploaded,
@@ -1134,7 +1285,18 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         )
     finally:
         await checkpoint_job(ctx, "model_trace", {})
-        shutil.rmtree(workdir, ignore_errors=True)
+        # Terminal state reached (delivered, failed or canceled): drop the
+        # working files, the downloaded source included, unless KEEP_SOURCES.
+        finalize_attempt_files(
+            workdir,
+            job_id=job_id,
+            token=token,
+            keep_sources=settings.keep_sources,
+            kept_root=kept_sources_root(
+                worker_tmp_dir=settings.worker_tmp_dir,
+                kept_sources_dir=settings.kept_sources_dir,
+            ),
+        )
 
 
 # =============================================================

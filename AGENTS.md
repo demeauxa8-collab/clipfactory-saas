@@ -1,7 +1,7 @@
 # ClipFactory — contexte projet pour les agents (Codex, Claude, autres)
 
 > Lu automatiquement au début de chaque session. Court par design : les détails sont dans `docs/` (index : `docs/README.md`).
-> Dernière mise à jour : 2026-09-29.
+> Dernière mise à jour : 2026-12-21 (faits du pipeline revus contre le code, bug B13 de l'audit).
 
 ## Exigence — avant chaque tâche
 
@@ -16,9 +16,9 @@ Fondateur : Augustin (designer / product, ne code pas ligne à ligne). Parle-lui
 
 | Dossier | Rôle |
 |---|---|
-| `apps/web` | Next.js (Vercel : `clipfactory-saas.vercel.app`) |
+| `apps/web` | Next.js (Vercel : https://www.clipsfactory.app) |
 | `apps/api` | FastAPI : auth, campagnes, jobs, séries, clips, crédits, Stripe |
-| `apps/worker` | Pipeline Python : download → ASR → sélection LLM → vision → score → rendu EDL/FFmpeg → sous-titres → QC → stockage local (plus de R2 depuis le 29/09 ; l'API sert les clips via URL signées) |
+| `apps/worker` | Pipeline Python : download (≤ 1080p) → ASR (OpenRouter `whisper-large-v3`) → sélection LLM → ancrage sur les mots → vision → score → rendu EDL en une passe FFmpeg (sous-titres, loudnorm) → QC → stockage local (plus de R2 depuis le 29/09 ; l'API sert les clips via URL signées) |
 | `db/migrations` | Schéma Supabase (Postgres EU) |
 | `docs/` | Toute la doc — commencer par `docs/README.md` |
 | `ops/macos/` | Services launchd du Mac Studio (voir `docs/mac-studio-backend.md`) |
@@ -36,15 +36,14 @@ Fondateur : Augustin (designer / product, ne code pas ligne à ligne). Parle-lui
 9. **Pas d'abonnement ChatGPT/Codex comme moteur du SaaS** : le SaaS utilise des clés API (OpenRouter, OpenAI, Anthropic).
 10. **Pas de code spéculatif.** Ce qui n'est pas branché au runner et mesuré n'est pas « fait ».
 
-## État au 29/09/2026
+## État au 21/12/2026
 
-- **Prod** : web sur Vercel ; API + worker **pas encore hébergés** → chantier en cours : tout sur le **Mac Studio M1 Max** (runbook `docs/mac-studio-backend.md`).
-- **`main`** (75b1a76) : séries multi-sources (plan Pro) mergées. Le moteur de rendu EDL/V2 est présent mais **pas appelé** par le runner.
-- **Consolidation** : PR #8 (`consolidate/pipeline-v1`, brouillon) — rendu via `clip_render`/EDL, ancrage strict, QC média, crédits atomiques (jeton de tentative, réservation `FOR UPDATE`, remboursement = débit net réel), séries multi-sources préservées, `apps/worker/models.lock.toml` (provisoire), correctif des mots whisper de durée nulle, `clip_judge.py` (désactivé), CI `pipeline-quality.yml`. 457 tests worker verts.
-- **Carte du pipeline** : `docs/pipeline-map-2026-09-29.md` — où vit la meilleure version de chaque étape, ce que la prod exécute vraiment, ordre de consolidation.
-- **Branches d'archive** (ne pas développer dessus, lire seulement) : `codex/full-stack-benchmark-2026-09-12` (Director 2.2 / Second Brain, non branchés), `codex/clipping-quality-2026-09-05`, `teste-pipeline`, `archive/pricp-prototype-2026-08-09`, `archive/draft/parallel-workers`, `archive/deploy/hetzner-setup`, `archive/infra/vps-bootstrap`.
-- **PR ouvertes** : #5 (UI edit-axis), #3 (Vercel Analytics), #7 (pages SEO déjà en ligne).
-- **Jamais mesuré à ce jour** : taux de clips publiables jugé par un humain ; job réel de bout en bout en prod. C'est la priorité avant toute nouvelle fonctionnalité.
+- **Prod** : web sur Vercel (https://www.clipsfactory.app) ; API + worker sur le **Mac Studio M1 Max** (services launchd `com.clipfactory.api` / `com.clipfactory.worker`, runbook `docs/mac-studio-backend.md`, contrôle `ops/macos/doctor.sh`).
+- **Pipeline** (`docs/pipeline.md`) : le moteur de rendu EDL (`clip_render` → `edl` → `edl_render`) est appelé pour **chaque** clip depuis la PR #8 ; ancrage strict sur les mots ; ASR `openai/whisper-large-v3` via OpenRouter (repli whisper-1, arrêt le 26/02/2027) ; modèles dans `apps/worker/models.lock.toml` ; juge vidéo natif disponible en **observation** (`CLIP_JUDGE_ENABLED`, désactivé par défaut).
+- **Banc golden B0** (PR #14, #21) : harnais `apps/worker/scripts/golden_run.py` sur PostgreSQL jetable, mesure de référence du 02/10 (16 clips) ; notes humaines **toujours en attente**.
+- **Tests** : `pytest apps/worker/tests` (~600 tests hors ligne en décembre 2026) + intégration PostgreSQL `tests/integration` (CI `pipeline-quality.yml`).
+- **PR ouvertes** : voir GitHub (`gh pr list`) ; la liste écrite ici se périmait en quelques jours.
+- **Jamais mesuré à ce jour** : taux de clips publiables jugé par un humain. C'est la priorité avant toute nouvelle fonctionnalité.
 
 ## Feuille de route et canal entre agents
 

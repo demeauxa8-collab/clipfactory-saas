@@ -331,6 +331,8 @@ class JobContext:
     # Bonus signal, absent far more often than not (young video, few views,
     # non-YouTube source, network down). Never gate a step on it.
     audience_heatmap: AudienceHeatmap | None = None
+    # ISO 639-1 code declared by the platform, handed to the ASR (None = auto).
+    source_language: str | None = None
     story_arcs: list[StoryArc] = field(default_factory=list)
     montage_candidates: list[MontageCandidate] = field(default_factory=list)
 

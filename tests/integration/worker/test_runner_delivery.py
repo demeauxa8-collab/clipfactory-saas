@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -171,3 +172,108 @@ async def test_canceled_attempt_refunds_and_propagates(
             == "worker_interrupted"
         )
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+async def test_montage_row_stores_edited_duration_and_arc_reasons(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    words = runner.transcribe.return_value.words
+    montage = StoryArc(
+        "Bet and result",
+        "setup_payoff",
+        [
+            ArcSegmentSpec("setup", 1.0, 9.45, " ".join(w.word for w in words[2:19])),
+            ArcSegmentSpec("payoff", 61.0, 69.45, " ".join(w.word for w in words[122:139])),
+        ],
+        "Complete promise and payoff",
+        90,
+        "low",
+        link_reason="The second moment answers the first",
+        campaign_fit_reason="The audience asked for the result",
+    )
+    monkeypatch.setattr(runner, "_run_simple_path", AsyncMock(return_value=[montage]))
+
+    async def render(**kwargs):
+        output = Path(kwargs["out_path"])
+        output.write_bytes(b"mock rendered bytes")
+        manifest = output.with_suffix(".manifest.json")
+        manifest.write_text("{}")
+        return SimpleNamespace(rendered_duration_seconds=16.9, manifest_path=str(manifest))
+
+    monkeypatch.setattr(runner, "render_prepared_candidate", render)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        clip = await conn.fetchrow("select * from clips where job_id = $1", job_id)
+    assert clip is not None
+    segments = json.loads(clip["segments"])
+    assert len(segments) == 2
+    edited = sum(s["end"] - s["start"] for s in segments)
+    assert abs(float(clip["duration_seconds"]) - edited) < 0.002
+    assert float(clip["duration_seconds"]) < 20  # not the 60 s source span
+    assert {s["link_reason"] for s in segments} == {"The second moment answers the first"}
+    assert {s["campaign_fit_reason"] for s in segments} == {"The audience asked for the result"}
+
+
+async def test_download_failure_category_reaches_the_job_error(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    from app.pipeline.ffmpeg import YtDlpError
+
+    async def refuse(url, workdir):
+        raise YtDlpError(
+            "[login_required] yt-dlp: Sign in to confirm your age",
+            category="login_required",
+            stderr_tail="ERROR: Sign in to confirm your age",
+        )
+
+    monkeypatch.setattr(runner, "yt_dlp_download", refuse)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+    assert job["status"] == "failed"
+    assert job["error_code"] == "download_failed"
+    assert job["error_message"].startswith("[login_required] yt-dlp:")
+
+
+async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    settings = runner.get_settings().model_copy(
+        update={"clip_judge_enabled": True, "openrouter_api_key": "test-key"}
+    )
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    verdicts = iter([
+        {"mode": "observation_only", "status": "ok", "publishable": False,
+         "reason": "Ends mid-sentence.", "tokens_in": 10, "tokens_out": 2},
+        {"mode": "observation_only", "status": "failed", "error_type": "ClipJudgeError"},
+    ])
+    monkeypatch.setattr(
+        runner, "_advisory_clip_verdict", AsyncMock(side_effect=lambda *a, **k: next(verdicts))
+    )
+    manifests = []
+
+    async def render(**kwargs):
+        if len(manifests) == 0 and not hasattr(render, "rejected"):
+            render.rejected = True
+            raise ClipRejected("test: rejected first candidate")
+        output = Path(kwargs["out_path"])
+        output.write_bytes(b"mock rendered bytes")
+        manifest = output.with_suffix(".manifest.json")
+        manifest.write_text("{}")
+        manifests.append(manifest)
+        return SimpleNamespace(rendered_duration_seconds=14.45, manifest_path=str(manifest))
+
+    monkeypatch.setattr(runner, "render_prepared_candidate", render)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetch("select * from clips where job_id = $1 order by idx", job_id)
+    assert job["status"] == "completed", job["error_message"]
+    assert len(clips) == 2  # a negative verdict and a failed judge deliver anyway
+    first, second = (json.loads(c["segments"])[0]["judge"] for c in clips)
+    assert first["publishable"] is False and first["status"] == "ok"
+    assert second == {"mode": "observation_only", "status": "failed",
+                      "error_type": "ClipJudgeError"}

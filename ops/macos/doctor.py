@@ -9,11 +9,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import asyncpg
 import httpx
 import redis
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from doctor_checks import (  # noqa: E402 - the doctor runs as a script
+    WHISPER_1_RETIREMENT,
+    CheckError,
+    pinned_yt_dlp_version,
+    web_origin,
+    yt_dlp_freshness,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 os.environ["PATH"] = "/opt/homebrew/bin:" + os.environ.get("PATH", "")
@@ -26,10 +36,6 @@ from app.services.storage import presigned_get_url
 from app.settings import get_settings
 
 failures = 0
-
-
-class CheckError(RuntimeError):
-    """An intentionally safe, user-facing reason with no credentials."""
 
 
 def check(name: str, operation) -> None:
@@ -130,14 +136,19 @@ def public_health():
 
 
 def cors_check():
+    # The browser sends the site's own origin: the one the API is configured to
+    # serve (WEB_BASE_URL), not a hard-coded historical deployment address.
+    s = require_settings()
+    origin = web_origin(s.web_base_url)
+    if s.env == "prod" and not origin.startswith("https://"):
+        raise CheckError("WEB_BASE_URL must be HTTPS in prod")
     response = httpx.options(
         "http://127.0.0.1:8000/health",
-        headers={"Origin": "https://clipfactory-saas.vercel.app",
-                 "Access-Control-Request-Method": "GET"}, timeout=10,
+        headers={"Origin": origin, "Access-Control-Request-Method": "GET"}, timeout=10,
     )
-    if response.headers.get("access-control-allow-origin") != "https://clipfactory-saas.vercel.app":
-        raise CheckError("CORS origin missing")
-    return "Vercel origin allowed"
+    if response.headers.get("access-control-allow-origin") != origin:
+        raise CheckError(f"CORS does not allow {origin}")
+    return f"{origin} allowed"
 
 
 async def database_check_async():
@@ -193,9 +204,13 @@ def provider_check(url: str, token: str):
 
 
 def asr_check():
-    backend = worker_env.get("ASR_BACKEND", "openai")
+    backend = worker_env.get("ASR_BACKEND", "openrouter")
     if backend == "openai":
-        return f"backend openai ({worker_env.get('OPENAI_TRANSCRIBE_MODEL') or 'whisper-1'})"
+        model = worker_env.get("OPENAI_TRANSCRIBE_MODEL") or "whisper-1"
+        detail = f"backend openai ({model})"
+        if model == "whisper-1":
+            detail += f" WARN: whisper-1 retires on {WHISPER_1_RETIREMENT.isoformat()}"
+        return detail
     if backend == "openrouter":
         model = (worker_env.get("OPENROUTER_TRANSCRIBE_MODEL")
                  or "openai/whisper-large-v3 (models.lock)")
@@ -229,8 +244,23 @@ def asr_check():
     return f"MLX decoded in {result.strip().splitlines()[-1]} s"
 
 
+def yt_dlp_binary() -> str:
+    configured = worker_env.get("YT_DLP_BIN")
+    if configured:
+        return configured
+    bundled = WORKER_DIR / ".venv/bin/yt-dlp"
+    return str(bundled) if bundled.is_file() else (shutil.which("yt-dlp") or "yt-dlp")
+
+
+def yt_dlp_freshness_check():
+    binary = yt_dlp_binary()
+    version = run(binary, "--version").strip().splitlines()[0]
+    pinned = pinned_yt_dlp_version(WORKER_DIR / "requirements.lock")
+    return f"{binary} " + yt_dlp_freshness(version, today=date.today(), pinned=pinned)
+
+
 def youtube_check():
-    binary = worker_env.get("YT_DLP_BIN") or shutil.which("yt-dlp")
+    binary = yt_dlp_binary()
     run(binary, "--simulate", "--remote-components", "ejs:github",
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ", timeout=90)
     return "public video accessible"
@@ -262,20 +292,29 @@ def sleep_check():
     return "sleep 0"
 
 
-check("Tools", tools_check)
-check("Redis", redis_check)
-check("Local API", lambda: health("http://127.0.0.1:8000/health"))
-check("Public API", public_health)
-check("CORS", cors_check)
-check("Database", lambda: (asyncio.run(database_check_async()), "select 1")[1])
-check("Storage", storage_check)
-check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",
-                                           worker_env.get("OPENROUTER_API_KEY", "")))
-check("OpenAI", lambda: provider_check("https://api.openai.com/v1/models/whisper-1",
-                                       worker_env.get("OPENAI_API_KEY", "")))
-check("Local ASR", asr_check)
-check("YouTube", youtube_check)
-check("Services", services_check)
-check("Disk", disk_check)
-check("Sleep", sleep_check)
-sys.exit(1 if failures else 0)
+def openai_check():
+    token = worker_env.get("OPENAI_API_KEY", "")
+    if not token and worker_env.get("ASR_BACKEND", "openrouter") != "openai":
+        # Only the documented whisper-1 fallback uses this key.
+        return "no key: ASR fallback to whisper-1 disabled WARN: optional"
+    return provider_check("https://api.openai.com/v1/models/whisper-1", token)
+
+
+if __name__ == "__main__":
+    check("Tools", tools_check)
+    check("Redis", redis_check)
+    check("Local API", lambda: health("http://127.0.0.1:8000/health"))
+    check("Public API", public_health)
+    check("CORS", cors_check)
+    check("Database", lambda: (asyncio.run(database_check_async()), "select 1")[1])
+    check("Storage", storage_check)
+    check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",
+                                               worker_env.get("OPENROUTER_API_KEY", "")))
+    check("OpenAI", openai_check)
+    check("Local ASR", asr_check)
+    check("yt-dlp", yt_dlp_freshness_check)
+    check("YouTube", youtube_check)
+    check("Services", services_check)
+    check("Disk", disk_check)
+    check("Sleep", sleep_check)
+    sys.exit(1 if failures else 0)

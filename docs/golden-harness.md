@@ -51,7 +51,10 @@ journal preloads the original media and heatmap cache before the job is claimed.
 The benchmark intercepts HTTP requests in its own process. Each actual attempt,
 including internal SDK retries, reserves a conservative cost ceiling before it
 can be sent. OpenRouter responses settle to `usage.cost`, even if their answer is
-discarded by the parser. OpenAI ASR uses returned duration at the Whisper tariff
+discarded by the parser; that includes the production ASR (OpenRouter
+`/audio/transcriptions`, reserved at the whisper-1 tariff from the source duration).
+The OpenAI key is optional, as in production: it only enables the whisper-1
+fallback, whose ASR uses returned duration at the Whisper tariff
 (rounded up to whole seconds). Anthropic uses returned usage at lock tariffs.
 Ambiguous failures and missing usage retain their reservation. Unknown models or
 endpoints fail closed. The ledger survives interruptions and cannot be reused or

@@ -171,6 +171,14 @@ class Budget:
                     raise ValueError("ASR requires known source duration")
                 model, stage = "whisper-1", "transcription"
                 bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
+            elif host == "openrouter.ai" and request.url.path.endswith("/audio/transcriptions"):
+                # OpenRouter STT (production ASR). Billed per second of audio;
+                # reserve at whisper-1's tariff (4x the observed price), settle
+                # on the usage.cost the reply carries.
+                if duration_context.get() <= 0:
+                    raise ValueError("ASR requires known source duration")
+                model, stage = "openrouter_stt", "transcription"
+                bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
             elif request.url.path.endswith(("/chat/completions", "/messages")):
                 body = json.loads(await request.aread())
                 model, stage, bound = budget.quote(body)
@@ -189,7 +197,10 @@ class Budget:
             try:
                 data = response.json()
                 usage = data.get("usage", {})
-                if stage == "transcription" and response.is_success and "duration" in data:
+                if (
+                    stage == "transcription" and host == "api.openai.com"
+                    and response.is_success and "duration" in data
+                ):
                     amount = Decimal(math.ceil(float(data["duration"]))) * Decimal("0.0001")
                     budget.settle(
                         entry, amount, "asr_duration_tariff", duration_seconds=data["duration"]

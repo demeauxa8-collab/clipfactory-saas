@@ -1,4 +1,5 @@
 import asyncio
+import re
 import shutil
 from dataclasses import replace
 
@@ -8,6 +9,7 @@ from app.models import Transcript, TranscriptWord
 from app.pipeline.edl import (
     EditIntentPlan,
     EditShotIntent,
+    EDLValidationError,
     EffectIntent,
     FramingIntent,
     FramingRegion,
@@ -135,7 +137,17 @@ def test_plan_uses_one_input_per_decode_island_and_reorders_shots() -> None:
     assert "[island_1_v_0]trim=start=0.000" in render_plan.filter_complex
     assert "[island_0_v_0]trim=start=0.000" in render_plan.filter_complex
     assert "concat=n=6:v=1:a=0[v_concat]" in render_plan.filter_complex
-    assert "acrossfade=d=0.008:o=0:c1=tri:c2=tri[a_concat]" in render_plan.filter_complex
+    # Audio joints: per-shot fades then one butt join that keeps every shot's
+    # exact length (no overlapping crossfade).
+    assert "concat=n=6:v=0:a=1[a_concat]" in render_plan.filter_complex
+    assert "acrossfade" not in render_plan.filter_complex
+    assert len(render_plan.joint_fades) == 5
+    # Fixture shots have the default 120 ms post-roll and no pre-roll: each
+    # outgoing side fades over 40 ms of silence, each incoming side only gets
+    # the 8 ms declick because its first word starts on the cut.
+    assert {(f.out_ms, f.in_ms) for f in render_plan.joint_fades} == {(40, 8)}
+    assert render_plan.filter_complex.count("afade=t=in:st=0:d=0.008") == 5
+    assert render_plan.filter_complex.count(":d=0.04[a_base_") == 5
     assert "trim=duration=" in render_plan.filter_complex
 
 
@@ -405,8 +417,95 @@ def test_closed_transition_catalogue_becomes_duration_preserving_filters() -> No
     assert "drawbox=x=0:y=0:w=iw:h=ih:color=white@0.45" in render_plan.filter_complex
     assert "brightness='if(between(t," in render_plan.filter_complex
     assert "contrast='if(between(t," in render_plan.filter_complex
-    assert "fade=t=out" not in render_plan.filter_complex
+    # No video fade-to-black/white for these three (audio afades are separate).
+    assert not re.search(r"(?<!a)fade=t=(out|in)", render_plan.filter_complex)
     assert "eq=contrast=1.18:saturation=1.12" in render_plan.filter_complex
+
+
+def _two_shot_edl(*, transition: str, onset_ms: int | None = None, pre_roll_ms: int = 0):
+    transcript = _transcript()
+    plan = EditIntentPlan(
+        schema_version="2.0",
+        editorial_thesis="Setup then payoff from a later scene.",
+        shots=(
+            EditShotIntent(shot_id="setup", role="hook", from_word_id=0, to_word_id=3,
+                           transition_out=transition, post_roll_ms=300),
+            EditShotIntent(shot_id="payoff", role="payoff", from_word_id=4, to_word_id=7,
+                           pre_roll_ms=pre_roll_ms, onset_ms=onset_ms),
+        ),
+    )
+    return compile_edit_intent(plan, transcript, source_duration_ms=20_000), transcript
+
+
+def test_white_dip_fades_both_sides_of_a_scene_change_without_trimming():
+    edl, transcript = _two_shot_edl(transition="white_dip", pre_roll_ms=200)
+    plan = compile_ffmpeg_render_plan(edl, transcript)
+    first_frames = edl.shots[0].timeline_out_frame - edl.shots[0].timeline_in_frame
+    assert f"fade=t=out:s={first_frames - 3}:n=3:color=white[v_shot_0]" in plan.filter_complex
+    assert "setsar=1,fade=t=in:s=0:n=3:color=white[v_shot_1]" in plan.filter_complex
+    assert [t.kind for t in plan.transitions] == ["white_dip"]
+    assert plan.duration_ms == edl.duration_ms
+    # Silence on both sides of this joint: full 40 ms audio fades.
+    assert plan.joint_fades[0].out_ms == 40 and plan.joint_fades[0].in_ms == 40
+
+
+def test_hard_cut_has_no_video_fade_and_an_onset_keeps_only_the_declick():
+    edl, transcript = _two_shot_edl(transition="hard_cut", onset_ms=7_930)
+    plan = compile_ffmpeg_render_plan(edl, transcript)
+    assert "color=white" not in plan.filter_complex
+    # The incoming shot opens on its measured attack: an 8 ms ramp, not 40 ms.
+    assert plan.joint_fades[0].in_ms == 8 and plan.joint_fades[0].out_ms == 40
+
+
+def test_white_dip_can_never_end_the_clip():
+    transcript = _transcript()
+    plan = EditIntentPlan(
+        "2.0", "thesis",
+        (EditShotIntent(shot_id="only", role="hook", from_word_id=0, to_word_id=3,
+                        transition_out="white_dip"),),
+    )
+    with pytest.raises(EDLValidationError, match="final shot transition_out"):
+        compile_edit_intent(plan, transcript, source_duration_ms=20_000)
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe not installed",
+)
+def test_real_white_dip_whitens_the_frames_at_the_joint(tmp_path) -> None:
+    async def run():
+        source = tmp_path / "source.mp4"
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "color=c=0x202020:size=640x360:rate=30:duration=10",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=10",
+            "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", str(source),
+        )
+        assert await proc.wait() == 0
+        edl, transcript = _two_shot_edl(transition="white_dip", pre_roll_ms=200)
+        edl = replace(edl, width=360, height=640)
+        output = tmp_path / "dip.mp4"
+        duration = await render_compiled_edl(
+            source=str(source), edl=edl, transcript=transcript, out_path=str(output),
+        )
+        joint = edl.shots[0].timeline_out_frame
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-hide_banner", "-nostats", "-i", str(output),
+            "-vf", "signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-",
+            "-f", "null", "-", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        out, _ = await proc.communicate()
+        luma = [float(v) for v in re.findall(r"YAVG=(\d+(?:\.\d+)?)", out.decode())]
+        return edl, duration, luma, joint
+
+    edl, duration, luma, joint = asyncio.run(run())
+    assert duration == pytest.approx(edl.duration_frames / edl.fps, abs=(1 / edl.fps) + 0.012)
+    assert len(luma) == edl.duration_frames
+    away = luma[joint - 20]
+    assert luma[joint - 1] > away + 100  # last outgoing frame almost white
+    assert luma[joint] > away + 100  # first incoming frame still almost white
+    assert luma[joint + 5] == pytest.approx(away, abs=8)  # back to the scene
 
 
 async def _render_synthetic_edl(tmp_path):

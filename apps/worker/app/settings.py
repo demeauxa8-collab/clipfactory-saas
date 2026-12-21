@@ -1,4 +1,6 @@
+import sys
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -9,6 +11,12 @@ from . import models_lock
 
 def _locked(stage: str):
     return Field(default_factory=lambda: models_lock.stage_model(stage))
+
+
+def _bundled_tool(name: str) -> str:
+    """The console script installed next to this interpreter, else the bare name."""
+    candidate = Path(sys.executable).parent / name
+    return str(candidate) if candidate.is_file() else name
 
 
 class Settings(BaseSettings):
@@ -32,16 +40,19 @@ class Settings(BaseSettings):
 
     # ---------------- Providers ----------------
 
-    # Transcription (OpenAI direct — no equivalent cheaper)
-    openai_api_key: str
-    # Every model default below comes from apps/worker/models.lock.toml (the
-    # single source of truth). Env vars still override a stage for one host.
-    # whisper-1 is required for word timestamps: the gpt-4o-*-transcribe family
-    # rejects verbose_json, which transcribe() asks for.
-    openai_transcribe_model: str = _locked("transcription")
-    asr_backend: Literal["openai", "mlx_whisper", "openrouter"] = "openai"
-    openrouter_transcribe_model: str = _locked("transcription_openrouter")
+    # Transcription. Every model default below comes from
+    # apps/worker/models.lock.toml (the single source of truth); env vars still
+    # override a stage for one host. Production transcribes through OpenRouter
+    # (openai/whisper-large-v3). OpenAI direct (whisper-1, retiring 2027-02-26)
+    # is only the documented fallback, so its key is optional unless
+    # ASR_BACKEND=openai.
+    asr_backend: Literal["openai", "mlx_whisper", "openrouter"] = "openrouter"
+    openrouter_transcribe_model: str = _locked("transcription")
+    openai_api_key: str = ""
+    openai_transcribe_model: str = _locked("transcription_fallback")
     mlx_whisper_model: str = _locked("transcription_local")
+    # Fall back to OpenAI when the primary ASR fails; effective only when
+    # OPENAI_API_KEY is set (otherwise the primary error is raised as is).
     asr_fallback_to_openai: bool = True
 
     # Primary LLM stack (OpenRouter — text + vision deep + vision cheap)
@@ -81,12 +92,24 @@ class Settings(BaseSettings):
     worker_poll_interval: int = 2
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
-    yt_dlp_bin: str = "yt-dlp"
+    # Defaults to the yt-dlp pinned in this environment (requirements.lock), so
+    # an unset YT_DLP_BIN runs the reviewed version rather than whatever the
+    # system PATH happens to carry. YT_DLP_BIN still overrides it.
+    yt_dlp_bin: str = Field(default_factory=lambda: _bundled_tool("yt-dlp"))
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge
     # 403 bot-blocks when downloading. Empty disables the flag.
     yt_dlp_cookies_from_browser: str = ""
+    # Highest source resolution requested from yt-dlp. The 9:16 crop keeps ~31%
+    # of a 16:9 frame: 1080p gives it 607 px of real width instead of 405 px.
+    source_max_height: int = Field(default=1080, ge=240, le=2160)
+    # Retention: when an attempt ends (completed or failed), its working
+    # directory and the downloaded source are deleted; delivered clips and their
+    # manifests stay in storage. KEEP_SOURCES=true moves the source aside first
+    # (into KEPT_SOURCES_DIR, default <WORKER_TMP_DIR>/kept-sources) for debugging.
+    keep_sources: bool = False
+    kept_sources_dir: str = ""
 
     # ---------------- Pipeline routing ----------------
 
@@ -114,6 +137,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _derive_costs(self) -> "Settings":
+        if self.asr_backend == "openai" and not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY is required when ASR_BACKEND=openai")
         if self.storage_backend == "local" and not self.storage_local_dir:
             raise ValueError("STORAGE_LOCAL_DIR is required for local storage")
         if self.storage_backend == "r2" and not all(
