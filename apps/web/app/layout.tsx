@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import { headers } from "next/headers";
-import { LANG_HEADER, parseLocale } from "@/lib/locale";
 import { SITE } from "@/lib/site";
 import { Analytics } from "@/components/analytics";
 import "./globals.css";
@@ -66,19 +64,20 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // middleware.ts derives the page language from the URL (/en and /guides are
-  // English, everything else — including /app — is French).
-  const lang = parseLocale((await headers()).get(LANG_HEADER));
+  // French is the master language. Reading the URL here (headers()) would make
+  // every marketing page dynamic, so English pages declare lang="en" on their
+  // own outermost element instead (SitePage, AppleEditAxis). A per-language
+  // root layout (route groups) can replace this once app/app is not in flux.
   return (
     // Browser auto-translation rewrites text nodes behind React, which then
     // crashes on the next update ("Application error: a client-side exception").
-    <html lang={lang} translate="no">
+    <html lang="fr" translate="no">
       <body className={`${inter.variable} min-h-dvh flex flex-col`}>
         <a className="cf-skip-link" href="#main-content">
-          {lang === "en" ? "Skip to main content" : "Aller au contenu principal"}
+          Aller au contenu principal
         </a>
         <Analytics />
         {children}
