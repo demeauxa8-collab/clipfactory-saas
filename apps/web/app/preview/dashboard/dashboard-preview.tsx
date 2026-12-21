@@ -71,7 +71,7 @@ const jobs: { url: string; status: JobStatus; clips: number; time: string }[] =
       time: "22 min source",
     },
     {
-      url: "vimeo.com/client-workshop",
+      url: "youtube.com/watch?v=client-workshop",
       status: "analyzing",
       clips: 3,
       time: "31 min source",

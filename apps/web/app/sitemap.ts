@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 
-import { SITE_ROUTES, type SiteRouteKey } from "@/content/pages";
+import { GUIDES } from "@/content/doc";
+import { SEO_ROUTES, SITE_ROUTES, type SiteRouteKey } from "@/content/pages";
 import { SITE } from "@/lib/site";
 
 const PRIORITY: Record<SiteRouteKey, number> = {
@@ -11,6 +12,10 @@ const PRIORITY: Record<SiteRouteKey, number> = {
   compare: 0.8,
   faq: 0.7,
   about: 0.6,
+  notice: 0.3,
+  terms: 0.3,
+  sales: 0.4,
+  privacy: 0.3,
 };
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -20,7 +25,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     (["fr", "en"] as const).map((locale) => ({
       url: `${SITE.url}${SITE_ROUTES[key][locale]}`,
       lastModified,
-      changeFrequency: key === "home" ? ("weekly" as const) : ("monthly" as const),
+      changeFrequency:
+        key === "home"
+          ? ("weekly" as const)
+          : ["notice", "terms", "sales", "privacy"].includes(key)
+            ? ("yearly" as const)
+            : ("monthly" as const),
       priority: PRIORITY[key],
       alternates: {
         languages: {
@@ -30,11 +40,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       },
     })),
   );
-  const legal = ["/legal/terms", "/legal/privacy"].map((path) => ({
+  // SEO pages without an exact twin: French articles, English guides.
+  const articles = [
+    { path: SEO_ROUTES.clippingIa, priority: 0.7 },
+    { path: SEO_ROUTES.clippingTools, priority: 0.7 },
+    { path: SEO_ROUTES.guides, priority: 0.6 },
+    ...GUIDES.guides.map((guide) => ({ path: `${SEO_ROUTES.guides}/${guide.slug}`, priority: 0.6 })),
+  ].map(({ path, priority }) => ({
     url: `${SITE.url}${path}`,
     lastModified,
-    changeFrequency: "yearly" as const,
-    priority: 0.3,
+    changeFrequency: "monthly" as const,
+    priority,
   }));
-  return [...pages, ...legal];
+  return [...pages, ...articles];
 }
