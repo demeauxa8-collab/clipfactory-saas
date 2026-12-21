@@ -265,6 +265,20 @@ def test_score_and_select_respect_eligibility_caps_and_contrast_rules():
     assert all(0 <= r["score"] <= 1 for r in scored)
 
 
+def test_scrolled_videos_need_a_niche_keyword():
+    from app.refmine.ranking import primary_niche
+
+    feed = _row("f", "F", 10)
+    feed["discovered"] = [("infopreneur", "channel_feed")]
+    feed["tags"] = []
+    assert primary_niche(feed, ["infopreneur"], {"infopreneur": ["business"]}) is None
+    feed["title"] = "Mon BUSINESS à 19 ans"
+    assert primary_niche(feed, ["infopreneur"], {"infopreneur": ["business"]}) == "infopreneur"
+    found = _row("s", "S", 10, title="Recette de cuisine")
+    found["tags"] = []
+    assert primary_niche(found, ["infopreneur"], {"infopreneur": ["business"]}) == "infopreneur"
+
+
 def test_parse_json3_and_agreement(tmp_path):
     path = tmp_path / "v.fr-orig.json3"
     path.write_text(

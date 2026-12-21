@@ -27,10 +27,43 @@ def _ts(iso: str) -> float:
     return dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
 
 
-def primary_niche(row: dict[str, Any], niche_order: list[str]) -> str | None:
-    """A video discovered by several niches belongs to the first one in priority order."""
-    found = {niche for niche, _ in row.get("discovered", [])}
-    return next((n for n in niche_order if n in found), None)
+def _folded(text: str) -> str:
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def on_topic(row: dict[str, Any], keywords: list[str]) -> bool:
+    """Any niche keyword in the title, the tags or the start of the description."""
+    haystack = _folded(
+        " ".join(
+            [row.get("title", ""), " ".join(row.get("tags", [])), row.get("description", "")[:500]]
+        )
+    )
+    return any(_folded(k) in haystack for k in keywords)
+
+
+def primary_niche(
+    row: dict[str, Any],
+    niche_order: list[str],
+    keywords: dict[str, list[str]] | None = None,
+) -> str | None:
+    """A video discovered by several niches belongs to the first one in priority order.
+
+    Search results are on topic by construction. A video met while scrolling an account
+    counts for the niche only if it carries one of the niche keywords: accounts also
+    post off-topic content.
+    """
+    for niche in niche_order:
+        origins = {origin for n, origin in row.get("discovered", []) if n == niche}
+        if not origins:
+            continue
+        if any(o.startswith("search") for o in origins):
+            return niche
+        if keywords is None or on_topic(row, keywords.get(niche, [])):
+            return niche
+    return None
 
 
 def rejection(row: dict[str, Any], as_of_ts: float, rules: Eligibility) -> str | None:
@@ -65,7 +98,11 @@ def _percentiles(values: list[float]) -> list[float]:
 
 
 def score_rows(
-    rows: list[dict[str, Any]], as_of_ts: float, rules: Eligibility, niche_order: list[str]
+    rows: list[dict[str, Any]],
+    as_of_ts: float,
+    rules: Eligibility,
+    niche_order: list[str],
+    keywords: dict[str, list[str]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Eligible rows with metrics and a [0, 1] score, ranked within their niche.
 
@@ -76,7 +113,7 @@ def score_rows(
     rejected: dict[str, int] = defaultdict(int)
     kept = []
     for row in rows:
-        niche = primary_niche(row, niche_order)
+        niche = primary_niche(row, niche_order, keywords)
         if niche is None:
             rejected["no_niche"] += 1
             continue

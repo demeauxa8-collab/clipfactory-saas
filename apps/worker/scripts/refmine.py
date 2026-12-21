@@ -105,7 +105,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     as_of = dt.datetime.fromisoformat(args.as_of).replace(tzinfo=dt.UTC).timestamp()
     niches = args.niches.split(",")
     rules = Eligibility(max_duration_s=args.max_duration)
-    scored, rejected = score_rows(store.latest_videos(), as_of, rules, niches)
+    keywords = json.loads(args.keywords.read_text(encoding="utf-8")) if args.keywords else None
+    scored, rejected = score_rows(store.latest_videos(), as_of, rules, niches, keywords)
     rows = []
     counts = {}
     for niche in niches:
@@ -350,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--per-channel-cap", type=int, default=2)
     p.add_argument("--bottom-min-subscribers", type=int, default=1000)
     p.add_argument("--max-duration", type=float, default=90)
+    p.add_argument("--keywords", type=Path, help="JSON {niche: [keywords]} for scrolled videos")
     p.add_argument("--export", type=Path)
     p.set_defaults(func=cmd_rank)
 
