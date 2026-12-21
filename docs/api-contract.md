@@ -33,8 +33,9 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (presigned R2 URL, TTL 10 min) | — |
-| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro" }` | `{ "checkout_url": str }` | 5/hour |
+| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min) | — |
+| GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
+| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 5/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 5/hour |
 
 ### Admin (Bearer + profiles.is_admin = true)
@@ -110,6 +111,14 @@ order and exposes each job's `series_id` and `series_position`. Sources run one
 after another; a failed video does not block later videos. Credits are charged
 separately from each detected source duration. The clip's `job_id` identifies its
 source. A series does not combine footage from different videos into one clip.
+
+Free trial: an account that never paid gets 15 credits once and may run one
+video of 15 minutes at most, with 3 clips at most and one source per series
+(`trial_entitlements`, see `db-schema.md`). A video that fails gives the trial
+back, within three attempts. Its clips play through `/clips/{id}/preview`;
+`/clips/{id}/download` answers 402 `upgrade_required` until a plan is paid.
+A trial account can open a checkout: only a live paid subscription sends the
+buyer to the portal instead.
 
 Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
 to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
@@ -227,9 +236,20 @@ Notes :
 | Event | Effect |
 | --- | --- |
 | `checkout.session.completed` | Create / upsert subscription, grant the purchased plan's credits via `credit_ledger` (reason: `subscription_grant`). |
-| `invoice.paid` | If `billing_reason = subscription_cycle`, grant the purchased plan's credits (reason: `subscription_renewal`). |
-| `customer.subscription.updated` | Update local plan, status and period end from the billed Stripe price. |
+| `invoice.paid` | If `billing_reason = subscription_cycle`, grant the purchased plan's credits (reason: `subscription_renewal`). The subscription is read from `parent.subscription_details` (API 2025-03-31.basil and later) or `subscription` (older payloads). |
+| `customer.subscription.created` | Same as `updated`. |
+| `customer.subscription.updated` | Update local plan, status and period from the billed Stripe price (period read on the subscription item since basil). A plan switch inside a period (Starter -> Pro) tops the period up to the new plan's credits at once (reason: `upgrade_grant`), at most once per subscription and period (`subscription_period_credits`). |
 | `customer.subscription.deleted` | Mark subscription `canceled`. Credits already granted are not revoked. |
+
+The endpoint subscribes to exactly `billing.HANDLED_EVENT_TYPES` on
+`billing.STRIPE_API_VERSION` (2025-04-30.basil); `ops/stripe/bootstrap.py`
+creates it that way.
+
+Checkout sessions require consent to the terms (`consent_collection.terms_of_service`,
+with a sentence linking to `${WEB_BASE_URL}/cgv` in which the buyer asks for
+immediate access and waives the withdrawal right, in the `locale` of the app),
+collect the billing address and a business tax ID, save them on the Stripe
+customer (`customer_update`), and accept promotion codes.
 
 Idempotency: every event and its business changes are committed in one database
 transaction. Processing failure rolls both back and returns HTTP 503 for a
@@ -249,7 +269,9 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `turnstile_not_configured` | 503 | Turnstile secret missing on API |
 | `turnstile_unavailable` | 502 | Cloudflare verification endpoint unavailable |
 | `turnstile_failed` | 403 | Turnstile token invalid |
-| `no_active_subscription` | 422 | user has no active sub when creating a job |
+| `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
+| `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
+| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; the preview stays available |
 | `insufficient_credits` | 422 | balance <= 0 |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |

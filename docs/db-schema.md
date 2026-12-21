@@ -8,6 +8,9 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/0004_admin_flag.sql` — flag admin + public stats
 - `db/migrations/0005_analytics_events.sql` — `analytics_events` + vue `analytics_daily` (appliquée le 2026-06-23)
 - `db/migrations/0006_clip_series.sql` — limite de sources par forfait, séries multi-vidéos et ordre de traitement. Appliquée au projet Supabase `jsjaizcnjvghoduvyyea` le 2026-09-25 (`20260925153547 clip_series_pro_plan`). Le `0005_job_leasing.sql` d'une ancienne branche devra porter un numéro ultérieur s'il est repris.
+- `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant` et `upgrade_grant` de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
+- `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
+- `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement, pour le complément Starter -> Pro.
 
 ## Overview
 
@@ -81,6 +84,21 @@ authenticated users SELECT on their own series only; creation goes through
 the API using the service role.
 
 Everything else (updates to `subscriptions`, `credit_ledger` inserts, `clips` inserts, `stripe_events`) goes through the FastAPI backend using the service_role key, which bypasses RLS.
+
+## Essai gratuit (20261222100100)
+
+L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout.
+
+| Objet | Rôle |
+| --- | --- |
+| `plan_definitions` `trial` | Limites : 15 crédits, 15 min, 3 clips, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
+| `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
+| `trial_claims` | Un essai par adresse normalisée (minuscules ; Gmail sans points ni `+suffixe`). Conservé si le compte est supprimé. |
+| `trial_blocked_domains` | Domaines sans essai : quelques jetables + domaines réservés (`example.com`…). Les opérateurs peuvent en ajouter. |
+| `grant_trial(user_id)` | Accorde l'essai si le compte est éligible ; idempotente. Appelée par `handle_new_user` (dans un savepoint : un échec est un WARNING et ne bloque jamais l'inscription), par le rattrapage de la migration et par l'API à la première admission. |
+| `trial_entitlements` (vue, `security_invoker`) | Seule définition de « en essai » (essai accordé, aucun abonnement passé au-delà du premier paiement) et de « vidéo utilisée » (un job non échoué, ou trois tentatives). Lue par l'API, le worker et l'app ; un client ne voit que sa ligne. |
+
+Les fonctions et tables de l'essai sont fermées à `anon`/`authenticated` (sauf la vue, en lecture pour `authenticated`).
 
 ## Migration policy
 

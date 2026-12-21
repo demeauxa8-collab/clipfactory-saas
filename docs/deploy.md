@@ -33,6 +33,19 @@ Verify with `select count(*) from information_schema.tables where table_schema =
 
 ## Step 2 — Stripe (≈ 15 min)
 
+Since 22/12/2026, steps 2 to 6 are done by `ops/stripe/bootstrap.py` (idempotent,
+same in test and live mode, never prints a secret; run it with `--dry-run` first):
+
+```bash
+STRIPE_SECRET_KEY=sk_... API_BASE_URL=https://<api> WEB_BASE_URL=https://<site> \
+  apps/api/.venv/bin/python ops/stripe/bootstrap.py --webhook-secret-file /path/outside/repo
+```
+
+It prints the values to report (`STRIPE_STARTER_PRICE_ID`,
+`STRIPE_PORTAL_CONFIGURATION_ID`, the `plan_definitions` updates). Checkout
+requires consent to the terms: set **Settings → Public details → Terms of service**
+to `${WEB_BASE_URL}/cgv` in each mode. The manual steps below remain as reference.
+
 1. Create an FR Stripe account at `https://dashboard.stripe.com`.
 2. **Products** → create "Starter" with a **recurring price** of 29 EUR / month (no trial in V1).
 3. Copy the `price_…` ID into `STRIPE_STARTER_PRICE_ID`.
