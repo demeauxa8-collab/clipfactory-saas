@@ -490,6 +490,8 @@ def build_v2(
     # The teaser shares the body's framing decision (same speaker, same set).
     if teaser_sel is not None:
         framed[0] = replace(framed[0], framing=framed[1].framing, center_x=framed[1].center_x)
+    if framed[-1].framing == "locked_face":
+        settings = settings.model_copy(update={"caption_y": settings.caption_y_face})
     protect = frozenset({moment["payoff_first"], *plan["refinement"]["unverified_boundaries"]})
     timing = plan_timing(
         transcript,

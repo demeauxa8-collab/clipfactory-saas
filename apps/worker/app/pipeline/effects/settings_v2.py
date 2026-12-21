@@ -22,16 +22,18 @@ class HooksLabSettings(EffectsSettings):
     max_unverified_gap_s: float = Field(default=8.0, ge=0.6)
     filler_isolation_s: float = Field(default=0.04, ge=0.02)
 
-    # Captions.
+    # Captions. On a locked face the chest sits under the chin: captions go there, clear
+    # of the face and of prints on clothing; on a wide shot they stay under the picture.
     caption_words_max: int = Field(default=3, ge=1, le=4)
     caption_uppercase: bool = True
+    caption_y_face: int = Field(default=1150, ge=900, le=1520)
 
     # Hook title: from the first frame, on a translucent band.
     hook_title_end_s: float = Field(default=3.0, ge=1.5, le=60)
     hook_title_y: int = Field(default=300, ge=260, le=700)
-    hook_title_size: int = Field(default=58, ge=40, le=72)
-    hook_title_min_size: int = Field(default=44, ge=36, le=72)
-    hook_band_opacity: float = Field(default=0.62, gt=0, le=1)
+    hook_title_size: int = Field(default=68, ge=40, le=80)
+    hook_title_min_size: int = Field(default=50, ge=36, le=80)
+    hook_band_opacity: float = Field(default=0.7, gt=0, le=1)
 
     # Ruptures: cut-zooms at word boundaries.
     rupture_first_before_s: float = Field(default=1.5, gt=0.5, le=3)
