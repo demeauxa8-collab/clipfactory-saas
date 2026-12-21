@@ -234,6 +234,7 @@ def _rates(clips):
         key: sum(bool(c["metrics"][key]) for c in clips) / n if n else None
         for key in (
             "suspended_ending",
+            "suspended_ending_word_level",
             "any_segment_suspended",
             "dependent_opening",
             "cut_inside_word",

@@ -84,16 +84,28 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
             and s.get("text", "").rstrip().rstrip("\"'»”)] ").endswith((".", "?", "!", "…"))
             for s in sentences
         )
+        # A start placed on a measured acoustic onset (onset.py) lies inside
+        # the previous word's ASR span by design: the audio, not the ASR,
+        # says where that word ends. Only the other edges are checked.
+        onset_start = shot.get("onset_ms") is not None
+        edges = (end,) if onset_start else (start, end)
         cut_word = any(
-            w["start"] + 0.001 < edge < w["end"] - 0.001 for edge in (start, end) for w in words
+            w["start"] + 0.001 < edge < w["end"] - 0.001 for edge in edges for w in words
         )
+        # Word-level punctuation (what large-v3 returns): the last word itself
+        # ends a sentence. The segment-end test above needs short ASR
+        # segments and flags almost every large-v3 ending.
+        word_terminal = last["word"].rstrip("\"'»”)] ").endswith((".", "?", "!", "…"))
         flags.append(
             {
                 "suspended_ending": connector or not boundary,
                 "ending_connector": connector,
                 "sentence_end_match": boundary,
+                "word_sentence_end": word_terminal,
+                "suspended_ending_word_level": connector or not word_terminal,
                 "dependent_opening": normalize(first["word"]) in OPENING,
                 "cut_inside_word": cut_word,
+                "starts_on_measured_onset": onset_start,
             }
         )
     qc = manifest["technical_qc"]
@@ -102,6 +114,9 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
         "segments": flags,
         "suspended_ending": flags[-1]["suspended_ending"] if flags else None,
         "any_segment_suspended": any(s["suspended_ending"] for s in flags),
+        "suspended_ending_word_level": (
+            flags[-1]["suspended_ending_word_level"] if flags else None
+        ),
         "dependent_opening": flags[0]["dependent_opening"] if flags else None,
         "cut_inside_word": any(s["cut_inside_word"] for s in flags),
         "black_seconds": sum(b - a for a, b in union(qc.get("black_intervals", []))),

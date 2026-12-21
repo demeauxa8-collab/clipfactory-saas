@@ -513,3 +513,23 @@ def test_boundary_diagnostic_measures_the_distance_to_the_sentence_end():
     assert result["words_to_next_sentence_end"] == 3
     assert result["seconds_to_next_sentence_end"] == pytest.approx(1.5)
     assert result["opens_on_dependent_word"] is True
+
+
+def test_word_level_ending_and_onset_aware_cut_flags():
+    words = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.5}
+             for i, w in enumerate(["Bon", "voilà", "fini.", "Et", "après"])]
+    transcript = {"words": words, "sentences": [{"text": "Bon voilà fini. Et après", "end": 2.5}]}
+    render = {
+        "edl": {"shots": [{"source_in_ms": 430, "source_out_ms": 1500, "from_word_id": 1,
+                           "to_word_id": 2, "onset_ms": 430}]},
+        "technical_qc": {"duration_seconds": 1.07, "black_intervals": [],
+                         "silence_intervals": []},
+    }
+    metrics = clip_metrics(render, transcript)
+    # The segment-end test misses this large-v3 style ending; the word says ".".
+    assert metrics["suspended_ending"] is True
+    assert metrics["suspended_ending_word_level"] is False
+    # The start sits inside "Bon" by design (measured onset): not a cut word.
+    assert metrics["cut_inside_word"] is False
+    render["edl"]["shots"][0]["onset_ms"] = None
+    assert clip_metrics(render, transcript)["cut_inside_word"] is True
