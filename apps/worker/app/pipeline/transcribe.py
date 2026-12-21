@@ -16,13 +16,21 @@ log = structlog.get_logger()
 
 
 # --- French elision repair -------------------------------------------------
-# whisper-1 returns French elisions as separate, apostrophe-less tokens
-# ("J", "ai" for "j'ai"). We stitch them back together with the typographic
-# apostrophe so both the LLM prompt text and the burned-in captions read right.
+# ASRs split elisions in two ways, and both reached the captions:
+# - whisper-1 drops the apostrophe: "J", "ai" for "j'ai", "quelqu", "un";
+# - whisper-large-v3 (OpenRouter) keeps it on the second token: "C", "'est",
+#   "d", "'arriver" (251 such tokens on the October reference source), or on
+#   the first one: "quelqu'", "un".
+# We stitch them back with the typographic apostrophe so the LLM prompt text
+# and the burned-in captions read "C'est", not "C 'EST" or "QUELQU UN".
 _APOSTROPHE = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
+_APOSTROPHES = "'’"  # noqa: RUF001
 _ELIDED_TOKENS = frozenset(
-    {"j", "l", "d", "c", "s", "n", "m", "t", "qu", "jusqu", "puisqu", "lorsqu"}
+    {"j", "l", "d", "c", "s", "n", "m", "t", "qu", "jusqu", "puisqu", "lorsqu",
+     "quelqu", "presqu"}
 )
+# English clitics large-v3 also detaches ("it" + "'s", "don" + "'t").
+_ENGLISH_CLITICS = frozenset({"s", "t", "re", "ve", "ll", "d", "m"})
 # Vowels (+ h muet) that trigger elision when they open the following word.
 _ELISION_VOWELS = "aeiouyéèêëàâîïôûùh"
 
@@ -33,8 +41,10 @@ def _elision_starts_with_vowel(word: str) -> bool:
 
 
 def _merge_two(a: TranscriptWord, b: TranscriptWord) -> TranscriptWord:
+    left = a.word.strip().rstrip(_APOSTROPHES)
+    right = b.word.strip().lstrip(_APOSTROPHES)
     return TranscriptWord(
-        word=f"{a.word.strip()}{_APOSTROPHE}{b.word.strip()}",
+        word=f"{left}{_APOSTROPHE}{right}",
         start=a.start,
         end=b.end,
         probability=min(p for p in (a.probability, b.probability) if p is not None)
@@ -42,44 +52,47 @@ def _merge_two(a: TranscriptWord, b: TranscriptWord) -> TranscriptWord:
     )
 
 
+def _joins_elision(cur: str, nxt: str) -> bool:
+    """Do these two ASR tokens spell one elided word?"""
+    left, right = cur.strip(), nxt.strip()
+    if not left or not right:
+        return False
+    bare_left = left.rstrip(_APOSTROPHES).lower()
+    if right[0] in _APOSTROPHES:
+        clitic = right.lstrip(_APOSTROPHES)
+        if not clitic or not clitic[0].isalpha():
+            return False
+        # "C" + "'est", "d" + "'arriver", "aujourd" + "'hui", "it" + "'s".
+        return (
+            bare_left in _ELIDED_TOKENS
+            or bare_left == "aujourd"
+            or (clitic.lower() in _ENGLISH_CLITICS and left[-1].isalpha())
+        )
+    if left[-1] in _APOSTROPHES:
+        # "quelqu'" + "un", "l'" + "homme".
+        return bare_left in _ELIDED_TOKENS or bare_left == "aujourd"
+    # "J" + "ai", "quelqu" + "un", "aujourd" + "hui" (no apostrophe at all).
+    if bare_left == "aujourd":
+        return right.lower() == "hui"
+    return bare_left in _ELIDED_TOKENS and _elision_starts_with_vowel(right)
+
+
 def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
-    """Rebuild French elisions that whisper-1 splits and strips of apostrophes.
+    """Rebuild the elisions (and English clitics) that ASRs split.
 
     Pure function: returns a new list; the input words are never mutated. An
-    elidable token ("j", "l", "qu", …) is fused with the following vowel-initial
-    word using U+2019 ("J" + "ai" -> "J'ai"), and the fixed "aujourd" + "hui"
-    contraction becomes "aujourd'hui". The merged word spans [start_a, end_b].
+    elidable token ("j", "l", "qu", "quelqu", …) is fused with the next token
+    when it continues the same word — vowel-initial without apostrophe
+    ("J" + "ai"), or carrying the apostrophe on either side ("C" + "'est",
+    "quelqu'" + "un") — always with U+2019. "aujourd" + "hui" becomes
+    "aujourd'hui". The merged word spans [start_a, end_b].
     """
-    if not words:
-        return []
-
-    # Pass 1 — the fixed "aujourd'hui" (aujourd is not otherwise elidable).
-    stage: list[TranscriptWord] = []
+    out: list[TranscriptWord] = []
     i, n = 0, len(words)
     while i < n:
         cur = words[i]
-        if (
-            i + 1 < n
-            and cur.word.strip().lower() == "aujourd"
-            and words[i + 1].word.strip().lower() == "hui"
-        ):
-            stage.append(_merge_two(cur, words[i + 1]))
-            i += 2
-            continue
-        stage.append(cur)
-        i += 1
-
-    # Pass 2 — elidable token + vowel-initial next word.
-    out: list[TranscriptWord] = []
-    i, m = 0, len(stage)
-    while i < m:
-        cur = stage[i]
-        if (
-            i + 1 < m
-            and cur.word.strip().lower() in _ELIDED_TOKENS
-            and _elision_starts_with_vowel(stage[i + 1].word)
-        ):
-            out.append(_merge_two(cur, stage[i + 1]))
+        if i + 1 < n and _joins_elision(cur.word, words[i + 1].word):
+            out.append(_merge_two(cur, words[i + 1]))
             i += 2
             continue
         out.append(cur)
