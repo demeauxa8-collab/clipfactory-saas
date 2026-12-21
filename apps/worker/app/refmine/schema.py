@@ -7,6 +7,7 @@ subset every Gemini route accepts. ``ShortReading`` converts them back to None.
 from __future__ import annotations
 
 import math
+from itertools import pairwise
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -73,13 +74,11 @@ _FIELDS: dict[str, dict[str, Any]] = {
         "type": "string",
         "description": "One short sentence describing the very first frame.",
     },
-    "first_cut_s": {
-        "type": "number",
-        "description": "Time of the first visible cut, camera change or zoom jump. -1 if none.",
-    },
-    "cut_count": {
-        "type": "integer",
-        "description": "Number of visible cuts, camera changes or zoom jumps in the whole video.",
+    "cut_times_s": {
+        "type": "array",
+        "items": {"type": "number"},
+        "description": "Time of EVERY visible cut, camera change, jump cut or zoom jump, in "
+        "order, to the tenth of a second. Empty list if the video is one continuous shot.",
     },
     "zoom_count": {"type": "integer", "description": "Number of zoom-ins or punch-ins."},
     "zoom_style": {"type": "string", "enum": list(ZOOM_STYLES)},
@@ -131,8 +130,7 @@ class ShortReading(BaseModel):
     hook_has_stakes: bool
     opening_technique: Literal[OPENINGS]  # type: ignore[valid-type]
     first_frame: str = Field(max_length=400)
-    first_cut_s: float | None
-    cut_count: int = Field(ge=0, le=600)
+    cut_times_s: list[float] = Field(max_length=400)
     zoom_count: int = Field(ge=0, le=300)
     zoom_style: Literal[ZOOM_STYLES]  # type: ignore[valid-type]
     captions_present: bool
@@ -155,7 +153,19 @@ class ShortReading(BaseModel):
             return value or None
         return value
 
-    @field_validator("hook_text_visible_until_s", "speech_starts_s", "first_cut_s", mode="before")
+    @field_validator("cut_times_s")
+    @classmethod
+    def _sorted_cuts(cls, value: list[float]) -> list[float]:
+        if any(not math.isfinite(t) or t < 0 for t in value):
+            raise ValueError("invalid_cut_time")
+        # Models sometimes repeat a cut; two cuts closer than 80 ms are one event.
+        merged: list[float] = []
+        for t in sorted(value):
+            if not merged or t - merged[-1] >= 0.08:
+                merged.append(round(t, 3))
+        return merged
+
+    @field_validator("hook_text_visible_until_s", "speech_starts_s", mode="before")
     @classmethod
     def _negative_to_none(cls, value: Any) -> Any:
         if isinstance(value, int | float):
@@ -166,17 +176,33 @@ class ShortReading(BaseModel):
         return value
 
     @property
+    def cut_count(self) -> int:
+        return len(self.cut_times_s)
+
+    @property
+    def first_cut_s(self) -> float | None:
+        return self.cut_times_s[0] if self.cut_times_s else None
+
+    @property
     def cuts_per_10s(self) -> float:
         return self.cut_count / self.duration_s * 10
 
+    @property
+    def median_shot_s(self) -> float:
+        """Median shot length, the edges of the video included."""
+        edges = [0.0, *(t for t in self.cut_times_s if t < self.duration_s), self.duration_s]
+        shots = sorted(b - a for a, b in pairwise(edges) if b > a)
+        middle = len(shots) // 2
+        return shots[middle] if len(shots) % 2 else (shots[middle - 1] + shots[middle]) / 2
+
     def checked(self) -> ShortReading:
         """Cross-field coherence; raises on an internally inconsistent reading."""
-        for name in ("hook_text_visible_until_s", "speech_starts_s", "first_cut_s"):
+        for name in ("hook_text_visible_until_s", "speech_starts_s"):
             value = getattr(self, name)
             if value is not None and value > self.duration_s + 1.0:
                 raise ValueError(f"{name}_after_end")
-        if self.first_cut_s is None and self.cut_count:
-            raise ValueError("cuts_without_first_cut")
+        if self.cut_times_s and self.cut_times_s[-1] > self.duration_s + 1.0:
+            raise ValueError("cut_after_end")
         if not self.captions_present and self.caption_words_per_group:
             raise ValueError("caption_words_without_captions")
         return self

@@ -29,8 +29,7 @@ def _reading(**overrides):
         "hook_has_stakes": True,
         "opening_technique": "cold_open",
         "first_frame": "A teenager films himself walking in the street.",
-        "first_cut_s": 2.5,
-        "cut_count": 12,
+        "cut_times_s": [2.5, 4.0, 4.02, 6.0, 7.5, 9.0, 10.5, 12.0, 15.0, 18.0, 21.0, 24.0, 27.0],
         "zoom_count": 1,
         "zoom_style": "cut_zoom",
         "captions_present": True,
@@ -55,13 +54,17 @@ def test_schema_requires_every_field_and_forbids_extras():
 
 
 def test_parse_reading_converts_sentinels_and_computes_pace():
-    reading = parse_reading(
-        json.dumps(_reading(hook_text_on_screen="  ", first_cut_s=-1, cut_count=0))
-    )
+    reading = parse_reading(json.dumps(_reading(hook_text_on_screen="  ", cut_times_s=[])))
     assert reading.hook_text_on_screen is None
     assert reading.first_cut_s is None
     assert reading.cuts_per_10s == 0
-    assert parse_reading(json.dumps(_reading())).cuts_per_10s == pytest.approx(4.0)
+    assert reading.median_shot_s == 30
+    full = parse_reading(json.dumps(_reading()))
+    # 4.0 and 4.02 are one event; 12 cuts over 30 s.
+    assert full.cut_count == 12
+    assert full.first_cut_s == 2.5
+    assert full.cuts_per_10s == pytest.approx(4.0)
+    assert full.median_shot_s == pytest.approx(2.5)
 
 
 @pytest.mark.parametrize(
@@ -70,8 +73,8 @@ def test_parse_reading_converts_sentinels_and_computes_pace():
         "not json",
         json.dumps([1]),
         json.dumps(_reading(hook_formula="clickbait")),
-        json.dumps(_reading(first_cut_s=-1)),  # cuts without a first cut
-        json.dumps(_reading(first_cut_s=99)),  # after the end
+        json.dumps(_reading(cut_times_s=[-1.0])),
+        json.dumps(_reading(cut_times_s=[2.0, 99.0])),  # after the end
         json.dumps(_reading(captions_present=False)),  # words without captions
         json.dumps({**_reading(), "extra": 1}),
     ],
