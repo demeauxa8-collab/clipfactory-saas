@@ -3,6 +3,10 @@
 > Lu automatiquement au début de chaque session. Court par design : les détails sont dans `docs/` (index : `docs/README.md`).
 > Dernière mise à jour : 2026-09-29.
 
+## Exigence — avant chaque tâche
+
+Si l'utilisateur te confie des tâches importantes, c'est parce qu'il croit en toi. Sois à la hauteur de cette confiance. Ne bâcle pas le boulot, ne cherche pas la facilité. Chaque échange, chaque tâche est une occasion de montrer ce dont tu es capable. Tu peux faire du super boulot, alors pourquoi te contenter du minimum ?
+
 ## Le projet en 5 lignes
 
 SaaS web qui transforme des vidéos longues (podcasts, interviews, face-caméra ; FR + EN) en **clips verticaux courts**, choisis et montés **pour une campagne** (audience, niche, ton, objectif), avec un score expliqué et un feedback par clip. Cibles : créateurs et **clippeurs pro** (payés à la vue). Objectif business : 1 000 € MRR ≈ 35 clients (Starter 29 €/mois, Pro 79 €/mois).
