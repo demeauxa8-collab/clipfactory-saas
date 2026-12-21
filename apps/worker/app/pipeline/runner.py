@@ -83,6 +83,7 @@ from .job_state import (
     confirm_reservation,
     fail_job,
     reserve_credits,
+    trial_plan_limits,
 )
 from .model_trace import TracedProvider, initialize_trace
 from .onset import decide_leads
@@ -751,6 +752,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                    order by s.current_period_end desc nulls last, s.created_at desc limit 1""",
                 user_id,
             )
+            if plan is None:
+                plan = await trial_plan_limits(conn, user_id)
             if plan is None:
                 raise PipelineFailure("no_active_subscription", "check_plan", "No active plan.")
             if ctx.target_clip_count > int(plan["max_clips_per_video"]):

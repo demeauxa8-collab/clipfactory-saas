@@ -1,0 +1,99 @@
+"""The worker applies the free-trial limits to an account without a paid plan."""
+
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+from app.pipeline import runner
+from app.pipeline.job_state import trial_plan_limits
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def until_transcription(monkeypatch, tmp_path):
+    """Runs the real runner up to the credit reservation; transcription stops it."""
+    settings = runner.get_settings().model_copy(update={"worker_tmp_dir": str(tmp_path)})
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda coroutine: coroutine.close())
+    monkeypatch.setattr(runner, "_provider_pair", lambda: (SimpleNamespace(name="offline"), None))
+    monkeypatch.setattr(runner, "_validate_url", AsyncMock())
+
+    async def download(url, workdir):
+        path = Path(workdir) / "source.mp4"
+        path.write_bytes(b"source fixture")
+        return str(path)
+
+    monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
+    monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=RuntimeError("stop here")))
+    probe = AsyncMock()
+    monkeypatch.setattr(runner, "probe_duration_seconds", probe)
+    return probe
+
+
+async def trial_job(pool):
+    user_id = uuid4()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "insert into auth.users (id, email) values ($1, 'trial.worker@tests.clipsfactory.app')",
+            user_id,
+        )
+        campaign_id = await conn.fetchval(
+            "insert into campaigns (user_id, name) values ($1, 'Trial') returning id", user_id
+        )
+        job_id = await conn.fetchval(
+            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
+                                 credits_estimated)
+               values ($1, $2, 'https://youtu.be/abcdefghijk', 3, 1) returning id""",
+            user_id,
+            campaign_id,
+        )
+    return user_id, str(job_id)
+
+
+async def ledger(pool, user_id):
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "select delta, reason::text from credit_ledger where user_id = $1 order by id",
+            user_id,
+        )
+    return [(row["delta"], row["reason"]) for row in rows]
+
+
+async def test_trial_limits_come_from_the_trial_plan(db_pool, account):
+    user_id, _ = await trial_job(db_pool)
+    async with db_pool.acquire() as conn:
+        limits = await trial_plan_limits(conn, str(user_id))
+        assert dict(limits) == {"max_video_minutes": 15, "max_clips_per_video": 3}
+        # A paying account (the shared fixture) has no trial row.
+        assert await trial_plan_limits(conn, str(account[0])) is None
+
+
+async def test_trial_source_over_fifteen_minutes_fails_before_any_debit(
+    db_pool, until_transcription
+):
+    until_transcription.return_value = 15 * 60 + 30
+    user_id, job_id = await trial_job(db_pool)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select status::text, error_code from jobs where id = $1", job_id)
+        assert dict(job) == {"status": "failed", "error_code": "video_too_long"}
+        assert await conn.fetchval(
+            "select trial_used from trial_entitlements where user_id = $1", user_id
+        ) is False
+    assert await ledger(db_pool, user_id) == [(15, "trial_grant")]
+
+
+async def test_trial_source_within_the_limit_reserves_trial_credits(
+    db_pool, until_transcription
+):
+    until_transcription.return_value = 14 * 60 + 1
+    user_id, job_id = await trial_job(db_pool)
+    await runner.run_job(db_pool, job_id)
+    # Reserved 15 minutes from the trial grant, then refunded when the run stopped.
+    assert await ledger(db_pool, user_id) == [
+        (15, "trial_grant"), (-15, "job_debit"), (15, "job_refund"),
+    ]
