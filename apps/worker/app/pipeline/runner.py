@@ -960,6 +960,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 framings = _framing_for_candidate(
                     ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
                 )
+                transitions = _transitions_for_candidate(
+                    cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+                )
                 leads = await decide_leads(
                     source=ctx.source_path or "",
                     transcript=ctx.transcript,
@@ -978,6 +981,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     source_duration_seconds=dur,
                     framings=framings,
                     leads=leads,
+                    transitions=transitions,
                 )
                 delivered = await render_prepared_candidate(
                     prepared=prepared,

@@ -21,6 +21,7 @@ from .editor_v2 import EditorV2Error, PreparedV2Edit, prepare_v2_edit
 from .editorial_qc import EditorialQCPolicy
 from .edl import EditIntentPlan, EditScope, EditShotIntent, FramingIntent, InclusiveWordRange
 from .edl_captions import EDLCaptionError, write_ass_for_edl
+from .edl_render import joint_fades
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
 from .onset import LeadDecision, segment_word_range
 
@@ -56,6 +57,7 @@ def prepare_candidate_edit(
     source_duration_seconds: float,
     framings: list[tuple[str, float]],
     leads: list[LeadDecision] | None = None,
+    transitions: list[str] | None = None,
     min_clip_seconds: float = MIN_CLIP_SECONDS,
     max_clip_seconds: float = MAX_CLIP_SECONDS,
     width: int = 1080,
@@ -68,6 +70,8 @@ def prepare_candidate_edit(
     the adapter cannot drop the setup or payoff to satisfy a duration target.
     ``leads`` (one per segment, see onset.decide_leads) sets how each shot
     enters its first word; without it the pre-roll is read off the window.
+    ``transitions`` (one per joint, "cut" or "white_dip") comes from the
+    runner's scene-change rule; without it every joint is a hard cut.
     """
     if not math.isfinite(source_duration_seconds) or source_duration_seconds <= 0:
         raise ClipRejected("invalid_source_duration")
@@ -77,6 +81,11 @@ def prepare_candidate_edit(
         raise ClipRejected("framing_count_mismatch")
     if leads is not None and len(leads) != len(candidate.segments):
         raise ClipRejected("lead_count_mismatch")
+    joints = transitions if transitions is not None else ["cut"] * (len(candidate.segments) - 1)
+    if len(joints) != len(candidate.segments) - 1 or any(
+        joint not in {"cut", "white_dip"} for joint in joints
+    ):
+        raise ClipRejected("invalid_transitions")
     shots: list[EditShotIntent] = []
     required: list[InclusiveWordRange] = []
     for index, (segment, framing) in enumerate(zip(candidate.segments, framings, strict=True)):
@@ -115,9 +124,12 @@ def prepare_candidate_edit(
             shot_id=f"segment_{index:02d}", role=role,
             from_word_id=first, to_word_id=last,
             framing=FramingIntent("locked_face" if mode == "face_crop" else "fit_blur", center),
-            # A selected arc provides a narrative unit; a hard joint preserves
-            # its full dialogue. Decorative transitions require director evidence.
-            transition_out="hard_cut",
+            # Joints never overlap or trim dialogue: a scene change gets the
+            # frame-exact white dip, a continuous scene a hard cut.
+            transition_out=(
+                "white_dip" if index < len(joints) and joints[index] == "white_dip"
+                else "hard_cut"
+            ),
             pre_roll_ms=pre_roll,
             post_roll_ms=min(400, max(0, round((segment.end - last_word.end) * 1000))),
             onset_ms=lead.onset_ms if lead is not None else None,
@@ -216,6 +228,7 @@ async def render_prepared_candidate(
         "output_sha256": digest, "captions_sha256": file_sha256(str(captions)),
         "edl": asdict(prepared.edl), "editorial_qc": asdict(prepared.qc),
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
+        "audio_joints": [asdict(fade) for fade in joint_fades(prepared.edl, transcript)],
     }
     for key, value in (extra_manifest or {}).items():
         if key in manifest:

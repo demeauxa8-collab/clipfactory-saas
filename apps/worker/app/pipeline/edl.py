@@ -47,6 +47,7 @@ TransitionKind = Literal[
     "reveal",
     "contrast",
     "hard_impact",
+    "white_dip",
 ]
 CaptionTheme = Literal[
     "hook_bold",
@@ -82,7 +83,7 @@ SUPPORTED_EFFECTS = frozenset(
     }
 )
 SUPPORTED_TRANSITIONS = frozenset(
-    {"hard_cut", "time_jump", "reveal", "contrast", "hard_impact"}
+    {"hard_cut", "time_jump", "reveal", "contrast", "hard_impact", "white_dip"}
 )
 SUPPORTED_CAPTION_THEMES = frozenset(
     {"hook_bold", "standard_karaoke", "proof_clean", "reaction_pop", "none"}
