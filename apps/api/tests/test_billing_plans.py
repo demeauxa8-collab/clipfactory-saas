@@ -86,9 +86,9 @@ def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     [
         ("fr", "J'accepte les [CGV](https://example.com/cgv). Je demande l'accès immédiat "
                "au service et je reconnais perdre mon droit de rétractation dès son exécution."),
-        ("en", "I accept the [terms of sale](https://example.com/cgv). I ask for immediate "
-               "access to the service and acknowledge that I lose my right of withdrawal "
-               "once it starts."),
+        ("en", "I accept the [terms of sale](https://example.com/en/legal/sales). I ask for "
+               "immediate access to the service and acknowledge that I lose my right of "
+               "withdrawal once it starts."),
     ],
 )
 async def test_checkout_collects_consent_and_invoice_details(

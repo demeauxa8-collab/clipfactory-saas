@@ -17,19 +17,27 @@ log = structlog.get_logger()
 # version, so payloads always have the shape the handlers below read.
 STRIPE_API_VERSION = "2025-04-30.basil"
 
-# Sentence next to the terms checkbox in Checkout, in the language of the app.
+# Sentence next to the terms checkbox in Checkout, in the language of the app,
+# linking to the terms of sale in that language (path on the web site).
 # L221-28 13° Code de la consommation: for a digital service supplied at once,
 # the buyer asks for immediate access and waives the right of withdrawal.
 _TERMS_ACCEPTANCE = {
     "fr": (
+        "/cgv",
         "J'accepte les [CGV]({url}). Je demande l'accès immédiat au service et je "
-        "reconnais perdre mon droit de rétractation dès son exécution."
+        "reconnais perdre mon droit de rétractation dès son exécution.",
     ),
     "en": (
+        "/en/legal/sales",
         "I accept the [terms of sale]({url}). I ask for immediate access to the service "
-        "and acknowledge that I lose my right of withdrawal once it starts."
+        "and acknowledge that I lose my right of withdrawal once it starts.",
     ),
 }
+
+
+def _terms_acceptance(locale: str) -> str:
+    path, sentence = _TERMS_ACCEPTANCE.get(locale, _TERMS_ACCEPTANCE["fr"])
+    return sentence.format(url=f"{get_settings().web_base_url}{path}")
 
 
 class BillingError(Exception):
@@ -128,13 +136,7 @@ async def create_checkout_url(
         tax_id_collection={"enabled": True},
         customer_update={"name": "auto", "address": "auto"},
         consent_collection={"terms_of_service": "required"},
-        custom_text={
-            "terms_of_service_acceptance": {
-                "message": _TERMS_ACCEPTANCE.get(locale, _TERMS_ACCEPTANCE["fr"]).format(
-                    url=f"{settings.web_base_url}/cgv"
-                )
-            }
-        },
+        custom_text={"terms_of_service_acceptance": {"message": _terms_acceptance(locale)}},
     )
     return str(session.url)
 

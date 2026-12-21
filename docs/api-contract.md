@@ -246,8 +246,9 @@ The endpoint subscribes to exactly `billing.HANDLED_EVENT_TYPES` on
 creates it that way.
 
 Checkout sessions require consent to the terms (`consent_collection.terms_of_service`,
-with a sentence linking to `${WEB_BASE_URL}/cgv` in which the buyer asks for
-immediate access and waives the withdrawal right, in the `locale` of the app),
+with a sentence in the `locale` of the app, linking to the terms of sale in that
+language (`${WEB_BASE_URL}/cgv`, or `/en/legal/sales` in English), in which the
+buyer asks for immediate access and waives the withdrawal right),
 collect the billing address and a business tax ID, save them on the Stripe
 customer (`customer_update`), and accept promotion codes.
 
