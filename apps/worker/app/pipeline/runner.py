@@ -375,7 +375,16 @@ async def _call_with_fallback(
         raise
 
 
-def _segments_to_jsonb(candidate: MontageCandidate) -> str:
+def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None = None) -> str:
+    """Per-segment rows, each carrying the arc-level reasons (and clip-level
+    evidence such as the judge verdict) so any reader of the list gets them
+    without a positional convention. Stored in clips.segments: no migration."""
+    arc = candidate.arc
+    shared = {
+        "link_reason": arc.link_reason if arc is not None else None,
+        "campaign_fit_reason": arc.campaign_fit_reason if arc is not None else None,
+        **(clip_fields or {}),
+    }
     return json.dumps(
         [
             {
@@ -384,10 +393,27 @@ def _segments_to_jsonb(candidate: MontageCandidate) -> str:
                 "end": round(s.end, 3),
                 "transcript_excerpt": s.transcript_excerpt,
                 "why": s.why,
+                **shared,
             }
             for s in candidate.segments
-        ]
+        ],
+        ensure_ascii=False,
     )
+
+
+def _edited_span_seconds(candidate: MontageCandidate) -> tuple[float, float]:
+    """(start_seconds, end_seconds) for the clips row.
+
+    duration_seconds is a generated column (end - start). For a montage the
+    old (first start, last end) pair made it the distance between two distant
+    moments (1,226 s for a 23 s + 1,233 s montage). The end is therefore the
+    start plus the summed segment durations, so duration_seconds is the edited
+    length; the real source windows stay in clips.segments. A single segment
+    is unchanged: start + its duration is its own source end.
+    """
+    start = candidate.segments[0].start
+    total = sum(segment.end - segment.start for segment in candidate.segments)
+    return round(start, 3), round(start + total, 3)
 
 
 # --- Render-time decisions from deep vision --------------------------------
@@ -990,8 +1016,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             )
             ctx.storage_bytes += bytes_uploaded
 
-            first_seg = cand.segments[0]
-            last_seg = cand.segments[-1]
+            start_seconds, end_seconds = _edited_span_seconds(cand)
 
             async with pool.acquire() as conn:
                 saved = await conn.fetchval(
@@ -1019,8 +1044,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     cand.rationale,
                     cand.visual_summary,
                     cand.transcript_excerpt,
-                    first_seg.start,
-                    last_seg.end,
+                    start_seconds,
+                    end_seconds,
                     cand.score_total,
                     json.dumps(cand.score_breakdown),
                     _segments_to_jsonb(cand),

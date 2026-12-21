@@ -1,4 +1,5 @@
 import asyncio
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -171,3 +172,45 @@ async def test_canceled_attempt_refunds_and_propagates(
             == "worker_interrupted"
         )
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+async def test_montage_row_stores_edited_duration_and_arc_reasons(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    words = runner.transcribe.return_value.words
+    montage = StoryArc(
+        "Bet and result",
+        "setup_payoff",
+        [
+            ArcSegmentSpec("setup", 1.0, 9.45, " ".join(w.word for w in words[2:19])),
+            ArcSegmentSpec("payoff", 61.0, 69.45, " ".join(w.word for w in words[122:139])),
+        ],
+        "Complete promise and payoff",
+        90,
+        "low",
+        link_reason="The second moment answers the first",
+        campaign_fit_reason="The audience asked for the result",
+    )
+    monkeypatch.setattr(runner, "_run_simple_path", AsyncMock(return_value=[montage]))
+
+    async def render(**kwargs):
+        output = Path(kwargs["out_path"])
+        output.write_bytes(b"mock rendered bytes")
+        manifest = output.with_suffix(".manifest.json")
+        manifest.write_text("{}")
+        return SimpleNamespace(rendered_duration_seconds=16.9, manifest_path=str(manifest))
+
+    monkeypatch.setattr(runner, "render_prepared_candidate", render)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        clip = await conn.fetchrow("select * from clips where job_id = $1", job_id)
+    assert clip is not None
+    segments = json.loads(clip["segments"])
+    assert len(segments) == 2
+    edited = sum(s["end"] - s["start"] for s in segments)
+    assert abs(float(clip["duration_seconds"]) - edited) < 0.002
+    assert float(clip["duration_seconds"]) < 20  # not the 60 s source span
+    assert {s["link_reason"] for s in segments} == {"The second moment answers the first"}
+    assert {s["campaign_fit_reason"] for s in segments} == {"The audience asked for the result"}
+
