@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { headers } from "next/headers";
+import { LANG_HEADER, parseLocale } from "@/lib/locale";
 import { SITE } from "@/lib/site";
 import { Analytics } from "@/components/analytics";
 import "./globals.css";
@@ -27,9 +29,6 @@ export const metadata: Metadata = {
   publisher: SITE.name,
   keywords: [...SITE.keywords],
   category: "Software",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -67,16 +66,19 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // middleware.ts derives the page language from the URL (/en and /guides are
+  // English, everything else — including /app — is French).
+  const lang = parseLocale((await headers()).get(LANG_HEADER));
   return (
     // Browser auto-translation rewrites text nodes behind React, which then
     // crashes on the next update ("Application error: a client-side exception").
-    <html lang="en" translate="no">
+    <html lang={lang} translate="no">
       <body className={`${inter.variable} min-h-dvh flex flex-col`}>
         <a className="cf-skip-link" href="#main-content">
-          Skip to main content
+          {lang === "en" ? "Skip to main content" : "Aller au contenu principal"}
         </a>
         <Analytics />
         {children}

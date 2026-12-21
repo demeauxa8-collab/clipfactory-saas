@@ -19,7 +19,7 @@ export default async function LoginPage({
   const resolvedSearchParams = await searchParams;
 
   return (
-    <main id="main-content" className={styles.page}>
+    <main lang="en" id="main-content" className={styles.page}>
       <header className={styles.chrome}>
         <ProductBrand />
         <p>Campaign workspace</p>
@@ -112,8 +112,9 @@ export default async function LoginPage({
 
             <p className={styles.terms}>
               By continuing, you agree to the{" "}
-              <Link href="/legal/terms">Terms</Link> and{" "}
-              <Link href="/legal/privacy">Privacy Policy</Link>.
+              <Link href="/en/legal/terms">Terms of use</Link>,{" "}
+              <Link href="/en/legal/sales">Terms of sale</Link> and{" "}
+              <Link href="/en/legal/privacy">Privacy Policy</Link>.
             </p>
           </div>
         </div>
