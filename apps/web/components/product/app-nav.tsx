@@ -4,19 +4,21 @@ import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import { CreditCard, House, Plus, Target } from "lucide-react";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   href: Route;
-  label: string;
+  label: MessageKey;
   icon: typeof House;
   exact?: boolean;
 };
 
 const items: NavItem[] = [
-  { href: "/app", label: "Workspace", icon: House, exact: true },
-  { href: "/app/campaigns/new", label: "New brief", icon: Plus },
-  { href: "/app/billing", label: "Billing", icon: CreditCard },
+  { href: "/app", label: "nav.home", icon: House, exact: true },
+  { href: "/app/campaigns/new", label: "nav.newCampaign", icon: Plus },
+  { href: "/app/billing", label: "nav.billing", icon: CreditCard },
 ] as const;
 
 function isActive(pathname: string, href: string, exact?: boolean) {
@@ -26,11 +28,12 @@ function isActive(pathname: string, href: string, exact?: boolean) {
 
 export function AppNav({ mobile = false }: { mobile?: boolean }) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   return (
     <nav
       className={cn(mobile ? "cf-mobile-nav" : "cf-app-nav")}
-      aria-label={mobile ? "Mobile product navigation" : "Product navigation"}
+      aria-label={t(mobile ? "nav.mobileLabel" : "nav.label")}
     >
       {items.map(({ href, label, icon: Icon, exact }) => (
         <Link
@@ -39,7 +42,7 @@ export function AppNav({ mobile = false }: { mobile?: boolean }) {
           data-active={isActive(pathname, href, exact)}
         >
           <Icon aria-hidden="true" />
-          <span>{label}</span>
+          <span>{t(label)}</span>
         </Link>
       ))}
       {mobile ? (
@@ -55,7 +58,7 @@ export function AppNav({ mobile = false }: { mobile?: boolean }) {
           }
         >
           <Target aria-hidden="true" />
-          <span>Campaign</span>
+          <span>{t("nav.campaign")}</span>
         </Link>
       ) : null}
     </nav>
