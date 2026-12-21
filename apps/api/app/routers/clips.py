@@ -1,32 +1,87 @@
+import re
+import unicodedata
+
+import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..schemas import ClipDownloadUrl
+from ..schemas import ClipDownloadUrl, ClipPreviewUrl
 from ..services import analytics
 from ..services.storage import presigned_get_url
 
 router = APIRouter(prefix="/clips", tags=["clips"])
 
 DOWNLOAD_TTL_SECONDS = 600
+PREVIEW_TTL_SECONDS = 600
+DOWNLOAD_NAME_MAX = 80
+
+# A completed clip owned by the caller, with what its file name and the trial
+# lock need. Trial accounts (trial_entitlements) watch previews, not downloads.
+_OWNED_CLIP_SQL = """
+    select c.r2_key, c.idx, c.title, cp.name as campaign_name,
+           exists (select 1 from trial_entitlements t where t.user_id = c.user_id)
+             as trial_locked
+      from clips c
+      join jobs j on j.id = c.job_id
+      left join campaigns cp on cp.id = j.campaign_id
+     where c.id = $1 and c.user_id = $2 and j.status = 'completed'
+"""
+
+
+def _slug(text: str | None, limit: int) -> str:
+    ascii_text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:limit].strip("-")
+
+
+def download_filename(campaign_name: str | None, idx: int, title: str | None) -> str:
+    """clipsfactory-<campaign>-<NN>-<title>.mp4: ASCII, 80 characters at most."""
+    parts = ["clipsfactory", _slug(campaign_name, 24), f"{idx + 1:02d}"]
+    stem = "-".join(part for part in parts if part)
+    room = DOWNLOAD_NAME_MAX - len(stem) - len("-.mp4")
+    title_slug = _slug(title, room)
+    return f"{stem}-{title_slug}.mp4" if title_slug else f"{stem}.mp4"
+
+
+async def _owned_clip(clip_id: str, user_id: str) -> asyncpg.Record:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(_OWNED_CLIP_SQL, clip_id, user_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
+    return row
+
+
+@router.get("/{clip_id}/preview", response_model=ClipPreviewUrl)
+async def preview_clip(
+    clip_id: str, user: CurrentUser = Depends(current_user)
+) -> ClipPreviewUrl:
+    """Inline playback for every owner, trial included. Not a download: the
+    file is served without an attachment header and no clip_download is tracked."""
+    row = await _owned_clip(clip_id, user.user_id)
+    url = presigned_get_url(row["r2_key"], expires_in=PREVIEW_TTL_SECONDS)
+    return ClipPreviewUrl(url=url, expires_in_seconds=PREVIEW_TTL_SECONDS)
 
 
 @router.get("/{clip_id}/download", response_model=ClipDownloadUrl)
 async def download_clip(
     clip_id: str, user: CurrentUser = Depends(current_user)
 ) -> ClipDownloadUrl:
-    pool = get_pool()
-    async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            """select c.r2_key from clips c join jobs j on j.id = c.job_id
-               where c.id = $1 and c.user_id = $2 and j.status = 'completed'""",
-            clip_id,
-            user.user_id,
+    row = await _owned_clip(clip_id, user.user_id)
+    if row["trial_locked"]:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "code": "upgrade_required",
+                "message": "Downloads come with a paid plan. The preview stays free.",
+            },
         )
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
 
-    url = presigned_get_url(row["r2_key"], expires_in=DOWNLOAD_TTL_SECONDS)
+    url = presigned_get_url(
+        row["r2_key"],
+        expires_in=DOWNLOAD_TTL_SECONDS,
+        download_filename=download_filename(row["campaign_name"], row["idx"], row["title"]),
+    )
     analytics.fire_and_forget(
         analytics.track_with_pool(
             get_pool(),

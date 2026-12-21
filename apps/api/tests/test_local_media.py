@@ -100,7 +100,10 @@ def test_local_storage_configuration_validation(tmp_path: Path, monkeypatch: pyt
 async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, monkeypatch):
     class FakeConnection:
         def __init__(self):
-            self.row = {"r2_key": "clips/owned.mp4"}
+            self.row = {
+                "r2_key": "clips/owned.mp4", "idx": 0, "title": "Owned clip",
+                "campaign_name": "Launch", "trial_locked": False,
+            }
 
         async def fetchrow(self, sql, clip_id, user_id):
             assert "c.user_id = $2" in sql and "j.status = 'completed'" in sql

@@ -2,22 +2,27 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
+import re
 import time
 from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 
+from ..services.storage import media_signature
 from ..settings import get_settings
 
 router = APIRouter(tags=["media"])
 
+# Names produced by routers.clips.download_filename; anything else is refused.
+_DOWNLOAD_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,75}\.mp4")
+
 
 @router.get("/media/{key:path}")
 async def get_media(
-    key: str, exp: str = "", sig: str = "", download: str = Query(default="0"),
+    key: str, exp: str = "", sig: str = "", dl: str = "",
+    download: str = Query(default="0"),
 ) -> FileResponse:
     settings = get_settings()
     if settings.storage_backend != "local":
@@ -26,9 +31,10 @@ async def get_media(
         expiry = int(exp)
     except ValueError as exc:
         raise HTTPException(status_code=403) from exc
-    expected = hmac.new(settings.media_signing_secret.encode("utf-8"),
-                        f"{key}|{expiry}".encode(), hashlib.sha256).hexdigest()
+    expected = media_signature(settings.media_signing_secret, key, expiry, dl)
     if expiry < time.time() or not hmac.compare_digest(sig, expected):
+        raise HTTPException(status_code=403)
+    if dl and not _DOWNLOAD_NAME.fullmatch(dl):
         raise HTTPException(status_code=403)
 
     relative = PurePosixPath(key)
@@ -38,9 +44,11 @@ async def get_media(
     path = (root / key).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise HTTPException(status_code=404)
+    # dl: signed attachment name (clip download). download=1: older clients.
+    filename = dl or (path.name if download == "1" else None)
     return FileResponse(
         path, media_type="video/mp4",
-        filename=path.name if download == "1" else None,
+        filename=filename,
         content_disposition_type="attachment",
         headers={"Cache-Control": "private, max-age=600"},
     )

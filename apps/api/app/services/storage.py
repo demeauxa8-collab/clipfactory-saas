@@ -25,20 +25,33 @@ def _s3_client():
     )
 
 
-def presigned_get_url(key: str, expires_in: int = 600) -> str:
+def media_signature(secret: str, key: str, exp: int, download_filename: str = "") -> str:
+    """HMAC of a local media URL. A download name is signed too, so it cannot be swapped."""
+    message = f"{key}|{exp}|{download_filename}" if download_filename else f"{key}|{exp}"
+    return hmac.new(secret.encode("utf-8"), message.encode(), hashlib.sha256).hexdigest()
+
+
+def presigned_get_url(key: str, expires_in: int = 600, *, download_filename: str = "") -> str:
+    """Short-lived URL to a stored clip.
+
+    Without ``download_filename`` the browser plays the file inline. With it,
+    the response is an attachment saved under that name (ASCII, see
+    ``routers.clips.download_filename``).
+    """
     settings = get_settings()
     if settings.storage_backend == "local":
         exp = int(time.time()) + expires_in
-        sig = hmac.new(settings.media_signing_secret.encode("utf-8"),
-                       f"{key}|{exp}".encode(), hashlib.sha256).hexdigest()
+        sig = media_signature(settings.media_signing_secret, key, exp, download_filename)
         base = (settings.media_base_url or settings.api_base_url).rstrip("/")
-        return f"{base}/media/{quote(key, safe='/')}?exp={exp}&sig={sig}"
+        query = f"exp={exp}&sig={sig}"
+        if download_filename:
+            query += f"&dl={quote(download_filename)}"
+        return f"{base}/media/{quote(key, safe='/')}?{query}"
     client = _s3_client()
-    return client.generate_presigned_url(
-        "get_object",
-        Params={"Bucket": settings.r2_bucket_clips, "Key": key},
-        ExpiresIn=expires_in,
-    )
+    params = {"Bucket": settings.r2_bucket_clips, "Key": key}
+    if download_filename:
+        params["ResponseContentDisposition"] = f'attachment; filename="{download_filename}"'
+    return client.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)
 
 
 def upload_file(local_path: str, key: str, content_type: str = "video/mp4") -> None:

@@ -178,6 +178,11 @@ class ClipDownloadUrl(BaseModel):
     expires_in_seconds: int
 
 
+class ClipPreviewUrl(BaseModel):
+    url: str
+    expires_in_seconds: int
+
+
 class JobWithClips(BaseModel):
     job: JobOut
     clips: list[ClipOut]
