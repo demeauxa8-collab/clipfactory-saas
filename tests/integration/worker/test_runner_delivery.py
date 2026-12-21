@@ -214,3 +214,24 @@ async def test_montage_row_stores_edited_duration_and_arc_reasons(
     assert {s["link_reason"] for s in segments} == {"The second moment answers the first"}
     assert {s["campaign_fit_reason"] for s in segments} == {"The audience asked for the result"}
 
+
+async def test_download_failure_category_reaches_the_job_error(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    from app.pipeline.ffmpeg import YtDlpError
+
+    async def refuse(url, workdir):
+        raise YtDlpError(
+            "[login_required] yt-dlp: Sign in to confirm your age",
+            category="login_required",
+            stderr_tail="ERROR: Sign in to confirm your age",
+        )
+
+    monkeypatch.setattr(runner, "yt_dlp_download", refuse)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+    assert job["status"] == "failed"
+    assert job["error_code"] == "download_failed"
+    assert job["error_message"].startswith("[login_required] yt-dlp:")
