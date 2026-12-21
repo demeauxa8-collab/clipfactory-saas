@@ -1,0 +1,182 @@
+"""Strict reading of one short video, as returned by a native video model.
+
+Sentinels instead of nulls (empty string, -1) keep the JSON schema inside the
+subset every Gemini route accepts. ``ShortReading`` converts them back to None.
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+HOOK_FORMULAS = (
+    "mistake",
+    "counterintuitive",
+    "transformation",
+    "warning",
+    "secret",
+    "other",
+    "none",
+)
+OPENINGS = (
+    "cold_open",
+    "payoff_first",
+    "question",
+    "bold_claim",
+    "visual_break",
+    "greeting_or_intro",
+    "other",
+)
+ZOOM_STYLES = ("none", "cut_zoom", "progressive", "mixed")
+CAPTION_CASES = ("upper", "sentence", "lower", "none")
+POSITIONS = ("top", "middle", "bottom", "none")
+LAYOUTS = ("single_face", "split_screen", "wide_shot", "screen_or_other")
+STRUCTURES = ("setup_payoff", "story", "list", "question_answer", "monologue", "skit", "other")
+ENDINGS = ("punchline", "loop", "call_to_action", "abrupt", "other")
+
+_FIELDS: dict[str, dict[str, Any]] = {
+    "duration_s": {"type": "number", "description": "Total duration in seconds."},
+    "language": {"type": "string", "description": "ISO 639-1 code of the speech."},
+    "hook_text_on_screen": {
+        "type": "string",
+        "description": "Exact overlay text visible during the first 3 seconds that is NOT a "
+        "transcription of the speech (title, hook banner). Empty string if none.",
+    },
+    "hook_text_visible_until_s": {
+        "type": "number",
+        "description": "When that overlay disappears, in seconds. -1 if there is none.",
+    },
+    "hook_text_position": {"type": "string", "enum": list(POSITIONS)},
+    "spoken_first_3s": {
+        "type": "string",
+        "description": "Verbatim words spoken between 0.0 and 3.0 s, in the original language. "
+        "Empty string if nobody speaks.",
+    },
+    "speech_starts_s": {
+        "type": "number",
+        "description": "Second at which speech starts. -1 if there is no speech.",
+    },
+    "hook_formula": {"type": "string", "enum": list(HOOK_FORMULAS)},
+    "hook_reveals_payoff": {
+        "type": "boolean",
+        "description": "True if the first 3 seconds already give away the conclusion.",
+    },
+    "hook_has_number": {"type": "boolean"},
+    "hook_has_stakes": {
+        "type": "boolean",
+        "description": "True if the opening states what the viewer gains or loses.",
+    },
+    "opening_technique": {"type": "string", "enum": list(OPENINGS)},
+    "first_frame": {
+        "type": "string",
+        "description": "One short sentence describing the very first frame.",
+    },
+    "first_cut_s": {
+        "type": "number",
+        "description": "Time of the first visible cut, camera change or zoom jump. -1 if none.",
+    },
+    "cut_count": {
+        "type": "integer",
+        "description": "Number of visible cuts, camera changes or zoom jumps in the whole video.",
+    },
+    "zoom_count": {"type": "integer", "description": "Number of zoom-ins or punch-ins."},
+    "zoom_style": {"type": "string", "enum": list(ZOOM_STYLES)},
+    "captions_present": {"type": "boolean", "description": "Burned-in speech captions."},
+    "caption_case": {"type": "string", "enum": list(CAPTION_CASES)},
+    "caption_words_per_group": {
+        "type": "number",
+        "description": "Typical number of words displayed at once. 0 if no captions.",
+    },
+    "caption_emphasis_color": {
+        "type": "string",
+        "description": "Colour used to highlight words, in English. Empty string if none.",
+    },
+    "caption_position": {"type": "string", "enum": list(POSITIONS)},
+    "broll_count": {
+        "type": "integer",
+        "description": "Number of inserted cutaway shots that are not the speaker.",
+    },
+    "music": {"type": "boolean", "description": "Background music audible."},
+    "layout": {"type": "string", "enum": list(LAYOUTS)},
+    "structure": {"type": "string", "enum": list(STRUCTURES)},
+    "ending": {"type": "string", "enum": list(ENDINGS)},
+    "summary": {"type": "string", "description": "One sentence: what happens in the video."},
+}
+
+RESPONSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": _FIELDS,
+    "required": list(_FIELDS),
+    "additionalProperties": False,
+}
+
+
+class ShortReading(BaseModel):
+    """Validated model reading. Sentinels become None; ranges are enforced."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    duration_s: float = Field(gt=0, le=600)
+    language: str = Field(max_length=12)
+    hook_text_on_screen: str | None
+    hook_text_visible_until_s: float | None
+    hook_text_position: Literal[POSITIONS]  # type: ignore[valid-type]
+    spoken_first_3s: str
+    speech_starts_s: float | None
+    hook_formula: Literal[HOOK_FORMULAS]  # type: ignore[valid-type]
+    hook_reveals_payoff: bool
+    hook_has_number: bool
+    hook_has_stakes: bool
+    opening_technique: Literal[OPENINGS]  # type: ignore[valid-type]
+    first_frame: str = Field(max_length=400)
+    first_cut_s: float | None
+    cut_count: int = Field(ge=0, le=600)
+    zoom_count: int = Field(ge=0, le=300)
+    zoom_style: Literal[ZOOM_STYLES]  # type: ignore[valid-type]
+    captions_present: bool
+    caption_case: Literal[CAPTION_CASES]  # type: ignore[valid-type]
+    caption_words_per_group: float = Field(ge=0, le=40)
+    caption_emphasis_color: str | None
+    caption_position: Literal[POSITIONS]  # type: ignore[valid-type]
+    broll_count: int = Field(ge=0, le=300)
+    music: bool
+    layout: Literal[LAYOUTS]  # type: ignore[valid-type]
+    structure: Literal[STRUCTURES]  # type: ignore[valid-type]
+    ending: Literal[ENDINGS]  # type: ignore[valid-type]
+    summary: str = Field(max_length=600)
+
+    @field_validator("hook_text_on_screen", "caption_emphasis_color", mode="before")
+    @classmethod
+    def _empty_to_none(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            value = " ".join(value.split())
+            return value or None
+        return value
+
+    @field_validator("hook_text_visible_until_s", "speech_starts_s", "first_cut_s", mode="before")
+    @classmethod
+    def _negative_to_none(cls, value: Any) -> Any:
+        if isinstance(value, int | float):
+            if not math.isfinite(value):
+                raise ValueError("non_finite")
+            if value < 0:
+                return None
+        return value
+
+    @property
+    def cuts_per_10s(self) -> float:
+        return self.cut_count / self.duration_s * 10
+
+    def checked(self) -> ShortReading:
+        """Cross-field coherence; raises on an internally inconsistent reading."""
+        for name in ("hook_text_visible_until_s", "speech_starts_s", "first_cut_s"):
+            value = getattr(self, name)
+            if value is not None and value > self.duration_s + 1.0:
+                raise ValueError(f"{name}_after_end")
+        if self.first_cut_s is None and self.cut_count:
+            raise ValueError("cuts_without_first_cut")
+        if not self.captions_present and self.caption_words_per_group:
+            raise ValueError("caption_words_without_captions")
+        return self
