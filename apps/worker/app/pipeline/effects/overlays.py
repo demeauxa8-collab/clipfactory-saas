@@ -124,7 +124,7 @@ def make_hook_title(
     size: int,
     min_size: int,
     y: int,
-    max_width: int = 860,
+    max_width: int = 830,
     band_opacity: float = 0.62,
     fade_s: float = 0.15,
 ) -> OverlayAsset:
@@ -147,6 +147,7 @@ def make_hook_title(
         raise ValueError("hook_title_does_not_fit")
     size, font = chosen
     line_height = math.ceil(size * 1.28)
+    # Band = text + padding; 830 + 2 x 34 keeps it inside the 900 px safe width.
     pad_x, pad_y = 34, 22
     text_width = math.ceil(max(font.getlength(line) for line in lines))
     width = text_width + 2 * pad_x

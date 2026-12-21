@@ -452,3 +452,24 @@ def test_render_v2_single_encode_with_teaser_zoom_and_title(tmp_path):
             min_size=44,
             y=300,
         )
+
+
+def test_hook_title_band_stays_inside_the_safe_zone(tmp_path):
+    from app.pipeline.effects.overlays import make_hook_title
+
+    settings = HooksLabSettings()
+    for text in (
+        "Pourquoi attendre un texto était sa pire épreuve",
+        "Plus jeune, il tapait dans les murs tellement il avait la haine",
+    ):
+        asset = make_hook_title(
+            layout_lines(text),
+            0,
+            4.5,
+            tmp_path / "t.png",
+            font_path=settings.font_path,
+            size=settings.hook_title_size,
+            min_size=settings.hook_title_min_size,
+            y=settings.hook_title_y,
+        )
+        assert asset.x >= 90 and asset.x + asset.width <= 990
