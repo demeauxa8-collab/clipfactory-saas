@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import os
 import re
 import tempfile
@@ -76,6 +77,50 @@ def _joins_elision(cur: str, nxt: str) -> bool:
     if bare_left == "aujourd":
         return right.lower() == "hui"
     return bare_left in _ELIDED_TOKENS and _elision_starts_with_vowel(right)
+
+
+def repair_word_clock(
+    words: list[TranscriptWord],
+) -> tuple[list[TranscriptWord], dict[str, float | int]]:
+    """Make the word clock monotonic before anything cuts on it.
+
+    Words must never overlap or run backwards: the EDL compiler rejects such a
+    shot ("invalid source word timestamps") and the boundary check calls the
+    neighbour a cut word. Some upstream providers behind OpenRouter's
+    whisper-large-v3 return both errors routinely. Measured on TTDtkgCpyUk
+    (2026-12-21, 2,876 words): 75 word ends running 50 ms to 0.96 s over the
+    next word and 81 starts earlier than the previous word's; another
+    provider's pass on the same audio, the same day, had none. The patterns:
+
+    1. a word, mostly sentence-final, whose end runs over the next word's
+       start: the end is trimmed to that start (the next start is trusted);
+    2. a word whose start jumps back before the previous word's start (about
+       0.5 s, a few words into a sentence): it starts where the previous word
+       ends (the running order is trusted, the word's own end is kept).
+
+    A word squeezed to zero length is given a real span afterwards by
+    repair_zero_duration_words. A clean clock comes back unchanged. Returns
+    new objects and counts for the log.
+    """
+    out = [
+        TranscriptWord(word=w.word, start=w.start, end=max(w.end, w.start),
+                       probability=w.probability)
+        for w in words
+    ]
+    trimmed = moved = 0
+    max_shift = 0.0
+    for prev, cur in itertools.pairwise(out):
+        if cur.start < prev.start:
+            max_shift = max(max_shift, prev.end - cur.start)
+            cur.start = prev.end
+            cur.end = max(cur.end, cur.start)
+            moved += 1
+        elif cur.start < prev.end:
+            max_shift = max(max_shift, prev.end - cur.start)
+            prev.end = cur.start
+            trimmed += 1
+    return out, {"trimmed_ends": trimmed, "moved_starts": moved,
+                 "max_shift_s": round(max_shift, 3)}
 
 
 def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
@@ -312,7 +357,11 @@ def build_transcript(
             ))
         except (TypeError, ValueError):
             continue
-    words = repair_zero_duration_words(merge_french_elisions([w for w in words if w.word]))
+    words, clock = repair_word_clock([w for w in words if w.word])
+    if clock["trimmed_ends"] or clock["moved_starts"]:
+        log.warning("transcribe.word_clock_repaired", backend=backend, words=len(words),
+                    **clock)
+    words = repair_zero_duration_words(merge_french_elisions(words))
     sentences = parse_sentences(raw_segments)
     words, sentences, removed = drop_hallucinated_head(words, sentences)
     if removed:

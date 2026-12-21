@@ -1,6 +1,8 @@
-"""The three measured whisper-large-v3 traps: split elisions (see test_captions),
-translation without a language, and an invented opening."""
+"""The measured whisper-large-v3 traps: split elisions (see test_captions),
+translation without a language, an invented opening, and a word clock that
+overlaps or runs backwards (some upstream providers)."""
 
+import itertools
 import json
 from types import SimpleNamespace
 
@@ -156,3 +158,59 @@ def test_build_transcript_applies_the_head_filter():
     )
     assert [w.word for w in t.words] == ["Bonjour."]
     assert [s.text for s in t.sentences] == ["Bonjour."]
+
+
+def _w(word, start, end):
+    return TranscriptWord(word=word, start=start, end=end)
+
+
+def _clock(words):
+    return [(w.word, round(w.start, 3), round(w.end, 3)) for w in words]
+
+
+def test_a_sentence_end_running_over_the_next_words_is_trimmed():
+    # Verbatim from a provider's pass on TTDtkgCpyUk (2026-12-21).
+    words = [_w("rien", 12.58, 12.92), _w("du", 12.92, 13.1), _w("tout.", 13.1, 13.66),
+             _w("Aujourd'hui", 13.2, 13.52), _w("ça", 13.52, 13.66), _w("va", 13.66, 13.74)]
+    repaired, counts = transcribe.repair_word_clock(words)
+    assert _clock(repaired) == [("rien", 12.58, 12.92), ("du", 12.92, 13.1),
+                                ("tout.", 13.1, 13.2), ("Aujourd'hui", 13.2, 13.52),
+                                ("ça", 13.52, 13.66), ("va", 13.66, 13.74)]
+    assert counts == {"trimmed_ends": 1, "moved_starts": 0, "max_shift_s": 0.46}
+
+
+def test_a_start_jumping_back_moves_to_the_previous_word_end():
+    words = [_w("transpirant.", 97.06, 97.58), _w("On", 97.58, 97.66), _w("a", 97.66, 97.7),
+             _w("maintenant", 97.7, 98.0), _w("31", 97.54, 98.68), _w("euros,", 98.68, 99.06)]
+    repaired, counts = transcribe.repair_word_clock(words)
+    assert _clock(repaired)[4] == ("31", 98.0, 98.68)
+    assert _clock(repaired)[:4] == _clock(words)[:4]
+    assert counts["moved_starts"] == 1 and counts["trimmed_ends"] == 0
+
+
+def test_a_clean_clock_is_returned_unchanged():
+    words = [_w("Bon", 0.0, 0.2), _w("alors.", 0.2, 0.5), _w("Voilà", 0.9, 1.2)]
+    repaired, counts = transcribe.repair_word_clock(words)
+    assert _clock(repaired) == _clock(words)
+    assert counts == {"trimmed_ends": 0, "moved_starts": 0, "max_shift_s": 0.0}
+
+
+def test_any_clock_comes_out_monotonic_with_real_spans():
+    import random
+
+    rng = random.Random(7)
+    raw, t = [], 0.0
+    for i in range(400):
+        t += rng.uniform(0.05, 0.4)
+        start = t - (rng.uniform(0.3, 0.6) if rng.random() < 0.08 else 0.0)
+        end = t + rng.uniform(0.05, 0.3) + (rng.uniform(0.2, 0.9) if rng.random() < 0.08 else 0)
+        raw.append({"word": f"w{i}", "start": max(0.0, start), "end": end})
+    transcript = transcribe.build_transcript(
+        text="", raw_words=raw, raw_segments=None, language="fr", backend="openrouter"
+    )
+    words = transcript.words
+    assert len(words) == 400
+    for prev, cur in itertools.pairwise(words):
+        assert prev.start <= cur.start
+        assert prev.end <= cur.start + 1e-9
+    assert all(w.end > w.start for w in words)
