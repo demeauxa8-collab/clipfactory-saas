@@ -470,12 +470,18 @@ def _framing_for_candidate(
     is taken with an explicit None-check.
     """
     visions = _visions_by_idx(cand)
+    source_captioned = _source_captioned_segments(cand)
     framings: list[tuple[str, float]] = []
     for seg_idx, seg in enumerate(cand.segments):
         vision = visions.get(seg_idx)
         ratio = _face_time_ratio(ctx, seg.start, seg.end)
         mode, center = "fit_blur", 0.5
-        if vision is not None and vision.person_visible:
+        if source_captioned[seg_idx]:
+            # The source's own captions only stay whole in the fit+blur frame:
+            # a 9:16 crop keeps ~31% of the width and slices them into
+            # fragments that no second caption layer can make readable.
+            pass
+        elif vision is not None and vision.person_visible:
             face = vision.face_center_x if vision.face_center_x is not None else 0.5
             if vision.decor != "desktop screen" and "unreadable slide" not in vision.problems:
                 mode, center = "face_crop", face
@@ -491,8 +497,26 @@ def _framing_for_candidate(
             seg_idx=seg_idx,
             mode=mode,
             center_x=center,
+            source_captions=source_captioned[seg_idx],
         )
     return framings
+
+
+def _source_captioned_segments(cand: MontageCandidate) -> list[bool]:
+    """Per segment: does deep vision see captions already burned into the source?
+
+    Rule: such a segment keeps the source's captions — framed fit+blur so they
+    stay whole — and gets none of ours, because a second layer over (or next
+    to) an existing one is the illegible double caption this avoids. Vision
+    gives a boolean, not a position, so moving our captions elsewhere could
+    still collide; one complete caption track beats two partial ones. Missing
+    vision means "not seen": our captions as usual.
+    """
+    visions = _visions_by_idx(cand)
+    return [
+        bool(visions.get(seg_idx) is not None and visions[seg_idx].burned_captions)
+        for seg_idx in range(len(cand.segments))
+    ]
 
 
 def _transitions_for_candidate(
@@ -982,6 +1006,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     framings=framings,
                     leads=leads,
                     transitions=transitions,
+                    source_captioned=_source_captioned_segments(cand),
                 )
                 delivered = await render_prepared_candidate(
                     prepared=prepared,

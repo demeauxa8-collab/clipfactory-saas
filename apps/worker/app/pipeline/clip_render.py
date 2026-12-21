@@ -58,6 +58,7 @@ def prepare_candidate_edit(
     framings: list[tuple[str, float]],
     leads: list[LeadDecision] | None = None,
     transitions: list[str] | None = None,
+    source_captioned: list[bool] | None = None,
     min_clip_seconds: float = MIN_CLIP_SECONDS,
     max_clip_seconds: float = MAX_CLIP_SECONDS,
     width: int = 1080,
@@ -72,6 +73,8 @@ def prepare_candidate_edit(
     enters its first word; without it the pre-roll is read off the window.
     ``transitions`` (one per joint, "cut" or "white_dip") comes from the
     runner's scene-change rule; without it every joint is a hard cut.
+    ``source_captioned`` marks segments whose source already carries burned-in
+    captions: those shots get no caption layer of ours (theme "none").
     """
     if not math.isfinite(source_duration_seconds) or source_duration_seconds <= 0:
         raise ClipRejected("invalid_source_duration")
@@ -81,6 +84,11 @@ def prepare_candidate_edit(
         raise ClipRejected("framing_count_mismatch")
     if leads is not None and len(leads) != len(candidate.segments):
         raise ClipRejected("lead_count_mismatch")
+    captioned = source_captioned if source_captioned is not None else (
+        [False] * len(candidate.segments)
+    )
+    if len(captioned) != len(candidate.segments):
+        raise ClipRejected("source_caption_count_mismatch")
     joints = transitions if transitions is not None else ["cut"] * (len(candidate.segments) - 1)
     if len(joints) != len(candidate.segments) - 1 or any(
         joint not in {"cut", "white_dip"} for joint in joints
@@ -133,18 +141,25 @@ def prepare_candidate_edit(
             pre_roll_ms=pre_roll,
             post_roll_ms=min(400, max(0, round((segment.end - last_word.end) * 1000))),
             onset_ms=lead.onset_ms if lead is not None else None,
+            caption_theme="none" if captioned[index] else "standard_karaoke",
         ))
         required.append(InclusiveWordRange(first, last))
     scope = EditScope(
         allowed_word_ranges=(InclusiveWordRange(0, len(transcript.words) - 1),),
         required_word_ranges=tuple(required),
     )
+    # Every spoken word carries our captions, except on shots left to the
+    # source's own: the coverage floor is exactly the share of the others.
+    occurrences = [shot.to_word_id - shot.from_word_id + 1 for shot in shots]
+    ours = sum(n for n, shot in zip(occurrences, shots, strict=True)
+               if shot.caption_theme != "none")
     policy = EditorialQCPolicy(
         final_roles=frozenset({"hook"}) if len(shots) == 1 else frozenset({"payoff"}),
         required_word_ranges=tuple(required),
         # Pronouns alone cannot prove missing context. The selector already
         # evaluates self-containment; the director can supply explicit referents.
         weak_opening_tokens=frozenset(),
+        min_caption_coverage=1.0 if ours == sum(occurrences) else ours / sum(occurrences) - 1e-9,
     )
     try:
         prepared = prepare_v2_edit(
@@ -195,22 +210,32 @@ async def render_prepared_candidate(
 
     ``extra_manifest`` adds caller-owned evidence (e.g. lead decisions) to the
     sidecar; it can never overwrite the renderer's own keys.
+    Captions are required, except on shots deliberately left to the source's
+    own burned-in captions (theme "none"); a clip made only of such shots is
+    rendered without a caption file.
     """
     output = Path(out_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     captions = output.with_suffix(".ass")
+    source_captions_only = all(shot.caption_theme == "none" for shot in prepared.edl.shots)
+    subtitles: str | None = None
     try:
-        if not prepared.captions.cues or not write_ass_for_edl(
+        if source_captions_only:
+            if prepared.captions.cues:
+                raise ClipRejected("captions_on_source_captioned_shots")
+        elif not prepared.captions.cues or not write_ass_for_edl(
             prepared.captions, out_path=str(captions)
         ):
             raise ClipRejected("missing_required_captions")
+        else:
+            subtitles = str(captions)
     except EDLCaptionError as exc:
         raise ClipRejected(f"invalid_required_captions:{exc}") from exc
     intended = prepared.edl.duration_frames / prepared.edl.fps
     try:
         await render_compiled_edl(
             source=source, edl=prepared.edl, transcript=transcript,
-            out_path=str(output), subtitles_path=str(captions),
+            out_path=str(output), subtitles_path=subtitles,
         )
         quality = await validate_rendered_clip(
             path=str(output), expected_duration_seconds=intended,
@@ -225,7 +250,11 @@ async def render_prepared_candidate(
     manifest = {
         "schema_version": "1.0", "renderer": "compiled_edl_v2",
         "source_sha256": source_sha256, "transcript_sha256": transcript_sha256(transcript),
-        "output_sha256": digest, "captions_sha256": file_sha256(str(captions)),
+        "output_sha256": digest,
+        "captions_sha256": file_sha256(subtitles) if subtitles else None,
+        "source_captioned_shots": [
+            shot.shot_id for shot in prepared.edl.shots if shot.caption_theme == "none"
+        ],
         "edl": asdict(prepared.edl), "editorial_qc": asdict(prepared.qc),
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
         "audio_joints": [asdict(fade) for fade in joint_fades(prepared.edl, transcript)],
