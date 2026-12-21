@@ -98,7 +98,13 @@ variants, their clips are mixed in one page; only `review_mapping.json` (outside
 the folder) says which method made which clip. Besides "publishable" and the
 0-4 hook, each clip asks the "accroche d'abord" question: does the first
 sentence stand alone and make you want to watch (exported as
-`first_sentence_stands_alone`). It includes only
+`first_sentence_stands_alone`). Once rated, the export is scored per method,
+offline, with the run's private mapping:
+
+```sh
+PYTHONPATH=apps/worker apps/worker/.venv/bin/python apps/worker/scripts/golden_ratings.py \
+  "$RUN" ratings.csv
+``` It includes only
 opaque shuffled clip identities, media and excerpts. The private identity mapping
 and judge verdicts are outside the review folder. Ratings are stored per run in
 the browser and exported as UTF-8 CSV. Copy the **whole** review folder to another

@@ -533,3 +533,31 @@ def test_word_level_ending_and_onset_aware_cut_flags():
     assert metrics["cut_inside_word"] is False
     render["edl"]["shots"][0]["onset_ms"] = None
     assert clip_metrics(render, transcript)["cut_inside_word"] is True
+
+
+def test_blind_ratings_are_scored_per_method_from_the_page_export():
+    from app.golden.ratings import read_ratings, score_ratings
+
+    mapping = {
+        "a1": {"source_id": "S1", "variant": "editorial", "idx": 0},
+        "a2": {"source_id": "S1", "variant": "legacy", "idx": 0},
+        "a3": {"source_id": "S2", "variant": "editorial", "idx": 1},
+        "a4": {"source_id": "S2", "variant": "legacy", "idx": 0},
+    }
+    # Exactly what the page writes: BOM, quoted cells, JS booleans, CRLF.
+    export = (
+        "\ufeff\"clip_id\",\"publishable\",\"reasons\",\"hook_0_3s\","
+        "\"first_sentence_stands_alone\",\"comment\"\r\n"
+        "\"a1\",\"true\",\"\",\"3\",\"true\",\"\"\r\n"
+        "\"a2\",\"false\",\"fin_coupee|trop_long\",\"1\",\"false\",\"'=coupe\"\r\n"
+        "\"a3\",\"false\",\"fin_coupee\",\"2\",\"true\",\"\"\r\n"
+        "\"zz\",\"true\",\"\",\"4\",\"true\",\"\"\r\n"
+    )
+    result = score_ratings(mapping, read_ratings(export))
+    editorial, legacy = result["variants"]["editorial"], result["variants"]["legacy"]
+    assert (editorial["publishable"], editorial["rated"]) == (1, 2)
+    assert editorial["first_sentence_share"] == 1.0 and editorial["hook_mean"] == 2.5
+    assert editorial["reasons"] == {"fin_coupee": 1}
+    assert legacy["per_source"] == {"S1": {"rated": 1, "publishable": 0}}
+    assert legacy["reasons"] == {"fin_coupee": 1, "trop_long": 1}
+    assert (result["rated"], result["clips"], result["unknown_clip_ids"]) == (3, 4, 1)
