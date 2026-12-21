@@ -84,6 +84,7 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
+from .onset import decide_leads
 from .retention import finalize_attempt_files, kept_sources_root
 from .score import (
     HOOK_OPENING_WINDOW_SECONDS,
@@ -570,6 +571,7 @@ async def _guard_black_open(
     cand: MontageCandidate,
     candidate_idx: int,
     log_ctx,
+    guarded: set[int] | None = None,
 ) -> bool:
     """Kill clips whose segments open on a black frame (the judges measured one
     opening on 0.833 s of black). For EVERY segment, detect black over its first
@@ -613,6 +615,8 @@ async def _guard_black_open(
             return False
         old_start = seg.start
         seg.start = new_start
+        if guarded is not None:
+            guarded.add(seg_idx)
         log_ctx.info(
             "pipeline.black_open_fixed",
             candidate_idx=candidate_idx,
@@ -921,18 +925,33 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 break
             out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
             try:
+                guarded: set[int] = set()
                 if not await _guard_black_open(
-                    ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+                    ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx,
+                    guarded=guarded,
                 ):
                     raise ClipRejected("unsafe_black_opening")
                 framings = _framing_for_candidate(
                     ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
                 )
+                leads = await decide_leads(
+                    source=ctx.source_path or "",
+                    transcript=ctx.transcript,
+                    segments=cand.segments,
+                    guarded_segments=frozenset(guarded),
+                    workdir=workdir,
+                )
+                for seg_idx, lead in enumerate(leads):
+                    log_ctx.info(
+                        "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx,
+                        **asdict(lead),
+                    )
                 prepared = prepare_candidate_edit(
                     cand,
                     ctx.transcript,
                     source_duration_seconds=dur,
                     framings=framings,
+                    leads=leads,
                 )
                 delivered = await render_prepared_candidate(
                     prepared=prepared,
@@ -940,6 +959,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     transcript=ctx.transcript,
                     out_path=out_clip,
                     source_sha256=source_digest,
+                    extra_manifest={"leads": [asdict(lead) for lead in leads]},
                 )
             except (ClipRejected, FFmpegError) as exc:
                 render_outcomes.append(

@@ -337,6 +337,8 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
             )
         if shot.source_in_ms < 0 or shot.source_out_ms <= shot.source_in_ms:
             raise EDLRenderError(f"shot {shot.shot_id} has invalid source timing")
+        if shot.onset_ms is not None and shot.onset_ms != shot.source_in_ms:
+            raise EDLRenderError(f"shot {shot.shot_id} does not start at its acoustic onset")
         if not math.isfinite(shot.speed) or not 0.5 <= shot.speed <= 2.0:
             raise EDLRenderError(f"shot {shot.shot_id} has an unsupported speed")
         if shot.timeline_in_ms != expected_in or shot.timeline_out_ms <= expected_in:

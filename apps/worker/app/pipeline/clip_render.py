@@ -22,6 +22,7 @@ from .editorial_qc import EditorialQCPolicy
 from .edl import EditIntentPlan, EditScope, EditShotIntent, FramingIntent, InclusiveWordRange
 from .edl_captions import EDLCaptionError, write_ass_for_edl
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
+from .onset import LeadDecision, segment_word_range
 
 
 class ClipRejected(ValueError):
@@ -54,6 +55,7 @@ def prepare_candidate_edit(
     *,
     source_duration_seconds: float,
     framings: list[tuple[str, float]],
+    leads: list[LeadDecision] | None = None,
     min_clip_seconds: float = MIN_CLIP_SECONDS,
     max_clip_seconds: float = MAX_CLIP_SECONDS,
     width: int = 1080,
@@ -64,6 +66,8 @@ def prepare_candidate_edit(
     Only fully included words are selected. Rolls may occupy silence, never an
     adjacent unselected word. All words of each chosen segment are required;
     the adapter cannot drop the setup or payoff to satisfy a duration target.
+    ``leads`` (one per segment, see onset.decide_leads) sets how each shot
+    enters its first word; without it the pre-roll is read off the window.
     """
     if not math.isfinite(source_duration_seconds) or source_duration_seconds <= 0:
         raise ClipRejected("invalid_source_duration")
@@ -71,6 +75,8 @@ def prepare_candidate_edit(
         raise ClipRejected("no_spoken_content")
     if len(framings) != len(candidate.segments):
         raise ClipRejected("framing_count_mismatch")
+    if leads is not None and len(leads) != len(candidate.segments):
+        raise ClipRejected("lead_count_mismatch")
     shots: list[EditShotIntent] = []
     required: list[InclusiveWordRange] = []
     for index, (segment, framing) in enumerate(zip(candidate.segments, framings, strict=True)):
@@ -81,14 +87,10 @@ def prepare_candidate_edit(
             raise ClipRejected(f"segment_{index}:invalid_source_range")
         if segment.end - segment.start < MIN_SEGMENT_SECONDS:
             raise ClipRejected(f"segment_{index}:too_short_after_repair")
-        word_ids = [
-            i for i, word in enumerate(transcript.words)
-            if word.start >= segment.start - 0.001 and word.end <= segment.end + 0.001
-            and word.word.strip()
-        ]
-        if not word_ids:
+        bounds = segment_word_range(transcript, segment)
+        if bounds is None:
             raise ClipRejected(f"segment_{index}:no_complete_words")
-        first, last = word_ids[0], word_ids[-1]
+        first, last = bounds
         # Any substantially cut boundary word signals a bad selection, rather
         # than permission to silently remove it while adapting to the EDL.
         for word in transcript.words:
@@ -104,6 +106,11 @@ def prepare_candidate_edit(
         role = "hook" if index == 0 else (
             "payoff" if index == len(candidate.segments) - 1 else "bridge"
         )
+        lead = leads[index] if leads is not None else None
+        pre_roll = (
+            lead.pre_roll_ms if lead is not None
+            else min(250, max(0, round((first_word.start - segment.start) * 1000)))
+        )
         shots.append(EditShotIntent(
             shot_id=f"segment_{index:02d}", role=role,
             from_word_id=first, to_word_id=last,
@@ -111,8 +118,9 @@ def prepare_candidate_edit(
             # A selected arc provides a narrative unit; a hard joint preserves
             # its full dialogue. Decorative transitions require director evidence.
             transition_out="hard_cut",
-            pre_roll_ms=min(250, max(0, round((first_word.start - segment.start) * 1000))),
+            pre_roll_ms=pre_roll,
             post_roll_ms=min(400, max(0, round((segment.end - last_word.end) * 1000))),
+            onset_ms=lead.onset_ms if lead is not None else None,
         ))
         required.append(InclusiveWordRange(first, last))
     scope = EditScope(
@@ -169,8 +177,13 @@ async def render_prepared_candidate(
     transcript: Transcript,
     out_path: str,
     source_sha256: str,
+    extra_manifest: dict | None = None,
 ) -> DeliveredClip:
-    """Execute the frozen EDL, require captions and validate the actual output."""
+    """Execute the frozen EDL, require captions and validate the actual output.
+
+    ``extra_manifest`` adds caller-owned evidence (e.g. lead decisions) to the
+    sidecar; it can never overwrite the renderer's own keys.
+    """
     output = Path(out_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     captions = output.with_suffix(".ass")
@@ -204,6 +217,10 @@ async def render_prepared_candidate(
         "edl": asdict(prepared.edl), "editorial_qc": asdict(prepared.qc),
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
     }
+    for key, value in (extra_manifest or {}).items():
+        if key in manifest:
+            raise ClipRejected(f"manifest_key_conflict:{key}")
+        manifest[key] = value
     manifest_path = output.with_suffix(".manifest.json")
     manifest_path.write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
