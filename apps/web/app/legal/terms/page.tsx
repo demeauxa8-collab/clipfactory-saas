@@ -36,8 +36,8 @@ export default function TermsPage() {
           </p>
           <p className="mt-4">
             For any question, write to{" "}
-            <a className="underline" href="mailto:hello@clipfactory.app">
-              hello@clipfactory.app
+            <a className="underline" href="mailto:clipfactoryas@gmail.com">
+              clipfactoryas@gmail.com
             </a>
             .
           </p>

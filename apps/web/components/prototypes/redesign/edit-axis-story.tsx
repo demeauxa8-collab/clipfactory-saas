@@ -26,7 +26,11 @@ import type { Route } from "next";
 import * as React from "react";
 
 import styles from "./edit-axis-story.module.css";
-import { PricingSection } from "@/components/marketing/pricing-section";
+import { DeliverableBento } from "@/components/site/deliverable-bento";
+import { PricingPlans } from "@/components/site/pricing-plans";
+import { getPages, SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { SITE } from "@/lib/site";
+import { useLandingCopy } from "./landing-copy";
 
 export type EditAxisMoment = {
   id: string;
@@ -41,104 +45,20 @@ export type EditAxisMoment = {
 
 type ProductState = "analyzing" | "ready" | "empty" | "error";
 
+// Text for campaigns, workflow steps and FAQ lives in
+// content/landing.{fr,en}.json (`campaign.items`, `workflow.steps`,
+// `faq.items`), in the same order as these entries.
 const CAMPAIGNS = [
-  {
-    id: "launch",
-    label: "Product launch",
-    eyebrow: "Reveal the proof",
-    audience: "Design teams",
-    goal: "Conversion",
-    tone: "Direct",
-    avoid: "Founder biography",
-    hook: "Show the result before the promise",
-    momentIndex: 1,
-  },
-  {
-    id: "founder",
-    label: "Founder story",
-    eyebrow: "Earn the tension",
-    audience: "Early founders",
-    goal: "Trust",
-    tone: "Reflective",
-    avoid: "Product jargon",
-    hook: "Open on the constraint",
-    momentIndex: 0,
-  },
-  {
-    id: "authority",
-    label: "Point of view",
-    eyebrow: "Land the argument",
-    audience: "Marketing leads",
-    goal: "Authority",
-    tone: "Decisive",
-    avoid: "Generic advice",
-    hook: "Resolve the opening idea",
-    momentIndex: 2,
-  },
+  { id: "launch", momentIndex: 1 },
+  { id: "founder", momentIndex: 0 },
+  { id: "authority", momentIndex: 2 },
 ] as const;
 
 const WORKFLOW = [
-  {
-    id: "brief",
-    label: "Aim the series",
-    eyebrow: "Campaign brief",
-    description:
-      "Set the audience, goal, tone and boundaries before a single moment is ranked.",
-  },
-  {
-    id: "map",
-    label: "Map the source",
-    eyebrow: "Whole-video context",
-    description:
-      "Read the conversation as a story, then surface moments that can work together.",
-  },
-  {
-    id: "anchor",
-    label: "Date the edit",
-    eyebrow: "Transcript anchoring",
-    description:
-      "Candidate words are found in the transcript. Word timestamps define the actual cut.",
-  },
-  {
-    id: "render",
-    label: "Render the cut",
-    eyebrow: "Vertical delivery",
-    description:
-      "Reframe each segment, retime captions on the final montage and keep the rationale attached.",
-  },
-] as const;
-
-const FAQ = [
-  {
-    question: "Which sources can I use?",
-    answer:
-      "Starter currently accepts public or accessible YouTube and Vimeo URLs. Direct file upload is not part of the current offer.",
-  },
-  {
-    question: "What does a score mean?",
-    answer:
-      "It ranks a moment for the campaign brief you supplied. It is a decision aid, not a promise that a clip will go viral.",
-  },
-  {
-    question: "How many clips will I receive?",
-    answer:
-      "You can request up to three clips per job. Quality checks and deduplication can intentionally return fewer when the source does not support three distinct cuts.",
-  },
-  {
-    question: "How do credits work?",
-    answer:
-      "Starter includes 300 credits per month for individual videos up to 30 minutes. Pro is planned at 79 euros per month with 1,000 credits and up to five YouTube sources per series, each up to 60 minutes. Pro subscriptions are not open yet.",
-  },
-  {
-    question: "What is included in the export?",
-    answer:
-      "A vertical render with burned captions, the selected source segments, a campaign-fit rationale and a download without a watermark.",
-  },
-  {
-    question: "What happens when processing fails?",
-    answer:
-      "A failed analysis is named explicitly and no delivery is implied. If no moment clears the quality floor, ClipFactory tells you instead of padding the result with a weak clip.",
-  },
+  { id: "brief" },
+  { id: "map" },
+  { id: "anchor" },
+  { id: "render" },
 ] as const;
 
 function formatTime(seconds: number) {
@@ -193,6 +113,7 @@ function Reveal({
 }
 
 function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
+  const copy = useLandingCopy();
   const reduceMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = React.useState(1);
   const active = moments[activeIndex];
@@ -205,19 +126,16 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.sectionIntro}>
         <Reveal className={styles.sectionTitle}>
-          <p>Story assembly</p>
+          <p>{copy.story.eyebrow}</p>
           <h2 id="story-title">
-            Three distant moments.
+            {copy.story.titleA}
             <br />
-            One inevitable cut.
+            {copy.story.titleB}
           </h2>
         </Reveal>
         <Reveal className={styles.sectionLead} delay={0.08}>
-          <p>
-            A timestamp is not a story role. ClipFactory connects tension, proof
-            and payoff before it builds the vertical edit.
-          </p>
-          <span>Interactive product illustration</span>
+          <p>{copy.story.body}</p>
+          <span>{copy.story.note}</span>
         </Reveal>
       </div>
 
@@ -225,20 +143,20 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
         <div className={styles.assemblyToolbar}>
           <div>
             <span className={styles.statusDot} />
-            Product launch
+            {copy.story.campaign}
           </div>
           <div className={styles.assemblyMeta}>
-            <span>18:42 source</span>
-            <span>3 source locks</span>
-            <span>Example analysis</span>
+            <span>{copy.story.sourceMeta}</span>
+            <span>{copy.story.locks}</span>
+            <span>{copy.story.example}</span>
           </div>
         </div>
 
         <div className={styles.assemblyCanvas}>
           <div className={styles.sourceColumn}>
             <div className={styles.columnLabel}>
-              <span>Source moments</span>
-              <span>Ranked for this brief</span>
+              <span>{copy.story.colSource}</span>
+              <span>{copy.story.colRanked}</span>
             </div>
             <div className={styles.sourceStack}>
               {moments.map((moment, index) => (
@@ -275,13 +193,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                     />
                   ) : null}
                   <span className={styles.sourceThumb}>
-                    <Image
-                      src={moment.frame}
-                      alt=""
-                      fill
-                      unoptimized
-                      sizes="96px"
-                    />
+                    <Image src={moment.frame} alt="" fill sizes="96px" />
                   </span>
                   <span className={styles.sourceCopy}>
                     <small>{formatTime(moment.atSeconds)}</small>
@@ -318,7 +230,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
 
           <div className={styles.outputColumn}>
             <div className={styles.columnLabel}>
-              <span>Vertical edit</span>
+              <span>{copy.story.colEdit}</span>
               <span>00:42</span>
             </div>
             <div className={styles.outputComposition}>
@@ -347,9 +259,8 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                   >
                     <Image
                       src={active.frame}
-                      alt="Example vertical crop from the selected source moment"
+                      alt={copy.story.cropAlt}
                       fill
-                      unoptimized
                       sizes="(max-width: 720px) 62vw, 290px"
                     />
                   </motion.div>
@@ -376,7 +287,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                   >
                     <strong>{active.quote}</strong>
                     <span>
-                      <Check /> Source words located
+                      <Check /> {copy.story.located}
                     </span>
                   </motion.div>
                 </AnimatePresence>
@@ -408,7 +319,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                   transition={{ duration: reduceMotion ? 0.1 : 0.24 }}
                 >
                   <span>{String(activeIndex + 1).padStart(2, "0")} / 03</span>
-                  <small>Why it stays</small>
+                  <small>{copy.story.why}</small>
                   <strong>{active.label}</strong>
                   <p>{active.reason}</p>
                 </motion.div>
@@ -419,8 +330,8 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
 
         <div id="assembly-track" className={styles.assemblyTrack}>
           <div className={styles.trackLabel}>
-            <span>ASSEMBLY</span>
-            <span>Source-grounded cut</span>
+            <span>{copy.story.assembly}</span>
+            <span>{copy.story.assemblyNote}</span>
           </div>
           <div className={styles.trackSegments}>
             {moments.map((moment, index) => (
@@ -455,9 +366,11 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
 }
 
 function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
+  const copy = useLandingCopy();
   const reduceMotion = useReducedMotion();
   const [campaignIndex, setCampaignIndex] = React.useState(0);
   const campaign = CAMPAIGNS[campaignIndex];
+  const campaignText = copy.campaign.items[campaignIndex];
   const moment = moments[campaign.momentIndex];
 
   return (
@@ -468,24 +381,21 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.campaignHeading}>
         <Reveal>
-          <p>Campaign intelligence</p>
+          <p>{copy.campaign.eyebrow}</p>
           <h2 id="campaign-title">
-            Same source.
+            {copy.campaign.titleA}
             <br />
-            Different campaign.
+            {copy.campaign.titleB}
           </h2>
         </Reveal>
         <Reveal delay={0.07}>
-          <p>
-            Change the audience or goal and the ranking changes with it. The
-            brief is part of the edit, not a note added afterwards.
-          </p>
+          <p>{copy.campaign.body}</p>
         </Reveal>
       </div>
 
       <Reveal className={styles.campaignInstrument}>
         <div className={styles.campaignRail}>
-          <span>Choose the campaign</span>
+          <span>{copy.campaign.choose}</span>
           {CAMPAIGNS.map((item, index) => (
             <button
               key={item.id}
@@ -505,8 +415,8 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
                 />
               ) : null}
               <span>{String(index + 1).padStart(2, "0")}</span>
-              <strong>{item.label}</strong>
-              <small>{item.eyebrow}</small>
+              <strong>{copy.campaign.items[index].name}</strong>
+              <small>{copy.campaign.items[index].role}</small>
               <ArrowRight />
             </button>
           ))}
@@ -514,8 +424,8 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
 
         <div className={styles.briefSheet}>
           <div className={styles.briefHeader}>
-            <span>Campaign brief</span>
-            <span>Live input</span>
+            <span>{copy.campaign.briefTitle}</span>
+            <span>{copy.campaign.live}</span>
           </div>
           <AnimatePresence initial={false} mode="wait">
             <motion.div
@@ -533,11 +443,11 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
               transition={{ duration: reduceMotion ? 0.1 : 0.22 }}
             >
               {[
-                ["Audience", campaign.audience],
-                ["Goal", campaign.goal],
-                ["Tone", campaign.tone],
-                ["Avoid", campaign.avoid],
-                ["Example hook", campaign.hook],
+                [copy.campaign.fields.audience, campaignText.audience],
+                [copy.campaign.fields.goal, campaignText.goal],
+                [copy.campaign.fields.tone, campaignText.tone],
+                [copy.campaign.fields.avoid, campaignText.avoid],
+                [copy.campaign.fields.hook, campaignText.hook],
               ].map(([label, value]) => (
                 <div key={label}>
                   <span>{label}</span>
@@ -547,14 +457,14 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
             </motion.div>
           </AnimatePresence>
           <div className={styles.briefFooter}>
-            <Check /> Ranking uses this brief
+            <Check /> {copy.campaign.ranking}
           </div>
         </div>
 
         <div className={styles.rankedOutput}>
           <div className={styles.rankedHeader}>
-            <span>Top story role</span>
-            <span>Example</span>
+            <span>{copy.campaign.topRole}</span>
+            <span>{copy.campaign.example}</span>
           </div>
           <div className={styles.rankedMedia}>
             <AnimatePresence initial={false} mode="popLayout">
@@ -570,9 +480,8 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
               >
                 <Image
                   src={moment.frame}
-                  alt="Example source frame selected for the active campaign"
+                  alt={copy.campaign.frameAlt}
                   fill
-                  unoptimized
                   sizes="(max-width: 900px) 80vw, 320px"
                 />
               </motion.div>
@@ -600,8 +509,10 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
             </AnimatePresence>
           </div>
           <div className={styles.rankedReason}>
-            <span>Campaign fit</span>
-            <p>{campaign.eyebrow}. The source stays the same.</p>
+            <span>{copy.campaign.fit}</span>
+            <p>
+              {campaignText.role}. {copy.campaign.fitNote}
+            </p>
           </div>
         </div>
       </Reveal>
@@ -616,26 +527,28 @@ function WorkflowVisual({
   index: number;
   moments: readonly EditAxisMoment[];
 }) {
+  const copy = useLandingCopy();
+  const visual = copy.workflow.visual;
   const activeMoment = moments[Math.min(index, moments.length - 1)];
 
   if (index === 0) {
     return (
       <div className={styles.visualBrief}>
         <div>
-          <span>Audience</span>
-          <strong>Design teams</strong>
+          <span>{visual.audience}</span>
+          <strong>{visual.audienceValue}</strong>
         </div>
         <div>
-          <span>Goal</span>
-          <strong>Product launch</strong>
+          <span>{visual.goal}</span>
+          <strong>{visual.goalValue}</strong>
         </div>
         <div>
-          <span>Tone</span>
-          <strong>Direct, evidence first</strong>
+          <span>{visual.tone}</span>
+          <strong>{visual.toneValue}</strong>
         </div>
         <div className={styles.visualPrompt}>
-          Find moments where the result is visible before the claim.
-          <span>Campaign brief ready</span>
+          {visual.instruction}
+          <span>{visual.briefReady}</span>
         </div>
       </div>
     );
@@ -647,7 +560,7 @@ function WorkflowVisual({
         <div className={styles.mapFilmstrip}>
           {moments.map((moment, momentIndex) => (
             <span key={moment.id}>
-              <Image src={moment.frame} alt="" fill unoptimized sizes="150px" />
+              <Image src={moment.frame} alt="" fill sizes="150px" />
               <i>{String(momentIndex + 1).padStart(2, "0")}</i>
             </span>
           ))}
@@ -663,7 +576,7 @@ function WorkflowVisual({
         </div>
         <div className={styles.mapLegend}>
           <span>00:00</span>
-          <strong>Story roles connected across 18:42</strong>
+          <strong>{visual.roles}</strong>
           <span>18:42</span>
         </div>
       </div>
@@ -675,22 +588,20 @@ function WorkflowVisual({
       <div className={styles.visualTranscript}>
         <div className={styles.transcriptHeader}>
           <FileText />
-          <span>Transcript with word timing</span>
+          <span>{visual.transcript}</span>
           <small>09:31.840</small>
         </div>
         <p>
-          We kept looking for the promise, but{" "}
-          <mark>the proof arrives before</mark>
-          <mark> the promise</mark> when the product is already on screen.
+          {visual.sentenceBefore} <mark>{visual.sentenceMarkA}</mark>
+          <mark> {visual.sentenceMarkB}</mark> {visual.sentenceAfter}
         </p>
         <div className={styles.wordTimes}>
-          <span>proof 09:31.920</span>
-          <span>arrives 09:32.180</span>
-          <span>before 09:32.490</span>
-          <span>promise 09:32.830</span>
+          {visual.words.map((word) => (
+            <span key={word}>{word}</span>
+          ))}
         </div>
         <div className={styles.anchorResult}>
-          <Check /> Candidate located. Cut boundaries use transcript time.
+          <Check /> {visual.located}
         </div>
       </div>
     );
@@ -701,24 +612,23 @@ function WorkflowVisual({
       <div className={styles.renderPhone}>
         <Image
           src={activeMoment.frame}
-          alt="Example vertical rendered clip"
+          alt={visual.renderAlt}
           fill
-          unoptimized
           sizes="230px"
         />
         <div className={styles.renderShade} />
         <strong>{activeMoment.quote}</strong>
       </div>
       <div className={styles.renderDetails}>
-        <span>Ready to download</span>
-        <strong>clipfactory-proof-01.mp4</strong>
+        <span>{visual.ready}</span>
+        <strong>{visual.filename}</strong>
         <div>
           <span>1080 × 1920</span>
-          <span>Burned captions</span>
-          <span>No watermark</span>
+          <span>{visual.captions}</span>
+          <span>{visual.noWatermark}</span>
         </div>
         <button type="button">
-          Download example <ArrowUpRight />
+          {visual.download} <ArrowUpRight />
         </button>
       </div>
     </div>
@@ -726,14 +636,13 @@ function WorkflowVisual({
 }
 
 function WorkflowItem({
-  item,
   index,
   setActiveIndex,
 }: {
-  item: (typeof WORKFLOW)[number];
   index: number;
   setActiveIndex: React.Dispatch<React.SetStateAction<number>>;
 }) {
+  const step = useLandingCopy().workflow.steps[index];
   const ref = React.useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
@@ -763,15 +672,16 @@ function WorkflowItem({
     >
       <span>{String(index + 1).padStart(2, "0")}</span>
       <div>
-        <small>{item.eyebrow}</small>
-        <h3>{item.label}</h3>
-        <p>{item.description}</p>
+        <small>{step.eyebrow}</small>
+        <h3>{step.title}</h3>
+        <p>{step.body}</p>
       </div>
     </motion.article>
   );
 }
 
 function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
+  const copy = useLandingCopy();
   const reduceMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = React.useState(0);
 
@@ -782,12 +692,9 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
       aria-labelledby="workflow-title"
     >
       <div className={styles.workflowHeading}>
-        <p>How it works</p>
-        <h2 id="workflow-title">From source to a cut you can explain.</h2>
-        <p>
-          The model chooses candidate words. The transcript dates the edit. The
-          final montage is checked again after every adjustment.
-        </p>
+        <p>{copy.workflow.eyebrow}</p>
+        <h2 id="workflow-title">{copy.workflow.title}</h2>
+        <p>{copy.workflow.body}</p>
       </div>
 
       <div className={styles.workflowDesktop}>
@@ -795,9 +702,9 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
           <div className={styles.workflowChrome}>
             <div>
               <span className={styles.statusDot} />
-              Interview_master.mov
+              {copy.workflow.file}
             </div>
-            <span>{WORKFLOW[activeIndex].eyebrow}</span>
+            <span>{copy.workflow.steps[activeIndex].eyebrow}</span>
           </div>
           <AnimatePresence initial={false} mode="wait">
             <motion.div
@@ -849,7 +756,6 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
           {WORKFLOW.map((item, index) => (
             <WorkflowItem
               key={item.id}
-              item={item}
               index={index}
               setActiveIndex={setActiveIndex}
             />
@@ -861,9 +767,9 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
         {WORKFLOW.map((item, index) => (
           <article key={item.id}>
             <span>{String(index + 1).padStart(2, "0")}</span>
-            <small>{item.eyebrow}</small>
-            <h3>{item.label}</h3>
-            <p>{item.description}</p>
+            <small>{copy.workflow.steps[index].eyebrow}</small>
+            <h3>{copy.workflow.steps[index].title}</h3>
+            <p>{copy.workflow.steps[index].body}</p>
             <div className={styles.mobileWorkflowVisual}>
               <WorkflowVisual index={index} moments={moments} />
             </div>
@@ -885,20 +791,20 @@ function StateContent({
   briefHref: Route;
   sourceHref: Route;
 }) {
+  const copy = useLandingCopy().states;
+
   if (state === "analyzing") {
     return (
       <div className={styles.stateContent} data-state="analyzing">
         <LoaderCircle />
         <div>
-          <small>Whole-video context</small>
-          <strong>Reading the source before ranking moments</strong>
-          <p>
-            Transcript, story structure and visual evidence stay in one job.
-          </p>
+          <small>{copy.analyzing.eyebrow}</small>
+          <strong>{copy.analyzing.title}</strong>
+          <p>{copy.analyzing.body}</p>
         </div>
         <div
           className={styles.stateProgress}
-          aria-label="Example progress: 62%"
+          aria-label={copy.analyzing.progress}
         >
           <motion.span
             initial={{ scaleX: 0 }}
@@ -915,11 +821,11 @@ function StateContent({
       <div className={styles.stateContent} data-state="empty">
         <CirclePlay />
         <div>
-          <small>No qualifying moment</small>
-          <strong>The source stays. The weak cut does not ship.</strong>
-          <p>Adjust the brief or try a source with clearer evidence.</p>
+          <small>{copy.empty.eyebrow}</small>
+          <strong>{copy.empty.title}</strong>
+          <p>{copy.empty.body}</p>
         </div>
-        <Link href={briefHref}>Build another brief</Link>
+        <Link href={briefHref}>{copy.empty.action}</Link>
       </div>
     );
   }
@@ -929,16 +835,13 @@ function StateContent({
       <div className={styles.stateContent} data-state="error">
         <AlertCircle />
         <div>
-          <small>Audio could not be read</small>
-          <strong>Your source remains attached to the campaign.</strong>
-          <p>
-            Return to the source step to replace the URL or start a new
-            analysis.
-          </p>
+          <small>{copy.error.eyebrow}</small>
+          <strong>{copy.error.title}</strong>
+          <p>{copy.error.body}</p>
         </div>
         <div className={styles.stateButtons}>
           <Link href={sourceHref}>
-            <Link2 /> Back to source
+            <Link2 /> {copy.error.action}
           </Link>
         </div>
       </div>
@@ -949,12 +852,12 @@ function StateContent({
     <div className={styles.stateContent} data-state="ready">
       <Check />
       <div>
-        <small>Quality checks passed</small>
-        <strong>Three distinct cuts are ready to review</strong>
-        <p>Source segments, rationale and captions travel with each render.</p>
+        <small>{copy.ready.eyebrow}</small>
+        <strong>{copy.ready.title}</strong>
+        <p>{copy.ready.body}</p>
       </div>
       <Link href={resultHref}>
-        Open results <ArrowUpRight />
+        {copy.ready.action} <ArrowUpRight />
       </Link>
     </div>
   );
@@ -969,6 +872,7 @@ function ReliabilitySection({
   briefHref: Route;
   sourceHref: Route;
 }) {
+  const copy = useLandingCopy().states;
   const reduceMotion = useReducedMotion();
   const [state, setState] = React.useState<ProductState>("ready");
 
@@ -980,14 +884,11 @@ function ReliabilitySection({
     >
       <div className={styles.strictStatement}>
         <Reveal>
-          <p>Failure-aware by design</p>
-          <h2 id="strict-title">Quietly strict where it matters.</h2>
+          <p>{copy.eyebrow}</p>
+          <h2 id="strict-title">{copy.title}</h2>
         </Reveal>
         <Reveal delay={0.08}>
-          <p>
-            Good automation knows when to stop. Weak evidence becomes a clear
-            state, not a confident-looking clip.
-          </p>
+          <p>{copy.body}</p>
         </Reveal>
       </div>
 
@@ -995,14 +896,14 @@ function ReliabilitySection({
         <div
           className={styles.stateRail}
           role="group"
-          aria-label="Product state examples"
+          aria-label={copy.tabsAria}
         >
           {(
             [
-              ["analyzing", "Analyzing"],
-              ["ready", "Ready"],
-              ["empty", "No match"],
-              ["error", "Error"],
+              ["analyzing", copy.tabs.analyzing],
+              ["ready", copy.tabs.ready],
+              ["empty", copy.tabs.empty],
+              ["error", copy.tabs.error],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -1052,8 +953,8 @@ function ReliabilitySection({
           </AnimatePresence>
         </div>
         <div className={styles.consoleFooter}>
-          <span>Example product states</span>
-          <span>Nothing weak is padded into the delivery</span>
+          <span>{copy.footLabel}</span>
+          <span>{copy.footNote}</span>
         </div>
       </Reveal>
     </section>
@@ -1062,6 +963,7 @@ function ReliabilitySection({
 
 
 function FaqSection() {
+  const copy = useLandingCopy().faq;
   const [openIndex, setOpenIndex] = React.useState<number | null>(0);
 
   return (
@@ -1071,13 +973,13 @@ function FaqSection() {
       aria-labelledby="faq-title-v6"
     >
       <div className={styles.faqHeading}>
-        <p>Questions</p>
-        <h2 id="faq-title-v6">Answers, without the fine print maze.</h2>
+        <p>{copy.eyebrow}</p>
+        <h2 id="faq-title-v6">{copy.title}</h2>
       </div>
       <div className={styles.faqList}>
-        {FAQ.map((item, index) => (
+        {copy.items.map((item, index) => (
           <details
-            key={item.question}
+            key={item.q}
             name="clipfactory-faq"
             open={openIndex === index}
             onToggle={(event) => {
@@ -1089,10 +991,10 @@ function FaqSection() {
           >
             <summary>
               <span>{String(index + 1).padStart(2, "0")}</span>
-              <strong>{item.question}</strong>
+              <strong>{item.q}</strong>
               <ChevronDown />
             </summary>
-            <p>{item.answer}</p>
+            <p>{item.a}</p>
           </details>
         ))}
       </div>
@@ -1103,10 +1005,16 @@ function FaqSection() {
 function ClosingSection({
   startHref,
   signInHref,
+  homeHref,
 }: {
   startHref: Route;
   signInHref: Route;
+  homeHref: Route;
 }) {
+  const copy = useLandingCopy();
+  const locale = copy.locale as SiteLocale;
+  const pages = getPages(locale);
+
   return (
     <>
       <section
@@ -1116,48 +1024,51 @@ function ClosingSection({
       >
         <div className={styles.closingTexture} aria-hidden="true" />
         <div className={styles.closingCopy}>
-          <span>ClipFactory for campaign-led editing</span>
-          <h2 id="closing-title-v6">Make the cut you can defend.</h2>
+          <span>{copy.closing.eyebrow}</span>
+          <h2 id="closing-title-v6">{copy.closing.title}</h2>
         </div>
         <div className={styles.closingAction}>
           <p>
-            <strong>€29</strong>
-            <span>per month</span>
+            <strong>{copy.closing.price}</strong>
+            <span>{copy.closing.perMonth}</span>
           </p>
           <Link href={startHref}>
-            Build your first clip <ArrowUpRight />
+            {copy.closing.cta} <ArrowUpRight />
           </Link>
-          <small>YouTube or Vimeo. No watermark.</small>
+          <small>{copy.closing.note}</small>
         </div>
       </section>
 
-      <footer className={styles.footer}>
-        <Link href="/" aria-label="ClipFactory home">
+      <footer className={styles.footer} aria-label={copy.footer.aria}>
+        <Link href={homeHref} aria-label={copy.nav.home}>
           <Wordmark />
         </Link>
         <div className={styles.footerNav}>
           <div>
-            <span>Product</span>
-            <a href="#story">How it works</a>
-            <a href="#campaign-v6">Features</a>
-            <a href="#pricing">Pricing</a>
+            <span>{copy.footer.product}</span>
+            <Link href={SITE_ROUTES.how[locale] as Route}>{pages.nav.how}</Link>
+            <Link href={SITE_ROUTES.who[locale] as Route}>{pages.nav.who}</Link>
+            <Link href={SITE_ROUTES.pricing[locale] as Route}>{pages.nav.pricing}</Link>
+            <Link href={SITE_ROUTES.compare[locale] as Route}>{pages.nav.compare}</Link>
           </div>
           <div>
-            <span>Support</span>
-            <a href="#faq-v6">FAQ</a>
-            <Link href="/about">About</Link>
-            <Link href={signInHref}>Sign in</Link>
+            <span>{copy.footer.support}</span>
+            <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
+            <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
+            <Link href={signInHref}>{copy.nav.signIn}</Link>
+            <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>
           <div>
-            <span>Legal</span>
-            <Link href="/legal/terms">Terms</Link>
-            <Link href="/legal/privacy">Privacy</Link>
+            <span>{copy.footer.legal}</span>
+            <Link href="/legal/terms">{copy.footer.terms}</Link>
+            <Link href="/legal/privacy">{copy.footer.privacy}</Link>
           </div>
         </div>
         <div className={styles.footerNote}>
           <Clock3 />
-          <span>The whole story, kept in sync.</span>
+          <span>{copy.footer.tagline}</span>
           <small>© {new Date().getFullYear()} ClipFactory</small>
+          <small>{copy.footer.photos}</small>
         </div>
       </footer>
     </>
@@ -1168,10 +1079,12 @@ export function EditAxisStory({
   moments,
   startHref,
   signInHref,
+  homeHref = "/" as Route,
 }: {
   moments: readonly EditAxisMoment[];
   startHref: Route;
   signInHref: Route;
+  homeHref?: Route;
 }) {
   const briefHref = (
     startHref.toString().startsWith("/preview/")
@@ -1189,9 +1102,16 @@ export function EditAxisStory({
       : "/login?next=/app"
   ) as Route;
 
+  const copy = useLandingCopy();
+
   return (
     <div className={styles.rest}>
       <StoryAssembly moments={moments} />
+      <DeliverableBento
+        copy={copy.deliverable}
+        frameAlt={copy.hero.sourceAlt}
+        locale={copy.locale as SiteLocale}
+      />
       <CampaignSection moments={moments} />
       <WorkflowSection moments={moments} />
       <ReliabilitySection
@@ -1199,9 +1119,19 @@ export function EditAxisStory({
         briefHref={briefHref}
         sourceHref={sourceHref}
       />
-      <PricingSection startHref={startHref} />
+      <PricingPlans
+        copy={copy.pricing}
+        startHref={startHref}
+        trialEnabled={SITE.trialEnabled}
+        notIncluded={copy.pricing.notIncluded}
+        contactEmail={SITE.contactEmail}
+      />
       <FaqSection />
-      <ClosingSection startHref={startHref} signInHref={signInHref} />
+      <ClosingSection
+        startHref={startHref}
+        signInHref={signInHref}
+        homeHref={homeHref}
+      />
     </div>
   );
 }

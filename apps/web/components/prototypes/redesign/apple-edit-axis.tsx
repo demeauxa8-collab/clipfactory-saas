@@ -18,68 +18,68 @@ import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
+import { fill, getLanding, type LandingCopy, type Locale } from "@/content";
+import { getPages, SITE_ROUTES } from "@/content/pages";
+
 import { CampaignLensShader } from "./campaign-lens-shader";
-import { EditAxisStory } from "./edit-axis-story";
+import { EditAxisStory, type EditAxisMoment } from "./edit-axis-story";
+import { LandingCopyProvider, useLandingCopy } from "./landing-copy";
 import styles from "./apple-edit-axis.module.css";
 
 const SOURCE_DURATION_SECONDS = 18 * 60 + 42;
 
+// Text for each moment (label, quote, reason, breakdown labels) lives in
+// content/landing.{fr,en}.json under `moments`, in this same order.
 const MOMENTS = [
   {
     id: "tension",
-    label: "The tension",
     atSeconds: 2 * 60 + 14,
     score: 92,
-    frame: "/prototypes/founder-frame-1-v2.webp",
-    quote: "We stopped asking what could go viral.",
-    reason:
-      "The constraint arrives before the claim, giving the campaign a reason to keep watching.",
-    breakdown: [
-      ["Hook", 94],
-      ["Campaign fit", 92],
-      ["Visual proof", 86],
-    ],
+    frame: "/media/podcast/frame-1.jpg",
+    breakdownScores: [94, 92, 86],
   },
   {
     id: "proof",
-    label: "The proof",
     atSeconds: 9 * 60 + 32,
     score: 89,
-    frame: "/prototypes/founder-frame-4-v2.webp",
-    quote: "The proof arrives before the promise.",
-    reason:
-      "The product is visible while the founder names the result. Picture and claim reinforce each other.",
-    breakdown: [
-      ["Hook", 88],
-      ["Campaign fit", 91],
-      ["Visual proof", 96],
-    ],
+    frame: "/media/podcast/frame-4.jpg",
+    breakdownScores: [88, 91, 96],
   },
   {
     id: "payoff",
-    label: "The payoff",
     atSeconds: 16 * 60 + 5,
     score: 86,
-    frame: "/prototypes/founder-frame-6-v2.webp",
-    quote: "The story earns its conclusion.",
-    reason:
-      "The final decision resolves the opening constraint instead of ending on an isolated sound bite.",
-    breakdown: [
-      ["Hook", 82],
-      ["Campaign fit", 90],
-      ["Visual proof", 84],
-    ],
+    frame: "/media/podcast/frame-6.jpg",
+    breakdownScores: [82, 90, 84],
   },
 ] as const;
 
 const SOURCE_FRAMES = [
-  "/prototypes/founder-frame-1-v2.webp",
-  "/prototypes/founder-frame-2-v2.webp",
-  "/prototypes/founder-frame-3-v2.webp",
-  "/prototypes/founder-frame-4-v2.webp",
-  "/prototypes/founder-frame-5-v2.webp",
-  "/prototypes/founder-frame-6-v2.webp",
+  "/media/podcast/frame-1.jpg",
+  "/media/podcast/frame-2.jpg",
+  "/media/podcast/frame-3.jpg",
+  "/media/podcast/frame-4.jpg",
+  "/media/podcast/frame-5.jpg",
+  "/media/podcast/frame-6.jpg",
 ] as const;
+
+function localizeMoments(copy: LandingCopy): EditAxisMoment[] {
+  return MOMENTS.map((moment, index) => {
+    const text = copy.moments[index];
+    return {
+      id: moment.id,
+      atSeconds: moment.atSeconds,
+      score: moment.score,
+      frame: moment.frame,
+      label: text.label,
+      quote: text.quote,
+      reason: text.reason,
+      breakdown: moment.breakdownScores.map(
+        (score, scoreIndex) => [text.breakdown[scoreIndex] ?? "", score] as const,
+      ),
+    };
+  });
+}
 
 const TICKS = Array.from({ length: 61 }, (_, index) => index);
 const TIMELINE_CELL_COUNT = 12;
@@ -164,6 +164,7 @@ function SourceTimeline({
   onSelectMoment,
   onKeyboardProgress,
 }: TimelineProps) {
+  const copy = useLandingCopy();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const timeRef = React.useRef<HTMLSpanElement>(null);
   const [hasFocus, setHasFocus] = React.useState(false);
@@ -182,7 +183,10 @@ function SourceTimeline({
         inputRef.current.value = String(Math.round(clamp(latest) * 10000));
         inputRef.current.setAttribute(
           "aria-valuetext",
-          `${formatTimeFromProgress(latest)}, nearest campaign moment ${MOMENTS[nearestMoment(latest)].label}`,
+          fill(copy.timeline.valueText, {
+            time: formatTimeFromProgress(latest),
+            label: copy.moments[nearestMoment(latest)].label,
+          }),
         );
       }
       if (timeRef.current) {
@@ -191,7 +195,7 @@ function SourceTimeline({
     };
     sync(progress.get());
     return progress.on("change", sync);
-  }, [progress]);
+  }, [copy, progress]);
 
   return (
     <div
@@ -199,8 +203,8 @@ function SourceTimeline({
       data-scrubbing={isScrubbing ? "" : undefined}
     >
       <div className={styles.timelineMeta}>
-        <span>Interview_master.mov</span>
-        <span>18:42 · source</span>
+        <span>{copy.timeline.file}</span>
+        <span>{copy.timeline.meta}</span>
       </div>
 
       <div
@@ -221,7 +225,6 @@ function SourceTimeline({
                   src={frameForTimelineCell(index, TIMELINE_CELL_COUNT)}
                   alt=""
                   fill
-                  unoptimized
                   fetchPriority="low"
                   sizes="120px"
                 />
@@ -252,7 +255,7 @@ function SourceTimeline({
               onClick={(event) => onSelectMoment(index, event.detail === 0)}
             >
               <span />
-              <small>{moment.label}</small>
+              <small>{copy.moments[index].label}</small>
             </button>
           ))}
         </motion.div>
@@ -275,8 +278,11 @@ function SourceTimeline({
           max="10000"
           step="1"
           defaultValue={Math.round(progress.get() * 10000)}
-          aria-label="Move through the source video"
-          aria-valuetext={`${formatTimeFromProgress(progress.get())}, nearest campaign moment ${MOMENTS[activeMoment].label}`}
+          aria-label={copy.timeline.aria}
+          aria-valuetext={fill(copy.timeline.valueText, {
+            time: formatTimeFromProgress(progress.get()),
+            label: copy.moments[activeMoment].label,
+          })}
           style={{ left: localAxis }}
           onFocus={() => setHasFocus(true)}
           onBlur={() => setHasFocus(false)}
@@ -287,16 +293,33 @@ function SourceTimeline({
       </div>
 
       <div className={styles.timelineFooter}>
-        <span>Drag the source under the playhead</span>
-        <span>
-          Frame {activeFrame + 1} / {SOURCE_FRAMES.length}
-        </span>
+        <span>{copy.timeline.hint}</span>
+        <span>{fill(copy.timeline.frame, { n: activeFrame + 1 })}</span>
       </div>
     </div>
   );
 }
 
-export function AppleEditAxis() {
+export function AppleEditAxis({ locale = "fr" }: { locale?: Locale }) {
+  return (
+    <LandingCopyProvider copy={getLanding(locale)}>
+      <AppleEditAxisPage locale={locale} />
+    </LandingCopyProvider>
+  );
+}
+
+function AppleEditAxisPage({ locale }: { locale: Locale }) {
+  const copy = useLandingCopy();
+  const moments = React.useMemo(() => localizeMoments(copy), [copy]);
+  const otherLocale: Locale = locale === "fr" ? "en" : "fr";
+  const homeHref = (locale === "en" ? "/en" : "/") as Route;
+  const pagesNav = getPages(locale).nav;
+  const siteLinks = [
+    { href: SITE_ROUTES.how[locale], label: pagesNav.how },
+    { href: SITE_ROUTES.who[locale], label: pagesNav.who },
+    { href: SITE_ROUTES.pricing[locale], label: pagesNav.pricing },
+  ];
+  const switchHref = (otherLocale === "en" ? "/en" : "/") as Route;
   const reduceMotion = useReducedMotion();
   const pathname = usePathname();
   const isPreview = pathname.startsWith("/preview/");
@@ -307,7 +330,7 @@ export function AppleEditAxis() {
       : "/login?next=/app/campaigns/new"
   ) as Route;
   const brandHref = (
-    isPreview ? "/preview/redesign?v=6&clean=1" : "/"
+    isPreview ? "/preview/redesign?v=6&clean=1" : homeHref
   ) as Route;
   const heroRef = React.useRef<HTMLElement>(null);
   const stageRef = React.useRef<HTMLDivElement>(null);
@@ -546,10 +569,10 @@ export function AppleEditAxis() {
     [setProgress],
   );
 
-  const active = MOMENTS[activeMoment];
+  const active = moments[activeMoment];
 
   return (
-    <main id="main-content" className={styles.page}>
+    <main id="main-content" className={styles.page} lang={locale}>
       <section
         ref={heroRef}
         className={styles.hero}
@@ -561,8 +584,8 @@ export function AppleEditAxis() {
           style={{ transform: stageTransform, opacity: stageOpacity, minHeight: mobile ? Math.max(980, mobileCopyBottom + 24 + 338 + 220) : undefined }}
         >
           <CampaignLensShader
-            imageSrc="/prototypes/cinematic-source-v1.webp"
-            alt="A founder speaking during a filmed studio interview."
+            imageSrc="/media/podcast/source-16x9.jpg"
+            alt={copy.hero.sourceAlt}
             lensProgress={apertureSpatialProgress}
             lensHeightPx={apertureHeight}
             lensWidthPx={apertureWidth}
@@ -590,22 +613,53 @@ export function AppleEditAxis() {
             <Link
               className={styles.brand}
               href={brandHref}
-              aria-label="ClipFactory home"
+              aria-label={copy.nav.home}
             >
               <BrandMark /> <span>ClipFactory</span>
             </Link>
-            <nav className={styles.primaryNav} aria-label="Primary navigation">
-              <a href="#story">How it works</a>
-              <a href="#campaign-v6">Features</a>
-              <a href="#pricing">Pricing</a>
+            <nav className={styles.primaryNav} aria-label={copy.nav.aria}>
+              {siteLinks.map((link) => (
+                <Link key={link.href} href={link.href as Route}>
+                  {link.label}
+                </Link>
+              ))}
             </nav>
             <div className={styles.headerActions}>
-              <MobileMenu />
+              <MobileMenu
+                links={siteLinks}
+                homeHref={homeHref}
+                pricingHref={`${homeHref}#pricing`}
+                labels={{
+                  open: copy.nav.menuOpen,
+                  close: copy.nav.menuClose,
+                  note: copy.nav.menuNote,
+                  aria: copy.nav.menuAria,
+                  how: copy.nav.how,
+                  campaigns: copy.nav.campaigns,
+                  pricing: copy.nav.pricing,
+                  signIn: copy.nav.signIn,
+                  start: copy.nav.start,
+                }}
+                languageLink={{
+                  href: switchHref,
+                  label: copy.nav.switchLabel,
+                  lang: otherLocale,
+                }}
+              />
+              <Link
+                className={styles.signIn}
+                href={switchHref}
+                hrefLang={otherLocale}
+                lang={otherLocale}
+                aria-label={copy.nav.switchLabel}
+              >
+                {copy.nav.switchCode}
+              </Link>
               <Link className={styles.signIn} href={signInHref}>
-                Sign in
+                {copy.nav.signIn}
               </Link>
               <Link className={styles.navCta} href={startHref}>
-                Start a campaign <ArrowUpRight aria-hidden="true" />
+                {copy.nav.start} <ArrowUpRight aria-hidden="true" />
               </Link>
             </div>
           </motion.header>
@@ -626,19 +680,19 @@ export function AppleEditAxis() {
             }}
           >
             <div className={styles.productEyebrow}>
-              <span /> Campaign Lens <small>Example analysis</small>
+              <span /> {copy.hero.chip} <small>{copy.hero.chipNote}</small>
             </div>
-            <h1 id="edit-axis-title">Find the cut the story was hiding.</h1>
-            <p>
-              Scrub the source. The frame, transcript-grounded words and
-              campaign reason stay locked to the same moment.
-            </p>
+            <h1 id="edit-axis-title">
+              <span className={styles.titleBeat}>{copy.hero.titleA}</span>{" "}
+              <span className={styles.titleBeat}>{copy.hero.titleB}</span>
+            </h1>
+            <p>{copy.hero.body}</p>
             <div className={styles.heroActions}>
               <Link className={styles.primaryCta} href={startHref}>
-                Build your first clip <ArrowUpRight aria-hidden="true" />
+                {copy.hero.primary} <ArrowUpRight aria-hidden="true" />
               </Link>
               <a className={styles.secondaryCta} href="#story">
-                Watch the assembly <ChevronRight aria-hidden="true" />
+                {copy.hero.secondary} <ChevronRight aria-hidden="true" />
               </a>
             </div>
           </motion.div>
@@ -695,14 +749,13 @@ export function AppleEditAxis() {
                     alt=""
                     fill
                     priority
-                    unoptimized
                     sizes="(max-width: 760px) 52vw, 380px"
                   />
                 </motion.div>
               </AnimatePresence>
               <div className={styles.apertureShade} aria-hidden="true" />
               <div className={styles.apertureTopbar}>
-                <span>9:16 · AUTO FRAME</span>
+                <span>{copy.hero.frameLabel}</span>
                 <span ref={timecodeRef}>
                   {formatTimeFromProgress(sourceProgress.get())}
                 </span>
@@ -724,7 +777,8 @@ export function AppleEditAxis() {
                 >
                   <strong>{active.quote}</strong>
                   <span>
-                    {active.label} · candidate {activeMoment + 1} of 3
+                    {active.label} ·{" "}
+                    {fill(copy.hero.candidate, { n: activeMoment + 1 })}
                   </span>
                 </motion.div>
               </AnimatePresence>
@@ -768,7 +822,7 @@ export function AppleEditAxis() {
                   ease: [0.23, 1, 0.32, 1],
                 }}
               >
-                <small>Nearest campaign candidate</small>
+                <small>{copy.hero.reasonEyebrow}</small>
                 <strong>{active.label}</strong>
                 <p>{active.reason}</p>
               </motion.div>
@@ -779,7 +833,7 @@ export function AppleEditAxis() {
             className={styles.dragPrompt}
             data-hidden={hasInteracted ? "" : undefined}
           >
-            <span aria-hidden="true">↔</span> Drag inside the frame
+            <span aria-hidden="true">↔</span> {copy.hero.dragHint}
           </div>
 
           <SourceTimeline
@@ -800,9 +854,10 @@ export function AppleEditAxis() {
       </section>
 
       <EditAxisStory
-        moments={MOMENTS}
+        moments={moments}
         startHref={startHref}
         signInHref={signInHref}
+        homeHref={homeHref}
       />
     </main>
   );

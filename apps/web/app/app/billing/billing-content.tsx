@@ -80,7 +80,7 @@ export function BillingContent({ status, sub, plans }: {
                     <div className="mt-auto pt-6">
                       {ready
                         ? <CheckoutButton planCode={plan.code} label={`Start ${plan.name}`} />
-                        : <a href="mailto:hello@clipfactory.app?subject=Pro%20plan%20waitlist" className="text-sm font-medium text-[var(--color-brand)] hover:underline">Ask about Pro availability →</a>}
+                        : <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20plan%20waitlist" className="text-sm font-medium text-[var(--color-brand)] hover:underline">Ask about Pro availability →</a>}
                     </div>
                   </div>
                 );
@@ -90,7 +90,7 @@ export function BillingContent({ status, sub, plans }: {
         )}
         {sub?.plan_code === "starter" && (
           <p className="mt-6 text-sm text-[var(--color-muted-foreground)]">
-            Need more than three videos per series? <a href="mailto:hello@clipfactory.app?subject=Pro%20upgrade" className="text-[var(--color-brand)] hover:underline">Ask us about Pro</a>.
+            Need more than three videos per series? <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20upgrade" className="text-[var(--color-brand)] hover:underline">Ask us about Pro</a>.
           </p>
         )}
       </div>

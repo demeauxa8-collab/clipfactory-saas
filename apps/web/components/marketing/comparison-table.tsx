@@ -134,8 +134,8 @@ export function ComparisonTable() {
         <p className="mt-4 text-xs text-[var(--color-muted-foreground)]">
           This is a positioning comparison, not a claim that every tool in the
           market behaves the same way. Spotted a weak claim? Ping{" "}
-          <a className="underline" href="mailto:hello@clipfactory.app">
-            hello@clipfactory.app
+          <a className="underline" href="mailto:clipfactoryas@gmail.com">
+            clipfactoryas@gmail.com
           </a>
           .
         </p>

@@ -28,12 +28,14 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
   typeof DialogPrimitive.Content
 > {
   hideCloseButton?: boolean;
+  /** Screen-reader label of the close button. */
+  closeLabel?: string;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ children, className, hideCloseButton = false, ...props }, ref) => (
+>(({ children, className, hideCloseButton = false, closeLabel = "Close", ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -45,7 +47,7 @@ const DialogContent = React.forwardRef<
       {!hideCloseButton ? (
         <DialogPrimitive.Close className={styles.close}>
           <X aria-hidden="true" />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{closeLabel}</span>
         </DialogPrimitive.Close>
       ) : null}
     </DialogPrimitive.Content>

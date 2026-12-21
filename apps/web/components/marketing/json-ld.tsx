@@ -25,14 +25,19 @@ export function OrganizationJsonLd() {
   );
 }
 
-export function SoftwareApplicationJsonLd() {
+export function SoftwareApplicationJsonLd({
+  description = SITE.longDescription,
+}: {
+  /** Localized description; defaults to the site-wide English one. */
+  description?: string;
+} = {}) {
   const data = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE.name,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Web",
-    description: SITE.longDescription,
+    description,
     offers: {
       "@type": "Offer",
       price: SITE.pricingFromEur.toString(),

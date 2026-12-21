@@ -1,0 +1,458 @@
+{
+  "locale": "en",
+  "meta": {
+    "title": "ClipFactory — One link. A pro’s cut.",
+    "description": "ClipFactory is an AI editor for long videos. Paste a YouTube link and describe your campaign: it watches the whole video, picks the moments that serve it and returns captioned vertical clips, with the reason for each pick."
+  },
+  "nav": {
+    "aria": "Main navigation",
+    "home": "ClipFactory home",
+    "how": "How it works",
+    "campaigns": "Campaigns",
+    "pricing": "Pricing",
+    "signIn": "Sign in",
+    "start": "Make a clip",
+    "switchLabel": "Français",
+    "switchCode": "FR",
+    "menuOpen": "Open navigation menu",
+    "menuClose": "Close",
+    "menuNote": "Your next cut starts here.",
+    "menuAria": "Mobile navigation"
+  },
+  "hero": {
+    "chip": "AI editor",
+    "chipNote": "Example analysis",
+    "title": "One link. A pro’s cut.",
+    "titleA": "One link.",
+    "titleB": "A pro’s cut.",
+    "body": "ClipFactory watches your whole video, picks the moments that serve your campaign and returns vertical clips, framed and captioned. Drag the strip: you see what it sees.",
+    "primary": "Make my first clip",
+    "secondary": "Watch the assembly",
+    "sourceAlt": "Two hosts record a podcast face to face, with boom microphones and headphones, in a glass-walled studio.",
+    "frameLabel": "9:16 · AUTO FRAME",
+    "candidate": "moment {n} of 3",
+    "reasonEyebrow": "Nearest moment",
+    "dragHint": "Drag inside the frame"
+  },
+  "timeline": {
+    "file": "episode-42.mp4",
+    "meta": "18:42 · source video",
+    "aria": "Move through the source video",
+    "hint": "Drag the strip to move through the video",
+    "frame": "Frame {n} / 6",
+    "valueText": "{time}, nearest moment: {label}"
+  },
+  "moments": [
+    {
+      "id": "tension",
+      "label": "The tension",
+      "quote": "We stopped asking what could go viral.",
+      "reason": "He states the problem before the solution. You stay to hear what comes next.",
+      "breakdown": [
+        "Hook",
+        "Brief",
+        "Picture"
+      ]
+    },
+    {
+      "id": "proof",
+      "label": "The proof",
+      "quote": "Look at the number: it is on screen before I say it.",
+      "reason": "He shows the result while he talks about it. Picture and line back each other up.",
+      "breakdown": [
+        "Hook",
+        "Brief",
+        "Picture"
+      ]
+    },
+    {
+      "id": "payoff",
+      "label": "The payoff",
+      "quote": "That is when I understood why we were doing it.",
+      "reason": "The conclusion answers the opening problem. The clip ends on an idea, not on a loose sentence.",
+      "breakdown": [
+        "Hook",
+        "Brief",
+        "Picture"
+      ]
+    }
+  ],
+  "story": {
+    "eyebrow": "The assembly",
+    "titleA": "Three distant moments.",
+    "titleB": "One inevitable cut.",
+    "body": "A good line does not make a good clip. ClipFactory connects the tension, the proof and the payoff, even ten minutes apart, before it builds the vertical edit.",
+    "note": "Interactive product illustration",
+    "campaign": "Product launch",
+    "sourceMeta": "18:42 video",
+    "locks": "3 moments found",
+    "example": "Example analysis",
+    "colSource": "Moments in the video",
+    "colRanked": "Ranked for this brief",
+    "colEdit": "Vertical edit",
+    "cropAlt": "Example vertical crop of the selected moment",
+    "located": "Words found in the transcript",
+    "why": "Why we keep it",
+    "assembly": "ASSEMBLY",
+    "assemblyNote": "Cut on the spoken words"
+  },
+  "deliverable": {
+    "eyebrow": "The deliverable",
+    "titleA": "You get a finished clip.",
+    "titleB": "Not a rough draft.",
+    "body": "Every clip comes out framed, captioned, checked and scored. Download it, post it.",
+    "cards": [
+      {
+        "tag": "Render preview",
+        "title": "Framed on whoever is speaking",
+        "body": "The face stays centred in the vertical frame. If the video mostly shows a screen, the full picture is kept over a blurred background.",
+        "meta": "1080 × 1920 · MP4"
+      },
+      {
+        "tag": "Captions",
+        "title": "Synced to the word",
+        "body": "In capitals, broken on natural pauses, with the spoken word highlighted. French and English.",
+        "sample": [
+          "WE STOPPED",
+          "CHASING",
+          "VIRAL"
+        ]
+      },
+      {
+        "tag": "Checks",
+        "title": "Checked before you see it",
+        "body": "Every render passes the same checks.",
+        "checks": [
+          "No black frame at the start",
+          "Opens and ends on a complete idea",
+          "Captions present across the whole clip",
+          "Cut rhythm kept under control"
+        ],
+        "result": "4 of 4 checks"
+      },
+      {
+        "tag": "Score",
+        "title": "A score, and its reason",
+        "body": "Six criteria, always the same, to decide what to post first.",
+        "criteria": [
+          {
+            "name": "What is on screen",
+            "weight": 26
+          },
+          {
+            "name": "Fit with your brief",
+            "weight": 20
+          },
+          {
+            "name": "Strength of the hook",
+            "weight": 18
+          },
+          {
+            "name": "The payoff",
+            "weight": 16
+          },
+          {
+            "name": "Edit continuity",
+            "weight": 10
+          },
+          {
+            "name": "Reason to stay",
+            "weight": 10
+          }
+        ],
+        "note": "It is not a promise of views. It is a ranking.",
+        "reasonLabel": "Example reason",
+        "reason": "The line contradicts what you expect and leaves the question open. You want what comes next."
+      }
+    ]
+  },
+  "campaign": {
+    "eyebrow": "The campaign brief",
+    "titleA": "Same video.",
+    "titleB": "Different campaign.",
+    "body": "The brief says who you are clipping for and what the clips should do. Change it and the ranking changes with it. It is part of the edit, not a note added afterwards.",
+    "choose": "Choose the campaign",
+    "briefTitle": "Campaign brief",
+    "live": "Live input",
+    "fields": {
+      "audience": "Audience",
+      "goal": "Goal",
+      "tone": "Tone",
+      "avoid": "Avoid",
+      "hook": "Example hook"
+    },
+    "ranking": "Ranking uses this brief",
+    "topRole": "Top role",
+    "example": "Example",
+    "frameAlt": "Frame of the video kept for the active campaign",
+    "fit": "Fits the brief",
+    "fitNote": "The video stays the same.",
+    "items": [
+      {
+        "id": "launch",
+        "name": "Product launch",
+        "role": "Reveal the proof",
+        "audience": "Design teams",
+        "goal": "Conversion",
+        "tone": "Direct",
+        "avoid": "Founder biography",
+        "hook": "Show the result before the promise"
+      },
+      {
+        "id": "founder",
+        "name": "Founder story",
+        "role": "Earn the tension",
+        "audience": "Early founders",
+        "goal": "Trust",
+        "tone": "Reflective",
+        "avoid": "Product jargon",
+        "hook": "Open on the constraint"
+      },
+      {
+        "id": "pov",
+        "name": "Point of view",
+        "role": "Land the argument",
+        "audience": "Marketing leads",
+        "goal": "Authority",
+        "tone": "Decisive",
+        "avoid": "Generic advice",
+        "hook": "Resolve the opening idea"
+      }
+    ]
+  },
+  "workflow": {
+    "eyebrow": "How it works",
+    "title": "From link to clip, with no black box.",
+    "body": "The AI proposes lines. The transcript fixes every cut to the word. The final edit is checked again after each adjustment.",
+    "file": "episode-42.mp4",
+    "steps": [
+      {
+        "eyebrow": "Campaign brief",
+        "title": "Aim the series",
+        "body": "Audience, goal, tone, limits: everything is set before a single moment is ranked."
+      },
+      {
+        "eyebrow": "Whole video",
+        "title": "Read the whole video",
+        "body": "The conversation is read as a story, then the moments that work together come up."
+      },
+      {
+        "eyebrow": "Transcript",
+        "title": "Cut to the word",
+        "body": "The proposed lines are found in the transcript. Every word has its exact time: that is what fixes the cut."
+      },
+      {
+        "eyebrow": "Vertical delivery",
+        "title": "Deliver the clip",
+        "body": "Each shot is reframed, captions are retimed on the final edit, and the reason for the pick stays attached to the clip."
+      }
+    ],
+    "visual": {
+      "audience": "Audience",
+      "audienceValue": "Design teams",
+      "goal": "Goal",
+      "goalValue": "Product launch",
+      "tone": "Tone",
+      "toneValue": "Direct, evidence first",
+      "instruction": "Find the moments where the result is visible before it is announced.",
+      "briefReady": "Brief ready",
+      "briefLabel": "Campaign brief",
+      "roles": "Moments connected across 18:42",
+      "transcript": "Transcript with word timing",
+      "sentenceBefore": "We kept looking for the promise, but",
+      "sentenceMarkA": "the proof arrives before",
+      "sentenceMarkB": "the promise",
+      "sentenceAfter": "when the product is already on screen.",
+      "words": [
+        "proof 09:31.920",
+        "arrives 09:32.180",
+        "before 09:32.490",
+        "promise 09:32.830"
+      ],
+      "located": "Moment found. Cuts follow transcript time.",
+      "renderAlt": "Example rendered vertical clip",
+      "ready": "Ready to download",
+      "filename": "clipfactory-proof-01.mp4",
+      "captions": "Burned-in captions",
+      "noWatermark": "No watermark",
+      "download": "Download example"
+    }
+  },
+  "states": {
+    "eyebrow": "Reliable by design",
+    "title": "Strict where it matters.",
+    "body": "Good automation knows when to stop. When the evidence is thin, you get a clear state, not a weak clip that looks sure of itself.",
+    "tabsAria": "Product state examples",
+    "tabs": {
+      "analyzing": "Analyzing",
+      "ready": "Ready",
+      "empty": "No moment",
+      "error": "Error"
+    },
+    "analyzing": {
+      "eyebrow": "Whole video",
+      "title": "Reading the video before ranking",
+      "body": "Transcript, story structure and visual evidence stay in one job.",
+      "progress": "Example progress: 62%"
+    },
+    "ready": {
+      "eyebrow": "Quality checks passed",
+      "title": "Three distinct clips ready to review",
+      "body": "Segments, the reason for the pick and captions travel with each render.",
+      "action": "Open results"
+    },
+    "empty": {
+      "eyebrow": "No moment kept",
+      "title": "Your video stays. The weak clip does not ship.",
+      "body": "Adjust the brief, or try a video with clearer evidence.",
+      "action": "Write another brief"
+    },
+    "error": {
+      "eyebrow": "The audio could not be read",
+      "title": "Your video stays attached to the campaign.",
+      "body": "Go back to the video step to replace the link or start a new analysis.",
+      "action": "Back to the video"
+    },
+    "footLabel": "Product state examples",
+    "footNote": "Nothing weak is added to make up the number"
+  },
+  "pricing": {
+    "eyebrow": "Pricing",
+    "titleA": "One minute of video,",
+    "titleB": "one credit.",
+    "body": "You pay for the length of the videos you have analysed, not for the number of clips you download.",
+    "perMonth": "/month",
+    "meterLabel": "Video minutes",
+    "plans": [
+      {
+        "id": "trial",
+        "code": "01 / TRIAL",
+        "name": "Trial",
+        "price": "€0",
+        "period": "one video",
+        "summary": "To judge on your own video",
+        "cta": "Try it on my video",
+        "features": [
+          "One video up to 15 minutes",
+          "Up to 3 clips, edited and scored",
+          "Burned-in captions",
+          "Full preview of every clip"
+        ],
+        "missing": [
+          "File download"
+        ],
+        "meter": "15 min",
+        "badge": ""
+      },
+      {
+        "id": "starter",
+        "code": "02 / STARTER",
+        "name": "Starter",
+        "badge": "Open",
+        "price": "€29",
+        "period": "/month",
+        "summary": "For clipping every week",
+        "cta": "Choose Starter",
+        "features": [
+          "300 video minutes a month",
+          "Videos up to 30 minutes",
+          "Up to 3 clips per video",
+          "Series of 3 videos sharing one brief",
+          "Download with no watermark"
+        ],
+        "missing": [],
+        "meter": "300 / month"
+      },
+      {
+        "id": "pro",
+        "code": "03 / PRO",
+        "name": "Pro",
+        "badge": "Coming soon",
+        "price": "€79",
+        "period": "/month",
+        "summary": "For high volume and longer videos",
+        "cta": "Not open yet",
+        "features": [
+          "1,000 video minutes a month",
+          "Videos up to 60 minutes",
+          "Series of 5 videos sharing one brief",
+          "Everything in Starter"
+        ],
+        "missing": [],
+        "meter": "1,000 / month"
+      },
+      {
+        "id": "agency",
+        "code": "04 / AGENCY",
+        "name": "Agency",
+        "badge": "Custom",
+        "price": "Custom",
+        "period": "",
+        "summary": "For agencies clipping for several clients",
+        "cta": "Write to us",
+        "features": [
+          "A volume of minutes made to measure",
+          "One campaign per client, with its brief",
+          "A direct line to us",
+          "Billing adapted to your agency"
+        ],
+        "missing": [],
+        "meter": "Made to measure"
+      }
+    ],
+    "rule": "1 credit = 1 minute of video analysed, and any started minute counts. If an analysis fails, its credits are returned.",
+    "notIncluded": "not included",
+    "agencySubject": "ClipFactory Agency plan"
+  },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Straight answers.",
+    "items": [
+      {
+        "q": "Which videos can I use?",
+        "a": "YouTube videos, public or unlisted, from their link. File upload and other platforms are not available yet."
+      },
+      {
+        "q": "What does the score mean?",
+        "a": "It is a ranking out of 100 for the brief you gave. It helps you choose what to post first. It is not a promise of views."
+      },
+      {
+        "q": "How many clips will I get?",
+        "a": "Up to three per video. If the video does not hold three good, distinct moments, you get fewer: no weak clip is added to make up the number."
+      },
+      {
+        "q": "How do credits work?",
+        "a": "One credit is one minute of video analysed. Starter gives 300 credits a month for €29, for videos up to 30 minutes. The Pro plan, planned at €79, is not open yet."
+      },
+      {
+        "q": "What is in the delivered file?",
+        "a": "A vertical MP4, 1080 × 1920, 12 to 60 seconds, with burned-in captions and no watermark, along with its score and the reason for the pick."
+      },
+      {
+        "q": "What if the analysis fails?",
+        "a": "The failure is shown clearly and the credits for that video are returned. If no moment is good enough, ClipFactory tells you instead of delivering a weak clip."
+      }
+    ]
+  },
+  "closing": {
+    "eyebrow": "ClipFactory, the edit guided by your campaign",
+    "title": "Make the cut you can defend.",
+    "price": "€29",
+    "perMonth": "per month",
+    "cta": "Make my first clip",
+    "note": "A YouTube link is enough. No watermark."
+  },
+  "footer": {
+    "aria": "Footer",
+    "product": "Product",
+    "support": "Support",
+    "legal": "Legal",
+    "faq": "FAQ",
+    "about": "About",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "tagline": "The whole story, to the word.",
+    "photos": "Illustrative photos: Cody Board (Unsplash), cottonbro studio (Pexels).",
+    "contact": "Contact"
+  }
+}

@@ -89,7 +89,7 @@ export function PricingSection({ startHref, standalone = false }: { startHref: R
           </div>
           <p>1,000 credits each month</p>
           {standalone ? (
-            <a href="mailto:hello@clipfactory.app?subject=Pro%20plan%20waitlist">
+            <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20plan%20waitlist">
               Get notified <ArrowUpRight aria-hidden="true" />
             </a>
           ) : (
