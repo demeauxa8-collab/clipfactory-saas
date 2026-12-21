@@ -207,6 +207,8 @@ Ce plan suit la feuille de route existante (banc B0, spec B1 des fins de phrase,
 | P7 Capacités propres aux types | Podcast : recadrage plan par plan. Humour : rire gardé. Tutoriel : zone active. Stream, si décidé : signaux du public et facecam au-dessus du jeu | Le blocage du type est levé, mesuré sur son banc | 2 à 10 j selon le type |
 | P8 Vues | Table `clip_performance` alimentée par liens ou export | 30 publications par compte avant toute règle tirée des vues | 3 j |
 
+Deux PR en brouillon recoupent ce plan. La PR #29 (labo hors production des effets : détection de visage, zoom ancré sur le visage, pastille de titre, resserrement des pauses, mot-clé souligné) fournit la matière de P4 et d'une partie de P7. Tant qu'elle n'est pas branchée au runner, les blocs correspondants restent « moteur seulement » ou « à construire » ici, et le validateur le vérifiera dès qu'ils changeront dans le code. La PR #30 (recherche de niche sourcée) enrichit le **brief** d'une campagne, pas les playbooks : un profil de niche n'est pas une règle de type.
+
 Chaque étape passe par une PR en brouillon. Aucune migration ni écriture en base de production sans accord explicite.
 
 ## 7. Les niveaux d'effort : Rapide, Standard, Max
