@@ -157,6 +157,50 @@ async def test_ambiguous_transport_keeps_asr_reservation(tmp_path):
         duration_context.reset(token)
 
 
+async def test_openrouter_transcription_is_reserved_then_settled_on_its_cost(tmp_path):
+    budget = Budget("0.05", tmp_path / "ledger.json", {})
+    token = duration_context.set(120)
+
+    def handler(request):
+        return httpx.Response(200, json={
+            "text": "bonjour", "duration": 120, "words": [], "segments": [],
+            "usage": {"seconds": 120, "cost": 0.0009},
+        })
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with budget.intercept():
+                await client.post(
+                    "https://openrouter.ai/api/v1/audio/transcriptions", content=b"fixture"
+                )
+        entry = budget.entries[0]
+        assert entry["stage"] == "transcription" and entry["model"] == "openrouter_stt"
+        assert entry["reserved_usd"] == "0.0121"
+        assert entry["accounting"] == "provider_reported"
+        assert budget.committed == Decimal("0.0009")
+    finally:
+        duration_context.reset(token)
+
+
+async def test_openrouter_transcription_without_cost_keeps_its_reservation(tmp_path):
+    budget = Budget("0.05", tmp_path / "ledger.json", {})
+    token = duration_context.set(60)
+
+    def handler(request):
+        return httpx.Response(200, json={"text": "x", "duration": 60})
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            with budget.intercept():
+                await client.post(
+                    "https://openrouter.ai/api/v1/audio/transcriptions", content=b"fixture"
+                )
+        assert budget.entries[0]["accounting"] == "missing_usage_upper_bound"
+        assert budget.committed == Decimal("0.0061")
+    finally:
+        duration_context.reset(token)
+
+
 def test_portable_review_contains_only_blind_data_and_escapes_transcript(tmp_path):
     source = tmp_path / "PRIVATE_SOURCE"
     source.mkdir()
