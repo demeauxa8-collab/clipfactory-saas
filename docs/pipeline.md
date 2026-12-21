@@ -111,6 +111,23 @@ queued
 
 ---
 
+## Sélection éditoriale (`SELECTION_METHOD=editorial`, méthode B1)
+
+Option derrière un réglage ; **`legacy` reste le défaut** tant que le banc golden n'a pas tranché. Elle remplace les étapes 7-12 (simple) / 8-12 (story) par la méthode B de l'expérience d'octobre (4 clips publiables sur 6 contre 2 pour le sélecteur d'arcs, mêmes modèles) ; le rendu (étapes 13-15) est partagé à l'identique.
+
+| # | Étape | Détail |
+| ---: | --- | --- |
+| E1 | index de phrases | `pipeline/phrases.py` : ponctuation des segments ASR alignée sur les mots (difflib), ponctuation portée par les mots quand l'ASR la garde (large-v3) ; une phrase se ferme sur `. ? ! …`, ou après 100 mots / 48 s au premier silence > 0,28 s (alors non terminale). Moins de 20 % de phrases terminales → repli `legacy` (journalisé). |
+| E3 | sélection | modèle `stages.text` ; il lit `P12 [6.4s; terminal=True; clock_valid=True] texte…` et répond 8 candidats en **IDs de phrases** (jamais de secondes), 22-58 s, ≤ 2 segments, fin sur une phrase terminale. Prompt de la méthode B mot pour mot (langue du hook = langue de la source ; brief déclaré comme donnée). |
+| E2 | validation + réparation | `pipeline/boundary_repair.py` : fin non terminale ou sur un connecteur → prolonger jusqu'à la phrase terminale suivante (≤ 58 s, sans franchir une pause > 1,2 s), sinon raccourcir, sinon rejet ; ouverture sur « et / mais / donc / alors / car / parce / puisque / sinon / and / but / so / because / or » → reprendre la phrase précédente, sinon commencer à la suivante, sinon rejet ; 18-60 s ; mots sans durée → rejet. |
+| E3 | audit | second appel texte séparé (prompt d'audit de la méthode B, mot pour mot) sur les seuls extraits : approuvé ou non, score 0-100, accroche 0-4. Les candidats sont rendus dans l'ordre (approuvé, score). |
+| — | garde-fous audio | coupe suivie d'un trou ASR > 1,5 s où l'audio parle encore → raccourcir ou écarter ; fin sans pause naturelle (≥ 100 ms à -18 dB) → essayer la ou les deux phrases terminales suivantes, sinon garder ; avec une pause, la coupe se place 60 ms dedans. |
+| — | tours | jusqu'à deux re-sélections avec retour : clips gardés (en IDs de phrases) et rejets motivés ; recouvrement > 20 % des mots avec un clip gardé = doublon ; au plus 3 rendus par clip demandé. |
+
+Chaque clip garde son dossier éditorial (`clips.segments[].editorial` : tour, plages proposées et retenues, réparations, audit) ; `score_breakdown` = score d'audit et note d'accroche. Le job écrit un artefact `editorial` (entonnoir par tour).
+
+---
+
 ## Anti-hallucination : étape 10 / 8
 
 Le LLM peut inventer des moments qui n'existent pas. **Garde-fou obligatoire avant render** :
