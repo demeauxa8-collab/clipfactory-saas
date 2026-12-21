@@ -473,3 +473,44 @@ def test_hook_title_band_stays_inside_the_safe_zone(tmp_path):
             y=settings.hook_title_y,
         )
         assert asset.x >= 90 and asset.x + asset.width <= 990
+
+
+def test_only_audio_silent_gaps_can_be_tightened(tmp_path):
+    import importlib.util
+    import sys
+
+    from app.pipeline.effects.render import run_media
+
+    spec = importlib.util.spec_from_file_location(
+        "hooks_lab_script", "apps/worker/scripts/hooks_lab.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["hooks_lab_script"] = module
+    spec.loader.exec_module(module)
+    settings = HooksLabSettings()
+    source = tmp_path / "tone.mp4"
+    # Tone everywhere except 1.0-1.5 s: the first gap is silent, the second is not.
+    run_media(
+        [
+            settings.ffmpeg_bin,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "aevalsrc='if(between(t,1,1.5),0,0.4*sin(2*PI*220*t))':s=16000:d=4",
+            "-c:a",
+            "aac",
+            str(source),
+        ],
+        settings,
+    )
+    words = [
+        TranscriptWord("a", 0.1, 1.0),
+        TranscriptWord("b", 1.5, 2.5),
+        TranscriptWord("c", 3.0, 3.6),
+    ]
+    t = Transcript("", words, "fr")
+    refinement = module.refine_clock({"source": str(source)}, t, 0, 2, settings)
+    assert refinement["unverified_boundaries"] == [2]  # the loud 2.5-3.0 s gap is protected

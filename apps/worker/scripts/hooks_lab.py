@@ -116,7 +116,7 @@ class CachedChat:
 def refine_clock(row: dict, transcript: Transcript, first: int, last: int, settings) -> dict:
     rules = SilenceRules()
     words = transcript.words
-    start, end = words[first].start - 0.3, words[last].end + 0.3
+    start, end = max(0.0, words[first].start - 0.3), words[last].end + 0.3
     samples = decode_mono(settings.ffmpeg_bin, row["source"], start, end, 300)
     env = envelope(samples, start, rules)
     limit, floor, speech = threshold_db(env, rules)
@@ -129,11 +129,20 @@ def refine_clock(row: dict, transcript: Transcript, first: int, last: int, setti
         if s[0] > words[first].start and s[1] < words[last].end
     ]
     refined, changes = refine_word_clock(list(words), first, last, silences, rules)
-    # Gaps over 1.5 s that the audio does not prove silent stay untouched.
+    # A gap is tightened only if the audio proves it silent. ASR clocks can be late or
+    # early: a local re-transcription found whole words ("positivement", "donc tu mets
+    # un fil") inside gaps that the word clock alone called pauses.
+    pause = {
+        "natural": settings.pause_natural_s,
+        "tight": settings.pause_tight_s,
+        "aggressive": settings.pause_aggressive_s,
+    }[settings.pace]
+    keep = settings.retained_pause_s / 2
     unverified = []
     for i in range(first, last):
-        gap = (refined[i].end, refined[i + 1].start)
-        if gap[1] - gap[0] > 1.5 and removed_energy_ok(env, [gap], qc_limit):
+        a, b = refined[i].end, refined[i + 1].start
+        # Exactly the span plan_timing would remove from this gap.
+        if b - a > pause and removed_energy_ok(env, [(a + keep, b - keep)], qc_limit):
             unverified.append(i + 1)
     return {
         "threshold_db": limit,
@@ -474,10 +483,14 @@ def zoom_plan(edl, transcript, selections, samples_by_segment, aspect, settings,
 def build_v2(
     row, plan, transcript_raw, metadata, aspect, settings, sampler, output, clip_dir, teaser
 ):
-    transcript = apply_refinement(transcript_raw, plan["refinement"])
+    moment = plan["moment"]
+    first_word = moment["first"]
+    if teaser and plan["opening"]["teaser"]:
+        first_word = min(first_word, plan["opening"]["teaser"]["first_word"])
+    refinement = refine_clock(row, transcript_raw, first_word, moment["last"], settings)
+    transcript = apply_refinement(transcript_raw, refinement)
     marks = punctuation_marks(transcript_raw)
     sel = row["selection"]
-    moment = plan["moment"]
     body = WordSelection(
         moment["first"],
         moment["last"],
@@ -508,7 +521,7 @@ def build_v2(
         framed[0] = replace(framed[0], framing=framed[1].framing, center_x=framed[1].center_x)
     if framed[-1].framing == "locked_face":
         settings = settings.model_copy(update={"caption_y": settings.caption_y_face})
-    protect = frozenset({moment["payoff_first"], *plan["refinement"]["unverified_boundaries"]})
+    protect = frozenset({moment["payoff_first"], *refinement["unverified_boundaries"]})
     timing = plan_timing(
         transcript,
         tuple(framed),
@@ -573,7 +586,7 @@ def build_v2(
     )
     removed = [(r.start_s, r.end_s) for r in timing.removals if r.reason == "silence"]
     rules = SilenceRules()
-    start = transcript_raw.words[min(s.first_word for s in framed)].start - 0.3
+    start = max(0.0, transcript_raw.words[min(s.first_word for s in framed)].start - 0.3)
     end = transcript_raw.words[max(s.last_word for s in framed)].end + 0.3
     env = envelope(decode_mono(settings.ffmpeg_bin, row["source"], start, end, 300), start, rules)
     result.update(
@@ -581,7 +594,9 @@ def build_v2(
             "ruptures": {"times": rhythm.times, "kinds": rhythm.kinds},
             "zoom_rejected": rejected,
             "removals": [asdict(r) for r in timing.removals],
-            "loud_removals": removed_energy_ok(env, removed, plan["refinement"]["qc_limit_db"]),
+            "loud_removals": removed_energy_ok(env, removed, refinement["qc_limit_db"]),
+            "protected_gaps": len(refinement["unverified_boundaries"]),
+            "refined_boundaries": len(refinement["refinements"]),
             "teaser": teaser_sel is not None,
             "framing": [asdict(f) for f in framed],
             "samples": [[asdict(s) for s in seg] for seg in samples_by_segment],
