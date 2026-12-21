@@ -1,5 +1,7 @@
 # Carte du pipeline ClipFactory — 29 septembre 2026
 
+> **Instantané historique, périmé sur plusieurs points (note du 21/12/2026).** Depuis cette carte : le rendu EDL est appelé pour chaque clip (PR #8), l'ASR de prod est `openai/whisper-large-v3` via OpenRouter, le juge vidéo natif existe en mode observation (`pipeline/clip_judge.py`), le harnais golden B0 est fusionné (PR #14, #21) et `models.lock.toml` est la source unique des modèles. L'état courant est dans `docs/pipeline.md` et `AGENTS.md`.
+
 Étape 1 du plan de consolidation (carte → `models.lock` → test golden). Inventaire en lecture seule du Mac, de GitHub et de 110 sessions Codex. Rien n'a été modifié, déplacé ou relancé pour l'établir.
 
 ## En une phrase

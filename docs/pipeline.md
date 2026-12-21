@@ -2,6 +2,8 @@
 
 Source de vérité du worker. Le code dans `apps/worker/` doit suivre exactement ce qui est ici. Modifications de logique passent par un update de ce doc avant de toucher au code.
 
+> **Mise à jour du 21/12/2026** : les faits périmés relevés par l'audit du pipeline (bug B13) sont corrigés ci-dessous — rendu EDL appelé pour chaque clip depuis la PR #8, ASR OpenRouter `openai/whisper-large-v3`, modèles lus dans `apps/worker/models.lock.toml`, poids réels du score, joints et finition du rendu. Les noms de modèles « validés » en juillet (gemini-2.5-flash) sont historiques : le lock fait foi.
+
 > **Décision majeure (2026-05-22)** : abandon de la pipeline single-window au profit d'une pipeline **story-first** qui peut produire un clip composé de plusieurs segments éloignés dans la vidéo source. Voir `docs/global-video-understanding.md` pour la justification produit. Cette pipeline-ci est la spec d'exécution.
 
 ---
@@ -70,17 +72,17 @@ queued
 | # | Étape | Détail |
 | ---: | --- | --- |
 | 1 | validate_url | scheme http/https, host dans whitelist (`youtube.com`, `youtu.be`, `vimeo.com`) |
-| 2 | download | yt-dlp `bv*[height<=720]+ba/best` mp4 |
+| 2 | download | yt-dlp (version épinglée dans `requirements.lock`), jusqu'à **1080p** (`SOURCE_MAX_HEIGHT`), H.264 d'abord puis tout codec MP4 ; un échec est classé (`[login_required]`, `[unavailable]`, `[geo_restricted]`, `[http_403]`…) en tête de `jobs.error_message` |
 | 3 | probe | ffprobe → `duration_seconds` |
 | 4 | check_plan + initial_debit | si dur > plan.max → fail. Débit upfront du `credits_estimated`. |
-| 5 | upload_source | clé `sources/{user_id}/{job_id}.mp4` (best-effort) |
-| 6 | transcribe | OpenAI **`whisper-1`**, `timestamp_granularities=["word","segment"]` : on garde les mots horodatés ET les **phrases ponctuées** (428 sur notre vidéo de test — elles étaient jetées avant le 2026-08-07 ; ce sont elles qui donnent les vraies frontières de coupe). Audio extrait en mp3 mono 16 kHz (limite 25 Mo). Post-process : fusion des élisions françaises ("J","ai" → "J'ai") |
-| 7 | select_segments | Modèle texte primary via env `PRIMARY_TEXT_MODEL` (validé : gemini-2.5-flash, `reasoning` off ; fallback Claude Haiku désactivé) : retourne 5-8 segments candidats `{start, end, hook, emotion, transcript_excerpt, why, suggested_title, suggested_hook}` |
+| 5 | upload_source | seulement avec un stockage distant ET `KEEP_SOURCES=true` (clé `sources/{user_id}/{job_id}/{attempt}.mp4`) ; sinon la source reste locale et est supprimée en fin de tentative |
+| 6 | transcribe | **OpenRouter `openai/whisper-large-v3`** (`ASR_BACKEND=openrouter`, défaut et prod), `verbose_json`, `timestamp_granularities=["word","segment"]` : on garde les mots horodatés ET les **phrases ponctuées** (ce sont elles qui donnent les frontières de coupe). Repli documenté : OpenAI `whisper-1` si `ASR_FALLBACK_TO_OPENAI` et `OPENAI_API_KEY` (arrêt annoncé le 26/02/2027). Audio extrait en mp3 mono 16 kHz. Post-process : fusion des élisions françaises ("J","ai" → "J'ai") et réparation des mots de durée nulle |
+| 7 | select_segments | Modèle texte du lock (`stages.text`, aujourd'hui `google/gemini-3.8-flash`, surcharge `PRIMARY_TEXT_MODEL`) : retourne 5-8 segments candidats `{start, end, hook, emotion, transcript_excerpt, why, suggested_title, suggested_hook}`, puis ancrage strict sur les mots cités (même règle d'or que le chemin story) |
 | 8 | verify_segments | string match transcript_excerpt vs transcript réel (fuzzy ratio ≥ 0.7 sur la fenêtre). Drop hallucinations. |
-| 9 | extract_frames + deep_vision | 2-3 frames par segment restant, Gemini 2.5 Flash vision (fallback Haiku) JSON `{decor, person_visible, energy, action, proof_objects, problems, visual_score}` |
-| 10 | score_and_pick | poids `hook 35% + emotion 20% + visual 25% + campaign_fit 15% + editing 5%`. Garde top `target_clip_count`. |
-| 11 | render | FFmpeg vertical 1080x1920, 1 segment = pas de concat |
-| 12 | captions + upload + save + finalize | ASS burn-in, R2 upload, insert clips, debit final, cost log |
+| 9 | extract_frames + deep_vision | frames par segment, modèle `stages.vision_deep` du lock : JSON `{decor, person_visible, energy, action, proof_objects, problems, visual_score, face_center_x, burned_captions}` |
+| 10 | score_and_pick | **même score que le chemin story** (`score.score_arc`, poids ci-dessous). Garde une réserve classée pour remplacer un rendu refusé. |
+| 11 | render | même moteur que le chemin story : EDL compilée par IDs de mots (`clip_render` → `edl` → `edl_render`), une passe FFmpeg, 1080x1920 |
+| 12 | captions + upload + save + finalize | sous-titres ASS depuis les occurrences de l'EDL, stockage (local en prod), insert clips, débit final, coûts |
 
 ---
 
@@ -95,15 +97,16 @@ queued
 | 5 | upload_source | idem |
 | 6 | transcribe | idem |
 | 7 | **scene_detection + frame_sampling** | FFmpeg `select='gt(scene,0.4)'` + sampling régulier. Cap selon durée : `<10min→80`, `10-30→150`, `>30→220` frames |
-| 8 | **build_video_map** | Modèle vision cheap via env `VISION_CHEAP_MODEL` (validé : gemini-2.5-flash, `reasoning` off), prompt = `VIDEO_MAP_SYSTEM_PROMPT` + frames + transcript résumé. Sortie : `{video_summary, events[]}` 20-40 events avec `{id, start, end, decor, people, objects, action, transcript_summary, visual_importance, narrative_role}` |
+| 8 | **build_video_map** | Modèle `stages.vision_cheap` du lock (aujourd'hui `qwen/qwen3-vl-30b-a3b-instruct`, surcharge `VISION_CHEAP_MODEL`), prompt = `VIDEO_MAP_SYSTEM_PROMPT` + frames + transcript résumé. Sortie : `{video_summary, events[]}` 20-40 events avec `{id, start, end, decor, people, objects, action, transcript_summary, visual_importance, narrative_role}` |
 | 9 | **detect_story_arcs** | Modèle texte primary (env `PRIMARY_TEXT_MODEL`) sur video_map + transcript_lines + campaign. Sortie montage-v2 : 8-12 arcs de 1-3 segments `{title, arc_type, segments[], viral_reason, estimated_retention, continuity_risk, link_reason, campaign_fit, campaign_fit_reason}` |
 | 9b | **anchor_arcs** (2026-08-07) | `boundaries.anchor_arcs_to_transcript()` : retrouve dans le transcript les mots que le modèle a CITÉS et recale la fenêtre dessus (appariement flou ±15 s), puis étend la fin pour englober `payoff_line`. **C'est ici qu'on cesse de croire les timestamps du LLM** — voir l'encadré ci-dessous. |
 | 10 | **verify_arcs** | Pour chaque arc, pour chaque segment : checker que les mots du transcript dans `[start, end]` existent vraiment. Sinon drop l'arc entier. ⚠️ Vérifie le CONTENU, pas la POSITION : sans l'étape 9b, une dérive de 8 s passait avec un ratio de 1.0. |
-| 11 | **deep_vision** sur top 5 | Top 5 arcs par `estimated_retention`. Pour chaque segment d'un arc top 5 : extract 4-6 frames (début, milieu, fin, +1-2 si > 15s). Gemini 2.5 Flash vision (fallback Haiku) : confirm decor/action/proof. Retourne `visual_score` agrégé par arc. |
-| 12 | **score_and_pick_arcs** | poids montage-v2 : `visual_proof 28% + hook_strength 20% + payoff_strength 18% + campaign_fit 12% + editing_continuity 12% + retention 10%` (voir section Scoring). Top `target_clip_count`. |
-| 13 | render_montage | Pour chaque arc retenu, FFmpeg : cadrage PAR SEGMENT (face-crop 9:16 plein cadre ou fit+blur), transitions par joint (cut sec / dip-to-white 0,10 s selon `joint_compatibility`), concat avec crossfade audio 150 ms, vertical 1080x1920, h264. Garde anti-noir par segment avant rendu |
-| 14 | retime_captions | Mots du transcript dans la fenêtre source → recalculés sur la timeline finale (offset cumulatif des segments précédents). ASS burn-in. |
-| 15 | upload + save | clé `clips/{user_id}/{job_id}/{idx}.mp4`. Insert clips avec `segments jsonb`. |
+| 11 | **deep_vision** sur top 5 | 5 arcs présélectionnés (diversité MMR avant le plafond). Pour chaque segment : 2-5 frames 512 px, modèle `stages.vision_deep` du lock : decor/action/preuves, `visual_score`, `face_center_x`, `burned_captions`. |
+| 12 | **score_and_pick_arcs** | poids réels de `score.py` (voir section Scoring). Classement complet gardé en réserve : un rendu refusé est remplacé par le suivant. |
+| 13 | render | Pour chaque candidat, dans l'ordre : garde anti-noir par segment ; cadrage PAR SEGMENT (face-crop 9:16 centré sur `face_center_x`, ou fit+blur pour les écrans et les sources déjà sous-titrées) ; **entrée de chaque plan** (80 ms de silence si l'écart ASR le permet, sinon attaque mesurée sur l'énergie audio, jamais la fin du mot précédent) ; joints (fondu blanc 0,10 s si changement de scène, coupe sèche sinon ; fondus audio de 40 ms dans le silence, 8 ms anti-clic sur la parole) ; EDL compilée par IDs de mots (`clip_render.prepare_candidate_edit` → `edl.compile_edit_intent`) puis **une seule passe FFmpeg** (`edl_render`) : libx264 High CRF 18, AAC 192 kb/s, loudnorm en deux passes à -14 LUFS / -1 dBTP ; QC média (`validate_rendered_clip`, mesure LUFS et true peak) |
+| 14 | captions | Construites depuis les occurrences de mots de l'EDL (timeline finale exacte, rejouables) ; aucune couche ajoutée sur un plan dont la source a déjà des sous-titres incrustés. ASS burn-in. |
+| 14b | clip_judge (option) | `CLIP_JUDGE_ENABLED=true` : juge vidéo natif en **observation** ; verdict écrit dans le manifeste et `clips.segments`, ne bloque jamais |
+| 15 | upload + save | clé `clips/{user_id}/{job_id}/{attempt}/{idx}.mp4` + manifeste JSON. Insert clips avec `segments jsonb` (fenêtres compilées, `link_reason`, `campaign_fit_reason`) ; `duration_seconds` = durée montée (somme des segments). |
 | 16 | finalize | debit final, cost log (transcription + video_map_cost + arcs_text_cost + deep_vision_cost + render_seconds + storage). |
 
 ---
@@ -171,7 +174,7 @@ On bat avant d'envoyer :
 - réponses concaténées en post-traitement
 - coût cible : **< 5 cents par job sur 30 min de vidéo**
 
-Provider : OpenRouter, modèle via env `VISION_CHEAP_MODEL` (validé : `google/gemini-2.5-flash` avec `reasoning:{max_tokens:0}` — sans ça le raisonnement consomme le budget tokens et tronque le JSON). Fallback Claude Haiku configuré mais désactivé (`ENABLE_FALLBACK=false`).
+Provider : OpenRouter, modèle `stages.vision_cheap` du lock (surcharge `VISION_CHEAP_MODEL`) ; le budget de raisonnement de chaque modèle est réglé dans `models.lock.toml` (`reasoning_max_tokens`) — sans ça le raisonnement consomme le budget tokens et tronque le JSON. Repli Claude Haiku configuré mais désactivé en prod (`ENABLE_FALLBACK=false`).
 
 ---
 
@@ -185,13 +188,17 @@ Au rendu, chaque **joint** entre deux segments adjacents est classé par
 `score.joint_compatibility(vision_a, vision_b)` à partir de la deep vision
 par segment :
 
-- `continuous` (même décor, même présence personne) → **cut sec** + crossfade
-  audio 150 ms (comportement historique) ;
+- `continuous` (même décor, même présence personne) → **cut sec** ;
 - `scene_change` (décors différents, ou vision manquante) → **dip-to-white
-  0,10 s** de part et d'autre du joint (fade-out blanc fin du segment sortant,
-  fade-in blanc début de l'entrant, cuits dans les intermédiaires), audio
-  toujours en acrossfade 150 ms. La "téléportation" devient une transition
-  intentionnelle.
+  0,10 s** de part et d'autre du joint (3 images en fondu vers le blanc à la
+  fin du plan sortant, 3 depuis le blanc au début de l'entrant, cuites plan
+  par plan dans le graphe EDL : aucune image retirée, durée inchangée). La
+  "téléportation" devient une transition intentionnelle.
+
+Audio au joint (21/12/2026) : chaque côté fond sur le silence qui lui
+appartient (40 ms quand il existe) ; un côté qui commence ou finit sur la
+parole garde une rampe anti-clic de 8 ms pour ne jamais atténuer un mot
+retenu. Plus de crossfade qui raccourcit l'audio.
 
 Le même classement alimente la pénalité de continuité du scoring (-3 par
 joint continu, -8 par changement de scène, -6 si vision absente) — plus
@@ -213,7 +220,7 @@ Livré sur `main` (merge `draft/parallel-workers`). Roadmap complète : `docs/pi
 | Brique | Où (code) | Effet |
 | --- | --- | --- |
 | Snapping des bords de segment | `pipeline/boundaries.py` (`snap_arc_segments`), appelé après `verify_arcs` (`current_step = snap_segments`, les 2 chemins) | cale `start`/`end` sur silence / fin de phrase via word timestamps → plus de coupe en plein mot |
-| Loudnorm -14 LUFS | `pipeline/ffmpeg.py` (`loudnorm=I=-14:TP=-1.5:LRA=11`) | volume constant entre clips |
+| Loudnorm -14 LUFS | `pipeline/ffmpeg.py` (deux passes depuis le 21/12/2026 : mesure du dialogue monté, puis gain linéaire vers -14 LUFS / -1 dBTP ; repli une passe enregistré dans le manifeste) | volume constant entre clips |
 | Gate QC post-rendu | `runner.py` (`render_qc_failed`) + `ffmpeg.py` (`volumedetect`) | rejette un clip muet / cassé / hors tolérance de durée avant l'upload |
 | Sous-titres karaoké | `pipeline/captions.py` (1 event par mot, override couleur `\c` + scale) | mot prononcé surligné en temps réel |
 | Persist `why` par segment | `runner.py` (`_segments_to_jsonb`) + `score.py` | la justification LLM de chaque segment est stockée (explicabilité) |
@@ -225,27 +232,30 @@ Livré ensuite (passe qualité 2026-07-06 → 2026-07-08, commits `7463048`/`525
 | Recadrage face-aware par segment | `ffmpeg.py` (`_vertical_face_crop_vf`), `prompts.py`/`vision.py` (`face_center_x`) | visage plein cadre (~50 % de hauteur) sur les plans visage, fit+blur réservé aux écrans |
 | Élisions françaises | `transcribe.py` (`merge_french_elisions`) | whisper-1 renvoie "J","ai" sans apostrophe → "J'ai" (U+2019) partout (captions, excerpts, prompts) |
 | Captions style Submagic | `captions.py` | MAJUSCULES, 2-3 mots/groupe coupés sur pauses et joints, wrap `\N` + shrink `\fs` anti-débordement, highlight vert #00E676 jamais sur mots-outils |
-| Snap frontières v2 | `boundaries.py` | frontières de phrase par gaps adaptatifs (p85) — la ponctuation n'existe pas dans les mots whisper ; extension avant jusqu'à +8 s pour finir la phrase |
+| Snap frontières v2 | `boundaries.py` | frontières de phrase par les segments ASR, puis repli sur les plus grands silences (rang, pas seuil) ; extension avant jusqu'à +8 s pour finir la phrase. Si les deux ancres citées sont résolues, le snap est sauté (cause des fins suspendues, voir la méthode éditoriale) |
 | Garde anti-noir | `ffmpeg.py` (`detect_black_open_for_segments`) + `runner.py` | plus d'ouverture de segment sur des frames noires |
-| Transitions par joint | `ffmpeg.py` (`transitions=`), `score.py` (`joint_compatibility`) | dip-to-white 0,10 s sur changement de scène, cut sec sinon |
+| Transitions par joint | `runner._transitions_for_candidate`, `score.py` (`joint_compatibility`), `edl_render.py` (`white_dip`) | dip-to-white 0,10 s sur changement de scène, cut sec sinon (rebranché le 21/12/2026 : le rendu EDL faisait des cuts secs partout) |
 | Cache source | `ffmpeg.py` (`yt_dlp_download`) | re-runs idempotents, plus de re-téléchargement YouTube (403 sur répétition) |
 
-Encore en roadmap (non implémenté) : cadrage par scène À L'INTÉRIEUR d'un segment (un segment mixte visage+écran garde un seul mode), suivi du visage sur les gestes (crop statique), courbe d'énergie audio, dédup/diversité des arcs (MMR), trim des silences, variantes de titre/hook, thumbnail, juge vidéo natif (`docs/clip-judge.md`, worktree redesign). Voir `docs/pipeline-improvements.md`.
+Encore en roadmap (non implémenté) : cadrage par scène À L'INTÉRIEUR d'un segment (un segment mixte visage+écran garde un seul mode), suivi du visage sur les gestes (crop statique), courbe d'énergie audio, trim des silences, variantes de titre/hook, thumbnail, juge **bloquant** (le juge vidéo natif existe en observation : `pipeline/clip_judge.py`). La diversité MMR est implémentée (`score.rank_and_pick`). Voir `docs/pipeline-improvements.md`.
 
 ## Scoring (étape 10 simple / 12 story)
 
-**Single-window** :
+Un seul score pour les deux chemins (`score.score_arc`, poids réels de
+`score.py`, vérifiés le 21/12/2026) :
 
 ```
-total = 0.35·hook + 0.20·emotion + 0.25·visual + 0.15·campaign_fit + 0.05·editing
+sans heatmap « most replayed » :
+total = 0.26·visual_proof + 0.20·campaign_fit + 0.18·hook_strength
+      + 0.16·payoff_strength + 0.10·editing_continuity + 0.10·retention
+
+avec heatmap : chaque poids ci-dessus × 0.88, + 0.12·audience (percentile
+de la courbe de re-visionnage de CETTE vidéo)
 ```
 
-**Story arc** (poids montage-v2, 2026-07-08) :
-
-```
-total = 0.28·visual_proof + 0.20·hook_strength + 0.18·payoff_strength
-      + 0.12·campaign_fit + 0.12·editing_continuity + 0.10·retention
-```
+Constat de l'audit : `payoff_strength` repose sur `estimated_retention`, déjà
+un terme du score (double comptage) ; les auto-évaluations du modèle saturent
+(91-100). Recalibrage prévu sur les notes humaines du banc golden.
 
 - `hook_strength` : noté sur **ce qui est réellement prononcé** dans les 2,5
   premières secondes de la fenêtre (`words_in_window`), pas sur le champ
@@ -290,7 +300,7 @@ Colonnes dans `jobs` (déjà créées en migration 0002 + ajouts 0003) :
 - Worker : `WORKER_CONCURRENCY=1`
 - Retry budget par étape externe (LLM, vision, transcription) : **1**
 - Pipeline story sur vidéo 30 min : cible totale **< 8 minutes wall-time** (transcription dominant)
-- Stockage source : 14 jours (cron V2)
+- Source téléchargée : supprimée avec le dossier de travail à la fin de chaque tentative (livrée ou échouée), sauf `KEEP_SOURCES=true` (déplacée dans `KEPT_SOURCES_DIR`)
 - Clips R2 : 60 jours (cron V2)
 
 ---
@@ -303,7 +313,7 @@ ClipFactory peut rendre un clip comme :
 02:00  → il achète une Lamborghini      (setup, 17s)
 12:30  → il a un accident avec          (payoff, 27s)
 ─────────────────────────────────────────────────────
-clip final : vertical 1080x1920, 44s, crossfade audio 150ms
+clip final : vertical 1080x1920, 44s, fondu blanc au joint si la scène change
             score 88, rationale = "contraste achat/accident"
 ```
 
