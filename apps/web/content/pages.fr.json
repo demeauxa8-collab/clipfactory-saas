@@ -10,7 +10,7 @@
   },
   "how": {
     "meta": {
-      "title": "Fonctionnement",
+      "title": "Fonctionnement de l’outil de clipping IA",
       "description": "Ce que fait ClipFactory entre le moment où tu colles ton lien et celui où tu télécharges tes clips : six étapes, expliquées sans jargon."
     },
     "eyebrow": "Fonctionnement",
@@ -102,7 +102,7 @@
   },
   "who": {
     "meta": {
-      "title": "Pour qui",
+      "title": "Clipping : clippeurs, créateurs, agences",
       "description": "ClipFactory pour les clippeurs payés à la vue, les créateurs et podcasteurs qui publient chaque semaine, et les agences qui gèrent plusieurs clients."
     },
     "eyebrow": "Pour qui",
@@ -153,7 +153,7 @@
   },
   "compare": {
     "meta": {
-      "title": "Comparatif",
+      "title": "ClipFactory vs un clipper classique",
       "description": "Ce que ClipFactory fait différemment des autres outils de clipping, et les cas où un autre outil te servira mieux."
     },
     "eyebrow": "Comparatif",
@@ -236,7 +236,7 @@
   },
   "pricingPage": {
     "meta": {
-      "title": "Tarifs",
+      "title": "Tarifs : clipping IA dès 29 €/mois",
       "description": "ClipFactory Starter : 29 € par mois pour 300 minutes de vidéo analysées. Une minute de vidéo, un crédit. Sans filigrane, sans engagement."
     },
     "examplesEyebrow": "En pratique",
@@ -282,7 +282,7 @@
   },
   "faqPage": {
     "meta": {
-      "title": "Questions fréquentes",
+      "title": "Questions fréquentes sur le clipping IA",
       "description": "Vidéos acceptées, crédits, sous-titres, délais, échecs et remboursement : les réponses aux questions sur ClipFactory."
     },
     "eyebrow": "Questions",

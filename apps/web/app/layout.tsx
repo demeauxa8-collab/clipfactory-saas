@@ -27,9 +27,6 @@ export const metadata: Metadata = {
   publisher: SITE.name,
   keywords: [...SITE.keywords],
   category: "Software",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -70,13 +67,17 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // French is the master language. Reading the URL here (headers()) would make
+  // every marketing page dynamic, so English pages declare lang="en" on their
+  // own outermost element instead (SitePage, AppleEditAxis). A per-language
+  // root layout (route groups) can replace this once app/app is not in flux.
   return (
     // Browser auto-translation rewrites text nodes behind React, which then
     // crashes on the next update ("Application error: a client-side exception").
-    <html lang="en" translate="no">
+    <html lang="fr" translate="no">
       <body className={`${inter.variable} min-h-dvh flex flex-col`}>
         <a className="cf-skip-link" href="#main-content">
-          Skip to main content
+          Aller au contenu principal
         </a>
         <Analytics />
         {children}

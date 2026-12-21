@@ -4,6 +4,7 @@ import {
   FaqJsonLd,
   OrganizationJsonLd,
   SoftwareApplicationJsonLd,
+  WebSiteJsonLd,
 } from "@/components/marketing/json-ld";
 import { AppleEditAxis } from "@/components/prototypes/redesign/apple-edit-axis";
 import { getLanding, type Locale } from "@/content";
@@ -48,6 +49,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
   return (
     <>
       <OrganizationJsonLd />
+      <WebSiteJsonLd />
       <SoftwareApplicationJsonLd description={copy.meta.description} />
       <FaqJsonLd items={copy.faq.items} />
       <AppleEditAxis locale={locale} />

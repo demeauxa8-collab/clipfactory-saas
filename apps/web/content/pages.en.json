@@ -10,7 +10,7 @@
   },
   "how": {
     "meta": {
-      "title": "How it works",
+      "title": "How the AI clipping tool works",
       "description": "What ClipFactory does between the moment you paste your link and the moment you download your clips: six steps, explained without jargon."
     },
     "eyebrow": "How it works",
@@ -102,7 +102,7 @@
   },
   "who": {
     "meta": {
-      "title": "Who it’s for",
+      "title": "Clipping for clippers, creators, agencies",
       "description": "ClipFactory for clippers paid per view, creators and podcasters who publish every week, and agencies handling several clients."
     },
     "eyebrow": "Who it’s for",
@@ -153,7 +153,7 @@
   },
   "compare": {
     "meta": {
-      "title": "Compare",
+      "title": "ClipFactory vs a typical clipping tool",
       "description": "What ClipFactory does differently from other clipping tools, and the cases where another tool will serve you better."
     },
     "eyebrow": "Compare",
@@ -236,7 +236,7 @@
   },
   "pricingPage": {
     "meta": {
-      "title": "Pricing",
+      "title": "Pricing: AI clipping from €29/month",
       "description": "ClipFactory Starter: €29 a month for 300 minutes of video analysed. One minute of video, one credit. No watermark, cancel anytime."
     },
     "examplesEyebrow": "In practice",
@@ -282,7 +282,7 @@
   },
   "faqPage": {
     "meta": {
-      "title": "Frequently asked questions",
+      "title": "AI clipping FAQ: credits, clips, refunds",
       "description": "Accepted videos, credits, captions, turnaround, failures and refunds: answers to the questions about ClipFactory."
     },
     "eyebrow": "Questions",

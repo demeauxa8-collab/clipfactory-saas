@@ -138,7 +138,7 @@ const CLIPS = [
 ] as const;
 
 const PROCESS_STEPS = [
-  ["Validate source", "YouTube or Vimeo URL"],
+  ["Validate source", "YouTube URL"],
   ["Read the source", "Download and inspect media"],
   ["Anchor the words", "Transcript with source timing"],
   ["Match the brief", "Audience, goal and tone"],
@@ -722,7 +722,7 @@ function PaywallScreen({
 
           <ul className={styles.featureList}>
             <Feature>300 credits per month</Feature>
-            <Feature>YouTube and Vimeo source URLs</Feature>
+            <Feature>YouTube source URLs</Feature>
             <Feature>Sources up to 30 minutes</Feature>
             <Feature>Request 1–3 clip candidates</Feature>
             <Feature>One active processing job at a time</Feature>
@@ -952,7 +952,7 @@ function SourceScreen({ fixtureState, navigate }: ScreenProps) {
         index="03"
         eyebrow="Source intake"
         title="Bring the source, not a guess."
-        description="A public YouTube or Vimeo URL enters the same thread as the campaign brief. File upload is outside this version."
+        description="A public YouTube URL enters the same thread as the campaign brief. File upload is outside this version."
       />
 
       <form
@@ -969,13 +969,13 @@ function SourceScreen({ fixtureState, navigate }: ScreenProps) {
             loadingTitle="Checking the source field"
             loadingDetail="The URL remains visible; no remote request is made in this preview."
             emptyTitle="No source URL yet"
-            emptyDetail="Paste a public YouTube or Vimeo URL to define the source."
+            emptyDetail="Paste a public YouTube URL to define the source."
             errorTitle="This URL cannot be used"
-            errorDetail="Use a public YouTube or Vimeo URL. The current entry stays in the field for correction."
+            errorDetail="Use a public YouTube URL. The current entry stays in the field for correction."
             successTitle="Source format accepted"
             successDetail="This confirms only the preview state; the source was not fetched."
           />
-          <FieldLabel label="YouTube or Vimeo URL" htmlFor="source-url">
+          <FieldLabel label="YouTube URL" htmlFor="source-url">
             <div className={styles.urlField}>
               <Link2 aria-hidden="true" />
               <Input
@@ -1080,7 +1080,7 @@ function ProcessingScreen({
         <EmptyPanel
           icon={Link2}
           title="No source to process"
-          detail="Return to source intake and add a public YouTube or Vimeo URL."
+          detail="Return to source intake and add a public YouTube URL."
           actionLabel="Add a source"
           onAction={() => navigate("source", "empty")}
         />
@@ -1428,7 +1428,7 @@ function WorkspaceScreen({ fixtureState, navigate }: ScreenProps) {
         <EmptyPanel
           icon={Target}
           title="No campaign yet"
-          detail="Create a campaign brief before adding a YouTube or Vimeo source."
+          detail="Create a campaign brief before adding a YouTube source."
           actionLabel="Create the first brief"
           onAction={() => navigate("brief", "empty")}
         />

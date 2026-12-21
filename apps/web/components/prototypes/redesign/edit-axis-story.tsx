@@ -28,7 +28,7 @@ import * as React from "react";
 import styles from "./edit-axis-story.module.css";
 import { DeliverableBento } from "@/components/site/deliverable-bento";
 import { PricingPlans } from "@/components/site/pricing-plans";
-import { getPages, SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { getPages, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
 import { SITE } from "@/lib/site";
 import { useLandingCopy } from "./landing-copy";
 
@@ -1055,13 +1055,18 @@ function ClosingSection({
             <span>{copy.footer.support}</span>
             <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
             <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
+            <Link href={SEO_ROUTES.guides as Route}>{copy.footer.guides}</Link>
+            {locale === "fr" ? <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link> : null}
             <Link href={signInHref}>{copy.nav.signIn}</Link>
             <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>
           <div>
             <span>{copy.footer.legal}</span>
-            <Link href="/legal/terms">{copy.footer.terms}</Link>
-            <Link href="/legal/privacy">{copy.footer.privacy}</Link>
+            {LEGAL_ROUTE_KEYS.map((key) => (
+              <Link key={key} href={SITE_ROUTES[key][locale] as Route}>
+                {copy.footer[key]}
+              </Link>
+            ))}
           </div>
         </div>
         <div className={styles.footerNote}>
