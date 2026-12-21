@@ -98,10 +98,14 @@ def test_feedback_names_kept_clips_in_phrase_ids_and_overlap_is_measured():
         payoff_complete=True, editorial_score=80, raw_spans=[(3, 5)], spans=[(3, 5)],
         bounds=[(10, 30)], duration_seconds=25.0, excerpt="x",
     )
-    feedback = json.loads(editorial.round_feedback(kept=[kept], rejections=[{"reason": "r"}]))
+    feedback = json.loads(editorial.round_feedback(
+        kept=[kept], rejections=[{"reason": "r"}], wanted=4
+    ))
     assert feedback["keep_and_do_not_repeat"][0]["segments"] == [{"from_phrase": 3,
                                                                    "to_phrase": 5}]
-    assert feedback["note"] == editorial.ROUND_NOTE
+    assert feedback["max_new_candidates"] == 4
+    assert feedback["note"].startswith(editorial.ROUND_NOTE)
+    assert "au plus 4 nouveaux candidats" in feedback["note"]
     assert editorial.word_overlap([(10, 30)], [(25, 60)]) == pytest.approx(6 / 21)
     assert editorial.word_overlap([(10, 30)], [(40, 60)]) == 0
 

@@ -1379,6 +1379,7 @@ async def _render_and_save(
 # =============================================================
 
 EDITORIAL_MAX_SELECTION_ROUNDS = 3  # one selection + at most two re-selections
+EDITORIAL_CANDIDATES_PER_ROUND = 8  # SELECT_SYSTEM asks for 8 in round 1
 EDITORIAL_MAX_RENDERS_PER_CLIP = 3  # renders tried per requested clip
 EDITORIAL_MAX_OVERLAP = 0.20  # method B: a candidate sharing more words repeats a kept clip
 EDITORIAL_MIN_TERMINAL_SHARE = 0.20  # below this the transcript is unpunctuated
@@ -1575,6 +1576,15 @@ async def _editorial_montage_candidate(
     )
 
 
+def _editorial_round_failed(report: dict, round_no: int, stage: str, exc, *, log_ctx) -> bool:
+    """A failed re-selection round ends the rounds and keeps what was delivered
+    (True); a failed first round has nothing to keep (False: the job fails)."""
+    log_ctx.warning("editorial.round_failed", round=round_no, stage=stage,
+                    kind=getattr(exc, "kind", type(exc).__name__))
+    report["rounds"].append({"round": round_no, "failed": f"{stage}:{getattr(exc, 'kind', '')}"})
+    return round_no > 1
+
+
 async def _run_editorial(
     *,
     pool: asyncpg.Pool,
@@ -1618,14 +1628,26 @@ async def _run_editorial(
         async with pool.acquire() as conn:
             await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
                               current_step="editorial_select")
-        feedback = "" if round_no == 1 else round_feedback(kept=kept, rejections=rejections)
-        used, selection = await _call_with_fallback(
-            primary, fallback, settings.primary_text_model, settings.fallback_text_model,
-            lambda p, m, feedback=feedback: call_selection(
-                p, m, brief=brief, feedback=feedback, phrase_lines=lines, language=language,
-            ),
-            label="editorial_select", ctx=ctx, stage="text",
+        missing = ctx.target_clip_count - clips_saved
+        feedback = "" if round_no == 1 else round_feedback(
+            kept=kept, rejections=rejections,
+            wanted=min(EDITORIAL_CANDIDATES_PER_ROUND, max(2, 2 * missing)),
         )
+        try:
+            used, selection = await _call_with_fallback(
+                primary, fallback, settings.primary_text_model, settings.fallback_text_model,
+                lambda p, m, feedback=feedback: call_selection(
+                    p, m, brief=brief, feedback=feedback, phrase_lines=lines,
+                    language=language,
+                ),
+                label="editorial_select", ctx=ctx, stage="text",
+            )
+        except ProviderError as exc:
+            if not _editorial_round_failed(report, round_no, "select", exc, log_ctx=log_ctx):
+                raise PipelineFailure(
+                    "editorial_selection_failed", "editorial_select", f"{exc.kind}: {exc}"[:300]
+                ) from exc
+            break
         if used.name != primary.name:
             ctx.fallback_used = True
         ctx.analysis_tokens += selection.tokens_total
@@ -1633,6 +1655,12 @@ async def _run_editorial(
         round_report = {"round": round_no, "proposed": len(raw_candidates), "invalid": {},
                         "repaired": 0, "approved": 0, "rendered": 0, "delivered": 0,
                         "skipped": {}, "render_rejected": {}}
+        if not raw_candidates and round_no > 1:
+            # The selector says nothing else is as strong: another round
+            # would only pay for the same answer.
+            report["rounds"].append(round_report)
+            log_ctx.info("editorial.round", **round_report)
+            break
         candidates: list[EditorialCandidate] = []
         for cid, raw in enumerate(raw_candidates):
             raw_segments = raw.get("segments")
@@ -1659,13 +1687,20 @@ async def _run_editorial(
             async with pool.acquire() as conn:
                 await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
                                   current_step="editorial_audit")
-            used, audit = await _call_with_fallback(
-                primary, fallback, settings.primary_text_model, settings.fallback_text_model,
-                lambda p, m, candidates=candidates: call_audit(
-                    p, m, brief=brief, candidates=candidates
-                ),
-                label="editorial_audit", ctx=ctx, stage="text",
-            )
+            try:
+                used, audit = await _call_with_fallback(
+                    primary, fallback, settings.primary_text_model, settings.fallback_text_model,
+                    lambda p, m, candidates=candidates: call_audit(
+                        p, m, brief=brief, candidates=candidates
+                    ),
+                    label="editorial_audit", ctx=ctx, stage="text",
+                )
+            except ProviderError as exc:
+                if not _editorial_round_failed(report, round_no, "audit", exc, log_ctx=log_ctx):
+                    raise PipelineFailure(
+                        "editorial_audit_failed", "editorial_audit", f"{exc.kind}: {exc}"[:300]
+                    ) from exc
+                break
             ctx.analysis_tokens += audit.tokens_total
             reviews = parse_audit(audit.payload, [c.candidate_id for c in candidates])
             for candidate in candidates:
@@ -1738,6 +1773,13 @@ async def _run_editorial(
         log_ctx.info("editorial.round", **round_report)
         if clips_saved >= ctx.target_clip_count or renders >= max_renders:
             break
+    if clips_saved:
+        # A round that failed after setting "analyzing" must not leave the job
+        # there: the final update only completes a job in the render state
+        # (found by the failed-round test: the job stayed "analyzing").
+        async with pool.acquire() as conn:
+            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="rendering",
+                              current_step="render")
     report.update(clips=clips_saved, renders=renders, rejections=rejections[-60:])
     await checkpoint_job(ctx, "editorial", {"source_sha256": source_digest, "report": report})
     return clips_saved, outcomes

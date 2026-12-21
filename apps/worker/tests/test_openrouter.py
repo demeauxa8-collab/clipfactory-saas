@@ -168,3 +168,27 @@ async def test_truncation_never_parses_a_complete_looking_fragment(monkeypatch):
         await call(provider)
     assert error.value.kind == "truncated"
     assert len(requests) == 3
+
+
+async def test_a_caller_can_set_the_thinking_level_of_a_reasoning_model(monkeypatch):
+    import httpx as _httpx
+
+    from app.providers.openrouter import OpenRouterProvider as Provider
+
+    bodies = []
+
+    async def handler(request):
+        bodies.append(json.loads(request.content))
+        return _httpx.Response(200, json={
+            "choices": [{"message": {"content": "{\"ok\": true}"}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 5},
+        })
+
+    provider = Provider()
+    monkeypatch.setattr(provider, "_client", lambda: _httpx.AsyncClient(
+        transport=_httpx.MockTransport(handler), base_url="https://example.com"))
+    await provider.chat_json(model="google/gemini-3.8-flash", system="s", user="u",
+                             max_tokens=12_000, reasoning_effort="medium")
+    await provider.chat_json(model="google/gemini-3.8-flash", system="s", user="u")
+    assert bodies[0]["reasoning"] == {"effort": "medium"}
+    assert bodies[1]["reasoning"] == {"max_tokens": 0}  # the lock's profile, unchanged

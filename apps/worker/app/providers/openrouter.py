@@ -205,6 +205,7 @@ class OpenRouterProvider(LLMProvider):
         user: str,
         max_tokens: int = 4096,
         temperature: float = 0.2,
+        reasoning_effort: str | None = None,
     ) -> LLMCallResult:
         body: dict[str, Any] = {
             "model": model,
@@ -219,7 +220,16 @@ class OpenRouterProvider(LLMProvider):
                 {"role": "user", "content": user},
             ],
         }
-        return await self._post_and_extract(_apply_model_profile(body, model), model, "parse")
+        body = _apply_model_profile(body, model)
+        if reasoning_effort is not None:
+            # A caller-owned thinking level. Gemini 3 refuses reasoning=0
+            # ("reasoning is mandatory") and a token budget gives no control:
+            # OpenRouter passes it as thinkingBudget, which Google maps to a
+            # level (documented; measured: under a 6,144-token budget an
+            # editorial selection thought 11.5k, then 23k tokens). The effort
+            # maps directly to thinkingLevel.
+            body["reasoning"] = {"effort": reasoning_effort}
+        return await self._post_and_extract(body, model, "parse")
 
     async def vision_json(
         self,
