@@ -14,7 +14,8 @@ Checks, in order:
    source, brief fields read by something, readiness coherent with what is missing, edit
    support recomputed from what the production runner can do, FR/EN parity.
 5. Code coherence (skipped with --no-code or outside the repository): caption themes, EDL
-   vocabulary, render adapter, 12-60 s bounds, roll caps, campaign columns and limits,
+   vocabulary, render adapter (framing, transitions, caption themes, effects, hook title),
+   source resolution, judge default, 12-60 s bounds, roll caps, campaign columns and limits,
    golden rejection reasons are re-read from the code and compared with CODE_SNAPSHOT.
 6. Privacy lint (the repository is public) on every playbook file and on
    docs/playbooks.md and docs/second-brain.md: no local path, e-mail, library clip id,
@@ -54,7 +55,7 @@ REFUSED_EFFECTS = frozenset(
     {"flash", "shake", "blur", "color_pop", "hard_impact", "speed_ramp", "glitch", "rgb_split", "ken_burns", "grain"}
 )
 # Punch-in guard rails from the editing audit (V1-2): at most one every 6 s, never in the first
-# 1.5 s or the last 1.0 s, scale at most 1.15 on 720p sources.
+# 1.5 s or the last 1.0 s, scale at most 1.15 (the audit's ceiling before visible softening).
 PUNCH_IN_MIN_GAP_S = 6.0
 EFFECT_MIN_FIRST_S = 1.5
 EFFECT_MIN_LAST_S = 1.0
@@ -68,13 +69,17 @@ CODE_SNAPSHOT: dict[str, Any] = {
     "theme_max_words": {"hook_bold": 2, "proof_clean": 3, "reaction_pop": 2, "standard_karaoke": 3},
     "edl_framing_modes": ["fit_blur", "follow_primary_face", "locked_face", "pip_proof", "screen_focus", "source_safe"],
     "edl_effects": ["blur", "color_pop", "flash", "freeze", "punch_in", "shake", "speed_ramp", "zoom_out"],
-    "edl_transitions": ["contrast", "hard_cut", "hard_impact", "reveal", "time_jump"],
+    "edl_transitions": ["contrast", "hard_cut", "hard_impact", "reveal", "time_jump", "white_dip"],
     "default_caption_theme": "standard_karaoke",
     "runner_framing_modes": ["face_crop", "fit_blur"],
-    "runner_transition": "hard_cut",
+    # The runner picks white_dip at a scene-change joint between segments, hard_cut otherwise.
+    "runner_transitions": ["hard_cut", "white_dip"],
+    # "none" only on shots whose source already carries burned-in captions; never a campaign choice.
+    "runner_caption_themes": ["none", "standard_karaoke"],
     "runner_passes_effects": False,
     "runner_passes_hook_text": False,
-    "runner_requires_captions": True,
+    "source_max_height": 1080,
+    "judge_enabled_by_default": False,
     "min_clip_seconds": 12.0,
     "max_clip_seconds": 60.0,
     "max_pre_roll_ms": 250,
@@ -246,6 +251,11 @@ def _frozenset_literal(node: ast.AST | None) -> list[str]:
     raise ValueError("not a set literal")
 
 
+def _string_constants(node: ast.AST) -> list[str]:
+    """Every string literal inside an expression (handles conditional expressions)."""
+    return sorted({n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)})
+
+
 def _number(tree: ast.AST, name: str) -> float:
     value = _literal_assign(tree, name)
     if value is None:
@@ -282,10 +292,10 @@ def code_facts(repo: Path = REPO) -> dict[str, Any]:
                     default_theme = ast.literal_eval(stmt.value)
     facts["default_caption_theme"] = default_theme
 
-    render_src = (pipe / "clip_render.py").read_text(encoding="utf-8")
-    render = ast.parse(render_src)
+    render = ast.parse((pipe / "clip_render.py").read_text(encoding="utf-8"))
     runner_modes: list[str] | None = None
-    transition = None
+    transitions: set[str] = set()
+    themes: set[str] = set()
     passes_effects = False
     passes_hook_text = False
     for node in ast.walk(render):
@@ -294,16 +304,26 @@ def code_facts(repo: Path = REPO) -> dict[str, Any]:
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "EditShotIntent":
             for kw in node.keywords:
                 if kw.arg == "transition_out":
-                    transition = ast.literal_eval(kw.value)
+                    transitions.update(_string_constants(kw.value))
+                if kw.arg == "caption_theme":
+                    themes.update(_string_constants(kw.value))
                 if kw.arg == "effects":
                     passes_effects = True
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "write_ass_for_edl":
             passes_hook_text = passes_hook_text or any(kw.arg == "hook_text" for kw in node.keywords)
     facts["runner_framing_modes"] = runner_modes
-    facts["runner_transition"] = transition
+    facts["runner_transitions"] = sorted(transitions)
+    facts["runner_caption_themes"] = sorted(themes) or [default_theme]
     facts["runner_passes_effects"] = passes_effects
     facts["runner_passes_hook_text"] = passes_hook_text
-    facts["runner_requires_captions"] = "missing_required_captions" in render_src
+
+    settings = ast.parse((worker / "settings.py").read_text(encoding="utf-8"))
+    for node in ast.walk(settings):
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            if node.target.id == "source_max_height" and isinstance(node.value, ast.Call):
+                facts["source_max_height"] = next(ast.literal_eval(k.value) for k in node.value.keywords if k.arg == "default")
+            if node.target.id == "clip_judge_enabled":
+                facts["judge_enabled_by_default"] = ast.literal_eval(node.value)
 
     bounds = ast.parse((pipe / "boundaries.py").read_text(encoding="utf-8"))
     facts["min_clip_seconds"] = _number(bounds, "MIN_CLIP_SECONDS")
@@ -513,12 +533,14 @@ def computed_support(preset: dict) -> dict[str, str]:
         layout_s = "planned"
 
     theme = preset["captions"]["theme"]
-    if theme == "none":
-        caps_s = "planned" if snap["runner_requires_captions"] else "partial"
-    elif theme == snap["default_caption_theme"]:
+    if theme == snap["default_caption_theme"] and theme in snap["runner_caption_themes"]:
         caps_s = "supported"
-    else:
+    elif theme in snap["caption_themes"]:
+        # The renderer knows it; the runner emits it only in its own case ("none" on burned-in
+        # source captions) or never: a campaign cannot choose it yet.
         caps_s = "partial"
+    else:
+        caps_s = "planned"
     if preset["captions"]["emphasis_keyword"]:
         caps_s = "planned"  # no second highlight colour exists in the caption renderer
 
@@ -537,7 +559,7 @@ def computed_support(preset: dict) -> dict[str, str]:
         eff_s = "partial" if all(a in snap["edl_effects"] for a in allowed) else "planned"
 
     tr = set(preset["transitions"]["allowed"])
-    if tr == {snap["runner_transition"]}:
+    if tr <= set(snap["runner_transitions"]):
         tr_s = "supported"
     else:
         tr_s = "partial" if tr <= set(snap["edl_transitions"]) else "planned"
@@ -681,7 +703,7 @@ def semantic_errors(pb: dict, ctx: dict[str, dict], filename_id: str | None) -> 
         if a["forbidden_in_first_s"] < EFFECT_MIN_FIRST_S or a["forbidden_in_last_s"] < EFFECT_MIN_LAST_S:
             errs.append(f"semantic: effect {a['id']}: must stay out of the first {EFFECT_MIN_FIRST_S:g} s and last {EFFECT_MIN_LAST_S:g} s")
         if a["scale"] > EFFECT_MAX_SCALE:
-            errs.append(f"semantic: effect {a['id']}: scale above {EFFECT_MAX_SCALE} blurs a 720p source")
+            errs.append(f"semantic: effect {a['id']}: scale above {EFFECT_MAX_SCALE} (editing audit ceiling)")
     tr = ep["transitions"]
     if tr["default"] not in tr["allowed"]:
         errs.append("semantic: default transition not in allowed transitions")

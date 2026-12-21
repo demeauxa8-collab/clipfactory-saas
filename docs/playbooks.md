@@ -79,11 +79,11 @@ Les agrégats de `library-stats.yaml` ne contiennent aucun identifiant de clip, 
 
 Chaque préréglage de montage dit, bloc par bloc, ce que le runner de production sait faire. Ce n'est pas déclaratif : `validate.py` relit le code et recalcule chaque niveau.
 
-- **fait aujourd'hui** (`supported`) : le runner le produit déjà. Exemples : visage verrouillé, `fit_blur`, coupe sèche, thème de sous-titres `standard_karaoke`.
-- **moteur seulement** (`partial`) : le moteur de rendu EDL sait le faire, mais le runner ne l'émet jamais. Exemples : les autres thèmes de sous-titres, le zoom `punch_in` (centré, pas ancré sur le visage), le cadrage `screen_focus`.
-- **à construire** (`planned`) : rien n'existe. Exemples : titre écrit (le code d'overlay existe mais n'est pas branché), resserrement des silences, locuteur actif, facecam au-dessus du jeu, sous-titres désactivés (le rendu refuse un clip sans sous-titres).
+- **fait aujourd'hui** (`supported`) : le runner le produit déjà. Exemples : visage verrouillé, `fit_blur`, coupe sèche, fondu blanc entre deux segments quand la scène change, thème de sous-titres `standard_karaoke`, aucun second sous-titrage sur une source déjà sous-titrée.
+- **moteur seulement** (`partial`) : le moteur de rendu EDL sait le faire, mais le runner ne l'émet jamais, ou seulement dans son propre cas. Exemples : les autres thèmes de sous-titres, le thème `none` (posé seulement sur une source déjà sous-titrée, jamais au choix de la campagne), le zoom `punch_in` (centré, pas ancré sur le visage), le cadrage `screen_focus`.
+- **à construire** (`planned`) : rien n'existe. Exemples : titre écrit (le code d'overlay existe mais n'est pas branché), resserrement des silences, locuteur actif, facecam au-dessus du jeu, mot-clé surligné d'une seconde couleur.
 
-Les effets refusés pour du contenu parlé sont bannis de tous les types : `flash`, `shake`, `blur`, `color_pop`, `hard_impact`, `speed_ramp`, ainsi que le glitch, le décalage RVB, le zoom lent permanent et le grain. Le `punch_in` reste encadré : une fois toutes les 6 s au plus, jamais dans les 1,5 premières secondes ni la dernière, échelle de 1,15 au plus sur une source 720p.
+Les effets refusés pour du contenu parlé sont bannis de tous les types : `flash`, `shake`, `blur`, `color_pop`, `hard_impact`, `speed_ramp`, ainsi que le glitch, le décalage RVB, le zoom lent permanent et le grain. Le `punch_in` reste encadré : une fois toutes les 6 s au plus, jamais dans les 1,5 premières secondes ni la dernière, échelle de 1,15 au plus.
 
 ## Le juge : une liste fermée de raisons
 
@@ -201,7 +201,7 @@ Une personne seule, ou qui mène son propre format, enseigne, prouve un résulta
 | Titre écrit | oui, 10 mots au plus, de 0,2 à 3 s | à construire |
 | Rythme | resserré | à construire |
 | Effets | punch_in ×2 au plus, un toutes les 6 s, échelle 1,1 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Visage verrouillé, plein cadre vertical ; fit_blur quand une capture ou un graphique porte la preuve. Jamais de bandes noires : dans l'échantillon d'agence, les quatre versions perdantes étaient recadrées avec des bandes noires.
@@ -286,7 +286,7 @@ Une personne parle de sa vie et de la nôtre : habitudes, discipline, mental, re
 | Titre écrit | oui, 10 mots au plus, de 0,2 à 3 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,08 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Visage verrouillé plein cadre ; fit_blur pour les passages en voix off sur des images larges. Jamais de bandes noires.
@@ -369,7 +369,7 @@ Une conversation entre un hôte et un ou plusieurs invités, filmée en plan lar
 | Titre écrit | oui, 10 mots au plus, de 0,2 à 3 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×2 au plus, un toutes les 6 s, échelle 1,1 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Cible : source déjà montée en multi-caméra, recadrer chaque plan sur le visage visible, plan par plan ; source en plan large, cadrer la personne qui parle, ou empiler les deux visages pour une réaction. Aujourd'hui : un seul visage verrouillé ou fit_blur par segment, sans suivre les changements de caméra.
@@ -400,9 +400,9 @@ Cible : source déjà montée en multi-caméra, recadrer chaque plan sur le visa
 Un orateur seul, ou un panel, sur scène, souvent filmé en plan large avec des diapositives et un public. Les bons moments sont une idée complète, une démonstration ou une anecdote ; les mauvais sont les remerciements, les transitions de diapositives et les passages qui exigent la diapositive. Le risque propre au type est le droit : beaucoup de captations interdisent les extraits.
 
 - **Ce qu'on sait servir aujourd'hui :** Orateur seul sur un plan serré, idées comprises sans diapositive, droits confirmés par écrit.
-- **Pourquoi ce niveau :** Un orateur seul : la parole et le visage verrouillé fonctionnent. Mais le pipeline télécharge en 720p (un plan large recadré devient flou), ne lit pas les diapositives, coupe le rire ou l'applaudissement 0,4 s après le dernier mot et ne connaît pas les droits, alors que des organisateurs comme TED interdisent les extraits.
+- **Pourquoi ce niveau :** Un orateur seul : la parole et le visage verrouillé fonctionnent. Mais un plan large recadré en vertical reste très agrandi, même depuis une source 1080p ; le pipeline ne lit pas les diapositives, coupe le rire ou l'applaudissement 0,4 s après le dernier mot et ne connaît pas les droits, alors que des organisateurs comme TED interdisent les extraits.
 - **Bloquant :** Champ « droit d'utiliser la source » obligatoire et avertissement avant le traitement. (S)
-- **À faire ensuite :** Télécharger en 1080p pour les plans larges de scène. (S) ; Choisir entre visage et diapositive, plan par plan, avec une preuve lisible. (M) ; Garder le rire ou l'applaudissement après la chute (fin variable au-delà de 0,4 s). (M)
+- **À faire ensuite :** Suivre l'orateur qui se déplace sur un plan large (détecteur de visage sous licence commerciale, recadrage lissé). (M) ; Choisir entre visage et diapositive, plan par plan, avec une preuve lisible. (M) ; Garder le rire ou l'applaudissement après la chute (fin variable au-delà de 0,4 s). (M)
 
 **Quand choisir ce type.** Indices : Une scène, un pupitre ou un micro-casque, un public · Des diapositives projetées · Une captation d'événement : keynote, salon, remise de diplômes.
 - vers `education_tutorial` : Un cours enregistré sans public, écran partagé : prendre education_tutorial.
@@ -451,10 +451,10 @@ Un orateur seul, ou un panel, sur scène, souvent filmé en plan large avec des 
 | Titre écrit | oui, 8 mots au plus, de 0,2 à 2,8 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,06 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
-Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la diapositive quand elle porte l'idée. Sur un plan large en 720p, le recadrage vertical agrandit beaucoup : l'orateur peut sortir flou.
+Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la diapositive quand elle porte l'idée. Sur un plan large de scène, le recadrage vertical agrandit beaucoup l'orateur, même depuis une source 1080p.
 
 **Juge :**
 - L'idée est-elle conclue avant la transition de diapositive ? — bloquant, `fin_coupee`, llm_video
@@ -480,9 +480,9 @@ Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la d
 Un formateur enseigne une compétence ou un outil, souvent avec un écran partagé (code, logiciel, tableur, diapositives) et une voix. La parole ne suffit pas : un clip utile montre un problème, un geste et un résultat, et l'écran est le contenu.
 
 - **Ce qu'on sait servir aujourd'hui :** Cours face caméra et tutoriels dont l'écran reste lisible en plein cadre (fit_blur), sans lecture du texte à l'écran.
-- **Pourquoi ce niveau :** La parole repère les explications, mais ce qui compte est à l'écran : zone utile, texte, résultat. Le pipeline lit quelques images, ne suit ni la zone active ni le curseur, et télécharge en 720p : un écran de code recadré en vertical devient souvent illisible.
-- **Bloquant :** Détecter la zone active de l'écran (curseur, changements locaux) et la passer au mode screen_focus. (L) ; Télécharger en 1080p : un recadrage de screencast en 720p est agrandi 2,7 fois. (S)
-- **À faire ensuite :** Lire le texte à l'écran pour vérifier les termes et la lisibilité. (M)
+- **Pourquoi ce niveau :** La parole repère les explications, mais ce qui compte est à l'écran : zone utile, texte, résultat. Le pipeline lit quelques images et ne suit ni la zone active ni le curseur. Même depuis une source 1080p, une tranche verticale ne garde que 607 px de large de l'écran : sans recadrage sur la zone active, un écran de code devient souvent illisible.
+- **Bloquant :** Détecter la zone active de l'écran (curseur, changements locaux) et la passer au mode screen_focus. (L)
+- **À faire ensuite :** Écran en haut et présentateur en dessous quand il apparaît (mise en page à deux zones). (M) ; Lire le texte à l'écran pour vérifier les termes et la lisibilité. (M)
 
 **Quand choisir ce type.** Indices : Un écran partagé occupe l'essentiel de l'image · Des étapes : « ensuite, on clique », « on lance » · Un résultat visible à l'écran : un calcul, un rendu, une sortie de programme.
 - vers `infopreneur_business` : Si la personne enseigne face caméra sans écran et pour vendre une offre business : prendre infopreneur_business.
@@ -530,7 +530,7 @@ Un formateur enseigne une compétence ou un outil, souvent avec un écran partag
 | Titre écrit | oui, 8 mots au plus, de 0,2 à 2,8 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,08 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Cadrer la zone utile de l'écran, pas son centre ; écran en haut et présentateur en dessous quand il apparaît. Le mode screen_focus existe dans le moteur de rendu (recadrage centré, ou zone fournie) mais le runner ne le choisit jamais et rien ne détecte la zone active.
@@ -609,7 +609,7 @@ Stand-up, sketch parlé, chronique d'humour. L'unité de valeur est la blague : 
 | Titre écrit | non | fait aujourd'hui |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,08 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Visage verrouillé sur un plan serré ; fit_blur quand l'humoriste bouge beaucoup, car le recadrage est fixe pour tout le segment.
@@ -688,7 +688,7 @@ Un présentateur, un chroniqueur ou un plateau commente l'actualité, débat ou 
 | Titre écrit | oui, 10 mots au plus, de 0,2 à 3 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | aucun | fait aujourd'hui |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Visage verrouillé sur la personne qui parle ; fit_blur pour les plateaux à plusieurs. Le changement de locuteur à l'image n'existe pas.
@@ -769,7 +769,7 @@ Un streamer joue en direct avec une facecam, un chat et parfois des invités, pe
 | Titre écrit | non | fait aujourd'hui |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×2 au plus, un toutes les 6 s, échelle 1,1 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Cible, comme le demande le fondateur : facecam en haut, jeu en bas, découpés séparément (point de départ cité : 1080×640 au-dessus de 1080×1280) ; jeu seul quand il n'y a pas de facecam utilisable. Le moteur de rendu n'a aucune mise en page à deux zones : aujourd'hui, seulement fit_blur ou un visage verrouillé.
@@ -849,7 +849,7 @@ Journal filmé, voyage, routine, défi du quotidien : plusieurs lieux, de la voi
 | Titre écrit | oui, 10 mots au plus, de 0,2 à 3 s | à construire |
 | Rythme | resserré | à construire |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,08 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 fit_blur sur les plans larges de paysage ou d'action ; visage verrouillé quand la personne parle à la caméra. Jamais de bandes noires : les versions perdantes de l'échantillon d'agence en avaient.
@@ -928,7 +928,7 @@ Deux mondes très différents. La parole (débriefs, plateaux de consultants, in
 | Titre écrit | oui, 8 mots au plus, de 0,2 à 2,8 s | à construire |
 | Rythme | naturel | fait aujourd'hui |
 | Effets | punch_in ×1 au plus, un toutes les 8 s, échelle 1,08 | moteur seulement |
-| Transitions | hard_cut | fait aujourd'hui |
+| Transitions | hard_cut, white_dip | fait aujourd'hui |
 | Son | musique off, effets sonores off, -14 LUFS | fait aujourd'hui |
 
 Seuls les plateaux et les interviews sont couverts : visage verrouillé ou fit_blur. Aucune mise en page pour des actions de match.

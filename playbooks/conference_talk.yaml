@@ -37,8 +37,8 @@ signals:
   - id: scene_change
     importance: medium
     pipeline_support: partial
-    how_used: { fr: "Bascules de réalisation entre orateur, diapositive et public ; détectées seulement pour choisir des images à analyser.", en: "Director cuts between speaker, slide and audience; detected only to pick frames to analyse." }
-    evidence: { level: cited, sources: [internal_audit_pipeline] }
+    how_used: { fr: "Bascules de réalisation entre orateur, diapositive et public ; repérées pour choisir des images à analyser et pour le fondu entre deux segments, pas pour recadrer à l'intérieur d'un segment.", en: "Director cuts between speaker, slide and audience; spotted to pick frames to analyse and for the dip between two segments, not to reframe inside a segment." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, code_worker_pipeline] }
   - id: audio_event
     importance: low
     pipeline_support: absent
@@ -252,7 +252,7 @@ edit_preset:
   layout:
     default: locked_face
     alternatives: [fit_blur, screen_focus]
-    description: { fr: "Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la diapositive quand elle porte l'idée. Sur un plan large en 720p, le recadrage vertical agrandit beaucoup : l'orateur peut sortir flou.", en: "Speaker's face locked on a tight shot; fit_blur or slide framing when the slide carries the idea. On a wide 720p shot, the vertical crop magnifies a lot: the speaker can come out soft." }
+    description: { fr: "Visage de l'orateur verrouillé sur un plan serré ; fit_blur ou cadrage de la diapositive quand elle porte l'idée. Sur un plan large de scène, le recadrage vertical agrandit beaucoup l'orateur, même depuis une source 1080p.", en: "Speaker's face locked on a tight shot; fit_blur or slide framing when the slide carries the idea. On a wide stage shot, the vertical crop magnifies the speaker a lot, even from a 1080p source." }
     evidence: { level: cited, sources: [internal_audit_pipeline] }
   captions:
     theme: proof_clean
@@ -274,10 +274,10 @@ edit_preset:
         forbidden_in_first_s: 1.5
         forbidden_in_last_s: 1.0
         scale: 1.06
-        only_when: { fr: "Sur l'affirmation clé, plan serré de l'orateur seulement ; jamais sur une diapositive ni un plan large en 720p.", en: "On the key statement, tight speaker shot only; never on a slide or a wide 720p shot." }
+        only_when: { fr: "Sur l'affirmation clé, plan serré de l'orateur seulement ; jamais sur une diapositive ni sur un plan large.", en: "On the key statement, tight speaker shot only; never on a slide or a wide shot." }
         evidence: { level: practice, sources: [internal_audit_effects] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"
@@ -350,17 +350,17 @@ readiness:
   launch_order: 4
   scope_today: { fr: "Orateur seul sur un plan serré, idées comprises sans diapositive, droits confirmés par écrit.", en: "A single speaker on a tight shot, ideas understood without slides, rights confirmed in writing." }
   reason:
-    fr: "Un orateur seul : la parole et le visage verrouillé fonctionnent. Mais le pipeline télécharge en 720p (un plan large recadré devient flou), ne lit pas les diapositives, coupe le rire ou l'applaudissement 0,4 s après le dernier mot et ne connaît pas les droits, alors que des organisateurs comme TED interdisent les extraits."
-    en: "A single speaker: speech and the locked face work. But the pipeline downloads at 720p (a cropped wide shot goes soft), does not read slides, cuts laughter or applause 0.4 s after the last word and knows nothing of rights, while organisers such as TED forbid excerpts."
+    fr: "Un orateur seul : la parole et le visage verrouillé fonctionnent. Mais un plan large recadré en vertical reste très agrandi, même depuis une source 1080p ; le pipeline ne lit pas les diapositives, coupe le rire ou l'applaudissement 0,4 s après le dernier mot et ne connaît pas les droits, alors que des organisateurs comme TED interdisent les extraits."
+    en: "A single speaker: speech and the locked face work. But a wide shot cropped to vertical stays heavily enlarged, even from a 1080p source; the pipeline does not read slides, cuts laughter or applause 0.4 s after the last word and knows nothing of rights, while organisers such as TED forbid excerpts."
   quality_evidence: none
   missing:
     - id: rights_gate
       description: { fr: "Champ « droit d'utiliser la source » obligatoire et avertissement avant le traitement.", en: "Mandatory 'right to use the source' field and a warning before processing." }
       effort: S
       blocking: true
-    - id: source_1080p
-      description: { fr: "Télécharger en 1080p pour les plans larges de scène.", en: "Download 1080p for wide stage shots." }
-      effort: S
+    - id: stage_framing
+      description: { fr: "Suivre l'orateur qui se déplace sur un plan large (détecteur de visage sous licence commerciale, recadrage lissé).", en: "Follow a speaker moving across a wide shot (commercially licensed face detector, smoothed crop)." }
+      effort: M
       blocking: false
     - id: slide_aware_framing
       description: { fr: "Choisir entre visage et diapositive, plan par plan, avec une preuve lisible.", en: "Choose between face and slide, shot by shot, with legible proof." }

@@ -129,11 +129,11 @@ fields:
     options: [fr, en]
     label: { fr: "Langue de la vidéo", en: "Video language" }
     help:
-      fr: "Langue parlée dans la source. Si vide, elle est détectée ; une détection ratée a déjà produit une transcription traduite en anglais d'une vidéo française."
-      en: "Language spoken in the source. If empty it is detected; a failed detection once produced an English translation of a French video instead of a transcript."
+      fr: "Langue parlée dans la source. Le pipeline lit déjà celle que déclare YouTube quand elle existe ; ce champ la fixe quand elle manque ou qu'elle est fausse. Sans langue, la transcription a déjà traduit une vidéo française en anglais."
+      en: "Language spoken in the source. The pipeline already reads the one YouTube declares when it exists; this field sets it when it is missing or wrong. Without a language, transcription once translated a French video into English."
     examples: { fr: ["fr"], en: ["en"] }
     consumed_by: [asr, selection_prompt, judge]
-    evidence: { level: cited, sources: [internal_audit_method_b], note: "Lab run: whisper-large-v3 without a language parameter translated a French source into English." }
+    evidence: { level: cited, sources: [internal_audit_method_b, code_worker_pipeline], note: "Lab run: whisper-large-v3 without a language parameter translated a French source into English; since 2026-12-21 the worker passes the language YouTube declares, best effort." }
 
   - key: platforms
     stored_today: false

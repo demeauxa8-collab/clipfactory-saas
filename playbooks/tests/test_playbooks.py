@@ -92,10 +92,20 @@ def test_support_is_recomputed_from_the_runner(infopreneur, ctx):
     assert_rule(infopreneur, ctx, "edit_preset.support.hook_title")
 
 
-def test_none_caption_theme_is_planned_because_render_requires_captions(infopreneur):
+def test_none_caption_theme_is_runner_only(infopreneur):
+    # The runner sets "none" itself on shots whose source already has burned-in captions;
+    # a campaign cannot choose it, so a playbook asking for it gets "partial", not "supported".
+    assert "none" in v.CODE_SNAPSHOT["runner_caption_themes"]
     preset = infopreneur["edit_preset"]
     preset["captions"]["theme"] = "none"
-    assert v.computed_support(preset)["captions"] == "planned"
+    assert v.computed_support(preset)["captions"] == "partial"
+
+
+def test_white_dip_is_what_the_runner_does_at_scene_joints(infopreneur):
+    assert v.CODE_SNAPSHOT["runner_transitions"] == ["hard_cut", "white_dip"]
+    assert v.computed_support(infopreneur["edit_preset"])["transitions"] == "supported"
+    infopreneur["edit_preset"]["transitions"]["allowed"].append("reveal")
+    assert v.computed_support(infopreneur["edit_preset"])["transitions"] == "partial"
 
 
 def test_brief_base_matches_campaign_columns(ctx):

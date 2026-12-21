@@ -248,7 +248,7 @@ edit_preset:
   effects:
     allowed: []
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain, punch_in]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"

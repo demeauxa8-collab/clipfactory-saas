@@ -40,8 +40,8 @@ signals:
   - id: on_screen_text
     importance: medium
     pipeline_support: partial
-    how_used: { fr: "Sous-titres déjà incrustés et graphiques : la vision les repère mais le code ne lit jamais ce champ, d'où un risque de double sous-titrage.", en: "Burned-in captions and graphics: vision spots them but the code never reads that field, hence a risk of double captions." }
-    evidence: { level: cited, sources: [internal_audit_pipeline] }
+    how_used: { fr: "Sous-titres déjà incrustés : la vision les repère et le runner n'ajoute alors pas les siens. Le texte des graphiques, lui, n'est jamais lu.", en: "Burned-in captions: vision spots them and the runner then adds none of its own. Text in graphics is never read." }
+    evidence: { level: cited, sources: [code_worker_pipeline] }
   - id: audience_heatmap
     importance: low
     pipeline_support: supported
@@ -335,7 +335,7 @@ edit_preset:
         only_when: { fr: "Sur la phrase de chute ou de chiffre, visage verrouillé, jamais sur une capture d'écran.", en: "On the payoff or number sentence, face locked, never over a screenshot." }
         evidence: { level: practice, sources: [internal_audit_effects, founder_podcast_edit_ref] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"

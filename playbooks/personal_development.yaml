@@ -281,7 +281,7 @@ edit_preset:
         only_when: { fr: "Sur la phrase-leçon, visage verrouillé ; jamais pendant un aveu ou une émotion.", en: "On the lesson sentence, face locked; never during an admission or an emotional moment." }
         evidence: { level: practice, sources: [internal_audit_effects] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"

@@ -262,7 +262,7 @@ edit_preset:
         only_when: { fr: "Jamais sur la pause avant la chute ; au plus un léger zoom après la chute pendant le rire.", en: "Never on the pre-punchline pause; at most a light zoom after the punchline during the laugh." }
         evidence: { level: hypothesis, sources: [internal_audit_effects] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"

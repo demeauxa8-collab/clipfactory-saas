@@ -42,8 +42,8 @@ signals:
   - id: scene_change
     importance: medium
     pipeline_support: partial
-    how_used: { fr: "Changements de lieu et de plan : bornes naturelles d'une scène, détectés seulement pour choisir des images à analyser.", en: "Place and shot changes: natural scene boundaries, detected only to pick frames to analyse." }
-    evidence: { level: cited, sources: [internal_audit_pipeline] }
+    how_used: { fr: "Changements de lieu et de plan : bornes naturelles d'une scène, repérées pour choisir des images à analyser et pour le fondu entre deux segments, jamais pour borner un clip.", en: "Place and shot changes: natural scene boundaries, spotted to pick frames to analyse and for the dip between two segments, never to bound a clip." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, code_worker_pipeline] }
 
 brief:
   intro:
@@ -264,7 +264,7 @@ edit_preset:
         only_when: { fr: "Seulement sur un plan où la personne parle à la caméra.", en: "Only on a shot where the person talks to camera." }
         evidence: { level: practice, sources: [internal_audit_effects] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"

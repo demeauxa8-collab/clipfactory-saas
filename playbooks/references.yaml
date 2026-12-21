@@ -64,7 +64,7 @@ references:
     kind: internal_audit
     title: "Internal audit 2026-12-21: pipeline bricks used, half-used, dead or broken in production"
     reliability: V
-    note: "Code read at the production commit, 508 worker tests run. Private; summarised in docs/second-brain.md."
+    note: "Code read at commit f592062, 508 worker tests run. Private; summarised in docs/second-brain.md. Several findings were fixed on main on 2026-12-21 (1080p sources, arc reasons and edited duration stored, burned-in captions respected, white dip at scene joints, judge kept in observation): code facts are taken from the code itself (code_worker_pipeline)."
 
   - id: internal_audit_effects
     kind: internal_audit
@@ -83,7 +83,7 @@ references:
     title: "Worker pipeline code (apps/worker/app/pipeline): EDL vocabulary, caption themes, render adapter, duration bounds"
     url: "https://github.com/demeauxa8-collab/clipfactory-saas/tree/main/apps/worker/app/pipeline"
     reliability: V
-    note: "Every code fact the playbooks rely on (themes, layouts, transitions, 12-60 s bounds, roll caps, campaign columns and limits, golden reasons) is re-read from the code by validate.py."
+    note: "Every code fact the playbooks rely on (themes, layouts, transitions, caption themes the runner emits, source resolution, judge default, 12-60 s bounds, roll caps, campaign columns and limits, golden reasons) is re-read from the code by validate.py."
 
   - id: golden_b0_spec
     kind: internal_report

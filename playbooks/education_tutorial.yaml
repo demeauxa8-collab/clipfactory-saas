@@ -42,8 +42,8 @@ signals:
   - id: scene_change
     importance: medium
     pipeline_support: partial
-    how_used: { fr: "Un changement d'écran ou de diapositive marque une étape ; détecté seulement pour choisir des images à analyser.", en: "A screen or slide change marks a step; detected only to pick frames to analyse." }
-    evidence: { level: cited, sources: [internal_audit_pipeline] }
+    how_used: { fr: "Un changement d'écran ou de diapositive marque une étape ; repéré pour choisir des images à analyser et pour le fondu entre deux segments, pas pour découper les étapes.", en: "A screen or slide change marks a step; spotted to pick frames to analyse and for the dip between two segments, not to split the steps." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, code_worker_pipeline] }
 
 brief:
   intro:
@@ -270,7 +270,7 @@ edit_preset:
         only_when: { fr: "Seulement sur un plan du présentateur ; jamais sur l'écran partagé (agrandir un écran le rend flou).", en: "Presenter shots only; never on the shared screen (enlarging a screen blurs it)." }
         evidence: { level: practice, sources: [internal_audit_effects] }
     banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
-  transitions: { allowed: [hard_cut], default: hard_cut }
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
   audio:
     music: "off"
     sfx: "off"
@@ -350,18 +350,18 @@ readiness:
   launch_order: 5
   scope_today: { fr: "Cours face caméra et tutoriels dont l'écran reste lisible en plein cadre (fit_blur), sans lecture du texte à l'écran.", en: "Talking-head lessons and tutorials whose screen stays legible full-frame (fit_blur), without reading on-screen text." }
   reason:
-    fr: "La parole repère les explications, mais ce qui compte est à l'écran : zone utile, texte, résultat. Le pipeline lit quelques images, ne suit ni la zone active ni le curseur, et télécharge en 720p : un écran de code recadré en vertical devient souvent illisible."
-    en: "Speech finds the explanations, but what matters is on screen: useful area, text, result. The pipeline reads a few frames, follows neither the active area nor the cursor, and downloads at 720p: a code screen cropped to vertical often becomes unreadable."
+    fr: "La parole repère les explications, mais ce qui compte est à l'écran : zone utile, texte, résultat. Le pipeline lit quelques images et ne suit ni la zone active ni le curseur. Même depuis une source 1080p, une tranche verticale ne garde que 607 px de large de l'écran : sans recadrage sur la zone active, un écran de code devient souvent illisible."
+    en: "Speech finds the explanations, but what matters is on screen: useful area, text, result. The pipeline reads a few frames and follows neither the active area nor the cursor. Even from a 1080p source, a vertical slice keeps only 607 px of the screen's width: without cropping to the active area, a code screen often becomes unreadable."
   quality_evidence: none
   missing:
     - id: active_area_framing
       description: { fr: "Détecter la zone active de l'écran (curseur, changements locaux) et la passer au mode screen_focus.", en: "Detect the active screen area (cursor, local changes) and pass it to the screen_focus mode." }
       effort: L
       blocking: true
-    - id: source_1080p
-      description: { fr: "Télécharger en 1080p : un recadrage de screencast en 720p est agrandi 2,7 fois.", en: "Download at 1080p: a 720p screencast crop is enlarged 2.7 times." }
-      effort: S
-      blocking: true
+    - id: shared_screen_layout
+      description: { fr: "Écran en haut et présentateur en dessous quand il apparaît (mise en page à deux zones).", en: "Screen on top and presenter below when shown (two-area layout)." }
+      effort: M
+      blocking: false
     - id: on_screen_text_read
       description: { fr: "Lire le texte à l'écran pour vérifier les termes et la lisibilité.", en: "Read on-screen text to check terms and legibility." }
       effort: M

@@ -9,7 +9,7 @@
 1. les **playbooks** par type de campagne (ce dépôt) ;
 2. les **exemples annotés** (la bibliothèque privée de clips) ;
 3. les **notes à l'aveugle du fondateur** ;
-4. les **décisions des clients** (téléchargement, régénération) ;
+4. les **décisions des clients** (les téléchargements) ;
 5. les **votes** (bon ou mauvais clip, avec une raison) ;
 6. plus tard, les **vues réelles**.
 
@@ -66,13 +66,13 @@ Le pipeline visé est celui de la méthode éditoriale (sélection par identifia
 | Étape | Ce qu'elle lit | Effet | Aujourd'hui |
 |---|---|---|---|
 | Création de la campagne | `brief-base.yaml`, `brief` et `routing` du type | formulaire par type, type proposé, valeurs par défaut | 7 champs libres, pas de type |
-| Transcription | `language` ; noms et termes du brief (intervenants, outil, jeu) | langue forcée, termes justes dans les sous-titres | langue détectée ; un cas de traduction FR vers EN observé en laboratoire |
+| Transcription | `language` ; noms et termes du brief (intervenants, outil, jeu) | langue fixée, termes justes dans les sous-titres | langue déclarée par YouTube quand elle existe (depuis le 21/12/2026) ; sans elle, un cas de traduction du français vers l'anglais avait été observé en laboratoire |
 | Sélection | bloc playbook : définition, critères et poids comme priorités, exclusions, durées (la durée du brief prime), structures, formules d'ouverture, règles d'ouverture et de fin ; puis, quand ils existent, 2 bons et 2 mauvais exemples de la campagne | les candidats suivent les règles du type | prompt unique pour tous les types |
 | Contrôles déterministes | durées, phrase terminale, phrases d'ouverture refusées, textes obligatoires | refus avant tout appel payant | bornes 12-60 s ; le recalage sur fin de phrase est sauté quand les citations sont résolues |
 | Audit éditorial | critères comme grille de notation, exclusions, politique de chiffres, promesse autorisée | tri des candidats, raisons écrites | n'existe pas en production |
-| Cadrage et rendu | `edit_preset` : mise en page, thème de sous-titres, titre écrit ancré, effets dans leurs limites, transitions ; plateformes (zones sûres) ; mention publicitaire | le montage du type | visage verrouillé ou `fit_blur`, `standard_karaoke`, coupe sèche, aucun effet |
-| Juge | contrôles du type et contrôles communs, raisons fermées, seuil du type quand il est calibré | filtre et réparation de fin avant rejet | désactivé en production |
-| Livraison | textes obligatoires de la légende, rappel de la mention publicitaire, raisons du choix | légende prête à coller, rapport client | aucune légende proposée |
+| Cadrage et rendu | `edit_preset` : mise en page, thème de sous-titres, titre écrit ancré, effets dans leurs limites, transitions ; plateformes (zones sûres) ; mention publicitaire | le montage du type | source en 1080p, visage verrouillé ou `fit_blur`, `standard_karaoke` (aucun ajout sur une source déjà sous-titrée), coupe sèche ou fondu blanc quand la scène change, aucun effet, aucun titre écrit |
+| Juge | contrôles du type et contrôles communs, raisons fermées, seuil du type quand il est calibré | filtre et réparation de fin avant rejet | désactivé par défaut ; une fois activé, il observe et son verdict est gardé avec le clip, sans rien bloquer |
+| Livraison | textes obligatoires de la légende, rappel de la mention publicitaire, raisons du choix | légende prête à coller, rapport client | aucune légende proposée ; les raisons du choix sont stockées avec chaque clip depuis le 21/12/2026 |
 | Retours | raisons fermées (`reasons.yaml`) pour les votes et la notation | des votes comparables aux verdicts du juge | bon/mauvais sans raison |
 
 Trois règles d'injection :
@@ -204,7 +204,7 @@ Ce plan suit la feuille de route existante (banc B0, spec B1 des fins de phrase,
 | P4 Titre écrit et mention publicitaire | Brancher l'overlay existant, ancré sur les mots du clip ; mention au début quand le brief l'exige | Sur le banc : note d'accroche en hausse, aucune hausse de `promesse_non_tenue` ; puis test de publication réelle | 2 j |
 | P5 Juge par type | Contrôles du type et raisons fermées, en observation, puis filtre une fois κ atteint | κ ≥ 0,6 et rappel ≥ 0,8 par type | 2 j par type |
 | P6 Retours utiles | Raisons fermées dans les votes clients ; exemples contrastés par campagne | Sur le banc et sur 3 campagnes réelles : baisse des raisons « hors brief » et « accroche faible » | 3 j |
-| P7 Capacités propres aux types | Podcast : recadrage plan par plan. Humour : rire gardé. Tutoriel : zone active et 1080p. Stream, si décidé : signaux du public et facecam au-dessus du jeu | Le blocage du type est levé, mesuré sur son banc | 2 à 10 j selon le type |
+| P7 Capacités propres aux types | Podcast : recadrage plan par plan. Humour : rire gardé. Tutoriel : zone active. Stream, si décidé : signaux du public et facecam au-dessus du jeu | Le blocage du type est levé, mesuré sur son banc | 2 à 10 j selon le type |
 | P8 Vues | Table `clip_performance` alimentée par liens ou export | 30 publications par compte avant toute règle tirée des vues | 3 j |
 
 Chaque étape passe par une PR en brouillon. Aucune migration ni écriture en base de production sans accord explicite.

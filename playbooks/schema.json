@@ -247,8 +247,8 @@
           "type": "object", "additionalProperties": false,
           "required": ["allowed", "default"],
           "properties": {
-            "allowed": { "type": "array", "minItems": 1, "items": { "enum": ["hard_cut", "time_jump", "reveal", "contrast"] }, "uniqueItems": true },
-            "default": { "enum": ["hard_cut", "time_jump", "reveal", "contrast"] }
+            "allowed": { "type": "array", "minItems": 1, "items": { "enum": ["hard_cut", "white_dip", "time_jump", "reveal", "contrast"] }, "uniqueItems": true },
+            "default": { "enum": ["hard_cut", "white_dip", "time_jump", "reveal", "contrast"] }
           }
         },
         "audio": {
