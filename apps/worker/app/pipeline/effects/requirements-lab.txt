@@ -1,0 +1,6 @@
+# Optional, isolated lab dependencies. The production worker requirements stay unchanged.
+# MediaPipe includes opencv-contrib-python; do not install a second cv2 distribution.
+opencv-contrib-python==5.1.0.95
+mediapipe==1.5.0
+pyobjc-framework-Vision==13.1; sys_platform == 'darwin'
+pyobjc-framework-Quartz==13.1; sys_platform == 'darwin'
