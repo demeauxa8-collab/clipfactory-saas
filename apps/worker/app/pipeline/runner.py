@@ -1802,6 +1802,7 @@ async def _run_story_path(
             "pipeline.snap_segments_failed",
             failed=snap_report.segments_failed,
             segments=snap_report.segments_seen,
+            reasons=snap_report.failure_reasons,
         )
     final, duration_report = filter_arcs_by_duration(
         snapped,
@@ -1889,6 +1890,7 @@ async def _run_simple_path(
             "pipeline.snap_segments_simple_failed",
             failed=snap_report.segments_failed,
             segments=snap_report.segments_seen,
+            reasons=snap_report.failure_reasons,
         )
     final, duration_report = filter_arcs_by_duration(
         snapped,
