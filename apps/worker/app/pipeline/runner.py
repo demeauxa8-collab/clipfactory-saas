@@ -16,7 +16,6 @@ import ipaddress
 import json
 import math
 import os
-import shutil
 import socket
 import time
 from dataclasses import asdict
@@ -85,6 +84,7 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
+from .retention import finalize_attempt_files, kept_sources_root
 from .score import (
     HOOK_OPENING_WINDOW_SECONDS,
     joint_compatibility,
@@ -764,9 +764,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 conn, job_id=job_id, user_id=user_id, token=token, minutes=minutes
             )
 
-        # Local storage retains delivered clips only. The workdir (including
-        # the downloaded source) is removed in the finally block below.
-        if settings.storage_backend != "local":
+        # Storage retains delivered clips and manifests only. The workdir
+        # (including the downloaded source) is removed in the finally block
+        # below; a remote copy of the source is made only when it is kept.
+        if settings.storage_backend != "local" and settings.keep_sources:
             try:
                 ctx.source_r2_key = f"sources/{user_id}/{job_id}/{token}.mp4"
                 ctx.storage_bytes += await asyncio.to_thread(
@@ -1169,7 +1170,18 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         )
     finally:
         await checkpoint_job(ctx, "model_trace", {})
-        shutil.rmtree(workdir, ignore_errors=True)
+        # Terminal state reached (delivered, failed or canceled): drop the
+        # working files, the downloaded source included, unless KEEP_SOURCES.
+        finalize_attempt_files(
+            workdir,
+            job_id=job_id,
+            token=token,
+            keep_sources=settings.keep_sources,
+            kept_root=kept_sources_root(
+                worker_tmp_dir=settings.worker_tmp_dir,
+                kept_sources_dir=settings.kept_sources_dir,
+            ),
+        )
 
 
 # =============================================================

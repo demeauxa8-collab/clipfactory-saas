@@ -90,6 +90,12 @@ class Settings(BaseSettings):
     # Highest source resolution requested from yt-dlp. The 9:16 crop keeps ~31%
     # of a 16:9 frame: 1080p gives it 607 px of real width instead of 405 px.
     source_max_height: int = Field(default=1080, ge=240, le=2160)
+    # Retention: when an attempt ends (completed or failed), its working
+    # directory and the downloaded source are deleted; delivered clips and their
+    # manifests stay in storage. KEEP_SOURCES=true moves the source aside first
+    # (into KEPT_SOURCES_DIR, default <WORKER_TMP_DIR>/kept-sources) for debugging.
+    keep_sources: bool = False
+    kept_sources_dir: str = ""
 
     # ---------------- Pipeline routing ----------------
 
