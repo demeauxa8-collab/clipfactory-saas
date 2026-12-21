@@ -152,7 +152,43 @@ async def test_checkout_completed_records_subscription_and_grants_once(
     assert await deliver(db_pool, event) is False  # replay of a committed event
     async with db_pool.acquire() as conn:
         row = await conn.fetchrow(
-            "select plan_code, status::text from subscriptions where user_id = $1", customer
+            """select plan_code, status::text,
+                      extract(epoch from current_period_start)::bigint as start,
+                      extract(epoch from current_period_end)::bigint as end
+                 from subscriptions where user_id = $1""",
+            customer,
         )
-    assert dict(row) == {"plan_code": "starter", "status": "active"}
+    # The period comes from the subscription item (basil shape), not a null.
+    assert dict(row) == {
+        "plan_code": "starter", "status": "active", "start": PERIOD_START, "end": PERIOD_END,
+    }
     assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_renewal_invoice_in_basil_shape_grants_the_next_period(
+    db_pool, customer, monkeypatch
+):
+    retrieve_returns(monkeypatch, subscription("sub_1", "cus_fixture", "price_starter"))
+    await deliver(db_pool, signed("checkout.session.completed", {
+        "id": "cs_1", "object": "checkout.session", "client_reference_id": str(customer),
+        "customer": "cus_fixture", "subscription": "sub_1", "metadata": {},
+    }))
+    next_end = PERIOD_END + 28 * 86_400
+    retrieve_returns(monkeypatch, subscription(
+        "sub_1", "cus_fixture", "price_starter", start=PERIOD_END, end=next_end,
+    ))
+    # Since 2025-03-31.basil an invoice names its subscription under parent.
+    renewal = signed("invoice.paid", {
+        "id": "in_2", "object": "invoice", "billing_reason": "subscription_cycle",
+        "parent": {"type": "subscription_details",
+                   "subscription_details": {"subscription": "sub_1"}},
+    })
+    assert await deliver(db_pool, renewal) is True
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal"),
+    ]
+    async with db_pool.acquire() as conn:
+        end = await conn.fetchval(
+            "select extract(epoch from current_period_end)::bigint from subscriptions"
+        )
+    assert end == next_end

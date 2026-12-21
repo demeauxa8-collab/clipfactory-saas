@@ -159,6 +159,41 @@ async def _resolve_user_id(
     return None
 
 
+def _timestamp(value: Any) -> datetime | None:
+    return datetime.fromtimestamp(int(value), tz=UTC) if value else None
+
+
+def subscription_period(sub: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
+    """Current billing period of a subscription, in both payload shapes.
+
+    API version 2025-03-31.basil moved current_period_start/end from the
+    subscription to each subscription item; earlier versions keep them on the
+    subscription. A ClipFactory subscription has exactly one item.
+    """
+    start, end = sub.get("current_period_start"), sub.get("current_period_end")
+    items = (sub.get("items") or {}).get("data") or []
+    if items and (start is None or end is None):
+        start = start if start is not None else items[0].get("current_period_start")
+        end = end if end is not None else items[0].get("current_period_end")
+    return _timestamp(start), _timestamp(end)
+
+
+def invoice_subscription_id(invoice: dict[str, Any]) -> str | None:
+    """Subscription an invoice bills.
+
+    Since 2025-03-31.basil it is invoice.parent.subscription_details.subscription;
+    earlier versions use invoice.subscription. Either may be expanded.
+    """
+    ref = invoice.get("subscription")
+    if not ref:
+        parent = invoice.get("parent") or {}
+        if parent.get("type", "subscription_details") == "subscription_details":
+            ref = (parent.get("subscription_details") or {}).get("subscription")
+    if isinstance(ref, dict):
+        ref = ref.get("id")
+    return str(ref) if ref else None
+
+
 async def _upsert_subscription(
     conn: asyncpg.Connection,
     *,
@@ -166,19 +201,8 @@ async def _upsert_subscription(
     plan_code: str,
     sub: dict[str, Any],
 ) -> str:
-    period_start = (
-        datetime.fromtimestamp(sub["current_period_start"], tz=UTC)
-        if sub.get("current_period_start")
-        else None
-    )
-    period_end = (
-        datetime.fromtimestamp(sub["current_period_end"], tz=UTC)
-        if sub.get("current_period_end")
-        else None
-    )
-    canceled_at = (
-        datetime.fromtimestamp(sub["canceled_at"], tz=UTC) if sub.get("canceled_at") else None
-    )
+    period_start, period_end = subscription_period(sub)
+    canceled_at = _timestamp(sub.get("canceled_at"))
     row = await conn.fetchrow(
         """
         insert into subscriptions
@@ -313,8 +337,10 @@ async def _handle_checkout_completed(conn: asyncpg.Connection, session: dict[str
 async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]) -> None:
     if invoice.get("billing_reason") != "subscription_cycle":
         return  # initial invoice is handled by checkout.completed
-    sub_id = invoice.get("subscription")
+    sub_id = invoice_subscription_id(invoice)
     if not sub_id:
+        log.error("billing.renewal.skip", reason="invoice_without_subscription",
+                  invoice=invoice.get("id"))
         return
 
     _ensure_stripe_configured()
@@ -325,6 +351,8 @@ async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]
         sub_id,
     )
     if sub_row is None:
+        log.error("billing.renewal.skip", reason="unknown_subscription",
+                  invoice=invoice.get("id"), subscription=sub_id)
         return
 
     plan_row = await conn.fetchrow(
