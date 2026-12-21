@@ -64,7 +64,17 @@ def plan_timing(
     settings: EffectsSettings,
     *,
     tighten: bool = True,
+    fillers: frozenset[str] | None = None,
+    protect_before: frozenset[int] | None = None,
+    ordered: bool = True,
+    tighten_segments: frozenset[int] | None = None,
 ) -> TimingPlan:
+    """Keep spans for each selection, in the given order.
+
+    Defaults reproduce the v1 lab. The hooks lab passes its filler list, protects only
+    the pause right before the payoff (``protect_before``), and places a teaser first
+    (``ordered=False``, teaser left untightened via ``tighten_segments``).
+    """
     words = transcript.words
     if not selections or not words:
         raise ValueError("selection_and_words_required")
@@ -83,9 +93,10 @@ def plan_timing(
         "tight": settings.pause_tight_s,
         "aggressive": settings.pause_aggressive_s,
     }[settings.pace]
-    fillers = {"fr": {"euh", "hum", "genre"}, "en": {"um", "uh"}}.get(
-        (transcript.language or "").lower()[:2], set()
-    )
+    if fillers is None:
+        fillers = {"fr": {"euh", "hum", "genre"}, "en": {"um", "uh"}}.get(
+            (transcript.language or "").lower()[:2], set()
+        )
     baseline_duration = sum(
         words[s.last_word].end - words[s.first_word].start
         for s in selections
@@ -96,7 +107,7 @@ def plan_timing(
     previous_last = -1
     for segment_index, selection in enumerate(selections):
         first, last = selection.first_word, selection.last_word
-        if not 0 <= first <= last < len(words) or first <= previous_last:
+        if not 0 <= first <= last < len(words) or (ordered and first <= previous_last):
             raise ValueError("invalid_or_unordered_word_selection")
         if any(not first <= i <= last for i in selection.payoff_word_ids):
             raise ValueError("payoff_outside_selection")
@@ -110,12 +121,15 @@ def plan_timing(
         start = words[first].start
         end = words[last].end
         candidates = []
-        if tighten:
+        protected = (
+            set(selection.payoff_word_ids) if protect_before is None else set(protect_before)
+        )
+        if tighten and (tighten_segments is None or segment_index in tighten_segments):
             for i in range(first, last):
                 left, right = words[i], words[i + 1]
                 gap = right.start - left.end
-                if i + 1 in selection.payoff_word_ids:
-                    continue  # preserve tension immediately before any payoff word
+                if i + 1 in protected:
+                    continue  # preserve tension immediately before the payoff
                 if gap > settings.max_unverified_gap_s:
                     warnings.append(f"unverified_asr_gap:{i}:{gap:.3f}")
                     continue

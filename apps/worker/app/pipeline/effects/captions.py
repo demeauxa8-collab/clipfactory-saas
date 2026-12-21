@@ -55,17 +55,21 @@ class CaptionGroup:
     bounds: tuple[int, int, int, int]
 
 
+def _case(text: str, uppercase: bool) -> str:
+    return text.upper() if uppercase else text
+
+
 def _layout(
-    words: tuple[CaptionWord, ...], settings: EffectsSettings
+    words: tuple[CaptionWord, ...], settings: EffectsSettings, uppercase: bool = True
 ) -> tuple[tuple[str, ...], int, tuple[int, int, int, int]]:
     padding = settings.caption_outline * 2 + 8
     for size in range(settings.caption_size, settings.caption_min_size - 1, -2):
         font = ImageFont.truetype(str(settings.font_path), size)
-        variants = [[" ".join(w.text.upper() for w in words)]]
+        variants = [[" ".join(_case(w.text, uppercase) for w in words)]]
         variants += [
             [
-                " ".join(w.text.upper() for w in words[:i]),
-                " ".join(w.text.upper() for w in words[i:]),
+                " ".join(_case(w.text, uppercase) for w in words[:i]),
+                " ".join(_case(w.text, uppercase) for w in words[i:]),
             ]
             for i in range(1, len(words))
         ]
@@ -80,17 +84,27 @@ def _layout(
 
 
 def plan_caption_groups(
-    words: tuple[CaptionWord, ...], hook_text: str, settings: EffectsSettings
+    words: tuple[CaptionWord, ...],
+    hook_text: str,
+    settings: EffectsSettings,
+    *,
+    max_words: int = 3,
+    uppercase: bool = True,
+    break_after: frozenset[int] = frozenset(),
 ) -> tuple[CaptionGroup, ...]:
+    """Group words for display. ``break_after`` forces a new group after those word IDs
+    (a cut between a teaser and the story must not share a caption)."""
     if any(b.start_s < a.start_s for a, b in pairwise(words)):
         raise ValueError("non_monotonic_caption_clock")
     chunks: list[tuple[CaptionWord, ...]] = []
     pending: list[CaptionWord] = []
     for word in words:
         if pending and (
-            len(pending) >= 3
+            len(pending) >= max_words
             or word.start_s - pending[-1].end_s >= settings.caption_pause_s
             or re.search(r"[.!?…]$", pending[-1].text)
+            or pending[-1].word_id in break_after
+            or word.word_id <= pending[-1].word_id
         ):
             chunks.append(tuple(pending))
             pending = []
@@ -111,7 +125,7 @@ def plan_caption_groups(
             if eligible and index % settings.keyword_every_groups == 0
             else None
         )
-        lines, size, bounds = _layout(chunk, settings)
+        lines, size, bounds = _layout(chunk, settings, uppercase)
         result.append(CaptionGroup(chunk, lines, size, keyword, bounds))
     return tuple(result)
 
@@ -157,6 +171,7 @@ def write_pop_ass(
     settings: EffectsSettings,
     *,
     animated: bool = True,
+    uppercase: bool = True,
 ) -> None:
     header = (
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {settings.width}\n"
@@ -187,7 +202,7 @@ def write_pop_ass(
                     color = _color(settings.caption_keyword)
                 if word.word_id == active.word_id and lexical(word.text) not in STOPWORDS:
                     color = _color(settings.caption_active)
-                tokens.append(f"{{\\c&H{color}&}}" + _text(word.text.upper()))
+                tokens.append(f"{{\\c&H{color}&}}" + _text(_case(word.text, uppercase)))
                 if j + 1 < len(group.words):
                     tokens.append(r"\N" if j + 1 == line_break else " ")
             events.append(

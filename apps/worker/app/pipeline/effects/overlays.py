@@ -112,3 +112,58 @@ def make_hook_pill(
         min(duration_s, settings.hook_end_s),
         settings.hook_fade_s,
     )
+
+
+def make_hook_title(
+    lines: tuple[str, ...],
+    start_s: float,
+    end_s: float,
+    output: Path,
+    *,
+    font_path: Path,
+    size: int,
+    min_size: int,
+    y: int,
+    max_width: int = 860,
+    band_opacity: float = 0.62,
+    fade_s: float = 0.15,
+) -> OverlayAsset:
+    """Hook title on a translucent band, shown from the first frame.
+
+    The text arrives already laid out (two lines of 38 characters at most). It is never
+    truncated here: if it cannot fit at ``min_size`` the call fails, the writer's job.
+    """
+    if not 1 <= len(lines) <= 2 or any(not line.strip() for line in lines):
+        raise ValueError("hook_title_needs_one_or_two_lines")
+    if any("\u2026" in line or "..." in line for line in lines):
+        raise ValueError("hook_title_must_not_be_truncated")
+    chosen = None
+    for candidate in range(size, min_size - 1, -2):
+        font = ImageFont.truetype(str(font_path), candidate)
+        if max(font.getlength(line) for line in lines) <= max_width:
+            chosen = (candidate, font)
+            break
+    if chosen is None:
+        raise ValueError("hook_title_does_not_fit")
+    size, font = chosen
+    line_height = math.ceil(size * 1.28)
+    pad_x, pad_y = 34, 22
+    text_width = math.ceil(max(font.getlength(line) for line in lines))
+    width = text_width + 2 * pad_x
+    height = line_height * len(lines) + 2 * pad_y
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle(
+        (0, 0, width - 1, height - 1), radius=22, fill=(8, 8, 10, round(255 * band_opacity))
+    )
+    for i, line in enumerate(lines):
+        draw.text(
+            (width / 2, pad_y + i * line_height + (line_height - size) / 2),
+            line,
+            font=font,
+            anchor="mt",
+            fill=(255, 255, 255, 255),
+        )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    img.save(output)
+    return OverlayAsset(output, (1080 - width) // 2, y, width, height, start_s, end_s, fade_s)
