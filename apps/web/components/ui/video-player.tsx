@@ -9,6 +9,8 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { useI18n } from "@/lib/i18n/client";
+import type { Translator } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 import styles from "./video-player.module.css";
 
@@ -41,6 +43,7 @@ export function VideoPlayer({
   poster,
   onPlaybackError,
 }: VideoPlayerProps) {
+  const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const instructionsId = React.useId();
@@ -113,9 +116,7 @@ export function VideoPlayer({
         await video.play();
       } catch {
         setIsPlaying(false);
-        setAnnouncement(
-          "Playback could not start. Try the play control again.",
-        );
+        setAnnouncement(t("video.playbackFailed"));
       }
       return;
     }
@@ -143,9 +144,7 @@ export function VideoPlayer({
     if (!video) return;
 
     seekTo(video.currentTime + delta);
-    setAnnouncement(
-      delta > 0 ? "Skipped forward 5 seconds." : "Skipped back 5 seconds.",
-    );
+    setAnnouncement(t(delta > 0 ? "video.skippedForward" : "video.skippedBack"));
   }
 
   function toggleMuted() {
@@ -155,12 +154,12 @@ export function VideoPlayer({
     if (video.muted || video.volume === 0) {
       if (video.volume === 0) video.volume = 0.5;
       video.muted = false;
-      setAnnouncement("Sound on.");
+      setAnnouncement(t("video.soundOn"));
       return;
     }
 
     video.muted = true;
-    setAnnouncement("Sound muted.");
+    setAnnouncement(t("video.soundMuted"));
   }
 
   function handleVolumeChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -190,10 +189,10 @@ export function VideoPlayer({
       } else if (video.webkitEnterFullscreen) {
         video.webkitEnterFullscreen();
       } else {
-        setAnnouncement("Fullscreen is not available in this browser.");
+        setAnnouncement(t("video.fullscreenUnavailable"));
       }
     } catch {
-      setAnnouncement("Fullscreen could not be opened.");
+      setAnnouncement(t("video.fullscreenFailed"));
     }
   }
 
@@ -253,7 +252,7 @@ export function VideoPlayer({
       className={cn(styles.root, className)}
       role="region"
       tabIndex={0}
-      aria-label={`Video player: ${title}`}
+      aria-label={t("video.region", { title })}
       aria-describedby={instructionsId}
       aria-keyshortcuts="Space K M F ArrowLeft ArrowRight"
       onKeyDown={handleKeyDown}
@@ -287,7 +286,7 @@ export function VideoPlayer({
         onPause={() => setIsPlaying(false)}
         onEnded={() => {
           setIsPlaying(false);
-          setAnnouncement("Playback ended.");
+          setAnnouncement(t("video.ended"));
         }}
         onVolumeChange={(event) => {
           setVolume(event.currentTarget.volume);
@@ -297,11 +296,11 @@ export function VideoPlayer({
         }}
         onError={(event) => {
           setIsPlaying(false);
-          setAnnouncement("The video could not be played.");
+          setAnnouncement(t("video.error"));
           onPlaybackError?.(event.currentTarget.error);
         }}
       >
-        Your browser does not support HTML video.
+        {t("video.unsupported")}
       </video>
 
       <div
@@ -324,8 +323,11 @@ export function VideoPlayer({
             value={Math.min(currentTime, safeDuration || 0)}
             disabled={safeDuration <= 0}
             style={seekStyle}
-            aria-label="Seek video"
-            aria-valuetext={`${describeTime(currentTime)} of ${describeTime(safeDuration)}`}
+            aria-label={t("video.seek")}
+            aria-valuetext={t("video.seekValue", {
+              current: describeTime(currentTime, t),
+              total: describeTime(safeDuration, t),
+            })}
             onChange={(event) => seekTo(Number(event.currentTarget.value))}
           />
           <span className={styles.time}>{formatTime(safeDuration)}</span>
@@ -335,7 +337,7 @@ export function VideoPlayer({
           <button
             className={styles.iconButton}
             type="button"
-            aria-label={isPlaying ? "Pause video" : "Play video"}
+            aria-label={t(isPlaying ? "video.pause" : "video.play")}
             aria-keyshortcuts="Space K"
             onClick={() => void togglePlayback()}
           >
@@ -350,9 +352,7 @@ export function VideoPlayer({
             <button
               className={styles.iconButton}
               type="button"
-              aria-label={
-                isMuted || volume === 0 ? "Unmute video" : "Mute video"
-              }
+              aria-label={t(isMuted || volume === 0 ? "video.unmute" : "video.mute")}
               aria-keyshortcuts="M"
               aria-pressed={isMuted || volume === 0}
               onClick={toggleMuted}
@@ -371,8 +371,10 @@ export function VideoPlayer({
               step="0.05"
               value={audibleVolume}
               style={volumeStyle}
-              aria-label="Video volume"
-              aria-valuetext={`${Math.round(audibleVolume * 100)} percent`}
+              aria-label={t("video.volume")}
+              aria-valuetext={t("video.volumeValue", {
+                percent: Math.round(audibleVolume * 100),
+              })}
               onChange={handleVolumeChange}
             />
           </div>
@@ -380,7 +382,7 @@ export function VideoPlayer({
           <button
             className={styles.iconButton}
             type="button"
-            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            aria-label={t(isFullscreen ? "video.exitFullscreen" : "video.enterFullscreen")}
             aria-keyshortcuts="F"
             aria-pressed={isFullscreen}
             disabled={!canFullscreen}
@@ -396,9 +398,7 @@ export function VideoPlayer({
       </div>
 
       <p id={instructionsId} className={styles.srOnly}>
-        Keyboard shortcuts: Space or K plays and pauses, M mutes, F toggles
-        fullscreen, and the left and right arrow keys seek by 5 seconds when the
-        player itself is focused.
+        {t("video.instructions")}
       </p>
       <p
         className={styles.srOnly}
@@ -428,7 +428,7 @@ function formatTime(seconds: number) {
   return `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
-function describeTime(seconds: number) {
+function describeTime(seconds: number, t: Translator) {
   const totalSeconds = Math.max(
     0,
     Math.floor(Number.isFinite(seconds) ? seconds : 0),
@@ -438,9 +438,9 @@ function describeTime(seconds: number) {
   const remainder = totalSeconds % 60;
   const parts = [];
 
-  if (hours) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
-  if (minutes) parts.push(`${minutes} ${minutes === 1 ? "minute" : "minutes"}`);
-  parts.push(`${remainder} ${remainder === 1 ? "second" : "seconds"}`);
+  if (hours) parts.push(t("video.hours", { count: hours }));
+  if (minutes) parts.push(t("video.minutes", { count: minutes }));
+  parts.push(t("video.seconds", { count: remainder }));
 
   return parts.join(" ");
 }

@@ -11,9 +11,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { VideoPlayer } from "@/components/ui/video-player";
 import { apiFetch, ApiError } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
+import { useI18n } from "@/lib/i18n/client";
 import styles from "./rendered-clip-player.module.css";
 
-type DownloadResponse = {
+type PreviewResponse = {
   url: string;
   expires_in_seconds: number;
 };
@@ -31,6 +33,7 @@ export function RenderedClipPlayer({
   clipId: string;
   title: string;
 }) {
+  const { t } = useI18n();
   const [state, setState] = React.useState<PlayerState>({ status: "idle" });
   const controllerRef = React.useRef<AbortController | null>(null);
   const requestIdRef = React.useRef(0);
@@ -48,20 +51,24 @@ export function RenderedClipPlayer({
     setState({ status: "loading" });
 
     try {
-      const response = await apiFetch<DownloadResponse>(
-        `/clips/${clipId}/download`,
-        {
-          method: "GET",
-          signal: controller.signal,
-        },
-      );
-      if (!response.url) throw new Error("missing_download_url");
+      // Inline playback for every plan, trial included: never counted as a download.
+      const response = await apiFetch<PreviewResponse>(`/clips/${clipId}/preview`, {
+        method: "GET",
+        signal: controller.signal,
+      });
+      if (!response.url) throw new Error("missing_preview_url");
       if (requestIdRef.current === requestId)
         setState({ status: "ready", url: response.url });
     } catch (error) {
       if (controller.signal.aborted || requestIdRef.current !== requestId)
         return;
-      setState({ status: "error", message: humanizePreviewError(error) });
+      setState({
+        status: "error",
+        message:
+          error instanceof ApiError && error.status === 403
+            ? t("player.accessLost")
+            : describeApiError(error, t).message,
+      });
     }
   }
 
@@ -75,8 +82,7 @@ export function RenderedClipPlayer({
           onPlaybackError={() => {
             setState({
               status: "error",
-              message:
-                "This playback link could not be used. Request a fresh preview and try again.",
+              message: t("player.linkFailed"),
             });
           }}
         />
@@ -96,12 +102,9 @@ export function RenderedClipPlayer({
           <div className={styles.stateIcon}>
             <LoaderCircle className={styles.loadingIcon} aria-hidden="true" />
           </div>
-          <span className={styles.kicker}>Rendered MP4</span>
-          <h3>Preparing the preview…</h3>
-          <p>
-            ClipFactory is requesting a fresh playback link for this delivered
-            cut.
-          </p>
+          <span className={styles.kicker}>{t("player.kicker")}</span>
+          <h3>{t("player.loadingTitle")}</h3>
+          <p>{t("player.loadingBody")}</p>
         </div>
       </div>
     );
@@ -114,8 +117,8 @@ export function RenderedClipPlayer({
           <div className={styles.stateIcon}>
             <AlertTriangle aria-hidden="true" />
           </div>
-          <span className={styles.kicker}>Preview unavailable</span>
-          <h3>The MP4 did not load.</h3>
+          <span className={styles.kicker}>{t("player.errorKicker")}</span>
+          <h3>{t("player.errorTitle")}</h3>
           <p>{state.message}</p>
           <Button
             className={styles.action}
@@ -123,7 +126,7 @@ export function RenderedClipPlayer({
             onClick={() => void loadClip()}
           >
             <RefreshCw aria-hidden="true" />
-            Retry preview
+            {t("player.retry")}
           </Button>
         </div>
       </div>
@@ -136,40 +139,18 @@ export function RenderedClipPlayer({
         <div className={styles.stateIcon}>
           <Clapperboard aria-hidden="true" />
         </div>
-        <span className={styles.kicker}>Rendered MP4</span>
-        <h3>Watch the delivered cut.</h3>
-        <p>
-          A fresh playback link is requested only when you load this preview.
-        </p>
+        <span className={styles.kicker}>{t("player.kicker")}</span>
+        <h3>{t("player.idleTitle")}</h3>
+        <p>{t("player.idleBody")}</p>
         <Button
           className={styles.action}
           size="md"
           onClick={() => void loadClip()}
         >
           <CirclePlay aria-hidden="true" />
-          Load preview
+          {t("player.load")}
         </Button>
       </div>
     </div>
   );
-}
-
-function humanizePreviewError(error: unknown) {
-  if (error instanceof ApiError) {
-    if (
-      error.code === "not_authenticated" ||
-      error.code === "token_expired" ||
-      error.status === 401
-    ) {
-      return "Your session expired. Sign in again, then retry the preview.";
-    }
-    if (error.code === "clip_not_found" || error.status === 404) {
-      return "This rendered clip is no longer available.";
-    }
-    if (error.status === 403) {
-      return "This account no longer has access to the rendered clip.";
-    }
-  }
-
-  return "Request a fresh playback link. The source thread and clip analysis remain available.";
 }

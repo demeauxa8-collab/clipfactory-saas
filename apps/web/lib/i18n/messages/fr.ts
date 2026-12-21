@@ -225,6 +225,7 @@ export const fr = {
       render: "Montage des clips verticaux",
       render_qc: "Contrôle des clips montés",
       series_claimed: "Préparation dans la série",
+      completed: "Terminé",
     },
   },
   clip: {

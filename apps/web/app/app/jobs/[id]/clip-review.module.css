@@ -232,7 +232,6 @@
 
 .scores dt {
   color: var(--cf-quiet);
-  text-transform: capitalize;
 }
 
 .scores dd {

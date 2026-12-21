@@ -225,6 +225,7 @@ export const en: Messages = {
       render: "Editing the vertical clips",
       render_qc: "Checking the edited clips",
       series_claimed: "Getting ready in the series",
+      completed: "Done",
     },
   },
   clip: {
