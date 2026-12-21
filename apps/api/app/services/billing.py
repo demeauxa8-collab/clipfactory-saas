@@ -13,6 +13,24 @@ from . import credits as credits_svc
 
 log = structlog.get_logger()
 
+# Every Stripe call and the webhook endpoint (ops/stripe/bootstrap.py) use this
+# version, so payloads always have the shape the handlers below read.
+STRIPE_API_VERSION = "2025-04-30.basil"
+
+# Sentence next to the terms checkbox in Checkout, in the language of the app.
+# L221-28 13° Code de la consommation: for a digital service supplied at once,
+# the buyer asks for immediate access and waives the right of withdrawal.
+_TERMS_ACCEPTANCE = {
+    "fr": (
+        "J'accepte les [CGV]({url}). Je demande l'accès immédiat au service et je "
+        "reconnais perdre mon droit de rétractation dès son exécution."
+    ),
+    "en": (
+        "I accept the [terms of sale]({url}). I ask for immediate access to the service "
+        "and acknowledge that I lose my right of withdrawal once it starts."
+    ),
+}
+
 
 class BillingError(Exception):
     def __init__(self, code: str, message: str) -> None:
@@ -26,7 +44,7 @@ def _ensure_stripe_configured() -> None:
     if not settings.stripe_secret_key:
         raise BillingError("billing_unavailable", "Billing is not configured yet.")
     stripe.api_key = settings.stripe_secret_key
-    stripe.api_version = "2025-04-30.basil"
+    stripe.api_version = STRIPE_API_VERSION
 
 
 async def _get_or_create_customer(
@@ -59,6 +77,7 @@ async def create_checkout_url(
     user_id: str,
     email: str | None,
     plan_code: str,
+    locale: str = "fr",
 ) -> str:
     settings = get_settings()
     _ensure_stripe_configured()
@@ -74,6 +93,8 @@ async def create_checkout_url(
     if not price_id:
         raise BillingError("plan_unavailable", "This plan is not available for checkout yet.")
 
+    # Only a live Stripe subscription blocks a second checkout. The free trial
+    # is not one (it has no subscription row), so trial accounts can buy.
     existing = await conn.fetchrow(
         """
         select plan_code from subscriptions
@@ -99,6 +120,21 @@ async def create_checkout_url(
         allow_promotion_codes=True,
         client_reference_id=user_id,
         subscription_data={"metadata": {"user_id": user_id, "plan_code": plan_code}},
+        locale="auto",
+        # Invoices in the buyer's name: an agency needs its address and VAT number.
+        # customer_update saves what Checkout collects onto the existing customer,
+        # which is where subscription invoices read them.
+        billing_address_collection="required",
+        tax_id_collection={"enabled": True},
+        customer_update={"name": "auto", "address": "auto"},
+        consent_collection={"terms_of_service": "required"},
+        custom_text={
+            "terms_of_service_acceptance": {
+                "message": _TERMS_ACCEPTANCE.get(locale, _TERMS_ACCEPTANCE["fr"]).format(
+                    url=f"{settings.web_base_url}/cgv"
+                )
+            }
+        },
     )
     return str(session.url)
 
@@ -111,9 +147,14 @@ async def create_portal_url(conn: asyncpg.Connection, *, user_id: str) -> str:
     )
     if not row or not row["stripe_customer_id"]:
         raise BillingError("customer_not_found", "No billing account is linked to this user.")
+    options: dict[str, Any] = {}
+    if settings.stripe_portal_configuration_id:
+        # Written by ops/stripe/bootstrap.py: Starter <-> Pro, cancel at period end.
+        options["configuration"] = settings.stripe_portal_configuration_id
     session = stripe.billing_portal.Session.create(
         customer=str(row["stripe_customer_id"]),
         return_url=f"{settings.web_base_url}/app/billing",
+        **options,
     )
     return str(session.url)
 

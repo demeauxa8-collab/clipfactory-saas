@@ -213,6 +213,8 @@ class Feedback(BaseModel):
 
 class CheckoutCreate(BaseModel):
     plan_code: Literal["starter", "pro"] = "starter"
+    # Language of the app, used for the consent sentence shown in Checkout.
+    locale: Literal["fr", "en"] = "fr"
 
 
 class CheckoutResponse(BaseModel):

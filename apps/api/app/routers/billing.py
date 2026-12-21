@@ -31,6 +31,7 @@ async def create_checkout(
                 user_id=user.user_id,
                 email=user.email,
                 plan_code=payload.plan_code,
+                locale=payload.locale,
             )
         except billing_svc.BillingError as exc:
             raise HTTPException(
