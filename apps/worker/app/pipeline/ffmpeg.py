@@ -585,6 +585,104 @@ async def validate_rendered_clip(
 
 # ---------------- download ----------------
 
+# The vertical crop keeps 9/16 of the source height, i.e. ~31% of a 16:9 frame.
+# From 720p that slice is 405 px wide and must be upscaled x2.67 to 1080 px;
+# from 1080p it is 607 px (x1.78). The cap stays configurable for slow links.
+DEFAULT_SOURCE_MAX_HEIGHT = 1080
+SOURCE_MEDIA_EXTENSIONS = frozenset({".mp4", ".mkv", ".webm", ".mov"})
+
+
+class YtDlpError(FFmpegError):
+    """yt-dlp could not fetch the source; ``category`` says why, in closed terms."""
+
+    def __init__(self, message: str, *, category: str, stderr_tail: str = "") -> None:
+        super().__init__(message)
+        self.category = category
+        self.stderr_tail = stderr_tail
+
+
+# Ordered: the first matching rule wins, so specific causes (geo, login) beat the
+# generic HTTP 403 that YouTube attaches to several of them. Patterns are
+# lower-case substrings of yt-dlp's English error lines.
+_YT_DLP_ERROR_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("geo_restricted", (
+        "not available in your country", "geo restriction", "geo-restricted",
+        "blocked it in your country", "not made this video available in your country",
+    )),
+    ("login_required", (
+        "sign in to confirm", "confirm you’re not a bot", "confirm you're not a bot",  # noqa: RUF001
+        "login required", "requires login", "use --cookies", "private video",
+        "members-only", "join this channel", "this video is only available for registered",
+        "age-restricted", "confirm your age", "inappropriate for some users",
+    )),
+    ("live_or_premiere", (
+        "live event will begin", "this live event", "premieres in",
+        "live stream recording is not available",
+    )),
+    ("format_unavailable", ("requested format is not available", "no video formats found")),
+    ("unavailable", (
+        "video unavailable", "this video is unavailable", "has been removed",
+        "no longer available", "account associated with this video has been terminated",
+        "this video does not exist", "http error 404", "404: not found",
+        "is not available",
+    )),
+    ("rate_limited", ("http error 429", "too many requests", "rate-limit", "rate limit")),
+    ("http_403", ("http error 403", "403: forbidden")),
+    ("unsupported_url", ("unsupported url",)),
+    ("network", (
+        "unable to download webpage", "connection reset", "connection refused",
+        "timed out", "temporary failure in name resolution", "nodename nor servname",
+        "network is unreachable", "ssl:", "unable to connect",
+    )),
+)
+_YT_DLP_ERROR_LINE_RE = re.compile(r"^ERROR:\s*(.+)$", re.MULTILINE)
+
+
+def classify_yt_dlp_error(stderr: str) -> str:
+    """Map yt-dlp stderr to one closed category (``unknown`` when nothing fits).
+
+    The category is what an operator needs first ("cookies expired" and "video
+    deleted" call for opposite actions); the raw stderr still goes to the logs.
+    """
+    text = (stderr or "").lower()
+    if not text.strip():
+        return "unknown"
+    for category, needles in _YT_DLP_ERROR_RULES:
+        if any(needle in text for needle in needles):
+            return category
+    return "unknown"
+
+
+def summarize_yt_dlp_error(stderr: str, *, max_chars: int = 300) -> str:
+    """The last ``ERROR:`` line yt-dlp printed (or the last non-empty line)."""
+    errors = _YT_DLP_ERROR_LINE_RE.findall(stderr or "")
+    if errors:
+        line = errors[-1]
+    else:
+        lines = [item.strip() for item in (stderr or "").splitlines() if item.strip()]
+        line = lines[-1] if lines else "no output"
+    return line.strip()[:max_chars]
+
+
+def yt_dlp_format_selectors(max_height: int) -> tuple[str, str]:
+    """H.264 first (cheap to decode, universally playable), then any MP4 codec."""
+    if not 240 <= int(max_height) <= 2160:
+        raise ValueError("source max height must be within [240, 2160]")
+    height = int(max_height)
+    return (
+        f"bv*[height<={height}][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+        f"b[height<={height}]/best[ext=mp4]/best",
+        f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]/b[height<={height}]/best[ext=mp4]/best",
+    )
+
+
+def find_source_media(out_dir: str) -> list[Path]:
+    return [
+        p for p in Path(out_dir).glob("source.*")
+        if p.stem == "source" and p.suffix in SOURCE_MEDIA_EXTENSIONS
+        and p.is_file() and p.stat().st_size > 0
+    ]
+
 
 async def yt_dlp_download(url: str, out_dir: str) -> str:
     settings = get_settings()
@@ -592,19 +690,16 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
 
     # Idempotent re-runs: reuse a source already sitting in the workdir instead
     # of re-hitting YouTube (repeated downloads of the same video get 403'd).
-    media_extensions = {".mp4", ".mkv", ".webm", ".mov"}
-    cached = [
-        p for p in Path(out_dir).glob("source.*")
-        if p.stem == "source" and p.suffix in media_extensions and p.stat().st_size > 0
-    ]
+    cached = find_source_media(out_dir)
     if cached:
         return str(cached[0].resolve())
 
     out_template = os.path.join(out_dir, "source.%(ext)s")
-    formats = (
-        "bv*[height<=720][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/b[height<=720]/best[ext=mp4]/best",
-        "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/best[ext=mp4]/best",
+    formats = yt_dlp_format_selectors(
+        getattr(settings, "source_max_height", DEFAULT_SOURCE_MAX_HEIGHT)
     )
+    err = ""
+    categories: list[str] = []
     for format_selection in formats:
         cmd = [
             settings.yt_dlp_bin,
@@ -629,19 +724,29 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
         if settings.yt_dlp_cookies_from_browser:
             cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
         cmd.append(url)
-        code, _, err = await _run(cmd)
+        try:
+            code, _, err = await _run(cmd)
+        except FFmpegError as exc:
+            # Our own subprocess guard: a stalled download or a missing binary.
+            category = "timeout" if "timed out" in str(exc) else "tool_unavailable"
+            raise YtDlpError(f"[{category}] {exc}", category=category) from exc
         if code == 0:
-            candidates = [
-                p for p in Path(out_dir).glob("source.*")
-                if p.stem == "source" and p.suffix in media_extensions and p.stat().st_size > 0
-            ]
+            candidates = find_source_media(out_dir)
             if not candidates:
-                raise FFmpegError("yt-dlp produced no output file")
+                raise YtDlpError("yt-dlp produced no output file", category="no_output")
             return str(candidates[0].resolve())
+        categories.append(classify_yt_dlp_error(err))
         for partial in Path(out_dir).glob("source.*"):
             if partial.is_file():
                 partial.unlink()
-    raise FFmpegError(f"yt-dlp failed: {err.strip()[-2000:]}")
+    # The last attempt is the most permissive selector; if its stderr names no
+    # known cause, the first attempt's diagnosis is still better than nothing.
+    category = next((c for c in reversed(categories) if c != "unknown"), "unknown")
+    raise YtDlpError(
+        f"[{category}] yt-dlp: {summarize_yt_dlp_error(err)}",
+        category=category,
+        stderr_tail=err.strip()[-2000:],
+    )
 
 
 # ---------------- download: audience heatmap (bonus) ----------------

@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge
     # 403 bot-blocks when downloading. Empty disables the flag.
     yt_dlp_cookies_from_browser: str = ""
+    # Highest source resolution requested from yt-dlp. The 9:16 crop keeps ~31%
+    # of a 16:9 frame: 1080p gives it 607 px of real width instead of 405 px.
+    source_max_height: int = Field(default=1080, ge=240, le=2160)
 
     # ---------------- Pipeline routing ----------------
 

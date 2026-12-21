@@ -72,6 +72,7 @@ from .ffmpeg import (
     detect_black_open_for_segments,
     fetch_audience_heatmap,
     probe_duration_seconds,
+    probe_media,
     yt_dlp_download,
 )
 from .job_artifacts import checkpoint_job
@@ -303,6 +304,28 @@ async def _advisory_clip_verdict(
         caption_overlap=verdict.caption_overlap,
     )
     return verdict.as_dict()
+
+
+async def _log_source_media(path: str, *, log_ctx) -> None:
+    """Record what was actually downloaded (resolution drives crop sharpness).
+
+    Diagnostic only: a probe failure here is logged, and the mandatory duration
+    probe right after it fails the job with its own error.
+    """
+    try:
+        probe = await probe_media(path)
+        size = os.path.getsize(path)
+    except (FFmpegError, OSError) as exc:
+        log_ctx.warning("pipeline.source_media_unreadable", error_type=type(exc).__name__)
+        return
+    log_ctx.info(
+        "pipeline.source_media",
+        width=probe.width,
+        height=probe.height,
+        fps=round(probe.video_fps, 3) if probe.video_fps else None,
+        megabytes=round(size / 1_000_000, 1),
+        duration_seconds=round(probe.duration_seconds, 1),
+    )
 
 
 def _provider_pair() -> tuple[LLMProvider, LLMProvider | None]:
@@ -695,7 +718,19 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         try:
             ctx.source_path = await yt_dlp_download(ctx.source_url, workdir)
         except FFmpegError as exc:
-            raise PipelineFailure("download_failed", "download", str(exc)) from exc
+            category = getattr(exc, "category", "unknown")
+            log_ctx.warning(
+                "pipeline.download_failed",
+                category=category,
+                stderr_tail=getattr(exc, "stderr_tail", "")[-2000:],
+            )
+            # error_code stays "download_failed" (the web maps it); the closed
+            # category leads the message so an operator can act on it at once.
+            message = str(exc)
+            if not message.startswith("["):
+                message = f"[{category}] {message}"
+            raise PipelineFailure("download_failed", "download", message[:500]) from exc
+        await _log_source_media(ctx.source_path, log_ctx=log_ctx)
 
         # Step 2b — audience heatmap (bonus, never blocking)
         ctx.audience_heatmap = AudienceHeatmap.from_points(
