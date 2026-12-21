@@ -18,11 +18,12 @@ from ...models import Transcript
 from .hookwriter import JsonChat, content_words, normalized_tokens, numbers
 from .phrases import Phrase
 
-# Openings that need a previous sentence to make sense.
+# Openings that need a previous sentence to make sense: connectors and replies. Pronouns
+# are left to the model's judgement ("Il y a des soirs..." stands alone; "Il m'a dit" may not).
 _DEPENDENT = re.compile(
     r"^\s*(et|mais|donc|du coup|alors|parce que|parce qu|puisque|car|en fait|enfin|ensuite|"
-    r"après|voilà|bon|bref|euh|oui|non|ouais|ça|ca|cela|ce|celui|celle|il|elle|ils|elles|"
-    r"lui|eux|là|aussi|sinon|d'ailleurs|par contre|c'est pour ça|c'est ça)\b",
+    r"après|voilà|bon|bref|euh|oui|non|ouais|aussi|sinon|d'ailleurs|par contre|"
+    r"c'est pour ça|c'est ça)\b",
     re.IGNORECASE,
 )
 
@@ -93,6 +94,45 @@ def _starts_sentence(phrases: list[Phrase], phrase: Phrase) -> bool:
     return previous is None or previous.terminal
 
 
+def _boundary_after(transcript: Transcript, marks: dict[int, str], index: int) -> bool:
+    words = transcript.words
+    gap = words[index + 1].start - words[index].end if index + 1 < len(words) else 1.0
+    return bool(marks.get(index)) or gap >= 0.06
+
+
+def snap_teaser(
+    transcript: Transcript,
+    first: int,
+    last: int,
+    *,
+    marks: dict[int, str],
+    payoff_first: int,
+    min_s: float,
+    max_s: float,
+    max_back: int = 4,
+) -> tuple[int, int]:
+    """Move a proposed teaser onto real boundaries: a start after a clause end or a pause,
+    an end on a clause end or a measured pause, within the duration limits and before
+    the payoff. Returns the proposal unchanged when nothing better exists."""
+    words = transcript.words
+    if not 0 <= first <= last < len(words):
+        return first, last
+    start = first
+    for k in range(first, max(-1, first - max_back - 1), -1):
+        if k == 0 or _boundary_after(transcript, marks, k - 1):
+            start = k
+            break
+    ends = [
+        j
+        for j in range(start, min(payoff_first, len(words) - 1))
+        if min_s <= words[j].end - words[start].start <= max_s
+        and _boundary_after(transcript, marks, j)
+    ]
+    if not ends:
+        return first, last
+    return start, min(ends, key=lambda j: (abs(j - last), j))
+
+
 def validate_teaser(
     transcript: Transcript,
     first: int,
@@ -126,8 +166,7 @@ def validate_teaser(
     if len(content_words(text) & reveal_words) >= 2 or numbers(text) & reveal_numbers:
         issues.append("reveals_payoff")
     # A teaser ends on a clause boundary or a real pause, never glued to the next word.
-    gap_after = words[last + 1].start - words[last].end if last + 1 < len(words) else 1.0
-    if not marks.get(last) and gap_after < 0.06:
+    if not _boundary_after(transcript, marks, last):
         issues.append("no_boundary_after")
     tokens = normalized_tokens(text)
     if tokens and tokens[-1] in {"de", "du", "des", "le", "la", "les", "un", "une", "et", "à"}:
@@ -252,10 +291,18 @@ def plan_opening(
     original = rated[0]
     payoff_text = " ".join(transcript.words[i].word for i in range(payoff_first, clip_last + 1))
     setup_text = " ".join(transcript.words[i].word for i in range(clip_first, payoff_first))
+    proposed = (int(data.get("teaser_first_word", -1)), int(data.get("teaser_last_word", -1)))
+    snapped = snap_teaser(
+        transcript,
+        *proposed,
+        marks=marks,
+        payoff_first=payoff_first,
+        min_s=teaser_min_s,
+        max_s=teaser_max_s,
+    )
     teaser, rejections = validate_teaser(
         transcript,
-        int(data.get("teaser_first_word", -1)),
-        int(data.get("teaser_last_word", -1)),
+        *snapped,
         clip_first=clip_first,
         clip_last=clip_last,
         payoff_first=payoff_first,

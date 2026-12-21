@@ -174,8 +174,24 @@ def test_tournament_reads_each_match_in_both_orders():
 
 def test_dependent_openings():
     assert dependent_opening("Et donc là il me dit")
-    assert dependent_opening("Ça m'a pris deux ans")
+    assert dependent_opening("Du coup j'ai arrêté")
     assert not dependent_opening("J'ai dormi dehors pendant deux ans")
+    # Impersonal "il" stands alone; pronouns are left to the model's judgement.
+    assert not dependent_opening("Il y a des soirs je dormais dans les bus")
+
+
+def test_teaser_snaps_to_real_boundaries():
+    from app.pipeline.effects.opening import snap_teaser
+
+    t = _transcript()
+    marks = punctuation_marks(t)
+    # Words 0.05 s apart: only punctuation marks are boundaries ("bus." 1, "ans," 7).
+    # "j'ai dormi dehors pendant" ends glued to "deux": moved to end on "ans,".
+    assert snap_teaser(t, 2, 5, marks=marks, payoff_first=10, min_s=1.2, max_s=3.0) == (2, 7)
+    # A start in mid-clause moves back to the previous boundary.
+    assert snap_teaser(t, 3, 7, marks=marks, payoff_first=10, min_s=1.2, max_s=3.0) == (2, 7)
+    # Nothing valid inside the limits: the proposal is returned untouched.
+    assert snap_teaser(t, 6, 8, marks=marks, payoff_first=10, min_s=1.2, max_s=2.5) == (6, 8)
 
 
 def test_teaser_must_stay_before_the_payoff_and_end_on_a_boundary():

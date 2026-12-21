@@ -170,8 +170,13 @@ def text_of(transcript: Transcript, marks: dict[int, str], first: int, last: int
 
 
 def plan_clip(
-    row: dict, manifest: list[dict], chat: CachedChat, settings: HooksLabSettings
+    row: dict,
+    manifest: list[dict],
+    chat: CachedChat,
+    settings: HooksLabSettings,
+    chosen: list[tuple[int, int]] | None = None,
 ) -> dict:
+    """``chosen``: word ranges already taken by replacements of the same source in this run."""
     transcript = load_transcript(row["transcript"])
     marks = punctuation_marks(transcript)
     phrases = build_phrases(transcript, marks)
@@ -182,10 +187,13 @@ def plan_clip(
         "id": row["id"],
         "original": {"first": first, "last": last, "payoff_first": payoff_first},
     }
+    # Teaser boundaries are judged on the audio-refined clock (measured pauses).
+    refinement = refine_clock(row, transcript, first, last, settings)
+    refined = apply_refinement(transcript, refinement)
     opening, raw = plan_opening(
         chat,
         row["id"],
-        transcript,
+        refined,
         phrases,
         marks,
         clip_first=first,
@@ -203,7 +211,7 @@ def plan_clip(
             (m["selection"]["first_word"], m["selection"]["last_word"])
             for m in manifest
             if m["source"] == row["source"]
-        ]
+        ] + list(chosen or [])
         moment, audit = alternative_moment(
             chat,
             row["id"],
@@ -217,10 +225,12 @@ def plan_clip(
         if moment is not None:
             replaced = asdict(moment)
             first, last, payoff_first = moment.first_word, moment.last_word, moment.payoff_first
+            refinement = refine_clock(row, transcript, first, last, settings)
+            refined = apply_refinement(transcript, refinement)
             opening, raw = plan_opening(
                 chat,
                 row["id"] + ":replacement",
-                transcript,
+                refined,
                 phrases,
                 marks,
                 clip_first=first,
@@ -276,7 +286,7 @@ def plan_clip(
         "candidates": [asdict(c) for c in candidates],
         "matches": [asdict(m) for m in matches],
     }
-    plan["refinement"] = refine_clock(row, transcript, min(start, first), last, settings)
+    plan["refinement"] = refinement
     return plan
 
 
@@ -289,13 +299,19 @@ def cmd_plan(args: argparse.Namespace) -> int:
     chat = CachedChat(client, args.model, args.artifacts / "llm-cache.json")
     plans = {}
     out = args.artifacts / "plan.json"
-    if out.is_file():
+    if out.is_file() and not args.force:
         plans = {p["id"]: p for p in json.loads(out.read_text())}
     try:
         for row in manifest:
             if row["id"] in plans and not args.force:
                 continue
-            plans[row["id"]] = plan_clip(row, manifest, chat, settings)
+            chosen = [
+                (p["moment"]["first"], p["moment"]["last"])
+                for p in plans.values()
+                if p["moment"]["replaced"]
+                and next(m for m in manifest if m["id"] == p["id"])["source"] == row["source"]
+            ]
+            plans[row["id"]] = plan_clip(row, manifest, chat, settings, chosen)
             out.write_text(json.dumps(list(plans.values()), ensure_ascii=False, indent=1))
             p = plans[row["id"]]
             print(

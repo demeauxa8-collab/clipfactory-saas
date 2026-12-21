@@ -196,7 +196,9 @@ Règles, toutes obligatoires :
 5. Pas de prénom inconnu du public : écris « sa compagne », « un ami », « son associé ».
 6. Français naturel et parlé, phrase complète, au présent ou au passé composé, comme un humain l'écrirait.
 7. Format : 2 lignes au plus, 38 caractères par ligne au plus, espaces compris (6 à 12 mots).
-   Vise 50 à 70 caractères au total.
+   Vise 40 à 70 caractères au total.
+8. Aucune exagération : pas d'adjectif, de chiffre ou de fait plus fort que ce qui est dit
+   (pas de « destructrice », « des millions », « tout perdu » si les paroles ne le disent pas).
 Réponds uniquement avec l'objet JSON demandé."""
 
 WRITER_SCHEMA = {
@@ -226,7 +228,8 @@ sont candidats pour le même extrait. Choisis celui qui donnera le plus envie de
 moins de deux secondes au-dessus de la première image.
 Critères, dans l'ordre : curiosité sans révéler la chute ; enjeux concrets et spécifiques ; fidélité
 stricte aux paroles (aucune invention) ; français naturel, pas robotique ni traduit ; clarté immédiate.
-Une accroche qui révèle la chute ou invente perd toujours. Réponds uniquement avec l'objet JSON demandé."""
+Une accroche qui révèle la chute, invente ou exagère (un mot plus fort que les paroles) perd
+toujours. Réponds uniquement avec l'objet JSON demandé."""
 
 JUDGE_SCHEMA = {
     "type": "object",
