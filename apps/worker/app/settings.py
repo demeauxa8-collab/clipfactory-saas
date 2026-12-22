@@ -20,7 +20,10 @@ def _bundled_tool(name: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # Without the last option, a missing setting prints its neighbours, the keys, in the log.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     # DB / Redis
     database_url: str

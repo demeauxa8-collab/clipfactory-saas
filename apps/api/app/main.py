@@ -27,6 +27,7 @@ from .routers import (
     jobs,
     me,
     media,
+    niche_research,
     public,
     series,
 )
@@ -131,6 +132,7 @@ def create_app() -> FastAPI:
     app.include_router(me.router)
     app.include_router(credits.router)
     app.include_router(campaigns.router)
+    app.include_router(niche_research.router)
     app.include_router(jobs.router)
     app.include_router(series.router)
     app.include_router(clips.router)

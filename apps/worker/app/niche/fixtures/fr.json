@@ -1,0 +1,53 @@
+{
+  "evidence": [
+    {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "kind": "youtube_short",
+      "url": "https://www.youtube.com/shorts/fixture0001",
+      "title": "Raconter son travail avec clarté",
+      "channel": "Example channel",
+      "published_at": "2026-12-01T12:00:00Z",
+      "metrics": {
+        "view_count": 1200,
+        "duration_seconds": 90
+      },
+      "excerpt": "Le public cherche des récits concrets et des conseils accessibles.",
+      "content_hash": "d075a143681a9d18d5b37665d9ca561e37d127a261a9b1a366e973eea9d4639d"
+    },
+    {
+      "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "kind": "web_page",
+      "source": "exa",
+      "provider": "exa",
+      "url": "https://example.com/audience",
+      "title": "Example audience research",
+      "excerpt": "Le public cherche des récits concrets et des conseils accessibles.",
+      "content_hash": "d075a143681a9d18d5b37665d9ca561e37d127a261a9b1a366e973eea9d4639d"
+    }
+  ],
+  "synthesis": {
+    "off_topic": [],
+    "items": [
+      {
+        "category": "pains",
+        "text": "Le contenu demande des conseils accessibles",
+        "citations": [
+          {
+            "evidence": "E2",
+            "quote": "des conseils accessibles"
+          }
+        ]
+      },
+      {
+        "category": "hook_patterns",
+        "text": "Promettre une méthode dès le titre",
+        "citations": [
+          {
+            "evidence": "E1",
+            "quote": "raconter son travail avec clarté"
+          }
+        ]
+      }
+    ]
+  }
+}

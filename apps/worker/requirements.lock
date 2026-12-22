@@ -40,6 +40,7 @@ python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
 pytokens==0.4.1
 redis==7.4.0
+respx==0.23.1
 ruff==0.15.20
 s3transfer==0.17.0
 six==1.17.0

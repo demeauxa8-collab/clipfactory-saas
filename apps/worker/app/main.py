@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import os
 import signal
 from contextlib import suppress
@@ -13,7 +12,7 @@ import structlog
 
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
-from .log_sanitize import scrub_email_values
+from .log_sanitize import configure_logging
 from .pipeline.runner import run_job
 from .series_queue import claim_next_series_job
 from .settings import get_settings
@@ -21,19 +20,6 @@ from .settings import get_settings
 log = structlog.get_logger()
 
 JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
-
-
-def _configure_logging(level: str) -> None:
-    logging.basicConfig(level=level.upper())
-    structlog.configure(
-        processors=[
-            structlog.processors.TimeStamper(fmt="iso"),
-            structlog.processors.add_log_level,
-            scrub_email_values,
-            structlog.processors.JSONRenderer(),
-        ],
-        wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, level.upper())),
-    )
 
 
 async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=None) -> None:
@@ -133,7 +119,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
 
 async def main() -> None:
     settings = get_settings()
-    _configure_logging(settings.log_level)
+    configure_logging(settings.log_level)
     stop_event = asyncio.Event()
 
     def _handle_signal(*_args: object) -> None:
