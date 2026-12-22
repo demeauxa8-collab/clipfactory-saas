@@ -154,6 +154,42 @@ async def test_all_rejected_renders_refund_full_reservation(
         assert await conn.fetchval("select count(*) from clips") == 0
 
 
+async def test_a_bug_on_one_passage_does_not_cost_the_whole_video(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    render = runner.render_prepared_candidate
+
+    async def broken_on_the_second_passage(**kwargs):
+        if kwargs["out_path"].endswith("clip_1.mp4"):
+            raise KeyError("a case nobody met before")
+        return await render(**kwargs)
+
+    offline_pipeline.append("the fixture rejects its first render; not this time")
+    monkeypatch.setattr(runner, "render_prepared_candidate", broken_on_the_second_passage)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetch("select idx from clips where job_id = $1 order by idx", job_id)
+    assert (job["status"], job["error_code"]) == ("completed", None)
+    assert [clip["idx"] for clip in clips] == [0, 1]
+
+
+async def test_our_bug_is_not_blamed_on_the_quality_of_the_video(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    """render_qc_failed counts against a free trial, internal_error does not."""
+    monkeypatch.setattr(
+        runner, "render_prepared_candidate", AsyncMock(side_effect=KeyError("ours"))
+    )
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", "internal_error")
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
 async def test_canceled_attempt_refunds_and_propagates(
     db_pool, account, offline_pipeline, monkeypatch
 ):

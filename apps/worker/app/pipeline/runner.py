@@ -1047,6 +1047,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
 
         render_start = time.monotonic()
         clips_saved = 0
+        crash: Exception | None = None
         render_outcomes = []
         for candidate_idx, cand in enumerate(ctx.montage_candidates):
             if clips_saved >= ctx.target_clip_count:
@@ -1106,6 +1107,19 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 log_ctx.warning(
                     "pipeline.candidate_rejected", candidate_idx=candidate_idx, reason=str(exc)
                 )
+                continue
+            except Exception as exc:
+                # A bug met on one passage costs that passage, not the whole video.
+                crash = exc
+                render_outcomes.append(
+                    {
+                        "candidate_index": candidate_idx,
+                        "status": "crashed",
+                        "reason": f"{type(exc).__name__}: {exc}",
+                        "title": cand.title,
+                    }
+                )
+                log_ctx.exception("pipeline.candidate_crashed", candidate_idx=candidate_idx)
                 continue
             rendered_dur = delivered.rendered_duration_seconds
             verdict = await _advisory_clip_verdict(out_clip, log_ctx=log_ctx, ctx=ctx)
@@ -1194,6 +1208,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             },
         )
         if clips_saved == 0:
+            if crash is not None:
+                raise crash
             raise PipelineFailure(
                 "render_qc_failed",
                 "render_qc",
