@@ -20,7 +20,7 @@ Then open `http://localhost:54321/dev/login?account=<name>&next=/app&lang=fr`.
 
 | Account | State |
 | --- | --- |
-| `new`, `brief` | first sign-in; campaign without a video |
+| `new`, `brief` | first sign-in, asked for a theme; campaign without a video |
 | `trial-running`, `trial-ready`, `trial-failed` | free video running, delivered, failed |
 | `starter`, `pro` | paid, mixed outcomes; many campaigns, clips and a running series |
 | `montage` | clips of 14 and 8 passages, one older clip, a video being edited |

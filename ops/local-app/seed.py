@@ -239,3 +239,5 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
         extra = await campaign(user, name, days=40 + n * 5, goal="" if n % 3 else BRIEF["goal"])
         if n % 4:
             await job(user, extra, hours=900 + n * 40, clips=2)
+    # Everyone has picked a theme, except the first sign-in: /app asks it there.
+    await conn.execute("update profiles set app_theme = 'montage' where email not like 'new@%'")

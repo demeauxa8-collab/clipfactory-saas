@@ -231,7 +231,8 @@ async def rest(table: str, request: Request):
             total = await conn.fetchval(f"select count(*) {source}")
     except (ValueError, KeyError, asyncpg.PostgresError) as exc:
         print(f"REST 400 {request.url}: {exc!r}", file=sys.stderr, flush=True)
-        return JSONResponse({"code": "PGRST100", "message": str(exc)}, 400)
+        code = getattr(exc, "sqlstate", None) or "PGRST100"
+        return JSONResponse({"code": code, "message": str(exc)}, 400)
     end = f"{offset}-{offset + len(rows) - 1}" if rows else "*"
     headers = {"Content-Range": f"{end}/{total}"}
     if "vnd.pgrst.object" in request.headers.get("accept", ""):
