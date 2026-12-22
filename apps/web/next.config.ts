@@ -28,6 +28,9 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const config: NextConfig = {
+  // Prototypes are named page.lab.tsx: only `next dev` knows that extension, so a
+  // production build has no /lab route to hide or protect.
+  pageExtensions: isDev ? ["lab.tsx", "lab.ts", "tsx", "ts"] : ["tsx", "ts"],
   // All route metadata is static and inexpensive. Keeping it in <head>
   // preserves compatibility with HTML-only auditors, link unfurlers and
   // crawlers instead of relying on streamed metadata in the document body.
