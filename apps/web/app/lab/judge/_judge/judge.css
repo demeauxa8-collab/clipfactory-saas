@@ -35,7 +35,7 @@
   line-height: 1.08;
   letter-spacing: -0.02em;
   color: white;
-  -webkit-text-stroke: 1.9cqw rgb(0 0 0 / 0.92);
+  -webkit-text-stroke: 1.9cqw color-mix(in srgb, black 92%, transparent);
   paint-order: stroke fill;
 }
 .judge-caption [data-said] {
