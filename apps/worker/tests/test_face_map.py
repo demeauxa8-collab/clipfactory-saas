@@ -6,6 +6,7 @@ the picture of anybody. The tool that measures has its own tests (test_facemap_t
 
 import asyncio
 import json
+import random
 from types import SimpleNamespace
 
 import pytest
@@ -172,6 +173,65 @@ def test_each_camera_of_the_source_has_its_own_speaker():
     assert found.framing(12 * STEP / 1000, end).center_x == pytest.approx(0.60, abs=0.01)
 
 
+def exchange(left, right, *, seconds=8):
+    """Two people in one shot of one camera: the left one speaks first, then the other."""
+    count = int(seconds * 6)
+    return [
+        [talking(left, i), face(right)] if i < count / 2 else [face(left), talking(right, i)]
+        for i in range(count)
+    ]
+
+
+def test_the_crop_goes_to_whoever_speaks_next_in_the_same_shot():
+    found, end = built(*exchange(0.2, 0.8))
+    first, second = found.track(0, end)
+    assert centers((first, second)) == [
+        [pytest.approx(0.2, abs=0.01)], [pytest.approx(0.8, abs=0.01)]]
+    assert second.keys[0][0] == pytest.approx(4000, abs=400)
+    assert found.cuts(0, end) == []  # the camera did not change
+
+
+def test_the_last_word_of_a_shot_does_not_move_the_crop():
+    # The other one starts to speak less than a second before the shot ends.
+    found, _ = built(*exchange(0.2, 0.8))
+    assert centers(found.track(1.0, 4.5)) == [[pytest.approx(0.2, abs=0.01)]]
+    assert found.framing(1.0, 4.5).center_x == pytest.approx(0.2, abs=0.01)
+    assert centers(found.track(3.7, 7.0)) == [[pytest.approx(0.8, abs=0.01)]]
+
+
+def test_two_people_close_to_each_other_are_held_together():
+    found, end = built(*exchange(0.45, 0.57))
+    assert centers(found.track(0, end)) == [[pytest.approx(0.51, abs=0.01)]]
+    framing = found.framing(0, end)
+    assert framing.center_x == pytest.approx(0.51, abs=0.01)
+    assert framing.fixed_crop_holds
+
+
+def test_the_voices_heard_in_close_ups_tell_who_speaks_in_the_wide_shot():
+    # One camera on each person, then both of them, too small for their lips to be read.
+    # In a close-up the person on the left looks to the right.
+    def turned(center, index, yaw):
+        return {**talking(center, index), "yaw": yaw}
+
+    frames = [
+        *([turned(0.45, i, 0.785)] for i in range(120)),
+        *([turned(0.55, i, -0.785)] for i in range(120)),
+        *([face(0.2), face(0.8)] for i in range(120)),
+    ]
+    written = report(*frames, changes=[cut(120), cut(240)])
+    rng = random.Random(1)
+    left_speaks = [ms < 20_000 or 40_000 <= ms < 50_000 for ms in range(0, 60_000, 100)]
+    heard = [[0.0, *(rng.gauss(1 if left else -1, 1) for _ in range(3))] for left in left_speaks]
+    end = written["windows"][0]["end_ms"] / 1000
+    silent = FaceMap.from_report(written, SPOKEN)
+    assert len(silent.track(40.5, end)) == 1  # an older tool, or a video without sound
+    written["windows"][0]["voice"], written["voice_step_ms"] = heard, 100
+    first, second = FaceMap.from_report(written, SPOKEN).track(40.5, end)
+    assert centers((first, second)) == [
+        [pytest.approx(0.2, abs=0.01)], [pytest.approx(0.8, abs=0.01)]]
+    assert second.keys[0][0] == pytest.approx(50_000, abs=700)
+
+
 # --- the fixed crop --------------------------------------------------------------
 
 
@@ -230,6 +290,16 @@ def test_a_face_that_stays_gives_one_still_crop_around_its_eyes():
     assert 0 < span.face_height < 1
 
 
+def test_a_head_seen_from_the_side_is_held_whole():
+    # Eyes at the very front of the face: a crop around them would cut the back of the head.
+    side = {**face(0.60), "eyes": [[0.55, 0.35], [0.56, 0.35]], "yaw": -1.571}
+    found, end = built(*[[side]] * 18)
+    (span,) = found.track(0, end)
+    assert span.keys == ((0, pytest.approx(0.60, abs=0.005)),)
+    # A zoom still turns around the eyes.
+    assert span.eyes[0] == pytest.approx(0.5 - 0.045 / found.crop_width, abs=0.01)
+
+
 def test_the_crop_jumps_between_the_last_picture_of_a_camera_and_the_first_of_the_next():
     first, second = [[face(0.25, eye_line=0.30)]] * 12, [[face(0.75, eye_line=0.45)]] * 12
     found, end = built(*first, *second, changes=[cut(12)])
@@ -248,7 +318,7 @@ def test_a_face_that_crosses_the_picture_is_followed():
     (span,) = found.track(0, end)
     for index in range(60):
         seen = found.windows[0][0].tracks[0].seen[index][1]
-        low, high = found._holding(seen)
+        low, high = found._holding([seen])
         # The crop itself stops at the edge of the picture.
         center = max(found.crop_width / 2, center_at(span.keys, index * STEP))
         assert low - 1e-6 <= center <= high + 1e-6

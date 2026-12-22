@@ -7,8 +7,8 @@ times per second, by Apple's Vision framework through a small tool of ours
 (``native/facemap``), and only on the shots a clip is made of.
 
 The tool measures; this module decides where the source changes camera, which face is
-the same person from frame to frame, who speaks, and which crop holds them. It is all
-arithmetic on the tool's JSON, so it is tested without a Mac.
+the same person from frame to frame, and which crop holds the one who speaks
+(speakers.py). It is all arithmetic on the tool's JSON, so it is tested without a Mac.
 
 Having no map is a normal state: on Linux, before the tool is built, when it fails or
 takes too long, ``map_faces`` answers None and the clip is framed as it was before.
@@ -22,9 +22,10 @@ from __future__ import annotations
 import json
 import math
 import os
-from bisect import bisect_right
+from bisect import bisect_left
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import cached_property
 from itertools import pairwise
 from statistics import mean, median
 
@@ -35,6 +36,7 @@ from ..settings import get_settings
 from .crop_path import TICK_MS, Tick, center_at, follow
 from .edl import CropSpan
 from .ffmpeg import FFmpegError, _run
+from .speakers import Look, Person, Shot, Speech, Voice, who_speaks
 
 log = structlog.get_logger()
 
@@ -72,10 +74,13 @@ _PASSING = 0.02
 # A face under this share of the largest one belongs to the background. The lips of so
 # small a face also shake in the measure as much as if it spoke.
 _BACKGROUND = 0.55
-# Lips are compared between samples at most this far apart, and on at least so many.
-_LIPS_GAP_MS, _LIPS_PAIRS = 1.5 * _STEP_MS, 4
-# Only a mouth that moves this many times more than any other settles who speaks.
-_CLEARLY = 1.6
+# Turned further than this from the camera, in radians, a face looks to a side.
+_ASIDE = 0.5
+# The crop does not go to somebody for less than this at the start or the end of a shot.
+_SHORT_TURN_MS = 1000
+# People who talk in turn are held together when the eyes of all of them fit in this
+# share of the crop: to jump from one to the other would only shake the same picture.
+_TOGETHER = 0.65
 
 # --- the crop -------------------------------------------------------------------
 _CANVAS = 9 / 16
@@ -111,9 +116,13 @@ class Face:
     height: float
     eyes: tuple[tuple[float, float], ...] = ()  # both, or none
     mouth: float | None = None  # opening of the lips, as a share of the face height
+    stir: tuple[float, float] | None = None  # changes at the mouth and above it (0-255)
+    yaw: float = 0.0  # radians, positive when it looks to the right of the picture
 
     @property
     def center_x(self) -> float:
+        """Where a crop looks. The box of a head seen from the side goes from its ear to
+        its nose: centred on it, the head stays whole and has room in front of it."""
         return self.x + self.width / 2
 
     @property
@@ -129,9 +138,7 @@ class Face:
         return self.x + 0.3 * self.width, self.x + 0.7 * self.width
 
     @property
-    def look_x(self) -> float:
-        """Where the crop looks: between the eyes. On a profile this is the front of the
-        face, which leaves room on the side it looks to."""
+    def eye_x(self) -> float:
         return mean(self.eye_span)
 
 
@@ -148,8 +155,11 @@ class Track:
     number: int
     seen: list[tuple[float, Face]] = field(default_factory=list)
 
-    def between(self, start: float, end: float) -> list[tuple[float, Face]]:
-        return [(ms, face) for ms, face in self.seen if start <= ms <= end]
+    def at(self, ms: float, reach: float = _STALE_MS) -> Face | None:
+        """The face as it was seen closest to ``ms``, None when that is too far."""
+        index = bisect_left(self.seen, ms, key=lambda item: item[0])
+        near = min(self.seen[max(0, index - 1):index + 1], key=lambda item: abs(item[0] - ms))
+        return near[1] if abs(near[0] - ms) <= reach else None
 
 
 @dataclass(frozen=True)
@@ -160,6 +170,21 @@ class Scene:
     end: float
     samples: tuple[Sample, ...]
     tracks: tuple[Track, ...]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """Whom the crop holds for a while: the one who speaks, or several people who talk
+    in turn in the same crop. Nobody in a place without faces."""
+
+    start: float
+    end: float
+    held: tuple[Track, ...] = ()
+
+    def at(self, ms: float) -> tuple[Face, ...]:
+        # Room is kept for somebody who turns away while the others are held.
+        reach = _STALE_MS if len(self.held) == 1 else math.inf
+        return tuple(face for track in self.held if (face := track.at(ms, reach)) is not None)
 
 
 @dataclass(frozen=True)
@@ -191,9 +216,13 @@ def _face(raw: dict) -> Face:
     if not (width > 0 and height > 0 and all(map(math.isfinite, (x, y, width, height)))):
         raise _BadReport("a face without a size")
     eyes = tuple((float(ex), float(ey)) for ex, ey in raw.get("eyes") or ())
-    mouth = raw.get("mouth")
-    return Face(x, y, width, height, eyes if len(eyes) == 2 else (),
-                None if mouth is None else float(mouth))
+    mouth, stir = raw.get("mouth"), raw.get("stir")
+    return Face(
+        x, y, width, height, eyes if len(eyes) == 2 else (),
+        None if mouth is None else float(mouth),
+        None if stir is None else (float(stir[0]), float(stir[1])),
+        float(raw.get("yaw") or 0.0),
+    )
 
 
 def _is_cut(change: dict) -> bool:
@@ -304,21 +333,33 @@ class FaceMap:
     """Faces measured in some windows of one source. See the module's docstring."""
 
     aspect: float  # width / height of the picture
+    pixels: float  # its height when it was measured
     windows: tuple[tuple[Scene, ...], ...]
+    voices: tuple[Voice, ...]
     words: tuple[tuple[float, float], ...]  # when someone speaks, in ms
 
     @classmethod
     def from_report(cls, report: dict, words: Iterable[TranscriptWord]) -> FaceMap:
         """Raises ``ValueError`` when the report is not what the tool writes."""
         try:
-            aspect = float(report["width"]) / float(report["height"])
+            height = float(report["height"])
+            aspect = float(report["width"]) / height
             windows = tuple(tuple(_scenes(w, 1 / aspect)) for w in report["windows"])
+            # No sound, or a tool built before it listened: the mouths alone tell.
+            voices = tuple(
+                Voice(float(w["start_ms"]), float(report["voice_step_ms"]), tuple(
+                    tuple(map(float, row)) for row in w["voice"]
+                ))
+                for w in report["windows"] if w.get("voice")
+            )
         except (KeyError, TypeError, IndexError, ZeroDivisionError) as exc:
             raise _BadReport(f"unreadable report: {type(exc).__name__}") from exc
-        return cls(aspect, windows, tuple((w.start * 1000, w.end * 1000) for w in words))
+        spoken = tuple((w.start * 1000, w.end * 1000) for w in words)
+        return cls(aspect, height, windows, voices, spoken)
 
     def joined(self, other: FaceMap) -> FaceMap:
-        return FaceMap(self.aspect, self.windows + other.windows, self.words)
+        return FaceMap(self.aspect, self.pixels, self.windows + other.windows,
+                       self.voices + other.voices, self.words)
 
     @property
     def crop_width(self) -> float:
@@ -334,25 +375,28 @@ class FaceMap:
 
     def framing(self, start: float, end: float) -> FaceFraming | None:
         """The fixed crop that holds the speaker best, None when no face is seen."""
-        scenes = self._scenes_between(start, end)
-        seen = [face for scene in scenes
-                if (speaker := self._speaker(scene, start * 1000, end * 1000)) is not None
-                for _, face in speaker.between(start * 1000, end * 1000)]
+        looked = [sample.ms for scene in self._scenes_between(start, end)
+                  for sample in scene.samples if start * 1000 <= sample.ms <= end * 1000]
+        turns = [turn for scene in self._scenes_between(start, end)
+                 for turn in self._turns(scene, start * 1000, end * 1000)]
+        seen = [
+            faces for ms in looked
+            if (turn := next((t for t in reversed(turns) if t.start <= ms), None))
+            and (faces := turn.at(ms))
+        ]
         if not seen:
             return None
-        looked = sum(start * 1000 <= sample.ms <= end * 1000
-                     for scene in scenes for sample in scene.samples)
-        ranges = [self._holding(face) for face in seen]
-        center = _most_held(ranges, median(face.look_x for face in seen))
-        ordered = sorted(face.look_x for face in seen)
-        tail = len(ordered) // 20
+        ranges = [self._holding(faces) for faces in seen]
+        places = sorted(map(_middle, seen))
+        center = _most_held(ranges, median(places))
+        tail = len(places) // 20
         return FaceFraming(
             center_x=center,
-            eye_y=median(face.eye_y for face in seen),
-            face_height=median(face.height for face in seen),
-            movement=ordered[-1 - tail] - ordered[tail],
+            eye_y=median(mean(face.eye_y for face in faces) for faces in seen),
+            face_height=_height(seen),
+            movement=places[-1 - tail] - places[tail],
             people=self._people(start, end),
-            presence=len(seen) / looked,
+            presence=len(seen) / len(looked),
             held=sum(low <= center <= high for low, high in ranges) / len(ranges),
         )
 
@@ -360,26 +404,27 @@ class FaceMap:
         """The crop that follows the speaker, a little before and after the window.
 
         Still when it can be, gliding when it has to, jumping only where the source
-        changes camera (crop_path.py). Empty when no face is seen in the window.
+        changes camera or where somebody else speaks (crop_path.py). Empty when no face
+        is seen in the window.
         """
         if self.framing(start, end) is None:
             return ()
         first = max(start - MARGIN_SECONDS, self._window(start, end)[0].start / 1000)
         last = min(end + MARGIN_SECONDS, self._window(start, end)[-1].end / 1000)
         ticks: list[Tick] = []
-        faces: list[Face | None] = []
+        faces: list[tuple[Face, ...]] = []
         for scene in self._scenes_between(first, last):
-            # The words of the shot tell who speaks, also just before and after them.
-            speaker = self._speaker(
-                scene, max(start * 1000, scene.start), min(end * 1000, scene.end)
-            ) or self._speaker(scene, scene.start, scene.end)
-            for tick, face in self._ticks(
-                speaker.seen if speaker else [],
-                max(first * 1000, scene.start), min(last * 1000, scene.end),
-                cut=bool(ticks),
-            ):
-                ticks.append(tick)
-                faces.append(face)
+            since, until = max(first * 1000, scene.start), min(last * 1000, scene.end)
+            # The turns of the shot itself also hold just before and after it.
+            inside = max(start * 1000, scene.start), min(end * 1000, scene.end)
+            turns = self._turns(scene, *(inside if inside[0] < inside[1] else (since, until)))
+            turns = turns or [Turn(since, until)]
+            turns[0] = replace(turns[0], start=since)
+            turns[-1] = replace(turns[-1], end=until)
+            for turn in turns:
+                for tick, held in self._ticks(turn, may_jump=bool(ticks)):
+                    ticks.append(tick)
+                    faces.append(held)
         stretches = follow(ticks, crop_width=self.crop_width)
         ends = [index for index, _ in stretches[1:]] + [len(ticks)]
         return tuple(
@@ -387,7 +432,7 @@ class FaceMap:
                 # Two instants less than a millisecond apart are the same one.
                 tuple({round(ms): round(center, 5) for ms, center in keys}.items()),
                 self._eyes(ticks[index:stop], faces[index:stop], keys),
-                _height(faces[index:stop]),
+                round(_height(faces[index:stop]), 4),
             )
             for (index, keys), stop in zip(stretches, ends, strict=True)
         )
@@ -418,44 +463,41 @@ class FaceMap:
         return [scene for scene in self._window(start, end)
                 if scene.start < end * 1000 and scene.end > start * 1000]
 
-    def _ticks(
-        self, seen: list[tuple[float, Face]], start: float, end: float, *, cut: bool
-    ) -> Iterable[tuple[Tick, Face | None]]:
-        """What there is to follow in one scene, at regular instants."""
-        steps = int((end - start) / TICK_MS)
-        weight = (end - start) / TICK_MS / (steps + 1)
+    def _ticks(self, turn: Turn, *, may_jump: bool) -> Iterable[tuple[Tick, tuple[Face, ...]]]:
+        """What there is to follow during one turn, at regular instants."""
+        lasts = turn.end - turn.start
+        steps = int(lasts / TICK_MS)
+        weight = lasts / TICK_MS / (steps + 1)
         for index in range(steps + 1):
-            ms = start + index * (end - start) / max(1, steps)
-            near = min(seen, key=lambda item: abs(item[0] - ms), default=None)
-            opens = cut and index == 0
-            if end - start < _FLASH_MS or (near and abs(near[0] - ms) > _STALE_MS):
-                yield Tick(ms, None, cut=opens), None
-            elif near is None:
+            ms, jumps = turn.start + index * lasts / max(1, steps), may_jump and index == 0
+            if not turn.held and lasts >= _FLASH_MS:
                 # A place without anybody: its middle, unless the crop is well where it is.
-                yield Tick(ms, 0.5, weight=_NOBODY * weight, cut=opens), None
+                yield Tick(ms, 0.5, weight=_NOBODY * weight, cut=jumps), ()
+            elif lasts >= _FLASH_MS and (faces := turn.at(ms)):
+                yield Tick(ms, _middle(faces), *self._holding(faces), weight, jumps), faces
             else:
-                low, high = self._holding(near[1])
-                yield Tick(ms, near[1].look_x, low, high, weight, opens), near[1]
+                yield Tick(ms, None, cut=jumps), ()
 
     def _eyes(
-        self, ticks: Sequence[Tick], faces: Sequence[Face | None],
+        self, ticks: Sequence[Tick], seen: Sequence[tuple[Face, ...]],
         keys: Sequence[tuple[float, float]],
     ) -> tuple[float, float]:
         """Where the eyes are in the cropped picture, on average."""
         places = [
-            (0.5 + (face.look_x - center_at(keys, tick.ms)) / self.crop_width, face.eye_y)
-            for tick, face in zip(ticks, faces, strict=True) if face is not None
+            (0.5 + (mean(face.eye_x for face in faces) - center_at(keys, tick.ms))
+             / self.crop_width, mean(face.eye_y for face in faces))
+            for tick, faces in zip(ticks, seen, strict=True) if faces
         ]
         if not places:
             return 0.5, _EYE_LINE
         x, y = (median(axis) for axis in zip(*places, strict=True))
         return round(min(1.0, max(0.0, x)), 4), round(min(1.0, max(0.0, y)), 4)
 
-    def _holding(self, face: Face) -> tuple[float, float]:
-        """The crop centres that keep both eyes in the picture, off its edges."""
-        left, right = face.eye_span
+    def _holding(self, faces: Sequence[Face]) -> tuple[float, float]:
+        """The crop centres that keep all these eyes in the picture, off its edges."""
+        left, right = _eyes_from_to(faces)
         reach = self.crop_width * (0.5 - _EYE_ROOM)
-        if right - left > 2 * reach:  # a face wider than the crop: its middle
+        if right - left > 2 * reach:  # wider than the crop: the middle
             return (left + right) / 2, (left + right) / 2
         return right - reach, left + reach
 
@@ -470,57 +512,86 @@ class FaceMap:
                     ))
         return round(median(counts)) if counts else 0
 
-    def _speaker(self, scene: Scene, start: float, end: float) -> Track | None:
-        """The face to hold while ``scene`` is on screen: the one whose mouth moves
-        during the words, else the largest, most central and most present one."""
-        looked = sum(start <= sample.ms <= end for sample in scene.samples)
-        height: dict[int, float] = {}
-        for track in scene.tracks:
-            seen = track.between(start, end)
-            if seen and len(seen) / looked * (
-                tall := median(face.height for _, face in seen)
-            ) >= _PASSING:
-                height[track.number] = tall
-        if not height:
-            return None
-        near = [track for track in scene.tracks
-                if height.get(track.number, 0) >= _BACKGROUND * max(height.values())]
-        if len(near) > 1:
-            # The words of the shot first; the whole scene when they are too few to tell.
-            for first, last in ((start, end), (scene.start, scene.end)):
-                moving = sorted(((self._lips(track, first, last), track.number)
-                                 for track in near), reverse=True)
-                if moving[0][0] > _CLEARLY * moving[1][0]:
-                    near = [track for track in near if track.number == moving[0][1]]
-                    break
-
-        def prominence(track: Track) -> float:
-            seen = track.between(start, end)
-            aside = abs(median(face.center_x for _, face in seen) - 0.5)
-            return len(seen) * height[track.number] * (1 - aside)
-
-        return max(near, key=prominence)
-
-    def _lips(self, track: Track, start: float, end: float) -> float:
-        """How much the lips move from one sample to the next while someone speaks."""
-        moves = [
-            abs(new.mouth - old.mouth)
-            for (then, old), (now, new) in pairwise(track.seen)
-            if old.mouth is not None and new.mouth is not None
-            and start <= then and now <= end and now - then <= _LIPS_GAP_MS
-            and self._spoken((then + now) / 2)
+    def _turns(self, scene: Scene, start: float, end: float) -> list[Turn]:
+        """Whom to hold from when to when, in the part of the scene between two times."""
+        turns = [
+            Turn(max(since, start), min(until, end), (track,))
+            for (since, track), (until, _) in pairwise(
+                (*self._speaking[id(scene)], (scene.end, None)))
+            if since < end and until > start
         ]
-        return median(moves) if len(moves) >= _LIPS_PAIRS else 0.0
+        # Cut short by the edge of the shot: whoever is next to it is held there too.
+        while len(turns) > 1 and turns[0].end - turns[0].start < _SHORT_TURN_MS:
+            turns[:2] = [replace(turns[1], start=turns[0].start)]
+        while len(turns) > 1 and turns[-1].end - turns[-1].start < _SHORT_TURN_MS:
+            turns[-2:] = [replace(turns[-2], end=turns[-1].end)]
+        everybody = tuple({turn.held[0].number: turn.held[0] for turn in turns}.values())
+        if len(everybody) > 1 and self._fit_together(everybody, turns[0].start, turns[-1].end):
+            return [Turn(turns[0].start, turns[-1].end, everybody)]
+        return turns
 
-    def _spoken(self, ms: float) -> bool:
-        index = bisect_right(self.words, (ms, math.inf)) - 1
-        return index >= 0 and ms <= self.words[index][1]
+    def _fit_together(self, people: Sequence[Track], start: float, end: float) -> bool:
+        together = [
+            _eyes_from_to(faces)
+            for ms, _ in people[0].seen if start <= ms <= end
+            if all(faces := [track.at(ms) for track in people])
+        ]
+        return bool(together) and median(
+            right - left for left, right in together) <= _TOGETHER * self.crop_width
+
+    @cached_property
+    def _speaking(self) -> dict[int, tuple[tuple[float, Track], ...]]:
+        """For each scene (by identity), whom to hold and from when on. Decided for all
+        the windows at once: they teach each other the voices."""
+        scenes = [scene for window in self.windows for scene in window]
+        people = [_people_who_matter(scene) for scene in scenes]
+        shots = [
+            Shot(scene.start, scene.end, tuple(self._person(track, scene) for track in tracks))
+            for scene, tracks in zip(scenes, people, strict=True)
+        ]
+        return {
+            id(scene): tuple((since, tracks[who]) for since, who in turns)
+            for scene, tracks, turns in zip(
+                scenes, people, who_speaks(shots, Speech(self.words), self.voices), strict=True)
+        }
+
+    def _person(self, track: Track, scene: Scene) -> Person:
+        faces = [face for _, face in track.seen]
+        height, place = median(f.height for f in faces), median(f.center_x for f in faces)
+        yaw = median(f.yaw for f in faces)
+        return Person(
+            looks=tuple(Look(ms, face.mouth, face.stir) for ms, face in track.seen),
+            pixels=height * self.pixels,
+            x=place,
+            side=(yaw > _ASIDE) - (yaw < -_ASIDE),
+            prominence=len(faces) / len(scene.samples) * height * (1 - abs(place - 0.5)),
+        )
 
 
-def _height(faces: Sequence[Face | None]) -> float:
-    """How tall the followed face is, 0 when nobody is seen."""
-    heights = [face.height for face in faces if face is not None]
-    return round(min(1.0, median(heights)), 4) if heights else 0.0
+def _people_who_matter(scene: Scene) -> list[Track]:
+    """The faces of a scene without the passers-by and the background."""
+    height = {
+        track.number: tall for track in scene.tracks
+        if len(track.seen) / len(scene.samples) * (
+            tall := median(face.height for _, face in track.seen)) >= _PASSING
+    }
+    least = _BACKGROUND * max(height.values(), default=0.0)
+    return [track for track in scene.tracks if height.get(track.number, -1.0) >= least]
+
+
+def _middle(faces: Sequence[Face]) -> float:
+    return mean(face.center_x for face in faces)
+
+
+def _eyes_from_to(faces: Sequence[Face]) -> tuple[float, float]:
+    """From the first eye on the left to the last one on the right."""
+    return min(face.eye_span[0] for face in faces), max(face.eye_span[1] for face in faces)
+
+
+def _height(seen: Sequence[tuple[Face, ...]]) -> float:
+    """How tall the face that is held is, 0 when nobody is seen."""
+    heights = [max(face.height for face in faces) for faces in seen if faces]
+    return min(1.0, median(heights)) if heights else 0.0
 
 
 def _most_held(ranges: Sequence[tuple[float, float]], middle: float) -> float:

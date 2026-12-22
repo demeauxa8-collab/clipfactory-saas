@@ -12,6 +12,7 @@
 // frame itself: the crop has to change on the exact frame where the source does.
 
 import AVFoundation
+import Accelerate
 import CoreVideo
 import Foundation
 import Vision
@@ -21,6 +22,9 @@ import Vision
 let maxPictureWidth = 1280
 // Pictures waiting for Vision. More only holds memory: the neural engine takes them in turn.
 let detectionsInFlight = 4
+// Between two pictures looked at, the ones kept to see what moves in a face, and the
+// time between them: the speech of the lips, not the noise of a 60 Hz source.
+let trailLength = 6, trailStep = 0.03
 
 struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -40,6 +44,10 @@ struct Face: Encodable {
     let mouth: Double?       // opening of the lips, as a share of the height of the face
     let yaw: Double?         // radians: 0 faces the camera, about 1.5 is a profile
     let confidence: Double
+    // When there are several faces: how much the mouth, then the eyes and the forehead,
+    // change from one frame to the next, out of 255. Small or turned lips are not
+    // measured well; that they move still shows.
+    var stir: [Double]?
 }
 
 struct Sample: Encodable {
@@ -60,10 +68,12 @@ struct WindowReport: Encodable {
     let end_ms: Double
     let frames: [Sample]
     let changes: [Change]
+    let voice: [[Double]]    // one row per step of VoiceMeter, empty without sound
 }
 
 struct Report: Encodable {
-    let version = 1
+    let version = 2
+    let voice_step_ms = VoiceMeter.stepSeconds * 1000
     let decoder: String
     let width: Int
     let height: Int
@@ -418,11 +428,14 @@ final class FaceFinder: @unchecked Sendable {
 
     init(orientation: CGImagePropertyOrientation) { self.orientation = orientation }
 
-    func find(in picture: Picture) {
+    /// ``trail`` holds the few pictures before this one, in the same shot.
+    func find(in picture: Picture, after trail: [Picture] = []) {
         slots.wait()
         queue.async(group: group) { [self] in
             defer { slots.signal() }
-            let result = Result { try autoreleasepool { try faces(in: picture.pixels) } }
+            let result = Result {
+                try autoreleasepool { try faces(in: picture.pixels, after: trail.map(\.pixels)) }
+            }
             lock.lock()
             defer { lock.unlock() }
             switch result {
@@ -440,15 +453,22 @@ final class FaceFinder: @unchecked Sendable {
         return samples.sorted { $0.ms < $1.ms }
     }
 
-    private func faces(in pixels: CVPixelBuffer) throws -> [Face] {
+    private func faces(in pixels: CVPixelBuffer, after trail: [CVPixelBuffer]) throws -> [Face] {
         let request = VNDetectFaceLandmarksRequest()
         request.revision = VNDetectFaceLandmarksRequestRevision3
         request.constellation = .constellation76Points
         try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
         var size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
         if [.left, .right].contains(orientation) { size = CGSize(width: size.height, height: size.width) }
-        return (request.results ?? []).map { measure($0, in: size) }
-            .sorted { $0.box[2] * $0.box[3] > $1.box[2] * $1.box[3] }
+        let found = request.results ?? []
+        // The pixels of a turned picture are not where its faces are said to be.
+        let compared = found.count > 1 && orientation == .up ? trail + [pixels] : []
+        return found.map { observation in
+            var face = measure(observation, in: size)
+            let lips = observation.landmarks?.outerLips.flatMap { center($0, size) }
+            face.stir = Patch.stir(of: face.box, lips: lips, in: compared)
+            return face
+        }.sorted { $0.box[2] * $0.box[3] > $1.box[2] * $1.box[3] }
     }
 
     private func measure(_ face: VNFaceObservation, in size: CGSize) -> Face {
@@ -491,6 +511,185 @@ final class FaceFinder: @unchecked Sendable {
     }
 }
 
+// MARK: - What moves in a face
+
+/// The brightness of a face on a fixed grid, so that a small one and a large one compare.
+struct Patch {
+    static let side = 48, margin = 0.25  // widths of the face taken around it
+    static let reach = 3                 // cells a head can travel between two frames
+    private let cells: [Float]
+
+    private init(_ pixels: CVPixelBuffer, _ box: [Double]) {
+        CVPixelBufferLockBaseAddress(pixels, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        var cells = [Float](repeating: 0, count: Self.side * Self.side)
+        if let base = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) {
+            let luma = base.assumingMemoryBound(to: UInt8.self)
+            let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
+            let width = Double(CVPixelBufferGetWidth(pixels))
+            let height = Double(CVPixelBufferGetHeight(pixels))
+            let left = (box[0] - Self.margin * box[2]) * width
+            let top = (box[1] - Self.margin * box[3]) * height
+            let stepX = box[2] * (1 + 2 * Self.margin) * width / Double(Self.side)
+            let stepY = box[3] * (1 + 2 * Self.margin) * height / Double(Self.side)
+            // A cell wider than a pixel is the mean of a few points of it.
+            let points = max(1, min(4, Int(stepY.rounded())))
+            for row in 0..<Self.side {
+                for column in 0..<Self.side {
+                    var sum: Float = 0
+                    for i in 0..<points {
+                        for j in 0..<points {
+                            let x = left + (Double(column) + (Double(j) + 0.5) / Double(points)) * stepX
+                            let y = top + (Double(row) + (Double(i) + 0.5) / Double(points)) * stepY
+                            let cx = min(max(0, x - 0.5), width - 2), cy = min(max(0, y - 0.5), height - 2)
+                            let px = Int(cx), py = Int(cy)
+                            let fx = Float(cx - Double(px)), fy = Float(cy - Double(py))
+                            let at = luma + py * stride + px
+                            sum += (Float(at[0]) * (1 - fx) + Float(at[1]) * fx) * (1 - fy)
+                                + (Float(at[stride]) * (1 - fx) + Float(at[stride + 1]) * fx) * fy
+                        }
+                    }
+                    cells[row * Self.side + column] = sum / Float(points * points)
+                }
+            }
+        }
+        self.cells = cells
+    }
+
+    /// Mean difference inside ``rows`` x ``columns``, the other patch moved by (dx, dy).
+    private func difference(
+        _ other: Patch, _ rows: Range<Int>, _ columns: Range<Int>, _ dx: Int, _ dy: Int
+    ) -> Float {
+        var sum: Float = 0, count: Float = 0
+        for row in rows where (0..<Self.side).contains(row + dy) {
+            for column in columns where (0..<Self.side).contains(column + dx) {
+                sum += abs(cells[row * Self.side + column]
+                    - other.cells[(row + dy) * Self.side + column + dx])
+                count += 1
+            }
+        }
+        return count > 0 ? sum / count : 0
+    }
+
+    /// How much the mouth, then the top of the face, change from picture to picture once
+    /// the head is put back in place: what is left at the mouth is speech.
+    static func stir(of box: [Double], lips: [Double]?, in pictures: [CVPixelBuffer]) -> [Double]? {
+        guard pictures.count > 1, let lips else { return nil }
+        func inPatch(_ place: Double, _ start: Double, _ length: Double) -> Double {
+            ((place - start) / length + margin) / (1 + 2 * margin)
+        }
+        func cells(_ from: Double, _ to: Double) -> Range<Int> {
+            let first = min(side - 2, max(0, Int(from * Double(side))))
+            return first..<min(side, max(first + 2, Int(to * Double(side))))
+        }
+        let x = inPatch(lips[0], box[0], box[2]), y = inPatch(lips[1], box[1], box[3])
+        let mouth = (rows: cells(y - 0.11, y + 0.13), columns: cells(x - 0.17, x + 0.17))
+        let top = (rows: cells(0.18, 0.50), columns: cells(0.18, 0.82))
+        let patches = pictures.map { Patch($0, box) }
+        var moved = (mouth: Float(0), top: Float(0))
+        for (before, after) in zip(patches, patches.dropFirst()) {
+            var best = (cost: Float.infinity, dx: 0, dy: 0)
+            for dy in -reach...reach {
+                for dx in -reach...reach {
+                    let cost = before.difference(after, top.rows, top.columns, dx, dy)
+                        + 0.02 * Float(abs(dx) + abs(dy))
+                    if cost < best.cost { best = (cost, dx, dy) }
+                }
+            }
+            moved.mouth += before.difference(after, mouth.rows, mouth.columns, best.dx, best.dy)
+            moved.top += before.difference(after, top.rows, top.columns, best.dx, best.dy)
+        }
+        let pairs = Float(patches.count - 1)
+        return [rounded(Double(moved.mouth / pairs), 100), rounded(Double(moved.top / pairs), 100)]
+    }
+}
+
+// MARK: - Voices
+
+/// What the sound is like, ten times per second: its level, then the shape of its
+/// spectrum (mel cepstrum), which differs from one voice to another.
+struct VoiceMeter {
+    static let stepSeconds = 0.1
+    private static let rate = 16_000, hop = 160, length = 400, order: vDSP_Length = 9
+    private static let bands = 30, shapes = 19
+    private let bell = vDSP.window(ofType: Float.self, usingSequence: .hamming, count: length,
+                                   isHalfWindow: false)
+    private let triangles: [(first: Int, weights: [Float])]
+    private let waves: [[Float]]
+    private let fft = vDSP_create_fftsetup(order, FFTRadix(kFFTRadix2))
+
+    init() {
+        func mel(_ hertz: Double) -> Double { 2595 * log10(1 + hertz / 700) }
+        let low = mel(80), high = mel(7600), size = 1 << Self.order
+        let edges = (0..<Self.bands + 2).map { index -> Int in
+            let at = low + (high - low) * Double(index) / Double(Self.bands + 1)
+            return Int(Double(size + 1) * 700 * (pow(10, at / 2595) - 1) / Double(Self.rate))
+        }
+        triangles = (0..<Self.bands).map { band in
+            let (a, b, c) = (edges[band], edges[band + 1], edges[band + 2])
+            return (a, (a..<c).map { bin in
+                bin < b ? Float(bin - a) / Float(max(1, b - a)) : Float(c - bin) / Float(max(1, c - b))
+            })
+        }
+        waves = (1...Self.shapes).map { shape in
+            (0..<Self.bands).map { Float(cos(.pi / Double(Self.bands) * (Double($0) + 0.5) * Double(shape))) }
+        }
+    }
+
+    /// One row per step of the window: level, then shapes. Empty when there is no sound.
+    func rows(of path: String, _ window: Window, ffmpeg: String) -> [[Double]] {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = [
+            ffmpeg, "-hide_banner", "-nostats", "-nostdin", "-loglevel", "error",
+            "-ss", String(format: "%.3f", window.start),
+            "-t", String(format: "%.3f", window.end - window.start),
+            "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "\(Self.rate)", "-f", "f32le", "pipe:1",
+        ]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return [] }
+        let bytes = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        var sound = [Float](repeating: 0, count: bytes.count / MemoryLayout<Float>.size)
+        _ = sound.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
+        guard sound.count > Self.length else { return [] }
+        // Voices lose their high notes with distance: put them back.
+        for index in stride(from: sound.count - 1, to: 0, by: -1) { sound[index] -= 0.97 * sound[index - 1] }
+        let hops = Int(Self.stepSeconds * Double(Self.rate)) / Self.hop
+        let spectra = (0...(sound.count - Self.length) / Self.hop).map { spectrum(sound, at: $0 * Self.hop) }
+        return stride(from: 0, to: spectra.count, by: hops).map { first in
+            let step = spectra[first..<min(first + hops, spectra.count)]
+            return (0...Self.shapes).map { column in
+                rounded(Double(step.reduce(0) { $0 + $1[column] }) / Double(step.count), 100)
+            }
+        }
+    }
+
+    private func spectrum(_ sound: [Float], at start: Int) -> [Float] {
+        let size = 1 << Self.order
+        var real = [Float](repeating: 0, count: size / 2), imaginary = real
+        for index in 0..<Self.length {
+            let value = sound[start + index] * bell[index]
+            if index % 2 == 0 { real[index / 2] = value } else { imaginary[index / 2] = value }
+        }
+        var power = [Float](repeating: 0, count: size / 2)
+        real.withUnsafeMutableBufferPointer { re in
+            imaginary.withUnsafeMutableBufferPointer { im in
+                var split = DSPSplitComplex(realp: re.baseAddress!, imagp: im.baseAddress!)
+                vDSP_fft_zrip(fft!, &split, 1, Self.order, FFTDirection(kFFTDirection_Forward))
+                vDSP_zvmags(&split, 1, &power, 1, vDSP_Length(size / 2))
+            }
+        }
+        let levels = triangles.map { triangle -> Float in
+            log(vDSP.dot(triangle.weights, power[triangle.first..<triangle.first + triangle.weights.count])
+                / 4 + 1e-8)
+        }
+        return [vDSP.mean(levels)] + waves.map { vDSP.dot($0, levels) }
+    }
+}
+
 // MARK: - Main
 
 func reason(_ error: Error?) -> String {
@@ -500,13 +699,16 @@ func reason(_ error: Error?) -> String {
     return "\(detail.domain) \(detail.code)"
 }
 
-func survey(_ windows: [Window], of source: PictureSource, fps: Double) throws -> ([WindowReport], CGSize) {
+func survey(
+    _ windows: [Window], of source: PictureSource, fps: Double, voice: (Window) -> [[Double]]
+) throws -> ([WindowReport], CGSize) {
     var size = CGSize.zero
     let reports = try windows.map { window -> WindowReport in
         let finder = FaceFinder(orientation: source.orientation)
         var series = ChangeSeries()
         var previous: (picture: Picture, print: Thumbprint, looked: Bool)?
         var tick = 0
+        var trail: [Picture] = []
         try source.read(window) { picture in
             autoreleasepool {
                 let thumbprint = Thumbprint(picture.pixels)
@@ -514,7 +716,14 @@ func survey(_ windows: [Window], of source: PictureSource, fps: Double) throws -
                 let due = picture.time >= window.start + Double(tick) / fps - 0.0005
                 let broken = series.lastStandsOut
                 if let previous, broken, !previous.looked { finder.find(in: previous.picture) }
-                if due || broken { finder.find(in: picture) }
+                if broken { trail = [] }
+                if due || broken {
+                    finder.find(in: picture, after: trail)
+                    trail = []
+                }
+                if picture.time - (trail.last?.time ?? -1) >= trailStep {
+                    trail = trail.suffix(trailLength - 1) + [picture]
+                }
                 while window.start + Double(tick) / fps - 0.0005 <= picture.time { tick += 1 }
                 previous = (picture, thumbprint, due || broken)
             }
@@ -526,7 +735,7 @@ func survey(_ windows: [Window], of source: PictureSource, fps: Double) throws -
         }
         return WindowReport(
             start_ms: milliseconds(window.start), end_ms: milliseconds(window.end),
-            frames: try finder.finish(), changes: series.changes()
+            frames: try finder.finish(), changes: series.changes(), voice: voice(window)
         )
     }
     guard size.width > 0 else { throw Failure("no picture in the windows") }
@@ -602,11 +811,14 @@ do {
         exit(0)
     }
     let options = try Options(Array(CommandLine.arguments.dropFirst()))
+    let meter = VoiceMeter()
+    let voice = { meter.rows(of: options.video, $0, ffmpeg: options.ffmpeg) }
     var report: Report?
     if options.decoder != "ffmpeg" {
         do {
             let source = try await AssetSource(path: options.video)
-            let (windows, size) = try survey(options.windows, of: source, fps: options.fps)
+            let (windows, size) = try survey(
+                options.windows, of: source, fps: options.fps, voice: voice)
             report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
                             windows: windows)
         } catch where options.decoder == "auto" {
@@ -615,7 +827,8 @@ do {
     }
     if report == nil {
         let source = PipedSource(path: options.video, ffmpeg: options.ffmpeg)
-        let (windows, size) = try survey(options.windows, of: source, fps: options.fps)
+        let (windows, size) = try survey(
+                options.windows, of: source, fps: options.fps, voice: voice)
         report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
                         windows: windows)
     }
