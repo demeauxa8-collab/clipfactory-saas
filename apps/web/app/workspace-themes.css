@@ -1,0 +1,255 @@
+/* The four themes of the signed-in app, and the only colours it may use.
+   Every theme sets every token: scripts/themes.test.mjs checks that, the
+   contrasts, and that no colour is written anywhere else.
+   A preview of a theme inside another one takes the same block. */
+
+/* Names Tailwind needs to generate bg-action, text-ok… The public site uses
+   none of them; inside the app the blocks below decide. */
+@theme {
+  --color-surface: #2c2d31;
+  --color-popover: #36373c;
+  --color-popover-foreground: #ecedf0;
+  --color-input: #8f929b;
+  --color-action: #ecedf0;
+  --color-action-hover: #d3d5da;
+  --color-action-foreground: #1b1c1f;
+  --color-primary: #86b6ee;
+  --color-primary-hover: #a3c8f3;
+  --color-primary-foreground: #14202e;
+  --color-primary-soft: #2f3f52;
+  --color-track: #46484f;
+  --color-tick: #979aa4;
+  --color-ok: #7bd3a0;
+  --color-ok-soft: #264234;
+  --color-wait: #efc266;
+  --color-wait-soft: #463a20;
+  --color-destructive: #ff9d92;
+  --color-destructive-soft: #4d2f30;
+  --color-rail: #1f2023;
+  --color-rail-foreground: #ecedf0;
+  --color-rail-muted: #3a3b40;
+  --color-rail-muted-foreground: #b0b3bc;
+  --color-rail-border: #44464c;
+  --color-rail-surface: #2c2d31;
+  --color-rail-input: #8f929b;
+  --color-rail-primary: #86b6ee;
+  --color-film: #0c0d0f;
+  --color-film-foreground: #ffffff;
+  --color-film-action: #3a3b40;
+  --color-scrim: rgb(0 0 0 / 0.55);
+}
+
+/* Salle de montage: the neutral dark of an editing suite. The default. */
+:root:has([data-app="workspace"]),
+[data-theme-preview="montage"] {
+  --color-background: #222326;
+  --color-foreground: #ecedf0;
+  --color-surface: #2c2d31;
+  --color-popover: #36373c;
+  --color-popover-foreground: #ecedf0;
+  --color-muted: #3a3b40;
+  --color-muted-foreground: #b0b3bc;
+  --color-border: #44464c;
+  --color-input: #8f929b;
+  --color-action: #ecedf0;
+  --color-action-hover: #d3d5da;
+  --color-action-foreground: #1b1c1f;
+  --color-primary: #86b6ee;
+  --color-primary-hover: #a3c8f3;
+  --color-primary-foreground: #14202e;
+  --color-primary-soft: #2f3f52;
+  --color-ring: #86b6ee;
+  --color-accent: #86b6ee;
+  --color-accent-foreground: #14202e;
+  --color-track: #46484f;
+  --color-tick: #979aa4;
+  --color-ok: #7bd3a0;
+  --color-ok-soft: #264234;
+  --color-success: #7bd3a0;
+  --color-wait: #efc266;
+  --color-wait-soft: #463a20;
+  --color-destructive: #ff9d92;
+  --color-destructive-soft: #4d2f30;
+  --color-danger: #ff9d92;
+  --color-rail: #1f2023;
+  --color-rail-foreground: #ecedf0;
+  --color-rail-muted: #3a3b40;
+  --color-rail-muted-foreground: #b0b3bc;
+  --color-rail-border: #44464c;
+  --color-rail-surface: #2c2d31;
+  --color-rail-input: #8f929b;
+  --color-rail-primary: #86b6ee;
+  --color-film: #0c0d0f;
+  --color-film-foreground: #ffffff;
+  --color-film-action: #3a3b40;
+  --color-scrim: rgb(0 0 0 / 0.55);
+  --shadow-md: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+/* Encre: white paper, black ink, one orange for the clip. */
+:root:has([data-app="workspace"][data-app-theme="encre"]),
+[data-theme-preview="encre"] {
+  --color-background: #f5f5f5;
+  --color-foreground: #111111;
+  --color-surface: #ffffff;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #111111;
+  --color-muted: #eeeeee;
+  --color-muted-foreground: #5c5c5c;
+  --color-border: #e0e0e0;
+  --color-input: #868686;
+  --color-action: #111111;
+  --color-action-hover: #333333;
+  --color-action-foreground: #ffffff;
+  --color-primary: #c24800;
+  --color-primary-hover: #a63d00;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #faf7f5;
+  --color-ring: #c24800;
+  --color-accent: #c24800;
+  --color-accent-foreground: #ffffff;
+  --color-track: #e9e9e9;
+  --color-tick: #828282;
+  --color-ok: #17693f;
+  --color-ok-soft: #e6f4ec;
+  --color-success: #17693f;
+  --color-wait: #6b5600;
+  --color-wait-soft: #fbf3c4;
+  --color-destructive: #b01038;
+  --color-destructive-soft: #fce9ee;
+  --color-danger: #b01038;
+  --color-rail: #fafafa;
+  --color-rail-foreground: #111111;
+  --color-rail-muted: #eeeeee;
+  --color-rail-muted-foreground: #5c5c5c;
+  --color-rail-border: #e0e0e0;
+  --color-rail-surface: #ffffff;
+  --color-rail-input: #868686;
+  --color-rail-primary: #b34200;
+  --color-film: #0c0d0f;
+  --color-film-foreground: #ffffff;
+  --color-film-action: #3a3b40;
+  --color-scrim: rgb(12 13 15 / 0.3);
+  --shadow-md: 0 1px 2px rgb(12 13 15 / 0.06), 0 8px 24px -8px rgb(12 13 15 / 0.18);
+  color-scheme: light;
+}
+
+/* Bleu: the blue of the site. */
+:root:has([data-app="workspace"][data-app-theme="bleu"]),
+[data-theme-preview="bleu"] {
+  --color-background: #f5f6f8;
+  --color-foreground: #0f1216;
+  --color-surface: #ffffff;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f1216;
+  --color-muted: #eef0f3;
+  --color-muted-foreground: #596069;
+  --color-border: #dfe2e7;
+  --color-input: #828993;
+  --color-action: #0068d1;
+  --color-action-hover: #0057b0;
+  --color-action-foreground: #ffffff;
+  --color-primary: #0062c4;
+  --color-primary-hover: #0052a3;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #e8f1fc;
+  --color-ring: #0062c4;
+  --color-accent: #0062c4;
+  --color-accent-foreground: #ffffff;
+  --color-track: #e8ebef;
+  --color-tick: #7f858e;
+  --color-ok: #17693f;
+  --color-ok-soft: #e6f4ec;
+  --color-success: #17693f;
+  --color-wait: #835000;
+  --color-wait-soft: #fff2d4;
+  --color-destructive: #b42318;
+  --color-destructive-soft: #fdecea;
+  --color-danger: #b42318;
+  --color-rail: #fafbfc;
+  --color-rail-foreground: #0f1216;
+  --color-rail-muted: #eef0f3;
+  --color-rail-muted-foreground: #596069;
+  --color-rail-border: #dfe2e7;
+  --color-rail-surface: #ffffff;
+  --color-rail-input: #828993;
+  --color-rail-primary: #0062c4;
+  --color-film: #0c0d0f;
+  --color-film-foreground: #ffffff;
+  --color-film-action: #0068d1;
+  --color-scrim: rgb(12 13 15 / 0.3);
+  --shadow-md: 0 1px 2px rgb(12 13 15 / 0.06), 0 8px 24px -8px rgb(12 13 15 / 0.18);
+  color-scheme: light;
+}
+
+/* Pétrole: a teal rail beside a light page. */
+:root:has([data-app="workspace"][data-app-theme="petrole"]),
+[data-theme-preview="petrole"] {
+  --color-background: #f3f6f6;
+  --color-foreground: #0f1b1e;
+  --color-surface: #ffffff;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f1b1e;
+  --color-muted: #e9efef;
+  --color-muted-foreground: #536367;
+  --color-border: #d8e1e2;
+  --color-input: #7a898d;
+  --color-action: #0b6473;
+  --color-action-hover: #084f5b;
+  --color-action-foreground: #ffffff;
+  --color-primary: #0b6473;
+  --color-primary-hover: #084f5b;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #e1f0f2;
+  --color-ring: #0b6473;
+  --color-accent: #0b6473;
+  --color-accent-foreground: #ffffff;
+  --color-track: #e2eaeb;
+  --color-tick: #76878b;
+  --color-ok: #446a10;
+  --color-ok-soft: #eef5dd;
+  --color-success: #446a10;
+  --color-wait: #8a4b00;
+  --color-wait-soft: #ffefd9;
+  --color-destructive: #b3202c;
+  --color-destructive-soft: #fdebec;
+  --color-danger: #b3202c;
+  --color-rail: #0f3d46;
+  --color-rail-foreground: #f0f7f8;
+  --color-rail-muted: #1d525c;
+  --color-rail-muted-foreground: #a9c8cd;
+  --color-rail-border: #275a64;
+  --color-rail-surface: #17474f;
+  --color-rail-input: #7fa6ad;
+  --color-rail-primary: #8fd3df;
+  --color-film: #0c0d0f;
+  --color-film-foreground: #ffffff;
+  --color-film-action: #0b6473;
+  --color-scrim: rgb(12 13 15 / 0.3);
+  --shadow-md: 0 1px 2px rgb(12 13 15 / 0.06), 0 8px 24px -8px rgb(12 13 15 / 0.18);
+  color-scheme: light;
+}
+
+/* The side rail has its own ground: what sits on it reads the rail tokens. */
+.bg-rail {
+  --color-foreground: var(--color-rail-foreground);
+  --color-muted: var(--color-rail-muted);
+  --color-muted-foreground: var(--color-rail-muted-foreground);
+  --color-border: var(--color-rail-border);
+  --color-surface: var(--color-rail-surface);
+  --color-background: var(--color-rail);
+  --color-input: var(--color-rail-input);
+  --color-primary: var(--color-rail-primary);
+  --color-ring: var(--color-rail-primary);
+  color: var(--color-foreground);
+}
+
+/* A film keeps a dark ground. The shared player reads these names. */
+[data-player] {
+  --cf-canvas: var(--color-film);
+  --cf-ink: var(--color-film-foreground);
+  --cf-signal: var(--color-film-foreground);
+  --cf-focus: var(--color-film-foreground);
+  --cf-action: var(--color-film-action);
+}

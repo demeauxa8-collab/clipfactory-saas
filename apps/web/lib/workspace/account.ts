@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { Admission } from "@/components/workspace/add-video-form";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isAppTheme, type StoredTheme } from "@/lib/workspace/theme";
 
 type Plan = PaywallPlan & { max_series_sources: number };
 type Trial = {
@@ -15,6 +16,9 @@ type Trial = {
 export type AccountState = "paid" | "past_due" | "trial" | "trial_used" | "none";
 
 export type Account = {
+  /** Tells two accounts of one browser apart; says nothing about the person. */
+  key: string;
+  theme: StoredTheme;
   email: string | null;
   /** null when it could not be read: never shown as zero. */
   balance: number | null;
@@ -30,7 +34,7 @@ export type Account = {
 /** Plan, trial and credits of the signed-in account, read once per request under RLS. */
 export const getAccount = cache(async (): Promise<Account | null> => {
   const supabase = await createSupabaseServerClient();
-  const [auth, balanceResult, subscriptionResult, trialResult, plansResult] = await Promise.all([
+  const [auth, balanceResult, subscriptionResult, trialResult, plansResult, themeResult] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("credit_balances").select("balance").maybeSingle(),
     supabase
@@ -50,6 +54,7 @@ export const getAccount = cache(async (): Promise<Account | null> => {
         "code, name, price_eur_cents, credits_per_period, max_video_minutes, max_clips_per_video, max_series_sources",
       )
       .in("code", ["starter", "pro"]),
+    supabase.from("profiles").select("app_theme").maybeSingle(),
   ]);
   if (!auth.data.user) return null;
 
@@ -64,7 +69,13 @@ export const getAccount = cache(async (): Promise<Account | null> => {
   const balance = balanceResult.error ? null : Number(balanceResult.data?.balance ?? 0);
   const unread = Boolean(subscriptionResult.error || trialResult.error);
 
+  const stored: unknown = themeResult.data?.app_theme;
+  // 42703: the app is ahead of its migration, nobody has chosen yet.
+  const themeUnread = themeResult.error && themeResult.error.code !== "42703";
+
   return {
+    key: auth.data.user.id.slice(0, 8),
+    theme: themeUnread ? undefined : isAppTheme(stored) ? stored : null,
     email: auth.data.user.email ?? null,
     balance,
     state: unread

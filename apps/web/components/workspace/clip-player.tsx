@@ -59,7 +59,7 @@ export function ClipPlayer({
     return () => controller.abort();
   }, [clipId, attempt, t]);
 
-  const frame = "aspect-[9/16] w-full overflow-hidden rounded-md bg-foreground text-white";
+  const frame = "aspect-[9/16] w-full overflow-hidden rounded-md bg-film text-film-foreground";
 
   if (state.status === "ready")
     return (
@@ -94,7 +94,7 @@ export function ClipPlayer({
     return (
       <div role="alert" className={`${frame} flex flex-col items-center justify-center gap-2 p-6 text-center`}>
         <p className="text-[15px] font-semibold">{t("player.errorTitle")}</p>
-        <p className="text-[14px] leading-relaxed text-white/80">{state.message}</p>
+        <p className="text-[14px] leading-relaxed text-film-foreground/80">{state.message}</p>
         <Button
           variant="outline"
           className="mt-2 text-foreground"

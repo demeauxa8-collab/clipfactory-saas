@@ -180,7 +180,7 @@ export function SourceStrip({
                 onClick={() => onSeek(index)}
                 aria-label={`${t("ws.bench.playFrom")} : ${formatClock(segment.start)} – ${formatClock(segment.end)}, ${formatLength(segment.end - segment.start)}`}
                 className={cn(
-                  "@container flex h-9 min-w-0 items-center justify-center rounded-sm bg-primary text-[12px] font-semibold whitespace-nowrap text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface max-md:h-11",
+                  "@container flex h-9 min-w-0 items-center justify-center rounded-sm bg-primary text-[12px] font-semibold whitespace-nowrap text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface max-md:h-11",
                   // One passage is always the one playing: nothing to point out.
                   active === index && blocks.length > 1 && "shadow-[inset_0_-4px_0_var(--color-foreground)]",
                 )}
@@ -291,7 +291,7 @@ function DenseEdit({
               aria-label={`${t("ws.bench.playFrom")} : ${label(index)}`}
               aria-current={active === index ? "true" : undefined}
               className={cn(
-                "flex h-11 w-full items-center justify-center rounded-sm bg-primary text-[12px] font-semibold whitespace-nowrap text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+                "flex h-11 w-full items-center justify-center rounded-sm bg-primary text-[12px] font-semibold whitespace-nowrap text-primary-foreground outline-none transition-colors duration-150 hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
                 active === index && "shadow-[inset_0_-4px_0_var(--color-foreground)]",
               )}
             >

@@ -1,42 +1,12 @@
-/* Signed-in app: tokens and base rules, scoped to pages that render
+@import "./workspace-themes.css";
+
+/* Signed-in app: shape, type and motion. Colours are in workspace-themes.css.
+   Everything is scoped to pages that render
    [data-app="workspace"]. The public site, /login and /admin keep globals.css.
    :has() on the root (not a class on the shell) lets dialogs portalled into
    <body> read the same tokens. */
 
-/* Names Tailwind needs to generate bg-primary, bg-card… The site uses none of
-   them, so these values only matter inside the scope below. */
-@theme {
-  --color-primary: #7a2c5e;
-  --color-primary-foreground: #ffffff;
-  --color-primary-soft: #f6eef3;
-  --color-secondary: #f1f1f3;
-  --color-secondary-foreground: #0c0d0f;
-  --color-surface: #ffffff;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #0c0d0f;
-  --color-destructive: #b42318;
-  --color-destructive-soft: #fdecea;
-  --color-ok: #126b41;
-  --color-ok-soft: #e8f5ee;
-  --color-wait: #8a5300;
-  --color-wait-soft: #fff3d6;
-  --color-input: #868b94; /* 3.4:1 on white: a field must be identifiable */
-  --color-track: #eceef1;
-  --color-tick: #8b8f97;
-  --color-rail: #fbfbfc;
-}
-
 :root:has([data-app="workspace"]) {
-  --color-background: #f7f7f8;
-  --color-foreground: #0c0d0f;
-  --color-muted: #f1f1f3;
-  --color-muted-foreground: #5e626a;
-  --color-border: #e2e3e7;
-  --color-accent: #7a2c5e;
-  --color-accent-foreground: #ffffff;
-  --color-ring: #7a2c5e;
-  --color-danger: #b42318;
-  --color-success: #126b41;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 6px;
@@ -44,9 +14,7 @@
   --font-sans: var(--font-workspace), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-sans);
   --font-mono: var(--font-sans);
-  --shadow-md: 0 1px 2px rgb(12 13 15 / 0.06), 0 8px 24px -8px rgb(12 13 15 / 0.18);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  color-scheme: light;
   scroll-behavior: auto;
 }
 
@@ -112,10 +80,18 @@
   animation: ws-fade 150ms ease-out 300ms backwards;
 }
 
-/* The shared video player reads these names. A film keeps a dark ground. */
-[data-player] {
-  --cf-canvas: #0c0d0f;
-  --cf-ink: #ffffff;
-  --cf-action: #7a2c5e;
-  --cf-signal: #ffffff;
+/* Another theme: the whole screen fades to it, nothing moves. Components keep
+   their own colour transitions out of the way meanwhile. */
+:root:has([data-app="workspace"])::view-transition-old(root),
+:root:has([data-app="workspace"])::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+:root[data-theme-switching] * {
+  transition: none !important;
+}
+
+/* The first visit covers the page behind it. */
+:root:has([data-first-run]) {
+  overflow: hidden;
 }

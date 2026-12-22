@@ -30,7 +30,7 @@ function DialogContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="ws-overlay fixed inset-0 z-50 bg-black/30" />
+      <DialogPrimitive.Overlay className="ws-overlay fixed inset-0 z-50 bg-scrim" />
       <DialogPrimitive.Content
         className={cn(
           "fixed z-50 bg-popover text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring",

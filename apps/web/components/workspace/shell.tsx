@@ -13,6 +13,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { ProductMark } from "@/components/product/product-primitives";
+import { ThemeMenu } from "@/components/workspace/theme-menu";
 import { Button } from "@/components/workspace/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
 import { Input } from "@/components/workspace/ui/input";
@@ -223,6 +224,7 @@ function Nav({
             </span>
           ) : null}
         </Link>
+        <ThemeMenu className={cn(item, "mt-0.5 w-full")} />
         <form action="/auth/signout" method="post" className="mt-0.5 flex items-center gap-1 pl-2">
           <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground" title={account.email ?? undefined}>
             {account.email}

@@ -11,7 +11,7 @@
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 3px;
 }
 
@@ -132,7 +132,7 @@
 
 .range:focus-visible {
   border-radius: 999px;
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 2px;
 }
 
@@ -231,7 +231,7 @@
 }
 
 .iconButton:focus-visible {
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 2px;
 }
 
