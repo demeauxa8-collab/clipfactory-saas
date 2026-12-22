@@ -28,6 +28,7 @@ CUSTOMER_CAUSES = (
     "invalid_url",
     "video_too_long",
     "download_failed",
+    "no_speech",
     "no_clips_selected",
     "insufficient_credits",
     "no_active_subscription",

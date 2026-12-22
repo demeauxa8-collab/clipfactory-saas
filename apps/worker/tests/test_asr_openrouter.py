@@ -85,6 +85,7 @@ async def test_openrouter_reads_words_nested_in_segments(monkeypatch, tmp_path):
 @pytest.mark.parametrize(("status", "payload", "message"), [
     (402, {"error": "insufficient credits"}, "openrouter_transcription_http_402"),
     (200, {"text": "sans mots", "segments": []}, "openrouter_transcription_no_word_timestamps"),
+    (200, {"text": " ", "segments": []}, "transcription_no_speech"),
 ])
 async def test_openrouter_failures_are_explicit(monkeypatch, tmp_path, status, payload, message):
     audio = tmp_path / "audio.mp3"

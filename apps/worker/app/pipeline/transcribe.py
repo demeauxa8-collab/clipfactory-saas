@@ -431,6 +431,13 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
                             language=getattr(resp, "language", None), backend="openai")
 
 
+class NoSpeechError(RuntimeError):
+    """The ASR heard nobody: neither text nor words came back."""
+
+    def __init__(self) -> None:
+        super().__init__("transcription_no_speech")
+
+
 class TranscriptionHTTPError(RuntimeError):
     def __init__(self, status_code: int) -> None:
         super().__init__(f"openrouter_transcription_http_{status_code}")
@@ -470,6 +477,8 @@ async def _transcribe_openrouter(
     if not raw_words and isinstance(payload.get("segments"), list):
         raw_words = [w for s in payload["segments"] for w in (s.get("words") or [])]
     if not raw_words:
+        if not (payload.get("text") or "").strip():
+            raise NoSpeechError
         raise RuntimeError("openrouter_transcription_no_word_timestamps")
     return build_transcript(text=payload.get("text") or "", raw_words=raw_words,
                             raw_segments=payload.get("segments"),

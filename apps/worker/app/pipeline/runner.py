@@ -101,6 +101,7 @@ from .score import (
 )
 from .story_arcs import select_story_arcs
 from .transcribe import (
+    NoSpeechError,
     transcribe,
     transcript_to_timestamped_lines,
     words_in_window,
@@ -390,11 +391,11 @@ def _amend_manifest(manifest_path: str, fields: dict) -> None:
     path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
 
-async def _log_source_media(path: str, *, log_ctx) -> None:
-    """Record what was actually downloaded (resolution drives crop sharpness).
+async def _check_source_media(path: str, *, log_ctx) -> None:
+    """Record what was downloaded, and refuse a file without sound or picture.
 
-    Diagnostic only: a probe failure here is logged, and the mandatory duration
-    probe right after it fails the job with its own error.
+    A probe failure here is only logged: the mandatory duration probe right after it
+    fails the job with its own error.
     """
     try:
         probe = await probe_media(path)
@@ -409,7 +410,13 @@ async def _log_source_media(path: str, *, log_ctx) -> None:
         fps=round(probe.video_fps, 3) if probe.video_fps else None,
         megabytes=round(size / 1_000_000, 1),
         duration_seconds=round(probe.duration_seconds, 1),
+        has_audio=probe.has_audio,
+        has_video=probe.has_video,
     )
+    if not probe.has_audio:
+        raise PipelineFailure("no_speech", "probe", "The video has no sound.")
+    if not probe.has_video:
+        raise PipelineFailure("probe_failed", "probe", "The downloaded file has no picture.")
 
 
 def _provider_pair() -> tuple[LLMProvider, LLMProvider | None]:
@@ -890,7 +897,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             raise PipelineFailure(
                 "download_failed", "download", f"[{category}] The video could not be downloaded."
             ) from exc
-        await _log_source_media(ctx.source_path, log_ctx=log_ctx)
+        await _check_source_media(ctx.source_path, log_ctx=log_ctx)
 
         # Step 2b — audience heatmap (bonus, never blocking)
         ctx.audience_heatmap = AudienceHeatmap.from_points(
@@ -959,9 +966,16 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             await _set_status(
                 conn, job_id, token=token, status="transcribing", current_step="transcribe"
             )
-        ctx.transcript = await transcribe(
-            ctx.source_path, trace_ctx=ctx, language=ctx.source_language
-        )
+        try:
+            ctx.transcript = await transcribe(
+                ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+            )
+            if not ctx.transcript.words:
+                raise NoSpeechError
+        except NoSpeechError as exc:
+            raise PipelineFailure(
+                "no_speech", "transcribe", "Nobody speaks in this video."
+            ) from exc
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
             else round(minutes * settings.cost_transcribe_cents_per_min)

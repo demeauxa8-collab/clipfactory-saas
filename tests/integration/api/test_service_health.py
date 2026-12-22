@@ -81,6 +81,7 @@ async def test_low_credit_is_told_without_turning_health_red(service):
         ("completed", "clips_missing", "1 minute", "failing"),
         ("failed", "internal_error", "3 hours", "ok"),
         ("failed", "no_clips_selected", "1 minute", "ok"),
+        ("failed", "no_speech", "1 minute", "ok"),
         ("failed", "video_too_long", "1 minute", "ok"),
         ("failed", "download_failed", "1 minute", "ok"),
         ("failed", "insufficient_credits", "1 minute", "ok"),
