@@ -1,112 +1,90 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { PaywallPlan } from "@/components/product/paywall-dialog";
-import { Container } from "@/components/ui/container";
-import { ClipActions } from "@/app/app/jobs/[id]/clip-actions";
+import { ClipsTable } from "@/components/workspace/clips-table";
+import { Page } from "@/components/workspace/page";
+import { EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { PageHeader } from "@/components/workspace/shell";
+import { VideoProgress } from "@/components/workspace/video-progress";
+import { VideosTable } from "@/components/workspace/videos-table";
+import { formatDate } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { SeriesMonitor, type SeriesJob } from "./series-monitor";
+import { RUNNING_STATUSES } from "@/lib/job-status";
+import { requireAccount } from "@/lib/workspace/account";
+import { getCampaign, getSeries, listClips, listVideos } from "@/lib/workspace/queries";
+import { shortSource } from "@/lib/workspace/video";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
   return { title: t("series.metaTitle") };
 }
 
-type ClipRow = {
-  id: string;
-  job_id: string;
-  title: string | null;
-  hook_text: string | null;
-  score_total: number | null;
-  campaign_feedback: Array<{ kind: "good" | "bad"; note: string | null }> | null;
-};
-
+/** Videos launched together: what each one is doing, then all their clips. */
 export default async function SeriesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const supabase = await createSupabaseServerClient();
-  const [{ t }, { data: series }, { data: jobs }, { data: trial }, { data: starter }] = await Promise.all([
-    getI18n(),
-    supabase.from("clip_series").select("id, campaign_id, created_at").eq("id", id).maybeSingle(),
-    supabase
-      .from("jobs")
-      .select("id, source_url, status, current_step, error_code, error_message, credits_charged, series_position")
-      .eq("series_id", id).order("series_position", { ascending: true }),
-    supabase.from("trial_entitlements").select("max_video_minutes").maybeSingle(),
-    supabase.from("plan_definitions")
-      .select("code, name, price_eur_cents, credits_per_period, max_video_minutes, max_clips_per_video")
-      .eq("code", "starter").maybeSingle(),
-  ]);
+  const [{ locale, t }, account, series] = await Promise.all([getI18n(), requireAccount(), getSeries(id)]);
   if (!series) notFound();
-  const sourceJobs = (jobs ?? []) as SeriesJob[];
-  const ids = sourceJobs.map((job) => job.id);
-  const { data: clips } = ids.length > 0
-    ? await supabase.from("clips")
-      .select("id, job_id, title, hook_text, score_total, campaign_feedback(kind, note)")
-      .in("job_id", ids).order("score_total", { ascending: false })
-    : { data: [] as ClipRow[] };
-  const sourceByJob = new Map(sourceJobs.map((job) => [job.id, job]));
-  const clipRows = (clips ?? []) as ClipRow[];
+  const [campaign, all] = await Promise.all([getCampaign(series.campaign_id), listVideos(series.campaign_id)]);
+  const videos = all
+    .filter((video) => video.series_id === id)
+    .sort((a, b) => (a.series_position ?? 0) - (b.series_position ?? 0));
+  const { clips } = await listClips({ jobIds: videos.map((video) => video.id) });
+
+  const running = videos.filter((video) => RUNNING_STATUSES.has(video.status));
+  const current = running.find((video) => video.status !== "queued") ?? running[0];
+  const title = t("ws.series.title", { count: videos.length });
 
   return (
-    <Container className="py-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">{t("series.eyebrow")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{t("series.title", { count: sourceJobs.length })}</h1>
-          <p className="mt-2 text-sm text-[var(--color-muted-foreground)]">
-            {t("series.description")}
-          </p>
-        </div>
-        <Link href={`/app/campaigns/${series.campaign_id}`} className="text-sm text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]">
-          {t("series.back")}
-        </Link>
-      </div>
-
-      <SeriesMonitor seriesId={String(series.id)} initialJobs={sourceJobs} />
-
-      <section className="mt-10">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">{t("series.clipsTitle")}</h2>
-          <span className="text-sm text-[var(--color-muted-foreground)]">{t("series.ready", { count: clipRows.length })}</span>
-        </div>
-        {clipRows.length === 0 ? (
-          <div className="pro-panel mt-4 rounded-lg p-6 text-sm text-[var(--color-muted-foreground)]">
-            {t("series.empty")}
+    <>
+      <PageHeader
+        campaignId={series.campaign_id}
+        crumbs={[
+          { label: t("ws.home.title"), href: "/app" },
+          ...(campaign ? [{ label: campaign.name, href: `/app/campaigns/${campaign.id}` }] : []),
+          { label: title },
+        ]}
+      />
+      <Page>
+        <PageTitle title={title} meta={`${formatDate(series.created_at, locale)} · ${t("ws.series.order")}`} />
+        {current ? (
+          <div className="mt-6">
+            <VideoProgress
+              key={current.id}
+              videoId={current.id}
+              initialStatus={current.status}
+              initialStep={current.current_step}
+              title={t("ws.campaign.videos.name", { number: current.number })}
+              meta={shortSource(current.source_url)}
+              detailHref={`/app/jobs/${current.id}`}
+              waitingBehind={running.length - 1}
+            />
           </div>
-        ) : (
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            {clipRows.map((clip) => {
-              const source = sourceByJob.get(clip.job_id);
-              const vote = clip.campaign_feedback?.[0];
-              return (
-                <article key={clip.id} className="pro-card min-w-0 rounded-lg p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-xs text-[var(--color-muted-foreground)]">{t("series.video", { index: (source?.series_position ?? 0) + 1 })}</p>
-                      <h3 className="mt-1 text-base font-medium">{clip.title || t("series.untitled")}</h3>
-                    </div>
-                    <span className="rounded-md border border-[var(--color-border)] px-2 py-1 text-sm font-medium tabular-nums">
-                      {clip.score_total ?? "—"}
-                    </span>
-                  </div>
-                  {clip.hook_text && <p className="mt-2 line-clamp-2 text-sm text-[var(--color-muted-foreground)]">{clip.hook_text}</p>}
-                  {source && (
-                    <Link href={`/app/jobs/${source.id}`} className="mt-3 block truncate text-xs text-[var(--color-brand)] hover:underline" title={source.source_url}>
-                      {t("series.source", { url: source.source_url })}
-                    </Link>
-                  )}
-                  <ClipActions
-                    clipId={clip.id}
-                    locked={trial !== null}
-                    initialFeedback={vote ? { kind: vote.kind, note: vote.note } : null}
-                    paywallPlan={(starter ?? null) as PaywallPlan | null}
-                  />
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    </Container>
+        ) : null}
+        <Section id="videos" title={t("ws.campaign.videos.title")}>
+          <VideosTable videos={videos} account={account} locale={locale} t={t} linkSeries={false} />
+        </Section>
+        <Section
+          id="clips"
+          title={t("ws.campaign.clips.title")}
+          meta={clips.length ? t("ws.campaign.clips.total", { count: clips.length }) : undefined}
+        >
+          {clips.length > 0 ? (
+            <ClipsTable
+              clips={clips}
+              sources={Object.fromEntries(
+                videos.map((video) => [
+                  video.id,
+                  { number: video.number, duration: Number(video.duration_seconds) || null },
+                ]),
+              )}
+              locked={account.downloadsLocked}
+              plan={account.starter}
+            />
+          ) : (
+            <EmptyBox title={t("ws.campaign.clips.emptyTitle")}>
+              {running.length ? t("series.empty") : t("job.empty.completedBody")}
+            </EmptyBox>
+          )}
+        </Section>
+      </Page>
+    </>
   );
 }
