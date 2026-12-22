@@ -20,12 +20,13 @@ from ..ffmpeg import (
     _run,
     probe_media,
     time_limit,
+    together,
 )
 from .pictures import BT709, Source, draw_picture, last_source_second, read_source
-from .sound import lay_sounds, master
+from .sound import lay_music, lay_sounds, loudness, master
 from .texts import text_layer
-from .timeline import Fault, Timeline, TimelineRefused, read_timeline
-from .voice import RATE, voice_track
+from .timeline import Fault, Music, Timeline, TimelineRefused, read_timeline
+from .voice import RATE, decode, voice_track
 
 # Pictures drawn at the same time. More does not go faster: a 4K decoder already uses four cores.
 _AT_ONCE = 5
@@ -55,11 +56,13 @@ async def render_timeline(
     line = timeline if isinstance(timeline, Timeline) else read_timeline(timeline)
     settings = get_settings()
     bins = {"ffmpeg_bin": settings.ffmpeg_bin}
-    seen, voice_file = await asyncio.gather(
+    if line.music and not os.path.isfile(line.music.file):
+        raise TimelineRefused([Fault("music_not_found", "music.file")])
+    seen, voice, *music = await together(
         read_source(source, ffprobe_bin=settings.ffprobe_bin),
-        probe_media(voice_source or source, ffprobe_bin=settings.ffprobe_bin))
-    _check_source(line, seen, voice_file.audio_duration_seconds or voice_file.duration_seconds,
-                  voice_file.has_audio)
+        *(_sound_seconds(file, ffprobe_bin=settings.ffprobe_bin)
+          for file in (voice_source or source, line.music and line.music.file) if file))
+    _check_source(line, seen, voice, *music)
 
     async def timed(name: str, job: Awaitable[Any]) -> Any:
         begun = time.monotonic()
@@ -69,9 +72,9 @@ async def render_timeline(
 
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="clip-tracks-", dir=workdir) as folder:
-        pieces, (mix, loudness), texts = await _together(
+        pieces, (mix, loudness), texts = await together(
             timed("pictures", _pictures(line, seen, folder, **bins)),
-            timed("sound", _sound(line, voice_source or source, folder, **bins)),
+            timed("sound", _sound(line, voice_source or source, music, folder, **bins)),
             timed("texts", asyncio.to_thread(text_layer, line, folder)),
         )
         part = f"{out_path}.part.mp4"
@@ -84,7 +87,15 @@ async def render_timeline(
     return Rendered(out_path, line.seconds, loudness, took)
 
 
-def _check_source(line: Timeline, source: Source, voice_seconds: float, has_voice: bool) -> None:
+async def _sound_seconds(path: str, *, ffprobe_bin: str) -> float:
+    """How long the sound of a file lasts: 0 when it has none."""
+    media = await probe_media(path, ffprobe_bin=ffprobe_bin)
+    return (media.audio_duration_seconds or media.duration_seconds) if media.has_audio else 0.0
+
+
+def _check_source(
+    line: Timeline, source: Source, voice_seconds: float, music_seconds: float = 0.0,
+) -> None:
     faults = [
         Fault("after_the_end_of_the_source", f"pictures[{n}]",
               f"needs {needed:.2f} s of {source.seconds:.2f}")
@@ -92,28 +103,19 @@ def _check_source(line: Timeline, source: Source, voice_seconds: float, has_voic
         if (needed := last_source_second(picture, view, line.fps))
         > source.seconds + _END_TOLERANCE_S
     ]
-    if not has_voice:
+    if not voice_seconds:
         faults.append(Fault("no_sound_in_the_source", "voice"))
     faults += [
         Fault("after_the_end_of_the_source", f"voice[{n}]",
               f"needs {piece.to_ms / 1000:.2f} s of {voice_seconds:.2f}")
         for n, piece in enumerate(line.voice)
-        if has_voice and piece.to_ms / 1000 > voice_seconds + _END_TOLERANCE_S
+        if voice_seconds and piece.to_ms / 1000 > voice_seconds + _END_TOLERANCE_S
     ]
+    if line.music and line.music.from_ms / 1000 >= music_seconds:
+        faults.append(Fault("after_the_end_of_the_music", "music.from",
+                            f"the file lasts {music_seconds:.2f} s"))
     if faults:
         raise TimelineRefused(faults)
-
-
-async def _together(*jobs: Awaitable[Any]) -> list[Any]:
-    """All of them, or none: the first failure stops the others at once."""
-    tasks = [asyncio.ensure_future(job) for job in jobs]
-    try:
-        return await asyncio.gather(*tasks)
-    except BaseException:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        raise
 
 
 def light_of(line: Timeline) -> list[float]:
@@ -146,14 +148,40 @@ async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) ->
                 name=f"picture {n}", **bins)
         return out, picture.frames
 
-    return await _together(*map(one, range(len(line.pictures))))
+    return await together(*map(one, range(len(line.pictures))))
 
 
-async def _sound(line: Timeline, source: str, folder: str, **bins: str) -> tuple[str, float]:
+async def _sound(
+    line: Timeline, source: str, music_seconds: Sequence[float], folder: str, **bins: str,
+) -> tuple[str, float]:
     frames = round(line.frames * RATE / line.fps)
-    track = await voice_track(line.voice, source=source, frames=frames, workdir=folder, **bins)
-    await lay_sounds(track, line.sounds, workdir=folder, **bins)
+    track, room_db = await voice_track(
+        line.voice, source=source, frames=frames, workdir=folder, **bins)
+    said = 0.0
+    if line.sounds:
+        alone = os.path.join(folder, "voice.f32")
+        Path(alone).write_bytes(track.tobytes())
+        said, _ = await loudness(alone, raw=True, seconds=line.seconds, **bins)
+    if music := line.music:
+        start = music.from_ms / 1000
+        bed = await decode(
+            music.file, start_s=start, seconds=min(music_seconds[0] - start, line.seconds),
+            workdir=folder, **bins)
+        await asyncio.to_thread(
+            lay_music, track, bed, room_db=room_db, gain_db=music.gain_db,
+            duck_db=music.duck_db, silences=_music_silences(line, music))
+    await lay_sounds(track, line.sounds, voice_lufs=said, workdir=folder, **bins)
     return await master(track, workdir=folder, **bins)
+
+
+def _music_silences(line: Timeline, music: Music) -> list[tuple[int, int]]:
+    """Where the music is off, in frames of sound: when it is asked, in the dark, after the cut."""
+    ms, frame = RATE / 1000, RATE / line.fps
+    found = [(round(a * ms), round(b * ms)) for a, b in music.silences]
+    found += [(round(black.first * frame), round(black.last * frame)) for black in line.blacks]
+    if music.cut_ms is not None:
+        found.append((round(music.cut_ms * ms), round(line.frames * frame)))
+    return found
 
 
 def _list(path: str, files: Sequence[tuple[str, int]], fps: int, option: str = "") -> str:

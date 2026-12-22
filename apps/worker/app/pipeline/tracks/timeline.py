@@ -147,6 +147,18 @@ class Sound:
 
 
 @dataclass(frozen=True)
+class Music:
+    """A bed under the voice. Its level counts from the voice, however loud its own file is."""
+
+    file: str
+    gain_db: float            # under the voice, when nobody speaks
+    duck_db: float            # how much further down while somebody does
+    from_ms: int = 0          # where the file starts
+    silences: tuple[tuple[int, int], ...] = ()
+    cut_ms: int | None = None  # stops dead there, and does not come back
+
+
+@dataclass(frozen=True)
 class Timeline:
     fps: int
     frames: int
@@ -157,6 +169,7 @@ class Timeline:
     sounds: tuple[Sound, ...] = ()
     cards: tuple[Card, ...] = ()
     blacks: tuple[Black, ...] = ()
+    music: Music | None = None
 
     def covered(self, frame: int) -> bool:
         """A card has the screen for itself, and a black has nothing: no other text there."""
@@ -214,6 +227,11 @@ class _Fields:
     def ms(self, field: str, default: Any = _REQUIRED) -> int:
         return round(self.number(field, 0, 48 * 3_600_000, default))
 
+    def maybe_ms(self, field: str) -> int | None:
+        if self.left.get(field) is None:
+            return self.take(field, None)
+        return self.ms(field)
+
     def choice(self, field: str, among: Sequence[str], code: str, default: Any = _REQUIRED) -> Any:
         value = self.take(field, default)
         if value is not None and value not in among:
@@ -236,6 +254,16 @@ class _Fields:
         if len(value) > longest:
             self.fail("text_too_long", f"{len(value)} characters, {longest} at most", field)
         return value
+
+    def one(self, field: str, build: Any) -> Any:
+        """A single object, or nothing."""
+        value = self.take(field, None)
+        if value is None:
+            return None
+        fields = _Fields(value, self.place(field), self.faults)
+        built = build(fields) if isinstance(value, Mapping) else None
+        fields.done()
+        return built
 
     def items(self, field: str, build: Any, *, needed: bool = False) -> list[Any]:
         value = self.take(field, _REQUIRED if needed else ())
@@ -365,6 +393,20 @@ def read_timeline(raw: object) -> Timeline:
             fields.fail("after_the_end_of_the_clip", f"{item.at_ms} ms")
         return item
 
+    def quiet(fields: _Fields) -> tuple[int, int]:
+        at, until = fields.ms("at"), fields.ms("until")
+        if until <= at:
+            fields.fail("ends_before_it_starts", f"{at} to {until} ms")
+        return at, until
+
+    def music(fields: _Fields) -> Music:
+        return Music(
+            fields.text("file", 1024),
+            gain_db=fields.number("gain_db", -40, 0, -14.0),
+            duck_db=-abs(fields.number("duck_db", -30, 30, -8.0)),
+            from_ms=fields.ms("from", 0),
+            silences=tuple(fields.items("silences", quiet)), cut_ms=fields.maybe_ms("cut"))
+
     line = Timeline(
         fps=fps, frames=frames,
         voice=tuple(top.items("voice", voice, needed=True)),
@@ -375,9 +417,8 @@ def read_timeline(raw: object) -> Timeline:
         cards=tuple(top.items("cards", card)),
         blacks=tuple(top.items("blacks", lambda fields: Black(
             *lasting(fields, BLACK_MS, "black_too_short_or_too_long")))),
+        music=top.one("music", music),
     )
-    if top.take("music", None) is not None:
-        top.fail("music_not_ready", field="music")
     top.done()
     _check_voice(line, faults)
     _check_pictures(line, faults)

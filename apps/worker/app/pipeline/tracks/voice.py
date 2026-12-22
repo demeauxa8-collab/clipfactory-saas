@@ -203,8 +203,9 @@ def quietest(samples: Samples, *, rate: int = _ROOM_RATE) -> tuple[float, float]
 
 async def voice_track(
     pieces: Sequence[VoicePiece], *, source: str, frames: int, workdir: str, ffmpeg_bin: str,
-) -> Samples:
-    """The voice of the clip, ``frames`` long, left and right in turn."""
+) -> tuple[Samples, float]:
+    """The voice of the clip, ``frames`` long, left and right in turn, and how loud the room
+    is behind it, in decibels: what is not louder than that is not a word."""
     async def one(piece: VoicePiece) -> Samples:
         return await decode(
             source, start_s=(piece.from_ms - _MARGIN_MS) / 1000,
@@ -213,13 +214,14 @@ async def voice_track(
 
     *sounds, room = await asyncio.gather(
         *map(one, pieces), _room(pieces, source=source, workdir=workdir, ffmpeg_bin=ffmpeg_bin))
+    room_db = decibels(power(room))
     if room:
         # Music or a crowd all along: a loop of it would be heard as one. Keep it far behind.
         spoken = max(decibels(power(sound)) for sound in sounds)
-        over = decibels(power(room)) - (spoken - _ROOM_UNDER_VOICE_DB)
+        over = room_db - (spoken - _ROOM_UNDER_VOICE_DB)
         if over > 0:
             room = array("f", [x * 10 ** (-over / 20) for x in room])
-    return assemble(pieces, sounds, room, frames)
+    return await asyncio.to_thread(assemble, pieces, sounds, room, frames), room_db
 
 
 async def _room(
