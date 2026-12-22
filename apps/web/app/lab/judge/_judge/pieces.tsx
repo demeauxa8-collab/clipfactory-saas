@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronsUpDownIcon, SendIcon } from "lucide-react";
 import { Key } from "@/components/agency/clip-desk";
 import { Button } from "@/components/workspace/ui/button";
+import { Input } from "@/components/workspace/ui/input";
 import { cn } from "@/lib/utils";
 import { CLIENT, CLIPS, type JudgeClip } from "../_data/clips";
 import type { Judge } from "./store";
@@ -79,7 +81,7 @@ export function StartBars({ total, index, className }: { total: number; index: n
   );
 }
 
-function Mini({ clip, start, className }: { clip: JudgeClip; start: number; className?: string }) {
+export function Mini({ clip, start, className }: { clip: JudgeClip; start: number; className?: string }) {
   const opening = clip.starts[start]!;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- lab pictures, served by the lab
@@ -89,7 +91,7 @@ function Mini({ clip, start, className }: { clip: JudgeClip; start: number; clas
       width={540}
       height={960}
       className={cn("aspect-[9/16] w-auto rounded-sm object-cover", className)}
-      style={{ objectPosition: `${opening.focus * 100}% 50%` }}
+      style={{ objectPosition: opening.focus }}
     />
   );
 }
@@ -102,6 +104,7 @@ export function Shelf({ judge, shape }: { judge: Judge; shape: "bar" | "corner" 
   const { w } = useWords();
   const reduced = useReducedMotion();
   const { kept, startOf } = judge;
+  const unknown = useSearchParams().get("contact") === "none";
   const pop = {
     initial: reduced ? { opacity: 0 } : { opacity: 0, y: 14 },
     animate: { opacity: 1, y: 0 },
@@ -109,15 +112,15 @@ export function Shelf({ judge, shape }: { judge: Judge; shape: "bar" | "corner" 
     transition: { duration: 0.24, ease: EASE_OUT },
   };
   const send = (
-    <Button className="h-10 bg-rail-primary px-4 text-[15px] text-rail hover:bg-rail-foreground max-md:h-11">
+    <Button type="submit" className="h-10 bg-rail-primary px-4 text-[15px] text-rail hover:bg-rail-foreground max-md:h-11">
       <SendIcon aria-hidden="true" />
       {w.send(kept.length)}
     </Button>
   );
   const name = (
     <div className="shrink-0">
-      <p className="text-[16px] leading-tight font-semibold">{w.shelf}</p>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{w.via}</p>
+      <p className="text-[16px] leading-tight font-semibold">{unknown ? w.whoMissing : w.shelf}</p>
+      <p className="mt-0.5 text-[13px] text-muted-foreground">{unknown ? w.whoWhy : w.via}</p>
     </div>
   );
 
@@ -159,12 +162,38 @@ export function Shelf({ judge, shape }: { judge: Judge; shape: "bar" | "corner" 
         {kept.length ? send : null}
       </aside>
     );
+  if (unknown && kept.length)
+    return (
+      <aside className="bg-rail px-6 py-3.5 text-foreground max-md:px-4 max-md:pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        <form className="flex items-end gap-6 max-md:grid max-md:gap-3" onSubmit={(event) => event.preventDefault()}>
+          <div className="self-center">{name}</div>
+          <div className="flex flex-1 items-end gap-3 max-md:grid max-md:grid-cols-[2fr_3fr]">
+            <Field label={w.whoFirst} autoComplete="given-name" className="w-40 max-md:w-auto" />
+            <Field label={w.whoAt} autoComplete="email" inputMode="email" className="w-72 max-md:w-auto" />
+          </div>
+          {send}
+        </form>
+      </aside>
+    );
   return (
     <aside className="flex h-19 items-center gap-6 bg-rail px-6 text-foreground max-md:h-auto max-md:gap-3 max-md:px-4 max-md:pt-2.5 max-md:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
       {name}
       {kept.length ? row : <p className="text-[15px] text-muted-foreground max-md:text-[14px]">{w.shelfEmpty}</p>}
       {kept.length ? send : null}
     </aside>
+  );
+}
+
+/** A label above its field: nothing leaves without someone to receive it. */
+function Field({ label, className, ...props }: { label: string } & React.ComponentProps<"input">) {
+  const id = React.useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="text-[13px] text-muted-foreground">
+        {label}
+      </label>
+      <Input id={id} required className="mt-1 h-10 border-rail-foreground/30 bg-rail-foreground/8 text-[15px]" {...props} />
+    </div>
   );
 }
 

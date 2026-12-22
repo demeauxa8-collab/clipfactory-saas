@@ -15,8 +15,8 @@ export type Start = {
   film: string;
   poster: string;
   seconds: number;
-  /** Where the face is, 0 to 1 across the frame: a narrow slice keeps it in view. */
-  focus: number;
+  /** Where the face is, 0 to 1 across and down the frame: a slice or a band keeps it in view. */
+  focus: string;
 };
 export type JudgeClip = {
   id: string;
@@ -41,7 +41,7 @@ export const CLIPS: JudgeClip[] = raw.clips.map((clip) => ({
   why: clip.why,
   starts: clip.starts.map((start, index) => ({
     say: start.say,
-    focus: start.focus,
+    focus: start.focus.map((share) => `${share * 100}%`).join(" "),
     film: `${MEDIA}${clip.id}-${LETTERS[index]}.mp4`,
     poster: `${MEDIA}${clip.id}-${LETTERS[index]}.jpg`,
     seconds: secondsOf(start.say),
@@ -55,11 +55,22 @@ export const CLIPS: JudgeClip[] = raw.clips.map((clip) => ({
 export const CLIENT = { name: "Arrière-boutique", first: "Gaspard", full: "Gaspard Hoarau", channel: "WhatsApp" };
 
 /** What Gaspard answered to the six clips he was sent. One person, one answer. */
-export type Answer = { state: "ok" | "change" | "no"; at?: number; note?: string };
+export type Answer = {
+  state: "ok" | "change" | "no";
+  at?: number;
+  note?: string;
+  /** What was said, and what the captions wrote instead. */
+  misheard?: [said: string, wrote: string];
+};
 export const ANSWERS: Record<string, Answer> = {
   serrure: { state: "ok" },
   gateau: { state: "change", at: 24, note: "La fin part trop vite. Laisse une seconde de silence." },
-  enveloppe: { state: "change", at: 6.4, note: "Elle avait quatre-vingt-un ans, pas quatre-vingt-onze." },
+  enveloppe: {
+    state: "change",
+    at: 6.4,
+    note: "Elle avait quatre-vingt-un ans, pas quatre-vingt-onze.",
+    misheard: ["Quatre-vingt-un", "Quatre-vingt-onze"],
+  },
   pere: { state: "ok" },
   pates: { state: "ok" },
   etoile: { state: "no", note: "Trop dur pour nous en ce moment." },

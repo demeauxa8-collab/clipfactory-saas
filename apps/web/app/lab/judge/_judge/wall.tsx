@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { CheckIcon, RotateCcwIcon } from "lucide-react";
 import { Key } from "@/components/agency/clip-desk";
 import { ReasonPad } from "@/components/agency/reason-pad";
@@ -10,8 +10,9 @@ import { Button } from "@/components/workspace/ui/button";
 import { cn } from "@/lib/utils";
 import type { JudgeClip } from "../_data/clips";
 import { Film } from "./film";
-import { EASE_OUT, KeyRow, Place, Shelf, StartBars, useWide } from "./pieces";
+import { EASE_OUT, KeyRow, Place, Shelf, StartBars, TOTAL, useWide } from "./pieces";
 import { useJudge, useKeys, type Judge } from "./store";
+import { ThumbLink } from "./thumb";
 import { useWords } from "./words";
 
 const GAP = 8;
@@ -26,14 +27,10 @@ const SHUT = 40;
 export function Wall() {
   const wide = useWide();
   const judge = useJudge();
-  return (
-    <div data-judge="wall">
-      {wide ? <Columns judge={judge} /> : <p>…</p>}
-    </div>
-  );
+  return wide ? <Columns judge={judge} /> : <Palm judge={judge} />;
 }
 
-function useRoom() {
+export function useRoom() {
   const ref = React.useRef<HTMLOListElement>(null);
   const [room, setRoom] = React.useState({ width: 1392, film: 540 });
   React.useLayoutEffect(() => {
@@ -83,7 +80,10 @@ function Columns({ judge }: { judge: Judge }) {
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center justify-between px-6">
         <Place left={judge.open.length} />
-        <KeyRow />
+        <div className="flex items-center gap-6">
+          <KeyRow />
+          <ThumbLink />
+        </div>
       </header>
       <main id="main-content" className="flex min-h-0 flex-1 flex-col px-6">
         <div aria-hidden="true" className="mb-5 flex items-center gap-4 text-[14px] font-medium">
@@ -277,5 +277,179 @@ function Column({
         </div>
       )}
     </motion.li>
+  );
+}
+
+const ANSWER = 88;
+
+/**
+ * The same wall in the palm: ten slices under the thumb, one film above. Sliding along
+ * the slices opens each film in turn; the film is pushed up to keep, pulled down to refuse.
+ */
+function Palm({ judge }: { judge: Judge }) {
+  const { w } = useWords();
+  const reduced = useReducedMotion();
+  const [asking, setAsking] = React.useState(false);
+  const { clip, cursor } = judge;
+  const start = judge.startOf(clip);
+  const opening = clip.starts[start]!;
+  const y = useMotionValue(0);
+  const up = useTransform(y, [-ANSWER, -20], [1, 0], { clamp: true });
+  const down = useTransform(y, [20, ANSWER], [0, 1], { clamp: true });
+  React.useEffect(() => {
+    setAsking(false);
+    y.jump(0);
+  }, [cursor, y]);
+  useKeys(judge, { ArrowRight: () => judge.step(1), ArrowLeft: () => judge.step(-1) });
+
+  return (
+    <div className="flex h-dvh flex-col bg-background text-foreground">
+      <header className="flex h-13 shrink-0 items-center px-4">
+        <Place left={judge.open.length} />
+      </header>
+      <main id="main-content" className="flex min-h-0 flex-1 flex-col">
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          {/* What the finger is about to answer waits behind the film. */}
+          <motion.p
+            style={{ opacity: up }}
+            className="absolute inset-x-0 bottom-0 flex h-22 items-center justify-center gap-2 text-[20px] font-semibold text-primary"
+          >
+            <CheckIcon aria-hidden="true" className="size-6" strokeWidth={3} />
+            {w.keep}
+          </motion.p>
+          <motion.p
+            style={{ opacity: down }}
+            className="absolute inset-x-0 top-0 flex h-22 items-center justify-center text-[20px] font-semibold text-destructive"
+          >
+            {w.refuse}
+          </motion.p>
+          <motion.div
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={0.6}
+            style={{ y, touchAction: "none" }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y < -ANSWER || info.velocity.y < -600) judge.keep();
+              else if (info.offset.y > ANSWER || info.velocity.y > 600) setAsking(true);
+            }}
+            className="absolute inset-0 overflow-hidden bg-film"
+          >
+            <Film key={clip.id} clip={clip} start={start} captions className="size-full [--caption-top:72%]" />
+            <div className="absolute inset-x-0 top-0 flex items-center gap-4 bg-linear-to-b from-film/70 to-transparent px-4 pt-3 pb-8 text-film-foreground">
+              <StartBars total={clip.starts.length} index={start} className="flex-1" />
+              <button
+                type="button"
+                onClick={() => judge.other()}
+                className="flex h-11 items-center gap-2 rounded-md bg-film/70 px-3.5 text-[15px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-film-foreground"
+              >
+                <RotateCcwIcon aria-hidden="true" className="size-4" />
+                {w.other}
+              </button>
+            </div>
+          </motion.div>
+          <AnimatePresence>
+            {asking ? (
+              <motion.div
+                initial={reduced ? { opacity: 0 } : { y: "100%" }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={reduced ? { opacity: 0 } : { y: "100%" }}
+                transition={{ duration: 0.24, ease: EASE_OUT }}
+                className="absolute inset-x-0 bottom-0 z-10 bg-popover px-4 pt-3 pb-2"
+              >
+                <ReasonPad dense onPick={(code) => code && judge.refuse(code)} onCancel={() => setAsking(false)} />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </div>
+        <div aria-live="polite" className="h-32 shrink-0 px-4 pt-3">
+          <h2
+            className={cn(
+              "font-[650] tracking-[-0.018em]",
+              opening.say.length > 90 ? "text-[19px] leading-[1.16]" : "text-[23px] leading-[1.14]",
+            )}
+          >
+            {opening.say}
+          </h2>
+          <p className="mt-1.5 text-[15px] leading-[1.35] text-foreground/80">{clip.why}</p>
+        </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 px-4 pt-2">
+          <Button variant="outline" className="h-12 text-[16px] max-md:h-12" aria-expanded={asking} onClick={() => setAsking(!asking)}>
+            {w.refuse}
+          </Button>
+          <Button className="h-12 text-[16px] max-md:h-12" onClick={() => judge.keep()}>
+            {w.keep}
+          </Button>
+        </div>
+        <Strip judge={judge} />
+      </main>
+      <Shelf judge={judge} shape="bar" />
+    </div>
+  );
+}
+
+/** The ten slices, small enough for one thumb to cross them in one move. */
+function Strip({ judge }: { judge: Judge }) {
+  const { w } = useWords();
+  const reduced = useReducedMotion();
+  const { clip, clips, cursor, verdicts } = judge;
+  const pick = (event: React.PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - box.left) / box.width) * TOTAL);
+    const next = Math.min(TOTAL - 1, Math.max(0, index));
+    if (next !== cursor) judge.go(next);
+  };
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      data-own-keys
+      aria-label={w.strip}
+      aria-valuemin={1}
+      aria-valuemax={TOTAL}
+      aria-valuenow={cursor + 1}
+      aria-valuetext={clip.starts[judge.startOf(clip)]!.say}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowRight") judge.step(1);
+        else if (event.key === "ArrowLeft") judge.step(-1);
+      }}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        pick(event);
+      }}
+      onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && pick(event)}
+      className="mt-2 flex h-27 shrink-0 touch-none items-end gap-1 px-4 pb-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      {clips.map((one, index) => {
+        const verdict = verdicts[one.id];
+        const here = index === cursor;
+        const gone = verdict?.state === "refused";
+        return (
+          <motion.span
+            key={one.id}
+            initial={false}
+            animate={{ flexGrow: here ? 1.8 : gone ? 0.42 : 1, y: verdict?.state === "kept" ? -10 : 0 }}
+            transition={reduced ? { duration: 0 } : { type: "spring", duration: 0.26, bounce: 0 }}
+            className={cn(
+              "relative h-20 min-w-0 basis-0 overflow-hidden rounded-sm bg-film",
+              here && "z-10 outline-2 outline-offset-2 outline-foreground",
+            )}
+          >
+            <Film
+              clip={one}
+              start={judge.startOf(one)}
+              offset={index * 0.55}
+              className={cn("pointer-events-none size-full", gone && "opacity-30 grayscale")}
+            />
+            {verdict?.state === "kept" ? (
+              <span className="absolute inset-x-0 top-1 flex justify-center">
+                <span className="flex size-5 items-center justify-center rounded-full bg-action text-action-foreground">
+                  <CheckIcon aria-hidden="true" className="size-3" strokeWidth={3.5} />
+                </span>
+              </span>
+            ) : null}
+          </motion.span>
+        );
+      })}
+    </div>
   );
 }

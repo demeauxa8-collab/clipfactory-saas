@@ -20,6 +20,7 @@ export function Film({
   full = false,
   captions = false,
   offset = 0,
+  around,
   onTime,
   className,
 }: {
@@ -30,6 +31,8 @@ export function Film({
   captions?: boolean;
   /** Seconds already played on arrival, so ten films do not cut together. */
   offset?: number;
+  /** Plays two seconds either side of this one, again and again: the moment a client spoke about. */
+  around?: number;
   onTime?: (seconds: number) => void;
   className?: string;
 }) {
@@ -48,7 +51,7 @@ export function Film({
   );
 
   // Another opening, or the end of a full viewing: back to the first second.
-  React.useEffect(() => setInBody(false), [opening, full]);
+  React.useEffect(() => setInBody(around !== undefined && around > opening.seconds), [opening, full, around]);
 
   React.useEffect(() => {
     const first = head.current;
@@ -56,14 +59,25 @@ export function Film({
     if (reduced) return first.pause();
     if (inBody) {
       first.pause();
-      if (body.current) body.current.currentTime = 0;
+      const from = around === undefined ? 0 : Math.max(0, around - 2 - opening.seconds);
+      if (body.current) body.current.currentTime = from;
       void body.current?.play().catch(() => undefined);
     } else {
       body.current?.pause();
       if (full) first.currentTime = 0;
       void first.play().catch(() => undefined);
     }
-  }, [inBody, full, opening, reduced]);
+  }, [inBody, full, opening, reduced, around]);
+
+  React.useEffect(() => {
+    const film = body.current;
+    if (!film || around === undefined) return;
+    const again = () => {
+      if (film.currentTime > around + 2 - opening.seconds) film.currentTime = Math.max(0, around - 2 - opening.seconds);
+    };
+    film.addEventListener("timeupdate", again);
+    return () => film.removeEventListener("timeupdate", again);
+  }, [around, opening]);
 
   // One clock for the captions and for whoever asks what second it is.
   React.useEffect(() => {
@@ -108,7 +122,7 @@ export function Film({
   }, [full, opening]);
 
   const media = "absolute inset-0 size-full object-cover";
-  const style = { objectPosition: `${opening.focus * 100}% 50%` };
+  const style = { objectPosition: opening.focus };
   return (
     <div className={cn("judge-film relative overflow-hidden bg-film", className)}>
       <video
@@ -137,7 +151,11 @@ export function Film({
           playsInline
           preload="auto"
           aria-hidden="true"
-          onEnded={() => setInBody(false)}
+          onEnded={(event) => {
+            if (around === undefined) return setInBody(false);
+            event.currentTarget.currentTime = Math.max(0, around - 2 - opening.seconds);
+            void event.currentTarget.play().catch(() => undefined);
+          }}
           className={cn(media, !inBody && "opacity-0")}
           style={style}
         />

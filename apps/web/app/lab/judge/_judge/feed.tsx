@@ -21,7 +21,7 @@ import { reasonAt, useJudge, useKeys, type Judge } from "./store";
 import { useWords } from "./words";
 
 /** The height left above and below the film: the clip one just left, the clip that comes. */
-const SLIT = 44;
+export const SLIT = 44;
 
 /**
  * One film, as tall as the window, met the way a viewer meets it. Down leaves it, and
@@ -31,7 +31,7 @@ const SLIT = 44;
 export function Feed() {
   const wide = useWide();
   const judge = useJudge();
-  return <div data-judge="feed">{wide ? <Desk judge={judge} /> : <Phone judge={judge} />}</div>;
+  return wide ? <Desk judge={judge} /> : <Phone judge={judge} />;
 }
 
 /** Where the film is, for the button that says what leaving now would mean. */
@@ -187,7 +187,7 @@ function Track({ clock }: { clock: ReturnType<typeof useClock> }) {
 }
 
 /** The edge of the film before, or of the film after. */
-function Slit({
+export function Slit({
   clip,
   start,
   edge,

@@ -35,7 +35,7 @@ const SIZES = [
 export function Lines() {
   const wide = useWide();
   const judge = useJudge();
-  return <div data-judge="lines">{wide ? <Page judge={judge} /> : <Phone judge={judge} />}</div>;
+  return wide ? <Page judge={judge} /> : <Phone judge={judge} />;
 }
 
 function Page({ judge }: { judge: Judge }) {

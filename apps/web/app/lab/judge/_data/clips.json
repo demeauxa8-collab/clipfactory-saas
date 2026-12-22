@@ -16,17 +16,17 @@
       "starts": [
         {
           "say": "Ma mère a changé la serrure de mon propre magasin.",
-          "focus": 0.5,
+          "focus": [0.27, 0.41],
           "shots": [["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.866, 0.556, 330]]
         },
         {
           "say": "Ça faisait quatre mois que je dormais dans la réserve.",
-          "focus": 0.5,
+          "focus": [0.5, 0.6],
           "shots": [["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.835, 0.62, 700]]
         },
         {
           "say": "Je l’appelle. Elle ne décroche pas.",
-          "focus": 0.62,
+          "focus": [0.62, 0.33],
           "shots": [["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.872, 0.572, 430]]
         }
       ],
@@ -42,17 +42,17 @@
       "starts": [
         {
           "say": "J’ai licencié mon meilleur ami le jour de son anniversaire.",
-          "focus": 0.66,
+          "focus": [0.84, 0.44],
           "shots": [["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.292, 0.335, 380]]
         },
         {
           "say": "Pose ça, il faut qu’on parle.",
-          "focus": 0.62,
+          "focus": [0.62, 0.5],
           "shots": [["studio-host.jpg", 0.655, 0.545, 470], ["studio-host.jpg", 0.285, 0.352, 500]]
         },
         {
           "say": "Il m’a donné la plus grosse part.",
-          "focus": 0.3,
+          "focus": [0.3, 0.32],
           "shots": [["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.292, 0.335, 380]]
         }
       ],
@@ -68,17 +68,17 @@
       "starts": [
         {
           "say": "Elle a laissé une enveloppe sous la caisse, et elle n’est jamais revenue.",
-          "focus": 0.42,
+          "focus": [0.42, 0.38],
           "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.797, 0.245, 300]]
         },
         {
           "say": "Vous étiez sur sa liste.",
-          "focus": 0.42,
+          "focus": [0.42, 0.45],
           "shots": [["stage-close.jpg", 0.797, 0.245, 300], ["stage-close.jpg", 0.802, 0.285, 400]]
         },
         {
           "say": "Un mois. Deux mois. Je ne l’ai pas ouverte.",
-          "focus": 0.5,
+          "focus": [0.5, 0.5],
           "shots": [["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.812, 0.42, 720]]
         }
       ],
@@ -94,17 +94,17 @@
       "starts": [
         {
           "say": "Mon père m’a vendu sa quincaillerie au prix fort.",
-          "focus": 0.45,
+          "focus": [0.62, 0.38],
           "shots": [["stage-close.jpg", 0.287, 0.29, 400], ["stage-close.jpg", 0.292, 0.25, 300]]
         },
         {
           "say": "Pas un euro de moins. Même pour toi.",
-          "focus": 0.4,
+          "focus": [0.4, 0.5],
           "shots": [["stage-close.jpg", 0.292, 0.25, 300], ["stage-close.jpg", 0.287, 0.29, 400]]
         },
         {
           "say": "Je ne lui ai plus parlé pendant deux ans.",
-          "focus": 0.55,
+          "focus": [0.55, 0.24],
           "shots": [["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.287, 0.29, 400]]
         }
       ],
@@ -120,17 +120,17 @@
       "starts": [
         {
           "say": "Je l’ai vu voler, et je n’ai rien dit.",
-          "focus": 0.5,
+          "focus": [0.6, 0.42],
           "shots": [["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.175, 0.62, 720]]
         },
         {
           "say": "Je vous en dois quarante et un.",
-          "focus": 0.5,
+          "focus": [0.5, 0.58],
           "shots": [["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400]]
         },
         {
           "say": "Un gamin, dix ans, un paquet de pâtes sous le blouson.",
-          "focus": 0.3,
+          "focus": [0.3, 0.26],
           "shots": [["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.335, 0.8, 420]]
         }
       ],
@@ -146,17 +146,17 @@
       "starts": [
         {
           "say": "« Personnel désagréable, une étoile. »",
-          "focus": 0.42,
-          "shots": [["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.802, 0.285, 400]]
+          "focus": [0.42, 0.2],
+          "shots": [["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.822, 0.36, 560]]
         },
         {
           "say": "J’ai lu ça le soir de l’enterrement de mon père.",
-          "focus": 0.42,
+          "focus": [0.42, 0.38],
           "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.797, 0.245, 300]]
         },
         {
           "say": "J’ai écrit dix réponses, toutes méchantes.",
-          "focus": 0.5,
+          "focus": [0.5, 0.5],
           "shots": [["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.802, 0.285, 400]]
         }
       ],
@@ -172,17 +172,17 @@
       "starts": [
         {
           "say": "Le jour où la banque m’a dit non, j’ai mis les chaises de ma salle à manger dans la vitrine, et une dame est entrée pour les acheter.",
-          "focus": 0.62,
+          "focus": [0.62, 0.33],
           "shots": [["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.835, 0.62, 700]]
         },
         {
           "say": "On a mangé debout pendant six mois.",
-          "focus": 0.5,
+          "focus": [0.5, 0.6],
           "shots": [["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430]]
         },
         {
           "say": "Quarante euros la chaise. C’étaient les nôtres.",
-          "focus": 0.45,
+          "focus": [0.3, 0.46],
           "shots": [["studio-wide.jpg", 0.866, 0.556, 330], ["studio-wide.jpg", 0.835, 0.62, 700]]
         }
       ],
@@ -198,17 +198,17 @@
       "starts": [
         {
           "say": "Ma meilleure cliente n’a jamais rien acheté.",
-          "focus": 0.62,
+          "focus": [0.62, 0.3],
           "shots": [["stage-wide.jpg", 0.685, 0.5, 1000], ["stage-close.jpg", 0.812, 0.42, 720]]
         },
         {
           "say": "Sept m’ont décrit la même dame au manteau vert.",
-          "focus": 0.42,
+          "focus": [0.42, 0.38],
           "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-wide.jpg", 0.685, 0.5, 1000]]
         },
         {
           "say": "Elle regarde la table, et elle repart.",
-          "focus": 0.5,
+          "focus": [0.5, 0.5],
           "shots": [["stage-close.jpg", 0.684, 0.452, 300], ["stage-close.jpg", 0.802, 0.285, 400]]
         }
       ],
@@ -224,17 +224,17 @@
       "starts": [
         {
           "say": "900 habitants, 300 clients par semaine.",
-          "focus": 0.5,
+          "focus": [0.5, 0.45],
           "shots": [["studio-wide.jpg", 0.505, 0.6, 760], ["studio-wide.jpg", 0.335, 0.8, 420]]
         },
         {
           "say": "Tout le monde m’a dit : personne ne viendra.",
-          "focus": 0.5,
+          "focus": [0.5, 0.58],
           "shots": [["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400]]
         },
         {
           "say": "Ils viennent pour un colis, ils repartent avec un fromage.",
-          "focus": 0.5,
+          "focus": [0.6, 0.42],
           "shots": [["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.175, 0.62, 720]]
         }
       ],
@@ -250,17 +250,17 @@
       "starts": [
         {
           "say": "Affiche ton prix en grand.",
-          "focus": 0.3,
+          "focus": [0.3, 0.32],
           "shots": [["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.655, 0.545, 470]]
         },
         {
           "say": "J’avais peur d’écrire les prix sur la vitrine.",
-          "focus": 0.66,
+          "focus": [0.84, 0.44],
           "shots": [["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.4, 0.5, 1000]]
         },
         {
           "say": "Je me disais : ils vont fuir.",
-          "focus": 0.62,
+          "focus": [0.62, 0.5],
           "shots": [["studio-host.jpg", 0.655, 0.545, 470], ["studio-host.jpg", 0.292, 0.335, 380]]
         }
       ],
