@@ -5,6 +5,8 @@ import itertools
 import os
 import re
 import tempfile
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict
 
 import httpx
 import structlog
@@ -12,6 +14,8 @@ from openai import AsyncOpenAI
 
 from ..models import JobContext, Transcript, TranscriptSentence, TranscriptWord
 from ..settings import get_settings
+from . import asr_chunks
+from .ffmpeg import normalize_language_code, probe_duration_seconds
 from .model_trace import record_call
 
 log = structlog.get_logger()
@@ -211,12 +215,18 @@ def drop_hallucinated_head(
     return words[consumed:], sentences[len(head):], [sentence.text for sentence in head]
 
 
+# 64 kbps constant bitrate (_extract_audio): the file size gives the duration.
+AUDIO_BYTES_PER_SECOND = 8_000
+CHUNK_RETRY_SECONDS = 2.0
+
+
 async def _extract_audio(src_path: str, ffmpeg_bin: str) -> str:
     """Downmix to a compact 16 kHz mono MP3.
 
     OpenAI's transcription endpoint caps uploads at 25 MB. Sending the raw video
     blows past that on ~10 min clips, so we strip the video track and compress
-    the audio (a 30 min plan-cap clip lands around ~14 MB at 64 kbps).
+    the audio: 30 min is ~14 MB at 64 kbps, and longer sources are sent in
+    chunks (see _transcribe_hosted).
     """
     fd, out_path = tempfile.mkstemp(suffix=".mp3", prefix="cf_audio_")
     os.close(fd)
@@ -342,9 +352,13 @@ def parse_sentences(raw_segments: object) -> list[TranscriptSentence]:
 
 def build_transcript(
     *, text: str, raw_words: object, raw_segments: object,
-    language: str | None, backend: str,
+    language: str | None, backend: str, opening: bool = True,
 ) -> Transcript:
-    """Apply the same word and sentence cleanup to every ASR provider."""
+    """Apply the same word and sentence cleanup to every ASR provider.
+
+    ``opening`` is False for a later chunk of a long source: a "Merci." there
+    is speech, only the source's own start is checked for invented captions.
+    """
     words: list[TranscriptWord] = []
     for entry in raw_words if isinstance(raw_words, (list, tuple)) else []:
         try:
@@ -363,7 +377,9 @@ def build_transcript(
                     **clock)
     words = repair_zero_duration_words(merge_french_elisions(words))
     sentences = parse_sentences(raw_segments)
-    words, sentences, removed = drop_hallucinated_head(words, sentences)
+    removed: list[str] = []
+    if opening:
+        words, sentences, removed = drop_hallucinated_head(words, sentences)
     if removed:
         log.warning("transcribe.hallucinated_head_removed", backend=backend,
                     segments=len(removed), texts=[text[:60] for text in removed])
@@ -375,7 +391,9 @@ def build_transcript(
                       sentences=sentences, asr_backend=backend)
 
 
-async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
+async def _transcribe_openai(
+    audio_path: str, settings: object, opening: bool = True
+) -> Transcript:
     # Generous timeout + retries: whisper-1 on a ~30 min clip can be slow, and a
     # single transient timeout should not fail the whole job.
     client = AsyncOpenAI(api_key=settings.openai_api_key, timeout=180.0, max_retries=3)
@@ -388,11 +406,19 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
     return build_transcript(text=getattr(resp, "text", "") or "",
                             raw_words=getattr(resp, "words", None),
                             raw_segments=getattr(resp, "segments", None),
-                            language=getattr(resp, "language", None), backend="openai")
+                            language=getattr(resp, "language", None), backend="openai",
+                            opening=opening)
+
+
+class TranscriptionHTTPError(RuntimeError):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"openrouter_transcription_http_{status_code}")
+        self.status_code = status_code
 
 
 async def _transcribe_openrouter(
-    audio_path: str, settings: object, language: str | None = None
+    audio_path: str, settings: object, language: str | None = None,
+    opening: bool = True,
 ) -> Transcript:
     """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply.
 
@@ -415,7 +441,7 @@ async def _transcribe_openrouter(
                 files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
             )
     if resp.status_code != 200:
-        raise RuntimeError(f"openrouter_transcription_http_{resp.status_code}")
+        raise TranscriptionHTTPError(resp.status_code)
     payload = resp.json()
     returned = payload.get("language")
     if language and returned and str(returned).lower()[:2] != language[:2]:
@@ -427,7 +453,72 @@ async def _transcribe_openrouter(
         raise RuntimeError("openrouter_transcription_no_word_timestamps")
     return build_transcript(text=payload.get("text") or "", raw_words=raw_words,
                             raw_segments=payload.get("segments"),
-                            language=payload.get("language"), backend="openrouter")
+                            language=payload.get("language"), backend="openrouter",
+                            opening=opening)
+
+
+def _is_transient(exc: Exception) -> bool:
+    if isinstance(exc, TranscriptionHTTPError):
+        return exc.status_code in {408, 429} or exc.status_code >= 500
+    return isinstance(exc, httpx.TransportError)
+
+
+async def _transcribe_long(
+    audio_path: str, duration: float, language: str | None,
+    request: Callable[[str, str | None, bool], Awaitable[Transcript]],
+) -> Transcript:
+    """Transcribe a long source chunk by chunk and rejoin it (see asr_chunks).
+
+    ``request(path, language, opening)`` transcribes one file. Without a hint,
+    the language heard in the first chunk is pinned for the others. A transient
+    failure is retried once per chunk, so that it does not throw away the
+    chunks already paid for; any other failure raises.
+    """
+    with tempfile.TemporaryDirectory(prefix="cf_asr_") as workdir:
+        cuts = await asr_chunks.plan_cuts(audio_path, duration, workdir)
+        chunks = asr_chunks.chunks_for(cuts, duration)
+        log.info("transcribe.chunked", chunks=len(chunks), duration_seconds=round(duration, 1),
+                 cuts=[asdict(cut) for cut in cuts])
+        merged: Transcript | None = None
+        for index, chunk in enumerate(chunks):
+            path = os.path.join(workdir, f"chunk_{index}.mp3")
+            await asr_chunks.extract_chunk(audio_path, chunk, path)
+            try:
+                part = await request(path, language, index == 0)
+            except Exception as exc:
+                if not _is_transient(exc):
+                    raise
+                log.warning("transcribe.chunk_retry", chunk=index, err=str(exc)[:200],
+                            error_type=type(exc).__name__)
+                await asyncio.sleep(CHUNK_RETRY_SECONDS)
+                part = await request(path, language, index == 0)
+            os.remove(path)
+            language = language or normalize_language_code(part.language)
+            part = asr_chunks.shifted(part, chunk.start)
+            if merged is None:
+                merged = part
+                continue
+            merged, joint = asr_chunks.join(merged, part, cuts[index - 1].at)
+            log.info("transcribe.joint", **asdict(joint))
+    assert merged is not None
+    # Two passes can disagree by a few ms on the words either side of a joint.
+    words, _ = repair_word_clock(merged.words)
+    merged.words = repair_zero_duration_words(words)
+    log.info("transcribe.rejoined", chunks=len(chunks), words=len(merged.words),
+             sentences=len(merged.sentences), language=merged.language)
+    return merged
+
+
+async def _transcribe_hosted(
+    audio_path: str, language: str | None,
+    request: Callable[[str, str | None, bool], Awaitable[Transcript]],
+) -> Transcript:
+    """One request up to 30 minutes, chunks above (hosted ASRs cap uploads)."""
+    if os.path.getsize(audio_path) > asr_chunks.SINGLE_PASS_SECONDS * AUDIO_BYTES_PER_SECOND:
+        duration = await probe_duration_seconds(audio_path)
+        if duration > asr_chunks.SINGLE_PASS_SECONDS:
+            return await _transcribe_long(audio_path, duration, language, request)
+    return await request(audio_path, language, True)
 
 
 async def transcribe(
@@ -475,7 +566,11 @@ async def transcribe(
             try:
                 return await observed(
                     "openrouter", settings.openrouter_transcribe_model,
-                    lambda: _transcribe_openrouter(audio_path, settings, language),
+                    lambda: _transcribe_hosted(
+                        audio_path, language,
+                        lambda path, lang, opening: _transcribe_openrouter(
+                            path, settings, lang, opening),
+                    ),
                 )
             except Exception as exc:
                 if not can_fall_back("openrouter", exc):
@@ -494,7 +589,10 @@ async def transcribe(
                 fallback = True
         return await observed(
             "openai", settings.openai_transcribe_model,
-            lambda: _transcribe_openai(audio_path, settings), fallback=fallback,
+            lambda: _transcribe_hosted(
+                audio_path, language,
+                lambda path, _lang, opening: _transcribe_openai(path, settings, opening),
+            ), fallback=fallback,
         )
     finally:
         try:
