@@ -31,6 +31,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 load_worker_package()
+from niche_worker_app.niche import worker  # noqa: E402
 from niche_worker_app.niche.brief_context import niche_profile_to_brief_context  # noqa: E402
 from niche_worker_app.niche.captions import analyze_captions, parse_vtt  # noqa: E402
 from niche_worker_app.niche.models import inspiration_url as worker_inspiration_url  # noqa: E402
@@ -586,6 +587,43 @@ async def test_worker_partial_states_and_no_unsourced_output(db, settings, worke
     assert result["cost_usd"] <= result["max_cost_usd"]
     if case != "quota":
         assert not result["profile"]["items"]
+
+
+async def test_refused_profile_ends_the_run_and_frees_the_campaign(
+    db, settings, worker_settings, monkeypatch
+):
+    conn = db[0]
+    run = await make_run(db, settings)
+    repository = ResearchRepository(OneConnectionPool(conn))
+    build_profile = worker.build_profile
+
+    def with_unknown_evidence(*args, **kwargs):
+        profile = build_profile(*args, **kwargs)
+        profile["items"][0]["evidence_ids"] = [str(uuid4())]
+        return profile
+
+    monkeypatch.setattr(worker, "build_profile", with_unknown_evidence)
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        with pytest.raises(asyncpg.CheckViolationError):
+            await process_run(await repository.claim(), repository, worker_settings)
+    result = await service.get_research(conn, user_id=str(db[1]), run_id=run["id"])
+    assert result["status"] == "failed" and result["profile"] is None
+    assert (await make_run(db, settings))["id"] != run["id"]
+
+
+async def test_late_stop_cannot_rewrite_a_published_result(db, settings, worker_settings):
+    conn = db[0]
+    run = await make_run(db, settings)
+    repository = ResearchRepository(OneConnectionPool(conn))
+    claimed = await repository.claim()
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        await process_run(claimed, repository, worker_settings)
+    before = await service.get_research(conn, user_id=str(db[1]), run_id=run["id"])
+    await repository.finish(claimed, status="interrupted", error_code="niche_worker_interrupted")
+    after = await service.get_research(conn, user_id=str(db[1]), run_id=run["id"])
+    assert before["status"] == "completed" and after == before
 
 
 async def test_profile_db_rejects_unsourced_items_and_decisions(db, settings):

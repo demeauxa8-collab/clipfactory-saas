@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import signal
 import subprocess
@@ -75,7 +76,11 @@ async def test_process_polls_without_redis_or_stays_idle_then_stops(
                 assert await db_pool.fetchval(status) == "queued"
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=10) == 0, log_path.read_text()
-            assert "niche.consumer_stopped" in log_path.read_text()
+            # Same structured logs as the main worker, one JSON object per line.
+            events = [
+                json.loads(line)["event"] for line in log_path.read_text().splitlines()
+            ]
+            assert events[-1] == "niche.consumer_stopped"
         finally:
             if process.poll() is None:
                 process.kill()

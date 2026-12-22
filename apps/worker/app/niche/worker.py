@@ -19,6 +19,7 @@ import redis.asyncio as redis_async
 import structlog
 from redis.exceptions import RedisError
 
+from ..log_sanitize import configure_logging
 from .budget import Budget
 from .models import ResearchError
 from .providers.discovery import DiscoveryProvider, ThirdPartyDiscoveryProvider
@@ -40,6 +41,24 @@ async def process_run(
     settings: NicheSettings,
     *,
     discovery_adapter: DiscoveryProvider | None = None,
+) -> None:
+    """A run always reaches a final state, even when its result cannot be stored."""
+    try:
+        await _research(run, repository, settings, discovery_adapter)
+    except asyncio.CancelledError:
+        await repository.finish(run, status="interrupted", error_code="niche_worker_interrupted")
+        raise
+    except Exception as exc:
+        log.error("niche.research_failed", run_id=str(run["id"]), exception_type=type(exc).__name__)
+        await repository.finish(run, status="failed", error_code="niche_internal_error")
+        raise
+
+
+async def _research(
+    run,
+    repository: ResearchRepository,
+    settings: NicheSettings,
+    discovery_adapter: DiscoveryProvider | None,
 ) -> None:
     async def checkpoint(cost: Decimal, quota: int) -> None:
         await repository.checkpoint(run["id"], cost, quota)
@@ -135,13 +154,6 @@ async def process_run(
         log.warning("niche.research_partial", run_id=str(run["id"]), code=exc.code)
         gaps.append(exc.code)
         error_code = exc.code
-    except asyncio.CancelledError:
-        await repository.finish(run, status="interrupted", error_code="niche_worker_interrupted")
-        raise
-    except Exception as exc:
-        log.error("niche.research_failed", run_id=str(run["id"]), exception_type=type(exc).__name__)
-        await repository.finish(run, status="failed", error_code="niche_internal_error")
-        raise
     profile = build_profile(
         run["niche_key"],
         run["lang"],
@@ -245,6 +257,7 @@ async def consume(
 
 async def serve() -> None:
     settings = get_niche_settings()
+    configure_logging(settings.log_level)
     keys = (settings.youtube_api_key, settings.openrouter_api_key)
     if settings.niche_research_enabled and not all(keys):
         raise ResearchError(

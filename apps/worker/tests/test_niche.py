@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import math
 import re
 import traceback
 from datetime import UTC, datetime, timedelta
@@ -648,6 +649,19 @@ async def test_worker_timeout_records_interruption(settings, monkeypatch):
     repo.finish.assert_awaited_once_with(
         run, status="interrupted", error_code="niche_worker_interrupted"
     )
+
+
+def test_slowest_run_ends_by_itself_before_the_deadline(settings):
+    # Reaching the deadline cancels the run: what it collected and paid for is lost.
+    pages = settings.niche_max_videos + 10  # The API accepts ten links.
+    extractions = math.ceil(pages / settings.niche_metadata_concurrency)
+    http_requests = 3  # YouTube search, YouTube statistics, web search.
+    slowest = (
+        http_requests * settings.niche_http_timeout_seconds
+        + extractions * settings.niche_ytdlp_timeout_seconds
+        + 2 * settings.niche_llm_timeout_seconds
+    )
+    assert slowest < settings.niche_run_timeout_seconds
 
 
 async def test_unexpected_error_is_recorded_and_propagated(settings):

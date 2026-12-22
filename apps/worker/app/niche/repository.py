@@ -100,6 +100,21 @@ class ResearchRepository:
                 else "Recherche incomplète. Consultez les sources disponibles."
             )
         async with self.pool.acquire() as conn, conn.transaction():
+            # A run ends once: a stop arriving late must not rewrite a published result.
+            ended = await conn.execute(
+                """
+                update niche_research_runs set status = $2, current_step = $2, finished_at = now(),
+                    error_code = $3, error_message = $4, audit = $5::jsonb
+                 where id = $1 and finished_at is null
+            """,
+                run["id"],
+                status,
+                error_code,
+                message,
+                json.dumps(audit or {}),
+            )
+            if ended == "UPDATE 0":
+                return
             if profile is not None:
                 await conn.execute(
                     """
@@ -111,18 +126,6 @@ class ResearchRepository:
                     json.dumps(profile),
                     run["expires_at"],
                 )
-            await conn.execute(
-                """
-                update niche_research_runs set status = $2, current_step = $2, finished_at = now(),
-                    error_code = $3, error_message = $4,
-                    audit = $5::jsonb where id = $1
-            """,
-                run["id"],
-                status,
-                error_code,
-                message,
-                json.dumps(audit or {}),
-            )
             # The daily ceiling held the run's maximum; keep what it really reserved.
             await conn.execute(
                 """

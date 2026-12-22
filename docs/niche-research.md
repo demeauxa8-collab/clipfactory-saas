@@ -70,7 +70,7 @@ belong to the worker only.
 | `NICHE_THIRD_PARTY_DISCOVERY_ENABLED` | `false` | Fail-closed gate; no live adapter is wired |
 | `NICHE_THIRD_PARTY_REQUEST_COST_USD` | unset | Required before a test-injected adapter can run |
 | `NICHE_WEB_RESULTS` | `5` | Exa result cap, maximum 10 |
-| `NICHE_RUN_TIMEOUT_SECONDS` | `240` | Maximum processing time per run |
+| `NICHE_RUN_TIMEOUT_SECONDS` | `600` | Maximum processing time per run. Usual runs take one to two minutes; reaching the limit loses the synthesis |
 | `NICHE_MAINTENANCE_SECONDS` | `60` | Maintenance interval between runs |
 | `NICHE_POLL_SECONDS` | `2` | Idle queue/database polling interval |
 | `NICHE_YOUTUBE_SEARCH_UNITS` | `1` | Configurable search quota accounting |
