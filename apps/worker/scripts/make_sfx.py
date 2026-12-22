@@ -152,7 +152,8 @@ def shutter(seconds: float = 0.20, gap: float = 0.087) -> Channels:
             mirror = sin(tau * 430 * pitch * t) + 0.6 * sin(tau * 711 * pitch * bounce)
             ring = (0.22 * spring + 0.29 * mirror) * exp(-t / 0.013)
             samples[offset + i] += level * (clack + body + ring)
-    return (samples,)
+    # Round off the needle peaks so the latch is audible after normalization.
+    return ([tanh(1.45 * x) for x in samples],)
 
 
 def heartbeat(seconds: float = 0.90, gap: float = 0.295) -> Channels:
@@ -209,17 +210,17 @@ def build_pack(output_dir: Path) -> None:
         # Both channels carry the air sweep; keep its bright center below consonants.
         (whoosh, -13, 75, "energetic", ["air", "swipe"], ["transition", "fast_cut"]),
         # Let the short thud come through without the sub dominating a whole syllable.
-        (impact, -11, 92, "dramatic", ["hit", "bass"], ["payoff", "emphasis"]),
+        (impact, -12, 92, "dramatic", ["hit", "bass"], ["payoff", "emphasis"]),
         # Leave space for speech through the loud, treble-heavy end of the climb.
-        (riser, -13, 85, "tense", ["build", "sweep"], ["buildup", "transition"]),
+        (riser, -12, 85, "tense", ["build", "sweep"], ["buildup", "transition"]),
         # Back off the sustained midrange whine that shares the voice band.
-        (rewind, -14, 72, "playful", ["tape", "reverse"], ["flashback", "reset"]),
+        (rewind, -12, 72, "playful", ["tape", "reverse"], ["flashback", "reset"]),
         # A very short bubble needs just enough presence to mark one word.
-        (pop, -14, 46, "playful", ["bubble", "dry"], ["text", "reveal"]),
+        (pop, -13, 46, "playful", ["bubble", "dry"], ["text", "reveal"]),
         # Preserve the quiet latch return after each sparse, high-crest click.
         (shutter, -10, 64, "crisp", ["camera", "click"], ["freeze_frame", "photo"]),
-        # Keep the second pulse audible while the low fundamental carries most energy.
-        (heartbeat, -11, 48, "tense", ["pulse", "low"], ["suspense", "buildup"]),
+        # The first contraction is dense; leave 7 dB of dialogue margin over its loudest 40 ms.
+        (heartbeat, -15, 48, "tense", ["pulse", "low"], ["suspense", "buildup"]),
         # The continuous sine has no quiet gaps; its RMS is only 3 dB below peak.
         (bleep, -21, 60, "neutral", ["tone", "censor"], ["censor"]),
     ]
