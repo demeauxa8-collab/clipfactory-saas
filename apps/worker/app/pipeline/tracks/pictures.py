@@ -1,0 +1,235 @@
+"""The picture track: each picture is cut, framed, moved and lit by its own small command.
+
+One command per picture, a few at a time, and none that opens the source for two of them:
+a long graph that reads one opening from both ends is what froze FFmpeg 8.0, and fourteen
+decoders of a 4K file in one process is what filled the memory. A piece comes out lossless;
+only the last pass compresses.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..ffmpeg import FFmpegError, _run, time_limit
+from . import colour
+from .timeline import HEIGHT, WIDTH, Picture, View
+
+# A punch snaps on the cut, then falls back over this many frames.
+PUNCH_FRAMES = 6
+# What is decoded before a picture, for its first frame to be the one on screen at that time.
+_LEAD_S = 0.25
+# A frame that lands a hair after its time is still the frame of that time.
+_TOLERANCE_S = 0.001
+
+LOSSLESS = ("-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p")
+BT709 = ("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+         "-color_range", "tv")
+
+
+@dataclass(frozen=True)
+class Source:
+    path: str
+    width: int
+    height: int
+    seconds: float            # of its pictures
+    matrix: str               # how its colours are written: bt709, smpte170m, bt2020nc
+
+
+async def read_source(path: str, *, ffprobe_bin: str) -> Source:
+    """What the pictures need to know about the file: its size as it is seen, not as stored."""
+    _, out, errors = await _run([
+        ffprobe_bin, "-v", "error", "-select_streams", "v:0", "-show_entries",
+        "stream=width,height,color_space,duration,sample_aspect_ratio:format=duration"
+        ":stream_side_data=rotation", "-of", "json", path,
+    ], what="source probe", timeout_seconds=60.0)
+    try:
+        data = json.loads(out)
+        stream = data["streams"][0]
+        wide, tall = int(stream["width"]), int(stream["height"])
+        seconds = float(stream.get("duration") or data["format"]["duration"])
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise FFmpegError(f"no picture can be read from the source: {errors.strip()}") from exc
+    turned = [item["rotation"] for item in stream.get("side_data_list", []) if "rotation" in item]
+    if turned and round(abs(float(turned[0]))) % 180 == 90:
+        wide, tall = tall, wide
+    matrix = str(stream.get("color_space") or "unknown")
+    if matrix in ("unknown", "reserved", "gbr"):
+        # Players read an unlabelled file this way.
+        matrix = "bt709" if min(wide, tall) >= 720 else "smpte170m"
+    return Source(path, wide, tall, seconds, matrix)
+
+
+# --- framing --------------------------------------------------------------------
+
+
+def frame_box(source: Source, view: View, tall: int, closer: float = 1.0) -> tuple[
+    float, float, float, float
+]:
+    """The part of the source a view shows, kept inside the picture: x, y, width, height."""
+    zoom = view.zoom * closer
+    height = source.height / zoom
+    width = height * WIDTH / tall
+    if width > source.width / max(1.0, closer):
+        width = source.width / max(1.0, closer)
+        height = width * tall / WIDTH
+    x = min(max(view.cx * source.width - width / 2, 0.0), source.width - width)
+    y = min(max(view.cy * source.height - height / 2, 0.0), source.height - height)
+    return x, y, width, height
+
+
+def _ends_at(source: Source, view: View, tall: int) -> float:
+    """How much closer a view ends. It may only pull back as far as the source goes."""
+    _, _, width, height = frame_box(source, view, tall)
+    return max(view.zoom_to, width / source.width, height / source.height)
+
+
+def _closer(end: float, punch: float, frame: float, frames: int) -> float:
+    """How much closer than its first framing a view is on one frame of its picture."""
+    value = 1 + (end - 1) * frame / max(1, frames)
+    if punch and frame < PUNCH_FRAMES:
+        value *= 1 + punch * (1 - frame / PUNCH_FRAMES) ** 3
+    return value
+
+
+def _number(value: float) -> str:
+    return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def framing(
+    source: Source, view: View, *, tall: int, frames: int, punch: float, skip: int,
+) -> str:
+    """The filters that take the view out of the source, at the size of the screen."""
+    end = _ends_at(source, view, tall)
+    if not punch and abs(end - 1) < 1e-4:
+        x, y, w, h = _even_box(source, frame_box(source, view, tall))
+        return f"crop={w}:{h}:{x}:{y}:exact=1,scale={WIDTH}:{tall}:flags=lanczos,setsar=1"
+    # The framing moves by fractions of a pixel. Work on the widest box of the move, at the
+    # scale of the closest one, and read every point of the screen where it falls.
+    steps = [_closer(end, punch, n, frames) for n in range(frames)]
+    x, y, w, h = _even_box(source, frame_box(source, view, tall, min(steps)))
+    closest = frame_box(source, view, tall, max(steps))
+    scale = min(tall / closest[3], 1.6 * tall / h)
+    work_w, work_h = max(WIDTH, _even(w * scale)), max(tall, _even(h * scale))
+    sx, sy = work_w / w, work_h / h
+    # The same box as frame_box, written for FFmpeg; `on` counts frames from 1.
+    n = f"(on-1+{skip})"
+    closer = f"(1+{_number(end - 1)}*{n}/{max(1, frames)})"
+    if punch:
+        closer += (f"*(1+{_number(punch)}*if(lt({n},{PUNCH_FRAMES}),"
+                   f"pow(1-{n}/{PUNCH_FRAMES},3),0))")
+    _, _, plain_w, plain_h = frame_box(source, view, tall)
+    bw, bh = f"({_number(plain_w)}/({closer}))", f"({_number(plain_h)}/({closer}))"
+    left = f"clip({_number(view.cx * source.width)}-{bw}/2,0,{source.width}-{bw})"
+    top = f"clip({_number(view.cy * source.height)}-{bh}/2,0,{source.height}-{bh})"
+    x0, y0 = f"(({left})-{x})*{_number(sx)}", f"(({top})-{y})*{_number(sy)}"
+    # The screen is the top left corner of the working picture: the corners asked are those
+    # the whole working picture would have, further than the box in the same proportion.
+    wide, high = _number(work_w / WIDTH * sx), _number(work_h / tall * sy)
+    x1, y1 = f"({x0}+{bw}*{wide})", f"({y0}+{bh}*{high})"
+    corners = f"x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
+    return (
+        f"crop={w}:{h}:{x}:{y}:exact=1,scale={work_w}:{work_h}:flags=lanczos,setsar=1,"
+        f"perspective={corners}:sense=source:interpolation=cubic:eval=frame,"
+        f"crop={WIDTH}:{tall}:0:0:exact=1"
+    )
+
+
+def _even(value: float) -> int:
+    return 2 * math.ceil(value / 2 - 1e-6)
+
+
+def _even_box(source: Source, box: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    x, y = 2 * math.floor(box[0] / 2 + 1e-6), 2 * math.floor(box[1] / 2 + 1e-6)
+    right, bottom = _even(box[0] + box[2]), _even(box[1] + box[3])
+    return x, y, min(right, source.width // 2 * 2) - x, min(bottom, source.height // 2 * 2) - y
+
+
+# --- one picture ----------------------------------------------------------------
+
+
+def _heights(picture: Picture) -> list[int]:
+    if len(picture.views) == 1:
+        return [HEIGHT]
+    first = 2 * round(HEIGHT * picture.views[0].share / 2)
+    return [first, HEIGHT - first]
+
+
+def last_source_second(picture: Picture, view: View, fps: int) -> float:
+    """The last instant of the source a view needs."""
+    run = 0.0 if view.freeze else (picture.frames - 1) / fps * view.speed
+    return view.from_ms / 1000 + run
+
+
+async def draw_picture(
+    source: Source, picture: Picture, *, fps: int, out: str, workdir: str, ffmpeg_bin: str,
+    light: Sequence[float], leaves: bool = False, skip: int = 0, frames: int | None = None,
+    name: str = "picture", threads: int = 4,
+) -> None:
+    """Renders ``frames`` frames of a picture from its frame ``skip``, without loss.
+
+    ``light`` holds one level per frame drawn. ``leaves`` says the next picture enters with a
+    flash: this one burns out on its last frames.
+    """
+    count = picture.frames - skip if frames is None else frames
+    whole = picture.frames
+    inputs: list[str] = []
+    lines: list[str] = []
+    heights = _heights(picture)
+    for n, (view, tall) in enumerate(zip(picture.views, heights, strict=True)):
+        start = view.from_ms / 1000 + (0.0 if view.freeze else skip / fps * view.speed)
+        seek = max(0.0, start - _LEAD_S)
+        reads = start - seek + (0.0 if view.freeze else count / fps * view.speed) + 0.5
+        inputs += ["-threads", str(threads), "-ss", f"{seek:.6f}", "-t", f"{reads:.6f}",
+                   "-an", "-sn", "-dn", "-i", source.path]
+        speed = "" if view.freeze or view.speed == 1 else f"/{_number(view.speed)}"
+        # The last frame of the source shown at or before the time of each frame of the clip.
+        hold = "trim=end_frame=1," if view.freeze else ""
+        lines.append(
+            f"[{n}:v:0]setpts='((PTS*TB-{_number(start - seek)}){speed}-{_TOLERANCE_S})/TB',"
+            f"fps={fps}:start_time=0:round=up,{hold}tpad=stop=-1:stop_mode=clone,"
+            f"trim=end_frame={count},"
+            + framing(source, view, tall=tall, frames=whole, punch=picture.punch, skip=skip)
+            + f"[view{n}]"
+        )
+    joined = "[view0]"
+    if len(picture.views) == 2:
+        lines.append("[view0][view1]vstack=inputs=2[both]")
+        joined = "[both]"
+    every = colour.tables(
+        picture.look, first=picture.first, frames=whole, fps=fps,
+        enters=picture.enter == "flash", leaves=leaves,
+        light=[1.0] * skip + list(light) + [1.0] * (whole - skip - count),
+    )[skip:skip + count]
+    while len(every) > 1 and every[-1] == every[-2]:
+        every.pop()               # the last table stays in place by itself
+    clut = os.path.join(workdir, f"{Path(out).stem}.lut")
+    Path(clut).write_bytes(b"".join(every))
+    inputs += ["-f", "rawvideo", "-pixel_format", "rgb48le", "-video_size",
+               f"{colour.SIDE}x{colour.SIDE}", "-framerate", str(fps), "-i", clut]
+    lines += [
+        # Packed colours: on planar ones, haldclut takes red for green (FFmpeg 8.1).
+        f"{joined}scale=in_color_matrix={source.matrix}:flags=bicubic+accurate_rnd"
+        "+full_chroma_int+full_chroma_inp,format=rgb48le[plain]",
+        f"[{len(picture.views)}:v:0]format=rgb48le[table]",
+        "[plain][table]haldclut=interp=tetrahedral,"
+        "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,"
+        f"format=yuv420p,setsar=1,setpts=N/({fps}*TB)[out]",
+    ]
+    code, printed, errors = await _run([
+        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *inputs,
+        "-filter_complex", ";".join(lines), "-map", "[out]", "-frames:v", str(count),
+        "-r", str(fps), *LOSSLESS, *BT709, "-progress", "pipe:1", "-nostats", out,
+    ], what=name, timeout_seconds=time_limit(count / fps, base=90.0, per_second=30.0))
+    if code != 0:
+        raise FFmpegError(f"{name} failed (rc={code}): {errors.strip()[-400:]}")
+    os.unlink(clut)
+    drawn = [int(value) for value in re.findall(r"^frame=\s*(\d+)", printed, re.M)]
+    if not drawn or drawn[-1] != count:
+        raise FFmpegError(f"{name} has {drawn[-1] if drawn else 0} frames instead of {count}: "
+                          f"{errors.strip()[-300:]}")
