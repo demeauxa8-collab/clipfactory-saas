@@ -206,7 +206,8 @@ def _long_source(monkeypatch, tmp_path, handler, *, seconds=3000.0, cut=1300.0):
         asr_backend="openrouter", ffmpeg_bin="ffmpeg", openrouter_api_key="k",
         openrouter_base_url="https://openrouter.test/api/v1", openai_api_key="",
         openrouter_transcribe_model="openai/whisper-large-v3",
-        openai_transcribe_model="whisper-1", asr_fallback_to_openai=True)
+        openai_transcribe_model="whisper-1", asr_fallback_to_openai=True,
+        asr_fill_holes=False)
     calls = []
 
     async def extract(*_):

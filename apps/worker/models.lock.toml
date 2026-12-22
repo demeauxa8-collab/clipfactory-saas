@@ -34,6 +34,16 @@ provider = "mlx_whisper"
 model = "mlx-community/whisper-large-v3-turbo"
 env = "MLX_WHISPER_MODEL"
 
+[stages.transcription_holes]
+# Second ear on the phrases large-v3 skipped. Off by default (ASR_FILL_HOLES).
+# Another model family, so that the two do not invent the same words; it returns
+# a clock per word, 25 ms from large-v3's in the median (2026-12-22, 749 words).
+# Not a replacement for large-v3 on a whole file: over 22 s of crowd noise it
+# looped on one phrase for 200 words.
+provider = "openrouter"
+model = "cohere/transcribe-2"
+env = "ASR_HOLES_MODEL"
+
 [stages.text]
 # Candidate selection, story arcs, arc verification, scoring prompts.
 provider = "openrouter"
