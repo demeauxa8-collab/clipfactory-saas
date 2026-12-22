@@ -1,11 +1,17 @@
 import type { Locale } from "./config";
 
+/** Pages render on the server too (in UTC on Vercel): pin the zone of our customers,
+ * so a time reads the same on the server and in the browser. */
+export const DISPLAY_TIME_ZONE = "Europe/Paris";
+
 export function formatDate(
   value: string | number | Date,
   locale: Locale,
   options: Intl.DateTimeFormatOptions = { dateStyle: "long" },
 ): string {
-  return new Intl.DateTimeFormat(locale, options).format(new Date(value));
+  return new Intl.DateTimeFormat(locale, { timeZone: DISPLAY_TIME_ZONE, ...options }).format(
+    new Date(value),
+  );
 }
 
 export function formatDateTime(value: string | number | Date, locale: Locale): string {
