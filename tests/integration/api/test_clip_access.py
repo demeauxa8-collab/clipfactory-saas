@@ -48,7 +48,9 @@ async def trial_user(db_pool):
     user_id = uuid4()
     async with db_pool.acquire() as conn:
         await conn.execute(
-            "insert into auth.users (id, email) values ($1, 'viewer@tests.clipsfactory.app')", user_id
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'viewer@tests.clipsfactory.app', now())""",
+            user_id,
         )
     return user_id
 

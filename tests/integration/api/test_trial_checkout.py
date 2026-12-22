@@ -39,7 +39,8 @@ async def test_trial_account_can_buy_starter(db_pool, stripe_stubs):
     user_id = uuid4()
     async with db_pool.acquire() as conn:
         await conn.execute(
-            "insert into auth.users (id, email) values ($1, 'trial.buyer@tests.clipsfactory.app')",
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'trial.buyer@tests.clipsfactory.app', now())""",
             user_id,
         )
         assert await conn.fetchval(

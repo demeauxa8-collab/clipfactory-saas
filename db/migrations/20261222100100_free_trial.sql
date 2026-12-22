@@ -7,9 +7,11 @@
 --     Stripe price, and checkout only accepts starter or pro). Its is_active
 --     flag switches new grants on or off; granted trials keep working;
 --   * profiles.trial_granted_at marks the grant; the credits are one
---     'trial_grant' ledger row;
---   * trial_claims keeps one trial per normalised e-mail address, also after
---     the account is deleted;
+--     'trial_grant' ledger row. The grant waits for a confirmed e-mail address
+--     (magic link clicked, or an OAuth provider that verified it), so creating
+--     users through the auth API cannot reserve someone else's trial;
+--   * trial_claims keeps one trial per normalised e-mail address, stored as a
+--     SHA-256 digest, also after the account is deleted;
 --   * trial_entitlements is the only definition of "this account is on the
 --     trial" and "its free video is used". The API (admission, downloads), the
 --     worker (limits) and the web app (state) all read it.
@@ -99,9 +101,10 @@ on conflict (domain) do nothing;
 -- -------------------------------------------------------------
 -- 4. One trial per address. The claim outlives the account (on delete set
 --    null), so deleting and recreating an account does not reset the trial.
+--    Only a SHA-256 digest of the normalised address is kept, never the address.
 -- -------------------------------------------------------------
 create table if not exists public.trial_claims (
-  email_normalized text primary key,
+  email_hash text primary key check (email_hash ~ '^[0-9a-f]{64}$'),
   user_id uuid unique references public.profiles(user_id) on delete set null,
   claimed_at timestamptz not null default now()
 );
@@ -110,8 +113,9 @@ alter table public.trial_claims enable row level security;
 revoke all on table public.trial_claims from anon, authenticated;
 
 -- -------------------------------------------------------------
--- 5. Address normalisation: lower case everywhere; for Gmail, dots and any
---    "+suffix" are removed and googlemail.com is the same mailbox.
+-- 5. Address normalisation: lower case; any "+suffix" is removed (an alias of
+--    the same mailbox at Gmail, Outlook, iCloud, Proton, Fastmail...); for
+--    Gmail, dots too, and googlemail.com is the same mailbox.
 --    Returns null when the value is not a single local@domain address.
 -- -------------------------------------------------------------
 create or replace function public.normalize_email(p_email text)
@@ -129,10 +133,10 @@ begin
   if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+$' then
     return null;
   end if;
-  v_local := split_part(v_email, '@', 1);
+  v_local := split_part(split_part(v_email, '@', 1), '+', 1);
   v_domain := split_part(v_email, '@', 2);
   if v_domain in ('gmail.com', 'googlemail.com') then
-    v_local := replace(split_part(v_local, '+', 1), '.', '');
+    v_local := replace(v_local, '.', '');
     v_domain := 'gmail.com';
   end if;
   if v_local = '' then
@@ -145,38 +149,48 @@ $$;
 revoke all on function public.normalize_email(text) from public, anon, authenticated;
 
 -- -------------------------------------------------------------
--- 6. Grant the trial once, if the account is eligible. Idempotent: the
---    signup trigger, the backfill below and the API's admission retry may all
---    call it. Returns what happened, for logs and tests.
+-- 6. Grant the trial once, if the account is eligible. Idempotent: the auth
+--    triggers, the backfill below and the API's admission retry may all call
+--    it. Returns what happened, for logs and tests.
 -- -------------------------------------------------------------
 create or replace function public.grant_trial(p_user_id uuid)
 returns text
 language plpgsql
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_email text;
   v_granted_at timestamptz;
+  v_confirmed_at timestamptz;
   v_credits integer;
   v_email_key text;
+  v_email_hash text;
   v_domain text;
   v_claimed_by uuid;
 begin
   -- Same wallet lock as every credit writer (worker reservations, API admissions).
-  select email, trial_granted_at into v_email, v_granted_at
-    from public.profiles
-   where user_id = p_user_id
-     for update;
+  -- The address its owner confirmed (auth), not the profile copy, which can lag
+  -- behind an address change.
+  select coalesce(u.email, p.email), p.trial_granted_at, u.email_confirmed_at
+    into v_email, v_granted_at, v_confirmed_at
+    from public.profiles p
+    join auth.users u on u.id = p.user_id
+   where p.user_id = p_user_id
+     for update of p;
   if not found then
     return 'no_profile';
   end if;
   if v_granted_at is not null then
     return 'already_granted';
   end if;
+  -- An address only reserves a trial once its owner proved they read it.
+  if v_confirmed_at is null then
+    return 'email_not_confirmed';
+  end if;
 
-  select credits_per_period into v_credits
-    from public.plan_definitions
-   where code = 'trial' and is_active;
+  select d.credits_per_period into v_credits
+    from public.plan_definitions d
+   where d.code = 'trial' and d.is_active;
   if not found then
     return 'trial_disabled';
   end if;
@@ -199,13 +213,14 @@ begin
     return 'blocked_domain';
   end if;
 
-  insert into public.trial_claims (email_normalized, user_id)
-  values (v_email_key, p_user_id)
+  v_email_hash := encode(sha256(convert_to(v_email_key, 'UTF8')), 'hex');
+  insert into public.trial_claims (email_hash, user_id)
+  values (v_email_hash, p_user_id)
   on conflict do nothing;
   if not found then
-    select user_id into v_claimed_by
-      from public.trial_claims
-     where email_normalized = v_email_key;
+    select c.user_id into v_claimed_by
+      from public.trial_claims c
+     where c.email_hash = v_email_hash;
     if v_claimed_by is distinct from p_user_id then
       return 'email_already_used';
     end if;
@@ -221,16 +236,17 @@ $$;
 revoke all on function public.grant_trial(uuid) from public, anon, authenticated;
 
 -- -------------------------------------------------------------
--- 7. Signup: create the profile (as in 0001), then grant the trial. A failing
---    grant must never block a signup: it is rolled back to its savepoint and
---    logged as a WARNING, and the API grants it again when the account first
---    starts a video.
+-- 7. Signup creates the profile (as in 0001) and, when the address is already
+--    confirmed (OAuth), grants the trial; a magic-link account gets it when its
+--    owner clicks the link (trigger below). A failing grant never blocks auth:
+--    it is rolled back to its savepoint and logged as a WARNING, and the API
+--    grants it again when the account first starts a video.
 -- -------------------------------------------------------------
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
   insert into public.profiles (user_id, email)
@@ -248,12 +264,40 @@ begin
 end;
 $$;
 
+create or replace function public.handle_user_email_confirmed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform public.grant_trial(new.id);
+  exception when others then
+    raise warning 'free trial grant failed for user %: % (SQLSTATE %)',
+      new.id, sqlerrm, sqlstate;
+  end;
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_user_email_confirmed() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_email_confirmed on auth.users;
+create trigger on_auth_user_email_confirmed
+  after update of email_confirmed_at on auth.users
+  for each row
+  when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
+  execute function public.handle_user_email_confirmed();
+
 -- -------------------------------------------------------------
 -- 8. Who is on the trial, with its limits. security_invoker: a signed-in
 --    client sees its own row only, through the RLS of the underlying tables.
---    The free video is used once a job did not fail. Failed attempts (a wrong
---    link, a video over the limit, a pipeline error) give it back, within three
---    attempts in total so that retries stay bounded.
+--    The free video is used once a job did not fail. A failed attempt gives it
+--    back. Failures caused by the video itself (wrong link, over the limit,
+--    unreadable, nothing worth clipping) count: three end the trial. Failures
+--    on our side (queue down, worker restart, internal error) do not; ten
+--    attempts in all is the outer bound.
 -- -------------------------------------------------------------
 create or replace view public.trial_entitlements
 with (security_invoker = true) as
@@ -267,7 +311,13 @@ select p.user_id,
        (exists (select 1 from public.jobs j
                  where j.user_id = p.user_id
                    and j.status not in ('failed', 'canceled'))
-        or (select count(*) from public.jobs j where j.user_id = p.user_id) >= 3
+        or (select count(*) from public.jobs j
+             where j.user_id = p.user_id
+               and j.status = 'failed'
+               and j.error_code in ('invalid_url', 'video_too_long', 'download_failed',
+                                    'probe_failed', 'no_clips_selected',
+                                    'render_qc_failed')) >= 3
+        or (select count(*) from public.jobs j where j.user_id = p.user_id) >= 10
        ) as trial_used
   from public.profiles p
   join public.plan_definitions plan on plan.code = 'trial'
@@ -294,9 +344,10 @@ update public.profiles p
    and s.plan_code = 'trial'
    and s.stripe_subscription_id is null;
 
-insert into public.trial_claims (email_normalized, user_id)
+insert into public.trial_claims (email_hash, user_id)
 select distinct on (public.normalize_email(p.email))
-       public.normalize_email(p.email), p.user_id
+       encode(sha256(convert_to(public.normalize_email(p.email), 'UTF8')), 'hex'),
+       p.user_id
   from public.profiles p
   join public.subscriptions s on s.user_id = p.user_id
  where s.plan_code = 'trial'
@@ -310,8 +361,9 @@ delete from public.subscriptions
    and stripe_subscription_id is null;
 
 -- -------------------------------------------------------------
--- 10. Catch-up: accounts that signed up before this migration and never paid
---     get the trial now. Oldest account first, so it keeps a shared address.
+-- 10. Catch-up: confirmed accounts that signed up before this migration and
+--     never paid get the trial now. Oldest account first, so it keeps a shared
+--     address.
 -- -------------------------------------------------------------
 do $$
 declare

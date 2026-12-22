@@ -38,7 +38,8 @@ async def trial_job(pool):
     user_id = uuid4()
     async with pool.acquire() as conn:
         await conn.execute(
-            "insert into auth.users (id, email) values ($1, 'trial.worker@tests.clipsfactory.app')",
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'trial.worker@tests.clipsfactory.app', now())""",
             user_id,
         )
         campaign_id = await conn.fetchval(

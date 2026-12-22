@@ -1,5 +1,6 @@
 """Free trial rules as the database enforces them (20261222100100_free_trial.sql)."""
 
+import hashlib
 from uuid import uuid4
 
 import asyncpg
@@ -8,11 +9,19 @@ import pytest
 pytestmark = pytest.mark.asyncio
 
 
-async def signup(pool, email: str):
-    """What Supabase Auth does on sign-up: insert auth.users, the trigger does the rest."""
+def digest(address: str) -> str:
+    return hashlib.sha256(address.encode()).hexdigest()
+
+
+async def signup(pool, email: str, *, confirm: bool = True):
+    """What Supabase Auth does: insert auth.users, then (magic link clicked) confirm it."""
     user_id = uuid4()
     async with pool.acquire() as conn:
         await conn.execute("insert into auth.users (id, email) values ($1, $2)", user_id, email)
+        if confirm:
+            await conn.execute(
+                "update auth.users set email_confirmed_at = now() where id = $1", user_id
+            )
     return user_id
 
 
@@ -22,7 +31,7 @@ async def trial_state(pool, user_id):
             """select p.trial_granted_at is not null as granted,
                       coalesce((select sum(delta) from credit_ledger l
                                  where l.user_id = p.user_id), 0)::int as balance,
-                      (select email_normalized from trial_claims c
+                      (select email_hash from trial_claims c
                         where c.user_id = p.user_id) as claim,
                       t.trial_used
                  from profiles p
@@ -32,11 +41,12 @@ async def trial_state(pool, user_id):
         )
 
 
-async def test_signup_grants_fifteen_credits_once(db_pool):
+async def test_confirmed_signup_gets_fifteen_credits_once(db_pool):
     user = await signup(db_pool, "Trial.Tester+clips@gmail.com")
     state = await trial_state(db_pool, user)
     assert dict(state) == {
-        "granted": True, "balance": 15, "claim": "trialtester@gmail.com", "trial_used": False,
+        "granted": True, "balance": 15, "claim": digest("trialtester@gmail.com"),
+        "trial_used": False,
     }
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select grant_trial($1)", user) == "already_granted"
@@ -54,13 +64,50 @@ async def test_signup_grants_fifteen_credits_once(db_pool):
     }
 
 
+async def test_an_unconfirmed_address_reserves_nothing_until_the_link_is_clicked(db_pool):
+    """Review F8: creating users through the auth API must not reserve trials."""
+    user = await signup(db_pool, "trial.tester@gmail.com", confirm=False)
+    assert (await trial_state(db_pool, user))["granted"] is False
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select grant_trial($1)", user) == "email_not_confirmed"
+        assert await conn.fetchval("select count(*) from trial_claims") == 0
+        # The owner of the address clicks the link: the trial follows.
+        await conn.execute("update auth.users set email_confirmed_at = now() where id = $1", user)
+    assert (await trial_state(db_pool, user))["balance"] == 15
+
+
+async def test_an_address_confirmed_by_an_oauth_provider_gets_the_trial_at_signup(db_pool):
+    user_id = uuid4()
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'google.signup@gmail.com', now())""",
+            user_id,
+        )
+    assert (await trial_state(db_pool, user_id))["balance"] == 15
+
+
+async def test_only_a_digest_of_the_address_is_kept(db_pool):
+    """Review F14: the claim outlives the account, the address does not."""
+    user = await signup(db_pool, "kept.private@tests.clipsfactory.app")
+    async with db_pool.acquire() as conn:
+        await conn.execute("delete from auth.users where id = $1", user)
+        claim = await conn.fetchrow("select email_hash, user_id from trial_claims")
+    assert dict(claim) == {
+        "email_hash": digest("kept.private@tests.clipsfactory.app"), "user_id": None,
+    }
+    # Signing up again with the same address does not reset the trial.
+    again = await signup(db_pool, "kept.private@tests.clipsfactory.app")
+    assert (await trial_state(db_pool, again))["granted"] is False
+
+
 @pytest.mark.parametrize(
     ("second", "gets_trial"),
     [
         ("trialtester@googlemail.com", False),
         ("TRIAL.TESTER@gmail.com", False),
         ("t.r.i.a.l.tester+promo@gmail.com", False),
-        # Only Gmail drops dots and +suffix: another provider is another address.
+        # Dots only matter at Gmail: another provider is another address.
         ("trial.tester@tests.clipsfactory.app", True),
     ],
 )
@@ -70,6 +117,13 @@ async def test_one_trial_per_normalised_address(db_pool, second, gets_trial):
     state = await trial_state(db_pool, other)
     assert state["granted"] is gets_trial
     assert state["balance"] == (15 if gets_trial else 0)
+
+
+@pytest.mark.parametrize("alias", ["agency+2@outlook.fr", "Agency+clips@Outlook.FR"])
+async def test_plus_aliases_are_the_same_mailbox_at_every_provider(db_pool, alias):
+    """Review F17: Outlook, iCloud, Proton, Fastmail... also deliver +aliases."""
+    await signup(db_pool, "agency@outlook.fr")
+    assert (await trial_state(db_pool, await signup(db_pool, alias)))["granted"] is False
 
 
 @pytest.mark.parametrize(
@@ -93,7 +147,7 @@ async def test_email_normalisation(db_pool):
         )
     assert {row["value"]: row["key"] for row in rows} == {
         "  First.Last+yt@GoogleMail.com ": "firstlast@gmail.com",
-        "Jean.Dupont+x@Orange.FR": "jean.dupont+x@orange.fr",
+        "Jean.Dupont+x@Orange.FR": "jean.dupont@orange.fr",
         "no-at-sign": None,
         "two@@signs.com": None,
         "+only@gmail.com": None,
@@ -144,13 +198,15 @@ async def test_paying_customers_never_get_a_trial(db_pool):
         assert await conn.fetchval("select grant_trial($1)", user) == "paid_customer"
 
 
-async def job(pool, user_id, status: str):
+async def job(pool, user_id, status: str, error_code: str | None = None):
     async with pool.acquire() as conn:
         await conn.execute(
-            """insert into jobs (user_id, source_url, target_clip_count, status, credits_estimated)
-               values ($1, 'https://youtu.be/abcdefghijk', 3, $2, 1)""",
+            """insert into jobs (user_id, source_url, target_clip_count, status, error_code,
+                                 credits_estimated)
+               values ($1, 'https://youtu.be/abcdefghijk', 3, $2, $3, 1)""",
             user_id,
             status,
+            error_code,
         )
 
 
@@ -159,19 +215,35 @@ async def test_the_free_video_is_used_by_a_job_that_did_not_fail(db_pool):
     await job(db_pool, user, "queued")
     assert (await trial_state(db_pool, user))["trial_used"] is True
     async with db_pool.acquire() as conn:
-        await conn.execute("update jobs set status = 'failed' where user_id = $1", user)
-    # A failed attempt (wrong link, video too long, pipeline error) gives it back...
+        await conn.execute(
+            "update jobs set status = 'failed', error_code = 'video_too_long' where user_id = $1",
+            user,
+        )
+    # A failed attempt (wrong link, video too long...) gives it back...
     assert (await trial_state(db_pool, user))["trial_used"] is False
     await job(db_pool, user, "completed")
     assert (await trial_state(db_pool, user))["trial_used"] is True
 
 
-async def test_failed_attempts_are_bounded_to_three(db_pool):
+async def test_three_failures_caused_by_the_video_end_the_trial(db_pool):
     user = await signup(db_pool, "retry@tests.clipsfactory.app")
-    for _ in range(2):
-        await job(db_pool, user, "failed")
+    for code in ("invalid_url", "video_too_long"):
+        await job(db_pool, user, "failed", code)
     assert (await trial_state(db_pool, user))["trial_used"] is False
-    await job(db_pool, user, "failed")
+    await job(db_pool, user, "failed", "download_failed")
+    assert (await trial_state(db_pool, user))["trial_used"] is True
+
+
+async def test_our_own_outages_do_not_use_the_trial(db_pool):
+    """Review F9: three clicks during a queue outage must not end the trial."""
+    user = await signup(db_pool, "outage@tests.clipsfactory.app")
+    for code in ("queue_unavailable", "queue_unavailable", "worker_interrupted",
+                 "internal_error", "job_ownership_lost"):
+        await job(db_pool, user, "failed", code)
+    assert (await trial_state(db_pool, user))["trial_used"] is False
+    # Ten attempts in all is still the outer bound.
+    for _ in range(5):
+        await job(db_pool, user, "failed", "queue_unavailable")
     assert (await trial_state(db_pool, user))["trial_used"] is True
 
 
@@ -187,7 +259,7 @@ async def test_disabling_the_trial_plan_stops_new_grants_only(db_pool):
         assert await conn.fetchval("select grant_trial($1)", late) == "trial_disabled"
 
 
-async def test_signup_survives_a_failing_grant(db_pool):
+async def test_confirmation_survives_a_failing_grant(db_pool):
     async with db_pool.acquire() as conn:
         await conn.execute(
             """alter table credit_ledger add constraint injected_failure
@@ -195,6 +267,9 @@ async def test_signup_survives_a_failing_grant(db_pool):
         )
     user = await signup(db_pool, "unlucky@tests.clipsfactory.app")
     async with db_pool.acquire() as conn:
+        assert await conn.fetchval(
+            "select email_confirmed_at is not null from auth.users where id = $1", user
+        )
         assert await conn.fetchval("select count(*) from profiles where user_id = $1", user) == 1
         # The whole grant rolled back to its savepoint: no half-claimed address.
         assert await conn.fetchval("select count(*) from trial_claims") == 0

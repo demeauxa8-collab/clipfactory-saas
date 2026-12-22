@@ -19,10 +19,15 @@ def queue(monkeypatch):
     return enqueue
 
 
-async def new_account(pool, email: str):
+async def new_account(pool, email: str, *, confirm: bool = True):
+    """A signup; confirm=True is the magic link clicked (the trial follows)."""
     user_id = uuid4()
     async with pool.acquire() as conn:
         await conn.execute("insert into auth.users (id, email) values ($1, $2)", user_id, email)
+        if confirm:
+            await conn.execute(
+                "update auth.users set email_confirmed_at = now() where id = $1", user_id
+            )
         campaign_id = await conn.fetchval(
             "insert into campaigns (user_id, name) values ($1, 'Trial campaign') returning id",
             user_id,
@@ -101,6 +106,26 @@ async def test_admission_repairs_a_grant_that_failed_at_signup(db_pool):
         assert await conn.fetchval(
             "select balance from credit_balances where user_id = $1", account[0]
         ) == 15
+
+
+async def test_an_unconfirmed_address_gets_no_trial_video(db_pool):
+    account = await new_account(db_pool, "never.clicked@tests.clipsfactory.app", confirm=False)
+    with pytest.raises(jobs.JobError) as refused:
+        await submit(db_pool, account)
+    assert refused.value.code == "no_active_subscription"
+
+
+async def test_queue_outages_do_not_consume_the_trial(db_pool, trial_account, monkeypatch):
+    """Review F9: "try again in a moment" must stay true while Redis is down."""
+    monkeypatch.setattr(
+        jobs.queue_svc, "enqueue_job", AsyncMock(side_effect=ConnectionError("redis down"))
+    )
+    for _ in range(3):
+        with pytest.raises(jobs.JobError) as refused:
+            await submit(db_pool, trial_account)
+        assert refused.value.code == "queue_unavailable"
+    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", AsyncMock())
+    assert (await submit(db_pool, trial_account)).status == "queued"
 
 
 async def test_no_trial_means_no_admission(db_pool):
