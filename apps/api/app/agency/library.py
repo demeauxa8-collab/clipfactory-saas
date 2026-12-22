@@ -222,6 +222,7 @@ async def bulk_update_clips(
         ):
             fail("member_not_found", "Member not found.")
         require_role(org, "editor")
+        updates, events = [], []
         for row in rows:
             new = payload.workflow_status or row["workflow_status"]
             if not can_transition(row["workflow_status"], new):
@@ -239,36 +240,38 @@ async def bulk_update_clips(
                 if "internal_note" in payload.model_fields_set
                 else row["internal_note"]
             )
-            await conn.execute(
-                """
-                update public.clips set workflow_status=$2,assignee_user_id=$3,tags=$4,
-                internal_note=$5 where id=$1
-                """,
-                row["id"],
-                new,
-                assignee,
-                tags,
-                note,
+            details = {
+                "assignee_user_id": str(assignee) if assignee else None,
+                "tags": tags,
+                "note_changed": note != row["internal_note"],
+            }
+            updates.append((row["id"], new, assignee, tags, note))
+            events.append(
+                (
+                    row["id"],
+                    row["workflow_status"],
+                    new,
+                    org.user_id,
+                    payload.reason,
+                    json.dumps(details),
+                )
             )
-            await conn.execute(
-                """
-                insert into public.clip_status_events(clip_id,old_status,new_status,
-                author_user_id,reason,details)
-                values($1,$2,$3,$4,$5,$6::jsonb)
-                """,
-                row["id"],
-                row["workflow_status"],
-                new,
-                org.user_id,
-                payload.reason,
-                json.dumps(
-                    {
-                        "assignee_user_id": str(assignee) if assignee else None,
-                        "tags": tags,
-                        "note_changed": note != row["internal_note"],
-                    }
-                ),
-            )
+        # Sent as two batches: one round trip per clip kept 200 clips locked for seconds.
+        await conn.executemany(
+            """
+            update public.clips set workflow_status=$2,assignee_user_id=$3,tags=$4,
+            internal_note=$5 where id=$1
+            """,
+            updates,
+        )
+        await conn.executemany(
+            """
+            insert into public.clip_status_events(clip_id,old_status,new_status,
+            author_user_id,reason,details)
+            values($1,$2,$3,$4,$5,$6::jsonb)
+            """,
+            events,
+        )
     return {"updated": len(rows)}
 
 
