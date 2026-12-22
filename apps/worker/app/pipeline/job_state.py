@@ -7,7 +7,11 @@ A running attempt holds a lease: its worker refreshes ``jobs.updated_at`` every
 ``LEASE_RENEWAL_SECONDS``. The local attempt journal ends an attempt interrupted
 by a restart at once; the lease covers what the journal cannot, a journal that
 did not survive. An attempt silent for ``ATTEMPT_LEASE_SECONDS`` has no worker
-left: any worker may end it and refund it.
+left: any worker may end it.
+
+An attempt stopped by a failure of ours goes back to the queue, where the
+customer has nothing to do, and only fails once its restarts run out. A clip
+already rendered is never taken back: the next attempt makes the missing ones.
 """
 
 from __future__ import annotations
@@ -19,6 +23,9 @@ import asyncpg
 
 LEASE_RENEWAL_SECONDS = 30.0
 ATTEMPT_LEASE_SECONDS = 300.0
+
+# The video itself may be what stops the worker: never restart it forever.
+MAX_RESTARTS = 2
 
 
 class JobStateError(RuntimeError):
@@ -179,6 +186,84 @@ async def confirm_reservation(
     return minutes
 
 
+async def _refund(
+    conn: asyncpg.Connection, job_id: str, user_id: str, *, step: str, message: str
+) -> None:
+    """Return the actual net debit; never create credits from an estimate."""
+    refund = max(0, await _reserved(conn, job_id, user_id))
+    if refund:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, job_id, note)
+               values ($1, $2, 'job_refund', $3, $4)""",
+            user_id,
+            refund,
+            job_id,
+            f"refund after {step}: {message[:200]}",
+        )
+
+
+async def _complete_with_ready_clips(
+    conn: asyncpg.Connection, job_id: str, *, charged: int, error_code: str | None = None
+) -> None:
+    await conn.execute(
+        """update jobs set status = 'completed', current_step = 'completed',
+               credits_charged = $2, error_code = $3, finished_at = now(), updated_at = now()
+           where id = $1""",
+        job_id,
+        charged,
+        error_code,
+    )
+
+
+async def restart_job(
+    conn: asyncpg.Connection,
+    *,
+    job_id: str,
+    user_id: str,
+    token: str,
+    step: str,
+    message: str,
+    patience_seconds: float | None = None,
+) -> bool:
+    """Put the video back in the queue; False when it has to fail instead.
+
+    With ``patience_seconds`` the failure cannot come from the video: only the time
+    since it was sent counts, not the number of restarts.
+    """
+    async with conn.transaction():
+        try:
+            await _lock_attempt(conn, job_id, user_id, token)
+        except JobStateError:
+            return False
+        job = await conn.fetchrow(
+            """select target_clip_count, retry_count,
+                      queued_at > now() - make_interval(secs => $2) as fresh,
+                      (select count(*) from clips where job_id = jobs.id) as ready
+                 from jobs where id = $1""",
+            job_id,
+            patience_seconds or 0.0,
+        )
+        if job["ready"] >= job["target_clip_count"]:
+            # Stopped between the last clip and the end: everything is there.
+            await _complete_with_ready_clips(
+                conn, job_id, charged=await _reserved(conn, job_id, user_id)
+            )
+            return True
+        counted = patience_seconds is None
+        if job["retry_count"] >= MAX_RESTARTS if counted else not job["fresh"]:
+            return False
+        await _refund(conn, job_id, user_id, step=step, message=message)
+        await conn.execute(
+            """update jobs set status = 'queued', current_step = 'restarting',
+                   worker_id = null, started_at = null,
+                   retry_count = retry_count + $2, updated_at = now()
+               where id = $1""",
+            job_id,
+            int(counted),
+        )
+    return True
+
+
 async def fail_job(
     conn: asyncpg.Connection,
     *,
@@ -189,23 +274,22 @@ async def fail_job(
     step: str,
     message: str,
 ) -> bool:
-    """Refund the actual net debit once; never create credits from an estimate."""
+    """End the video for good and refund it, once. Clips already rendered stay."""
     async with conn.transaction():
         try:
             await _lock_attempt(conn, job_id, user_id, token)
         except JobStateError:
             return False
-        refund = max(0, await _reserved(conn, job_id, user_id))
-        if refund:
-            await conn.execute(
-                """insert into credit_ledger (user_id, delta, reason, job_id, note)
-                   values ($1, $2, 'job_refund', $3, $4)""",
-                user_id,
-                refund,
-                job_id,
-                f"refund after {step}: {message[:200]}",
+        await _refund(conn, job_id, user_id, step=step, message=message)
+        if await conn.fetchval(
+            "select exists (select 1 from clips where job_id = $1 and user_id = $2)",
+            job_id,
+            user_id,
+        ):
+            await _complete_with_ready_clips(
+                conn, job_id, charged=0, error_code="clips_missing"
             )
-        await conn.execute("delete from clips where job_id = $1 and user_id = $2", job_id, user_id)
+            return True
         await conn.execute(
             """update jobs set status = 'failed', error_code = $1, error_message = $2,
                    failed_step = $3, credits_charged = 0, finished_at = now(), updated_at = now()
@@ -219,10 +303,28 @@ async def fail_job(
     return True
 
 
-async def fail_abandoned_attempts(
+async def restart_or_fail(
+    conn: asyncpg.Connection,
+    *,
+    job_id: str,
+    user_id: str,
+    token: str,
+    code: str,
+    step: str,
+    message: str,
+    patience_seconds: float | None = None,
+) -> bool:
+    """End an attempt stopped by a failure of ours."""
+    attempt = {"job_id": job_id, "user_id": user_id, "token": token}
+    return await restart_job(
+        conn, **attempt, step=step, message=message, patience_seconds=patience_seconds
+    ) or await fail_job(conn, **attempt, code=code, step=step, message=message)
+
+
+async def end_abandoned_attempts(
     pool: asyncpg.Pool, *, lease_seconds: float = ATTEMPT_LEASE_SECONDS
 ) -> list[str]:
-    """End and refund attempts whose lease expired; returns their job ids.
+    """Restart or fail attempts whose lease expired; returns their job ids.
 
     Without it such a video stays "in progress" forever: its credits are gone and
     the account cannot start another one. The lease is read again under the same
@@ -253,14 +355,14 @@ async def fail_abandoned_attempts(
                     row["worker_id"],
                     lease_seconds,
                 )
-                if expired is not None and await fail_job(
+                if expired is not None and await restart_or_fail(
                     conn,
                     job_id=str(row["id"]),
                     user_id=str(row["user_id"]),
                     token=row["worker_id"],
                     code="worker_interrupted",
                     step="interrupted",
-                    message="The worker disappeared. Reserved credits were refunded.",
+                    message="The worker disappeared.",
                 ):
                     ended.append(str(row["id"]))
     return ended

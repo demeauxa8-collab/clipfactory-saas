@@ -38,6 +38,7 @@ ACCOUNT_CHECK_SECONDS = 300.0
 REFUSED_CHECK_SECONDS = 20.0
 LOW_CREDIT_DOLLARS = 2.0
 PAUSES_AFTER_OUTAGE_SECONDS = (60.0, 180.0, 600.0)
+OUTAGES = frozenset({"provider_unavailable", "network_unavailable"})
 
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ class WorkerStatus:
         """Learn from the video that just ended (its error code, None when delivered)."""
         if error_code is None:
             self._outages = 0
-        if error_code != "provider_unavailable":
+        if error_code not in OUTAGES:
             return
         pause = PAUSES_AFTER_OUTAGE_SECONDS[
             min(self._outages, len(PAUSES_AFTER_OUTAGE_SECONDS) - 1)
@@ -128,7 +129,7 @@ class WorkerStatus:
         self._outages += 1
         self._resume_at = time.monotonic() + pause
         self._next_check = 0.0
-        log.error("worker.paused", reason="provider_unavailable", seconds=pause)
+        log.error("worker.paused", reason=error_code, seconds=pause)
         await self._publish()
 
     async def _check_account(self) -> None:

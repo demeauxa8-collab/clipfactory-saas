@@ -142,7 +142,7 @@ async def test_a_stuck_loop_goes_silent(loop_bench, monkeypatch):
     """The process is alive but claims nothing: it must not look healthy."""
     monkeypatch.setattr(worker_status, "STUCK_AFTER_SECONDS", 0.1)
     monkeypatch.setattr(
-        main, "fail_abandoned_attempts", AsyncMock(side_effect=ConnectionError("database"))
+        main, "end_abandoned_attempts", AsyncMock(side_effect=ConnectionError("database"))
     )
     await loop_bench.turn(seconds=0.5)
     assert loop_bench.redis.published == []

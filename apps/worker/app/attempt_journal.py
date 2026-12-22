@@ -12,7 +12,7 @@ from uuid import UUID
 
 import structlog
 
-from .pipeline.job_state import fail_job
+from .pipeline.job_state import restart_or_fail
 
 log = structlog.get_logger()
 
@@ -88,10 +88,10 @@ class AttemptJournal:
                 UUID(attempt["job_id"]), attempt["token"],
             )
             if row is not None:
-                await fail_job(
+                await restart_or_fail(
                     conn, job_id=attempt["job_id"], user_id=str(row["user_id"]),
                     token=attempt["token"], code="worker_interrupted", step="interrupted",
-                    message="Worker restarted before completion. Reserved credits were refunded.",
+                    message="The worker restarted before the end.",
                 )
         # UUID validation above keeps cleanup inside this attempt's temp folder.
         shutil.rmtree(

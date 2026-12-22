@@ -14,7 +14,7 @@ import structlog
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
-from .pipeline.job_state import fail_abandoned_attempts
+from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
 from .series_queue import claim_next_series_job
 from .settings import get_settings
@@ -25,14 +25,15 @@ log = structlog.get_logger()
 JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
 
 # Customers with a paid plan first: a burst of free trials must not make them wait.
-# Then first come, first served.
+# Then first come, first served, except a video already restarted twice: it may be
+# what stops the worker, so the others go first.
 NEXT_SINGLE_JOB_SQL = """
     select j.id from jobs j
      where j.status = 'queued' and j.series_id is null
      order by exists (
          select 1 from subscriptions s
           where s.user_id = j.user_id and s.status in ('trialing', 'active')
-       ) desc, j.queued_at, j.id
+       ) desc, j.retry_count > 1, j.queued_at, j.id
      limit 1
 """
 
@@ -94,7 +95,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
             try:
                 if await journal.recover(pool):
                     log.info("worker.attempt_journal.resolved")
-                for abandoned_id in await fail_abandoned_attempts(pool):
+                for abandoned_id in await end_abandoned_attempts(pool):
                     log.warning("worker.attempt_abandoned", job_id=abandoned_id)
             except Exception as exc:
                 log.warning("worker.attempt_recovery.error", error_type=type(exc).__name__)

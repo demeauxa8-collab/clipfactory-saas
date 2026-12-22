@@ -9,6 +9,7 @@ from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
 from app.pipeline import runner, vision
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import YtDlpError
+from app.pipeline.job_state import MAX_RESTARTS
 from app.pipeline.transcribe import TranscriptionHTTPError
 from app.providers import ProviderError
 from app.providers.base import ImageInput, LLMCallResult
@@ -110,6 +111,18 @@ async def new_job(pool, account):
         )
 
 
+async def new_job_on_its_last_attempt(pool, account):
+    """Restarts used up and sent long ago: whatever happens next is final."""
+    job_id = await new_job(pool, account)
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """update jobs set retry_count = $2, queued_at = now() - interval '2 hours'
+                where id = $1""",
+            job_id, MAX_RESTARTS,
+        )
+    return job_id
+
+
 async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
     db_pool,
     account,
@@ -190,7 +203,7 @@ async def test_our_bug_is_not_blamed_on_the_quality_of_the_video(
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
 
 
-async def test_canceled_attempt_refunds_and_propagates(
+async def test_canceled_attempt_refunds_requeues_and_propagates(
     db_pool, account, offline_pipeline, monkeypatch
 ):
     started = asyncio.Event()
@@ -207,10 +220,7 @@ async def test_canceled_attempt_refunds_and_propagates(
     with pytest.raises(asyncio.CancelledError):
         await task
     async with db_pool.acquire() as conn:
-        assert (
-            await conn.fetchval("select error_code from jobs where id = $1", job_id)
-            == "worker_interrupted"
-        )
+        assert await conn.fetchval("select status::text from jobs where id = $1", job_id) == "queued"
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
 
 
@@ -250,7 +260,7 @@ async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
 ):
     """jobs.error_message and the ledger notes are readable by the customer."""
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
-    job_id = await new_job(db_pool, account)
+    job_id = await new_job_on_its_last_attempt(db_pool, account)
     await runner.run_job(db_pool, job_id)
     async with db_pool.acquire() as conn:
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
@@ -299,7 +309,7 @@ async def test_clips_nobody_could_look_at_are_not_sold(
     monkeypatch.setattr(
         runner, "_provider_pair", lambda: (SimpleNamespace(name="offline", vision_json=look), None)
     )
-    job_id = await new_job(db_pool, account)
+    job_id = await new_job_on_its_last_attempt(db_pool, account)
     await runner.run_job(db_pool, job_id)
     async with db_pool.acquire() as conn:
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)

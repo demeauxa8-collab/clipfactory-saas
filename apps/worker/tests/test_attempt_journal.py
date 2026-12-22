@@ -34,8 +34,8 @@ async def test_crash_recovery_is_fenced_and_runs_once(tmp_path, monkeypatch, own
     (attempt / "source.mp4").write_bytes(b"partial")
     other = work / job / str(uuid4())
     other.mkdir()
-    fail = AsyncMock()
-    monkeypatch.setattr(attempt_journal, "fail_job", fail)
+    end = AsyncMock()
+    monkeypatch.setattr(attempt_journal, "restart_or_fail", end)
     with AttemptJournal(str(tmp_path / "state"), str(work)) as journal:
         journal.start(job, token)
     # A fresh process sees the old durable attempt.
@@ -46,11 +46,11 @@ async def test_crash_recovery_is_fenced_and_runs_once(tmp_path, monkeypatch, own
         assert not attempt.exists()
         assert other.exists()
         if owns_attempt:
-            fail.assert_awaited_once()
-            assert fail.call_args.kwargs["token"] == token
-            assert fail.call_args.kwargs["code"] == "worker_interrupted"
+            end.assert_awaited_once()
+            assert end.call_args.kwargs["token"] == token
+            assert end.call_args.kwargs["code"] == "worker_interrupted"
         else:
-            fail.assert_not_awaited()
+            end.assert_not_awaited()
 
 
 async def test_database_outage_preserves_attempt_and_prevents_overwrite(tmp_path):
@@ -103,7 +103,7 @@ async def test_queued_database_job_runs_without_redis_delivery(monkeypatch):
     monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace(redis_url="redis://local"))
     monkeypatch.setattr(main, "get_pool", lambda: pool)
     monkeypatch.setattr(main.redis_async, "from_url", lambda *a, **k: client)
-    monkeypatch.setattr(main, "fail_abandoned_attempts", AsyncMock(return_value=[]))
+    monkeypatch.setattr(main, "end_abandoned_attempts", AsyncMock(return_value=[]))
     monkeypatch.setattr(main, "claim_next_series_job", AsyncMock(return_value=None))
 
     async def run(pool_arg, received, stop_arg, journal_arg):

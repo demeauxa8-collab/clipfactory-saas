@@ -1,4 +1,4 @@
-"""An attempt whose worker is gone for good ends by itself, refunded once."""
+"""A video whose worker is gone for good restarts by itself, refunded once."""
 
 import asyncio
 from types import SimpleNamespace
@@ -56,16 +56,25 @@ async def account_state(pool, user_id, job_id):
     return job["status"], job["error_code"], balance, refunds
 
 
-async def turn_the_loop(pool, state_dir, monkeypatch, *, seconds: float = 0.6) -> None:
-    """The real worker loop, against the real database, with an idle Redis queue."""
+async def turn_the_loop(pool, state_dir, monkeypatch, *, seconds: float = 0.6) -> list[str]:
+    """The real worker loop, against the real database, with an idle Redis queue.
+
+    Returns the videos it started; the pipeline itself is not run.
+    """
     stop = asyncio.Event()
+    started: list[str] = []
 
     async def idle(*_args, **_kwargs):
         await asyncio.sleep(0.05)
 
+    async def run(_pool, job_id, *, attempt_journal=None):
+        started.append(job_id)
+        await asyncio.sleep(seconds)
+
     client = SimpleNamespace(
         blpop=idle, lpush=AsyncMock(), set=AsyncMock(), aclose=AsyncMock()
     )
+    monkeypatch.setattr(main, "run_job", run)
     monkeypatch.setattr(main, "get_pool", lambda: pool)
     monkeypatch.setattr(main.redis_async, "from_url", lambda *_a, **_k: client)
     with AttemptJournal(str(state_dir), str(state_dir / "work")) as journal:
@@ -73,37 +82,34 @@ async def turn_the_loop(pool, state_dir, monkeypatch, *, seconds: float = 0.6) -
         await asyncio.sleep(seconds)
         stop.set()
         await asyncio.wait_for(loop, 10)
+    return started
 
 
-async def test_attempt_whose_journal_is_lost_ends_and_is_refunded_once(
+async def test_a_video_whose_journal_is_lost_is_refunded_once_and_restarted(
     db_pool, account, tmp_path, monkeypatch
 ):
     # The machine restarted and the state directory did not survive.
     job_id, _ = await running_attempt(db_pool, account, silent_for="20 minutes")
     assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 6, 0)
 
-    await turn_the_loop(db_pool, tmp_path, monkeypatch)
+    assert await turn_the_loop(db_pool, tmp_path, monkeypatch) == [job_id]
 
-    assert await account_state(db_pool, account[0], job_id) == (
-        "failed", "worker_interrupted", 10, 1,
-    )
+    assert await account_state(db_pool, account[0], job_id) == ("queued", None, 10, 1)
 
 
 async def test_attempt_seen_recently_is_left_alone(db_pool, account, tmp_path, monkeypatch):
     job_id, _ = await running_attempt(db_pool, account, silent_for="1 minute")
-    await turn_the_loop(db_pool, tmp_path, monkeypatch)
+    assert await turn_the_loop(db_pool, tmp_path, monkeypatch) == []
     assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 6, 0)
 
 
 async def test_two_workers_sweeping_together_refund_once(db_pool, account):
     job_id, _ = await running_attempt(db_pool, account, silent_for="20 minutes")
     results = await asyncio.gather(
-        *(job_state.fail_abandoned_attempts(db_pool) for _ in range(4))
+        *(job_state.end_abandoned_attempts(db_pool) for _ in range(4))
     )
     assert sorted(len(ids) for ids in results) == [0, 0, 0, 1]
-    assert await account_state(db_pool, account[0], job_id) == (
-        "failed", "worker_interrupted", 10, 1,
-    )
+    assert await account_state(db_pool, account[0], job_id) == ("queued", None, 10, 1)
 
 
 async def test_a_long_stage_keeps_renewing_its_lease(db_pool, account, tmp_path, monkeypatch):
@@ -147,11 +153,9 @@ async def test_a_long_stage_keeps_renewing_its_lease(db_pool, account, tmp_path,
 async def test_a_worker_back_from_the_dead_cannot_deliver_a_refunded_video(db_pool, account):
     """The lease expired, the customer was refunded: the old attempt lost its right to write."""
     job_id, token = await running_attempt(db_pool, account, silent_for="20 minutes")
-    assert await job_state.fail_abandoned_attempts(db_pool) == [job_id]
+    assert await job_state.end_abandoned_attempts(db_pool) == [job_id]
     async with db_pool.acquire() as conn:
         assert not await job_state.renew_lease(conn, job_id=job_id, token=token)
         with pytest.raises(job_state.JobStateError, match="replaced or terminated"):
             await runner._set_status(conn, job_id, "rendering", token=token)
-    assert await account_state(db_pool, account[0], job_id) == (
-        "failed", "worker_interrupted", 10, 1,
-    )
+    assert await account_state(db_pool, account[0], job_id) == ("queued", None, 10, 1)

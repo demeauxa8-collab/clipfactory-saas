@@ -66,7 +66,7 @@ from .clip_render import (
     prepare_candidate_edit,
     render_prepared_candidate,
 )
-from .failures import account_refused, provider_unavailable
+from .failures import account_refused, connection_lost, network_down, provider_unavailable
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
@@ -86,6 +86,7 @@ from .job_state import (
     fail_job,
     renew_lease,
     reserve_credits,
+    restart_job,
     trial_plan_limits,
 )
 from .model_trace import TracedProvider, initialize_trace
@@ -143,6 +144,8 @@ def _public_failure(exc: Exception) -> tuple[str, str, str]:
     step = exc.step if known else "unknown"
     if provider_unavailable(exc):
         return "provider_unavailable", step, "Our analysis service is unavailable."
+    if network_down(exc):
+        return "network_unavailable", step, "Our internet connection was interrupted."
     if known:
         return exc.code, step, exc.message
     return "internal_error", step, "An unexpected error on our side stopped this video."
@@ -294,7 +297,12 @@ async def _hold_lease(pool: asyncpg.Pool, *, job_id: str, token: str) -> None:
             )
 
 
-async def _mark_failed(
+# An unpaid bill on our side never comes from the video: it waits this long in the
+# queue, then fails with a clear sentence.
+_ACCOUNT_REFUSED_PATIENCE_SECONDS = 3600.0
+
+
+async def _end_attempt(
     pool: asyncpg.Pool,
     *,
     job_id: str,
@@ -303,11 +311,27 @@ async def _mark_failed(
     code: str,
     step: str,
     message: str,
-) -> None:
+    cause: Exception | None = None,
+) -> bool:
+    """True when the video went back to the queue because a new attempt can succeed.
+
+    Otherwise it failed and was refunded. No ``cause`` means the worker was stopped.
+    """
+    attempt = {"job_id": job_id, "user_id": user_id, "token": token}
+    patience = None
+    restart = cause is None
+    if cause is not None:
+        restart = provider_unavailable(cause) or network_down(cause) or connection_lost(cause)
+        if account_refused(cause):
+            patience = _ACCOUNT_REFUSED_PATIENCE_SECONDS
     async with pool.acquire() as conn:
-        await fail_job(
-            conn, job_id=job_id, user_id=user_id, token=token, code=code, step=step, message=message
-        )
+        if restart and await restart_job(
+            conn, **attempt, step=step, message=message, patience_seconds=patience
+        ):
+            log.warning("pipeline.restarted", job_id=job_id, code=code, step=step)
+            return True
+        await fail_job(conn, **attempt, code=code, step=step, message=message)
+    return False
 
 
 async def _advisory_clip_verdict(
@@ -458,6 +482,22 @@ def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None 
         ],
         ensure_ascii=False,
     )
+
+
+def _already_delivered(candidate: MontageCandidate, ready_clips: list) -> bool:
+    """Would this candidate mostly show a moment an earlier attempt already delivered?"""
+    ready = [
+        (float(segment["start"]), float(segment["end"]))
+        for clip in ready_clips
+        for segment in json.loads(clip["segments"] or "[]")
+    ]
+    total = sum(segment.end - segment.start for segment in candidate.segments)
+    shared = sum(
+        max(0.0, min(segment.end, end) - max(segment.start, start))
+        for segment in candidate.segments
+        for start, end in ready
+    )
+    return total > 0 and shared / total > 0.5
 
 
 def _edited_span_seconds(candidate: MontageCandidate) -> tuple[float, float]:
@@ -805,7 +845,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                         "campaign_not_found", "check_campaign", "No owned campaign."
                     )
                 ctx.campaign = dict(campaign)
-            await conn.execute("delete from clips where job_id = $1", job_id)
+            # Clips an interrupted attempt already rendered: kept, never made twice.
+            ready_clips = await conn.fetch(
+                "select segments from clips where job_id = $1 order by idx", job_id
+            )
         primary, fallback = _provider_pair()
         ctx.primary_provider = primary.name
         analytics.fire_and_forget(
@@ -1046,12 +1089,18 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             await _set_status(conn, job_id, token=token, status="rendering", current_step="render")
 
         render_start = time.monotonic()
-        clips_saved = 0
+        clips_saved = len(ready_clips)
         crash: Exception | None = None
         render_outcomes = []
         for candidate_idx, cand in enumerate(ctx.montage_candidates):
             if clips_saved >= ctx.target_clip_count:
                 break
+            if _already_delivered(cand, ready_clips):
+                render_outcomes.append(
+                    {"candidate_index": candidate_idx, "status": "already_delivered",
+                     "title": cand.title}
+                )
+                continue
             out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
             try:
                 guarded: set[int] = set()
@@ -1295,7 +1344,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
 
     except asyncio.CancelledError:
         await asyncio.shield(
-            _mark_failed(
+            _end_attempt(
                 pool,
                 job_id=job_id,
                 user_id=user_id,
@@ -1312,7 +1361,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
         else:
             log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
-        await _mark_failed(
+        restarted = await _end_attempt(
             pool,
             job_id=job_id,
             user_id=user_id,
@@ -1320,15 +1369,17 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             step=step,
             message=message,
             token=token,
+            cause=exc,
         )
-        analytics.fire_and_forget(
-            analytics.track(
-                pool,
-                event_name="job_failed",
-                user_id=user_id,
-                properties={"job_id": job_id, "code": code, "step": step},
+        if not restarted:
+            analytics.fire_and_forget(
+                analytics.track(
+                    pool,
+                    event_name="job_failed",
+                    user_id=user_id,
+                    properties={"job_id": job_id, "code": code, "step": step},
+                )
             )
-        )
         return code
     finally:
         lease.cancel()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+import asyncpg
 import httpx
 
 from ..providers import ProviderError
@@ -42,3 +43,20 @@ def provider_unavailable(exc: BaseException) -> bool:
         if isinstance(cause, ProviderError) and cause.kind in {"http", "timeout"}:
             return True
     return False
+
+
+def network_down(exc: BaseException) -> bool:
+    """Our own internet connection gave way during the download."""
+    return any(getattr(cause, "category", None) == "network" for cause in _causes(exc))
+
+
+def connection_lost(exc: BaseException) -> bool:
+    """The database (or a socket next to it) dropped us in the middle of a video."""
+    return any(
+        isinstance(
+            cause,
+            (asyncpg.PostgresConnectionError, asyncpg.InterfaceError,
+             asyncpg.OperatorInterventionError, ConnectionError),
+        )
+        for cause in _causes(exc)
+    )

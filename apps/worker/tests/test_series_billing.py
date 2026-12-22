@@ -39,6 +39,8 @@ class Connection:
         raise AssertionError(sql)
 
     async def fetchval(self, sql: str, *_args: object) -> int:
+        if "from clips" in sql:
+            return False
         assert "credit_ledger" in sql
         # _reserved() returns the negated net of this job's debits and refunds.
         return self.net
