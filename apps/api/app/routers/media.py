@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path, PurePosixPath
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from ..services.storage import media_signature
@@ -20,10 +20,7 @@ _DOWNLOAD_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,75}\.mp4")
 
 
 @router.get("/media/{key:path}")
-async def get_media(
-    key: str, exp: str = "", sig: str = "", dl: str = "",
-    download: str = Query(default="0"),
-) -> FileResponse:
+async def get_media(key: str, exp: str = "", sig: str = "", dl: str = "") -> FileResponse:
     settings = get_settings()
     if settings.storage_backend != "local":
         raise HTTPException(status_code=404)
@@ -44,11 +41,11 @@ async def get_media(
     path = (root / key).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise HTTPException(status_code=404)
-    # dl: signed attachment name (clip download). download=1: older clients.
-    filename = dl or (path.name if download == "1" else None)
+    # Only a signed name (GET /clips/{id}/download) turns the file into an
+    # attachment; a preview URL always plays inline.
     return FileResponse(
         path, media_type="video/mp4",
-        filename=filename,
+        filename=dl or None,
         content_disposition_type="attachment",
         headers={"Cache-Control": "private, max-age=600"},
     )

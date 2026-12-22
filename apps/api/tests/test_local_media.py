@@ -37,7 +37,9 @@ def test_signed_media_and_range(client):
     assert len(response.content) == 100
     assert response.headers["content-type"].startswith("video/mp4")
     assert "content-disposition" not in response.headers
-    assert "attachment" in http.get(url + "&download=1").headers["content-disposition"]
+    # An unsigned flag cannot turn a preview into a download (review F10): only
+    # the name signed by GET /clips/{id}/download does (test_clip_files.py).
+    assert "content-disposition" not in http.get(url + "&download=1").headers
 
 
 def test_local_media_can_use_public_site_proxy(client, monkeypatch):
