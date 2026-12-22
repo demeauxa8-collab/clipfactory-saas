@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import fields
+from uuid import uuid4
 
 import asyncpg
 import pytest
@@ -58,6 +59,18 @@ async def test_foreign_references_are_hidden_for_every_role(
         await api.patch(member, headers=headers(accounts, role), json={"role": "viewer"})
     ).status_code == 404
     assert (await api.delete(member, headers=headers(accounts, role))).status_code == 404
+
+
+async def test_a_browser_may_name_the_organization_and_replace_a_brief(api):
+    response = await api.options(
+        f"/campaigns/{uuid4()}/brief",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "authorization,x-org-id",
+        },
+    )
+    assert response.status_code == 200, response.text
 
 
 async def test_unfinished_job_clips_are_hidden_on_every_agency_surface(

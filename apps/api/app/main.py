@@ -123,8 +123,8 @@ def create_app() -> FastAPI:
         allow_origin_regex=settings.cors_allow_origin_regex or None,
         allow_credentials=True,
         allow_private_network=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["authorization", "content-type", "stripe-signature"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["authorization", "content-type", "stripe-signature", "x-org-id"],
     )
     app.add_middleware(CapabilityPathMiddleware)
 
