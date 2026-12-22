@@ -1,7 +1,7 @@
 """Who the crop holds, decided from measured faces (pipeline/face_map.py).
 
 The reports are written by hand, so every rule is checked without a Mac, a video or
-the picture of anybody. The tool that measures has its own tests (test_facemap_tool).
+the picture of anybody. The tool that measures them, in Swift, is not covered here.
 """
 
 import asyncio
@@ -205,6 +205,22 @@ def test_two_people_close_to_each_other_are_held_together():
     framing = found.framing(0, end)
     assert framing.center_x == pytest.approx(0.51, abs=0.01)
     assert framing.fixed_crop_holds
+
+
+def test_two_people_who_do_not_fit_whole_in_the_crop_are_not_held_together():
+    # Their eyes would fit, not the head of the one seen from the side.
+    side = {"eyes": [[0.55, 0.35], [0.56, 0.35]], "yaw": -1.571}
+    frames = [
+        [left, {**right, **side}] for left, right in exchange(0.40, 0.62)
+    ]
+    found, end = built(*frames)
+    assert centers(found.track(0, end)) == [
+        [pytest.approx(0.40, abs=0.01)], [pytest.approx(0.62, abs=0.01)]]
+    # Close to each other at first only: a crop between them would lose both.
+    apart = [[left, right] if i < 30 else [left, {**right, **talking(0.85, i)}]
+             for i, (left, right) in enumerate(exchange(0.45, 0.57))]
+    found, end = built(*apart)
+    assert len(found.track(0, end)) == 2
 
 
 def test_the_voices_heard_in_close_ups_tell_who_speaks_in_the_wide_shot():

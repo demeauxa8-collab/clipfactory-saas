@@ -78,9 +78,9 @@ _BACKGROUND = 0.55
 _ASIDE = 0.5
 # The crop does not go to somebody for less than this at the start or the end of a shot.
 _SHORT_TURN_MS = 1000
-# People who talk in turn are held together when the eyes of all of them fit in this
-# share of the crop: to jump from one to the other would only shake the same picture.
-_TOGETHER = 0.65
+# People who talk in turn are held together when all their faces fit in this share of the
+# crop, but for a moment: to jump between them would only shake the same picture.
+_TOGETHER, _TOGETHER_TIME = 0.9, 0.95
 
 # --- the crop -------------------------------------------------------------------
 _CANVAS = 9 / 16
@@ -531,13 +531,13 @@ class FaceMap:
         return turns
 
     def _fit_together(self, people: Sequence[Track], start: float, end: float) -> bool:
-        together = [
-            _eyes_from_to(faces)
+        fits = [
+            right - left <= _TOGETHER * self.crop_width
             for ms, _ in people[0].seen if start <= ms <= end
             if all(faces := [track.at(ms) for track in people])
+            for left, right in [_from_to(faces)]
         ]
-        return bool(together) and median(
-            right - left for left, right in together) <= _TOGETHER * self.crop_width
+        return bool(fits) and mean(fits) >= _TOGETHER_TIME
 
     @cached_property
     def _speaking(self) -> dict[int, tuple[tuple[float, Track], ...]]:
@@ -579,8 +579,12 @@ def _people_who_matter(scene: Scene) -> list[Track]:
     return [track for track in scene.tracks if height.get(track.number, -1.0) >= least]
 
 
+def _from_to(faces: Sequence[Face]) -> tuple[float, float]:
+    return min(face.x for face in faces), max(face.x + face.width for face in faces)
+
+
 def _middle(faces: Sequence[Face]) -> float:
-    return mean(face.center_x for face in faces)
+    return mean(_from_to(faces))
 
 
 def _eyes_from_to(faces: Sequence[Face]) -> tuple[float, float]:
