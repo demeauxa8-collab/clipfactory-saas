@@ -1,0 +1,271 @@
+{
+  "episodes": {
+    "31": "reprendre une boulangerie à 26 ans",
+    "32": "une épicerie dans un village de 900 habitants",
+    "33": "la librairie qui ferme le lundi",
+    "34": "mon père, la quincaillerie et moi",
+    "35": "trois magasins de meubles, partis de quatre chaises"
+  },
+  "clips": [
+    {
+      "id": "serrure",
+      "episode": 31,
+      "at": 862,
+      "look": "none",
+      "why": "On croit à une trahison jusqu’à la toute dernière phrase.",
+      "starts": [
+        {
+          "say": "Ma mère a changé la serrure de mon propre magasin.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.866, 0.556, 330]]
+        },
+        {
+          "say": "Ça faisait quatre mois que je dormais dans la réserve.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.835, 0.62, 700]]
+        },
+        {
+          "say": "Je l’appelle. Elle ne décroche pas.",
+          "focus": 0.62,
+          "shots": [["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.872, 0.572, 430]]
+        }
+      ],
+      "rest": "Onze heures du soir, je remonte chercher mon sac, ma clé ne tourne plus. Je l’appelle. Elle ne décroche pas. Ça faisait quatre mois que je dormais dans la réserve. Je lui disais que tout allait bien. J’ai fini par rentrer chez elle, furieux. La nouvelle clé était posée sur mon lit d’enfant.",
+      "shots": [["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.866, 0.556, 330]]
+    },
+    {
+      "id": "gateau",
+      "episode": 31,
+      "at": 1904,
+      "look": "none",
+      "why": "Un aveu cruel, et il le dit sans se défendre.",
+      "starts": [
+        {
+          "say": "J’ai licencié mon meilleur ami le jour de son anniversaire.",
+          "focus": 0.66,
+          "shots": [["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.292, 0.335, 380]]
+        },
+        {
+          "say": "Pose ça, il faut qu’on parle.",
+          "focus": 0.62,
+          "shots": [["studio-host.jpg", 0.655, 0.545, 470], ["studio-host.jpg", 0.285, 0.352, 500]]
+        },
+        {
+          "say": "Il m’a donné la plus grosse part.",
+          "focus": 0.3,
+          "shots": [["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.292, 0.335, 380]]
+        }
+      ],
+      "rest": "Je ne m’en souvenais même pas. Il arrive avec un gâteau pour toute l’équipe. Je lui dis : pose ça, il faut qu’on parle. Douze minutes. Il enlève son tablier, il serre la main de tout le monde. Et puis il coupe le gâteau. Il m’a donné la plus grosse part.",
+      "shots": [["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.655, 0.545, 470], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.292, 0.335, 380]]
+    },
+    {
+      "id": "enveloppe",
+      "episode": 33,
+      "at": 598,
+      "look": "none",
+      "why": "On reste pour savoir ce qu’il y a dans l’enveloppe.",
+      "starts": [
+        {
+          "say": "Elle a laissé une enveloppe sous la caisse, et elle n’est jamais revenue.",
+          "focus": 0.42,
+          "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.797, 0.245, 300]]
+        },
+        {
+          "say": "Vous étiez sur sa liste.",
+          "focus": 0.42,
+          "shots": [["stage-close.jpg", 0.797, 0.245, 300], ["stage-close.jpg", 0.802, 0.285, 400]]
+        },
+        {
+          "say": "Un mois. Deux mois. Je ne l’ai pas ouverte.",
+          "focus": 0.5,
+          "shots": [["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.812, 0.42, 720]]
+        }
+      ],
+      "rest": "Quatre-vingt-un ans, un café tous les matins, jamais un livre. Je ne l’ai pas ouverte. Un mois. Deux mois. Et puis son fils pousse la porte. Il me dit : vous étiez sur sa liste. Dans l’enveloppe, il y avait onze ans de tickets de café. Derrière le dernier, elle avait écrit : merci de m’avoir dit bonjour.",
+      "shots": [["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.684, 0.452, 300], ["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.797, 0.245, 300]]
+    },
+    {
+      "id": "pere",
+      "episode": 34,
+      "at": 402,
+      "look": "bw",
+      "why": "Un père contre son fils, chez le notaire. La fin retourne tout.",
+      "starts": [
+        {
+          "say": "Mon père m’a vendu sa quincaillerie au prix fort.",
+          "focus": 0.45,
+          "shots": [["stage-close.jpg", 0.287, 0.29, 400], ["stage-close.jpg", 0.292, 0.25, 300]]
+        },
+        {
+          "say": "Pas un euro de moins. Même pour toi.",
+          "focus": 0.4,
+          "shots": [["stage-close.jpg", 0.292, 0.25, 300], ["stage-close.jpg", 0.287, 0.29, 400]]
+        },
+        {
+          "say": "Je ne lui ai plus parlé pendant deux ans.",
+          "focus": 0.55,
+          "shots": [["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.287, 0.29, 400]]
+        }
+      ],
+      "rest": "Chez le notaire, pas un euro de moins. Ma sœur pleurait. J’ai signé, et je ne lui ai plus parlé pendant deux ans. Le jour de l’enterrement, le notaire me rappelle. Tout l’argent était sur un compte. À mon nom. Ouvert le lendemain de la vente.",
+      "shots": [["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.348, 0.45, 380], ["stage-close.jpg", 0.287, 0.29, 400], ["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.287, 0.29, 400], ["stage-close.jpg", 0.292, 0.25, 300]]
+    },
+    {
+      "id": "pates",
+      "episode": 32,
+      "at": 1288,
+      "look": "none",
+      "why": "Une scène qu’on voit tout de suite : un gamin, un paquet de pâtes.",
+      "starts": [
+        {
+          "say": "Je l’ai vu voler, et je n’ai rien dit.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.175, 0.62, 720]]
+        },
+        {
+          "say": "Je vous en dois quarante et un.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400]]
+        },
+        {
+          "say": "Un gamin, dix ans, un paquet de pâtes sous le blouson.",
+          "focus": 0.3,
+          "shots": [["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.335, 0.8, 420]]
+        }
+      ],
+      "rest": "Un gamin, dix ans, un paquet de pâtes sous le blouson. La semaine d’après, pareil. Alors j’ai posé le paquet au bord du rayon, pour qu’il n’ait pas à tendre le bras. Ça a duré tout l’hiver. Le mois dernier, un homme entre en costume. Il pose un paquet de pâtes sur le comptoir. Il me dit : je vous en dois quarante et un.",
+      "shots": [["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400]]
+    },
+    {
+      "id": "etoile",
+      "episode": 33,
+      "at": 1904,
+      "look": "none",
+      "why": "La phrase d’une inconnue, le pire soir possible.",
+      "starts": [
+        {
+          "say": "« Personnel désagréable, une étoile. »",
+          "focus": 0.42,
+          "shots": [["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.802, 0.285, 400]]
+        },
+        {
+          "say": "J’ai lu ça le soir de l’enterrement de mon père.",
+          "focus": 0.42,
+          "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.797, 0.245, 300]]
+        },
+        {
+          "say": "J’ai écrit dix réponses, toutes méchantes.",
+          "focus": 0.5,
+          "shots": [["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.802, 0.285, 400]]
+        }
+      ],
+      "rest": "J’ai lu ça le soir de l’enterrement de mon père. J’avais ouvert quand même. J’ai écrit dix réponses, toutes méchantes. J’ai envoyé la onzième : vous avez raison, revenez, le café est pour moi. Elle est revenue. Elle venait de perdre le sien.",
+      "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.735, 0.47, 380], ["stage-close.jpg", 0.268, 0.42, 720], ["stage-close.jpg", 0.802, 0.285, 400], ["stage-close.jpg", 0.684, 0.452, 300], ["stage-close.jpg", 0.797, 0.245, 300]]
+    },
+    {
+      "id": "chaises",
+      "episode": 35,
+      "at": 731,
+      "look": "none",
+      "why": "L’image est rare, mais la phrase est beaucoup trop longue.",
+      "starts": [
+        {
+          "say": "Le jour où la banque m’a dit non, j’ai mis les chaises de ma salle à manger dans la vitrine, et une dame est entrée pour les acheter.",
+          "focus": 0.62,
+          "shots": [["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.835, 0.62, 700]]
+        },
+        {
+          "say": "On a mangé debout pendant six mois.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430]]
+        },
+        {
+          "say": "Quarante euros la chaise. C’étaient les nôtres.",
+          "focus": 0.45,
+          "shots": [["studio-wide.jpg", 0.866, 0.556, 330], ["studio-wide.jpg", 0.835, 0.62, 700]]
+        }
+      ],
+      "rest": "Quarante euros pièce. Ma femme est rentrée du travail, elle a regardé la table, elle n’a rien dit. On a mangé debout pendant six mois. Aujourd’hui j’ai trois magasins de meubles. Et chez nous, il n’y a toujours que deux chaises.",
+      "shots": [["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.792, 0.8, 400], ["studio-wide.jpg", 0.872, 0.572, 430], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.866, 0.556, 330]]
+    },
+    {
+      "id": "manteau",
+      "episode": 33,
+      "at": 1131,
+      "look": "none",
+      "why": "On veut savoir qui elle est. La réponse tombe trop tôt.",
+      "starts": [
+        {
+          "say": "Ma meilleure cliente n’a jamais rien acheté.",
+          "focus": 0.62,
+          "shots": [["stage-wide.jpg", 0.685, 0.5, 1000], ["stage-close.jpg", 0.812, 0.42, 720]]
+        },
+        {
+          "say": "Sept m’ont décrit la même dame au manteau vert.",
+          "focus": 0.42,
+          "shots": [["stage-close.jpg", 0.802, 0.285, 400], ["stage-wide.jpg", 0.685, 0.5, 1000]]
+        },
+        {
+          "say": "Elle regarde la table, et elle repart.",
+          "focus": 0.5,
+          "shots": [["stage-close.jpg", 0.684, 0.452, 300], ["stage-close.jpg", 0.802, 0.285, 400]]
+        }
+      ],
+      "rest": "Elle passe tous les matins, elle regarde la table, elle repart. Un jour, j’ai demandé à dix nouveaux clients qui leur avait parlé de nous. Sept m’ont décrit la même dame au manteau vert. Depuis, son café est offert.",
+      "shots": [["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.684, 0.452, 300], ["stage-close.jpg", 0.802, 0.285, 400], ["stage-wide.jpg", 0.685, 0.5, 1000], ["stage-close.jpg", 0.812, 0.42, 720], ["stage-close.jpg", 0.797, 0.245, 300]]
+    },
+    {
+      "id": "village",
+      "episode": 32,
+      "at": 344,
+      "look": "none",
+      "why": "Un vrai chiffre, mais personne à qui s’attacher.",
+      "starts": [
+        {
+          "say": "900 habitants, 300 clients par semaine.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.505, 0.6, 760], ["studio-wide.jpg", 0.335, 0.8, 420]]
+        },
+        {
+          "say": "Tout le monde m’a dit : personne ne viendra.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.122, 0.5, 400]]
+        },
+        {
+          "say": "Ils viennent pour un colis, ils repartent avec un fromage.",
+          "focus": 0.5,
+          "shots": [["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.175, 0.62, 720]]
+        }
+      ],
+      "rest": "Tout le monde m’a dit : personne ne viendra. Une route, pas un feu rouge. Alors j’ai pris les colis. Puis le pain. Puis les timbres. Les gens venaient pour un colis et repartaient avec un fromage. Aujourd’hui, c’est trois cents personnes par semaine.",
+      "shots": [["studio-wide.jpg", 0.122, 0.5, 400], ["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-wide.jpg", 0.335, 0.8, 420], ["studio-wide.jpg", 0.175, 0.62, 720], ["studio-wide.jpg", 0.122, 0.5, 400]]
+    },
+    {
+      "id": "prix",
+      "episode": 32,
+      "at": 2467,
+      "look": "none",
+      "why": "C’est un conseil. Personne n’attend la suite.",
+      "starts": [
+        {
+          "say": "Affiche ton prix en grand.",
+          "focus": 0.3,
+          "shots": [["studio-host.jpg", 0.4, 0.5, 1000], ["studio-host.jpg", 0.655, 0.545, 470]]
+        },
+        {
+          "say": "J’avais peur d’écrire les prix sur la vitrine.",
+          "focus": 0.66,
+          "shots": [["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.4, 0.5, 1000]]
+        },
+        {
+          "say": "Je me disais : ils vont fuir.",
+          "focus": 0.62,
+          "shots": [["studio-host.jpg", 0.655, 0.545, 470], ["studio-host.jpg", 0.292, 0.335, 380]]
+        }
+      ],
+      "rest": "J’avais peur d’écrire les prix sur la vitrine. Je me disais, ils vont fuir. J’ai mis le prix en grand, et les gens sont entrés. Quand le prix n’est pas affiché, on imagine pire. Maintenant, tout est écrit, même les choses chères. Surtout les choses chères.",
+      "shots": [["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.655, 0.545, 470], ["studio-host.jpg", 0.4, 0.5, 1000], ["studio-wide.jpg", 0.835, 0.62, 700], ["studio-host.jpg", 0.285, 0.352, 500], ["studio-host.jpg", 0.4, 0.5, 1000]]
+    }
+  ]
+}
