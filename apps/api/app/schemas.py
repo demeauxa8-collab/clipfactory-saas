@@ -183,9 +183,17 @@ class ClipPreviewUrl(BaseModel):
     expires_in_seconds: int
 
 
+class JobWaiting(BaseModel):
+    """What a queued video is waiting for."""
+
+    ahead: int  # videos that go first, the one being made included
+    service: Literal["ready", "paused", "silent"]
+
+
 class JobWithClips(BaseModel):
     job: JobOut
     clips: list[ClipOut]
+    waiting: JobWaiting | None = None
 
 
 # =============================================================

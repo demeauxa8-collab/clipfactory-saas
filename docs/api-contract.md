@@ -29,7 +29,8 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/campaigns` | `CampaignCreate` | `Campaign` | 30/hour |
 | GET | `/jobs` | — | `Job[]` (50 last) | — |
 | POST | `/jobs` | `JobCreate` (incl. `campaign_id`) | `Job` | 10/min |
-| GET | `/jobs/{id}` | — | `JobWithClips` | — |
+| GET | `/jobs/{id}` | — | `JobWithClips` (`clips` déjà prêts pendant le rendu ; `waiting: { ahead, service }` tant que la vidéo attend) | — |
+| POST | `/jobs/{id}/cancel` | — | `JobOut` | 409 `not_waiting` dès que le traitement a commencé |
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |

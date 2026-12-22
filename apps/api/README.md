@@ -23,7 +23,8 @@ OpenAPI: http://localhost:8000/docs (dev only).
 | GET | `/me` | Bearer (Supabase JWT) | profile + subscription + credits |
 | GET | `/jobs` | Bearer | list user's jobs |
 | POST | `/jobs` | Bearer | submit a new clipping job |
-| GET | `/jobs/{id}` | Bearer | job details + its clips |
+| GET | `/jobs/{id}` | Bearer | job details + its clips as soon as they are ready; place in the queue |
+| POST | `/jobs/{id}/cancel` | Bearer | take a waiting video out of the queue |
 | GET | `/clips/{id}/download` | Bearer | presigned R2 URL, TTL 10 min |
 
 `POST /billing/checkout` and `POST /billing/webhook` ship in T7.

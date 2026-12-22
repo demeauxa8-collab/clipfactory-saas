@@ -214,3 +214,56 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
     if row is None:
         return None
     return _row_to_job_out(row)
+
+
+async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
+    """How many videos go before this one, in the order the worker follows.
+
+    One is made at a time: the current one, then the sources of series, then single
+    videos (paid accounts first, those restarted too often last, oldest first).
+    """
+    ahead = await conn.fetchval(
+        """
+        with line as (
+          select j.id,
+                 row_number() over (
+                   order by j.status = 'queued',
+                            j.series_id is null,
+                            j.series_id is null and not exists (
+                              select 1 from subscriptions s
+                               where s.user_id = j.user_id
+                                 and s.status in ('trialing', 'active')),
+                            j.series_id is null and j.retry_count > 1,
+                            j.queued_at, j.series_position, j.id) - 1 as ahead
+            from jobs j
+           where j.status in
+             ('queued', 'downloading', 'transcribing', 'analyzing', 'rendering')
+        )
+        select ahead from line where id = $1
+        """,
+        job_id,
+    )
+    return int(ahead or 0)
+
+
+async def cancel_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut | None:
+    """Take a waiting video out of the queue; None when the worker already has it.
+
+    A queued video holds no credit: they are reserved after the download and returned
+    before a restart. Clips made before a restart stay with their owner.
+    """
+    row = await conn.fetchrow(
+        f"""
+        update jobs j
+           set status = (case when made.any_clip then 'completed' else 'canceled' end)::job_status,
+               current_step = case when made.any_clip then 'completed' else 'canceled' end,
+               error_code = case when made.any_clip then 'clips_missing' end,
+               credits_charged = 0, finished_at = now(), updated_at = now()
+          from (select exists (select 1 from clips where job_id = $1) as any_clip) made
+         where j.id = $1 and j.user_id = $2 and j.status = 'queued'
+        returning {_JOB_COLUMNS}
+        """,
+        job_id,
+        user_id,
+    )
+    return _row_to_job_out(row) if row else None

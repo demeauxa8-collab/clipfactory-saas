@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
 from ..rate_limit import LIMIT_JOBS_CREATE, limiter
-from ..schemas import ClipOut, ClipSegment, JobCreate, JobOut, JobWithClips
-from ..services import analytics
+from ..schemas import ClipOut, ClipSegment, JobCreate, JobOut, JobWaiting, JobWithClips
+from ..services import analytics, service_state
 from ..services import jobs as jobs_svc
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -128,7 +128,12 @@ async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> Job
             job_id,
             user.user_id,
         )
+        ahead = await jobs_svc.videos_ahead(conn, job_id) if job.status == "queued" else None
 
+    waiting = None
+    if ahead is not None:
+        worker = await service_state.worker_status()
+        waiting = JobWaiting(ahead=ahead, service=worker["state"])  # type: ignore[arg-type]
     clips = [
         ClipOut(
             id=str(r["id"]),
@@ -155,4 +160,18 @@ async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> Job
         )
         for r in clip_rows
     ]
-    return JobWithClips(job=job, clips=clips)
+    return JobWithClips(job=job, clips=clips, waiting=waiting)
+
+
+@router.post("/{job_id}/cancel", response_model=JobOut)
+async def cancel_job(job_id: str, user: CurrentUser = Depends(current_user)) -> JobOut:
+    async with get_pool().acquire() as conn:
+        canceled = await jobs_svc.cancel_job(conn, user.user_id, job_id)
+        if canceled is not None:
+            return canceled
+        if await jobs_svc.get_job(conn, user.user_id, job_id) is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job_not_found")
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={"code": "not_waiting", "message": "This video is no longer waiting."},
+    )
