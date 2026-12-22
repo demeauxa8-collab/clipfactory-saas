@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import asyncio
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 import asyncpg
 import stripe
@@ -47,12 +50,43 @@ class BillingError(Exception):
         self.message = message
 
 
+class WebhookRetry(Exception):
+    """A transient failure: answer 503 so that Stripe delivers the event again."""
+
+
+# Failures worth a Stripe retry: network, Stripe's own errors, a key fixed later,
+# database connectivity and lock conflicts. Anything else is permanent for that
+# event: it is stored with its error and answered 200 (see process_webhook_event).
+TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
+    stripe.APIConnectionError,
+    stripe.APIError,
+    stripe.RateLimitError,
+    stripe.AuthenticationError,
+    stripe.PermissionError,
+    asyncpg.PostgresConnectionError,
+    asyncpg.InterfaceError,
+    asyncpg.exceptions.TransactionRollbackError,
+    asyncpg.TooManyConnectionsError,
+    asyncpg.CannotConnectNowError,
+    ConnectionError,
+    TimeoutError,
+)
+
+_LIVE_STATUSES = ("trialing", "active", "past_due")
+
+
 def _ensure_stripe_configured() -> None:
     settings = get_settings()
     if not settings.stripe_secret_key:
         raise BillingError("billing_unavailable", "Billing is not configured yet.")
     stripe.api_key = settings.stripe_secret_key
     stripe.api_version = STRIPE_API_VERSION
+
+
+async def _stripe(call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
+    """Run a blocking Stripe SDK call off the event loop: a slow Stripe must not
+    freeze every other request of the API."""
+    return await asyncio.to_thread(call, *args, **kwargs)
 
 
 async def _get_or_create_customer(
@@ -67,10 +101,7 @@ async def _get_or_create_customer(
     if row and row["stripe_customer_id"]:
         return str(row["stripe_customer_id"])
 
-    customer = stripe.Customer.create(
-        email=email,
-        metadata={"user_id": user_id},
-    )
+    customer = await _stripe(stripe.Customer.create, email=email, metadata={"user_id": user_id})
     await conn.execute(
         "update profiles set stripe_customer_id = $1 where user_id = $2",
         customer.id,
@@ -151,9 +182,10 @@ async def create_portal_url(conn: asyncpg.Connection, *, user_id: str) -> str:
         raise BillingError("customer_not_found", "No billing account is linked to this user.")
     options: dict[str, Any] = {}
     if settings.stripe_portal_configuration_id:
-        # Written by ops/stripe/bootstrap.py: Starter <-> Pro, cancel at period end.
+        # Written by ops/stripe/bootstrap.py (plans on sale, cancel at period end).
         options["configuration"] = settings.stripe_portal_configuration_id
-    session = stripe.billing_portal.Session.create(
+    session = await _stripe(
+        stripe.billing_portal.Session.create,
         customer=str(row["stripe_customer_id"]),
         return_url=f"{settings.web_base_url}/app/billing",
         **options,
@@ -167,43 +199,29 @@ def construct_event(payload: bytes, signature: str) -> stripe.Event:
     return stripe.Webhook.construct_event(payload, signature, settings.stripe_webhook_secret)
 
 
-# ---------------- Webhook handlers ----------------
-
-
-async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
-    """Returns True if we should process the event (new), False if duplicate."""
-    payload_json = json.dumps(event.to_dict(), default=str)
-    inserted = await conn.fetchrow(
-        """
-        insert into stripe_events (event_id, event_type, payload)
-        values ($1, $2, $3::jsonb)
-        on conflict (event_id) do nothing
-        returning event_id
-        """,
-        event["id"],
-        event["type"],
-        payload_json,
-    )
-    return inserted is not None
-
-
-async def _resolve_user_id(
-    conn: asyncpg.Connection, *, customer_id: str | None, metadata_user_id: str | None
-) -> str | None:
-    if metadata_user_id:
-        return metadata_user_id
-    if customer_id:
-        row = await conn.fetchrow(
-            "select user_id from profiles where stripe_customer_id = $1",
-            customer_id,
-        )
-        if row:
-            return str(row["user_id"])
-    return None
+# ---------------- Stripe payload shapes ----------------
 
 
 def _timestamp(value: Any) -> datetime | None:
     return datetime.fromtimestamp(int(value), tz=UTC) if value else None
+
+
+def _ref_id(ref: Any) -> str | None:
+    """Id of a Stripe reference, whether it is an id or an expanded object."""
+    if isinstance(ref, dict):
+        ref = ref.get("id")
+    return str(ref) if ref else None
+
+
+def _as_dict(value: Any) -> dict[str, Any]:
+    """Plain dict for a Stripe payload object.
+
+    The locked SDK (stripe 15) parses webhook payloads into StripeObjects that
+    no longer behave like dicts: they have no ``.get``. Handlers read plain dicts.
+    """
+    if isinstance(value, dict):
+        return value
+    return value.to_dict()
 
 
 def subscription_period(sub: dict[str, Any]) -> tuple[datetime | None, datetime | None]:
@@ -232,9 +250,55 @@ def invoice_subscription_id(invoice: dict[str, Any]) -> str | None:
         parent = invoice.get("parent") or {}
         if parent.get("type", "subscription_details") == "subscription_details":
             ref = (parent.get("subscription_details") or {}).get("subscription")
-    if isinstance(ref, dict):
-        ref = ref.get("id")
-    return str(ref) if ref else None
+    return _ref_id(ref)
+
+
+def invoice_line_price_id(line: dict[str, Any]) -> str | None:
+    """Price an invoice line bills: pricing.price_details.price since basil, price before."""
+    ref = ((line.get("pricing") or {}).get("price_details") or {}).get("price")
+    return _ref_id(ref or line.get("price"))
+
+
+def _subscription_id_of(event_type: str, obj: dict[str, Any]) -> str | None:
+    if event_type == "checkout.session.completed":
+        return _ref_id(obj.get("subscription"))
+    if event_type.startswith("customer.subscription."):
+        return _ref_id(obj.get("id"))
+    if event_type == "invoice.paid":
+        return invoice_subscription_id(obj)
+    return None
+
+
+# ---------------- Plans and subscriptions ----------------
+
+
+async def _plan_for_price(conn: asyncpg.Connection, price_id: str | None) -> str | None:
+    if not price_id:
+        return None
+    row = await conn.fetchrow(
+        "select code from plan_definitions where stripe_price_id = $1", price_id
+    )
+    if row:
+        return str(row["code"])
+    if price_id == get_settings().stripe_starter_price_id:
+        return "starter"
+    return None
+
+
+async def _plan_code_for_subscription(
+    conn: asyncpg.Connection, sub: dict[str, Any]
+) -> str:
+    """Use the billed Stripe price, never client-controlled or stale metadata."""
+    items = (sub.get("items") or {}).get("data") or []
+    if len(items) != 1:
+        raise BillingError("unknown_subscription_price", "Subscription has no single plan price.")
+    price_id = _ref_id(items[0].get("price"))
+    plan_code = await _plan_for_price(conn, price_id)
+    if plan_code is None:
+        raise BillingError(
+            "unknown_subscription_price", f"Price {price_id} is not a ClipFactory plan."
+        )
+    return plan_code
 
 
 async def _upsert_subscription(
@@ -265,7 +329,7 @@ async def _upsert_subscription(
         user_id,
         plan_code,
         sub["id"],
-        sub.get("customer"),
+        _ref_id(sub.get("customer")),
         sub["status"],
         period_start,
         period_end,
@@ -275,58 +339,172 @@ async def _upsert_subscription(
     return str(row["id"])
 
 
-async def _plan_code_for_subscription(
-    conn: asyncpg.Connection, sub: dict[str, Any]
-) -> str:
-    """Use the billed Stripe price, never client-controlled or stale metadata."""
-    items = (sub.get("items") or {}).get("data") or []
-    if len(items) != 1:
-        raise BillingError("unknown_subscription_price", "Subscription has no single plan price.")
-    price_id = (items[0].get("price") or {}).get("id")
-    if not price_id:
-        raise BillingError("unknown_subscription_price", "Subscription price is missing.")
-    row = await conn.fetchrow(
-        "select code from plan_definitions where stripe_price_id = $1", price_id
+async def _account_exists(conn: asyncpg.Connection, candidate: Any) -> str | None:
+    try:
+        user_id = str(UUID(str(candidate)))
+    except ValueError:
+        return None
+    if await conn.fetchval("select 1 from profiles where user_id = $1", user_id):
+        return user_id
+    return None
+
+
+async def _subscription_owner(
+    conn: asyncpg.Connection,
+    *,
+    sub: dict[str, Any],
+    event_type: str,
+    event_object: dict[str, Any],
+) -> str | None:
+    """The account a subscription belongs to: checkout reference, then the
+    subscription's metadata, then the Stripe customer saved on the profile."""
+    candidates = [(sub.get("metadata") or {}).get("user_id")]
+    if event_type == "checkout.session.completed":
+        candidates.insert(0, event_object.get("client_reference_id"))
+    for candidate in candidates:
+        if candidate and (user_id := await _account_exists(conn, candidate)):
+            return user_id
+    customer_id = _ref_id(sub.get("customer"))
+    if customer_id:
+        row = await conn.fetchrow(
+            "select user_id from profiles where stripe_customer_id = $1", customer_id
+        )
+        if row:
+            return str(row["user_id"])
+    return None
+
+
+async def _sync_subscription(
+    conn: asyncpg.Connection, *, user_id: str, sub: dict[str, Any]
+) -> tuple[str | None, list[str]]:
+    """Write Stripe's current state of the subscription. Returns its row id and issues."""
+    issues: list[str] = []
+    existing = await conn.fetchrow(
+        "select plan_code from subscriptions where stripe_subscription_id = $1", sub["id"]
     )
-    if row:
-        return str(row["code"])
-    if price_id == get_settings().stripe_starter_price_id:
-        return "starter"
-    raise BillingError("unknown_subscription_price", "Subscription price is not configured.")
+    try:
+        plan_code = await _plan_code_for_subscription(conn, sub)
+    except BillingError as exc:
+        if existing is None:
+            return None, [f"subscription {sub['id']} not recorded: {exc.message}"]
+        plan_code = str(existing["plan_code"])
+        issues.append(f"subscription {sub['id']}: {exc.message} Plan kept as {plan_code}.")
+    if sub.get("status") in _LIVE_STATUSES:
+        other = await conn.fetchval(
+            f"""select stripe_subscription_id from subscriptions
+                 where user_id = $1 and status in {_LIVE_STATUSES}
+                   and stripe_subscription_id is distinct from $2
+                 limit 1""",
+            user_id,
+            sub["id"],
+        )
+        if other:
+            issues.append(
+                f"account {user_id} has two live subscriptions ({other}, {sub['id']}): "
+                "cancel and refund the newer one"
+            )
+    return await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub), issues
 
 
-async def _grant_credits_once(
+# ---------------- Credits ----------------
+
+# Credits are granted only when an invoice is paid, never on a checkout or a
+# subscription update. The billing reason names the ledger entry.
+_INVOICE_CREDIT_REASONS = {
+    "subscription_create": "subscription_grant",
+    "subscription_cycle": "subscription_renewal",
+    "subscription_update": "upgrade_grant",
+}
+
+
+async def _invoice_lines(invoice: dict[str, Any]) -> list[dict[str, Any]]:
+    lines = invoice.get("lines") or {}
+    data = list(lines.get("data") or [])
+    if data and not lines.get("has_more"):
+        return data
+
+    def fetch_all() -> list[dict[str, Any]]:
+        listed = stripe.Invoice.list_lines(invoice["id"], limit=100)
+        return [line.to_dict() for line in listed.auto_paging_iter()]
+
+    return await _stripe(fetch_all)
+
+
+async def _credit_paid_invoice(
     conn: asyncpg.Connection,
     *,
     user_id: str,
     subscription_id: str,
-    credits: int,
-    reason: str,
-    note: str,
-) -> None:
-    # Idempotency on credit grants: we rely on stripe_events being recorded before
-    # this handler runs. If the event was already processed (record_event returned
-    # False), the caller will skip this function entirely.
+    invoice: dict[str, Any],
+) -> str | None:
+    """Top the invoice's billing period up to the credits of the plan it paid for.
+
+    The plan and the period come from the paid invoice's lines, never from the
+    subscription as it is now: a renewal paid an hour after an upgrade still
+    paid for the old plan. A period never receives more than its plan's
+    credits, so the upgrade's prorated invoice and the renewal of the same
+    period, in any order, add up to the higher plan only (1,000, not 1,300 or
+    1,700), and replays add nothing.
+    """
+    reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
+    if reason is None:
+        return None
+    chosen: tuple[str, int] | None = None
+    for line in await _invoice_lines(invoice):
+        if (line.get("amount") or 0) < 0:
+            continue  # the unused time of the previous price, credited back
+        price_id = invoice_line_price_id(line)
+        end = (line.get("period") or {}).get("end")
+        if price_id and end and (chosen is None or int(end) > chosen[1]):
+            chosen = (price_id, int(end))
+    if chosen is None:
+        return f"invoice {invoice.get('id')}: no paid plan line, no credits granted"
+    plan_code = await _plan_for_price(conn, chosen[0])
+    if plan_code is None:
+        return (
+            f"invoice {invoice.get('id')}: price {chosen[0]} is not a ClipFactory plan, "
+            "no credits granted"
+        )
+    credits = int(
+        await conn.fetchval(
+            "select credits_per_period from plan_definitions where code = $1", plan_code
+        )
+    )
+    period_end = _timestamp(chosen[1])
+    granted = int(
+        await conn.fetchval(
+            """select coalesce(max(credits_granted), 0) from subscription_period_credits
+                where subscription_id = $1 and period_end = $2""",
+            subscription_id,
+            period_end,
+        )
+    )
+    missing = credits - granted
+    if missing <= 0:
+        return None
     await credits_svc.insert_ledger(
         conn,
         user_id=user_id,
-        delta=credits,
+        delta=missing,
         reason=reason,
         subscription_id=subscription_id,
-        note=note,
+        note=f"Stripe invoice {invoice.get('id', '')} ({plan_code})",
     )
+    await conn.execute(
+        """
+        insert into subscription_period_credits (subscription_id, period_end, credits_granted)
+        values ($1, $2, $3)
+        on conflict (subscription_id, period_end) do update
+          set credits_granted = excluded.credits_granted, updated_at = now()
+        """,
+        subscription_id,
+        period_end,
+        credits,
+    )
+    return None
 
 
-def _as_dict(value: Any) -> dict[str, Any]:
-    """Plain dict for a Stripe payload object.
-
-    The locked SDK (stripe 15) parses webhook payloads into StripeObjects that
-    no longer behave like dicts: they have no ``.get``. Handlers read plain dicts.
-    """
-    if isinstance(value, dict):
-        return value
-    return value.to_dict()
-
+# ---------------- Webhook ----------------
 
 # Exactly the events below; ops/stripe/bootstrap.py subscribes the endpoint to them.
 HANDLED_EVENT_TYPES = (
@@ -338,215 +516,120 @@ HANDLED_EVENT_TYPES = (
 )
 
 
-async def _add_period_credits(
-    conn: asyncpg.Connection, *, subscription_id: str, sub: dict[str, Any], credits: int
-) -> None:
-    """Remember what this billing period received, for a later upgrade top-up."""
-    period_start, _ = subscription_period(sub)
-    if period_start is None:
-        log.error("billing.period_credits.skip", reason="unknown_period",
-                  subscription=sub.get("id"))
-        return
-    await conn.execute(
-        """
-        insert into subscription_period_credits (subscription_id, period_start, credits_granted)
-        values ($1, $2, $3)
-        on conflict (subscription_id, period_start) do update
-          set credits_granted = subscription_period_credits.credits_granted
-                                + excluded.credits_granted,
-              updated_at = now()
-        """,
-        subscription_id,
-        period_start,
-        credits,
-    )
+async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
+    """Store the event; True when it still has to be processed.
 
-
-async def _top_up_after_upgrade(
-    conn: asyncpg.Connection,
-    *,
-    user_id: str,
-    subscription_id: str,
-    from_plan: str,
-    to_plan: str,
-    sub: dict[str, Any],
-) -> None:
-    """A plan switch inside a period grants what the period still lacks, at once.
-
-    Starter -> Pro mid-month grants 1,000 - 300 credits. A period never receives
-    more than its current plan's credits, so replays, downgrades and switching
-    back and forth add nothing. Caller holds the subscription row lock.
+    An event that failed before (stored with its error, never processed) is
+    processed again when Stripe delivers it again, e.g. with "Resend" in the
+    Dashboard: that is how a failed event is replayed.
     """
-    period_start, _ = subscription_period(sub)
-    if period_start is None:
-        log.error("billing.upgrade.skip", reason="unknown_period", subscription=sub.get("id"))
-        return
-    rows = await conn.fetch(
-        "select code, credits_per_period from plan_definitions where code = any($1::text[])",
-        [from_plan, to_plan],
-    )
-    credits = {row["code"]: int(row["credits_per_period"]) for row in rows}
-    granted = await conn.fetchval(
-        """select credits_granted from subscription_period_credits
-            where subscription_id = $1 and period_start = $2""",
-        subscription_id,
-        period_start,
-    )
-    if granted is None:
-        # The period began before this ledger existed: it received the old plan's credits.
-        granted = credits.get(from_plan, 0)
-    missing = credits.get(to_plan, 0) - granted
-    if missing <= 0:
-        return
-    await credits_svc.insert_ledger(
-        conn,
-        user_id=user_id,
-        delta=missing,
-        reason="upgrade_grant",
-        subscription_id=subscription_id,
-        note=f"Plan change {from_plan} -> {to_plan}",
-    )
-    await conn.execute(
+    payload_json = json.dumps(event.to_dict(), default=str)
+    row = await conn.fetchrow(
         """
-        insert into subscription_period_credits (subscription_id, period_start, credits_granted)
-        values ($1, $2, $3)
-        on conflict (subscription_id, period_start) do update
-          set credits_granted = excluded.credits_granted, updated_at = now()
+        insert into stripe_events (event_id, event_type, payload)
+        values ($1, $2, $3::jsonb)
+        on conflict (event_id) do update
+          set payload = excluded.payload, error = null
+          where stripe_events.processed_at is null
+        returning event_id
         """,
-        subscription_id,
-        period_start,
-        granted + missing,
+        event["id"],
+        event["type"],
+        payload_json,
     )
+    return row is not None
 
 
-async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> None:
-    etype = event["type"]
+async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | None:
+    """Apply one event inside the caller's transaction.
+
+    Returns what a human must look at (the event is still marked processed), or None.
+    """
+    event_type = event["type"]
+    if event_type not in HANDLED_EVENT_TYPES:
+        return None
     obj = _as_dict(event["data"]["object"])
+    subscription_ref = _subscription_id_of(event_type, obj)
+    if not subscription_ref:
+        return f"{event_type} {obj.get('id')}: no subscription to apply"
 
-    if etype == "checkout.session.completed":
-        await _handle_checkout_completed(conn, obj)
-    elif etype == "invoice.paid":
-        await _handle_invoice_paid(conn, obj)
-    elif etype in {"customer.subscription.updated", "customer.subscription.created"}:
-        await _handle_subscription_updated(conn, obj)
-    elif etype == "customer.subscription.deleted":
-        await _handle_subscription_deleted(conn, obj)
-
-
-async def _handle_checkout_completed(conn: asyncpg.Connection, session: dict[str, Any]) -> None:
-    user_id = session.get("client_reference_id") or await _resolve_user_id(
-        conn,
-        customer_id=session.get("customer"),
-        metadata_user_id=(session.get("metadata") or {}).get("user_id"),
+    # Events of one subscription are applied one at a time, and the state written
+    # is Stripe's current state, read inside that lock: an event delivered late,
+    # out of order or replayed days later can never write an older state.
+    await conn.execute(
+        "select pg_advisory_xact_lock(hashtext($1))", f"stripe-subscription:{subscription_ref}"
     )
-    sub_id = session.get("subscription")
-    if not user_id or not sub_id:
-        log.warning("billing.checkout.skip", reason="missing_user_or_subscription")
-        return
-
     _ensure_stripe_configured()
-    sub = stripe.Subscription.retrieve(sub_id).to_dict()
-    plan_code = await _plan_code_for_subscription(conn, sub)
-    plan_row = await conn.fetchrow(
-        "select credits_per_period from plan_definitions where code = $1",
-        plan_code,
+    sub = _as_dict(await _stripe(stripe.Subscription.retrieve, subscription_ref))
+    user_id = await _subscription_owner(
+        conn, sub=sub, event_type=event_type, event_object=obj
     )
-    if not plan_row:
-        raise BillingError("plan_unavailable", "Subscription plan is not configured.")
-    credits = int(plan_row["credits_per_period"])
-
-    db_sub_id = await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub)
-    await _grant_credits_once(
-        conn,
-        user_id=user_id,
-        subscription_id=db_sub_id,
-        credits=credits,
-        reason="subscription_grant",
-        note=f"Stripe checkout {session.get('id', '')}",
-    )
-    await _add_period_credits(conn, subscription_id=db_sub_id, sub=sub, credits=credits)
+    if user_id is None:
+        return (
+            f"subscription {subscription_ref}: no ClipFactory account for customer "
+            f"{_ref_id(sub.get('customer'))}"
+        )
+    subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
+    if event_type == "invoice.paid" and subscription_id is not None:
+        issue = await _credit_paid_invoice(
+            conn, user_id=user_id, subscription_id=subscription_id, invoice=obj
+        )
+        if issue:
+            issues.append(issue)
+    return "; ".join(issues) or None
 
 
-async def _handle_invoice_paid(conn: asyncpg.Connection, invoice: dict[str, Any]) -> None:
-    if invoice.get("billing_reason") != "subscription_cycle":
-        return  # initial invoice is handled by checkout.completed
-    sub_id = invoice_subscription_id(invoice)
-    if not sub_id:
-        log.error("billing.renewal.skip", reason="invoice_without_subscription",
-                  invoice=invoice.get("id"))
-        return
-
-    _ensure_stripe_configured()
-    sub = stripe.Subscription.retrieve(sub_id).to_dict()
-    plan_code = await _plan_code_for_subscription(conn, sub)
-    # Row lock: a concurrent plan change must see this period's renewal grant.
-    sub_row = await conn.fetchrow(
-        "select id, user_id from subscriptions where stripe_subscription_id = $1 for update",
-        sub_id,
-    )
-    if sub_row is None:
-        log.error("billing.renewal.skip", reason="unknown_subscription",
-                  invoice=invoice.get("id"), subscription=sub_id)
-        return
-
-    plan_row = await conn.fetchrow(
-        "select credits_per_period from plan_definitions where code = $1",
-        plan_code,
-    )
-    if not plan_row:
-        raise BillingError("plan_unavailable", "Subscription plan is not configured.")
-    credits = int(plan_row["credits_per_period"])
-    await _upsert_subscription(
-        conn,
-        user_id=str(sub_row["user_id"]),
-        plan_code=plan_code,
-        sub=sub,
-    )
-    await _grant_credits_once(
-        conn,
-        user_id=str(sub_row["user_id"]),
-        subscription_id=str(sub_row["id"]),
-        credits=credits,
-        reason="subscription_renewal",
-        note=f"Stripe invoice {invoice.get('id', '')}",
-    )
-    await _add_period_credits(conn, subscription_id=str(sub_row["id"]), sub=sub, credits=credits)
-
-
-async def _handle_subscription_updated(conn: asyncpg.Connection, sub: dict[str, Any]) -> None:
-    user_id = await _resolve_user_id(
-        conn,
-        customer_id=sub.get("customer"),
-        metadata_user_id=(sub.get("metadata") or {}).get("user_id"),
-    )
-    if not user_id:
-        log.warning("billing.subscription.skip", reason="unknown_customer",
-                    subscription=sub.get("id"))
-        return
-    plan_code = await _plan_code_for_subscription(conn, sub)
-    # Lock before reading the plan: two concurrent events must not both top up.
-    previous = await conn.fetchrow(
-        "select plan_code from subscriptions where stripe_subscription_id = $1 for update",
-        sub.get("id"),
-    )
-    db_sub_id = await _upsert_subscription(conn, user_id=user_id, plan_code=plan_code, sub=sub)
-    if previous is not None and previous["plan_code"] != plan_code:
-        await _top_up_after_upgrade(
-            conn,
-            user_id=user_id,
-            subscription_id=db_sub_id,
-            from_plan=str(previous["plan_code"]),
-            to_plan=plan_code,
-            sub=sub,
+async def _record_failed_event(pool: asyncpg.Pool, event: stripe.Event, error: str) -> None:
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            insert into stripe_events (event_id, event_type, payload, error)
+            values ($1, $2, $3::jsonb, $4)
+            on conflict (event_id) do update
+              set error = excluded.error
+              where stripe_events.processed_at is null
+            """,
+            event["id"],
+            event["type"],
+            json.dumps(event.to_dict(), default=str),
+            error,
         )
 
 
-async def _handle_subscription_deleted(conn: asyncpg.Connection, sub: dict[str, Any]) -> None:
-    await conn.execute(
-        """
-        update subscriptions
-           set status = 'canceled', canceled_at = now(), updated_at = now()
-         where stripe_subscription_id = $1
-        """,
-        sub.get("id"),
-    )
+async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
+    """Apply one verified Stripe event exactly once: 'processed', 'duplicate' or 'failed'.
+
+    Raises WebhookRetry for a transient failure (answer 503: Stripe retries). A
+    permanent failure is kept in stripe_events with its error, logged, and
+    answered normally, so it neither loops for three days nor disappears.
+    """
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            if not await record_event(conn, event):
+                return "duplicate"
+            issue = await handle_event(conn, event)
+            await conn.execute(
+                "update stripe_events set processed_at = now(), error = $2 where event_id = $1",
+                event["id"],
+                issue,
+            )
+    except TRANSIENT_ERRORS as exc:
+        raise WebhookRetry(f"{type(exc).__name__}: {exc}") from exc
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"[:1000]
+        try:
+            await _record_failed_event(pool, event, error)
+        except TRANSIENT_ERRORS as record_exc:
+            raise WebhookRetry("the failure could not be recorded") from record_exc
+        log.error(
+            "stripe.webhook.failed", event_id=event["id"], event_type=event["type"], err=error
+        )
+        return "failed"
+    if issue:
+        log.error(
+            "stripe.webhook.needs_attention",
+            event_id=event["id"],
+            event_type=event["type"],
+            issue=issue,
+        )
+    return "processed"

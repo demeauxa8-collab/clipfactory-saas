@@ -102,32 +102,24 @@ async def stripe_webhook(request: Request) -> dict[str, bool]:
             status_code=status.HTTP_400_BAD_REQUEST, detail="invalid_signature"
         ) from exc
 
-    pool = get_pool()
     try:
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                is_new = await billing_svc.record_event(conn, event)
-                if not is_new:
-                    return {"received": True}
-                await billing_svc.handle_event(conn, event)
-                await conn.execute(
-                    "update stripe_events set processed_at = now() where event_id = $1",
-                    event["id"],
-                )
-    except Exception as exc:
-        # Roll back both the event marker and any partial grant. Stripe can retry.
-        log.error("stripe.webhook.handler_failed", event=event["type"], err=str(exc))
+        outcome = await billing_svc.process_webhook_event(get_pool(), event)
+    except billing_svc.WebhookRetry as exc:
+        # Transient (Stripe or database unreachable): Stripe delivers it again.
+        log.warning("stripe.webhook.retry", event_type=event["type"], err=str(exc))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={"code": "billing_webhook_retry", "message": "Webhook processing will retry."},
         ) from exc
+    if outcome == "duplicate":
+        return {"received": True}
 
     analytics.fire_and_forget(
         analytics.track_with_pool(
             get_pool(),
             event_name="billing_webhook",
             source="api",
-            properties={"type": event["type"]},
+            properties={"type": event["type"], "outcome": outcome},
         )
     )
     return {"received": True}

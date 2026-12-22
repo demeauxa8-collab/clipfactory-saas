@@ -267,28 +267,30 @@ def test_refuses_to_start_without_a_usable_configuration(environ, code):
     assert fake.writes == []
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("event_type", billing.HANDLED_EVENT_TYPES)
-async def test_every_subscribed_event_has_a_handler(event_type, monkeypatch):
-    calls = []
-    for name in ("_handle_checkout_completed", "_handle_invoice_paid",
-                 "_handle_subscription_updated", "_handle_subscription_deleted"):
-        async def record(_conn, _obj, handler=name):
-            calls.append(handler)
-        monkeypatch.setattr(billing, name, record)
-    await billing.handle_event(None, {"type": event_type, "data": {"object": {}}})  # type: ignore[arg-type]
-    assert len(calls) == 1
+SUBSCRIBED_EVENTS = [
+    ("checkout.session.completed", {"id": "cs_1", "subscription": "sub_1"}),
+    ("invoice.paid", {"id": "in_1", "parent": {
+        "type": "subscription_details", "subscription_details": {"subscription": "sub_1"}}}),
+    ("customer.subscription.created", {"id": "sub_1"}),
+    ("customer.subscription.updated", {"id": "sub_1"}),
+    ("customer.subscription.deleted", {"id": "sub_1"}),
+]
+
+
+def test_the_subscribed_events_are_exactly_the_handled_ones():
+    assert sorted(event for event, _ in SUBSCRIBED_EVENTS) == sorted(billing.HANDLED_EVENT_TYPES)
+
+
+@pytest.mark.parametrize(("event_type", "obj"), SUBSCRIBED_EVENTS)
+def test_every_subscribed_event_names_its_subscription(event_type, obj):
+    assert billing._subscription_id_of(event_type, obj) == "sub_1"
 
 
 @pytest.mark.asyncio
-async def test_other_events_are_ignored(monkeypatch):
-    called = []
+async def test_other_events_are_ignored_without_calling_stripe(monkeypatch):
+    def unexpected(*_args):
+        raise AssertionError("an ignored event must not reach Stripe")
 
-    async def record(*_args):
-        called.append(True)
-
-    for name in ("_handle_checkout_completed", "_handle_invoice_paid",
-                 "_handle_subscription_updated", "_handle_subscription_deleted"):
-        monkeypatch.setattr(billing, name, record)
-    await billing.handle_event(None, {"type": "charge.refunded", "data": {"object": {}}})  # type: ignore[arg-type]
-    assert called == []
+    monkeypatch.setattr(billing.stripe.Subscription, "retrieve", unexpected)
+    ignored = {"type": "charge.refunded", "data": {"object": {"id": "ch_1"}}}
+    assert await billing.handle_event(None, ignored) is None  # type: ignore[arg-type]
