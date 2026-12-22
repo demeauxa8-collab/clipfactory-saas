@@ -1,7 +1,7 @@
 """The hook written on screen: what makes one displayable, and honest.
 
 Code never repairs a hook by cutting its words. It refuses one that does not
-fit the band, shouts, greets, or states a number the clip never says; whether
+fit the frame, shouts, greets, or states a number the clip never says; whether
 the rest is faithful is for the editorial check (montage_editor.call_check).
 """
 
@@ -114,7 +114,7 @@ _GREETING_RE = re.compile(
 
 
 def clean_hook(value: Any, spoken: str) -> str | None:
-    """A displayable written hook (at most two lines), or None: never repaired
+    """A displayable written hook (at most three lines), or None: never repaired
     by cutting words, never a number the clip does not say."""
     lines = hook_lines(str(value or ""))
     if lines is None:
@@ -123,7 +123,7 @@ def clean_hook(value: Any, spoken: str) -> str | None:
     letters = [char for char in text if char.isalpha()]
     if (
         "…" in text or "..." in text or "#" in text or "@" in text
-        or _EMOJI_RE.search(text) or _GREETING_RE.match(text)
+        or _EMOJI_RE.search(text) or _GREETING_RE.match(" ".join(lines))
         or (len(letters) > 8 and sum(char.isupper() for char in letters) > len(letters) / 2)
         or unspoken_numbers(text, spoken)
     ):

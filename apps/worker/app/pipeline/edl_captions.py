@@ -13,25 +13,27 @@ occurrence remains a separate caption occurrence with its own timestamp.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Literal
 
 from ..models import Transcript
-from .captions import BASE_FONT_SIZE, MAX_LINE_CHARS, MIN_FONT_SIZE, _layout_lines
 from .edl import CaptionTheme, CompiledEDL, CompiledShot
 from .opening import (
+    BOX_PADDING,
     DEFAULT_HOOK_SECONDS,
-    HOOK_BAND_ALPHA,
-    HOOK_BAND_TOP,
     HOOK_LAYER,
     HOOK_STYLE_NAME,
+    HOOK_TOP,
+    box_height,
+    boxed_line,
     hook_events,
     hook_style_line,
-    text_width_ems,
 )
+from .typeface import FONT_BOLD, FONT_NAME, text_width
+from .wording import dangles, is_weak_word
 
 
 class EDLCaptionError(ValueError):
@@ -57,7 +59,6 @@ class CaptionThemeStyle:
 
     name: str
     font_size: int
-    bold: int
     outline: int
     shadow: int
     active_scale: int
@@ -65,11 +66,14 @@ class CaptionThemeStyle:
 
 
 THEME_STYLES: dict[str, CaptionThemeStyle] = {
-    "hook_bold": CaptionThemeStyle("CFHook", 122, 1, 7, 2, 118, 2),
-    "standard_karaoke": CaptionThemeStyle("CFStandard", 110, 1, 6, 2, 112, 3),
-    "proof_clean": CaptionThemeStyle("CFProof", 94, 1, 5, 1, 106, 3),
-    "reaction_pop": CaptionThemeStyle("CFReaction", 116, 1, 7, 2, 120, 2),
+    "hook_bold": CaptionThemeStyle("CFHook", 166, 8, 3, 114, 2),
+    "standard_karaoke": CaptionThemeStyle("CFStandard", 150, 7, 3, 108, 3),
+    "proof_clean": CaptionThemeStyle("CFProof", 128, 6, 2, 105, 3),
+    "reaction_pop": CaptionThemeStyle("CFReaction", 158, 8, 3, 116, 2),
 }
+# A caption is one line, two when its words are long, and never touches the edges.
+_LINE_WIDTH = 940
+_MIN_FONT_SIZE = 84
 
 # These preserve the safe placement policy in captions.py when no richer
 # vision-derived safe zone is available.  A screen or PiP proof reserves more
@@ -82,8 +86,9 @@ _FALLBACK_POSITION_BY_FRAMING: dict[str, CaptionPosition] = {
     "screen_focus": "upper",
     "pip_proof": "upper",
 }
-_MARGIN_V_BY_POSITION: dict[CaptionPosition, int] = {"upper": 1_050, "lower": 400}
+_MARGIN_V_BY_POSITION: dict[CaptionPosition, int] = {"upper": 960, "lower": 400}
 _PAUSE_CUT_MS = 300
+_MIN_CUE_MS = 350  # shorter than that, a cue is gone before it is read
 # A bleeped word is a censor bar about as wide as the word: enough to be missed,
 # never enough to be read.
 _MASK_CHARS = (3, 8)
@@ -95,12 +100,11 @@ _EMPHASIS_SCALE = 1.36
 _EMPHASIS_MIN_MS = 400  # said in 150 ms, it still has to be seen
 _EMPHASIS_MAX_WIDTH = 940
 _EMPHASIS_POP = "\\fscx82\\fscy82\\t(0,90,0.6,\\fscx107\\fscy107)\\t(90,190,\\fscx100\\fscy100)"
-# A label speaks with the hook's voice (same band, same type), smaller. Above the
+# A label speaks with the hook's voice (same box, same type), smaller. Above the
 # captions on a wide shot; on a face, up where the hook was: the captions already
 # sit against the chin.
-LABEL_FONT_SIZE = 60
-_LABEL_MAX_WIDTH = 920
-_LABEL_PADDING = (32, 20)
+LABEL_FONT_SIZE = 80
+_LABEL_MAX_WIDTH = 900
 _LABEL_FADE_MS = 120
 _LABEL_RISE = 14
 _LABEL_GAP_ABOVE_CAPTIONS = 36
@@ -327,8 +331,9 @@ def _style_lines() -> list[str]:
     for style in THEME_STYLES.values():
         lines.append(
             "Style: "
-            f"{style.name},Inter,{style.font_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
-            f"{style.bold},0,0,0,100,100,0,0,1,{style.outline},{style.shadow},2,80,80,400,1"
+            f"{style.name},{FONT_NAME},{style.font_size},"
+            "&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,"
+            f"{FONT_BOLD},0,0,0,100,100,0,0,1,{style.outline},{style.shadow},2,60,60,400,1"
         )
     return lines
 
@@ -438,23 +443,64 @@ def _caption_words_for_shot(
     return tuple(words)
 
 
+def _cue_cost(
+    phrase: tuple[CaptionWord, ...], start: int, end: int, *, font_size: int, language: str | None
+) -> float:
+    """What it costs to show these words together. Few cues, of even lengths, on
+    one line, long enough to be read, and never closing on a word that waits for
+    the next one: "que le | vol de Tesla" is read twice."""
+    cue, closes = phrase[start:end], end == len(phrase)
+    cost = 1.0 + 0.06 * len(cue) ** 2
+    lines = text_width(" ".join(word.text.strip() for word in cue)) * font_size / _LINE_WIDTH
+    cost += 0.6 * (lines > 1) + 2.0 * (lines > 1.8)
+    if len(cue) == 1 and len(phrase) > 1:
+        cost += 0.7
+    if not closes:
+        last = cue[-1].text.strip()
+        cost += 1.5 * (is_weak_word(last, language) or last[-1].isdigit())
+        cost += 1.0 * (phrase[end].timeline_in_ms - cue[0].timeline_in_ms < _MIN_CUE_MS)
+    return cost
+
+
+def _cues(
+    phrase: tuple[CaptionWord, ...], *, max_words: int, font_size: int, language: str | None
+) -> list[tuple[CaptionWord, ...]]:
+    """The cheapest way to split one uninterrupted phrase (see ``_cue_cost``)."""
+    # Between two equal splits the longer cue comes first, except before an
+    # emphasised word: "le plus riche" says more than "riche" on its own.
+    lengths = range(1, max_words + 1)
+    order = lengths[::-1] if phrase[-1].emphasis else lengths
+    best: list[tuple[float, int]] = [(0.0, 0)]
+    for end in range(1, len(phrase) + 1):
+        best.append(min((
+            (best[end - n][0] + _cue_cost(
+                phrase, end - n, end, font_size=font_size, language=language), end - n)
+            for n in order if n <= end
+        ), key=lambda option: round(option[0], 6)))
+    cues: list[tuple[CaptionWord, ...]] = []
+    end = len(phrase)
+    while end:
+        start = best[end][1]
+        cues.append(phrase[start:end])
+        end = start
+    return cues[::-1]
+
+
 def _groups(
     words: tuple[CaptionWord, ...],
     *,
     max_words: int,
     semantic_break_after_word_ids: frozenset[int] = frozenset(),
+    font_size: int = THEME_STYLES["standard_karaoke"].font_size,
+    language: str | None = None,
 ) -> list[tuple[CaptionWord, ...]]:
-    """Split one shot into semantic, pause-aware, balanced caption cues.
+    """Split one shot into caption cues that read well.
 
-    A simple fixed-width chunker creates distracting orphan tails: four words
-    become ``3 + 1`` and seven words become ``3 + 3 + 1``.  Within each
-    uninterrupted phrase we instead choose the minimum number of cues and
-    distribute the words as evenly as possible (``2 + 2`` and ``3 + 2 + 2``).
-    When ASR sentence timing maps unambiguously to transcript word IDs, those
-    semantic boundaries are authoritative too.  A replay remains correct
-    because the grouping reads the occurrence's output timing but asks only
-    whether its real source word ends a mapped sentence.  Without sentences,
-    this is exactly the existing pause-aware/balancing path.
+    Pauses, the end of an ASR sentence and an emphasised word always close a cue.
+    Within an uninterrupted phrase the words are shared out by sense and by
+    length (``_cues``). A replay remains correct because the grouping reads the
+    occurrence's output timing but asks only whether its real source word ends a
+    mapped sentence.
     """
 
     if max_words <= 0:
@@ -476,17 +522,10 @@ def _groups(
     if current:
         phrases.append(tuple(current))
 
-    groups: list[tuple[CaptionWord, ...]] = []
-    for phrase in phrases:
-        cue_count = (len(phrase) + max_words - 1) // max_words
-        base_size, larger_cues = divmod(len(phrase), cue_count)
-        sizes = [base_size + (1 if i < larger_cues else 0) for i in range(cue_count)]
-        if phrase[-1].emphasis:
-            sizes.reverse()  # "le plus riche" says more than "riche" on its own
-        cursor = 0
-        for cue_size in sizes:
-            groups.append(phrase[cursor : cursor + cue_size])
-            cursor += cue_size
+    groups = [
+        cue for phrase in phrases
+        for cue in _cues(phrase, max_words=max_words, font_size=font_size, language=language)
+    ]
     # Several ASR words can start on the same output frame, including words
     # whose source duration is zero. Never put that indivisible time cluster
     # in two cues with the same start: clamping the first cue to the next
@@ -553,6 +592,8 @@ def build_caption_plan(
                 words,
                 max_words=style.max_words,
                 semantic_break_after_word_ids=semantic_break_after_word_ids,
+                font_size=style.font_size,
+                language=transcript.language,
             )
         ):
             start, end = group[0].timeline_in_ms, group[-1].timeline_out_ms
@@ -583,14 +624,14 @@ def _label_cues(
     for shot in edl.shots:
         if shot.treatment is None or not shot.treatment.labels:
             continue
-        top = HOOK_BAND_TOP
+        top = HOOK_TOP
         if shot.framing.mode not in {"locked_face", "follow_primary_face"}:
             # Two lines of captions, then the label.
             captions_top = (
                 1920 - _safe_zone_for_shot(shot, safe_zones).margin_v
                 - 2 * THEME_STYLES[shot.caption_theme].font_size
             )
-            top = captions_top - _LABEL_GAP_ABOVE_CAPTIONS - _label_height()
+            top = captions_top - _LABEL_GAP_ABOVE_CAPTIONS - box_height(LABEL_FONT_SIZE)
         for label in shot.treatment.labels:
             cues.append(LabelCue(
                 shot.shot_id, label.text, top,
@@ -600,34 +641,22 @@ def _label_cues(
     return tuple(cues)
 
 
-def _label_height() -> int:
-    return LABEL_FONT_SIZE + 2 * _LABEL_PADDING[1]
-
-
 def _label_events(cue: LabelCue, *, lead_ms: int) -> list[str]:
-    """The band and its text, rising into place while they fade in."""
-    ems = text_width_ems(cue.text)
-    size = min(LABEL_FONT_SIZE, int(_LABEL_MAX_WIDTH / ems))
-    width, height = round(ems * size) + 2 * _LABEL_PADDING[0], _label_height()
+    """The box and its text, rising into place while they fade in."""
+    size = min(LABEL_FONT_SIZE, int(_LABEL_MAX_WIDTH / (text_width(cue.text) + 2 * BOX_PADDING)))
 
-    def event(layer: int, y: int, tags: str, content: str) -> str:
-        move = f"\\move(540,{y + _LABEL_RISE},540,{y},0,{_LABEL_FADE_MS})"
+    def place(y: int) -> str:
         return (
-            f"Dialogue: {layer},{_format_ass_time(cue.timeline_in_ms - lead_ms)},"
-            f"{_format_ass_time(cue.timeline_out_ms - lead_ms)},{HOOK_STYLE_NAME},,0,0,0,,"
-            f"{{\\an8{move}\\fad({_LABEL_FADE_MS},{_LABEL_FADE_MS}){tags}}}{content}"
+            f"\\move(540,{y + _LABEL_RISE},540,{y},0,{_LABEL_FADE_MS})"
+            f"\\fad({_LABEL_FADE_MS},{_LABEL_FADE_MS})"
         )
 
-    return [
-        event(
-            HOOK_LAYER, cue.top_y, f"\\1c&H000000&\\1a&H{HOOK_BAND_ALPHA}&\\p1",
-            f"m 0 0 l {width} 0 l {width} {height} l 0 {height}{{\\p0}}",
-        ),
-        event(
-            HOOK_LAYER + 1, cue.top_y + round((height - size) / 2 + 0.05 * size),
-            f"\\fs{size}", _ass_text(cue.text),
-        ),
-    ]
+    box, letters = boxed_line(cue.text, font_size=size, top=cue.top_y, place=place)
+    clock = (
+        f"{_format_ass_time(cue.timeline_in_ms - lead_ms)},"
+        f"{_format_ass_time(cue.timeline_out_ms - lead_ms)},{HOOK_STYLE_NAME},,0,0,0,,"
+    )
+    return [f"Dialogue: {HOOK_LAYER},{clock}{box}", f"Dialogue: {HOOK_LAYER + 1},{clock}{letters}"]
 
 
 def _mask_bar(characters: int, *, font_size: int) -> str:
@@ -650,7 +679,7 @@ def _emphasis_events(cue: CaptionCue, *, start: int, end: int, active_index: int
     text = _ass_text(word.text)
     size = min(
         round(_EMPHASIS_SCALE * style.font_size),
-        int(_EMPHASIS_MAX_WIDTH / text_width_ems(text)),
+        int(_EMPHASIS_MAX_WIDTH / text_width(text)),
     )
     bottom = 1920 - cue.margin_v
     head = (
@@ -682,18 +711,39 @@ def _cue_text(cue: CaptionCue, *, active_index: int) -> str:
             )
         else:
             pieces.append(text)
-    # Reuse the shipped caption width budget. A fixed word count alone clips
-    # long phrases such as "différencier maintenant les" on a vertical frame.
-    displays = [_ass_text(word.text) for word in cue.words]
-    lines = _layout_lines(displays)
-    longest = max(sum(len(displays[i]) for i in line) + len(line) - 1 for line in lines)
-    font_size = style.font_size
-    if longest * font_size > MAX_LINE_CHARS * BASE_FONT_SIZE:
-        font_size = max(MIN_FONT_SIZE, BASE_FONT_SIZE * MAX_LINE_CHARS // longest)
-    if longest * font_size > MAX_LINE_CHARS * BASE_FONT_SIZE:
-        raise EDLCaptionError(f"cue {cue.cue_id}: token exceeds readable caption width")
+    lines, font_size = _layout(
+        [_ass_text(word.text) for word in cue.words], style.font_size, cue_id=cue.cue_id
+    )
     prefix = f"{{\\fs{font_size}}}" if font_size != style.font_size else ""
     return prefix + "\\N".join(" ".join(pieces[i] for i in line) for line in lines)
+
+
+def _layout(
+    displays: Sequence[str], font_size: int, *, cue_id: str
+) -> tuple[list[list[int]], int]:
+    """The lines of one cue, by word index, and the size at which they fit: one
+    line when it holds, else the break that leaves neither line hanging and both
+    of a length."""
+
+    def width(line: Sequence[int]) -> float:
+        return text_width(" ".join(displays[i] for i in line)) * font_size
+
+    ids = list(range(len(displays)))
+    lines = [ids]
+    if len(ids) > 1 and width(ids) > _LINE_WIDTH:
+        lines = list(min(
+            ((ids[:i], ids[i:]) for i in range(1, len(ids))),
+            key=lambda pair: (
+                max(map(width, pair)) > _LINE_WIDTH, dangles(displays[pair[0][-1]]),
+                max(map(width, pair)),
+            ),
+        ))
+    widest = max(map(width, lines))
+    if widest > _LINE_WIDTH:
+        font_size = int(font_size * _LINE_WIDTH / widest)
+    if font_size < _MIN_FONT_SIZE:
+        raise EDLCaptionError(f"cue {cue_id}: token exceeds readable caption width")
+    return lines, font_size
 
 
 def render_ass(

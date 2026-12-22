@@ -90,7 +90,7 @@ def test_an_edit_without_treatments_is_byte_identical():
     )
     assert [hashlib.sha256(text.encode()).hexdigest()[:16] for text in texts] == [
         "de3cb9c4f1cfabf8", "45e9fff7f226cdbb", "27ae3402f69961ee",
-        "af4a32ea81a3bfb3", "be7ad2374be4f29f",
+        "3a1c419d1934e2b0", "a000b236980164b8",
     ]
     assert prepared.edl.sounds == () and prepared.audio_plan is None
 
@@ -380,7 +380,7 @@ def test_a_label_sits_clear_of_the_face_and_of_the_captions():
     on_face = edit(label, None, None).captions.labels[0]
     on_wide = edit(label, None, None, framings=[("fit_blur", 0.5)] * 3).captions.labels[0]
     assert on_face.text == on_wide.text == "Trois ans plus tôt"
-    assert on_face.top_y == 270  # where the written hook was
+    assert on_face.top_y == 230  # where the written hook was
     assert 1_100 < on_wide.top_y < 1_300 - 100  # above two lines of captions
     band, text = dialogue(edit(label, None, None), "CFOpeningHook")
     assert "\\fad(120,120)" in band and "\\fad(120,120)" in text
