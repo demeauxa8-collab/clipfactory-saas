@@ -116,6 +116,11 @@ class Settings(BaseSettings):
     # Below this duration in seconds: simple single-window pipeline.
     # At/above: story-first multi-segment pipeline.
     story_pipeline_threshold_seconds: int = 300
+    # Moment selection. "legacy" = the story-arc / simple selectors above.
+    # "editorial" = method B1 (punctuated phrase IDs, separate audit,
+    # re-selection rounds; pipeline/editorial.py). Stays "legacy" until the
+    # golden bench has decided.
+    selection_method: Literal["legacy", "editorial"] = "legacy"
 
     # ---------------- App ----------------
 

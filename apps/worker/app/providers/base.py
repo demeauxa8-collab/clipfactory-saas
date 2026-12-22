@@ -74,8 +74,12 @@ class LLMProvider(ABC):
         user: str,
         max_tokens: int = 4096,
         temperature: float = 0.2,
+        reasoning_effort: str | None = None,
     ) -> LLMCallResult:
         """Send a text-only message, expect JSON in the response.
+        ``reasoning_effort`` (minimal, low, medium, high) sets a reasoning
+        model's thinking level for this call; providers without the notion
+        ignore it.
         Implementations MUST parse the JSON and raise ProviderError(kind='parse')
         if parsing fails. They MUST raise ProviderError(kind='http'|'timeout') on
         transport errors. They MUST return the parsed object in .payload.

@@ -386,3 +386,178 @@ async def test_observation_reuses_native_judge_io_with_its_own_closed_rubric(tmp
     assert json.loads(requests[0]["user_text"])["campaign"]["goal"] == "Teach"
     assert verdict["hook_0_3s"] == 3 and verdict["model"] == "resolved-judge"
     assert verdict["mode"] == "observation_only"
+
+
+# --- legacy vs editorial bench ------------------------------------------------
+
+
+async def test_variants_share_one_paid_asr_pass_per_source():
+    from app.golden.budget import source_context
+    from app.golden.harness import SharedTranscription
+    from app.models import Transcript, TranscriptWord
+
+    calls = []
+
+    async def asr(path, *, trace_ctx=None, language=None):
+        calls.append((path, language))
+        return Transcript("x", [TranscriptWord("x", 0.0, 0.5)], language=language)
+
+    shared = SharedTranscription(asr)
+    token = source_context.set("src_a")
+    try:
+        first = await shared("a.mp4", language="fr")
+        second = await shared("a2.mp4", language="fr")
+        second.words[0].word = "changed"
+        third = await shared("a3.mp4", language="fr")
+    finally:
+        source_context.reset(token)
+    assert calls == [("a.mp4", "fr")] and shared.paid_calls == 1
+    assert first.words[0].word == "x" and third.words[0].word == "x"  # deep copies
+
+
+def test_selection_methods_are_validated():
+    from types import SimpleNamespace
+
+    from app.golden.harness import selection_methods
+
+    assert selection_methods(SimpleNamespace(selection_methods="legacy,editorial")) == [
+        "legacy", "editorial",
+    ]
+    assert selection_methods(SimpleNamespace(selection_methods=None)) == ["legacy"]
+    for bad in ("legacy,legacy", "magic", "legacy,"):
+        with pytest.raises(ValueError):
+            selection_methods(SimpleNamespace(selection_methods=bad))
+
+
+def _entry(source, variant, stage, usd, model="google/gemini-3.8-flash"):
+    return {"source": source, "variant": variant, "stage": stage, "model": model,
+            "charged_or_reserved_usd": usd, "accounting": "provider_reported"}
+
+
+def test_variant_cost_charges_the_full_asr_and_leaves_the_bench_judge_apart():
+    from app.golden.harness import variant_costs
+
+    entries = [
+        _entry("s1", "legacy", "transcription", "0.010", model="openrouter_stt"),
+        _entry("s1", "legacy", "text", "0.100"),
+        _entry("s1", "legacy", "vision_cheap", "0.020", model="qwen/qwen3-vl-30b-a3b-instruct"),
+        _entry("s1", "legacy", "judge", "0.015"),
+        _entry("s1", "editorial", "text", "0.040"),
+        _entry("s1", "editorial", "vision_deep", "0.010"),
+        _entry("s1", "editorial", "judge", "0.015"),
+    ]
+    sources = [
+        {"source_id": "s1", "variant": "legacy", "clips": [{}] * 5},
+        {"source_id": "s1", "variant": "editorial", "clips": [{}] * 4},
+    ]
+    legacy = variant_costs(entries, sources, "legacy")
+    editorial = variant_costs(entries, sources, "editorial")
+    assert Decimal(legacy["production_cost_usd"]) == Decimal("0.130")
+    assert Decimal(legacy["production_cost_per_clip_usd"]) == Decimal("0.026")
+    # 2027-01-01: gemini at 1.50/7.50 (x1.818 of 0.825/4.125), qwen and the ASR unchanged.
+    factor = Decimal("1.50") / Decimal("0.825")
+    assert Decimal(legacy["production_cost_per_clip_usd_2027_01_01"]) == (
+        (Decimal("0.100") * factor + Decimal("0.020") + Decimal("0.010")) / 5
+    )
+    assert Decimal(editorial["production_cost_usd"]) == Decimal("0.060")  # ASR included
+    assert Decimal(editorial["production_cost_per_clip_usd_2027_01_01"]) == (
+        (Decimal("0.050") * factor + Decimal("0.010")) / 4
+    )
+    assert editorial["bench_judge_usd"] == "0.015"
+
+
+def test_mixed_review_hides_the_variant_and_asks_the_first_sentence(tmp_path):
+    for variant in ("legacy", "editorial"):
+        directory = tmp_path / "SRC" / variant
+        directory.mkdir(parents=True)
+        (directory / "clip_00.mp4").write_bytes(variant.encode())
+    (tmp_path / "report.json").write_text(json.dumps({
+        "run_id": "fixture",
+        "sources": [
+            {"source_id": "SRC", "variant": v, "directory": f"SRC/{v}",
+             "clips": [{"idx": 0, "media": "clip_00.mp4", "transcript_excerpt": "x"}]}
+            for v in ("legacy", "editorial")
+        ],
+    }))
+    html = generate_review(tmp_path).read_text()
+    assert "legacy" not in html and "editorial" not in html
+    assert "la première phrase tient-elle seule et donne-t-elle envie" in html
+    assert "first_sentence_stands_alone" in html
+    mapping = json.loads((tmp_path / "review_mapping.json").read_text())
+    assert sorted(m["variant"] for m in mapping.values()) == ["editorial", "legacy"]
+    media = sorted(p.read_bytes() for p in (tmp_path / "review/clips").glob("*.mp4"))
+    assert media == [b"editorial", b"legacy"]
+
+
+def test_preload_hands_the_frozen_language_to_the_worker(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    media = source / "source.mp4"
+    media.write_bytes(b"frozen source")
+    (source / "meta.json").write_text(json.dumps({"sha256": sha256(media), "language": "en-US"}))
+    (source / "heatmap.json").write_text("null")
+    PreloadJournal(source, tmp_path / "work").start("job", "token")
+    cached = json.loads((tmp_path / "work/job/token/language.json").read_text())
+    assert cached == {"language": "en-US"}
+
+
+def test_boundary_diagnostic_measures_the_distance_to_the_sentence_end():
+    from app.golden.metrics import boundary_diagnostic
+
+    words = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.4}
+             for i, w in enumerate(["Mais", "on", "a", "gagné", "et", "puis", "fini"])]
+    render = {"edl": {"shots": [{"from_word_id": 0, "to_word_id": 3}]}}
+    result = boundary_diagnostic(render, {"words": words}, {3: ",", 6: "."})
+    assert result["last_word"] == "gagné" and result["last_mark"] == ","
+    assert result["ends_on_sentence_end"] is False
+    assert result["words_to_next_sentence_end"] == 3
+    assert result["seconds_to_next_sentence_end"] == pytest.approx(1.5)
+    assert result["opens_on_dependent_word"] is True
+
+
+def test_word_level_ending_and_onset_aware_cut_flags():
+    words = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.5}
+             for i, w in enumerate(["Bon", "voilà", "fini.", "Et", "après"])]
+    transcript = {"words": words, "sentences": [{"text": "Bon voilà fini. Et après", "end": 2.5}]}
+    render = {
+        "edl": {"shots": [{"source_in_ms": 430, "source_out_ms": 1500, "from_word_id": 1,
+                           "to_word_id": 2, "onset_ms": 430}]},
+        "technical_qc": {"duration_seconds": 1.07, "black_intervals": [],
+                         "silence_intervals": []},
+    }
+    metrics = clip_metrics(render, transcript)
+    # The segment-end test misses this large-v3 style ending; the word says ".".
+    assert metrics["suspended_ending"] is True
+    assert metrics["suspended_ending_word_level"] is False
+    # The start sits inside "Bon" by design (measured onset): not a cut word.
+    assert metrics["cut_inside_word"] is False
+    render["edl"]["shots"][0]["onset_ms"] = None
+    assert clip_metrics(render, transcript)["cut_inside_word"] is True
+
+
+def test_blind_ratings_are_scored_per_method_from_the_page_export():
+    from app.golden.ratings import read_ratings, score_ratings
+
+    mapping = {
+        "a1": {"source_id": "S1", "variant": "editorial", "idx": 0},
+        "a2": {"source_id": "S1", "variant": "legacy", "idx": 0},
+        "a3": {"source_id": "S2", "variant": "editorial", "idx": 1},
+        "a4": {"source_id": "S2", "variant": "legacy", "idx": 0},
+    }
+    # Exactly what the page writes: BOM, quoted cells, JS booleans, CRLF.
+    export = (
+        "\ufeff\"clip_id\",\"publishable\",\"reasons\",\"hook_0_3s\","
+        "\"first_sentence_stands_alone\",\"comment\"\r\n"
+        "\"a1\",\"true\",\"\",\"3\",\"true\",\"\"\r\n"
+        "\"a2\",\"false\",\"fin_coupee|trop_long\",\"1\",\"false\",\"'=coupe\"\r\n"
+        "\"a3\",\"false\",\"fin_coupee\",\"2\",\"true\",\"\"\r\n"
+        "\"zz\",\"true\",\"\",\"4\",\"true\",\"\"\r\n"
+    )
+    result = score_ratings(mapping, read_ratings(export))
+    editorial, legacy = result["variants"]["editorial"], result["variants"]["legacy"]
+    assert (editorial["publishable"], editorial["rated"]) == (1, 2)
+    assert editorial["first_sentence_share"] == 1.0 and editorial["hook_mean"] == 2.5
+    assert editorial["reasons"] == {"fin_coupee": 1}
+    assert legacy["per_source"] == {"S1": {"rated": 1, "publishable": 0}}
+    assert legacy["reasons"] == {"fin_coupee": 1, "trop_long": 1}
+    assert (result["rated"], result["clips"], result["unknown_clip_ids"]) == (3, 4, 1)

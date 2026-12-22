@@ -28,7 +28,7 @@ def recompute_report(run: Path, sources_root: Path):
     )
     sources = previous["sources"]
     for source in sources:
-        directory = run / source["source_id"]
+        directory = run / source.get("directory", source["source_id"])
         meta = verify_source(sources_root / source["source_id"])
         raw = json.loads((sources_root / source["source_id"] / "heatmap.json").read_text())
         heatmap = raw.get("points") if isinstance(raw, dict) else raw
