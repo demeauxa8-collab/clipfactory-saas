@@ -5,6 +5,10 @@ from uuid import uuid4
 import asyncpg
 import pytest
 
+from app.services import campaigns
+
+from .helpers import headers
+
 pytestmark = pytest.mark.asyncio
 
 
@@ -141,3 +145,61 @@ async def test_an_agency_without_a_successor_is_never_handed_over_silently(pool,
         await conn.execute("delete from auth.users where id=$1", accounts["owner"])
         assert list(await kept(conn, org_id)) == [0, 0, 0, 0, 0, 0]
         assert not await conn.fetchval("select count(*) from campaigns where id=$1", campaign)
+
+
+@pytest.mark.parametrize("change", ["removed", "viewer", "editor"])
+async def test_only_working_members_keep_control_of_their_agency_campaigns(
+    api, pool, accounts, change
+):
+    org_id, member = accounts["org_id"], accounts["editor"]
+    async with pool.acquire() as conn:
+        campaign, _ = await campaign_of(conn, org_id, member)
+        personal = await conn.fetchval(
+            "insert into campaigns(user_id,name) values($1,'Mine') returning id", member
+        )
+    url = f"/orgs/{org_id}/members/{member}"
+    response = (
+        await api.delete(url, headers=headers(accounts))
+        if change == "removed"
+        else await api.patch(url, headers=headers(accounts), json={"role": change})
+    )
+    assert response.status_code in {200, 204}, response.text
+
+    keeps = change == "editor"
+    async with pool.acquire() as conn:
+        # POST /jobs and POST /series admit whoever this function returns a campaign to.
+        reachable = await campaigns.get_campaign(
+            conn, user_id=str(member), campaign_id=str(campaign)
+        )
+        assert (reachable is not None) == keeps
+        assert await conn.fetchval("select user_id from campaigns where id=$1", campaign) == (
+            member if keeps else accounts["owner"]
+        )
+        assert await conn.fetchval("select user_id from campaigns where id=$1", personal) == member
+        if not keeps:
+            async with conn.transaction():
+                await conn.execute("set local role authenticated")
+                await conn.execute(
+                    "select set_config('request.jwt.claim.sub',$1,true)", str(member)
+                )
+                deleted = await conn.execute("delete from campaigns where id=$1", campaign)
+                assert deleted == "DELETE 0"
+            assert list(await kept(conn, org_id)) == [1, 0, 1, 1, 1, 1]
+
+
+async def test_an_owner_stepping_down_leaves_the_campaigns_to_another_owner(api, pool, accounts):
+    org_id = accounts["org_id"]
+    async with pool.acquire() as conn:
+        campaign, _ = await campaign_of(conn, org_id, accounts["owner"])
+    for member, role in (("admin", "owner"), ("owner", "viewer")):
+        response = await api.patch(
+            f"/orgs/{org_id}/members/{accounts[member]}",
+            headers=headers(accounts),
+            json={"role": role},
+        )
+        assert response.status_code == 200, response.text
+    async with pool.acquire() as conn:
+        assert (
+            await conn.fetchval("select user_id from campaigns where id=$1", campaign)
+            == accounts["admin"]
+        )

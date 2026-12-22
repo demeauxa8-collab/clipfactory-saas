@@ -162,6 +162,20 @@ async def _change_member(conn, org_id: UUID, member_id: UUID, user: CurrentUser,
             member_id,
             role,
         )
+    if role in {None, "viewer"}:
+        # campaigns.user_id still opens the routes that predate organizations: POST /jobs,
+        # POST /series and direct table access. Another owner takes over that key.
+        await conn.execute(
+            """
+            update public.campaigns set user_id=(
+                select user_id from public.organization_members
+                where org_id=$1 and role='owner' and user_id<>$2
+                order by created_at,user_id limit 1
+            ) where org_id=$1 and user_id=$2
+            """,
+            org_id,
+            member_id,
+        )
 
 
 @router.patch("/orgs/{org_id}/members/{member_id}")
