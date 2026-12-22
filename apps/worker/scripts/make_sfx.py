@@ -49,7 +49,7 @@ class BandNoise:
 
 def whoosh(seconds: float = 0.40, closest: float = 0.45) -> Channels:
     """Passing air with a shared mid channel and a softer, diffuse high band."""
-    wind, body = BandNoise(11, 1.15), BandNoise(12, 0.85)
+    wind, body = BandNoise(22, 1.15), BandNoise(12, 0.85)
     air_l, air_r = BandNoise(13, 0.7), BandNoise(14, 0.7)
     left, right = [], []
     frames = round(seconds * RATE)
@@ -68,17 +68,18 @@ def whoosh(seconds: float = 0.40, closest: float = 0.45) -> Channels:
 
 def impact(seconds: float = 0.96, start_hz: float = 90, end_hz: float = 40) -> Channels:
     """A falling membrane, the sound of contact and a short, dark room return."""
-    crack, knock, room = BandNoise(21, 0.65), BandNoise(22, 1.4), BandNoise(23, 1.1)
+    crack, knock, room = BandNoise(21, 0.65), BandNoise(25, 1.4), BandNoise(23, 1.1)
     samples = []
     phase = 0.0
     for i in range(round(seconds * RATE)):
         t = i / RATE
         phase += tau * (end_hz + (start_hz - end_hz) * exp(-t / 0.054)) / RATE
         sub = sin(phase) * exp(-t / 0.16)
-        edge = 0.42 * sin(4 * phase + 0.4) + 0.3 * sin(5 * phase)
-        attack = 0.55 * crack(2650) * exp(-t / 0.008) + 0.27 * knock(510) * exp(-t / 0.045)
+        edge = 0.38 * sin(4 * phase + 0.4) + 0.27 * sin(5 * phase)
+        shell = 0.27 * sin(tau * 236 * t + 0.8) * exp(-t / 0.062)
+        attack = 0.52 * crack(2650) * exp(-t / 0.008) + 0.4 * knock(520) * exp(-t / 0.045)
         tail = 0.14 * room(185) * (1 - exp(-t / 0.045)) * exp(-t / 0.28)
-        samples.append(sub + edge * exp(-t / 0.105) + attack + tail)
+        samples.append(sub + edge * exp(-t / 0.105) + shell + attack + tail)
     return (samples,)
 
 
@@ -90,11 +91,13 @@ def riser(seconds: float = 1.60, start_hz: float = 145, end_hz: float = 1120) ->
     frames = round(seconds * RATE)
     for i in range(frames):
         u = i / frames
-        hz = start_hz * (end_hz / start_hz) ** u
+        hz = start_hz * (end_hz / start_hz) ** (0.65 * u + 0.35 * u**2)
         phase += tau * hz / RATE
-        swell = (0.07 + 0.93 * u**1.65) * (0.90 + 0.10 * cos(tau * (2 * u + 6 * u**3)))
-        chord = sin(phase) + 0.32 * sin(1.502 * phase) + 0.18 * sin(2.01 * phase)
-        noise = 0.65 * wash(hz * 2.5) + (0.12 + 0.46 * u) * air(hz * 5.2)
+        swell = (0.07 + 0.93 * u**1.45) * (0.84 + 0.16 * cos(tau * (2 * u + 6 * u**3)))
+        # A detuned voice beats faster as the pitch rises; air takes over near the cut.
+        unison = sin(phase) + 0.45 * sin(1.009 * phase + 0.4)
+        chord = (0.86 - 0.36 * u) * unison + 0.32 * sin(1.502 * phase) + 0.19 * sin(2.01 * phase)
+        noise = 0.65 * wash(hz * 2.5) + (0.12 + 0.6 * u) * air(hz * 5.2)
         samples.append(swell * (chord + noise))
     return (samples,)
 
@@ -143,10 +146,12 @@ def shutter(seconds: float = 0.20, gap: float = 0.087) -> Channels:
             snap = (1 - exp(-t / 0.00024)) * exp(-t / 0.0038)
             bounce = max(0.0, t - 0.008 / pitch)
             latch = (1 - exp(-bounce / 0.0004)) * exp(-bounce / 0.004)
-            clack = metal(5100 * pitch) * (snap + 0.39 * latch)
-            body = shell(960 * pitch) * (0.55 * snap + 0.42 * latch)
+            clack = metal(5100 * pitch) * (0.81 * snap + 0.32 * latch)
+            body = shell(960 * pitch) * (0.6 * snap + 0.68 * latch)
             spring = sin(tau * 3280 * pitch * t) + 0.7 * sin(tau * 2090 * pitch * t)
-            samples[offset + i] += level * (clack + body + 0.14 * spring * exp(-t / 0.012))
+            mirror = sin(tau * 430 * pitch * t) + 0.6 * sin(tau * 711 * pitch * bounce)
+            ring = (0.22 * spring + 0.29 * mirror) * exp(-t / 0.013)
+            samples[offset + i] += level * (clack + body + ring)
     return (samples,)
 
 
@@ -163,7 +168,8 @@ def heartbeat(seconds: float = 0.90, gap: float = 0.295) -> Channels:
             pulse = sin(phase) + 0.51 * sin(2 * phase + 0.5)
             partials = 0.43 * sin(3 * phase) + 0.46 * sin(4 * phase + 0.2)
             envelope = (1 - exp(-t / 0.011)) ** 2 * exp(-t / decay)
-            samples[offset + i] += level * envelope * (pulse + partials + 0.22 * rush(165))
+            murmur = 0.32 * rush(240 - 75 * exp(-t / 0.05))
+            samples[offset + i] += level * envelope * (pulse + partials * exp(-t / 0.24) + murmur)
     return (samples,)
 
 
