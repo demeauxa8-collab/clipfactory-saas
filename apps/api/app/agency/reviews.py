@@ -1,0 +1,248 @@
+from __future__ import annotations
+
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import AwareDatetime, Field, model_validator
+from slowapi.util import get_remote_address
+
+from .. import db
+from ..rate_limit import limiter
+from ..services import storage
+from ..settings import get_settings
+from .access import OrganizationAccess, active_organization, fail, require_role
+from .catalog import document, owned_row
+from .organizations import token_hash
+from .privacy import CapabilityRoute
+from .schemas import Payload
+from .settings import get_agency_settings
+
+router = APIRouter(tags=["client review"], route_class=CapabilityRoute)
+
+
+class ReviewLinkCreate(Payload):
+    scope: Literal["campaign", "job"] = "campaign"
+    campaign_id: UUID | None = None
+    job_id: UUID | None = None
+    expires_at: AwareDatetime | None = None
+    allow_download: bool = False
+
+    @model_validator(mode="after")
+    def target(self):
+        if self.scope == "campaign" and (not self.campaign_id or self.job_id):
+            raise ValueError("Campaign scope needs only campaign_id")
+        if self.scope == "job" and not self.job_id:
+            raise ValueError("Job scope needs job_id")
+        if self.expires_at and self.expires_at <= datetime.now(UTC):
+            raise ValueError("Expiration must be in the future")
+        return self
+
+
+class ReviewDecision(Payload):
+    reviewer_name: str = Field(min_length=1, max_length=100)
+    status: Literal["approved", "changes"]
+    comment: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def reason(self):
+        if self.status == "changes" and not self.comment:
+            raise ValueError("Explain the requested changes")
+        return self
+
+
+@router.post("/review-links", status_code=201)
+async def create_review_link(
+    payload: ReviewLinkCreate, org: OrganizationAccess = Depends(active_organization)
+):
+    async with db.get_pool().acquire() as conn:
+        campaign_id = payload.campaign_id
+        if payload.scope == "job":
+            job = await conn.fetchrow(
+                """
+                select j.campaign_id from public.jobs j join public.campaigns p on
+                p.id=j.campaign_id
+                where j.id=$1 and p.org_id=$2
+                """,
+                payload.job_id,
+                org.org_id,
+            )
+            if not job or (campaign_id and campaign_id != job["campaign_id"]):
+                fail("job_not_found", "Job not found.")
+            campaign_id = job["campaign_id"]
+        await owned_row(conn, "campaigns", campaign_id, org.org_id)
+        require_role(org, "editor")
+        expires = payload.expires_at or datetime.now(UTC) + timedelta(
+            days=get_agency_settings().review_days
+        )
+        if expires > datetime.now(UTC) + timedelta(days=get_agency_settings().review_max_days):
+            fail("invalid_expiration", "Expiration exceeds the configured maximum.", 422)
+        token = secrets.token_urlsafe(32)
+        row = await conn.fetchrow(
+            """
+            insert into public.review_links(org_id,scope,campaign_id,job_id,token_hash,
+            expires_at,allow_download,created_by)
+            values($1,$2,$3,$4,$5,$6,$7,$8) returning id,scope,campaign_id,job_id,expires_at,
+            allow_download,created_at
+            """,
+            org.org_id,
+            payload.scope,
+            campaign_id,
+            payload.job_id,
+            token_hash(token),
+            expires,
+            payload.allow_download,
+            org.user_id,
+        )
+        return {
+            **dict(row),
+            "token": token,
+            "review_url": f"{get_settings().web_base_url.rstrip('/')}/r/{token}",
+        }
+
+
+@router.get("/review-links")
+async def list_review_links(
+    campaign_id: UUID, org: OrganizationAccess = Depends(active_organization)
+):
+    async with db.get_pool().acquire() as conn:
+        await owned_row(conn, "campaigns", campaign_id, org.org_id)
+        links = await conn.fetch(
+            """
+            select id,scope,campaign_id,job_id,expires_at,revoked_at,allow_download,created_at
+            from public.review_links where org_id=$1 and campaign_id=$2 order by created_at,id
+            """,
+            org.org_id,
+            campaign_id,
+        )
+        decisions = await conn.fetch(
+            """
+            select r.* from public.clip_reviews r join public.review_links l on
+            l.id=r.review_link_id
+            where l.org_id=$1 and l.campaign_id=$2 order by r.created_at,r.id
+            """,
+            org.org_id,
+            campaign_id,
+        )
+        return {"links": [dict(r) for r in links], "decisions": [dict(r) for r in decisions]}
+
+
+@router.delete("/review-links/{link_id}", status_code=204)
+async def revoke_review_link(link_id: UUID, org: OrganizationAccess = Depends(active_organization)):
+    async with db.get_pool().acquire() as conn, conn.transaction():
+        await owned_row(conn, "review_links", link_id, org.org_id)
+        require_role(org, "editor")
+        await conn.execute(
+            """
+            update public.review_links set revoked_at=coalesce(revoked_at,now()) where id=$1 and
+            org_id=$2
+            """,
+            link_id,
+            org.org_id,
+        )
+    return Response(status_code=204)
+
+
+async def _public_link(conn, token, lock=False):
+    if len(token) > 128:
+        fail("review_not_found", "Review link not found or unavailable.")
+    row = await conn.fetchrow(
+        """select l.*,p.name as campaign_name from public.review_links l
+        join public.campaigns p on p.id=l.campaign_id and p.org_id=l.org_id
+        where l.token_hash=$1 and l.revoked_at is null and l.expires_at>now()"""
+        + (" for update of l" if lock else ""),
+        token_hash(token),
+    )
+    if row is None:
+        fail("review_not_found", "Review link not found or unavailable.")
+    return row
+
+
+@router.get("/public/review/{token}")
+@limiter.shared_limit(
+    lambda: get_agency_settings().public_read_limit,
+    scope="agency-public-review-read",
+    key_func=get_remote_address,
+)
+async def public_review(
+    request: Request,
+    token: str,
+    after: UUID | None = None,
+    limit: int = Query(default=50, ge=1, le=50),
+):
+    async with db.get_pool().acquire() as conn:
+        link = await _public_link(conn, token)
+        rows = await conn.fetch(
+            """
+            select c.id,c.title,c.hook_text,c.rationale,c.score_total,c.score_breakdown,
+            coalesce(c.rendered_duration_seconds,c.duration_seconds) as duration_seconds,
+            c.r2_key
+            from public.clips c join public.jobs j on j.id=c.job_id
+            where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'
+            and ($3::uuid is null or c.id>$3) order by c.id limit $4
+            """,
+            link["campaign_id"],
+            link["job_id"],
+            after,
+            limit + 1,
+        )
+    more = len(rows) > limit
+    rows = rows[:limit]
+    ttl = min(
+        get_agency_settings().preview_ttl_seconds,
+        int((link["expires_at"] - datetime.now(UTC)).total_seconds()),
+    )
+    if ttl <= 0:
+        fail("review_not_found", "Review link not found or unavailable.")
+    clips = []
+    for row in rows:
+        clip = document(row)
+        key = clip.pop("r2_key")
+        url = storage.presigned_get_url(key, expires_in=ttl)
+        clips.append(
+            {**clip, "preview_url": url, "download_url": url if link["allow_download"] else None}
+        )
+    return {
+        "campaign_name": link["campaign_name"],
+        "allow_download": link["allow_download"],
+        "expires_in_seconds": ttl,
+        "clips": clips,
+        "next_after": rows[-1]["id"] if more else None,
+    }
+
+
+@router.post("/public/review/{token}/clips/{clip_id}", status_code=201)
+@limiter.shared_limit(
+    lambda: get_agency_settings().public_write_limit,
+    scope="agency-public-review-write",
+    key_func=get_remote_address,
+)
+async def submit_review(request: Request, token: str, clip_id: UUID, payload: ReviewDecision):
+    async with db.get_pool().acquire() as conn, conn.transaction():
+        link = await _public_link(conn, token, lock=True)
+        clip = await conn.fetchval(
+            """
+            select c.id from public.clips c join public.jobs j on j.id=c.job_id
+            where c.id=$1 and j.campaign_id=$2 and ($3::uuid is null or j.id=$3) and
+            j.status='completed'
+            """,
+            clip_id,
+            link["campaign_id"],
+            link["job_id"],
+        )
+        if clip is None:
+            fail("clip_not_found", "Clip not found.")
+        row = await conn.fetchrow(
+            """
+            insert into public.clip_reviews(review_link_id,clip_id,reviewer_name,status,comment)
+            values($1,$2,$3,$4,$5) returning id,clip_id,reviewer_name,status,comment,created_at
+            """,
+            link["id"],
+            clip_id,
+            payload.reviewer_name,
+            payload.status,
+            payload.comment,
+        )
+        return dict(row)

@@ -16,6 +16,7 @@ from .log_sanitize import scrub_email_values
 from .rate_limit import limiter
 from .routers import (
     admin,
+    agency,
     auth,
     billing,
     campaigns,
@@ -139,6 +140,7 @@ def create_app() -> FastAPI:
     app.include_router(billing.router)
     app.include_router(events.router)
     app.include_router(admin.router)
+    app.include_router(agency.router)
 
     # Auto-track every API call (route template + status). Runs after the route so
     # request.state.user_id (stashed by the auth dep) is available for attribution.
