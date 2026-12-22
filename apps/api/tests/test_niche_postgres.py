@@ -518,6 +518,8 @@ async def test_daily_ceilings_survive_concurrency_and_campaign_deletion(settings
         # Service-wide: the first account holds 0.40 of 0.80 dollars.
         results = await asyncio.gather(*(submit(u) for u in users[1:]))
         assert results.count("niche_daily_capacity") == 1
+        # Whoever lost that race holds no run yet.
+        refused = users[1:][results.index("niche_daily_capacity")]
         accepted = [r for r in results if isinstance(r, UUID)]
         repository = ResearchRepository(pool)
         run = await repository.claim(accepted[0])
@@ -525,8 +527,8 @@ async def test_daily_ceilings_survive_concurrency_and_campaign_deletion(settings
         await repository.finish(run, status="partial")
         # Once settled, a run weighs what it reserved: 0.40 + 0.20 + 0.03 of 0.80 dollars.
         settings.niche_max_cost_usd = Decimal("0.17")
-        assert isinstance(await submit(users[3]), UUID)
-        assert await submit(users[3]) == "niche_daily_capacity"
+        assert isinstance(await submit(refused), UUID)
+        assert await submit(refused) == "niche_daily_capacity"
         # Yesterday's consumption no longer counts, unless the run is still active.
         await pool.execute("update niche_research_usage set admitted_at = now() - interval '2 day'")
         today = """select count(*) from niche_research_runs
