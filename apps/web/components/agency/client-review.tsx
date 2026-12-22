@@ -4,7 +4,8 @@ import * as React from "react";
 import { ArrowLeftIcon, CheckIcon, PencilIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { Input, Textarea } from "@/components/workspace/ui/input";
-import { ClipDesk, TwoWays } from "./clip-desk";
+import { cn } from "@/lib/utils";
+import { ClipDesk, DeskProgress, TwoWays } from "./clip-desk";
 import { ClipFrame } from "./clip-frame";
 import { ClipStage, useLeaving, type Release } from "./clip-stage";
 import { useAgency } from "./context";
@@ -89,8 +90,8 @@ export function ClientReview({ campaignId, send }: { campaignId: string; send?: 
   );
 }
 
-function Brand({ children }: { children: string }) {
-  return <p className="flex h-14 shrink-0 items-center px-6 text-[15px] font-semibold">{children}</p>;
+function Brand({ children, className }: { children: string; className?: string }) {
+  return <p className={cn("flex h-14 shrink-0 items-center px-6 text-[15px] font-semibold", className)}>{children}</p>;
 }
 
 function Frame({ agency, center = false, children }: { agency: string; center?: boolean; children: React.ReactNode }) {
@@ -205,39 +206,36 @@ function Review({
     setWriting(true);
   };
   const position = copy.triage.progress(index + 1, clips.length);
+  const progress = {
+    steps: clips.map((entry): Step =>
+      entry.id === clip.id ? "current" : entry.state === "approved" ? "yes" : entry.state === "changes" ? "no" : "todo",
+    ),
+    spoken: position,
+    position,
+    back: previous ? (
+      <Button
+        variant="ghost"
+        size="icon"
+        className="-ml-2"
+        aria-label={t.back}
+        title={t.back}
+        onClick={() => onBack(previous.id)}
+      >
+        <ArrowLeftIcon aria-hidden="true" />
+      </Button>
+    ) : null,
+  };
 
   return (
     <div className="flex h-dvh flex-col">
-      <div className="max-md:hidden">
-        <Brand>{agency}</Brand>
+      <div className="flex items-center max-md:hidden">
+        <Brand className="flex-1">{agency}</Brand>
+        <DeskProgress {...progress} className="w-90 max-lg:w-64" />
+        <span className="flex-1" />
       </div>
       <ClipDesk
         heading={t.title(clips.length)}
-        steps={clips.map((entry): Step =>
-          entry.id === clip.id
-            ? "current"
-            : entry.state === "approved"
-              ? "yes"
-              : entry.state === "changes"
-                ? "no"
-                : "todo",
-        )}
-        spoken={position}
-        position={position}
-        back={
-          previous ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="-ml-2"
-              aria-label={t.back}
-              title={t.back}
-              onClick={() => onBack(previous.id)}
-            >
-              <ArrowLeftIcon aria-hidden="true" />
-            </Button>
-          ) : null
-        }
+        progress={progress}
         stage={
           <>
             <ClipStage
@@ -299,8 +297,10 @@ function ChangeForm({
   onSubmit: (text: string) => void;
 }) {
   const id = React.useId();
-  const [picked, setPicked] = React.useState<string[]>([]);
-  const [text, setText] = React.useState(initial);
+  const [picked, setPicked] = React.useState<string[]>(() => t.quick.filter((reason) => initial.includes(reason)));
+  const [text, setText] = React.useState(() =>
+    t.quick.reduce<string>((left, reason) => left.replace(reason, ""), initial).replace(/^[\s,.:]+/, ""),
+  );
   const [error, setError] = React.useState<string | null>(failed ? t.failed : null);
   const word = picked.includes(t.word);
   const fieldRef = React.useRef<HTMLTextAreaElement>(null);
@@ -392,7 +392,10 @@ function End({
   const approved = clips.length - asked.length;
   return (
     <Frame agency={agency}>
-      <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.025em]">{t.end(name.trim())}</h1>
+      <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.025em]">
+        {/* A long first name stays in one piece as long as it fits. */}
+        {t.end.thanks} <span className="inline-block">{name.trim()},</span> {t.end.over}
+      </h1>
       <p className="mt-2 text-muted-foreground">{t.endBody(agency)}</p>
       <h2 className="mt-6 text-[17px] font-medium">
         {[approved ? t.approved(approved) : null, asked.length ? t.asked(asked.length) : null]

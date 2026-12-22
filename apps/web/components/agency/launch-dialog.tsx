@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, LoaderCircleIcon, PlusIcon, XIcon } from "lucide-react";
+import { CheckIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
 import { Input, Textarea } from "@/components/workspace/ui/input";
@@ -187,6 +187,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
             <SourceRow
               key={source.url}
               preview={source.preview}
+              alone={sources.length === 1}
               onRemove={() => setSources((now) => now.filter((one) => one.url !== source.url))}
             />
           ))}
@@ -347,8 +348,8 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
   );
 }
 
-function SourceRow({ preview, onRemove }: { preview?: SourcePreview; onRemove: () => void }) {
-  const picture = "aspect-video w-28 shrink-0 rounded-sm max-md:w-24";
+function SourceRow({ preview, alone, onRemove }: { preview?: SourcePreview; alone: boolean; onRemove: () => void }) {
+  const picture = "aspect-video w-28 shrink-0 rounded-sm max-md:w-20";
   if (!preview)
     return (
       <li className="flex items-center gap-3">
@@ -372,20 +373,20 @@ function SourceRow({ preview, onRemove }: { preview?: SourcePreview; onRemove: (
         className={cn(picture, "object-cover ring-1 ring-foreground/10")}
       />
       <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-[14px] leading-snug font-medium">{preview.title}</p>
+        <p className="line-clamp-2 text-[14px] leading-snug font-medium max-md:line-clamp-3">{preview.title}</p>
         <p className="mt-0.5 text-[13px] text-muted-foreground">
           {preview.channel} · {t.minutes(preview.minutes)}
         </p>
       </div>
       <Button
         type="button"
-        variant="ghost"
-        size="icon"
-        className="-mr-2"
-        aria-label={t.remove(preview.title)}
+        variant="link"
+        size="sm"
+        className="h-auto max-md:h-11"
+        aria-label={alone ? t.changeVideo : t.remove(preview.title)}
         onClick={onRemove}
       >
-        <XIcon aria-hidden="true" />
+        {alone ? t.change : t.drop}
       </Button>
     </li>
   );

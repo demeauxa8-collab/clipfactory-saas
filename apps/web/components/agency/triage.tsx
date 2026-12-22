@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, Undo2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
-import { ClipDesk, TwoWays } from "./clip-desk";
+import { ClipDesk, DeskProgress, TwoWays } from "./clip-desk";
 import { ClipStage, useLeaving, type Release, type Verdict } from "./clip-stage";
 import { useAgency } from "./context";
 import { copy, watchTime } from "./copy";
@@ -92,9 +92,20 @@ export function Triage({ campaignId }: { campaignId: string }) {
   if (!campaign) return null;
   if (!clip) return <TriageSummary campaignId={campaignId} />;
 
+  const progress = {
+    steps: batch.map((entry): Step =>
+      entry.id === clip.id ? "current" : entry.state === "kept" ? "yes" : entry.state === "discarded" ? "no" : "todo",
+    ),
+    spoken: t.spoken(index + 1, batch.length, kept, discarded),
+    position: t.progress(index + 1, batch.length),
+  };
+
   return (
     <div className="flex h-dvh flex-col">
-      <AgencyHeader crumbs={[{ label: copy.nav.todo, href: agency.base }, { label: campaign.client }]}>
+      <AgencyHeader
+        crumbs={[{ label: copy.nav.todo, href: agency.base }, { label: campaign.client }]}
+        center={<DeskProgress {...progress} className="w-90 max-lg:w-64 max-md:hidden" />}
+      >
         <Button
           variant="ghost"
           onClick={() => {
@@ -107,17 +118,7 @@ export function Triage({ campaignId }: { campaignId: string }) {
       </AgencyHeader>
       <ClipDesk
         heading={t.heading(campaign)}
-        steps={batch.map((entry): Step =>
-          entry.id === clip.id
-            ? "current"
-            : entry.state === "kept"
-              ? "yes"
-              : entry.state === "discarded"
-                ? "no"
-                : "todo",
-        )}
-        spoken={t.spoken(index + 1, batch.length, kept, discarded)}
-        position={t.progress(index + 1, batch.length)}
+        progress={progress}
         stage={
           <>
             <ClipStage

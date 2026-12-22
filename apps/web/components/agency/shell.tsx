@@ -38,7 +38,8 @@ export function useShell() {
   return shell;
 }
 
-export function AgencyShell({ children }: { children: React.ReactNode }) {
+/** `themeMenu` is the workspace's own entry, passed in because the lab has no account to save it to. */
+export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNode; children: React.ReactNode }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = React.useState(false);
   const [focus, setFocus] = React.useState(false);
@@ -75,7 +76,7 @@ export function AgencyShell({ children }: { children: React.ReactNode }) {
             (collapsed || focus) && "md:hidden",
           )}
         >
-          <Nav />
+          <Nav themeMenu={themeMenu} />
         </aside>
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogContent
@@ -85,7 +86,7 @@ export function AgencyShell({ children }: { children: React.ReactNode }) {
             aria-describedby={undefined}
           >
             <DialogTitle className="sr-only">{copy.nav.label}</DialogTitle>
-            <Nav />
+            <Nav themeMenu={themeMenu} />
           </DialogContent>
         </Dialog>
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
@@ -118,10 +119,10 @@ export function AgencyShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const item =
+export const navItem =
   "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[14px] outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium max-md:h-11";
 
-function Nav() {
+function Nav({ themeMenu }: { themeMenu?: React.ReactNode }) {
   const agency = useAgency();
   const shell = useShell();
   const pathname = usePathname();
@@ -141,7 +142,7 @@ function Nav() {
       </div>
 
       <div className="flex flex-col gap-0.5 px-3">
-        <Link href={agency.base as Route} className={item} aria-current={current(agency.base)}>
+        <Link href={agency.base as Route} className={navItem} aria-current={current(agency.base)}>
           <InboxIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           <span className="flex-1">{copy.nav.todo}</span>
           {count > 0 ? (
@@ -153,13 +154,13 @@ function Nav() {
         </Link>
         <Link
           href={`${agency.base}/campaigns` as Route}
-          className={item}
+          className={navItem}
           aria-current={current(`${agency.base}/campaigns`)}
         >
           <LayoutListIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           {copy.nav.campaigns}
         </Link>
-        <button type="button" className={item} onClick={() => shell.openLaunch()}>
+        <button type="button" className={navItem} onClick={() => shell.openLaunch()}>
           <PlusIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           {copy.nav.launch}
         </button>
@@ -170,7 +171,12 @@ function Nav() {
           const href = `${agency.base}/campaigns/${campaign.id}`;
           return (
             <li key={campaign.id}>
-              <Link href={href as Route} title={campaignLabel(campaign)} className={item} aria-current={current(href)}>
+              <Link
+                href={href as Route}
+                title={campaignLabel(campaign)}
+                className={navItem}
+                aria-current={current(href)}
+              >
                 <span className="min-w-0 flex-1 truncate text-muted-foreground in-aria-[current=page]:text-foreground">
                   {campaign.client}
                 </span>
@@ -185,6 +191,7 @@ function Nav() {
           <span className="font-medium">Plan {agency.plan}</span>
           <span className="text-[13px] text-muted-foreground tabular-nums">{number(agency.credits)} crédits</span>
         </div>
+        {themeMenu}
         <div className="mt-0.5 flex items-center gap-1 pl-2">
           <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{agency.name}</span>
           <Button type="button" variant="ghost" size="icon" aria-label={copy.nav.signOut} title={copy.nav.signOut}>
@@ -198,7 +205,15 @@ function Nav() {
 
 export type Crumb = { label: string; href?: string };
 
-export function AgencyHeader({ crumbs, children }: { crumbs: Crumb[]; children?: React.ReactNode }) {
+export function AgencyHeader({
+  crumbs,
+  center,
+  children,
+}: {
+  crumbs: Crumb[];
+  center?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   const shell = useShell();
   return (
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 max-md:h-14">
@@ -208,7 +223,7 @@ export function AgencyHeader({ crumbs, children }: { crumbs: Crumb[]; children?:
       <Button variant="ghost" size="icon" className="md:hidden" aria-label={copy.nav.open} onClick={shell.openMenu}>
         <PanelLeftIcon aria-hidden="true" />
       </Button>
-      <nav aria-label={copy.nav.crumbs} className="min-w-0 flex-1">
+      <nav aria-label={copy.nav.crumbs} className="min-w-0 flex-1 basis-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
           {crumbs.map((crumb, index) => {
             const last = index === crumbs.length - 1;
@@ -232,7 +247,12 @@ export function AgencyHeader({ crumbs, children }: { crumbs: Crumb[]; children?:
           })}
         </ol>
       </nav>
-      {children ? <div className="flex shrink-0 items-center gap-1.5">{children}</div> : null}
+      {center}
+      {children ? (
+        <div className={cn("flex shrink-0 items-center justify-end gap-1.5", center && "md:flex-1 md:basis-0")}>
+          {children}
+        </div>
+      ) : null}
     </header>
   );
 }
