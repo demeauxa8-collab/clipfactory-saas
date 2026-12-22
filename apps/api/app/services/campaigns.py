@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncpg
 
+from ..agency.access import check_role
 from ..schemas import Campaign, CampaignCreate
 
 
@@ -71,18 +72,21 @@ async def create_campaign(
 async def get_campaign(
     conn: asyncpg.Connection, *, user_id: str, campaign_id: str
 ) -> Campaign | None:
+    """The campaign someone wants to launch a video in; None when it is not theirs to see."""
     row = await conn.fetchrow(
         """
         select id, name, audience, niche, tone, goal,
-               avoid_topics, example_hooks, created_at
+               avoid_topics, example_hooks, created_at,
+               public.work_role($2, user_id, id) as role
           from campaigns
-         where id = $1 and user_id = $2
+         where id = $1
         """,
         campaign_id,
         user_id,
     )
-    if row is None:
+    if row is None or row["role"] is None:
         return None
+    check_role(row["role"], "editor")
     return Campaign(
         id=str(row["id"]),
         name=row["name"],

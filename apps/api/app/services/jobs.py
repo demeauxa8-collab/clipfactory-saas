@@ -174,6 +174,7 @@ async def list_jobs(conn: asyncpg.Connection, user_id: str, limit: int = 50) -> 
         select {_JOB_COLUMNS}
           from jobs
          where user_id = $1
+           and public.work_role($1, user_id, campaign_id) is not null
          order by queued_at desc
          limit $2
         """,
@@ -188,7 +189,8 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
         f"""
         select {_JOB_COLUMNS}
           from jobs
-         where id = $1 and user_id = $2
+         where id = $1
+           and public.work_role($2, user_id, campaign_id) is not null
         """,
         job_id,
         user_id,

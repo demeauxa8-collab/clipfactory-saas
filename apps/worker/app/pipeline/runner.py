@@ -761,7 +761,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             if job_row["campaign_id"]:
                 campaign = await conn.fetchrow(
                     """select name, audience, niche, tone, goal, avoid_topics, example_hooks
-                       from campaigns where id = $1 and user_id = $2""",
+                       from campaigns where id = $1 and
+                       public.work_role($2, user_id, id) in ('owner', 'admin', 'editor')""",
                     job_row["campaign_id"],
                     user_id,
                 )

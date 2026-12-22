@@ -11,11 +11,13 @@ from slowapi.middleware import SlowAPIMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from .agency.privacy import CapabilityPathMiddleware
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .rate_limit import limiter
 from .routers import (
     admin,
+    agency,
     auth,
     billing,
     campaigns,
@@ -121,9 +123,10 @@ def create_app() -> FastAPI:
         allow_origin_regex=settings.cors_allow_origin_regex or None,
         allow_credentials=True,
         allow_private_network=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["authorization", "content-type", "stripe-signature"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["authorization", "content-type", "stripe-signature", "x-org-id"],
     )
+    app.add_middleware(CapabilityPathMiddleware)
 
     app.include_router(health.router)
     app.include_router(public.router)
@@ -139,6 +142,7 @@ def create_app() -> FastAPI:
     app.include_router(billing.router)
     app.include_router(events.router)
     app.include_router(admin.router)
+    app.include_router(agency.router)
 
     # Auto-track every API call (route template + status). Runs after the route so
     # request.state.user_id (stashed by the auth dep) is available for attribution.

@@ -116,7 +116,8 @@ async def get_series(
     conn: asyncpg.Connection, *, user_id: str, series_id: str
 ) -> SeriesOut | None:
     series = await conn.fetchrow(
-        "select id, campaign_id, created_at from clip_series where id = $1 and user_id = $2",
+        "select id, campaign_id, created_at from clip_series "
+        "where id = $1 and public.work_role($2, user_id, campaign_id) is not null",
         series_id,
         user_id,
     )
@@ -126,11 +127,10 @@ async def get_series(
         f"""
         select {jobs_svc._JOB_COLUMNS}
           from jobs
-         where series_id = $1 and user_id = $2
+         where series_id = $1
          order by series_position
         """,
         series_id,
-        user_id,
     )
     return SeriesOut(
         id=str(series["id"]),
