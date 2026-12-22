@@ -25,13 +25,13 @@ spec.loader.exec_module(schema)
 AGENCY_MIGRATIONS = [
     ROOT / "db" / "migrations" / name
     for name in (
-        "20261222120000_orgs_members.sql",
-        "20261222120100_personal_orgs_backfill.sql",
-        "20261222120200_clients_brand_kits.sql",
-        "20261222120300_clip_library.sql",
-        "20261222120400_review_links.sql",
-        "20261222120500_campaign_briefs.sql",
-        "20261222120600_agency_handover.sql",
+        "20261222130000_orgs_members.sql",
+        "20261222130100_personal_orgs_backfill.sql",
+        "20261222130200_clients_brand_kits.sql",
+        "20261222130300_clip_library.sql",
+        "20261222130400_review_links.sql",
+        "20261222130500_campaign_briefs.sql",
+        "20261222130600_agency_handover.sql",
     )
 ]
 

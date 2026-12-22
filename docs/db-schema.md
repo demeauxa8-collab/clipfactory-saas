@@ -160,19 +160,19 @@ Lue sans auth via `GET /public/stats`, alimente les compteurs live sur la landin
 
 ---
 
-## Migrations 20261222120000 à 120600 — agences et grosses campagnes
+## Migrations 20261222130000 à 130600 — agences et grosses campagnes
 
 À appliquer dans l'ordre des fichiers, après celles de la facturation (`20261222100000` à `100200`), et avant de déployer l'API. Toutes sont transactionnelles et rejouables ; celles qui verrouillent `profiles`, `campaigns` ou `clips` abandonnent au bout de 5 secondes, il suffit de les relancer.
 
 | Fichier | Contenu |
 | --- | --- |
-| `20261222120000_orgs_members` | `organizations`, `organization_members`, `organization_invites`, fonction `is_org_member(org, rôle minimum)` |
-| `20261222120100_personal_orgs_backfill` | un espace personnel par compte existant, puis par nouveau compte (trigger sur `profiles`) |
-| `20261222120200_clients_brand_kits` | `clients`, `brand_kits` ; `campaigns` gagne `org_id`, `client_id`, `brand_kit_id` |
-| `20261222120300_clip_library` | `clips` gagne `workflow_status`, `assignee_user_id`, `tags`, `internal_note` ; `clip_status_events`, `library_exports` |
-| `20261222120400_review_links` | `review_links`, `clip_reviews` |
-| `20261222120500_campaign_briefs` | `campaign_briefs`, une ligne par version |
-| `20261222120600_agency_handover` | ce que devient le travail d'un membre qui supprime son compte |
+| `20261222130000_orgs_members` | `organizations`, `organization_members`, `organization_invites`, fonction `is_org_member(org, rôle minimum)` |
+| `20261222130100_personal_orgs_backfill` | un espace personnel par compte existant, puis par nouveau compte (trigger sur `profiles`) |
+| `20261222130200_clients_brand_kits` | `clients`, `brand_kits` ; `campaigns` gagne `org_id`, `client_id`, `brand_kit_id` |
+| `20261222130300_clip_library` | `clips` gagne `workflow_status`, `assignee_user_id`, `tags`, `internal_note` ; `clip_status_events`, `library_exports` |
+| `20261222130400_review_links` | `review_links`, `clip_reviews` |
+| `20261222130500_campaign_briefs` | `campaign_briefs`, une ligne par version |
+| `20261222130600_agency_handover` | ce que devient le travail d'un membre qui supprime son compte |
 
 - Les comptes connectés lisent ces tables par RLS (`is_org_member`) et n'y écrivent jamais. `organization_invites`, `review_links`, `clip_reviews` et `library_exports` ne sont lisibles que par l'API.
 - `campaigns.user_id` ouvre encore les routes d'avant les organisations (`POST /jobs`, `POST /series`, RLS). Quand un membre est retiré ou devient `viewer`, un autre propriétaire reprend ses campagnes.
