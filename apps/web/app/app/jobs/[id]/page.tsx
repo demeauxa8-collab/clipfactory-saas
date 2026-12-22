@@ -92,8 +92,8 @@ export default async function JobPage({
         <ProductPanel tone="signal" className={styles.errorPanel}>
           <AlertTriangle aria-hidden="true" />
           <div>
-            <strong>{humanizeJobError(job.error_code).title}</strong>
-            <p>{humanizeJobError(job.error_code).description}</p>
+            <strong>{humanizeJobError(job.error_code, job.error_message).title}</strong>
+            <p>{humanizeJobError(job.error_code, job.error_message).description}</p>
             <Button asChild variant="secondary" size="sm">
               <Link href={backHref}>
                 <RotateCcw aria-hidden="true" /> Return to campaign
@@ -176,7 +176,9 @@ function readableStatus(status: string) {
   return labels[status] ?? status.replaceAll("_", " ");
 }
 
-function humanizeJobError(code: string) {
+function humanizeJobError(code: string, message?: string | null) {
+  // The worker names the plan's own limit: "Video exceeds the 60 minute plan limit."
+  const planMinutes = message?.match(/exceeds the (\d+) minute plan limit/)?.[1];
   const messages: Record<string, { title: string; description: string }> = {
     invalid_url: {
       title: "This source is not supported.",
@@ -184,8 +186,16 @@ function humanizeJobError(code: string) {
         "Use a public YouTube or Vimeo URL when you submit another source.",
     },
     video_too_long: {
-      title: "This source exceeds the current duration limit.",
-      description: "Starter supports sources up to 30 minutes in V1.",
+      title: planMinutes
+        ? `This source is longer than your plan's ${planMinutes}-minute limit.`
+        : "This source is longer than your plan allows.",
+      description:
+        "No credits were used. Submit a shorter public video.",
+    },
+    transcription_failed: {
+      title: "We could not transcribe this source.",
+      description:
+        "Your credits were returned. Try again in a few minutes; if it fails again, check that the video has clear speech.",
     },
     insufficient_credits: {
       title: "The source needs more credits.",
