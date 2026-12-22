@@ -19,6 +19,7 @@ class RecipeRules:
     max_teaser_share: float = 0.5
     max_teaser_s: float = 20
     min_later_s: float = 1.0
+    resume_s: float = 5.0
 
 
 def merged_ranges(segments: tuple[Segment, ...] | list[Segment]) -> list[tuple[float, float]]:
@@ -116,6 +117,7 @@ def features(
         "teaser_from_later_s": None,
         "teaser_replayed": None,
         "teaser_outcome": None,
+        "teaser_place": None,
         "segments": len(segments),
         "jumps": len(real),
         "body_jumps": len(body_real),
@@ -143,6 +145,8 @@ def features(
         body_end = body_ranges[-1][1]
         if replayed >= rules.replay_share:
             outcome = "replayed"
+        elif any(-1 <= s.source_start - last_teaser <= rules.resume_s for s in body):
+            outcome = "resumed"  # what was said right after the line comes later
         elif body_end >= last_teaser:
             outcome = "passed_without_it"  # the body goes further but leaves the line out
         else:
@@ -153,6 +157,15 @@ def features(
             teaser_from_later_s=round(teaser[0].source_start - body[0].source_start, 1),
             teaser_replayed=round(replayed, 2),
             teaser_outcome=outcome,
+            # 0 = the line sits where the body starts, 1 = at its very end or beyond.
+            teaser_place=round(
+                min(
+                    1.0,
+                    (teaser[0].source_start - body_ranges[0][0])
+                    / max(body_end - body_ranges[0][0], 1.0),
+                ),
+                2,
+            ),
         )
     return row
 

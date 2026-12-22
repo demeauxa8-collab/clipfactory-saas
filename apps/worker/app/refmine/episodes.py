@@ -63,9 +63,10 @@ def candidate_links(
 ) -> list[EpisodeLink]:
     """At most ``per_short`` candidates for each Short, best first.
 
-    Title strength is the share of the Short's title weight (inverse document frequency
-    inside the channel, so a show's recurring words weigh nothing) found in the episode's
-    title. Description links come first; their strength is 1.
+    Title strength is a share of title weight (inverse document frequency inside the
+    channel, so a show's recurring words weigh little): the Short's title found in the
+    episode's title, or the episode's title found in the Short's title, tags and first
+    lines (a guest is often named only there). Description links come first, at 1.
     """
     episodes: dict[str, list[dict[str, Any]]] = defaultdict(list)
     titles: dict[str, list[set[str]]] = defaultdict(list)
@@ -85,16 +86,24 @@ def candidate_links(
         channel = short["channel_id"]
         total = len(titles[channel]) + 1
         counts = frequency.get(channel, Counter())
+
+        def weight(words: set[str], total: int = total, counts: Counter = counts) -> float:
+            return sum(math.log(total / max(counts[w], 1)) for w in words)
+
         words = title_words(short["title"])
-        weights = {w: math.log(total / max(counts[w], 1)) for w in words}
-        mass = sum(weights.values())
+        around = words | title_words(
+            " ".join([*short.get("tags", []), short.get("description", "")[:300]])
+        )
         scored = []
         for episode in episodes.get(channel, []):
             gap = _days(short["published_at"], episode["published_at"])
-            if abs(gap) > max_days or mass <= 0:
+            if abs(gap) > max_days:
                 continue
-            shared = words & title_words(episode["title"])
-            strength = sum(weights[w] for w in shared) / mass
+            target_words = title_words(episode["title"])
+            strength = max(
+                weight(words & target_words) / (weight(words) or 1.0),
+                weight(around & target_words) / (weight(target_words) or 1.0),
+            )
             if strength >= min_title_strength:
                 scored.append(
                     EpisodeLink(short["video_id"], episode["video_id"], "title", strength, gap)

@@ -69,7 +69,11 @@ def test_teaser_from_later_replayed_in_full():
 
 @pytest.mark.parametrize(
     "body, outcome",
-    [((500, 580), "stops_before"), ((500, 590, 602, 640), "passed_without_it")],
+    [
+        ((500, 580), "stops_before"),
+        ((500, 590, 602, 640), "resumed"),
+        ((500, 560, 640, 690), "passed_without_it"),
+    ],
 )
 def test_teaser_never_replayed(body, outcome):
     ep = _episode()

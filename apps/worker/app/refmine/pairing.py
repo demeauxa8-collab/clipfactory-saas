@@ -1,11 +1,13 @@
 """The reading order of a bounded study: which Shorts and episodes to ask for next.
 
-Requests are scarce, so an episode is shared by several Shorts, channels take turns,
-and a channel whose links keep failing the alignment is left alone.
+Requests are scarce. Shorts of an episode already read come first (they also show how
+one episode is cut in different ways), then the channels with the largest Shorts, in
+turn. A channel whose links keep failing the alignment is left alone.
 """
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -45,10 +47,15 @@ class PairQueue:
         for short, options in self._links.items():
             for link in options:
                 shared[link.episode_id].add(short)
+        self._audience: dict[str, int] = defaultdict(int)
+        for row in rows.values():
+            size = int(2 * math.log10(max(row.get("views") or 1, 1)))
+            channel = row["channel_id"]
+            self._audience[channel] = max(self._audience[channel], size)
         self._shared = {k: len(v) for k, v in shared.items()}
 
     def next(self) -> EpisodeLink | None:
-        """The most useful untried pair: scarcer tier first, then channels in turn."""
+        """The most useful untried pair, keeping both tiers within three of each other."""
         best = None
         for short, options in self._links.items():
             if short in self._done:
@@ -68,9 +75,11 @@ class PairQueue:
                 if (link.short_id, link.episode_id) in self._tried:
                     continue
                 key = (
+                    self.totals[row["tier"]] - self.totals[other] >= 3,
+                    link.episode_id not in self._episodes,
+                    -self._audience[row["channel_id"]],
                     self.turns[row["channel_id"]],
                     self.totals[row["tier"]] > self.totals[other],
-                    link.episode_id not in self._episodes,
                     -link.strength,
                     -self._shared[link.episode_id],
                     -abs(row["score_quantile"] - 0.5),

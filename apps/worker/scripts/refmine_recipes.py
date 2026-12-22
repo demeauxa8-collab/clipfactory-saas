@@ -120,6 +120,11 @@ def cmd_collect(args: argparse.Namespace) -> int:
     links = candidate_links(list(shorts.values()), videos)
     store.save_episode_links(links)
     queue = PairQueue(shorts, links, per_channel=args.per_channel)
+    known = {(k.short_id, k.episode_id): k for k in links}
+    for row in store.recipes(VERSION, accepted_only=False):  # an interrupted run goes on
+        pair = (row["short_id"], row["episode_id"])
+        if pair in known:
+            queue.report(known[pair], bool(row["accepted"]))
     reader = CaptionReader(args.captions_dir, allowance=args.allowance)
     reasons: dict[str, int] = {}
     while sum(queue.totals.values()) < args.target:
