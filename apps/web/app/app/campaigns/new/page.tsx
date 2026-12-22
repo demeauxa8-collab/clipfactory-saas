@@ -1,19 +1,23 @@
-import { ProductPageIntro } from "@/components/product/product-primitives";
-import { NewCampaignForm } from "./new-campaign-form";
-import styles from "./new-campaign.module.css";
+import { NewCampaignForm } from "@/app/app/campaigns/new/new-campaign-form";
+import { Page } from "@/components/workspace/page";
+import { PageTitle } from "@/components/workspace/parts";
+import { PageHeader } from "@/components/workspace/shell";
+import { getI18n } from "@/lib/i18n/server";
 
-export const metadata = { title: "New campaign" };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t("ws.create.metaTitle") };
+}
 
-export default function NewCampaignPage() {
+export default async function NewCampaignPage() {
+  const { t } = await getI18n();
   return (
-    <div className={`cf-page cf-page--narrow ${styles.page}`}>
-      <ProductPageIntro
-        eyebrow="New campaign · 3 chapters"
-        title="Build the campaign lens."
-        description="Define the promise, audience and boundaries once. ClipFactory uses this brief to judge every source and explain why each moment belongs."
-        className={styles.intro}
-      />
-      <NewCampaignForm />
-    </div>
+    <>
+      <PageHeader crumbs={[{ label: t("ws.home.title"), href: "/app" }, { label: t("ws.create.title") }]} />
+      <Page narrow>
+        <PageTitle title={t("ws.create.title")} meta={t("ws.create.lead")} />
+        <NewCampaignForm />
+      </Page>
+    </>
   );
 }

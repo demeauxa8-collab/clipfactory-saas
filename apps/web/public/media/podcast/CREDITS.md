@@ -22,3 +22,7 @@ Cody Board photos above (same recording session), used by the hero film strip.
 The award plaques visible in the studio carried a real person's name, company
 names and a brand. That text is blurred in `studio-wide.jpg`, `studio-host.jpg`
 and every crop made from them.
+
+`../app/theme-clip-1.jpg` (cottonbro studio) and `../app/theme-clip-2.jpg` (Cody
+Board) are 180 x 320 crops of the photos above, shown in the previews of the
+app's theme picker.

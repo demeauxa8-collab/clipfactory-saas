@@ -150,6 +150,12 @@ Utilisée par les requêtes analytics (taux de feedback par campagne, par mode s
 
 Appliquée en 2026-05-22.
 
+### `profiles.app_theme` (`20261222140000_profile_app_theme.sql`)
+
+`text`, nullable, `montage | encre | bleu | petrole`. `null` : la question n'a jamais été posée.
+Lecture par le profil, écriture par `PUT /me/theme` seulement : les clients n'ont aucun droit
+d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
+
 ### `profiles` — nouvelle colonne
 
 | Colonne | Type | Rôle |

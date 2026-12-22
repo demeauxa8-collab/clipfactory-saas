@@ -17,6 +17,7 @@ out/
 build/
 *.log
 clips/
+!apps/web/app/app/clips/
 temp/
 
 # redis dump
