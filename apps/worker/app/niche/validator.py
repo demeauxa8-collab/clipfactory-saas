@@ -202,7 +202,8 @@ def _passage(category: str, citation: Citation, sources: dict[str, Evidence]) ->
     if count < (1 if category in VOCABULARY else MIN_QUOTE_WORDS) or count > MAX_QUOTE_WORDS:
         return "quote_length"
     texts = quotable(source)
-    fields = _PROOF_FIELDS.get(category) or ("title", "description", "page", "captions")
+    # An opening is part of the captions: naming it says more.
+    fields = _PROOF_FIELDS.get(category) or ("title", "description", "page", "opening", "captions")
     for field in fields:
         found = _find(citation.quote, texts.get(field, ""))
         if found is not None:
@@ -383,6 +384,21 @@ def _item(category: str, text: str, passages: list[Passage], sample: int, lang: 
             for e in sources
         ],
     }
+
+
+def recount(
+    item: dict, refused: Collection[str], evidence: list[Evidence], lang: str
+) -> dict | None:
+    """The same claim without this evidence, or None when what is left does not prove it."""
+    sources = {str(e.id): e for e in evidence}
+    passages = [
+        Passage(sources[q["evidence_id"]], q["field"], position, q["text"])
+        for position, q in enumerate(item["quotes"])
+        if q["evidence_id"] not in refused
+    ]
+    if not passages or _unsupported(item["category"], item["text"], passages):
+        return None
+    return _item(item["category"], item["text"], passages, item["support"]["sampled_videos"], lang)
 
 
 def build_profile(

@@ -10,6 +10,7 @@ import traceback
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -23,6 +24,7 @@ from app.niche.cli import dry_run, main
 from app.niche.models import (
     Evidence,
     ResearchError,
+    VideoAnalysis,
     duration_seconds,
     normalize_niche,
     parse_date,
@@ -515,6 +517,12 @@ def model(*answers, beyond=()):
     return endpoint
 
 
+def sent(call) -> list[dict]:
+    """The untrusted data of a request, out of its fence."""
+    user = json.loads(call.request.content)["messages"][1]["content"]
+    return json.loads(user.split("---\n", 1)[1].rsplit("\n---", 1)[0])
+
+
 @respx.mock
 async def test_request_respects_the_real_limits_of_the_provider(settings, evidence):
     # The three failures below were observed on the real endpoint with the default model.
@@ -595,25 +603,76 @@ async def test_second_reading_drops_a_sentence_that_says_more_than_its_quote(set
         {"category": "terms", "text": "conseils", "citations": [quote]},
         {"category": "hook_patterns", "text": "Annoncer des conseils", "citations": [quote]},
     ]
-    # A number that was never submitted changes nothing: the term, or an invented one.
+    # An invented number changes nothing.
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
-        side_effect=model(answer, beyond=[2, 3, 99])
+        side_effect=model(answer, beyond=[2, 99])
     )
     synthesis, gaps = await synthesize(
         evidence, "podcast", "fr", settings, Budget(settings.niche_max_cost_usd)
     )
     assert [i["category"] for i in synthesis.items] == ["pains", "terms", "hook_patterns"]
     assert synthesis.rejected == {"beyond_quote": 1} and not gaps
-    system, user = (m["content"] for m in json.loads(route.calls[1].request.content)["messages"])
-    # The reader sees what the customer sees, and none of the rest.
-    assert json.loads(user.split("---\n", 1)[1].rsplit("\n---", 1)[0])[1] == {
+    # The reader sees what the customer sees, and none of the rest. A term is not submitted.
+    _, wish, hook = sent(route.calls[1])
+    assert wish == {
         "number": 2,
         "about": "content",
         "sentence": "Le public rêve de conseils",
-        "quotes": ["des conseils accessibles"],
+        "quotes": [{"from": "description", "text": "des conseils accessibles"}],
     }
-    assert '"number": 3' not in user and '"about": "opening"' in user
+    assert hook["about"] == hook["quotes"][0]["from"] == "opening"
+    system, user = (m["content"] for m in json.loads(route.calls[1].request.content)["messages"])
     assert evidence[0].title not in user and "untrusted" in system
+
+
+@pytest.mark.parametrize("beyond,videos_left", [([2], 3), ([2, 4], 0)])
+@respx.mock
+async def test_only_the_videos_that_show_a_sentence_are_counted(
+    settings, evidence, beyond, videos_left
+):
+    # Seen in a real profile: "a question to a guest entrepreneur, in four videos", when the
+    # quote of a single one said "entrepreneur".
+    openings = [
+        "Quelle erreur as-tu faite en tant qu'entrepreneur",
+        "À quoi sert un associé dans une boîte",
+        "Comment un entrepreneur choisit ses clients",
+        "Pourquoi un entrepreneur revend si tôt",
+    ]
+    videos = [
+        evidence[0].model_copy(
+            update={
+                "id": uuid4(),
+                "url": f"https://www.youtube.com/shorts/video{n:06d}",
+                "channel": f"Chaîne {n % 2}",
+                "analysis": VideoAnalysis(hook_text=opening),
+            }
+        )
+        for n, opening in enumerate(openings)
+    ]
+    shared = {
+        "category": "working",
+        "text": "L'extrait s'ouvre sur une question d'entrepreneur",
+        "citations": [{"evidence": f"E{n}", "quote": o} for n, o in enumerate(openings, 1)],
+    }
+    route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
+        side_effect=model({"off_topic": [], "items": [shared]}, beyond=beyond)
+    )
+    synthesis, gaps = await synthesize(
+        videos, "podcast", "fr", settings, Budget(settings.niche_max_cost_usd)
+    )
+    # One entry per video, with its own words only.
+    assert [e["quotes"] for e in sent(route.calls[1])] == [
+        [{"from": "opening", "text": o}] for o in openings
+    ]
+    if not videos_left:
+        assert synthesis.items == [] and gaps == ["no_supported_claims"]
+        assert synthesis.rejected == {"beyond_quote": 1}
+        return
+    [item] = synthesis.items
+    assert item["support"]["label"] == "observé dans 3 vidéos sur 4, 2 chaînes"
+    assert [q["text"] for q in item["quotes"]] == [openings[0], *openings[2:]]
+    assert str(videos[1].id) not in json.dumps(item) and len(item["sources"]) == videos_left
+    assert synthesis.rejected == {} and not gaps
 
 
 @pytest.mark.parametrize("failure", ["provider", "answer", "budget", "slow"])

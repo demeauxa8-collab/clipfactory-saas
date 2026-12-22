@@ -211,6 +211,16 @@ def test_hook_is_an_opening_and_never_a_sentence_of_the_middle():
     assert rejected == {"quote_not_found": 1}
 
 
+def test_quote_says_when_it_comes_from_the_opening():
+    spoken = ["Il a tout perdu en un an", "puis il a tout recommencé"]
+    items, _ = check(
+        [video(1, opening=spoken[0], spoken=spoken)],
+        claim("pains", "Une perte racontée", ("E1", "tout perdu en un an")),
+        claim("desires", "Un nouveau départ", ("E1", "il a tout recommencé")),
+    )
+    assert [i["quotes"][0]["field"] for i in items] == ["opening", "captions"]
+
+
 def test_structure_needs_its_parts_in_order_in_one_video():
     spoken = [
         "J'ai tout perdu ce jour là",

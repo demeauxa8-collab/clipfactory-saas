@@ -260,9 +260,11 @@ consecutive words (3 to 40, one for vocabulary) in the cited evidence:
 - `too_few_videos`: `working` means shared by three videos of two channels or more.
 - `beyond_quote`: the words of the quote are real, but the sentence says more than they do.
   Code cannot judge that: a second, separate request receives the sentences and their
-  quotes only, and names the ones a reader could not accept. Tried on 24 sentences labelled
-  by hand, it found 10 or 11 of the 11 wrong ones and refused one faithful sentence at most,
-  for a tenth of a cent. Its opinion on arguable sentences changes from one call to the next.
+  quotes only, one video at a time, and names the pairs a reader could not accept. A video
+  that does not show the whole sentence leaves its count and its quotes; the claim is
+  dropped when the videos left are not enough. Tried on 36 pairs labelled beforehand, it
+  found 15 of the 16 wrong ones and refused one of the 15 faithful ones, for a quarter of a
+  cent. It is a model too: its opinion on arguable sentences can change.
   If it fails, the claims are published and `coverage.gaps` contains `claims_not_reread`.
 - Hooks are quoted from the spoken opening, or from the title, and the `field` says which.
   Calls to action are quoted from the observed request.
