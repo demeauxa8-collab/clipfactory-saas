@@ -95,6 +95,19 @@ async def test_the_crop_goes_along_with_a_face_that_moves(tmp_path):
     assert [x for x, _ in seen] == [pytest.approx(0.5, abs=0.01)] * len(seen)
 
 
+async def test_a_move_ends_where_the_source_cuts_and_the_next_one_starts_there(tmp_path):
+    source = await crossed(tmp_path / "s.mp4", f"if(lt(N,{CUT}),0.2+0.1*(N/25-1.9),0.8)", "0.4")
+    keys = [(ms, 0.2 + 0.1 * (ms / 1000 - 1.9)) for ms in range(1900, BETWEEN, 160)]
+    keys.append((BETWEEN, 0.2 + 0.1 * (BETWEEN / 1000 - 1.9)))
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(), spans=SHOT,
+        tracks=[track((keys, (0.5, 0.4)), ([(BETWEEN, 0.8)], (0.5, 0.4)))],
+    )
+    seen = await crossing(delivered.output_path)
+    assert len(seen) == edl.duration_frames
+    assert [x for x, _ in seen] == [pytest.approx(0.5, abs=0.012)] * len(seen)
+
+
 async def test_a_zoom_turns_around_the_eyes_in_every_camera(tmp_path):
     # The eyes are not in the middle of the crop, and not at the same height either.
     source = await crossed(
@@ -168,6 +181,7 @@ def test_only_a_crop_of_the_shot_itself_is_moved():
     track(([(0, 0.4)], (0.5, -0.1))),
     track(([(500, 0.4), (400, 0.5)], (0.5, 0.4))),
     track(([(900, 0.4)], (0.5, 0.4)), ([(900, 0.5)], (0.5, 0.4))),
+    track(([(0, 0.4), (900, 0.5)], (0.5, 0.4)), ([(890, 0.5)], (0.5, 0.4))),
     track(([(ms, 0.4) for ms in range(1001)], (0.5, 0.4))),
 ])
 def test_a_track_that_makes_no_sense_is_refused(bad):

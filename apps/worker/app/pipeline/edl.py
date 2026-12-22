@@ -495,7 +495,12 @@ def crop_track_problem(framing: FramingIntent) -> str | None:
     numbers = [*(center for _, center in keys), *(eye for span in track for eye in span.eyes)]
     if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in numbers):
         return "track leaves the picture"
-    if any(after <= before for (before, _), (after, _) in pairwise(keys)):
+    clocks = [[ms for ms, _ in span.keys] for span in track]
+    starts = [clock[0] for clock in clocks]
+    # A move may end on the very instant where the source cuts and the next one starts.
+    if any(after <= before for clock in (starts, *clocks) for before, after in pairwise(clock)) or (
+        any(after[0] < before[-1] for before, after in pairwise(clocks))
+    ):
         return "track goes back in time"
     return None
 

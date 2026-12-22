@@ -384,7 +384,8 @@ class FaceMap:
         ends = [index for index, _ in stretches[1:]] + [len(ticks)]
         return tuple(
             CropSpan(
-                tuple((round(ms), round(center, 5)) for ms, center in keys),
+                # Two instants less than a millisecond apart are the same one.
+                tuple({round(ms): round(center, 5) for ms, center in keys}.items()),
                 self._eyes(ticks[index:stop], faces[index:stop], keys),
             )
             for (index, keys), stop in zip(stretches, ends, strict=True)
