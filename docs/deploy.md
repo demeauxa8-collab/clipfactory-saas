@@ -55,9 +55,14 @@ Dashboard, in each mode:
 
 - **Settings → Public details → Terms of service**: `${WEB_BASE_URL}/cgv` (Checkout
   refuses consent collection without it).
-- **Settings → Checkout → Subscriptions → Limit customers to one subscription**:
-  on. Stripe then sends a returning subscriber to the portal instead of a second
-  checkout; the API also blocks it (lock, open sessions expired).
+- **Settings → Checkout and Payment Links → Subscriptions**
+  (`dashboard.stripe.com/settings/checkout#subscriptions`): redirect customers who
+  already have an active subscription to the customer portal. Stripe then sends a
+  returning subscriber to the portal instead of a second checkout; the API also
+  blocks it (lock, open sessions expired). It works only while the no-code
+  customer portal link is on (**Settings → Billing → Customer portal**), and that
+  link uses the Dashboard's default portal configuration, not the one this script
+  writes: keep plan switching off there while Pro is closed.
 - **Settings → Payment methods**: cards and wallets only at launch. Credits wait
   for the paid invoice, so a SEPA debit would leave a new subscriber without
   credits for days.
