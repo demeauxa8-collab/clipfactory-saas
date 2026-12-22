@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Daily research snapshot. Template only: install.sh does not load it. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.clipfactory.refmine-snapshot</string>
+  <key>ProgramArguments</key><array>
+    <string>__REPO__/apps/worker/scripts/refmine_snapshot.sh</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>7</integer><key>Minute</key><integer>10</integer>
+  </dict>
+  <key>RunAtLoad</key><false/>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/ClipFactory/refmine-snapshot.out.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/ClipFactory/refmine-snapshot.err.log</string>
+</dict></plist>
