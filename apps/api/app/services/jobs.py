@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import asyncpg
 import structlog
 
@@ -10,6 +12,8 @@ from . import queue as queue_svc
 from . import trial as trial_svc
 
 log = structlog.get_logger()
+
+ENQUEUE_TIMEOUT_SECONDS = 3.0
 
 
 class JobError(Exception):
@@ -165,23 +169,13 @@ async def create_job(
         )
 
     try:
-        await queue_svc.enqueue_job(str(row["id"]))
-    except Exception as exc:
-        # A successful push with a lost response may already be owned by a worker.
-        # Only a still-queued job can be failed here; it has no debit to refund.
-        failed = await conn.fetchval(
-            """update jobs set status = 'failed', error_code = 'queue_unavailable',
-                   error_message = 'Job could not be queued. Please try again.',
-                   failed_step = 'enqueue', credits_charged = 0,
-                   finished_at = now(), updated_at = now()
-               where id = $1 and status = 'queued' returning id""",
-            row["id"],
+        await asyncio.wait_for(
+            queue_svc.enqueue_job(str(row["id"])), ENQUEUE_TIMEOUT_SECONDS
         )
-        if failed is not None:
-            log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
-            raise JobError(
-                "queue_unavailable", "Job could not be queued. Please try again."
-            ) from exc
+    except Exception as exc:
+        # The worker reads its queue in Postgres: Redis only wakes it up sooner. The push
+        # may also have been delivered before its answer was lost, so read the row again.
+        log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
         row = await conn.fetchrow(f"select {_JOB_COLUMNS} from jobs where id = $1", row["id"])
     return _row_to_job_out(row)
 

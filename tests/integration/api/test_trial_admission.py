@@ -115,16 +115,11 @@ async def test_an_unconfirmed_address_gets_no_trial_video(db_pool):
     assert refused.value.code == "no_active_subscription"
 
 
-async def test_queue_outages_do_not_consume_the_trial(db_pool, trial_account, monkeypatch):
-    """Review F9: "try again in a moment" must stay true while Redis is down."""
+async def test_a_redis_outage_does_not_cost_the_trial_video(db_pool, trial_account, monkeypatch):
+    """Review F9, settled at the source: the video is accepted, not refused."""
     monkeypatch.setattr(
         jobs.queue_svc, "enqueue_job", AsyncMock(side_effect=ConnectionError("redis down"))
     )
-    for _ in range(3):
-        with pytest.raises(jobs.JobError) as refused:
-            await submit(db_pool, trial_account)
-        assert refused.value.code == "queue_unavailable"
-    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", AsyncMock())
     assert (await submit(db_pool, trial_account)).status == "queued"
 
 
