@@ -12,10 +12,13 @@ import asyncio
 import hashlib
 import json
 import math
-from dataclasses import asdict, dataclass
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from ..models import MontageCandidate, MontageSegment, Transcript
+from .audio_assets import AudioAssetError, AudioAssetRegistry, shipped_sfx_pack
+from .audio_render_plan import AudioRenderPlanError, resolve_tool_sounds
 from .boundaries import MAX_CLIP_SECONDS, MIN_CLIP_SECONDS, MIN_SEGMENT_SECONDS
 from .editor_v2 import EditorV2Error, PreparedV2Edit, prepare_v2_edit
 from .editorial_qc import EditorialQCPolicy
@@ -25,6 +28,7 @@ from .edl_render import joint_fades
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
 from .onset import LeadDecision, segment_word_range
 from .opening import hook_display_seconds, hook_layout
+from .treatments import BLEEP, SOUNDS, ShotTreatment, TreatmentRejected, needs_sounds
 
 
 class ClipRejected(ValueError):
@@ -65,6 +69,8 @@ def prepare_candidate_edit(
     min_segment_seconds: float = MIN_SEGMENT_SECONDS,
     width: int = 1080,
     height: int = 1920,
+    treatments: Sequence[ShotTreatment] | None = None,
+    sound_pack: AudioAssetRegistry | None = None,
 ) -> PreparedV2Edit:
     """Adapt the existing selector to the same word-ID EDL as the director.
 
@@ -77,6 +83,10 @@ def prepare_candidate_edit(
     runner's scene-change rule; without it every joint is a hard cut.
     ``source_captioned`` marks segments whose source already carries burned-in
     captions: those shots get no caption layer of ours (theme "none").
+    ``treatments`` (one per segment, see treatments.py) adds the editing tools.
+    One that cannot be honoured as asked rejects the clip with
+    ``segment_<index>:<code>``, the code taken from ``treatments.REJECTIONS``.
+    ``sound_pack`` replaces the shipped effects (tests).
     """
     if not math.isfinite(source_duration_seconds) or source_duration_seconds <= 0:
         raise ClipRejected("invalid_source_duration")
@@ -96,6 +106,18 @@ def prepare_candidate_edit(
         joint not in {"cut", "white_dip"} for joint in joints
     ):
         raise ClipRejected("invalid_transitions")
+    if treatments is not None and len(treatments) != len(candidate.segments):
+        raise ClipRejected("treatment_count_mismatch")
+    sound_seconds = None
+    if treatments is not None and needs_sounds(treatments):
+        try:
+            sound_pack = sound_pack or shipped_sfx_pack()
+            sound_seconds = {
+                kind: sound_pack.resolve(kind).asset.duration_seconds
+                for kind in (*sorted(SOUNDS), BLEEP)
+            }
+        except AudioAssetError as exc:
+            raise ClipRejected("sound_pack_unavailable") from exc
     shots: list[EditShotIntent] = []
     required: list[InclusiveWordRange] = []
     for index, (segment, framing) in enumerate(zip(candidate.segments, framings, strict=True)):
@@ -144,6 +166,7 @@ def prepare_candidate_edit(
             post_roll_ms=min(400, max(0, round((segment.end - last_word.end) * 1000))),
             onset_ms=lead.onset_ms if lead is not None else None,
             caption_theme="none" if captioned[index] else "standard_karaoke",
+            treatment=treatments[index] if treatments is not None else None,
         ))
         required.append(InclusiveWordRange(first, last))
     scope = EditScope(
@@ -169,7 +192,18 @@ def prepare_candidate_edit(
                            tuple(shots)),
             transcript, source_duration_ms=round(source_duration_seconds * 1000),
             edit_scope=scope, qc_policy=policy, width=width, height=height,
+            sound_seconds=sound_seconds,
         )
+        if prepared.edl.sounds:
+            assert sound_pack is not None  # loaded above: sounds come from treatments
+            prepared = replace(
+                prepared, audio_plan=resolve_tool_sounds(prepared.edl, sound_pack)
+            )
+    except TreatmentRejected as exc:
+        where = f"segment_{exc.shot_index}:" if exc.shot_index is not None else ""
+        raise ClipRejected(f"{where}{exc.code}") from exc
+    except (AudioAssetError, AudioRenderPlanError) as exc:
+        raise ClipRejected("sound_pack_unavailable") from exc
     except (EditorV2Error, EDLCaptionError) as exc:
         raise ClipRejected(str(exc)) from exc
     duration = prepared.edl.duration_frames / prepared.edl.fps
@@ -250,6 +284,7 @@ async def render_prepared_candidate(
         await render_compiled_edl(
             source=source, edl=prepared.edl, transcript=transcript,
             out_path=str(output), subtitles_path=subtitles, render_log=render_log,
+            **({"audio_plan": prepared.audio_plan} if prepared.audio_plan else {}),
         )
         quality = await validate_rendered_clip(
             path=str(output), expected_duration_seconds=intended,

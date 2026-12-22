@@ -14,6 +14,7 @@ from typing import Literal
 
 from .audio_assets import AudioAssetRegistry, ResolvedAudioAsset
 from .edl import CompiledEDL, CompiledMusicTrack, CompiledSFXCue
+from .treatments import CompiledSound
 
 
 class AudioRenderPlanError(ValueError):
@@ -65,12 +66,22 @@ class ResolvedSFXRenderCue:
 
 
 @dataclass(frozen=True)
+class ResolvedToolSound:
+    """One sound of the editing tools, at the level its file was validated for."""
+
+    sound: CompiledSound
+    asset: ResolvedAudioAsset
+    gain_db: float
+
+
+@dataclass(frozen=True)
 class AudioRenderPlan:
     """Renderer-safe audio inputs whose paths were verified by the registry."""
 
     duration_ms: int
     music: tuple[ResolvedMusicRenderTrack, ...]
     sfx: tuple[ResolvedSFXRenderCue, ...]
+    tools: tuple[ResolvedToolSound, ...] = ()
     master_target_lufs: float = MASTER_TARGET_LUFS
     master_true_peak_db: float = MASTER_TRUE_PEAK_DB
 
@@ -183,3 +194,25 @@ def resolve_audio_render_plan(
         music=tuple(music),
         sfx=tuple(sorted(sfx, key=lambda item: (item.cue.timeline_at_ms, item.cue.asset_id))),
     )
+
+
+def resolve_tool_sounds(
+    edl: CompiledEDL,
+    registry: AudioAssetRegistry,
+    *,
+    required_scope: str = "commercial_social_paid",
+) -> AudioRenderPlan | None:
+    """The verified files of the editing tools' sounds; None when the edit is silent.
+
+    Levels are fixed: the voice is brought to its delivery loudness first, then
+    each sound plays at the gain its file was measured against speech with.
+    """
+    if not edl.sounds:
+        return None
+    tools: list[ResolvedToolSound] = []
+    for sound in edl.sounds:
+        asset = registry.resolve(sound.kind, required_scope=required_scope)
+        if asset.asset.kind != "sfx":
+            raise AudioRenderPlanError("a tool sound references a non-SFX asset")
+        tools.append(ResolvedToolSound(sound, asset, asset.asset.mix.default_gain_db))
+    return AudioRenderPlan(duration_ms=edl.duration_ms, music=(), sfx=(), tools=tuple(tools))
