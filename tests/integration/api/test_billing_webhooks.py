@@ -43,6 +43,7 @@ def stripe_settings(monkeypatch):
             stripe_starter_price_id="price_starter_env",
             stripe_portal_configuration_id="",
             web_base_url="https://app.example",
+            env="dev",
         ),
     )
 
@@ -89,7 +90,8 @@ async def deliver(pool, event: stripe.Event) -> str:
 
 
 def subscription(price: str, *, sub_id: str = "sub_1", status: str = "active",
-                 start: int = P1, end: int = P2, user_id=None) -> dict:
+                 start: int = P1, end: int = P2, user_id=None,
+                 product: str = "prod_fixture") -> dict:
     """A subscription in the API version the code pins (2025-04-30.basil)."""
     return {
         "id": sub_id,
@@ -105,7 +107,7 @@ def subscription(price: str, *, sub_id: str = "sub_1", status: str = "active",
                 {
                     "id": f"si_{sub_id}",
                     "object": "subscription_item",
-                    "price": {"id": price, "object": "price"},
+                    "price": {"id": price, "object": "price", "product": product},
                     "current_period_start": start,
                     "current_period_end": end,
                 }
@@ -114,14 +116,14 @@ def subscription(price: str, *, sub_id: str = "sub_1", status: str = "active",
     }
 
 
-def line(price: str, start: int, end: int, amount: int) -> dict:
+def line(price: str, start: int, end: int, amount: int, product: str = "prod_fixture") -> dict:
     """An invoice line in the basil shape (price under pricing.price_details)."""
     return {
         "object": "line_item",
         "amount": amount,
         "period": {"start": start, "end": end},
         "pricing": {"type": "price_details",
-                    "price_details": {"price": price, "product": "prod_fixture"}},
+                    "price_details": {"price": price, "product": product}},
     }
 
 
@@ -324,10 +326,10 @@ async def test_an_unknown_price_is_recorded_without_blocking_anything(
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_1"] = subscription("price_unknown", start=P2, end=P3)
     updated = signed("customer.subscription.updated", stripe_now["sub_1"])
-    assert await deliver(db_pool, updated) == "processed"
+    assert await deliver(db_pool, updated) == "needs_attention"
     renewal = signed("invoice.paid", invoice(
         "in_2", "subscription_cycle", line("price_unknown", P2, P3, 7900)))
-    assert await deliver(db_pool, renewal) == "processed"
+    assert await deliver(db_pool, renewal) == "needs_attention"
     async with db_pool.acquire() as conn:
         row = await conn.fetchrow(
             """select plan_code, extract(epoch from current_period_end)::bigint as end
@@ -352,6 +354,68 @@ async def test_an_unknown_price_is_recorded_without_blocking_anything(
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_other", "subscription_create", line("price_starter", P1, P2, 2900), sub_id="sub_2")))
     assert await ledger(db_pool, other) == [(300, "subscription_grant")]
+
+
+async def test_a_paid_event_on_an_unknown_price_is_credited_once_resent(
+    db_pool, customer, stripe_now
+):
+    """A paid invoice we could not place stays open: fixing the price, then
+    "Resend" in the Dashboard, opens the subscription and its credits, once."""
+    async with db_pool.acquire() as conn:
+        await conn.execute("update plan_definitions set stripe_price_id = null")
+    stripe_now["sub_1"] = subscription("price_starter")
+    paid = signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))
+    assert await deliver(db_pool, paid) == "needs_attention"
+    assert await ledger(db_pool, customer) == []
+    async with db_pool.acquire() as conn:
+        stored = await conn.fetchrow("select processed_at, error from stripe_events")
+        assert stored["processed_at"] is None and "price_starter" in stored["error"]
+        await conn.execute(
+            "update plan_definitions set stripe_price_id = 'price_starter' where code = 'starter'"
+        )
+    assert await deliver(db_pool, paid) == "processed"
+    assert await deliver(db_pool, paid) == "duplicate"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is not None
+
+
+async def test_a_payment_for_an_unknown_account_is_credited_once_linked(
+    db_pool, customer, stripe_now
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute("update profiles set stripe_customer_id = null")
+    stripe_now["sub_1"] = subscription("price_starter")
+    paid = signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))
+    assert await deliver(db_pool, paid) == "needs_attention"
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update profiles set stripe_customer_id = 'cus_fixture' where user_id = $1", customer
+        )
+    assert await deliver(db_pool, paid) == "processed"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_a_price_change_keeps_crediting_existing_subscribers(
+    db_pool, customer, stripe_now
+):
+    """Stripe keeps billing them the previous price, which is no longer on sale:
+    it still belongs to the plan's product."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update plan_definitions set stripe_price_id = 'price_new' where code = 'starter'"
+        )
+    stripe_now["sub_1"] = subscription(
+        "price_starter", start=P2, end=P3, product="clipfactory_starter")
+    renewal = signed("invoice.paid", invoice("in_2", "subscription_cycle", line(
+        "price_starter", P2, P3, 2900, product="clipfactory_starter")))
+    assert await deliver(db_pool, renewal) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal"),
+    ]
 
 
 async def test_a_permanent_failure_is_kept_and_can_be_replayed(db_pool, customer, stripe_now):
@@ -404,12 +468,15 @@ async def test_a_second_live_subscription_is_flagged(db_pool, customer, stripe_n
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2")
     event = checkout_completed(customer, sub_id="sub_2")
-    assert await deliver(db_pool, event) == "processed"
+    assert await deliver(db_pool, event) == "needs_attention"
     async with db_pool.acquire() as conn:
         error = await conn.fetchval(
             "select error from stripe_events where event_id = $1", event["id"]
         )
     assert "two live subscriptions" in error and "sub_1" in error and "sub_2" in error
+    # Once a human canceled one of them, "Resend" closes the event.
+    stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2", status="canceled")
+    assert await deliver(db_pool, event) == "processed"
 
 
 async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, monkeypatch):

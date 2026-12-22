@@ -55,8 +55,9 @@ class WebhookRetry(Exception):
 
 
 # Failures worth a Stripe retry: network, Stripe's own errors, a key fixed later,
-# database connectivity and lock conflicts. Anything else is permanent for that
-# event: it is stored with its error and answered 200 (see process_webhook_event).
+# and a database (or its pooler) that is unreachable, restarting, overloaded or
+# locked. Anything else is permanent for that event: it is stored with its error
+# and answered 200 (see process_webhook_event).
 TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     stripe.APIConnectionError,
     stripe.APIError,
@@ -66,8 +67,11 @@ TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     asyncpg.PostgresConnectionError,
     asyncpg.InterfaceError,
     asyncpg.exceptions.TransactionRollbackError,
-    asyncpg.TooManyConnectionsError,
-    asyncpg.CannotConnectNowError,
+    asyncpg.InsufficientResourcesError,
+    asyncpg.OperatorInterventionError,
+    asyncpg.InternalServerError,
+    asyncpg.LockNotAvailableError,
+    asyncpg.IdleInTransactionSessionTimeoutError,
     ConnectionError,
     TimeoutError,
 )
@@ -82,6 +86,7 @@ _CHECKOUT_BLOCKING_SQL = """
             or (status = 'incomplete' and created_at > now() - interval '1 day'))
      limit 1
 """
+_CHECKOUT_BLOCKING_STATUSES = ("trialing", "active", "past_due", "unpaid", "paused")
 
 _LIVE_STATUSES = ("trialing", "active", "past_due")
 
@@ -92,6 +97,10 @@ def _ensure_stripe_configured() -> None:
         raise BillingError("billing_unavailable", "Billing is not configured yet.")
     stripe.api_key = settings.stripe_secret_key
     stripe.api_version = STRIPE_API_VERSION
+
+
+def _is_test_key(secret_key: str) -> bool:
+    return secret_key.startswith(("sk_test_", "rk_test_"))
 
 
 async def _stripe(call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -166,6 +175,11 @@ async def create_checkout_url(
         price_id = settings.stripe_starter_price_id
     if not price_id:
         raise BillingError("plan_unavailable", "This plan is not available for checkout yet.")
+    if settings.env == "prod" and _is_test_key(settings.stripe_secret_key):
+        # In test mode the card 4242 4242 4242 4242 "pays": on the public site it
+        # would hand real credits and downloads to anyone. Only admins may try it.
+        if not await conn.fetchval("select is_admin from profiles where user_id = $1", user_id):
+            raise BillingError("plan_unavailable", "This plan is not available for checkout yet.")
 
     # One checkout at a time per account: two clicks, two tabs or two devices
     # wait for each other on this lock, and the second sees what the first did.
@@ -182,6 +196,12 @@ async def create_checkout_url(
         # Only the newest session can be paid: an older one left open in another tab
         # would otherwise become a second subscription.
         await _expire_open_checkout_sessions(customer_id)
+        # A session paid a moment ago is complete, no longer open, and its webhook may
+        # still be on the way: Stripe knows the subscription before the database does.
+        # Without a status filter Stripe lists every subscription not canceled.
+        known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
+        if any(sub.status in _CHECKOUT_BLOCKING_STATUSES for sub in known.data):
+            raise _subscription_exists()
         session = await _stripe(
             stripe.checkout.Session.create,
             mode="subscription",
@@ -293,6 +313,12 @@ def invoice_line_price_id(line: dict[str, Any]) -> str | None:
     return _ref_id(ref or line.get("price"))
 
 
+def invoice_line_product_id(line: dict[str, Any]) -> str | None:
+    """Product of the price an invoice line bills, in the same two shapes."""
+    details = (line.get("pricing") or {}).get("price_details") or line.get("price")
+    return _ref_id(details.get("product")) if isinstance(details, dict) else None
+
+
 def _subscription_id_of(event_type: str, obj: dict[str, Any]) -> str | None:
     if event_type == "checkout.session.completed":
         return _ref_id(obj.get("subscription"))
@@ -306,7 +332,18 @@ def _subscription_id_of(event_type: str, obj: dict[str, Any]) -> str | None:
 # ---------------- Plans and subscriptions ----------------
 
 
-async def _plan_for_price(conn: asyncpg.Connection, price_id: str | None) -> str | None:
+# Product ids are fixed by ops/stripe/bootstrap.py; prices come and go under them.
+_PLAN_BY_PRODUCT = {"clipfactory_starter": "starter", "clipfactory_pro": "pro"}
+
+
+async def _plan_for_price(
+    conn: asyncpg.Connection, price_id: str | None, product_id: str | None
+) -> str | None:
+    """Plan a Stripe price sells: the price on sale, else any price of its product.
+
+    After a price change, existing subscribers keep paying the previous price: it
+    is no longer in plan_definitions, but it still belongs to the plan's product.
+    """
     if not price_id:
         return None
     row = await conn.fetchrow(
@@ -316,7 +353,7 @@ async def _plan_for_price(conn: asyncpg.Connection, price_id: str | None) -> str
         return str(row["code"])
     if price_id == get_settings().stripe_starter_price_id:
         return "starter"
-    return None
+    return _PLAN_BY_PRODUCT.get(product_id or "")
 
 
 async def _plan_code_for_subscription(
@@ -326,8 +363,10 @@ async def _plan_code_for_subscription(
     items = (sub.get("items") or {}).get("data") or []
     if len(items) != 1:
         raise BillingError("unknown_subscription_price", "Subscription has no single plan price.")
-    price_id = _ref_id(items[0].get("price"))
-    plan_code = await _plan_for_price(conn, price_id)
+    price = items[0].get("price")
+    price_id = _ref_id(price)
+    product_id = _ref_id(price.get("product")) if isinstance(price, dict) else None
+    plan_code = await _plan_for_price(conn, price_id, product_id)
     if plan_code is None:
         raise BillingError(
             "unknown_subscription_price", f"Price {price_id} is not a ClipFactory plan."
@@ -483,17 +522,17 @@ async def _credit_paid_invoice(
     reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
     if reason is None:
         return None
-    chosen: tuple[str, int] | None = None
+    chosen: tuple[str, int, str | None] | None = None
     for line in await _invoice_lines(invoice):
         if (line.get("amount") or 0) < 0:
             continue  # the unused time of the previous price, credited back
         price_id = invoice_line_price_id(line)
         end = (line.get("period") or {}).get("end")
         if price_id and end and (chosen is None or int(end) > chosen[1]):
-            chosen = (price_id, int(end))
+            chosen = (price_id, int(end), invoice_line_product_id(line))
     if chosen is None:
         return f"invoice {invoice.get('id')}: no paid plan line, no credits granted"
-    plan_code = await _plan_for_price(conn, chosen[0])
+    plan_code = await _plan_for_price(conn, chosen[0], chosen[2])
     if plan_code is None:
         return (
             f"invoice {invoice.get('id')}: price {chosen[0]} is not a ClipFactory plan, "
@@ -553,9 +592,9 @@ HANDLED_EVENT_TYPES = (
 async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
     """Store the event; True when it still has to be processed.
 
-    An event that failed before (stored with its error, never processed) is
-    processed again when Stripe delivers it again, e.g. with "Resend" in the
-    Dashboard: that is how a failed event is replayed.
+    An event that could not be applied, or only in part, keeps processed_at empty
+    and its error. It is applied again when Stripe delivers it again, e.g. with
+    "Resend" in the Dashboard once the cause is fixed: every step is idempotent.
     """
     payload_json = json.dumps(event.to_dict(), default=str)
     row = await conn.fetchrow(
@@ -577,7 +616,8 @@ async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
 async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | None:
     """Apply one event inside the caller's transaction.
 
-    Returns what a human must look at (the event is still marked processed), or None.
+    Returns what a human must look at (what could be applied is kept, and the event
+    stays open so that it can be replayed), or None.
     """
     event_type = event["type"]
     if event_type not in HANDLED_EVENT_TYPES:
@@ -631,11 +671,13 @@ async def _record_failed_event(pool: asyncpg.Pool, event: stripe.Event, error: s
 
 
 async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
-    """Apply one verified Stripe event exactly once: 'processed', 'duplicate' or 'failed'.
+    """Apply one verified Stripe event exactly once.
 
-    Raises WebhookRetry for a transient failure (answer 503: Stripe retries). A
-    permanent failure is kept in stripe_events with its error, logged, and
-    answered normally, so it neither loops for three days nor disappears.
+    Returns 'processed', 'duplicate', 'needs_attention' (applied in part: a price or
+    an account is missing on our side) or 'failed'. The last two are kept open in
+    stripe_events with their error, logged, and answered normally, so they neither
+    loop for three days nor disappear. Raises WebhookRetry for a transient failure
+    (answer 503: Stripe retries).
     """
     try:
         async with pool.acquire() as conn, conn.transaction():
@@ -643,7 +685,8 @@ async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
                 return "duplicate"
             issue = await handle_event(conn, event)
             await conn.execute(
-                "update stripe_events set processed_at = now(), error = $2 where event_id = $1",
+                "update stripe_events set error = $2, "
+                "processed_at = case when $2::text is null then now() end where event_id = $1",
                 event["id"],
                 issue,
             )
@@ -666,4 +709,5 @@ async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
             event_type=event["type"],
             issue=issue,
         )
+        return "needs_attention"
     return "processed"

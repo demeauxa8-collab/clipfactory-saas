@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import asyncpg
 import pytest
 
 from app.services import billing
@@ -41,6 +42,7 @@ def stripe_settings(monkeypatch: pytest.MonkeyPatch) -> None:
             stripe_secret_key="sk_test_placeholder",
             stripe_starter_price_id="price_starter",
             web_base_url="https://example.com",
+            env="dev",
         ),
     )
 
@@ -80,6 +82,23 @@ async def test_webhook_uses_billed_price_even_if_metadata_is_stale() -> None:
     assert await billing._plan_code_for_subscription(conn, sub) == "pro"  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("error", [
+    asyncpg.AdminShutdownError,  # the database restarts
+    asyncpg.QueryCanceledError,  # statement timeout
+    asyncpg.TooManyConnectionsError,
+    asyncpg.LockNotAvailableError,
+    asyncpg.InternalServerError,  # how the Supabase pooler reports a lost backend
+])
+def test_a_database_in_trouble_is_retried_by_stripe(error: type[Exception]) -> None:
+    """Answering 200 here would leave a paying customer without credits."""
+    assert issubclass(error, billing.TRANSIENT_ERRORS)
+
+
+@pytest.mark.parametrize("error", [asyncpg.UniqueViolationError, KeyError, billing.BillingError])
+def test_a_wrong_event_does_not_loop_for_three_days(error: type[Exception]) -> None:
+    assert not issubclass(error, billing.TRANSIENT_ERRORS)
+
+
 class CheckoutConnection(Connection):
     pass
 
@@ -95,6 +114,9 @@ def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     monkeypatch.setattr(billing.stripe.checkout.Session, "create", create)
     monkeypatch.setattr(
         billing.stripe.checkout.Session, "list", lambda **_kwargs: SimpleNamespace(data=[])
+    )
+    monkeypatch.setattr(
+        billing.stripe.Subscription, "list", lambda **_kwargs: SimpleNamespace(data=[])
     )
     return sessions
 

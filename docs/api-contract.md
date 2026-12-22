@@ -253,9 +253,11 @@ replayed can therefore never bring back an older state.
 | `invoice.paid` | Writes the state, then grants credits for the period the invoice paid, from its lines: `subscription_create` -> `subscription_grant`, `subscription_cycle` -> `subscription_renewal`, `subscription_update` (prorated upgrade) -> `upgrade_grant`. A period (subscription, period end) is topped up to its plan's credits and never beyond (`subscription_period_credits`): an upgrade and the renewal of the same period, in any order, add up to the higher plan only. |
 
 Credits therefore arrive only once a payment has succeeded (a SEPA debit, for
-instance, credits when it clears). A price that is not a ClipFactory plan never
-blocks: the subscription keeps its known plan, the invoice grants nothing, and
-the event is stored with the reason in `stripe_events.error`.
+instance, credits when it clears). The plan is found by price, then by product
+(`clipfactory_starter`, `clipfactory_pro`): after a price change, subscribers who
+keep the previous price keep being credited. A price that is not a ClipFactory
+plan never blocks: the subscription keeps its known plan, the invoice grants
+nothing yet, and the event stays open with the reason in `stripe_events.error`.
 
 The endpoint subscribes to exactly `billing.HANDLED_EVENT_TYPES` on
 `billing.STRIPE_API_VERSION` (2025-04-30.basil); `ops/stripe/bootstrap.py`
@@ -270,13 +272,21 @@ customer (`customer_update`), and accept promotion codes.
 
 Idempotency and failures: every event and its business changes are committed in
 one database transaction; a processed event delivered again is a no-op (200).
-A transient failure (Stripe or the database unreachable, a lock conflict)
-returns 503 and Stripe retries. Any other failure is stored in `stripe_events`
-(`error` set, `processed_at` empty), logged as `stripe.webhook.failed`, and
-answered 200, so it does not loop for three days; once fixed, "Resend" in the
-Stripe Dashboard processes it again. Events that were processed but need a
-person (a second live subscription for one account, an unknown price) keep
-their reason in `error` and are logged as `stripe.webhook.needs_attention`.
+A transient failure (Stripe or the database unreachable or restarting, a lock
+conflict) returns 503 and Stripe retries. Any other failure is stored in
+`stripe_events` (`error` set, `processed_at` empty), logged as
+`stripe.webhook.failed`, and answered 200, so it does not loop for three days.
+An event that needs a person (an unknown price or account, a second live
+subscription) is stored the same way and logged as
+`stripe.webhook.needs_attention`; what could be applied is kept. Once the cause is
+fixed, "Resend" in the Stripe Dashboard applies either kind again. Open events:
+`select event_id, event_type, error from stripe_events where processed_at is null;`
+(`ops/macos/doctor.sh` fails while there is one).
+
+`POST /billing/checkout` refuses a second subscription even before its webhook has
+arrived: under the account's lock it also asks Stripe for the customer's
+subscriptions. With `ENV=prod` and a Stripe **test** key, only administrators can
+open a Checkout: test cards must not buy real credits on the public site.
 
 Signature replay window: `apps/api/app/services/billing.py::construct_event()` uses `stripe.Webhook.construct_event(...)` without overriding the SDK tolerance, so Stripe's default 5-minute timestamp tolerance applies. This is acceptable for V1 because webhook payloads are only accepted over HTTPS and duplicate events are rejected by the `stripe_events.event_id` primary key before business logic runs.
 
