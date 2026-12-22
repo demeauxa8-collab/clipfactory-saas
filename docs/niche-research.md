@@ -131,15 +131,23 @@ Language defaults to French. Repeating creation while an identical research
 request is active returns that run. Changing its language or niche returns 409
 `niche_research_in_progress`.
 
-`inspiration_urls` is optional: supply none or **3–10 distinct full public video
-URLs**. TikTok `/@handle/video/id`, Instagram `/reel/id/` or `/reels/id/`, and
-YouTube `/shorts/id`, `/watch?v=id`, `youtu.be/id` are accepted over HTTPS only.
+`inspiration_urls` is optional: supply none or **3–10 distinct public video URLs**,
+over HTTPS only. The hosts are a closed list and the stored URL is rebuilt, never
+copied from the input:
+
+| Platform | Accepted forms |
+| --- | --- |
+| TikTok | `/@handle/video/id`; share links `vm.tiktok.com/code`, `vt.tiktok.com/code`, `/t/code` |
+| Instagram | `/reel/id`, `/reels/id`, `/handle/reel/id`, on `instagram.com` or `instagr.am` |
+| YouTube | `/shorts/id`, `/watch?v=id`, `youtu.be/id` |
+
 YouTube aliases become canonical Shorts candidate URLs and are duration-checked
-after extraction. Tracking parameters/fragments are discarded; normalized
-duplicates, profiles, playlists, foreign hosts and shortened TikTok redirects
-are rejected with 422. Expand a shortened TikTok share URL to its full video URL
-before submission. The response includes the normalized `inspiration_urls`.
-An active request with a different set of links returns 409.
+after extraction. A share link is followed once, by the worker, and only counts if it
+leads to a TikTok video; two links to the same video make one piece of evidence.
+Tracking parameters/fragments are discarded; normalized duplicates, profiles,
+playlists and foreign hosts are rejected with 422. The response includes the
+normalized `inspiration_urls`. An active request with a different set of links
+returns 409.
 
 ```json
 {
@@ -204,7 +212,15 @@ the profile labels results as **candidates**, since duration and a hashtag do no
 prove vertical/square format. See the [official search parameters](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
 and [Shorts eligibility](https://support.google.com/youtube/answer/15424877).
 
-yt-dlp runs in a bounded subprocess with `--skip-download --write-auto-subs
+yt-dlp runs through `app/niche/providers/ytdlp_guard.py`, in a process that inherits no
+environment variable (no key, database URL or proxy). Its audit hook only lets it
+resolve the platforms' own hosts, only connect to public addresses on port 443, never
+start another program and never write more than 2 MB to a file. This holds for redirects
+and for a DNS answer pointing inside the private network; a refusal is logged as
+`niche.destination_refused`. The extractor list is closed too: without `generic`,
+yt-dlp cannot fetch an arbitrary address.
+
+It is called with `--skip-download --write-auto-subs
 --write-subs --dump-single-json --no-simulate`, no playlist, config, plugins,
 cookies, browser credentials or persistent cache. Its installed CLI parser is
 tested to ensure video download remains disabled despite `--no-simulate`.

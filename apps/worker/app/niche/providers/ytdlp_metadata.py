@@ -23,11 +23,16 @@ from ..models import (
     VideoAnalysis,
     add_view_velocity,
     inspiration_url,
+    is_share_link,
 )
 from ..settings import NicheSettings
 from ..validator import clean_untrusted_text
+from .ytdlp_guard import REFUSED
 
 log = structlog.get_logger()
+_GUARD = Path(__file__).with_name("ytdlp_guard.py")
+# Never "generic": it would fetch any address a page points to.
+_EXTRACTORS = "youtube,TikTok,Instagram,vm.tiktok"
 _LANGUAGES = {
     "fr": ("fr", "fr-FR", "fr-CA", "fra-FR", "en", "en-US", "en-GB", "eng-US"),
     "en": ("en", "en-US", "en-GB", "eng-US"),
@@ -118,15 +123,22 @@ class YtDlpMetadataProvider:
         self.settings = settings
         self.budget = budget
 
-    async def _extract(self, url: str, lang: str) -> tuple[dict, VideoAnalysis]:
+    async def _extract(self, url: str, lang: str) -> tuple[str, dict, VideoAnalysis]:
+        """Final canonical URL, raw metadata and observations of one video."""
         url = inspiration_url(url)
         if lang not in ("fr", "en"):
             raise ResearchError("metadata_invalid_language", "Unsupported subtitle language.")
         with tempfile.TemporaryDirectory(prefix="niche-metadata-") as temporary:
             command = [
                 sys.executable,
-                "-m",
-                "yt_dlp",
+                "-I",
+                str(_GUARD),
+                "--use-extractors",
+                _EXTRACTORS,
+                "--proxy",
+                "",
+                "--no-js-runtimes",
+                "--no-remote-components",
                 "--ignore-config",
                 "--no-plugin-dirs",
                 "--no-cache-dir",
@@ -164,6 +176,9 @@ class YtDlpMetadataProvider:
                 process = await asyncio.create_subprocess_exec(
                     *command,
                     cwd=temporary,
+                    # Nothing inherited: the worker's own environment holds the database
+                    # URL and the provider keys, and may define a proxy.
+                    env={"PATH": "/usr/bin:/bin", "HOME": temporary, "TMPDIR": temporary},
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
@@ -194,14 +209,16 @@ class YtDlpMetadataProvider:
                         task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
                 await process.wait()
+            if returncode == REFUSED:
+                log.warning("niche.destination_refused", platform=url.split("/")[2])
             try:
                 if self.budget is not None:
                     self.budget.record_response("yt_dlp", stdout)
                 metadata = json.loads(stdout)
                 if not isinstance(metadata, dict) or metadata.get("_type", "video") != "video":
                     raise ValueError("not an individual video")
-                returned_url = inspiration_url(metadata.get("webpage_url", url))
-                if returned_url != url:
+                final_url = inspiration_url(metadata.get("webpage_url", url))
+                if is_share_link(final_url) or (final_url != url and not is_share_link(url)):
                     raise ValueError("unexpected video")
             except (TypeError, ValueError) as exc:
                 raise ResearchError(
@@ -230,11 +247,10 @@ class YtDlpMetadataProvider:
                 # yt-dlp can emit usable metadata before a subtitle request fails.
                 log.warning("niche.subtitle_fetch_failed", code="subtitle_fetch_failed")
                 analysis.limitations.append("subtitle_fetch_failed")
-            return metadata, analysis
+            return final_url, metadata, analysis
 
     async def collect(self, url: str, lang: str) -> Evidence:
-        url = inspiration_url(url)
-        metadata, analysis = await self._extract(url, lang)
+        url, metadata, analysis = await self._extract(url, lang)
         now = datetime.now(UTC)
         try:
             if not isinstance(metadata.get("title"), str):
@@ -308,7 +324,7 @@ class YtDlpMetadataProvider:
     async def enrich(self, evidence: Evidence, lang: str) -> Evidence:
         """Keep official API statistics and their collection date authoritative."""
         try:
-            _metadata, analysis = await self._extract(evidence.url, lang)
+            _url, _metadata, analysis = await self._extract(evidence.url, lang)
         except ResearchError as exc:
             log.warning("niche.subtitle_unavailable", code=exc.code)
             analysis = VideoAnalysis(limitations=[exc.code, "no_visual_or_audio_analysis"])

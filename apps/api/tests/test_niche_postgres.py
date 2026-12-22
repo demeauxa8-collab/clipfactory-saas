@@ -587,7 +587,8 @@ INSPIRATIONS = [
         ["https://127.0.0.1/a", *INSPIRATIONS[1:]],
         ["https://www.tiktok.com.evil.example/@fixture/video/123", *INSPIRATIONS[1:]],
         ["https://www.instagram.com/fixture/", *INSPIRATIONS[1:]],
-        ["https://vm.tiktok.com/short/", *INSPIRATIONS[1:]],
+        ["https://bit.ly/fixture", *INSPIRATIONS[1:]],
+        ["https://vm.tiktok.com.evil.example/ZMfixture/", *INSPIRATIONS[1:]],
     ],
 )
 async def test_invalid_inspirations_rejected_before_enqueue(db, web, urls):
@@ -607,6 +608,11 @@ async def test_invalid_inspirations_rejected_before_enqueue(db, web, urls):
         "https://www.youtube.com/watch?v=fixture0002&list=private",
         "https://instagram.com/reels/FixtureAbcd/?igsh=private#fragment",
         "https://m.tiktok.com/@fixture/video/1234567890123456789?tracking=private",
+        "https://vm.tiktok.com/ZMfixture/?_t=private",
+        "https://vt.tiktok.com/ZSfixture",
+        "https://www.tiktok.com/t/ZTfixture/",
+        "https://instagr.am/reel/FixtureAbcd/",
+        "https://www.instagram.com/fixture.name/reel/FixtureAbcd/",
     ],
 )
 def test_api_worker_url_contracts_match(url):
@@ -641,6 +647,7 @@ async def test_inspirations_end_to_end_and_never_shared(
 
     async def extract(self, url, language):
         return (
+            url,
             {
                 "title": "Concrete advice",
                 "duration": 23.5,

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -152,6 +153,10 @@ async def test_public_inspiration_metadata_and_no_media(settings, extractor, url
     assert options["noplaylist"] and options["cachedir"] is False
     assert options.get("cookiefile") is None and options.get("cookiesfrombrowser") is None
     assert "--ignore-config" in command and "--no-plugin-dirs" in command
+    # A closed extractor list: "generic" would fetch any address found in a page.
+    assert options["allowed_extractors"] == ["youtube", "TikTok", "Instagram", "vm.tiktok"]
+    assert options["proxy"] == "" and options["js_runtimes"] == {}
+    assert command[1:3] == ("-I", str(Path(metadata_module.__file__).with_name("ytdlp_guard.py")))
     assert command[-2:] == ("--", url)
     assert not Path(command[command.index("--paths") + 1]).exists()
     if lang == "fr":
@@ -173,7 +178,10 @@ async def test_public_inspiration_metadata_and_no_media(settings, extractor, url
         "https://www.youtube.com/playlist?list=a",
         "https://user:pass@www.youtube.com/shorts/fixture0001",
         "https://www.tiktok.com/@fixture/video/123\n",
-        "https://vm.tiktok.com/short/",
+        "https://vm.tiktok.com/",
+        "https://vm.tiktok.com/../@fixture/video/123",
+        "https://vm.tiktok.com.evil.example/ZMfixture/",
+        "https://bit.ly/fixture",
         "https://www.instagram.com:42/reel/a/",
         "https://www.tiktok.com/@fixture/video/%31",
     ],
@@ -197,6 +205,11 @@ async def test_invalid_urls_never_start_extractor(settings, monkeypatch, url):
             "https://instagram.com/reels/Ab_cd/?igsh=private#fragment",
             "https://www.instagram.com/reel/Ab_cd/",
         ),
+        ("https://instagr.am/reel/Ab_cd/", "https://www.instagram.com/reel/Ab_cd/"),
+        ("https://www.instagram.com/a.name/reel/Ab_cd/", "https://www.instagram.com/reel/Ab_cd/"),
+        ("https://vm.tiktok.com/ZMfixture?_t=private", "https://vm.tiktok.com/ZMfixture/"),
+        ("https://vt.tiktok.com/ZSfixture/", "https://vt.tiktok.com/ZSfixture/"),
+        ("https://tiktok.com/t/ZTfixture", "https://www.tiktok.com/t/ZTfixture/"),
         ("https://youtu.be/fixture0001?si=private", URLS[2]),
         ("https://www.youtube.com/watch?v=fixture0001&list=private", URLS[2]),
     ],
@@ -371,6 +384,46 @@ async def test_short_inspiration_requires_short_duration_and_matching_url(settin
     )
     with pytest.raises(ResearchError, match="unavailable"):
         await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")
+
+
+async def test_share_link_becomes_the_video_it_leads_to(settings, extractor):
+    extractor(metadata={"title": "Shared", "webpage_url": URLS[0] + "?_r=1&_t=private"})
+    provider = YtDlpMetadataProvider(settings)
+    result = await provider.collect("https://vm.tiktok.com/ZMfixture/", "fr")
+    assert result.url == URLS[0] and result.kind == "tiktok_video"
+    # An expired link leads to the home page, a chained one to another share link.
+    for target in ("https://www.tiktok.com/?_r=1", "https://vt.tiktok.com/ZSfixture/"):
+        extractor(metadata={"title": "Shared", "webpage_url": target})
+        with pytest.raises(ResearchError, match="unavailable"):
+            await provider.collect("https://vm.tiktok.com/ZMfixture/", "fr")
+
+
+async def test_two_links_to_one_video_make_one_piece_of_evidence(settings, evidence, monkeypatch):
+    monkeypatch.setattr(worker_module.YouTubeProvider, "search", AsyncMock(return_value=[]))
+    monkeypatch.setattr(worker_module.ExaProvider, "search", AsyncMock(return_value=[]))
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], [], [])))
+
+    async def collect(self, url, lang):
+        return evidence.model_copy(
+            update={"id": uuid4(), "url": URLS[0], "source": "client_inspiration"}
+        )
+
+    monkeypatch.setattr(worker_module.YtDlpMetadataProvider, "collect", collect)
+    repo = AsyncMock()
+    run = {
+        "id": "fixture",
+        "campaign_id": "fixture",
+        "niche_key": "podcast",
+        "lang": "fr",
+        "max_cost_usd": Decimal("0.50"),
+        "expires_at": evidence.expires_at,
+        "inspiration_urls": ["https://vm.tiktok.com/ZMfixture/", URLS[0]],
+    }
+    await worker_module.process_run(run, repo, settings)
+    stored = [e for call in repo.evidence.await_args_list for e in call.args[1]]
+    assert [e.url for e in stored] == [URLS[0]]
+    coverage = repo.finish.call_args.kwargs["profile"]["coverage"]
+    assert coverage["client_inspiration_evidence_ids"] == [str(stored[0].id)]
 
 
 def test_average_velocity_has_no_artificial_day_floor():

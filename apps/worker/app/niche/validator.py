@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Literal
@@ -172,7 +173,7 @@ def build_profile(
     *,
     expires_at: datetime,
     gaps: list[str] | None = None,
-    inspiration_urls: list[str] | None = None,
+    client_urls: Collection[str] = (),
     third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
     videos = [e for e in evidence if e.kind != "web_page"]
@@ -232,7 +233,7 @@ def build_profile(
                 for platform in sorted({e.platform for e in videos})
             },
             "client_inspiration_evidence_ids": [
-                str(e.id) for e in evidence if e.url in (inspiration_urls or [])
+                str(e.id) for e in evidence if e.url in client_urls
             ],
             "third_party_discovery": third_party_status,
             "youtube_shorts_classification": "candidates_duration_only_not_verified_shorts",

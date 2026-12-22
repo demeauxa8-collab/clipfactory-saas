@@ -45,6 +45,7 @@ async def process_run(
 
     budget = Budget(min(run["max_cost_usd"], settings.niche_max_cost_usd), checkpoint=checkpoint)
     evidence, items, gaps, hashes = [], [], [], []
+    client_urls: set[str] = set()
     error_code = None
     try:
         metadata = YtDlpMetadataProvider(settings, budget)
@@ -89,6 +90,7 @@ async def process_run(
         # or the generic cross-campaign cache, and each URL can fail independently.
         await repository.step(run["id"], "inspirations")
         known_urls = {e.url for e in evidence}
+        client_urls.update(run.get("inspiration_urls", []))
         requests = [
             (i, u) for i, u in enumerate(run.get("inspiration_urls", [])) if u not in known_urls
         ]
@@ -108,9 +110,14 @@ async def process_run(
                 log.warning("niche.inspiration_failed", index=index, code=result.code)
                 gaps.append(f"inspiration_{index + 1}_{result.code}")
                 error_code = result.code
-            else:
+            elif result.url not in known_urls:
+                # Two links can lead to the same video once a share link is followed.
+                known_urls.add(result.url)
+                client_urls.add(result.url)
                 await repository.evidence(run["id"], [result])
                 evidence.append(result)
+            else:
+                client_urls.add(result.url)
         await repository.step(run["id"], "synthesis")
         items, synthesis_gaps, hashes = await synthesize(
             evidence, run["niche_key"], run["lang"], settings, budget
@@ -136,7 +143,7 @@ async def process_run(
         evidence,
         expires_at=run["expires_at"],
         gaps=gaps,
-        inspiration_urls=run.get("inspiration_urls", []),
+        client_urls=client_urls,
         third_party_status=(
             "disabled_no_approved_provider"
             if not settings.niche_third_party_discovery_enabled

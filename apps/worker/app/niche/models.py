@@ -44,8 +44,19 @@ class ResearchError(RuntimeError):
         self.code = code
 
 
+def is_share_link(url: str) -> bool:
+    """True for a canonical TikTok share link, which redirects once to its video."""
+    return url.startswith(
+        ("https://vm.tiktok.com/", "https://vt.tiktok.com/", "https://www.tiktok.com/t/")
+    )
+
+
 def inspiration_url(value: str) -> str:
-    """Accept individual public videos only; discard tracking parameters."""
+    """Accept individual public videos only; discard tracking parameters.
+
+    The result is rebuilt from a closed list of hosts, never copied from the input.
+    ``apps/api/app/niche_schemas.py`` applies the same contract at admission.
+    """
     if not isinstance(value, str) or len(value) > 2048 or any(ord(c) < 33 for c in value):
         raise ValueError("invalid inspiration URL")
     parsed = urlsplit(public_url(value))
@@ -59,15 +70,24 @@ def inspiration_url(value: str) -> str:
             return f"https://www.youtube.com/shorts/{ids[0]}"
     if host == "youtu.be" and re.fullmatch(r"/[A-Za-z0-9_-]{11}/?", parsed.path):
         return f"https://www.youtube.com/shorts/{parsed.path.strip('/')}"
-    if host in ("instagram.com", "www.instagram.com"):
-        match = re.fullmatch(r"/reels?/([A-Za-z0-9_-]{1,64})/?", parsed.path)
+    if host in ("instagram.com", "www.instagram.com", "instagr.am", "www.instagr.am"):
+        match = re.fullmatch(
+            r"(?:/[A-Za-z0-9_.]{1,30})?/reels?/([A-Za-z0-9_-]{1,64})/?", parsed.path
+        )
         if match:
             return f"https://www.instagram.com/reel/{match[1]}/"
     if host in ("tiktok.com", "www.tiktok.com", "m.tiktok.com"):
         match = re.fullmatch(r"/(@[A-Za-z0-9_.]{1,64})/video/(\d{1,32})/?", parsed.path)
         if match:
             return f"https://www.tiktok.com/{match[1]}/video/{match[2]}"
-    raise ValueError("expected a full TikTok video, Instagram Reel or YouTube Shorts URL")
+        match = re.fullmatch(r"/t/([A-Za-z0-9]{5,32})/?", parsed.path)
+        if match:
+            return f"https://www.tiktok.com/t/{match[1]}/"
+    if host in ("vm.tiktok.com", "vt.tiktok.com"):
+        match = re.fullmatch(r"/([A-Za-z0-9]{5,32})/?", parsed.path)
+        if match:
+            return f"https://{host}/{match[1]}/"
+    raise ValueError("expected a TikTok video, Instagram Reel or YouTube Shorts URL")
 
 
 class SubtitleCue(BaseModel):

@@ -31,15 +31,25 @@ def canonical_inspiration_url(value: str) -> str:
             return f"https://www.youtube.com/shorts/{ids[0]}"
     if host == "youtu.be" and re.fullmatch(r"/[A-Za-z0-9_-]{11}/?", parsed.path):
         return f"https://www.youtube.com/shorts/{parsed.path.strip('/')}"
-    if host in ("instagram.com", "www.instagram.com"):
-        match = re.fullmatch(r"/reels?/([A-Za-z0-9_-]{1,64})/?", parsed.path)
+    if host in ("instagram.com", "www.instagram.com", "instagr.am", "www.instagr.am"):
+        match = re.fullmatch(
+            r"(?:/[A-Za-z0-9_.]{1,30})?/reels?/([A-Za-z0-9_-]{1,64})/?", parsed.path
+        )
         if match:
             return f"https://www.instagram.com/reel/{match[1]}/"
     if host in ("tiktok.com", "www.tiktok.com", "m.tiktok.com"):
         match = re.fullmatch(r"/(@[A-Za-z0-9_.]{1,64})/video/(\d{1,32})/?", parsed.path)
         if match:
             return f"https://www.tiktok.com/{match[1]}/video/{match[2]}"
-    raise ValueError("expected a full TikTok video, Instagram Reel or YouTube Shorts URL")
+        match = re.fullmatch(r"/t/([A-Za-z0-9]{5,32})/?", parsed.path)
+        if match:
+            return f"https://www.tiktok.com/t/{match[1]}/"
+    # Share links copied from the TikTok app. The worker follows their single redirect.
+    if host in ("vm.tiktok.com", "vt.tiktok.com"):
+        match = re.fullmatch(r"/([A-Za-z0-9]{5,32})/?", parsed.path)
+        if match:
+            return f"https://{host}/{match[1]}/"
+    raise ValueError("expected a TikTok video, Instagram Reel or YouTube Shorts URL")
 
 
 class ResearchCreate(BaseModel):
