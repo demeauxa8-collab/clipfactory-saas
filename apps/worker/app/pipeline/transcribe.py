@@ -264,9 +264,10 @@ RETRY_WAITS_SECONDS = (2.0, 10.0)
 # Three providers serve whisper-large-v3 behind OpenRouter, and it picks one per
 # request. Measured on the same audio (2026-12-22, 3 min of French, 3 of
 # English): Groq returned 43 words starting before the previous one, 38 running
-# over the next, and onsets 60-100 ms late; DeepInfra and Together had none of
-# either and were 10-40 ms late. DeepInfra is also the cheapest. The others stay
-# as OpenRouter's own fallbacks.
+# over the next, and onsets 60-100 ms late after a pause; DeepInfra and Together
+# had none of either and were 10-40 ms late. Inside running speech Together's
+# words start about 150 ms after DeepInfra's. DeepInfra is also the cheapest. The
+# others stay as OpenRouter's own fallbacks.
 STT_PROVIDER_ORDER = ("deepinfra", "together")
 
 
