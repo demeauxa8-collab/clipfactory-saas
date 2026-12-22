@@ -32,9 +32,8 @@ def presigned_get_url(key: str, expires_in: int = 600) -> str:
     settings = get_settings()
     if settings.storage_backend == "local":
         exp = int(time.time()) + expires_in
-        sig = hmac.new(
-            settings.media_signing_secret.encode("utf-8"), f"{key}|{exp}".encode(), hashlib.sha256
-        ).hexdigest()
+        sig = hmac.new(settings.media_signing_secret.encode("utf-8"),
+                       f"{key}|{exp}".encode(), hashlib.sha256).hexdigest()
         base = (settings.media_base_url or settings.api_base_url).rstrip("/")
         return f"{base}/media/{quote(key, safe='/')}?exp={exp}&sig={sig}"
     client = _s3_client()
