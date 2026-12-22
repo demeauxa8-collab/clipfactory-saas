@@ -24,7 +24,7 @@ import { ClipDialog, SaveOne } from "./clip-dialog";
 import { ClipFrame } from "./clip-frame";
 import { useAgency } from "./context";
 import { campaignLabel, copy, isRefusal, isReturned, momentIn, watchTime } from "./copy";
-import { AgencyHeader, AgencyMain, useShell } from "./shell";
+import { AgencyHeader, AgencyMain, focusNext, useShell } from "./shell";
 import { movingOf, stepsOf, type Moving, type Task } from "./todo";
 import { movingWords, TodoRow } from "./todo-row";
 import type { Clip, ClipState } from "./types";
@@ -138,6 +138,8 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
     setBusy(false);
     savedAt.current = Date.now();
     agency.markFetched(ids);
+    // The download button has left with its work: the keyboard goes on to the next step.
+    focusNext();
   };
   const giveBack = (list: Clip[]) => {
     // The button has just taken the place of the download: a double click stops there.

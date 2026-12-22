@@ -188,7 +188,7 @@ function Intro({
     <Frame agency={agency} center>
       <div aria-hidden="true" className="flex gap-1.5">
         {clips.slice(0, SHOWN).map((clip, index) => (
-          <span key={clip.id} className="relative block max-w-24 min-w-0 flex-1">
+          <span key={clip.id} className="relative block max-w-24 min-w-0 flex-1">
             <ClipFrame clip={clip} className="w-full" />
             {index === SHOWN - 1 && clips.length > SHOWN ? (
               <span className="absolute inset-0 flex items-center justify-center rounded-sm bg-film/75 text-[16px] font-semibold text-film-foreground">
@@ -223,7 +223,7 @@ function Intro({
             onName(event.target.value);
             setMissing(false);
           }}
-          className="mt-1.5 h-11 text-[16px]"
+          className="mt-1.5 h-11 text-[16px]"
         />
         <p
           id={`${id}-hint`}
@@ -232,7 +232,7 @@ function Intro({
         >
           {missing ? t.nameError : t.nameHint}
         </p>
-        <Button type="submit" className="mt-5 h-13 w-full text-[16px] max-md:h-13">
+        <Button type="submit" className="mt-5 h-13 w-full text-[16px] max-md:h-13">
           {done ? t.resume(done + 1) : t.start(clips.length)}
         </Button>
       </form>

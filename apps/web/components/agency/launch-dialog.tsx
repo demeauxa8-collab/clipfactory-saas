@@ -165,10 +165,19 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
     }
   }
 
+  /** A paste or a drop brings a whole link; typed by hand, it is whole only on Enter or when the field is left. */
+  function change(event: React.ChangeEvent<HTMLInputElement>) {
+    const how = (event.nativeEvent as InputEvent).inputType ?? "";
+    if (/^insert(FromPaste|FromDrop|ReplacementText)$/.test(how)) return void take(event.target.value);
+    setText(event.target.value);
+    setError(null);
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault();
     // An Enter key held down a little long must not answer two screens at once.
     if (reading || asking || Date.now() - shownAt.current < 400) return;
+    if (typing && linksIn(text).some((link) => !sources.some((source) => source.url === link))) return void take(text);
     if (!ready.length) {
       setError(text.trim() ? t.errors.invalid : t.errors.empty);
       fieldRef.current?.focus();
@@ -238,7 +247,11 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
               placeholder={t.placeholder}
               aria-invalid={error ? true : undefined}
               aria-describedby={`${id}-hint`}
-              onChange={(event) => void take(event.target.value)}
+              onChange={change}
+              onBlur={() => {
+                // Not when the window goes to another app, nor twice for a link already refused.
+                if (document.hasFocus() && !error && linksIn(text).length) void take(text);
+              }}
               className={cn("h-12 text-[16px] max-md:h-13", !text && "pr-28")}
             />
             {text ? null : (

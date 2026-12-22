@@ -40,3 +40,9 @@
     width: auto;
   }
 }
+
+/* The player's own ring sits outside the film, on the page: it takes the page's ring,
+   not the film's white, which vanishes on a light theme. Its buttons keep theirs. */
+[data-player] [role="region"]:focus-visible {
+  outline-color: var(--color-ring);
+}
