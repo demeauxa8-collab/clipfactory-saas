@@ -1,0 +1,406 @@
+schema_version: "1"
+id: lifestyle_vlog
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Lifestyle visuel et vlog", en: "Visual lifestyle and vlog" }
+definition:
+  fr: "Journal filmé, voyage, routine, défi du quotidien : plusieurs lieux, de la voix off, de la musique et de longs passages sans parole. Les meilleurs moments sont visuels, émotionnels ou drôles, et le transcript n'en voit qu'une partie. C'est la moitié « visuelle » de la priorité « lifestyle et développement personnel » ; la moitié parlée relève de personal_development."
+  en: "Filmed diary, travel, routine, everyday challenge: several places, voice-over, music and long stretches without speech. The best moments are visual, emotional or funny, and the transcript sees only part of them. It is the visual half of the 'lifestyle and personal development' priority; the spoken half belongs to personal_development."
+
+routing:
+  cues:
+    fr: ["Plusieurs lieux et beaucoup de plans sans parole", "Musique, voix off, montage rapide déjà présent dans la source", "La valeur est dans ce qu'on voit plus que dans ce qu'on dit"]
+    en: ["Several places and many shots without speech", "Music, voice-over, fast editing already in the source", "The value is in what you see more than in what is said"]
+  neighbours:
+    - type: personal_development
+      rule: { fr: "Si la personne parle face caméra de sa vie et en tire une leçon : prendre personal_development, qui est servi aujourd'hui.", en: "If the person talks to camera about their life and draws a lesson: use personal_development, which is served today." }
+    - type: stream_gaming
+      rule: { fr: "Si c'est un direct avec un chat : prendre stream_gaming.", en: "If it is a live with a chat: use stream_gaming." }
+
+typical_sources:
+  - { fr: "Vlog de voyage ou d'aventure", en: "Travel or adventure vlog" }
+  - { fr: "Journée type, routine, « 24 h avec… »", en: "Day in the life, routine, '24 hours with…'" }
+  - { fr: "Défi filmé à plusieurs", en: "Filmed group challenge" }
+
+signals:
+  - id: speech
+    importance: medium
+    pipeline_support: supported
+    how_used: { fr: "Utile quand la personne parle ; muet ou couvert de musique sur beaucoup de plans, il ne dit rien des moments forts visuels.", en: "Useful when the person speaks; silent or covered by music on many shots, it says nothing about visual highlights." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: visual
+    importance: high
+    pipeline_support: partial
+    how_used: { fr: "Lieu, action, émotion visible : la carte vidéo décrit des images sans le son sur les sources de plus de 5 min ; décrire n'est pas choisir un moment fort.", en: "Place, action, visible emotion: the video map describes frames without sound on sources over 5 minutes; describing is not choosing a highlight." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audio_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Rires, cris, musique qui monte, silence : indices de moments non parlés ; aucune carte audio n'est appelée.", en: "Laughter, shouts, rising music, silence: hints of unspoken moments; no audio map is called." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: scene_change
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Changements de lieu et de plan : bornes naturelles d'une scène, repérées pour choisir des images à analyser et pour le fondu entre deux segments, jamais pour borner un clip.", en: "Place and shot changes: natural scene boundaries, spotted to pick frames to analyse and for the dip between two segments, never to bound a clip." }
+    evidence: { level: cited, sources: [internal_audit_pipeline, code_worker_pipeline] }
+
+brief:
+  intro:
+    fr: "Un vlog se clippe pour une émotion ou un récit : le brief dit lequel, et si la musique et les personnes filmées sont acceptées."
+    en: "A vlog is clipped for an emotion or a story: the brief says which, and whether the music and the people filmed are acceptable."
+  base_overrides:
+    - key: music_policy
+      required: true
+      help: { fr: "Les vlogs portent souvent une musique de tiers : la garder expose à un blocage ou à une revendication.", en: "Vlogs often carry third-party music: keeping it risks a block or a claim." }
+      examples: { fr: ["no_third_party_music"], en: ["no_third_party_music"] }
+  fields:
+    - key: moment_type
+      required: true
+      kind: enum
+      options: [funny, emotional, inspiring, adventure, useful_tip]
+      label: { fr: "Type de moment recherché", en: "Moment type wanted" }
+      help: { fr: "Un vlog n'a pas une chute unique : dire ce que l'on veut faire ressentir.", en: "A vlog has no single punchline: say what feeling is wanted." }
+      examples: { fr: ["funny : un imprévu qui tourne mal, avec de l'autodérision"], en: ["funny: a mishap that goes wrong, with self-mockery"] }
+      consumed_by: [selection_prompt, editorial_audit, judge]
+    - key: source_style
+      required: true
+      kind: enum
+      options: [talks_to_camera, voice_over, music_driven]
+      label: { fr: "Style de la source", en: "Source style" }
+      help: { fr: "Décide si le pipeline convient : seule une source parlée face caméra est dans son périmètre, et elle se traite alors avec personal_development.", en: "Decides whether the pipeline fits: only a source spoken to camera is in scope, and it is then handled with personal_development." }
+      examples: { fr: ["music_driven"], en: ["music_driven"] }
+      consumed_by: [form, selection_prompt]
+    - key: bystander_policy
+      required: false
+      kind: enum
+      options: [exclude_identifiable_bystanders, cleared_participants_only]
+      default: exclude_identifiable_bystanders
+      label: { fr: "Personnes filmées", en: "People filmed" }
+      help: { fr: "Passants, proches, enfants : par défaut, écarter les passages où un tiers est reconnaissable.", en: "Passers-by, relatives, children: by default, drop passages where a third party is recognisable." }
+      examples: { fr: ["exclude_identifiable_bystanders"], en: ["exclude_identifiable_bystanders"] }
+      consumed_by: [selection_prompt, judge]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: self_contained_scene
+      label: { fr: "Scène autonome", en: "Self-contained scene" }
+      description: { fr: "Une scène avec un début et une fin qui se comprend sans le reste du vlog.", en: "A scene with a beginning and an end understood without the rest of the vlog." }
+      weight: 0.26
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: emotional_peak
+      label: { fr: "Pic émotionnel", en: "Emotional peak" }
+      description: { fr: "Rire, surprise, émotion : ce qui fait rester.", en: "Laughter, surprise, emotion: what makes people stay." }
+      weight: 0.22
+      evidence: { level: hypothesis, sources: [] }
+    - id: visual_interest
+      label: { fr: "Intérêt visuel", en: "Visual interest" }
+      description: { fr: "Lieu, action ou première image marquante.", en: "Place, action or striking first frame." }
+      weight: 0.18
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: spoken_or_written_hook
+      label: { fr: "Accroche dite ou écrite", en: "Spoken or written hook" }
+      description: { fr: "Une phrase ou un titre écrit qui pose l'enjeu de la scène.", en: "A sentence or written title that sets the scene's stakes." }
+      weight: 0.16
+      evidence: { level: measured, sources: [agency_refs_views] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Type de moment, musique, personnes filmées.", en: "Moment type, music, people filmed." }
+      weight: 0.10
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: pace
+      label: { fr: "Rythme", en: "Pace" }
+      description: { fr: "Pas de temps mort : un trajet ou une attente sans enjeu sort du clip.", en: "No dead time: a journey or a wait without stakes leaves the clip." }
+      weight: 0.08
+      evidence: { level: practice, sources: [founder_edit_workflow_ref] }
+  exclusions:
+    - id: transcript_hole
+      label: { fr: "Trou sans parole", en: "Silent gap" }
+      rule: { fr: "Un trou de plusieurs secondes sans mot dans la fenêtre rend la fin incertaine (cas mesuré avec fins coupées).", en: "A multi-second gap with no word inside the window makes the end uncertain (a measured case with cut endings)." }
+      severity: penalize
+      check: deterministic
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_interview_vs_vlog] }
+    - id: needs_earlier_context
+      label: { fr: "Dépend du début du vlog", en: "Depends on earlier vlog content" }
+      rule: { fr: "La scène exige de savoir où l'on est ou ce qui s'est passé avant.", en: "The scene requires knowing where we are or what happened before." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: third_party_music
+      label: { fr: "Musique de tiers dominante", en: "Dominant third-party music" }
+      rule: { fr: "Une musique commerciale couvre la voix ou fait le moment, alors que le brief l'interdit.", en: "Commercial music covers the voice or makes the moment while the brief forbids it." }
+      severity: reject
+      check: llm_video
+      reason_code: musique_protegee
+      evidence: { level: cited, sources: [cr_brief_template, openclip_campaign_rules] }
+    - id: identifiable_bystanders
+      label: { fr: "Tiers reconnaissables", en: "Recognisable bystanders" }
+      rule: { fr: "Passants, proches ou mineurs reconnaissables sans accord.", en: "Recognisable passers-by, relatives or minors without consent." }
+      severity: reject
+      check: llm_video
+      reason_code: donnees_privees
+      evidence: { level: hypothesis, sources: [] }
+
+durations:
+  min_s: 15
+  ideal_s: 30
+  max_s: 60
+  evidence: { level: measured, sources: [lib_duration_vlog, agency_refs_views] }
+  note:
+    fr: "Aucune durée fiable pour le vlog. Notre seule source vlog (parlée face caméra) a une médiane de 28 s ; les 8 posts d'agence, sur le thème réussite et mode de vie, durent 11 à 19 s."
+    en: "No reliable length for vlogs. Our only vlog source (talking to camera) has a 28 s median; the 8 agency posts, on a success-and-lifestyle theme, run 11-19 s."
+
+structures:
+  - id: story
+    fit: primary
+    label: { fr: "Scène avec récit", en: "Scene with a story" }
+    description: { fr: "Début, imprévu, résolution : une anecdote du vlog.", en: "Beginning, mishap, resolution: a vlog anecdote." }
+    evidence: { level: cited, sources: [internal_audit_method_b] }
+  - id: story_montage
+    fit: primary
+    label: { fr: "Montage d'histoire écrite", en: "Text-driven story montage" }
+    description: { fr: "Plans courts portés par du texte : accroche, saut dans le temps, preuve. Format gagnant de l'échantillon d'agence, construit à partir de rushes courts et non d'une vidéo longue.", en: "Short shots carried by text: hook, time jump, proof. The agency sample's winning format, built from short footage rather than a long video." }
+    evidence: { level: measured, sources: [agency_refs_views], note: "One winner on one account." }
+  - id: highlight_moment
+    fit: secondary
+    label: { fr: "Moment fort", en: "Highlight" }
+    description: { fr: "Un pic émotionnel ou visuel court, avec le minimum avant et après.", en: "A short emotional or visual peak with minimal lead-in and aftermath." }
+    evidence: { level: hypothesis, sources: [] }
+  - id: list
+    fit: avoid
+    label: { fr: "Conseils en liste", en: "Listed tips" }
+    description: { fr: "Une liste parlée relève de personal_development, pas du vlog visuel.", en: "A spoken list belongs to personal_development, not to the visual vlog." }
+    evidence: { level: hypothesis, sources: [] }
+
+hooks:
+  formulas:
+    - id: challenge_setup
+      label: { fr: "Défi posé", en: "Challenge set" }
+      template: { fr: "Un défi ou une situation inhabituelle en une phrase, le résultat plus tard.", en: "A challenge or unusual situation in one sentence, the result later." }
+      examples:
+        fr: ["Ici, il fait moins trente et je dois dormir dehors.", "Je n'ai que vingt-quatre heures pour traverser la ville avec dix euros."]
+        en: ["It is minus thirty here and I have to sleep outside.", "I have twenty-four hours to cross the city with ten euros."]
+      fit: strong
+      use: both
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: doubt_then_proof
+      label: { fr: "Personne n'y croyait", en: "Nobody believed it" }
+      template: { fr: "Un doute affiché, un saut dans le temps écrit, la preuve en images.", en: "A stated doubt, a written time jump, the proof in footage." }
+      examples:
+        fr: ["Il disait qu'il vivrait de ses voyages. On rigolait.", "Elle a tout vendu pour partir. Un an plus tard…"]
+        en: ["He said he would live off his travels. We laughed.", "She sold everything to leave. A year later…"]
+      fit: strong
+      use: hook_title
+      evidence: { level: measured, sources: [agency_refs_views], note: "Our own wording of the winning structure." }
+    - id: open_question
+      label: { fr: "Question honnête", en: "Honest question" }
+      template: { fr: "Une question que la personne se pose à voix haute.", en: "A question the person asks out loud." }
+      examples:
+        fr: ["Est-ce que j'ai fait une énorme erreur en venant ici ?", "Qui a eu l'idée de partir sans réservation ?"]
+        en: ["Did I make a huge mistake coming here?", "Whose idea was it to leave without a booking?"]
+      fit: ok
+      use: opening_line
+      evidence: { level: practice, sources: [highstyle_hooks] }
+  opening_rules:
+    - id: visual_first_frame
+      rule: { fr: "La première image vaut par elle-même : lieu, action ou visage, jamais un plan d'attente.", en: "The first frame stands on its own: place, action or face, never a waiting shot." }
+      window_s: 1
+      check: llm_video
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: situation_clear
+      rule: { fr: "Où l'on est et ce qui se passe se comprend dans les 3 premières secondes, par la parole ou par un titre écrit.", en: "Where we are and what is happening is clear within 3 seconds, through speech or a written title." }
+      window_s: 3
+      check: llm_video
+      evidence: { level: measured, sources: [agency_refs_views] }
+  ending_rules:
+    - id: scene_resolved
+      rule: { fr: "Fin sur la résolution de la scène (rire, réponse, résultat), pas au milieu d'un déplacement.", en: "End on the scene's resolution (laugh, answer, result), not mid-movement." }
+      check: llm_video
+      evidence: { level: measured, sources: [lib_judge_interview_vs_vlog] }
+    - id: terminal_sentence
+      rule: { fr: "Si la personne parle, sa dernière phrase est terminée.", en: "If the person speaks, the last sentence is finished." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+  rejected_openers:
+    - id: channel_intro
+      description: { fr: "« Salut à tous, bienvenue dans ce nouveau vlog. »", en: "'Hi everyone, welcome to this new vlog.'" }
+      phrases:
+        fr: ["salut à tous", "bienvenue dans ce", "nouveau vlog"]
+        en: ["hi everyone", "welcome to this", "new vlog"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: transit_shot
+      description: { fr: "Plan de transition sans enjeu : marche, voiture, paysage d'attente.", en: "Transition shot without stakes: walking, driving, waiting landscape." }
+      evidence: { level: hypothesis, sources: [] }
+
+edit_preset:
+  layout:
+    default: fit_blur
+    alternatives: [locked_face]
+    description: { fr: "fit_blur sur les plans larges de paysage ou d'action ; visage verrouillé quand la personne parle à la caméra. Jamais de bandes noires : les versions perdantes de l'échantillon d'agence en avaient.", en: "fit_blur on wide landscape or action shots; face locked when the person talks to camera. Never black bars: the agency sample's losing versions had them." }
+    evidence: { level: measured, sources: [agency_refs_views, internal_audit_pipeline] }
+  captions:
+    theme: standard_karaoke
+    emphasis_keyword: false
+    evidence: { level: practice, sources: [internal_audit_effects] }
+  hook_title:
+    enabled: true
+    max_words: 10
+    show_from_s: 0.2
+    show_until_s: 3.0
+    must_differ_from_first_sentence: true
+    evidence: { level: measured, sources: [agency_refs_views] }
+  pace: tight
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.0
+        scale: 1.08
+        only_when: { fr: "Seulement sur un plan où la personne parle à la caméra.", en: "Only on a shot where the person talks to camera." }
+        evidence: { level: practice, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "ClipFactory adds no music; source music stays only when the brief clears it." }
+  support:
+    layout: supported
+    captions: supported
+    hook_title: planned
+    pace: planned
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Une seule source vlog notée par le juge, et elle est parlée face caméra : 3 clips publiables sur 9, avec des fins coupées près d'un trou du transcript. Rien sur un vlog visuel.", en: "A single vlog source judged, and it is spoken to camera: 3 publishable clips out of 9, with cut endings next to a transcript hole. Nothing on a visual vlog." }
+  checks:
+    - id: scene_resolved
+      label: { fr: "Scène terminée", en: "Scene finished" }
+      question: { fr: "La scène est-elle résolue à la fin du clip ?", en: "Is the scene resolved at the end of the clip?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_interview_vs_vlog] }
+    - id: standalone
+      label: { fr: "Se comprend seule", en: "Stands alone" }
+      question: { fr: "Un inconnu comprend-il où l'on est et pourquoi ?", en: "Does a stranger understand where we are and why?" }
+      severity: fatal
+      method: llm_video
+      reason_code: ouverture_sans_contexte
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: music_clear
+      label: { fr: "Musique autorisée", en: "Music cleared" }
+      question: { fr: "Aucune musique commerciale reconnaissable ne domine quand le brief l'interdit ?", en: "No recognisable commercial music dominates when the brief forbids it?" }
+      severity: fatal
+      method: llm_video
+      reason_code: musique_protegee
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: bystanders
+      label: { fr: "Personnes tierces", en: "Bystanders" }
+      question: { fr: "Aucun tiers ou mineur reconnaissable sans accord ?", en: "No recognisable third party or minor without consent?" }
+      severity: fatal
+      method: llm_video
+      reason_code: donnees_privees
+      evidence: { level: hypothesis, sources: [] }
+    - id: first_frame
+      label: { fr: "Première image", en: "First frame" }
+      question: { fr: "La première image donne-t-elle envie de rester ?", en: "Does the first frame make you want to stay?" }
+      severity: major
+      method: llm_video
+      reason_code: accroche_faible
+      evidence: { level: practice, sources: [founder_hook_talk] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un vlog est un contenu personnel : republié par un tiers sans apport, il tombe sous les règles de contenu non original.", en: "A vlog is personal content: reposted by a third party with nothing added, it falls under unoriginal-content rules." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, ig_aggregators_2026, yt_inauthentic_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Un Short de plus d'une minute avec une revendication de droits (souvent la musique de fond) est bloqué partout.", en: "A Short over one minute with a copyright claim (often the background music) is blocked everywhere." }
+    evidence: { level: cited, sources: [yt_shorts_length] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Mention du créateur en légende, copiée mot pour mot", "9:16 avec sous-titres", "Musique protégée coupée ou remplacée", "Durée du brief"]
+    en: ["Creator mention in the caption, copied word for word", "9:16 with captions", "Copyrighted music muted or replaced", "The brief's length"]
+  typical_rejections:
+    fr: ["Musique commerciale ajoutée", "Mention manquante", "Mauvais format"]
+    en: ["Commercial music added", "Missing mention", "Wrong format"]
+  notes: { fr: "Aucun brief public de campagne de vlog lu. L'échantillon d'agence suggère que, dans cette niche, le format qui gagne peut être un montage de rushes courts porté par du texte : un autre produit que l'extrait d'une vidéo longue.", en: "No public vlog campaign brief was read. The agency sample suggests that in this niche the winning format can be a montage of short footage carried by text: a different product from excerpting a long video." }
+  evidence: { level: practice, sources: [cr_brief_template, openclip_campaign_rules, agency_refs_views] }
+
+readiness:
+  level: not_ready
+  assessed_on: "2026-12-21"
+  launch_order: 9
+  scope_today: { fr: "Aucun pour le vlog visuel. Un vlog où la personne parle face caméra se traite avec personal_development.", en: "None for the visual vlog. A vlog where the person talks to camera is handled with personal_development." }
+  reason:
+    fr: "Un vlog se gagne sur ce qui n'est pas dit. Le pipeline choisit par le transcript, ne lit ni l'audio ni l'image en continu, et sa seule source vlog (pourtant parlée) a donné 3 clips publiables sur 9. L'échantillon d'agence montre en plus un format gagnant qui n'est pas un extrait mais un montage de rushes courts."
+    en: "A vlog is won on what is not said. The pipeline selects by transcript, reads neither audio nor image continuously, and its only vlog source (spoken, at that) gave 3 publishable clips out of 9. The agency sample also shows a winning format that is not an excerpt but a montage of short footage."
+  quality_evidence: judge_only
+  missing:
+    - id: nonspoken_moment_detection
+      description: { fr: "Détecter les moments non parlés (audio et vidéo native avec le son) et caler les bornes sur les scènes.", en: "Detect unspoken moments (audio and native video with sound) and set boundaries on scenes." }
+      effort: XL
+      blocking: true
+    - id: montage_from_footage
+      description: { fr: "Si le marché le confirme : produire des montages de rushes courts portés par du texte, ce qui est un autre produit.", en: "If the market confirms it: produce text-driven montages from short footage, which is another product." }
+      effort: XL
+      blocking: false
+    - id: audio_map_wired
+      description: { fr: "Brancher la carte audio existante (rires, silences, énergie).", en: "Wire the existing audio map (laughter, silences, energy)." }
+      effort: M
+      blocking: false
+    - id: boundary_without_words
+      description: { fr: "Bornes de clip quand le transcript a des trous de plusieurs secondes.", en: "Clip boundaries when the transcript has multi-second holes." }
+      effort: M
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=KZPXZ90uYiw"
+    title: "4 jours au Canada : Y’a tellement de trucs géniaux qu’on sait plus ce qu’il y a"
+    channel: "Mcfly et Carlito"
+    language: fr
+    purpose: nominal
+    why: { fr: "Voyage à deux, plusieurs lieux, beaucoup de moments non parlés.", en: "Two-person trip, several places, many unspoken moments." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=ZLZcox7Pae4"
+    title: "Il n'y avait plus d'argent pour faire cette vidéo..."
+    channel: "SQUEEZIE"
+    language: fr
+    purpose: stress
+    why: { fr: "Vlog produit au montage rapide avec images d'illustration.", en: "Produced vlog with fast editing and illustration footage." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=u6FWL6YI1lU"
+    title: "J’ai passé 100 heures dans une cabane en Arctique"
+    channel: "Amixem"
+    language: fr
+    purpose: nominal
+    why: { fr: "Aventure : nature, voix off et face caméra mélangés.", en: "Adventure: nature, voice-over and talking to camera mixed." }
+    rights_risk: low
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=Gnr2k-VvsCc"
+    title: "THE MEGAVLOG IS FINALLY HERE"
+    channel: "CaseyNeistat"
+    language: en
+    purpose: expected_failure
+    why: { fr: "Vlog dense aux coupes très rapides et à la musique probable : un cas où le pipeline doit refuser plutôt que livrer.", en: "Dense vlog with very fast cuts and likely music: a case where the pipeline should refuse rather than deliver." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_duration_vlog, lib_judge_interview_vs_vlog, agency_refs_views]
+  limits:
+    fr: "Une seule source de la bibliothèque (11 clips) s'approche d'un vlog et elle est parlée face caméra : elle ne dit rien d'un vlog visuel. L'échantillon d'agence (8 posts, un compte) porte sur des montages, pas sur des extraits."
+    en: "A single library source (11 clips) comes close to a vlog and it is spoken to camera: it says nothing about a visual vlog. The agency sample (8 posts, one account) is about montages, not excerpts."

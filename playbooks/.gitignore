@@ -1,0 +1,5 @@
+# Never commit caches or any private deny-list copied here by mistake.
+__pycache__/
+.pytest_cache/
+.private*
+*denylist*

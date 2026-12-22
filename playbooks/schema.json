@@ -1,0 +1,587 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clipsfactory.app/schemas/playbook-v1.json",
+  "title": "ClipFactory editorial playbook (schema 1)",
+  "description": "One playbook per campaign type. This file is the structural contract; cross-file references, code coherence (themes, layouts, durations, campaign columns), evidence rules and the privacy lint live in validate.py. Human guide: docs/playbooks.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "id", "playbook_version", "status", "updated",
+    "label", "definition", "routing", "typical_sources", "signals", "brief", "selection",
+    "durations", "structures", "hooks", "edit_preset", "judge",
+    "platform_rules", "clipping_campaigns", "readiness", "golden_bench", "evidence_notes"
+  ],
+  "properties": {
+    "schema_version": { "const": "1" },
+    "id": { "$ref": "#/$defs/playbook_id" },
+    "playbook_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "status": { "enum": ["draft", "reviewed"] },
+    "updated": { "$ref": "#/$defs/date" },
+    "label": { "$ref": "#/$defs/i18n_short" },
+    "definition": { "$ref": "#/$defs/i18n" },
+
+    "routing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cues", "neighbours"],
+      "properties": {
+        "cues": { "$ref": "#/$defs/i18n_list" },
+        "neighbours": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type", "rule"],
+            "properties": {
+              "type": { "$ref": "#/$defs/playbook_id" },
+              "rule": { "$ref": "#/$defs/i18n" }
+            }
+          }
+        }
+      }
+    },
+
+    "typical_sources": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/i18n_short" } },
+
+    "signals": {
+      "type": "array", "minItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "importance", "pipeline_support", "how_used", "evidence"],
+        "properties": {
+          "id": { "enum": ["speech", "visual", "audio_event", "chat", "scene_change", "speaker_turn", "on_screen_text", "audience_heatmap", "game_event"] },
+          "importance": { "enum": ["high", "medium", "low"] },
+          "pipeline_support": { "enum": ["supported", "partial", "absent"] },
+          "how_used": { "$ref": "#/$defs/i18n" },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+
+    "brief": {
+      "type": "object", "additionalProperties": false,
+      "required": ["intro", "base_overrides", "fields"],
+      "properties": {
+        "intro": { "$ref": "#/$defs/i18n" },
+        "base_overrides": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["key", "required"],
+            "properties": {
+              "key": { "$ref": "#/$defs/field_key" },
+              "required": { "type": "boolean" },
+              "help": { "$ref": "#/$defs/i18n" },
+              "examples": { "$ref": "#/$defs/i18n_list" },
+              "default": { "$ref": "#/$defs/field_default" }
+            }
+          }
+        },
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/brief_field" } }
+      }
+    },
+
+    "selection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["criteria", "exclusions", "weights_status"],
+      "properties": {
+        "weights_status": { "enum": ["uncalibrated", "calibrated"] },
+        "criteria": {
+          "type": "array", "minItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "label", "description", "weight", "evidence"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "label": { "$ref": "#/$defs/i18n_short" },
+              "description": { "$ref": "#/$defs/i18n" },
+              "weight": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+              "evidence": { "$ref": "#/$defs/evidence" }
+            }
+          }
+        },
+        "exclusions": {
+          "type": "array", "minItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "label", "rule", "severity", "check", "reason_code", "evidence"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "label": { "$ref": "#/$defs/i18n_short" },
+              "rule": { "$ref": "#/$defs/i18n" },
+              "severity": { "enum": ["reject", "penalize"] },
+              "check": { "$ref": "#/$defs/check_method" },
+              "reason_code": { "$ref": "#/$defs/reason_code" },
+              "evidence": { "$ref": "#/$defs/evidence" }
+            }
+          }
+        }
+      }
+    },
+
+    "durations": {
+      "type": "object", "additionalProperties": false,
+      "required": ["min_s", "ideal_s", "max_s", "evidence", "note"],
+      "properties": {
+        "min_s": { "type": "integer", "minimum": 1, "maximum": 180 },
+        "ideal_s": { "type": "integer", "minimum": 1, "maximum": 180 },
+        "max_s": { "type": "integer", "minimum": 1, "maximum": 180 },
+        "wanted_max_s": { "type": "integer", "minimum": 61, "maximum": 180 },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "note": { "$ref": "#/$defs/i18n" }
+      }
+    },
+
+    "structures": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "fit", "label", "description", "evidence"],
+        "properties": {
+          "id": { "enum": ["setup_payoff", "claim_proof", "list", "story", "story_montage", "reaction", "qa_exchange", "demo_result", "punchline", "highlight_moment"] },
+          "fit": { "enum": ["primary", "secondary", "avoid"] },
+          "label": { "$ref": "#/$defs/i18n_short" },
+          "description": { "$ref": "#/$defs/i18n" },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+
+    "hooks": {
+      "type": "object", "additionalProperties": false,
+      "required": ["formulas", "opening_rules", "ending_rules", "rejected_openers"],
+      "properties": {
+        "formulas": {
+          "type": "array", "minItems": 3,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "label", "template", "examples", "fit", "use", "evidence"],
+            "properties": {
+              "id": { "enum": ["mistake_reveal", "counterintuitive_truth", "transformation_tease", "urgent_warning", "secret_reveal", "result_then_how", "doubt_then_proof", "cold_open_quote", "open_question", "stakes_statement", "reaction_first", "challenge_setup", "numbers_first", "list_opener", "premise_first"] },
+              "label": { "$ref": "#/$defs/i18n_short" },
+              "template": { "$ref": "#/$defs/i18n" },
+              "examples": { "$ref": "#/$defs/i18n_list" },
+              "fit": { "enum": ["strong", "ok", "weak"] },
+              "use": { "enum": ["opening_line", "hook_title", "both"] },
+              "evidence": { "$ref": "#/$defs/evidence" }
+            }
+          }
+        },
+        "opening_rules": { "$ref": "#/$defs/rule_list" },
+        "ending_rules": { "$ref": "#/$defs/rule_list" },
+        "rejected_openers": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "description", "evidence"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "description": { "$ref": "#/$defs/i18n" },
+              "phrases": { "$ref": "#/$defs/i18n_list" },
+              "evidence": { "$ref": "#/$defs/evidence" }
+            }
+          }
+        }
+      }
+    },
+
+    "edit_preset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["layout", "captions", "hook_title", "pace", "effects", "transitions", "audio", "support"],
+      "properties": {
+        "layout": {
+          "type": "object", "additionalProperties": false,
+          "required": ["default", "alternatives", "description", "evidence"],
+          "properties": {
+            "default": { "$ref": "#/$defs/layout_id" },
+            "alternatives": { "type": "array", "items": { "$ref": "#/$defs/layout_id" }, "uniqueItems": true },
+            "description": { "$ref": "#/$defs/i18n" },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        },
+        "captions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["theme", "emphasis_keyword", "evidence"],
+          "properties": {
+            "theme": { "enum": ["hook_bold", "standard_karaoke", "proof_clean", "reaction_pop", "none"] },
+            "emphasis_keyword": { "type": "boolean" },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        },
+        "hook_title": {
+          "type": "object", "additionalProperties": false,
+          "required": ["enabled", "max_words", "show_from_s", "show_until_s", "must_differ_from_first_sentence", "evidence"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "max_words": { "type": "integer", "minimum": 3, "maximum": 12 },
+            "show_from_s": { "type": "number", "minimum": 0, "maximum": 2 },
+            "show_until_s": { "type": "number", "minimum": 1, "maximum": 6 },
+            "must_differ_from_first_sentence": { "type": "boolean" },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        },
+        "pace": { "enum": ["natural", "tight", "aggressive"] },
+        "effects": {
+          "type": "object", "additionalProperties": false,
+          "required": ["allowed", "banned"],
+          "properties": {
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["id", "max_per_clip", "min_gap_s", "forbidden_in_first_s", "forbidden_in_last_s", "scale", "only_when", "evidence"],
+                "properties": {
+                  "id": { "enum": ["punch_in", "zoom_out", "freeze"] },
+                  "max_per_clip": { "type": "integer", "minimum": 1, "maximum": 3 },
+                  "min_gap_s": { "type": "number", "minimum": 0 },
+                  "forbidden_in_first_s": { "type": "number", "minimum": 0 },
+                  "forbidden_in_last_s": { "type": "number", "minimum": 0 },
+                  "scale": { "type": "number", "minimum": 1.0, "maximum": 1.5 },
+                  "only_when": { "$ref": "#/$defs/i18n" },
+                  "evidence": { "$ref": "#/$defs/evidence" }
+                }
+              }
+            },
+            "banned": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+          }
+        },
+        "transitions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["allowed", "default"],
+          "properties": {
+            "allowed": { "type": "array", "minItems": 1, "items": { "enum": ["hard_cut", "white_dip", "time_jump", "reveal", "contrast"] }, "uniqueItems": true },
+            "default": { "enum": ["hard_cut", "white_dip", "time_jump", "reveal", "contrast"] }
+          }
+        },
+        "audio": {
+          "type": "object", "additionalProperties": false,
+          "required": ["music", "sfx", "loudness_lufs", "evidence"],
+          "properties": {
+            "music": { "enum": ["off", "v2_optional"] },
+            "sfx": { "enum": ["off", "v2_optional"] },
+            "loudness_lufs": { "const": -14 },
+            "evidence": { "$ref": "#/$defs/evidence" }
+          }
+        },
+        "support": {
+          "description": "What the production runner can do today for each block. Declared here for readers, recomputed and checked by validate.py from the code.",
+          "type": "object", "additionalProperties": false,
+          "required": ["layout", "captions", "hook_title", "pace", "effects", "transitions", "audio"],
+          "properties": {
+            "layout": { "$ref": "#/$defs/support_level" },
+            "captions": { "$ref": "#/$defs/support_level" },
+            "hook_title": { "$ref": "#/$defs/support_level" },
+            "pace": { "$ref": "#/$defs/support_level" },
+            "effects": { "$ref": "#/$defs/support_level" },
+            "transitions": { "$ref": "#/$defs/support_level" },
+            "audio": { "$ref": "#/$defs/support_level" }
+          }
+        }
+      }
+    },
+
+    "judge": {
+      "type": "object", "additionalProperties": false,
+      "required": ["calibration", "checks"],
+      "properties": {
+        "calibration": {
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "note"],
+          "properties": {
+            "status": { "enum": ["uncalibrated", "calibrated"] },
+            "note": { "$ref": "#/$defs/i18n" }
+          }
+        },
+        "checks": {
+          "type": "array", "minItems": 4,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "label", "question", "severity", "method", "reason_code", "evidence"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "label": { "$ref": "#/$defs/i18n_short" },
+              "question": { "$ref": "#/$defs/i18n" },
+              "severity": { "enum": ["fatal", "major", "minor"] },
+              "method": { "$ref": "#/$defs/check_method" },
+              "reason_code": { "$ref": "#/$defs/reason_code" },
+              "evidence": { "$ref": "#/$defs/evidence" }
+            }
+          }
+        }
+      }
+    },
+
+    "platform_rules": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["platform", "rule", "evidence"],
+        "properties": {
+          "platform": { "enum": ["tiktok", "youtube_shorts", "instagram_reels", "all_short_form", "twitch", "kick"] },
+          "rule": { "$ref": "#/$defs/i18n" },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+
+    "clipping_campaigns": {
+      "type": "object", "additionalProperties": false,
+      "required": ["typical_requirements", "typical_rejections", "notes", "evidence"],
+      "properties": {
+        "typical_requirements": { "$ref": "#/$defs/i18n_list" },
+        "typical_rejections": { "$ref": "#/$defs/i18n_list" },
+        "notes": { "$ref": "#/$defs/i18n" },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+
+    "readiness": {
+      "type": "object", "additionalProperties": false,
+      "required": ["level", "assessed_on", "launch_order", "scope_today", "reason", "quality_evidence", "missing"],
+      "properties": {
+        "level": { "enum": ["ready", "partial", "not_ready"] },
+        "assessed_on": { "$ref": "#/$defs/date" },
+        "launch_order": { "type": "integer", "minimum": 1, "maximum": 20 },
+        "scope_today": { "$ref": "#/$defs/i18n" },
+        "reason": { "$ref": "#/$defs/i18n" },
+        "quality_evidence": { "enum": ["none", "judge_only", "human_blind", "real_views"] },
+        "missing": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "description", "effort", "blocking"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "description": { "$ref": "#/$defs/i18n" },
+              "effort": { "enum": ["S", "M", "L", "XL"] },
+              "blocking": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+
+    "golden_bench": {
+      "type": "array", "minItems": 3, "maxItems": 5,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["url", "title", "channel", "language", "purpose", "why", "rights_risk", "verified_on"],
+        "properties": {
+          "url": { "type": "string", "pattern": "^https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}$" },
+          "title": { "type": "string", "minLength": 3 },
+          "channel": { "type": "string", "minLength": 2 },
+          "language": { "enum": ["fr", "en"] },
+          "purpose": { "enum": ["nominal", "stress", "expected_failure"] },
+          "why": { "$ref": "#/$defs/i18n" },
+          "rights_risk": { "enum": ["low", "medium", "high"] },
+          "verified_on": { "$ref": "#/$defs/date" }
+        }
+      }
+    },
+
+    "evidence_notes": {
+      "type": "object", "additionalProperties": false,
+      "required": ["library_coverage", "limits"],
+      "properties": {
+        "library_coverage": { "type": "array", "items": { "$ref": "#/$defs/slug" }, "uniqueItems": true },
+        "limits": { "$ref": "#/$defs/i18n" }
+      }
+    }
+  },
+
+  "$defs": {
+    "date": { "type": "string", "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$" },
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,48}$" },
+    "field_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$" },
+    "reason_code": { "type": "string", "pattern": "^[a-z][a-z_]{2,40}$" },
+    "support_level": { "enum": ["supported", "partial", "planned"] },
+    "check_method": { "enum": ["deterministic", "llm_text", "llm_video", "human"] },
+    "consumer": { "enum": ["form", "asr", "selection_prompt", "editorial_audit", "deterministic_check", "framing", "render", "judge", "post_caption", "delivery_report", "score"] },
+    "playbook_id": {
+      "enum": [
+        "infopreneur_business", "personal_development", "podcast_interview", "lifestyle_vlog", "stream_gaming",
+        "education_tutorial", "conference_talk", "comedy_humor", "news_commentary", "sport_highlights"
+      ]
+    },
+    "layout_id": {
+      "enum": ["locked_face", "fit_blur", "screen_focus", "source_safe", "follow_active_speaker", "split_stack_two", "facecam_over_game"]
+    },
+    "i18n": {
+      "type": "object", "additionalProperties": false, "required": ["fr", "en"],
+      "properties": {
+        "fr": { "type": "string", "minLength": 8 },
+        "en": { "type": "string", "minLength": 8 }
+      }
+    },
+    "i18n_short": {
+      "type": "object", "additionalProperties": false, "required": ["fr", "en"],
+      "properties": {
+        "fr": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "en": { "type": "string", "minLength": 2, "maxLength": 120 }
+      }
+    },
+    "i18n_list": {
+      "type": "object", "additionalProperties": false, "required": ["fr", "en"],
+      "properties": {
+        "fr": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+        "en": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } }
+      }
+    },
+    "field_default": {
+      "anyOf": [
+        { "type": "string" }, { "type": "number" }, { "type": "boolean" },
+        { "type": "array", "items": { "type": "string" } }
+      ]
+    },
+    "brief_field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "required", "kind", "label", "help", "examples", "consumed_by"],
+      "properties": {
+        "key": { "$ref": "#/$defs/field_key" },
+        "required": { "type": "boolean" },
+        "kind": { "enum": ["text", "enum", "list", "number", "boolean"] },
+        "options": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$" } },
+        "list_of": { "enum": ["text", "enum"] },
+        "max_chars": { "type": "integer", "minimum": 1, "maximum": 400 },
+        "max_items": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "default": { "$ref": "#/$defs/field_default" },
+        "label": { "$ref": "#/$defs/i18n_short" },
+        "help": { "$ref": "#/$defs/i18n" },
+        "examples": { "$ref": "#/$defs/i18n_list" },
+        "consumed_by": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/consumer" } },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "base_field": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "required", "kind", "label", "help", "examples", "consumed_by", "stored_today"],
+      "properties": {
+        "key": { "$ref": "#/$defs/field_key" },
+        "required": { "type": "boolean" },
+        "kind": { "enum": ["text", "enum", "list", "number", "boolean"] },
+        "options": { "type": "array", "minItems": 2, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,40}$" } },
+        "list_of": { "enum": ["text", "enum"] },
+        "max_chars": { "type": "integer", "minimum": 1, "maximum": 400 },
+        "max_items": { "type": "integer", "minimum": 1, "maximum": 30 },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "default": { "$ref": "#/$defs/field_default" },
+        "label": { "$ref": "#/$defs/i18n_short" },
+        "help": { "$ref": "#/$defs/i18n" },
+        "examples": { "$ref": "#/$defs/i18n_list" },
+        "consumed_by": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/consumer" } },
+        "stored_today": { "type": "boolean" },
+        "column": { "type": "string", "pattern": "^campaigns\\.[a-z_]+$" },
+        "consumed_today": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/consumer" } },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false, "required": ["level", "sources"],
+      "properties": {
+        "level": { "enum": ["measured", "cited", "practice", "hypothesis"] },
+        "sources": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,60}$" }, "uniqueItems": true },
+        "note": { "type": "string", "minLength": 3 }
+      }
+    },
+    "rule_list": {
+      "type": "array", "minItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "rule", "check", "evidence"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "rule": { "$ref": "#/$defs/i18n" },
+          "window_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+          "check": { "$ref": "#/$defs/check_method" },
+          "evidence": { "$ref": "#/$defs/evidence" }
+        }
+      }
+    },
+    "brief_base_catalog": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "fields"],
+      "properties": {
+        "schema_version": { "const": "1" },
+        "fields": { "type": "array", "minItems": 7, "items": { "$ref": "#/$defs/base_field" } }
+      }
+    },
+    "reasons_catalog": {
+      "type": "object", "additionalProperties": false, "required": ["schema_version", "reasons"],
+      "properties": {
+        "schema_version": { "const": "1" },
+        "reasons": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["code", "label", "meaning", "origin"],
+            "properties": {
+              "code": { "$ref": "#/$defs/reason_code" },
+              "label": { "$ref": "#/$defs/i18n_short" },
+              "meaning": { "$ref": "#/$defs/i18n" },
+              "origin": { "enum": ["b0_golden", "editorial_judge", "proposed"] }
+            }
+          }
+        }
+      }
+    },
+    "references_catalog": {
+      "type": "object", "additionalProperties": false, "required": ["references"],
+      "properties": {
+        "references": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "kind", "title", "reliability"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,60}$" },
+              "kind": { "enum": ["founder_craft_ref", "internal_audit", "internal_report", "internal_code", "web_official", "web_platform", "web_third_party", "press", "academic"] },
+              "title": { "type": "string", "minLength": 3 },
+              "url": { "type": "string", "pattern": "^https://" },
+              "publisher": { "type": "string", "minLength": 2 },
+              "published": { "type": "string", "minLength": 4 },
+              "read_on": { "$ref": "#/$defs/date" },
+              "reliability": { "enum": ["V", "T", "NV"] },
+              "quote": { "type": "string", "minLength": 8 },
+              "note": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "library_stats_catalog": {
+      "type": "object", "additionalProperties": false, "required": ["snapshot", "stats"],
+      "properties": {
+        "snapshot": {
+          "type": "object", "additionalProperties": false,
+          "required": ["date", "main_clips", "runs", "runs_with_main_clips", "human_ratings", "annotator", "caveat"],
+          "properties": {
+            "date": { "$ref": "#/$defs/date" },
+            "main_clips": { "type": "integer", "minimum": 1 },
+            "runs": { "type": "integer", "minimum": 1 },
+            "runs_with_main_clips": { "type": "integer", "minimum": 1 },
+            "human_ratings": { "type": "integer", "minimum": 0 },
+            "annotator": { "type": "string", "minLength": 3 },
+            "caveat": { "type": "string", "minLength": 10 }
+          }
+        },
+        "stats": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "provenance", "population", "n", "what", "values", "limit"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "provenance": { "enum": ["library_snapshot", "agency_reference_set", "internal_audit_report"] },
+              "population": { "type": "string", "minLength": 3 },
+              "n": { "type": "integer", "minimum": 0 },
+              "what": { "type": "string", "minLength": 3 },
+              "method": { "type": "string", "minLength": 3 },
+              "values": { "type": "object" },
+              "limit": { "type": "string", "minLength": 10 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

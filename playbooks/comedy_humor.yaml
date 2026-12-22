@@ -1,0 +1,400 @@
+schema_version: "1"
+id: comedy_humor
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Humour sur scène et sketchs parlés", en: "Stage comedy and spoken sketches" }
+definition:
+  fr: "Stand-up, sketch parlé, chronique d'humour. L'unité de valeur est la blague : une mise en place, une pause, une chute, puis le rire du public. Les mots comptent, mais le rire après la chute fait partie de la blague : le couper donne l'impression qu'elle est tombée à plat."
+  en: "Stand-up, spoken sketch, comedy column. The unit of value is the joke: a setup, a pause, a punchline, then the audience laugh. The words matter, but the laugh after the punchline is part of the joke: cutting it makes it look as if the joke bombed."
+
+routing:
+  cues:
+    fr: ["Un humoriste sur scène, un public qu'on entend rire", "Une suite de blagues ou d'histoires drôles", "Spectacle complet ou extrait de festival"]
+    en: ["A comedian on stage, an audience heard laughing", "A run of jokes or funny stories", "Full special or festival excerpt"]
+  neighbours:
+    - type: podcast_interview
+      rule: { fr: "Un humoriste invité d'un podcast : prendre podcast_interview, avec un ton humoristique dans le brief.", en: "A comedian guesting on a podcast: use podcast_interview, with a humorous tone in the brief." }
+    - type: stream_gaming
+      rule: { fr: "Des réactions drôles pendant une partie : prendre stream_gaming.", en: "Funny reactions during a game: use stream_gaming." }
+
+typical_sources:
+  - { fr: "Spectacle de stand-up complet", en: "Full stand-up special" }
+  - { fr: "Plateau d'humour ou festival", en: "Comedy club set or festival" }
+  - { fr: "Sketch ou chronique parlée", en: "Spoken sketch or column" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Repère la mise en place et la chute dans le texte ; ne dit pas si la blague a marché.", en: "Finds setup and punchline in the text; does not say whether the joke worked." }
+    evidence: { level: practice, sources: [cutpro_standup] }
+  - id: audio_event
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Le rire du public confirme la chute et fixe la fin du clip ; un pic de volume signale souvent un rire. Aucune carte audio n'est appelée en production.", en: "Audience laughter confirms the punchline and sets the clip's end; a volume peak often signals laughter. No audio map runs in production." }
+    evidence: { level: practice, sources: [descript_clip_choice, cutpro_standup, internal_audit_pipeline] }
+  - id: visual
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Mimique et jeu de scène : une blague visuelle est invisible pour le transcript, et l'humoriste sort vite d'un recadrage fixe.", en: "Facial expression and stage business: a visual gag is invisible to the transcript, and the comedian quickly leaves a fixed crop." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: audience_heatmap
+    importance: low
+    pipeline_support: supported
+    how_used: { fr: "Courbe « most replayed » quand elle existe.", en: "'Most replayed' curve when it exists." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief d'humour dit quel humour est permis (grossièreté, politique, religion), s'il faut garder le rire du public, et sur quoi repose le droit de cliper un spectacle."
+    en: "A comedy brief says which humour is allowed (profanity, politics, religion), whether to keep the audience laugh, and what the right to clip a show rests on."
+  base_overrides:
+    - key: rights_basis
+      required: true
+      help: { fr: "Un spectacle appartient à l'humoriste ou à sa production : un accord écrit, même un simple message.", en: "A show belongs to the comedian or their production: a written agreement, even a simple message." }
+      examples: { fr: ["written_permission"], en: ["written_permission"] }
+  fields:
+    - key: humour_limits
+      required: true
+      kind: enum
+      options: [family_safe, mild_profanity, explicit_ok]
+      label: { fr: "Limites de l'humour", en: "Humour limits" }
+      help: { fr: "Une marque ou une plateforme peut refuser un langage explicite.", en: "A brand or platform may refuse explicit language." }
+      examples: { fr: ["mild_profanity"], en: ["mild_profanity"] }
+      consumed_by: [selection_prompt, judge]
+    - key: keep_laughter
+      required: true
+      kind: boolean
+      default: true
+      label: { fr: "Garder le rire du public", en: "Keep the audience laugh" }
+      help: { fr: "Garder une à deux secondes de rire après la chute : sans lui, la blague semble tomber à plat.", en: "Keep one to two seconds of laughter after the punchline: without it, the joke seems to bomb." }
+      examples: { fr: ["Oui"], en: ["Yes"] }
+      consumed_by: [render, judge]
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - key: show_name
+      required: false
+      kind: text
+      max_chars: 80
+      label: { fr: "Spectacle ou tournée", en: "Show or tour" }
+      help: { fr: "À citer en légende quand le brief le demande.", en: "Cited in the caption when the brief asks." }
+      examples: { fr: ["Le titre du spectacle et les dates"], en: ["The show title and dates"] }
+      consumed_by: [post_caption]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: punchline_lands
+      label: { fr: "La chute porte", en: "Punchline lands" }
+      description: { fr: "Mise en place, pause, chute, rire : la blague est complète.", en: "Setup, pause, punchline, laugh: the joke is complete." }
+      weight: 0.30
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: context_free
+      label: { fr: "Sans contexte", en: "No context needed" }
+      description: { fr: "Pas de rappel d'une blague précédente ni de référence cachée.", en: "No callback to an earlier joke and no hidden reference." }
+      weight: 0.24
+      evidence: { level: practice, sources: [descript_clip_choice] }
+    - id: premise_early
+      label: { fr: "Prémisse tôt", en: "Early premise" }
+      description: { fr: "Le sujet de la blague est posé dans les premières secondes, sans préambule.", en: "The joke's subject is set in the first seconds, without preamble." }
+      weight: 0.16
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: laugh_confirmed
+      label: { fr: "Rire confirmé", en: "Laugh confirmed" }
+      description: { fr: "Le public rit après la chute.", en: "The audience laughs after the punchline." }
+      weight: 0.12
+      evidence: { level: practice, sources: [descript_clip_choice] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Limites d'humour, ton, sujets évités.", en: "Humour limits, tone, avoided topics." }
+      weight: 0.12
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: delivery_energy
+      label: { fr: "Interprétation", en: "Delivery" }
+      description: { fr: "Rythme et conviction de l'humoriste.", en: "The comedian's pace and conviction." }
+      weight: 0.06
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: cut_before_laugh
+      label: { fr: "Coupé avant le rire", en: "Cut before the laugh" }
+      rule: { fr: "Le clip s'arrête sur le dernier mot et perd le rire qui fait la blague.", en: "The clip stops on the last word and loses the laugh that makes the joke." }
+      severity: reject
+      check: llm_video
+      reason_code: fin_coupee
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: callback
+      label: { fr: "Rappel d'une blague précédente", en: "Callback" }
+      rule: { fr: "La chute renvoie à une blague plus tôt dans le spectacle.", en: "The punchline refers to an earlier joke in the show." }
+      severity: reject
+      check: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: practice, sources: [descript_clip_choice] }
+    - id: visual_gag_needed
+      label: { fr: "Blague visuelle", en: "Visual gag" }
+      rule: { fr: "La chute dépend d'un geste ou d'un objet que le cadrage vertical ne montre pas.", en: "The punchline depends on a gesture or object the vertical frame does not show." }
+      severity: reject
+      check: llm_video
+      reason_code: cadrage
+      evidence: { level: hypothesis, sources: [] }
+    - id: out_of_bounds
+      label: { fr: "Humour hors limites", en: "Humour out of bounds" }
+      rule: { fr: "Langage ou sujet exclus par le brief ou la plateforme.", en: "Language or subject excluded by the brief or the platform." }
+      severity: reject
+      check: llm_text
+      reason_code: contenu_explicite
+      evidence: { level: practice, sources: [findclout_rejections] }
+
+durations:
+  min_s: 15
+  ideal_s: 25
+  max_s: 60
+  evidence: { level: practice, sources: [cutpro_standup] }
+  note:
+    fr: "Un guide d'éditeur dit qu'une blague courte tient en 15 à 30 s et qu'un passage avec développement et rire dure plus. Aucune donnée interne."
+    en: "A vendor guide says a short joke fits in 15-30 s and a passage with development and laugh runs longer. No internal data."
+
+structures:
+  - id: punchline
+    fit: primary
+    label: { fr: "Mise en place puis chute", en: "Setup then punchline" }
+    description: { fr: "Une blague complète, pause d'avant la chute conservée, rire gardé.", en: "One complete joke, pre-punchline pause kept, laugh kept." }
+    evidence: { level: practice, sources: [cutpro_standup] }
+  - id: story
+    fit: primary
+    label: { fr: "Histoire drôle", en: "Funny story" }
+    description: { fr: "Un récit court avec plusieurs rires et une chute finale.", en: "A short story with several laughs and a final punch." }
+    evidence: { level: practice, sources: [cutpro_standup] }
+  - id: reaction
+    fit: secondary
+    label: { fr: "Échange avec la salle", en: "Crowd work" }
+    description: { fr: "L'humoriste répond au public : la réplique du public doit s'entendre.", en: "The comedian answers the crowd: the crowd's line must be audible." }
+    evidence: { level: hypothesis, sources: [] }
+
+hooks:
+  formulas:
+    - id: premise_first
+      label: { fr: "La prémisse d'abord", en: "Premise first" }
+      template: { fr: "Commencer sur la première phrase de la mise en place, sans introduction.", en: "Start on the first line of the setup, with no introduction." }
+      examples:
+        fr: ["« Mon père m'a appris à nager en me jetant dans une piscine vide. »", "« La seule chose que j'ai gagnée à ce concours, c'est un avocat. »"]
+        en: ["'My dad taught me to swim by throwing me into an empty pool.'", "'The only thing I won at that contest was a lawyer.'"]
+      fit: strong
+      use: opening_line
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: open_question
+      label: { fr: "Question absurde", en: "Absurd question" }
+      template: { fr: "Une question qui pose le thème de la blague.", en: "A question that sets the joke's theme." }
+      examples:
+        fr: ["« Pourquoi les adultes disent-ils « on se voit bientôt » sans y croire ? »", "« Qui a décidé que le vendredi soir servait à se reposer ? »"]
+        en: ["'Why do adults say ‘see you soon’ without meaning it?'", "'Who decided Friday night was for resting?'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: hypothesis, sources: [] }
+    - id: reaction_first
+      label: { fr: "Situation que tout le monde connaît", en: "Situation everyone knows" }
+      template: { fr: "Une situation vécue par tous, posée en une phrase.", en: "A situation everyone has lived, set in one sentence." }
+      examples:
+        fr: ["« Tu sais, quand tu fais semblant de téléphoner pour éviter un voisin… »", "« Le moment où tu réalises que tu as répondu à tout le monde. »"]
+        en: ["'You know when you pretend to be on the phone to avoid a neighbour…'", "'That moment you realise you replied to all.'"]
+      fit: ok
+      use: opening_line
+      evidence: { level: hypothesis, sources: [] }
+  opening_rules:
+    - id: setup_first_line
+      rule: { fr: "Le clip commence sur la première phrase de la mise en place.", en: "The clip starts on the first line of the setup." }
+      window_s: 3
+      check: llm_text
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: no_stage_greeting
+      rule: { fr: "Pas de « bonsoir » ni de présentation de scène dans le clip.", en: "No 'good evening' or stage introduction in the clip." }
+      window_s: 2
+      check: deterministic
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: keep_the_laugh
+      rule: { fr: "Finir une à deux secondes après le pic du rire ; jamais sur le dernier mot.", en: "End one to two seconds after the peak of the laugh; never on the last word." }
+      check: llm_video
+      evidence: { level: practice, sources: [cutpro_standup], note: "Today the end is capped 0.4 s after the last word: this rule cannot be met yet." }
+    - id: stop_after_punch
+      rule: { fr: "Aucune explication ni deuxième blague après la chute.", en: "No explanation or second joke after the punchline." }
+      check: llm_text
+      evidence: { level: hypothesis, sources: [] }
+  rejected_openers:
+    - id: stage_intro
+      description: { fr: "« Bonsoir tout le monde, merci d'être là. »", en: "'Good evening everyone, thanks for coming.'" }
+      phrases:
+        fr: ["bonsoir tout le monde", "merci d'être là", "on applaudit"]
+        en: ["good evening everybody", "thanks for coming out", "give it up for"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: previous_joke_ref
+      description: { fr: "« Et donc, comme je disais tout à l'heure… »", en: "'And so, like I said earlier…'" }
+      phrases:
+        fr: ["comme je disais", "tout à l'heure"]
+        en: ["like I said", "earlier"]
+      evidence: { level: practice, sources: [descript_clip_choice] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur]
+    description: { fr: "Visage verrouillé sur un plan serré ; fit_blur quand l'humoriste bouge beaucoup, car le recadrage est fixe pour tout le segment.", en: "Face locked on a tight shot; fit_blur when the comedian moves a lot, because the crop is fixed for the whole segment." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  captions:
+    theme: reaction_pop
+    emphasis_keyword: false
+    evidence: { level: hypothesis, sources: [internal_audit_effects], note: "Highlighting a keyword can spoil the punchline: no emphasis." }
+  hook_title:
+    enabled: false
+    max_words: 6
+    show_from_s: 0.2
+    show_until_s: 2.0
+    must_differ_from_first_sentence: true
+    evidence: { level: hypothesis, sources: [], note: "A written title over a setup risks giving the punchline away." }
+  pace: natural
+  effects:
+    allowed:
+      - id: punch_in
+        max_per_clip: 1
+        min_gap_s: 8
+        forbidden_in_first_s: 1.5
+        forbidden_in_last_s: 1.5
+        scale: 1.08
+        only_when: { fr: "Jamais sur la pause avant la chute ; au plus un léger zoom après la chute pendant le rire.", en: "Never on the pre-punchline pause; at most a light zoom after the punchline during the laugh." }
+        evidence: { level: hypothesis, sources: [internal_audit_effects] }
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain]
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "Never tighten the pause before the payoff." }
+  support:
+    layout: supported
+    captions: partial
+    hook_title: supported
+    pace: supported
+    effects: partial
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucun clip d'humour dans la bibliothèque, et un juge automatique est peu fiable pour dire si c'est drôle : prévoir une relecture humaine.", en: "No comedy clip in the library, and an automatic judge is unreliable at telling whether something is funny: plan a human review." }
+  checks:
+    - id: laugh_kept
+      label: { fr: "Rire gardé", en: "Laugh kept" }
+      question: { fr: "Le clip garde-t-il le rire après la chute au lieu de couper sur le dernier mot ?", en: "Does the clip keep the laugh after the punchline instead of cutting on the last word?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: joke_complete
+      label: { fr: "Blague complète", en: "Complete joke" }
+      question: { fr: "La chute est-elle dans l'extrait avec sa mise en place ?", en: "Is the punchline in the excerpt with its setup?" }
+      severity: fatal
+      method: llm_video
+      reason_code: chute_absente
+      evidence: { level: practice, sources: [cutpro_standup] }
+    - id: standalone
+      label: { fr: "Se comprend seule", en: "Stands alone" }
+      question: { fr: "La blague se comprend-elle sans le reste du spectacle ?", en: "Is the joke understood without the rest of the show?" }
+      severity: fatal
+      method: llm_text
+      reason_code: ouverture_sans_contexte
+      evidence: { level: practice, sources: [descript_clip_choice] }
+    - id: within_limits
+      label: { fr: "Dans les limites", en: "Within limits" }
+      question: { fr: "Langage et sujet respectent-ils les limites du brief ?", en: "Do language and subject respect the brief's limits?" }
+      severity: fatal
+      method: llm_text
+      reason_code: contenu_explicite
+      evidence: { level: practice, sources: [findclout_rejections] }
+    - id: funny_human
+      label: { fr: "Drôle (humain)", en: "Funny (human)" }
+      question: { fr: "Un relecteur humain trouve-t-il le clip drôle sans contexte ?", en: "Does a human reviewer find the clip funny without context?" }
+      severity: major
+      method: human
+      reason_code: chute_absente
+      evidence: { level: hypothesis, sources: [] }
+
+platform_rules:
+  - platform: all_short_form
+    rule: { fr: "Un extrait de spectacle republié tel quel est le cas typique du contenu réutilisé sans apport.", en: "A show excerpt reposted as is is the textbook case of reused content with nothing added." }
+    evidence: { level: cited, sources: [tiktok_integrity, ig_original_content, yt_inauthentic_content] }
+  - platform: youtube_shorts
+    rule: { fr: "Un spectacle sous droits peut être revendiqué ; au-delà d'une minute, la revendication bloque le Short partout.", en: "A rights-protected show can be claimed; past one minute, the claim blocks the Short everywhere." }
+    evidence: { level: cited, sources: [yt_shorts_length] }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Autorisation écrite de l'humoriste ou de la production", "Mention du spectacle ou de la tournée en légende", "Limites d'humour du brief"]
+    en: ["Written permission from the comedian or the production", "Show or tour mention in the caption", "The brief's humour limits"]
+  typical_rejections:
+    fr: ["Langage explicite non autorisé", "Sujet sensible hors brief", "Mention manquante ou durée hors brief"]
+    en: ["Explicit language not allowed", "Sensitive subject outside the brief", "Missing mention or length outside the brief"]
+  notes: { fr: "Aucun brief public de campagne d'humour lu. Les rejets cités viennent d'un guide tiers général.", en: "No public comedy campaign brief was read. The rejections cited come from a general third-party guide." }
+  evidence: { level: practice, sources: [findclout_rejections, cutpro_standup] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 6
+  scope_today: { fr: "Blagues dont la chute est dans les mots, humoriste en plan serré ; le rire du public est coupé 0,4 s après le dernier mot.", en: "Jokes whose punchline is in the words, comedian on a tight shot; the audience laugh is cut 0.4 s after the last word." }
+  reason:
+    fr: "La blague parlée est dans le transcript, donc le pipeline trouve des candidats. Mais il ne lit pas le rire et coupe la fin 0,4 s après le dernier mot, ce qui fait tomber la blague à plat ; et un modèle ne sait pas dire si c'est drôle."
+    en: "The spoken joke is in the transcript, so the pipeline finds candidates. But it does not read the laugh and cuts the end 0.4 s after the last word, which makes the joke fall flat; and a model cannot tell whether it is funny."
+  quality_evidence: none
+  missing:
+    - id: laugh_tail
+      description: { fr: "Repérer le rire (énergie audio) et finir une à deux secondes après son pic.", en: "Detect the laugh (audio energy) and end one to two seconds after its peak." }
+      effort: M
+      blocking: true
+    - id: human_review_loop
+      description: { fr: "Relecture humaine des premiers clips : un juge automatique ne dit pas si c'est drôle.", en: "Human review of the first clips: an automatic judge does not tell what is funny." }
+      effort: S
+      blocking: false
+    - id: type_brief_fields
+      description: { fr: "Limites d'humour et rire gardé : champs absents aujourd'hui.", en: "Humour limits and kept laugh: fields missing today." }
+      effort: S
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=AZRZib-wLNo"
+    title: "JAMEL EN SCÈNE - Spectacle complet de Jamel Debbouze (1999)"
+    channel: "Jamel TV"
+    language: fr
+    purpose: nominal
+    why: { fr: "Stand-up en français avec rires du public et silences à gérer.", en: "French stand-up with audience laughter and silences to handle." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=CZz50IW6hI8"
+    title: "MAINTENANT OU JAMEL - Spectacle complet de Jamel Debbouze (2017)"
+    channel: "Jamel TV"
+    language: fr
+    purpose: nominal
+    why: { fr: "Même format, image plus récente.", en: "Same format, more recent picture." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=5S5iZZEtTkg"
+    title: "John Mulaney: New in Town - Full Special"
+    channel: "Comedy Central Stand-Up"
+    language: en
+    purpose: nominal
+    why: { fr: "Stand-up en anglais aux chutes nettes.", en: "English stand-up with clean punchlines." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=qvXva2_FlXg"
+    title: "Trevor Noah Presents Josh Johnson: # (Hashtag)  - Full Special"
+    channel: "Comedy Central Stand-Up"
+    language: en
+    purpose: stress
+    why: { fr: "Une heure de stand-up : rappels de blagues précédentes à écarter.", en: "One hour of stand-up: callbacks to earlier jokes to rule out." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucune donnée interne sur l'humour. Les règles viennent de guides d'éditeurs d'outils et d'hypothèses ; seule la règle « garder le rire » s'appuie sur une source explicite."
+    en: "No internal comedy data. Rules come from tool vendors' guides and hypotheses; only the 'keep the laugh' rule rests on an explicit source."
