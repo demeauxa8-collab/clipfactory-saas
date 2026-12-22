@@ -578,6 +578,12 @@ def _framing_for_candidate(
         elif ratio is not None and ratio >= 0.75:
             # Deep vision missing/unparsed but the map is confident it's a person.
             mode, center = "face_crop", 0.5
+        elif cand.arc_type == "montage" and vision is not None and (
+            vision.decor != "desktop screen" and "unreadable slide" not in vision.problems
+        ):
+            # A street, a robot, a view: it fills the frame. Blurred bars are for
+            # what has to be read.
+            mode = "face_crop"
         measured = None
         if ctx.face_map is not None and not source_captioned[seg_idx]:
             measured = ctx.face_map.framing(seg.start, seg.end)
@@ -1565,12 +1571,12 @@ def _editorial_record(candidate) -> dict:
 
 
 async def _transcript_holes(
-    ctx: JobContext, ranges: list[tuple[int, int]], known: dict[int, bool]
+    ctx: JobContext, span: tuple[int, int], known: dict[int, bool]
 ) -> frozenset[int]:
-    """The words of ``ranges`` after which people go on talking without a
+    """The words of ``span`` after which people go on talking without a
     transcript. ``known`` keeps each answer: extracts overlap."""
     words = ctx.transcript.words
-    for index in {i for first, last in ranges for i in range(first, last + 1)} - known.keys():
+    for index in set(range(span[0], span[1] + 1)) - known.keys():
         if index + 1 >= len(words) or (
             words[index + 1].start - words[index].end <= HOLE_GAP_SECONDS
         ):
@@ -2133,9 +2139,9 @@ async def _run_montage(
         *, previous: list[dict] | None = None, refusal: str | None = None,
         viewer: str | None = None,
     ) -> montage_editor.Edit | None:
-        ranges = montage_editor.extract_ranges(moment, units, transcript)
-        holes = await _transcript_holes(ctx, ranges, known_holes)
-        extract = montage_editor.extract_text(ranges, units, transcript, marks, holes)
+        span = montage_editor.extract_span(moment, units)
+        holes = await _transcript_holes(ctx, span, known_holes)
+        extract = montage_editor.extract_text(span, units, transcript, marks, holes)
         kind, model = "correction" if refusal else "edit", settings.montage_editor_model
         if viewer:
             kind, model = "retouch", settings.montage_retouch_model or model
@@ -2158,7 +2164,7 @@ async def _run_montage(
                 break
             try:
                 return montage_editor.parse_edit(
-                    payload, moment=moment, structure=structure, allowed=ranges,
+                    payload, moment=moment, structure=structure, span=span,
                     transcript=transcript, marks=marks, candidate_id=candidate_id, holes=holes,
                     pauses=pauses, last_try=attempt == MONTAGE_EDIT_ATTEMPTS,
                 )

@@ -24,7 +24,7 @@ def edit(*hooks, label="La boutique"):
          "plans": [{"from": 24, "to": 32, "out": "rewind"},
                    {"from": 0, "to": 5, "label": {"at": 0, "text": label}},
                    {"from": 12, "to": 17}, {"from": 24, "to": 35}]},
-        moment=MOMENT, structure="fin_au_debut", allowed=[(0, 41)], transcript=SHOP,
+        moment=MOMENT, structure="fin_au_debut", span=(0, 41), transcript=SHOP,
         marks=punctuation_marks(SHOP),
     )
 

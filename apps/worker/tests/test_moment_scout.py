@@ -35,13 +35,9 @@ def curve(*hot):
 
 
 def test_a_moment_keeps_what_the_editor_needs():
-    moment, = parse(raw(20, 24, kind="Argent", reveal="U0023", screen="Un écran de caisse",
-                        links=[{"from": "U0040", "to": "U0041"}, {"from": "U0021", "to": "U0022"},
-                               {"from": "nope", "to": "U0050"}]))
+    moment, = parse(raw(20, 24, kind="Argent", reveal="U0023", screen="Un écran de caisse"))
     assert (moment.first, moment.last, moment.kind, moment.reveal) == (19, 23, "argent", 22)
-    # A link inside the moment, or to an unknown clause, is no link.
-    assert moment.links == ((39, 40),)
-    assert moment.record()["from"] == "U0020" and moment.record()["links"] == [["U0040", "U0041"]]
+    assert (moment.record()["from"], moment.record()["reveal"]) == ("U0020", "U0023")
 
 
 @pytest.mark.parametrize("bad", [
