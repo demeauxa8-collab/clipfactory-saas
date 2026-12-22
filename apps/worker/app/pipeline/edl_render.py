@@ -66,8 +66,12 @@ MIN_JOINT_FADE_MS = 8
 # its first WHITE_DIP_SECONDS (the pre-EDL renderer's look). Frames are never
 # trimmed, so the EDL duration is preserved.
 WHITE_DIP_SECONDS = 0.10
-MAX_RENDER_DECODE_ISLANDS = 16
+# Openings of the source: one per island, one more per cutaway. 28 is the largest edit
+# that was measured, 14 shots from 14 places with other pictures under each of them.
+MAX_RENDER_DECODE_ISLANDS = 28
 MAX_RENDER_DURATION_SECONDS = 180
+# In plain shots: a tool counts for the encode time it adds to a shot of 3 s, compared
+# with the shot alone. 14 shots with every tool on each of them cost 112.
 MAX_RENDER_COMPLEXITY = 120
 MAX_RENDER_PIXELS = 2160 * 3840
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -364,10 +368,14 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
         raise EDLRenderError("EDL milliseconds do not match its frame-authoritative duration")
     if not edl.shots or not edl.decode_islands:
         raise EDLRenderError("EDL needs at least one shot and one decode island")
-    if len(edl.decode_islands) > MAX_RENDER_DECODE_ISLANDS:
+    pictures = sum(
+        shot.treatment is not None and shot.treatment.picture is not None for shot in edl.shots
+    )
+    if len(edl.decode_islands) + pictures > MAX_RENDER_DECODE_ISLANDS:
         raise EDLRenderError("EDL exceeds the decode-island performance budget")
     complexity = (
         len(edl.shots)
+        + sum(_tool_cost(shot) for shot in edl.shots)
         + sum(shot.framing.mode == "fit_blur" for shot in edl.shots)
         + sum(shot.framing.screen_region is not None for shot in edl.shots)
         + sum(len(shot.effects) * 3 for shot in edl.shots)
@@ -551,6 +559,21 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
     _validate_deferred_audio(edl, known_shot_ids=known_shot_ids)
     _validate_sounds(edl, known_shot_ids=known_shot_ids)
     return islands
+
+
+def _tool_cost(shot: CompiledShot) -> int:
+    """What the tools of a shot add to its render, in plain shots."""
+    treatment = shot.treatment
+    cost = int(shot.transition_out == "whip")
+    if treatment is not None:
+        cost += (
+            bool(treatment.zooms)
+            + 2 * (treatment.look != "none")
+            + bool(treatment.hold_frames)
+            + bool(treatment.rewind_frames)
+            + (treatment.picture is not None)
+        )
+    return cost
 
 
 def _validate_treatment(shot: CompiledShot, *, fps: int) -> None:

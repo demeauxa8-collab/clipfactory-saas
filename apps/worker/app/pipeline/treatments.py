@@ -617,9 +617,9 @@ def plan_sounds(
     """Every sound of the clip: asked for, or carried by another tool.
 
     ``seconds`` gives the length of each sound of the pack. The bleep of a muted
-    word always plays: without it the voice just drops out. The others enter by
-    importance, never within MIN_SOUND_GAP_MS of one already in, until the
-    budget is spent.
+    word always plays, on top of the budget: without it the voice just drops out.
+    The others enter by importance, never within MIN_SOUND_GAP_MS of one already
+    in, until the budget is spent.
     """
     cues: list[_Cue] = []
     for index, clock in enumerate(clocks):
@@ -634,7 +634,7 @@ def plan_sounds(
     )
     for cue in ranked:
         close = any(abs(cue.moment_ms - other.moment_ms) < MIN_SOUND_GAP_MS for other in kept)
-        if close or len(kept) >= budget:
+        if close or sum(other.sound.kind != BLEEP for other in kept) >= budget:
             dropped.append(DroppedSound(
                 cue.sound.kind, cue.sound.shot_id, cue.moment_ms,
                 "too_close" if close else "budget",

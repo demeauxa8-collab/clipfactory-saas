@@ -9,7 +9,7 @@ from dataclasses import replace
 import pytest
 
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
-from app.pipeline import audio_assets
+from app.pipeline import audio_assets, edl_render
 from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, render_prepared_candidate
 from app.pipeline.edl_captions import render_ass
 from app.pipeline.edl_render import EDLRenderError, compile_ffmpeg_render_plan, joint_fades
@@ -459,14 +459,16 @@ def test_two_sounds_never_crowd_each_other():
 
 def test_the_budget_keeps_what_matters_and_every_bleep():
     busy = ShotTreatment(
-        muted_word_ids=(22,),
-        sounds=(ShotSound("pop", 20), ShotSound("shutter", 21), ShotSound("impact", 24)),
+        muted_word_ids=(23,),
+        sounds=(ShotSound("pop", 20), ShotSound("shutter", 21), ShotSound("riser", 22),
+                ShotSound("impact", 25)),
     )
     prepared = edit(None, busy, None)
     kinds = [sound.kind for sound in prepared.edl.sounds]
     assert sound_budget(prepared.edl.duration_ms) == 3
-    assert sorted(kinds) == ["bleep", "impact", "shutter"]
-    assert [item.kind for item in prepared.edl.dropped_sounds] == ["pop"]
+    assert sorted(kinds) == ["bleep", "impact", "riser", "shutter"]
+    (dropped,) = prepared.edl.dropped_sounds
+    assert (dropped.kind, dropped.reason) == ("pop", "budget")
     assert sound_budget(1_000) == 1 and sound_budget(90_000) == 10
 
 
@@ -504,6 +506,37 @@ def test_a_look_starts_from_the_light_of_its_shot():
     lift = {name: float(re.search(r",0,1\),([\d.]+)\)", graph)[1])
             for name, graph in graphs.items()}
     assert lift["dusk"] < 1 < lift["noon"]
+
+
+def test_the_sound_has_a_graph_of_its_own():
+    """Same chains, split in two: together they are the graph of the whole edit."""
+    prepared = edit(ShotTreatment(hold_ms=400, muted_word_ids=(7,)), None, None)
+    plan = compile_ffmpeg_render_plan(prepared.edl, transcript())
+    pictures, sound = (graph.split(";") for graph in (
+        plan.video_filter_complex, plan.audio_filter_complex))
+    assert sorted(pictures + sound) == sorted(plan.filter_complex.split(";"))
+    assert not [line for line in pictures if ":a]" in line or "[a_" in line]
+    assert not [line for line in sound if ":v]" in line or "[v_" in line]
+
+
+def test_the_render_budget_counts_the_tools(monkeypatch):
+    everything = ShotTreatment(
+        zooms=(ZoomKey(4, 1.1),), look="mono", hold_ms=400, transition_out="rewind",
+        picture_from_ms=17_000)
+    prepared = edit(everything, ShotTreatment(transition_out="whip"), None)
+    compile_ffmpeg_render_plan(prepared.edl, transcript())
+    islands = len(prepared.edl.decode_islands)
+    # A cutaway opens the source once more.
+    monkeypatch.setattr(edl_render, "MAX_RENDER_DECODE_ISLANDS", islands)
+    with pytest.raises(EDLRenderError, match="decode-island"):
+        compile_ffmpeg_render_plan(prepared.edl, transcript())
+    monkeypatch.setattr(edl_render, "MAX_RENDER_DECODE_ISLANDS", islands + 1)
+    # Three shots, a camera move, a look, a hold, a tape, a cutaway and a whip.
+    monkeypatch.setattr(edl_render, "MAX_RENDER_COMPLEXITY", 3 + 1 + 2 + 1 + 1 + 1 + 1)
+    compile_ffmpeg_render_plan(prepared.edl, transcript())
+    monkeypatch.setattr(edl_render, "MAX_RENDER_COMPLEXITY", 9)
+    with pytest.raises(EDLRenderError, match="complexity"):
+        compile_ffmpeg_render_plan(prepared.edl, transcript())
 
 
 @pytest.mark.parametrize("change", [
