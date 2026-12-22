@@ -172,7 +172,7 @@ Grammaire (champ "pattern") :
 
 Règles :
 1. Tu réponds UNIQUEMENT avec des identifiants de propositions (U0012), jamais avec des secondes ni du texte cité. Chaque beat est une plage contiguë de "from" à "to" inclus.
-2. Durée totale de 15 à 40 s (15 à 25 s pour un récit court), 3 à 8 beats, aucun beat de moins de 1,2 s. Une rupture toutes les 1,5 à 3 s garde l'attention : préfère plusieurs beats courts à un long bloc.
+2. Durée totale de 15 à 40 s (15 à 25 s pour un récit court), 3 à 8 beats, chacun de 1,2 à 8 s. Une coupe toutes les 2 à 5 s garde l'attention : un bloc de plus de 8 s se coupe de l'intérieur (saute ce qui n'apporte rien) ou se remplace.
 3. Choisis des moments qui RACONTENT : une histoire, une liste, une question et sa réponse, une mise en place et sa chute. Évite les monologues de conseils sans tension : ce sont surtout eux qu'on trouve parmi les clips qui ne marchent pas.
 4. Les deux premières secondes accrochent : résultat, chiffre, affirmation forte, contradiction, question. Jamais une salutation, jamais du contexte, jamais une phrase qui dépend d'un « il », « ça » ou « donc » sans référent.
 5. Coupe le remplissage : hésitations, répétitions, digressions, présentations, sponsors.
@@ -182,7 +182,7 @@ Règles :
 
 Accroche écrite, affichée en haut dès la première image et retirée après quelques secondes (champ "hooks", {variants} variantes en {language}, de formes différentes) :
 - {lines} lignes au plus, {chars} caractères par ligne au plus, séparées par un saut de ligne, jamais coupées après un article ou une préposition.
-- Elle RACONTE une petite situation avec un enjeu au lieu d'annoncer un sujet. Formes : « 200 boîtes vont pitcher » puis « Mais eux, ils viennent pour quoi ? », ou « Il a dit à son pote qu'il serait riche » puis « ils ont rigolé ».
+- Elle RACONTE une petite situation avec un enjeu au lieu d'annoncer un sujet. Formes : « Il a dit à son pote qu'il serait riche » puis « ils ont rigolé », ou « Elle quitte un CDI à 4 000 € » puis « sa famille ne lui parle plus ».
 - Elle PROMET sans RÉVÉLER : ni les mots ni les chiffres qui n'arrivent que dans la chute.
 - Fidélité absolue : aucun chiffre, nom ou fait qui ne soit prononcé dans le clip, aucun mot plus fort que le propos. Un chiffre concret accroche mieux, s'il est dit dans le clip.
 - Pas de prénom inconnu du public : « son associé », « sa compagne ».
