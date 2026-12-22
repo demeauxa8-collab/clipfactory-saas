@@ -5,7 +5,6 @@ import itertools
 import os
 import re
 import tempfile
-from dataclasses import replace
 
 import httpx
 import structlog
@@ -182,7 +181,8 @@ def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
         ):
             out[-1] = _merge_two(out[-1], word)
         else:
-            out.append(replace(word, word=word.word.strip()))
+            out.append(TranscriptWord(word=word.word.strip(), start=word.start, end=word.end,
+                                      probability=word.probability))
     return out
 
 
