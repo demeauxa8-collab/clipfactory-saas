@@ -223,16 +223,17 @@ def _append_whip(
     lines.append(f"{order}concat=n=2:v=1:a=0[{target}]")
 
 
-def _append_rewind(
-    lines: list[str], *, source: str, target: str, frames: int, rewind_frames: int,
-    spoken_frames: int, fps: int, width: int, height: int,
+def _append_tape(
+    lines: list[str], *, source: str, target: str, frames: int, spoken_frames: int,
+    fps: int, width: int, height: int,
 ) -> None:
-    """The shot run backwards on tape: colours washed out, a band of static rolling
-    down the picture. It replays what the viewer just saw, looks and zooms included."""
+    """The shot run backwards on tape in ``frames`` frames: colours washed out, a
+    band of static rolling down the picture. Looks and zooms are on the tape; the
+    flash or the slide the shot came in with is not."""
     # Fast at first, then slowing to a stop on the opening frame of the shot.
     sampled = sorted({
-        round((spoken_frames - 1) * (index / (rewind_frames - 1)) ** 1.5)
-        for index in range(rewind_frames)
+        round((spoken_frames - 1) * (index / (frames - 1)) ** 1.5)
+        for index in range(frames)
     })
     picks = "+".join(f"eq(n,{frame})" for frame in sampled)
     band, snow = round(height * 0.135), round(height * 0.115)
@@ -240,10 +241,9 @@ def _append_rewind(
     roll = f"mod({round(height * 3.8)}-n*{round(height * 0.137)},{round(height * 1.125)})-{snow}"
     strip_y = f"clip({roll}-{round(height * 0.01)},0,{height - band})"
     lines += [
-        f"[{source}]split=2[{target}_seen][{target}_tape]",
-        f"[{target}_tape]trim=end_frame={frames},select='{picks}',{_retime(fps)},reverse,"
-        f"{_retime(fps)},tpad=stop_mode=clone:stop={rewind_frames},"
-        f"trim=end_frame={rewind_frames},{_retime(fps)},"
+        f"[{source}]trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
+        f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
+        f"trim=end_frame={frames},{_retime(fps)},"
         "eq=saturation=0.5:contrast=1.08:brightness=0.03,"
         "chromashift=cbh=-14:crh=14:edge=smear,avgblur=sizeX=4:sizeY=2,"
         f"split=2[{target}_base][{target}_strip]",
@@ -253,15 +253,14 @@ def _append_rewind(
         "geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*min(1,min(Y,H-Y)/50)'"
         f"[{target}_torn]",
         f"[{target}_base][{target}_torn]overlay=x=0:y='{strip_y}'[{target}_rolled]",
-        f"color=c=gray:s={width}x{snow}:r={fps}:d={number(rewind_frames / fps)},format=gray,"
+        f"color=c=gray:s={width}x{snow}:r={fps}:d={number(frames / fps)},format=gray,"
         f"noise=all_seed=7:alls=100:allf=t+u,{_BLUR.format(radius=9)},"
         "lut=y='clip((val-128)*9+90,0,255)',format=yuva420p,"
         "geq=lum=225:cb=128:cr=128:a='0.9*lum(X,Y)*pow(max(0,1-abs(2*Y/H-1)),1.4)'"
         f"[{target}_snow]",
         f"[{target}_rolled][{target}_snow]overlay=x=0:y='{roll}':eof_action=pass,"
-        f"noise=all_seed=3:alls=18:allf=t,format=yuv420p,trim=end_frame={rewind_frames},"
-        f"{_retime(fps)}[{target}_played]",
-        f"[{target}_seen][{target}_played]concat=n=2:v=1:a=0[{target}]",
+        f"noise=all_seed=3:alls=18:allf=t,format=yuv420p,trim=end_frame={frames},"
+        f"{_retime(fps)},setsar=1[{target}]",
     ]
 
 
@@ -306,10 +305,14 @@ def append_treated_pictures(
     if t.hold_frames:
         # A fade that would need far longer than the hold: only its start is seen.
         chain.append(f"fade=t=out:s={spoken}:n={round(t.hold_frames / HOLD_DIM)}")
-    chain += _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
-                            frames=visible)
-    label = f"v_tool_{shot_index}"
-    lines.append(f"[{source_label}]{','.join([*chain, 'setsar=1'])}[{label}]")
+    label, tape = f"v_tool_{shot_index}", f"v_tape_{shot_index}"
+    ends = f"split=2[{label}][{tape}_in]" if t.rewind_frames else f"null[{label}]"
+    lines.append(f"[{source_label}]{','.join([*chain, 'setsar=1', ends])}")
+    flash = _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
+                           frames=visible)
+    if flash:
+        lines.append(f"[{label}]{','.join(flash)}[{label}_flash]")
+        label = f"{label}_flash"
     for active, is_leaving in ((entering == "whip", False), (leaving == "whip", True)):
         if active:
             target = f"v_whip_{shot_index}_{'out' if is_leaving else 'in'}"
@@ -317,11 +320,10 @@ def append_treated_pictures(
                          fps=fps, width=width, height=height)
             label = target
     if t.rewind_frames:
-        target = f"v_rewind_{shot_index}"
-        _append_rewind(lines, source=label, target=target, frames=visible,
-                       rewind_frames=t.rewind_frames, spoken_frames=spoken,
-                       fps=fps, width=width, height=height)
-        label = target
+        _append_tape(lines, source=f"{tape}_in", target=tape, frames=t.rewind_frames,
+                     spoken_frames=spoken, fps=fps, width=width, height=height)
+        lines.append(f"[{label}][{tape}]concat=n=2:v=1:a=0[v_rewind_{shot_index}]")
+        label = f"v_rewind_{shot_index}"
     return label
 
 

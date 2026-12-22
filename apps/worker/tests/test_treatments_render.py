@@ -1,0 +1,297 @@
+"""The editing tools on real FFmpeg renders, measured frame by frame.
+
+In the synthetic source every word has its own grey level and its own pitch, so
+that a frame or an instant of sound says by itself which word it belongs to.
+"""
+
+import asyncio
+import math
+import re
+import shutil
+from array import array
+
+import pytest
+
+from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
+from app.pipeline.clip_render import prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.treatments import ShotLabel, ShotSound, ShotTreatment, ZoomKey, scale_at
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe not installed",
+)
+
+RATE = 48_000
+WIDTH, HEIGHT = 360, 640
+
+
+def grey(word_id: int) -> int:
+    return 40 + 4 * word_id
+
+
+def pitch(word_id: int) -> int:
+    return 300 + 17 * word_id  # never the 1 kHz of the bleep
+
+
+async def ffmpeg(*args: str) -> bytes:
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    out, err = await proc.communicate()
+    assert proc.returncode == 0, err.decode("utf-8", "replace")
+    return out
+
+
+async def make_source(path, picture: str) -> str:
+    await ffmpeg(
+        "-f", "lavfi", "-i", f"color=c=gray:size={WIDTH}x{HEIGHT}:rate=30:duration=20,{picture}",
+        "-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*t*(300+17*floor(t/0.5)))':s=48000:d=20",
+        "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(path),
+    )
+    return str(path)
+
+
+def transcript() -> Transcript:
+    words = [TranscriptWord(f"word{i}", i * 0.5, i * 0.5 + 0.44) for i in range(40)]
+    return Transcript(" ".join(word.word for word in words), words)
+
+
+async def render(source, tmp_path, *treatments, spans, framings=None, **options):
+    prepared = prepare_candidate_edit(
+        MontageCandidate("Edit", None, [
+            MontageSegment("beat", a * 0.5, b * 0.5 + 0.44) for a, b in spans
+        ], "why", 80, {}),
+        transcript(), source_duration_seconds=20, min_clip_seconds=1, max_clip_seconds=60,
+        min_segment_seconds=0.4, width=WIDTH, height=HEIGHT,
+        framings=framings or [("face_crop", 0.5)] * len(spans),
+        treatments=[t or ShotTreatment() for t in treatments], **options,
+    )
+    delivered = await render_prepared_candidate(
+        prepared=prepared, source=source, transcript=transcript(),
+        out_path=str(tmp_path / "clip.mp4"), source_sha256="0" * 64,
+    )
+    assert delivered.quality.ok, delivered.quality.problems
+    return prepared.edl, delivered
+
+
+async def band_levels(path: str, *, top: float = 0.0, height: float = 0.1) -> list[float]:
+    """Mean luma of a horizontal band, one value per output frame."""
+    printed = await ffmpeg(
+        "-i", path, "-vf", f"crop=iw:ih*{height}:0:ih*{top},signalstats,"
+        "metadata=mode=print:key=lavfi.signalstats.YAVG:file=-",
+        "-fps_mode", "passthrough", "-f", "null", "-",
+    )
+    return [float(value) for value in re.findall(r"YAVG=([\d.]+)", printed.decode())]
+
+
+async def samples(path: str) -> array:
+    pcm = array("h", await ffmpeg("-i", path, "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"))
+    return array("f", (value / 32768 for value in pcm))
+
+
+def level(sound, start_ms: float, end_ms: float, hz: float | None = None) -> float:
+    """dBFS of a window, or of one frequency in it."""
+    window = sound[round(start_ms * RATE / 1000):round(end_ms * RATE / 1000)]
+    if hz is None:
+        power = sum(x * x for x in window) / len(window)
+    else:
+        n = len(window)
+        coefficient = 2 * math.cos(2 * math.pi * hz / RATE)
+        a = b = 0.0
+        for i, x in enumerate(window):
+            taper = 0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1))
+            a, b = x * taper + coefficient * a - b, a
+        power = 8 * (a * a + b * b - coefficient * a * b) / (n * n)
+    return 10 * math.log10(max(power, 1e-12))
+
+
+async def words_source(tmp_path) -> str:
+    return await make_source(
+        tmp_path / "words.mp4", "geq=lum='40+4*floor(T/0.5)':cb=128:cr=128")
+
+
+async def test_every_tool_at_once_keeps_every_frame(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path,
+        ShotTreatment(look="mono", transition_out="rewind", emphasis_word_ids=(33,)),
+        ShotTreatment(zooms=(ZoomKey(4, 1.1, 2000), ZoomKey(9, 1.25, 160)), hold_ms=700,
+                      muted_word_ids=(6,), transition_out="flash"),
+        ShotTreatment(speed=1.15, labels=(ShotLabel("Trois ans plus tôt", 20),),
+                      transition_out="whip"),
+        ShotTreatment(look="memory", picture_from_ms=500, transition_out="whip"),
+        ShotTreatment(sounds=(ShotSound("riser", 28), ShotSound("shutter", 26)), speed=0.9),
+        spans=((30, 33), (4, 9), (20, 25), (10, 13), (26, 29)),
+        framings=[("face_crop", 0.5), ("face_crop", 0.4), ("fit_blur", 0.5), ("fit_blur", 0.5),
+                  ("face_crop", 0.6)],
+    )
+    levels = await band_levels(delivered.output_path)
+    assert len(levels) == edl.duration_frames
+    assert delivered.rendered_duration_seconds == pytest.approx(
+        edl.duration_frames / 30, abs=1 / 30 + 0.012)
+    sound = await samples(delivered.output_path)
+    assert len(sound) / RATE == pytest.approx(edl.duration_frames / 30, abs=0.03)
+
+
+async def test_picture_and_sound_stay_together_after_a_hold_and_a_speed_change(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(hold_ms=400), ShotTreatment(speed=1.2), None,
+        spans=((4, 9), (20, 25), (10, 15)),
+    )
+    levels, sound = await band_levels(delivered.output_path), await samples(delivered.output_path)
+    for shot in edl.shots:
+        for word in shot.word_occurrences:
+            seen = levels[word.timeline_in_frame + 2]
+            assert round((seen - 40) / 4) == word.word_id
+            middle = (word.timeline_in_ms + word.timeline_out_ms) / 2
+            heard = max(range(40), key=lambda i: level(sound, middle - 60, middle + 60, pitch(i)))
+            assert heard == word.word_id
+        # The change of word falls on the frame the captions use, one at most.
+        for word in shot.word_occurrences[1:]:
+            changed = next(f for f in range(word.timeline_in_frame - 3, word.timeline_in_frame + 4)
+                           if levels[f] > grey(word.word_id) - 2)
+            assert abs(changed - word.timeline_in_frame) <= 1
+
+
+async def test_a_hold_is_silent_and_dims_a_frozen_picture(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(hold_ms=400), None, spans=((4, 9), (20, 25)))
+    shot = edl.shots[0]
+    levels, sound = await band_levels(delivered.output_path), await samples(delivered.output_path)
+    held = levels[shot.spoken_out_frame:shot.timeline_out_frame]
+    assert len(held) == 12
+    assert held == sorted(held, reverse=True)
+    assert held[0] == pytest.approx(grey(9), abs=3)
+    assert held[-1] - 16 == pytest.approx(0.7 * (grey(9) - 16), abs=4)
+    assert levels[shot.timeline_out_frame] == pytest.approx(grey(20), abs=2)
+    quiet_from = shot.spoken_out_frame * 1000 / 30
+    assert level(sound, quiet_from + 25, shot.timeline_out_ms - 25) < -80
+
+
+async def test_a_muted_word_is_gone_and_the_bleep_is_there(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(muted_word_ids=(6,)), None, spans=((4, 9), (4, 9)))
+    sound = await samples(delivered.output_path)
+    muted, clear = (shot.word_occurrences for shot in edl.shots)
+    bleep = next(item for item in edl.sounds if item.kind == "bleep")
+    window = (bleep.timeline_in_ms + 10, bleep.timeline_in_ms + bleep.duration_ms - 10)
+    spoken = level(sound, clear[2].timeline_in_ms + 20, clear[2].timeline_out_ms - 20, pitch(6))
+    assert level(sound, *window, pitch(6)) < spoken - 55
+    # Not one syllable of it: whatever is left in the window is the tone itself.
+    assert level(sound, *window, 1000) > level(sound, *window) - 0.5
+    assert spoken - 20 < level(sound, *window, 1000) < spoken - 6
+    for neighbour in (muted[1], muted[3]):
+        heard = level(sound, neighbour.timeline_in_ms + 90, neighbour.timeline_out_ms - 90,
+                      pitch(neighbour.word_id))
+        assert heard == pytest.approx(spoken, abs=2)
+    document = (tmp_path / "clip.ass").read_text()
+    assert document.count("}word6{") >= 1  # in clear in the second shot
+    first_shot = edl.shots[0].timeline_out_ms // 10
+    for line in document.splitlines():
+        if line.startswith("Dialogue") and "word6" in line:
+            _, minutes, seconds = line.split(",")[1].split(":")
+            assert round((int(minutes) * 60 + float(seconds)) * 100) >= first_shot
+
+
+async def test_the_face_stays_put_while_the_camera_moves(tmp_path):
+    # A white square where the face is, another one level with it near the edge.
+    x, y = WIDTH // 2, round(HEIGHT * 0.40)
+    source = await make_source(
+        tmp_path / "marks.mp4",
+        f"drawbox=x={x - 6}:y={y - 6}:w=12:h=12:color=white:t=fill,"
+        f"drawbox=x={64 - 6}:y={y - 6}:w=12:h=12:color=white:t=fill",
+    )
+    edl, delivered = await render(
+        source, tmp_path,
+        ShotTreatment(zooms=(ZoomKey(4, 1.12, 1500), ZoomKey(8, 1.3, 160))),
+        spans=((4, 9),),
+    )
+    raw = await ffmpeg(
+        "-i", delivered.output_path, "-vf", f"crop=iw:48:0:{y - 24},extractplanes=y",
+        "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "gray", "-",
+    )
+    frame_bytes = WIDTH * 48
+    zooms = edl.shots[0].treatment.zooms
+
+    def centre(frame: bytes, left: int, right: int) -> tuple[float, float]:
+        total = across = down = 0.0
+        for row in range(48):
+            for column in range(left, right):
+                weight = max(0, frame[row * WIDTH + column] - 150)
+                total += weight
+                across += weight * (column + 0.5)
+                down += weight * (row + 0.5)
+        return across / total, down / total
+
+    for index in range(0, edl.duration_frames, 3):
+        frame = raw[index * frame_bytes:(index + 1) * frame_bytes]
+        scale = scale_at(zooms, index, fps=30)
+        face_x, face_y = centre(frame, x - 24, x + 24)
+        assert abs(face_x - x) < 0.35 and abs(face_y - 24) < 0.35, index
+        # The other mark moves away by exactly the scale the compiler announced.
+        expected = x - (x - 64) * scale
+        side_x, _ = centre(frame, max(0, round(expected) - 14), round(expected) + 14)
+        assert side_x == pytest.approx(expected, abs=0.7), index
+
+
+async def test_cuts_are_drawn_on_their_own_frames(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(transition_out="flash"),
+        ShotTreatment(transition_out="rewind"), None,
+        spans=((4, 9), (20, 27), (10, 15)),
+    )
+    levels = await band_levels(delivered.output_path)
+    flash = edl.shots[0].timeline_out_frame
+    around = levels[flash - 2:flash + 4]
+    assert around[0] == pytest.approx(grey(9), abs=2)
+    assert min(around[1:3]) > 225  # one white frame on each side of the cut
+    assert around[2] > around[3] > around[4] > around[5]
+    assert around[5] == pytest.approx(grey(20), abs=2)
+    # The tape runs from the last word back to the first, then the cut.
+    shot = edl.shots[1]
+    middle = await band_levels(delivered.output_path, top=0.3, height=0.3)
+    tape = middle[shot.spoken_out_frame:shot.timeline_out_frame]
+    assert len(tape) == 12
+    assert min(tape[:3]) > max(tape[-3:])  # and never replays the white flash
+    assert levels[shot.timeline_out_frame] == pytest.approx(grey(10), abs=2)
+
+
+async def test_a_cutaway_changes_the_picture_and_not_the_voice(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, None, ShotTreatment(picture_from_ms=1_000, speed=1.1),
+        spans=((10, 15), (20, 25)),
+    )
+    shot = edl.shots[1]
+    levels, sound = await band_levels(delivered.output_path), await samples(delivered.output_path)
+    for word in shot.word_occurrences:
+        middle = (word.timeline_in_ms + word.timeline_out_ms) / 2
+        assert level(sound, middle - 60, middle + 60, pitch(word.word_id)) > -30
+        elapsed = (word.timeline_in_frame + 5 - shot.timeline_in_frame) / 30
+        assert levels[word.timeline_in_frame + 5] == pytest.approx(
+            grey(math.floor((1 + elapsed) / 0.5)), abs=2)
+    assert len(levels) == edl.duration_frames
+
+
+async def test_sounds_never_push_the_voice_or_the_peak(tmp_path):
+    source = await words_source(tmp_path)
+    spans = ((4, 9), (20, 25), (10, 15))
+    (tmp_path / "plain").mkdir()
+    _, plain = await render(source, tmp_path / "plain", None, None, None, spans=spans)
+    edl, loud = await render(
+        source, tmp_path,
+        ShotTreatment(sounds=(ShotSound("impact", 6),)),
+        ShotTreatment(sounds=(ShotSound("riser", 24),)), None, spans=spans,
+    )
+    assert loud.quality.true_peak_dbfs <= -1.0
+    before, after = await samples(plain.output_path), await samples(loud.output_path)
+    for shot in edl.shots:
+        word = shot.word_occurrences[4 if shot is edl.shots[0] else 1]
+        window = (word.timeline_in_ms + 60, word.timeline_out_ms - 60, pitch(word.word_id))
+        assert level(after, *window) == pytest.approx(level(before, *window), abs=0.7)
