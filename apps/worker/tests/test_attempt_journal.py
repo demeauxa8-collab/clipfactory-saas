@@ -64,14 +64,31 @@ async def test_database_outage_preserves_attempt_and_prevents_overwrite(tmp_path
             journal.start(str(uuid4()), str(uuid4()))
 
 
-async def test_corrupt_attempt_cannot_escape_work_directory(tmp_path):
-    with AttemptJournal(str(tmp_path / "state"), str(tmp_path / "work")) as journal:
-        journal.path.write_text('{"job_id":"../../important","token":"invalid"}')
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param('{"job_id":"../../important","token":"invalid"}', id="escape"),
+        pytest.param('{"job_id": "8f3c', id="cut"),
+        pytest.param("", id="empty"),
+        pytest.param("[]", id="not-an-object"),
+        pytest.param('{"job_id": null, "token": 12}', id="wrong-types"),
+        pytest.param("{}", id="missing-fields"),
+    ],
+)
+async def test_unreadable_attempt_is_set_aside_and_never_blocks_the_worker(tmp_path, content):
+    important = tmp_path / "important"
+    important.mkdir()
+    with AttemptJournal(str(tmp_path / "state"), str(tmp_path / "work" / "jobs")) as journal:
+        journal.path.write_text(content)
         pool = Pool()
-        with pytest.raises(ValueError):
-            await journal.recover(pool)
+        assert await journal.recover(pool)
+        # It names no attempt that can be trusted: the lease ends whatever it was.
         pool.connection.fetchrow.assert_not_awaited()
-        assert journal.path.exists()
+        assert important.exists()
+        assert not journal.path.exists()
+        assert (journal.directory / "attempt.unreadable.json").read_text() == content
+        assert not await journal.recover(pool)
+        journal.start(str(uuid4()), str(uuid4()))
 
 
 async def test_queued_database_job_runs_without_redis_delivery(monkeypatch):

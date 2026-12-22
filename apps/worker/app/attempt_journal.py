@@ -10,7 +10,11 @@ import tempfile
 from pathlib import Path
 from uuid import UUID
 
+import structlog
+
 from .pipeline.job_state import fail_job
+
+log = structlog.get_logger()
 
 
 class AttemptJournal:
@@ -67,7 +71,15 @@ class AttemptJournal:
             os.close(descriptor)
 
     async def recover(self, pool) -> bool:
-        attempt = self.pending()
+        try:
+            attempt = self.pending()
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            # Kept for a look, out of the way: a file nobody can read must not stop
+            # every customer's video. Its attempt ends when its lease expires.
+            os.replace(self.path, self.directory / "attempt.unreadable.json")
+            self._sync_directory()
+            log.error("worker.attempt_journal.unreadable", error_type=type(exc).__name__)
+            return True
         if attempt is None:
             return False
         async with pool.acquire() as conn:
