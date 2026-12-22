@@ -438,6 +438,7 @@ export const en: Messages = {
     unmute: "Unmute video",
     volume: "Video volume",
     volumeValue: "{percent} percent",
+    speed: "Speed: {speed}",
     enterFullscreen: "Enter fullscreen",
     exitFullscreen: "Exit fullscreen",
     instructions:

@@ -65,6 +65,7 @@
 .pausedMarker svg {
   fill: currentColor;
   height: 1.25rem;
+  /* uikit-disable arbitrary-spacing: optical centring of the play triangle */
   margin-left: 0.12rem;
   stroke-width: 1.8;
   width: 1.25rem;
@@ -155,6 +156,7 @@
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   height: 0.875rem;
+  /* uikit-disable arbitrary-spacing: half the thumb minus half the track */
   margin-top: -0.3125rem;
   width: 0.875rem;
 }
@@ -290,6 +292,31 @@
   }
 }
 
+/* One line: play, position, sound, speed. */
+.row {
+  align-items: center;
+  display: flex;
+  gap: 0;
+  padding: 2rem 0.5rem 0.5rem;
+}
+
+.row .seekRow {
+  flex: 1 1 auto;
+}
+
+.speed {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* A mouse has nothing to tap on the picture to find the controls: they stay in view. */
+@media (hover: hover) and (pointer: fine) {
+  .root[data-playing="true"] .row {
+    opacity: 1;
+  }
+}
+
 @media (pointer: coarse) {
   .iconButton {
     height: 2.75rem;
@@ -306,6 +333,10 @@
   .volumeGroup {
     flex: 0 0 auto;
     margin-left: auto;
+  }
+
+  .row .fullscreen {
+    display: none;
   }
 }
 

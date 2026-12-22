@@ -10,11 +10,9 @@ import { Skeleton } from "@/components/workspace/ui/skeleton";
 import { useAgency } from "./context";
 import { campaignLabel, copy } from "./copy";
 import { LaunchForm } from "./launch-dialog";
-import { AgencyHeader, useShell } from "./shell";
+import { AgencyHeader, AgencyMain, useShell } from "./shell";
 import { movingOf, todoOf, type Moving } from "./todo";
 import { movingWords, TodoRow } from "./todo-row";
-
-const page = "mx-auto w-full max-w-[832px] px-8 pt-6 pb-24 max-md:px-4";
 
 export function TodoPage() {
   const agency = useAgency();
@@ -23,6 +21,7 @@ export function TodoPage() {
   const tasks = todoOf(agency);
   const moving = movingOf(agency);
   const first = agency.status === "ready" && agency.campaigns.length === 0;
+  const listRef = useArrows();
 
   const launch = (
     <Button variant="outline" onClick={() => shell.openLaunch()}>
@@ -36,7 +35,7 @@ export function TodoPage() {
       <AgencyHeader crumbs={[{ label: t.title }]}>
         {tasks.length && agency.status === "ready" ? <div className="md:hidden">{launch}</div> : null}
       </AgencyHeader>
-      <main className={page}>
+      <AgencyMain narrow>
         {first ? (
           <>
             <PageTitle title={t.first.title} meta={t.first.body} />
@@ -72,7 +71,7 @@ export function TodoPage() {
 
         {agency.status === "ready" && !first ? (
           tasks.length ? (
-            <ul className="mt-6 overflow-hidden rounded-md border border-border bg-surface">
+            <ul ref={listRef} className="mt-6 overflow-hidden rounded-md border border-border bg-surface">
               {tasks.map((task, index) => (
                 <TodoRow key={task.id} task={task} lead={index === 0} />
               ))}
@@ -103,9 +102,32 @@ export function TodoPage() {
             </ul>
           </section>
         ) : null}
-      </main>
+      </AgencyMain>
     </>
   );
+}
+
+/** Up and down walk the list, as in a mailbox; Enter opens the line, like any button. */
+function useArrows() {
+  const ref = React.useRef<HTMLUListElement>(null);
+  React.useEffect(() => {
+    const listen = (event: KeyboardEvent) => {
+      const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+      const active = document.activeElement;
+      // Elsewhere on the page, in a menu or in a dialog, the arrows keep their usual job.
+      if (!step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !ref.current) return;
+      if (active !== document.body && !ref.current.contains(active)) return;
+      const lines = [...ref.current.querySelectorAll<HTMLElement>("li > a, li > button")];
+      const at = lines.findIndex((line) => line === active);
+      const next = at < 0 ? (step > 0 ? lines[0] : undefined) : lines[at + step];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    };
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
+  return ref;
 }
 
 function MovingRow({ entry, base }: { entry: Moving; base: string }) {

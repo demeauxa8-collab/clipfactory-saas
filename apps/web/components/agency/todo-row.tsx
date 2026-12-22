@@ -8,7 +8,7 @@ import { Button } from "@/components/workspace/ui/button";
 import { cn } from "@/lib/utils";
 import { ClipStack } from "./clip-frame";
 import { useAgency } from "./context";
-import { campaignLabel, copy, watchTime } from "./copy";
+import { campaignLabel, copy, isRefusal, watchTime } from "./copy";
 import { useShell } from "./shell";
 import type { Moving, Task } from "./todo";
 import type { Clip } from "./types";
@@ -38,7 +38,11 @@ export function taskWords(task: Task) {
         action: t.triage.action(task.done.length > 0),
       };
     case "send":
-      return { title: t.send.title(c, task.clips.length), detail: task.when, action: t.send.action };
+      return {
+        title: t.send.title(c, task.clips.length),
+        detail: t.send.detail(task.clips.length),
+        action: t.send.action,
+      };
     case "silent":
       return {
         title: t.silent.title(c, task.link.days),
@@ -52,7 +56,7 @@ export function movingWords(entry: Moving) {
   const t = copy.todo.moving;
   switch (entry.kind) {
     case "running":
-      return t.running(entry.video.clips, entry.video.ready ?? "");
+      return t.running(entry.count, entry.ready);
     case "asked":
       return t.asked(entry.campaign);
     case "waiting":
@@ -80,7 +84,8 @@ export function TodoRow({
   const shell = useShell();
   const [busy, setBusy] = React.useState(false);
   const { title, detail, action } = taskWords(task);
-  const quote = lead && task.kind === "changes" ? task.clips[0]?.note?.text : null;
+  const quote =
+    lead && task.kind === "changes" ? task.clips.find((clip) => !isRefusal(clip.note?.text ?? ""))?.note?.text : null;
 
   const href =
     task.kind === "changes"
@@ -100,7 +105,7 @@ export function TodoRow({
     await agency.save(ids);
     setBusy(false);
     agency.deliver(campaign.id);
-    shell.say(copy.todo.deliver.done(campaign, ids.length), () => agency.undeliver(campaign.id, ids));
+    shell.say(copy.todo.deliver.done(campaign, ids.length), { run: () => agency.undeliver(campaign.id, ids) });
   };
   const target = "after:absolute after:inset-0 after:rounded-md max-md:w-full";
 
@@ -131,10 +136,13 @@ export function TodoRow({
       </div>
       {href ? (
         <Button asChild size={lead ? "lg" : "default"} variant={lead ? "default" : "outline"} className={target}>
-          <Link href={href as Route}>{action}</Link>
+          <Link href={href as Route} data-next={lead || undefined}>
+            {action}
+          </Link>
         </Button>
       ) : (
         <Button
+          data-next={lead || undefined}
           size={lead ? "lg" : "default"}
           variant={lead ? "default" : "outline"}
           className={target}

@@ -125,6 +125,7 @@ const toClip = (entry: Raw, state: ClipState, extra: Partial<Clip> = {}): Clip =
   seconds: SECONDS[entry.id] ?? 20,
   video: entry.video,
   at: entry.at,
+  source: `https://www.youtube.com/watch?v=${entry.id}&t=${extra.at ?? entry.at}`,
   src: `${MEDIA}${entry.id}.mp4`,
   poster: `${MEDIA}${entry.id}.jpg`,
   state,
@@ -140,29 +141,147 @@ const extra = (campaignId: string, titles: string[], state: ClipState): Clip[] =
     return toClip(model, state, { id: `${campaignId}-x${index}`, title, at: 200 + index * 173 });
   });
 
-const MORE_SHOP = [
-  "Le client qui négocie tout",
-  "J’ai arrêté les soldes",
-  "Mon voisin a ouvert la même boutique",
-  "La caisse tombe en panne un samedi",
-  "Dire non à un fournisseur",
-  "Le stock qui dort dans la cave",
-  "Ouvrir à 6 h, pour qui ?",
-  "Un apprenti m’a sauvé décembre",
-  "La carte de fidélité qui ne sert à rien",
-  "Le bail, ligne par ligne",
-  "J’ai peint la façade en jaune",
-  "Vendre moins de choses, vendre plus",
-  "Ce que disent les horaires sur ta porte",
-  "Un marché raté, trois leçons",
-  "Ma première semaine sans dormir",
-  "Le bon vendeur ne vend pas",
-  "Pourquoi je note tout sur papier",
-  "Les clients du dimanche matin",
-  "Le sac à 30 centimes",
-  "Changer d’enseigne sans perdre personne",
-  "Le jour où la mairie a fermé la rue",
+/** Twenty-one more episodes, three clips each: enough to see what 75 clips feel like. */
+const EPISODES: [string, string, string, string][] = [
+  [
+    "Épisode 10 : le garage que personne ne voulait",
+    "J’ai signé un 1er avril, personne ne m’a cru",
+    "Le pont élévateur valait plus que les murs",
+    "Trois mois sans me payer",
+  ],
+  [
+    "Épisode 11 : une mercerie, vraiment ?",
+    "Les tricoteuses ont 25 ans",
+    "Un bouton, c’est une conversation",
+    "J’ai gardé les tiroirs de 1962",
+  ],
+  [
+    "Épisode 12 : le bar-tabac du coin de la rue",
+    "Ouvrir à 6 h, pour qui ?",
+    "Le tabac paie le loyer, le café paie le reste",
+    "Ce que les habitués ne te disent jamais en face",
+  ],
+  [
+    "Épisode 13 : deux sœurs et un pressing",
+    "On s’est partagé la semaine, pas la caisse",
+    "Une robe de mariée oubliée onze ans",
+    "Le prix qu’on n’osait pas afficher",
+  ],
+  [
+    "Épisode 14 : la fromagère qui a dit non",
+    "J’ai arrêté les soldes",
+    "Le client qui négocie tout",
+    "Goûter, c’est déjà vendre",
+  ],
+  [
+    "Épisode 15 : reprendre un fonds sans apport",
+    "Le banquier a dit non quatre fois",
+    "Le bail, ligne par ligne",
+    "Ce que j’ai vendu pour acheter",
+  ],
+  [
+    "Épisode 16 : le marchand de vélos qui répare tout",
+    "Réparer rapporte plus que vendre",
+    "Mon voisin a ouvert la même boutique",
+    "Un samedi à dix-sept crevaisons",
+  ],
+  [
+    "Épisode 17 : une boucherie, la nuit",
+    "À 4 h, la ville est à nous",
+    "Un apprenti m’a sauvé décembre",
+    "La vitrine se vide à midi",
+  ],
+  [
+    "Épisode 18 : le stock qui dort à la cave",
+    "J’ai compté : 11 000 € de poussière",
+    "Vendre moins de choses, vendre plus",
+    "Dire non à un fournisseur",
+  ],
+  [
+    "Épisode 19 : la fleuriste du cimetière",
+    "On ne vend pas, on écoute",
+    "La Toussaint, c’est un tiers de l’année",
+    "Le bouquet à 12 € que tout le monde copie",
+  ],
+  [
+    "Épisode 20 : changer d’enseigne",
+    "Changer d’enseigne sans perdre personne",
+    "J’ai peint la façade en jaune",
+    "La lettre que j’ai envoyée aux anciens clients",
+  ],
+  [
+    "Épisode 21 : le magasin de jouets contre internet",
+    "Ils essaient ici, ils commandent là-bas. Et alors ?",
+    "Le 24 décembre à 18 h 55",
+    "La carte de fidélité qui ne sert à rien",
+  ],
+  [
+    "Épisode 22 : une caisse en panne",
+    "La caisse tombe en panne un samedi",
+    "Pourquoi je note tout sur papier",
+    "Quarante tickets écrits à la main",
+  ],
+  [
+    "Épisode 23 : le boulanger qui dort la nuit",
+    "J’ai décalé le pain de trois heures",
+    "Ma première semaine sans dormir",
+    "Personne n’a vu la différence",
+  ],
+  [
+    "Épisode 24 : vendre à ses amis",
+    "Mes amis paient plein tarif",
+    "Le bon vendeur ne vend pas",
+    "L’ardoise, plus jamais",
+  ],
+  [
+    "Épisode 25 : la mairie ferme la rue",
+    "Le jour où la mairie a fermé la rue",
+    "Quatre mois de travaux, zéro vitrine",
+    "On a livré en brouette",
+  ],
+  [
+    "Épisode 26 : le marché du dimanche",
+    "Les clients du dimanche matin",
+    "Un marché raté, trois leçons",
+    "Il pleuvait, j’ai fait mon record",
+  ],
+  [
+    "Épisode 27 : une droguerie qui sent bon",
+    "Le savon en vrac a tout changé",
+    "Le sac à 30 centimes",
+    "Ce que disent les horaires sur ta porte",
+  ],
+  [
+    "Épisode 28 : céder son commerce à un inconnu",
+    "J’ai pleuré en rendant les clés",
+    "Trois mois derrière le même comptoir",
+    "Il a tout changé, et il a bien fait",
+  ],
+  [
+    "Épisode 29 : la comptable qui vend des lampes",
+    "Mon tableau tient sur une page",
+    "La marge n’est pas un gros mot",
+    "J’ouvre quatre jours, je gagne pareil",
+  ],
+  [
+    "Épisode 30 : l’hiver dans une station vide",
+    "Huit clients en janvier",
+    "J’ai fermé trois semaines, et j’ai respiré",
+    "Le chauffage coûte plus que moi",
+  ],
 ];
+/** The clips of episodes `from` to `to`, in order. */
+const episodes = (from: number, to: number): Clip[] =>
+  EPISODES.slice(from - 10, to - 9).flatMap(([video, ...titles], row) =>
+    titles.map((title, index) =>
+      toClip(shop[(row * 3 + index) % shop.length]!, "new", {
+        id: `ab-${from + row}-${index}`,
+        title,
+        video,
+        at: 310 + index * 947 + row * 41,
+      }),
+    ),
+  );
 
 const shop = of("arriere-boutique");
 const budget = of("budget-sans-tabou");
@@ -266,9 +385,10 @@ export function seed(scene: Scene): AgencyData {
       links: base.links.slice(1),
     };
   if (scene === "grosse") {
-    const many = [...fresh, ...extra("arriere-boutique", [...MORE_SHOP, ...MORE_SHOP, ...MORE_SHOP], "new")]
-      .slice(0, 75)
-      .map((clip, index): Clip => ({ ...clip, state: index < 31 ? (index % 4 === 2 ? "discarded" : "kept") : "new" }));
+    const many = [...episodes(21, 30), ...fresh, ...episodes(10, 20)].map((clip, index): Clip => ({
+      ...clip,
+      state: index < 30 ? (index % 4 === 2 ? "discarded" : "kept") : "new",
+    }));
     return { ...base, clips: [...many, ...others, ...ISLAND] };
   }
   return base;

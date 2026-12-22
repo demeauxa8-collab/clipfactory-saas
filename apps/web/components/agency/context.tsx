@@ -23,10 +23,10 @@ export type Agency = AgencyData & {
   reset: (clipId: string) => void;
   /** Gives the address of the review link for these clips, and creates it the first time. */
   share: (campaignId: string, clipIds: string[], download: boolean) => string;
-  /** The message is gone: from now on the clips are with the client. */
-  confirm: (campaignId: string) => void;
+  /** The message is gone: from now on the clips are with the client. Gives back the way to take it back. */
+  confirm: (campaignId: string) => () => void;
   linkOf: (campaignId: string) => string | null;
-  nudged: (campaignId: string) => void;
+  nudged: (campaignId: string) => () => void;
   markFetched: (clipIds: string[]) => void;
   /** The corrected clips went back to the client: approved, then delivered, in one go. */
   settle: (clipIds: string[]) => void;
@@ -38,13 +38,9 @@ export type Agency = AgencyData & {
   save: (clipIds: string[]) => Promise<void>;
   deliver: (campaignId: string) => void;
   undeliver: (campaignId: string, clipIds: string[]) => void;
-  launch: (input: {
-    campaignId: string | null;
-    client: string;
-    brief: string;
-    sources: SourcePreview[];
-    perVideo: number;
-  }) => string;
+  launch: (input: { campaignId: string | null; client: string; brief: string; sources: SourcePreview[] }) => string;
+  /** When clips from so many minutes of video would be ready, from the last ones. Null when nobody knows. */
+  readyAt: (minutes: number) => string | null;
   unblock: (videoId: string) => void;
   asked: (videoId: string) => void;
   read: (url: string) => Promise<SourcePreview | "invalid" | "private">;

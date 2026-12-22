@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, CopyIcon, LinkIcon, MailIcon, MessageCircleIcon, PaperclipIcon } from "lucide-react";
+import { CopyIcon, LinkIcon, MailIcon, MessageCircleIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { Textarea } from "@/components/workspace/ui/input";
 import { useAgency } from "./context";
@@ -25,12 +25,15 @@ export function SendPanel({
   campaign,
   clips,
   tone,
+  more = false,
   autoFocus = false,
   onSent,
 }: {
   campaign: Campaign;
   clips: Clip[];
   tone: keyof typeof t.text;
+  /** Other clips of this campaign are still being sorted: the message says they will follow. */
+  more?: boolean;
   /** In a dialog, start on the button that opens the app: the message is already written. */
   autoFocus?: boolean;
   onSent: () => void;
@@ -38,17 +41,24 @@ export function SendPanel({
   const agency = useAgency();
   const id = React.useId();
   const fieldRef = React.useRef<HTMLTextAreaElement>(null);
-  const thenRef = React.useRef<HTMLParagraphElement>(null);
+  const sentRef = React.useRef<HTMLButtonElement>(null);
+  const openedAt = React.useRef(0);
   /** Null until edited: the ready-made message then follows the number of clips. */
   const [edited, setText] = React.useState<string | null>(null);
-  const text = edited ?? t.text[tone](campaign, clips.length, watchTime(clips));
+  const text = edited ?? t.text[tone](campaign, clips.length, watchTime(clips), more);
   const [download, setDownload] = React.useState(false);
   const [opened, setOpened] = React.useState<Channel | null>(null);
   const [refused, setRefused] = React.useState(false);
-  // Read out, and where the keyboard picks up when coming back from the other app.
+  // Where the keyboard picks up when coming back from the other app.
   React.useEffect(() => {
-    if (opened) thenRef.current?.focus();
+    if (!opened) return;
+    openedAt.current = Date.now();
+    sentRef.current?.focus();
   }, [opened]);
+  // An Enter key held down a little long must not say « sent » before anything left.
+  const confirm = () => {
+    if (Date.now() - openedAt.current > 400) onSent();
+  };
   const withLink = tone === "first" || tone === "again";
   // The one used last time goes first: nobody changes app for each client.
   const favourite = agency.channel ?? "whatsapp";
@@ -88,19 +98,26 @@ export function SendPanel({
     setOpened(channel);
   };
 
+  const steps = opened
+    ? [...t.steps[opened](campaign), ...(tone === "fixed" ? [t.addFiles(clips.length)] : []), t.press]
+    : [];
+
   if (opened)
     return (
       <div>
-        <p
-          ref={thenRef}
-          tabIndex={-1}
-          className="rounded-sm text-[17px] leading-snug font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-surface"
-        >
-          {t.then[opened](campaign)}
-        </p>
-        <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t.thenBody}</p>
-        <Button size="lg" className="mt-4 w-full" onClick={onSent}>
-          <CheckIcon aria-hidden="true" />
+        <div id={`${id}-then`}>
+          <p className="text-[17px] leading-snug font-semibold tracking-[-0.01em]">{t.then[opened]}</p>
+          <ol className="mt-3 space-y-2 text-[15px] leading-snug">
+            {steps.map((step, index) => (
+              <li key={step} className="flex items-baseline gap-3">
+                <span className="w-4 shrink-0 text-muted-foreground">{index + 1}.</span>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 text-[14px] leading-relaxed text-muted-foreground">{t.thenBody}</p>
+        </div>
+        <Button ref={sentRef} aria-describedby={`${id}-then`} size="lg" className="mt-4 w-full" onClick={confirm}>
           {t.sent}
         </Button>
         <div className="mt-2 flex flex-wrap gap-2 [&>*]:flex-auto">
@@ -133,31 +150,27 @@ export function SendPanel({
           onChange={(event) => setText(event.target.value)}
           className="min-h-20 resize-none border-0 bg-transparent focus-visible:ring-0"
         />
-        {tone === "unlock" ? null : (
+        {withLink ? (
           <div className="mx-3 flex items-center gap-2.5 border-t border-border py-2.5 text-[13px] leading-snug">
-            {withLink ? (
-              <LinkIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            ) : (
-              <PaperclipIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            )}
+            <LinkIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             <p className="min-w-0 flex-1">
-              <span className="font-medium">{withLink ? t.link(clips.length) : t.files(clips.length)}</span>
-              <span className="block text-muted-foreground">{withLink ? t.linkHint : t.filesHint}</span>
+              <span className="font-medium">{t.link(clips.length)}</span>
+              <span className="block text-muted-foreground">{t.linkHint}</span>
             </p>
-            {withLink ? (
-              <Button
-                variant="link"
-                size="sm"
-                aria-label={t.previewLabel(campaign)}
-                title={t.previewLabel(campaign)}
-                onClick={() => window.open(`${link()}?apercu=1`, "_blank")}
-              >
-                {t.preview}
-              </Button>
-            ) : null}
+            <Button
+              variant="link"
+              size="sm"
+              aria-label={t.previewLabel(campaign)}
+              title={t.previewLabel(campaign)}
+              onClick={() => window.open(`${link()}?apercu=1`, "_blank")}
+            >
+              {t.preview}
+            </Button>
           </div>
-        )}
+        ) : null}
       </div>
+      {/* Said in full and outside the message: nothing here may look like an attachment. */}
+      {tone === "fixed" ? <p className="mt-3 text-[14px] leading-relaxed">{t.files(clips.length)}</p> : null}
       {refused ? (
         <p role="alert" className="mt-2 text-[13px] leading-relaxed text-destructive">
           {t.refused}

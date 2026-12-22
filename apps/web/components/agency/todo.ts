@@ -12,7 +12,7 @@ export type Task =
   | { kind: "silent"; id: string; campaign: Campaign; clips: Clip[]; link: ReviewLink; when: string };
 
 export type Moving =
-  | { kind: "running"; id: string; campaign: Campaign; video: Video }
+  | { kind: "running"; id: string; campaign: Campaign; count: number; ready: string }
   | { kind: "asked"; id: string; campaign: Campaign; video: Video }
   | { kind: "waiting"; id: string; campaign: Campaign; clips: Clip[]; link: ReviewLink };
 
@@ -77,37 +77,44 @@ export function stepsOf(campaign: Campaign, { clips, videos, links }: AgencyData
 
 /**
  * The home list: one line per thing to do, so each one done takes a line away.
- * Sending is the end of a sort: it waits for the last clip to be watched.
+ * Clips already kept show up even while the sort goes on: nobody should have to
+ * open a campaign to find out that something can leave.
  */
 export function todoOf(data: AgencyData): Task[] {
-  return data.campaigns
-    .flatMap((campaign) => {
-      const steps = stepsOf(campaign, data);
-      const sorting = steps.some((step) => step.kind === "triage");
-      return steps.filter((step) => !(sorting && step.kind === "send"));
-    })
-    .sort(byUrgency);
+  return data.campaigns.flatMap((campaign) => stepsOf(campaign, data)).sort(byUrgency);
 }
 
 /** What goes on without the user: shown, never counted as something to do. */
 export function movingOf({ campaigns, clips, videos, links }: AgencyData): Moving[] {
-  return campaigns.flatMap((campaign): Moving[] => [
-    ...videos
-      .filter((video) => video.campaignId === campaign.id && video.status !== "blocked")
-      .map((video): Moving => ({
-        kind: video.status === "asked" ? "asked" : "running",
-        id: `moving-${video.id}`,
-        campaign,
-        video,
-      })),
-    ...links
-      .filter((link) => link.campaignId === campaign.id && !link.answered && !link.draft && link.days < SILENT_AFTER)
-      .map((link): Moving => ({
-        kind: "waiting",
-        id: `waiting-${link.id}`,
-        campaign,
-        link,
-        clips: clips.filter((clip) => link.clipIds.includes(clip.id) && clip.state === "sent"),
-      })),
-  ]);
+  return campaigns.flatMap((campaign): Moving[] => {
+    const own = videos.filter((video) => video.campaignId === campaign.id);
+    // Several videos launched together are one wait: their clips are counted once.
+    const running = own.filter((video) => video.status === "running");
+    const last = running[running.length - 1];
+    return [
+      ...(last
+        ? [
+            {
+              kind: "running" as const,
+              id: `running-${campaign.id}`,
+              campaign,
+              count: running.reduce((sum, video) => sum + video.clips, 0),
+              ready: last.ready ?? "",
+            },
+          ]
+        : []),
+      ...own
+        .filter((video) => video.status === "asked")
+        .map((video): Moving => ({ kind: "asked", id: `asked-${video.id}`, campaign, video })),
+      ...links
+        .filter((link) => link.campaignId === campaign.id && !link.answered && !link.draft && link.days < SILENT_AFTER)
+        .map((link): Moving => ({
+          kind: "waiting",
+          id: `waiting-${link.id}`,
+          campaign,
+          link,
+          clips: clips.filter((clip) => link.clipIds.includes(clip.id) && clip.state === "sent"),
+        })),
+    ];
+  });
 }

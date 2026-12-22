@@ -21,6 +21,8 @@ export type Clip = {
   /** Title of the long video, and where the clip starts in it. */
   video: string;
   at: number;
+  /** The long video, opened at that second. The export already writes this address. */
+  source?: string;
   src: string;
   poster: string;
   state: ClipState;

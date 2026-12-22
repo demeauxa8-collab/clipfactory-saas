@@ -15,7 +15,7 @@ import { useAgency } from "./context";
 import { campaignLabel, copy, number } from "./copy";
 import { LaunchDialog } from "./launch-dialog";
 import { SendPanel } from "./send-panel";
-import { StatusBar, useStatus } from "./status-bar";
+import { StatusBar, useStatus, type Undo } from "./status-bar";
 import { todoOf, type Task } from "./todo";
 import type { Video } from "./types";
 
@@ -28,7 +28,7 @@ type ShellState = {
   openSend: (task: Sending) => void;
   setFocus: (focus: boolean) => void;
   /** Says what just happened, with a way back when there is one. */
-  say: (text: string, undo?: () => void) => void;
+  say: (text: string, undo?: Undo) => void;
 };
 type Sending = Pick<Extract<Task, { kind: "silent" | "changes" }>, "kind" | "campaign" | "clips">;
 const ShellContext = React.createContext<ShellState | null>(null);
@@ -48,7 +48,7 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
   const [launch, setLaunch] = React.useState<{ campaignId?: string; blocked?: Video } | null>(null);
   const [sending, setSending] = React.useState<Sending | null>(null);
   const agency = useAgency();
-  const { status, say, clear } = useStatus();
+  const { status, say, clear, moved } = useStatus();
   const shell = React.useMemo<ShellState>(
     () => ({
       toggle: () => setCollapsed((value) => !value),
@@ -66,17 +66,23 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
     }),
     [say, clear],
   );
-  React.useEffect(() => setMenuOpen(false), [pathname]);
+  React.useEffect(() => {
+    setMenuOpen(false);
+    moved();
+  }, [pathname, moved]);
 
   const sent = ({ kind, campaign, clips }: Sending) => {
     const ids = clips.map((clip) => clip.id);
     setSending(null);
-    if (kind === "silent") {
-      agency.nudged(campaign.id);
-      say(copy.send.nudged(campaign));
-    } else {
+    focusNext();
+    if (kind === "silent")
+      say(copy.send.nudged(campaign), { label: copy.send.notSent, run: agency.nudged(campaign.id) });
+    else {
       agency.settle(ids);
-      say(copy.campaign.returned(campaign, ids.length), () => agency.unsettle(ids));
+      say(copy.campaign.returned(campaign, ids.length), {
+        label: copy.send.notSent,
+        run: () => agency.unsettle(ids),
+      });
     }
   };
 
@@ -160,8 +166,8 @@ function Nav({ themeMenu }: { themeMenu?: React.ReactNode }) {
           <span className="flex-1">{copy.nav.todo}</span>
           {count > 0 ? (
             <span className="text-[13px] font-medium tabular-nums">
-              {count}
-              <span className="sr-only"> {copy.nav.waiting(count)}</span>
+              <span aria-hidden="true">{count}</span>
+              <span className="sr-only">{copy.nav.waiting(count)}</span>
             </span>
           ) : null}
         </Link>
@@ -213,6 +219,28 @@ function Nav({ themeMenu }: { themeMenu?: React.ReactNode }) {
         </div>
       </div>
     </nav>
+  );
+}
+
+/**
+ * The line that opened a dialog is gone once its work is done, and the keyboard with
+ * it: it goes on with the next step, the only filled button of the page.
+ */
+export function focusNext() {
+  window.setTimeout(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>("[data-next]")?.focus();
+  }, 60);
+}
+
+/** The column of a page: the width and rhythm of components/workspace/page.tsx. */
+export function AgencyMain({ narrow = false, children }: { narrow?: boolean; children: React.ReactNode }) {
+  return (
+    <main
+      id="main-content"
+      className={cn("mx-auto w-full px-8 pt-6 pb-24 max-md:px-4", narrow ? "max-w-[832px]" : "max-w-[1180px]")}
+    >
+      {children}
+    </main>
   );
 }
 

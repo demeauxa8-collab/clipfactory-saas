@@ -16,7 +16,8 @@ import type { SourcePreview, Video } from "./types";
 const t = copy.launch;
 /** From this many clients, typing a name is faster than reading them all. */
 const FILTER_FROM = 9;
-const PER_VIDEO = [1, 2, 3] as const;
+/** The most the API makes from one video, at the price of one. */
+const PER_VIDEO = 3;
 
 export function LaunchDialog({
   context,
@@ -114,7 +115,6 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
   const [query, setQuery] = React.useState("");
   const [name, setName] = React.useState<string | null>(null);
   const [brief, setBrief] = React.useState<string | null>(null);
-  const [perVideo, setPerVideo] = React.useState<number>(3);
   const fieldRef = React.useRef<HTMLInputElement>(null);
 
   const ready = sources.flatMap((source) => (source.preview ? [source.preview] : []));
@@ -127,8 +127,9 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
   const asking = ready.length > 0 && (editing === "who" || !chosen);
   const freshName = name ?? ready[0]?.channel ?? "";
   const currentBrief = brief ?? campaign?.brief ?? "";
-  const total = Math.max(1, ready.length) * perVideo;
+  const total = Math.max(1, ready.length) * PER_VIDEO;
   const cost = ready.reduce((sum, source) => sum + source.minutes, 0);
+  const readyAt = ready.length ? agency.readyAt(cost) : null;
 
   async function take(value: string) {
     const links = linksIn(value).filter((link) => !sources.some((source) => source.url === link));
@@ -164,7 +165,8 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (reading || asking) return;
+    // An Enter key held down a little long must not answer two screens at once.
+    if (reading || asking || Date.now() - shownAt.current < 400) return;
     if (!ready.length) {
       setError(text.trim() ? t.errors.invalid : t.errors.empty);
       fieldRef.current?.focus();
@@ -177,7 +179,6 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
       client: campaign?.client ?? freshName.trim(),
       brief: currentBrief,
       sources: ready,
-      perVideo,
     });
     onLaunched(t.launched(campaign ? campaignLabel(campaign) : freshName.trim(), total));
   }
@@ -193,6 +194,16 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
     campaignLabel(entry).toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr")),
   );
   const typing = !sources.length || adding;
+
+  // The field leaves once the link is read: the keyboard goes on with the question, or with the button.
+  const nextRef = React.useRef<HTMLButtonElement>(null);
+  const shownAt = React.useRef(0);
+  const step = typing || reading ? "link" : asking ? "who" : "go";
+  React.useEffect(() => {
+    if (step === "link") return;
+    shownAt.current = Date.now();
+    nextRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   return (
     <form onSubmit={submit} noValidate>
@@ -277,7 +288,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                 />
               ) : null}
               <div className="mt-2 grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto max-md:grid-cols-1">
-                <Choice checked={chosen === "new"} onPick={() => pick("new")} fresh>
+                <Choice ref={nextRef} checked={chosen === "new"} onPick={() => pick("new")} fresh>
                   {t.freshOne(freshName)}
                 </Choice>
                 {visible.map((entry) => (
@@ -345,27 +356,8 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                   </p>
                 )}
               </Answer>
-              <Answer label={t.count(ready.length)}>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span role="radiogroup" aria-label={t.count(ready.length)} className="flex gap-1.5">
-                    {PER_VIDEO.map((count) => (
-                      <label
-                        key={count}
-                        className="relative flex h-9 w-11 items-center justify-center rounded-md border border-border tabular-nums transition-colors duration-150 hover:bg-muted has-checked:border-foreground has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:h-11"
-                      >
-                        <input
-                          type="radio"
-                          name={`${id}-count`}
-                          className="absolute inset-0 cursor-pointer opacity-0"
-                          checked={perVideo === count}
-                          onChange={() => setPerVideo(count)}
-                        />
-                        {count}
-                      </label>
-                    ))}
-                  </span>
-                  <span className="text-[13px] text-muted-foreground">{t.samePrice}</span>
-                </div>
+              <Answer label={t.clips}>
+                <p className="leading-relaxed">{t.choice(ready.length)}</p>
               </Answer>
             </dl>
           )}
@@ -374,11 +366,12 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
 
       {ready.length && !asking ? (
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button type="submit" size="lg" className="max-md:w-full">
+          <Button ref={nextRef} type="submit" size="lg" className="max-md:w-full">
             {t.submit(total)}
           </Button>
           <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground max-md:order-first max-md:basis-full">
             {t.cost(cost, agency.credits - cost)}
+            {readyAt ? <span className="block">{t.ready(readyAt)}</span> : null}
           </p>
           {error && !typing ? (
             <p role="alert" className="w-full text-[13px] text-destructive">
@@ -447,11 +440,13 @@ function Answer({ label, children }: { label: string; children: React.ReactNode 
 
 /** Pressing a name answers the question: nothing to confirm after it. */
 function Choice({
+  ref,
   checked,
   onPick,
   fresh = false,
   children,
 }: {
+  ref?: React.Ref<HTMLButtonElement>;
   checked: boolean;
   onPick: () => void;
   /** Not one of the clients of the list: it gets a line of its own. */
@@ -460,6 +455,7 @@ function Choice({
 }) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-pressed={checked}
       onClick={onPick}

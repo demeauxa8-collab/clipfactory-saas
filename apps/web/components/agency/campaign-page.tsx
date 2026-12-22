@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import {
-  CheckCheckIcon,
   CheckIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   LoaderCircleIcon,
   MessageSquareIcon,
   PlayIcon,
@@ -23,24 +23,28 @@ import { cn } from "@/lib/utils";
 import { ClipDialog, SaveOne } from "./clip-dialog";
 import { ClipFrame } from "./clip-frame";
 import { useAgency } from "./context";
-import { campaignLabel, copy, isRefusal, momentIn, watchTime } from "./copy";
-import { AgencyHeader, useShell } from "./shell";
+import { campaignLabel, copy, isRefusal, isReturned, momentIn, watchTime } from "./copy";
+import { AgencyHeader, AgencyMain, useShell } from "./shell";
 import { movingOf, stepsOf, type Moving, type Task } from "./todo";
 import { movingWords, TodoRow } from "./todo-row";
 import type { Clip, ClipState } from "./types";
 
 const t = copy.campaign;
 const PAGE_SIZE = 20;
-const STATES: Record<ClipState, LucideIcon> = {
+/** What the table tells apart: a clip handed back corrected is not a file taken away. */
+type Shown = ClipState | "returned";
+const shownState = (clip: Clip): Shown => (isReturned(clip) ? "returned" : clip.state);
+const STATES: Record<Shown, LucideIcon> = {
   new: CircleDashedIcon,
   kept: CheckIcon,
   sent: SendIcon,
   changes: MessageSquareIcon,
   approved: CircleCheckIcon,
-  delivered: CheckCheckIcon,
+  returned: SendIcon,
+  delivered: DownloadIcon,
   discarded: XIcon,
 };
-const FILTERS = Object.keys(STATES) as ClipState[];
+const FILTERS = Object.keys(STATES) as Shown[];
 
 export function CampaignPage({ campaignId }: { campaignId: string }) {
   const agency = useAgency();
@@ -61,7 +65,7 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
       <AgencyHeader
         crumbs={[{ label: copy.nav.campaigns, href: `${agency.base}/campaigns` }, { label: campaign.client }]}
       />
-      <main className="mx-auto w-full max-w-[1180px] px-8 pt-6 pb-24 max-md:px-4">
+      <AgencyMain>
         <PageTitle
           title={campaignLabel(campaign)}
           meta={t.contact(campaign)}
@@ -103,10 +107,13 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
             <EmptyBox title={t.none.title}>{t.none.body}</EmptyBox>
           ) : null}
         </section>
-      </main>
+      </AgencyMain>
     </>
   );
 }
+
+const link =
+  "inline-flex items-center gap-1.5 underline underline-offset-4 outline-none after:absolute after:rounded-sm hover:no-underline focus-visible:after:ring-2 focus-visible:after:ring-ring max-md:py-1";
 
 /**
  * What the client said, next to the clip it is about. One button for the lot, and
@@ -122,15 +129,19 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
   const said = (clip: Clip) => clip.note?.text ?? "";
   const fix = clips.filter((clip) => !isRefusal(said(clip)));
   const missing = fix.filter((clip) => !clip.fetched);
+  const savedAt = React.useRef(0);
 
   const save = async (list: Clip[]) => {
     const ids = list.map((clip) => clip.id);
     setBusy(true);
     await agency.save(ids);
     setBusy(false);
+    savedAt.current = Date.now();
     agency.markFetched(ids);
   };
   const giveBack = (list: Clip[]) => {
+    // The button has just taken the place of the download: a double click stops there.
+    if (Date.now() - savedAt.current < 700) return;
     setOpened(null);
     shell.openSend({ kind: "changes", campaign, clips: list });
   };
@@ -144,12 +155,13 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
           </h2>
           {fix.length ? (
             <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
-              {t.how(fix.length, missing.length === 0)}
+              {t.how(campaign, fix.length, missing.length === 0)}
             </p>
           ) : null}
         </div>
         {missing.length ? (
           <Button
+            data-next
             size="lg"
             className="max-md:w-full"
             aria-busy={busy || undefined}
@@ -167,9 +179,8 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
             <Button variant="ghost" onClick={() => (busy ? undefined : void save(fix))}>
               {t.downloadAgain}
             </Button>
-            <Button size="lg" onClick={() => giveBack(fix)}>
-              <SendIcon aria-hidden="true" />
-              {t.giveBack(fix.length)}
+            <Button data-next size="lg" onClick={() => giveBack(fix)}>
+              {t.giveBack}
             </Button>
           </div>
         ) : null}
@@ -186,19 +197,30 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
               <div className="relative flex min-w-0 flex-1 items-center gap-5 max-md:basis-full max-md:gap-4">
                 <ClipFrame clip={clip} className="w-18 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[16px] leading-relaxed [overflow-wrap:anywhere]">«&nbsp;{said(clip)}&nbsp;»</p>
+                  <p className="text-[16px] leading-relaxed [overflow-wrap:anywhere]">
+                    {refused ? clip.title : <>«&nbsp;{said(clip)}&nbsp;»</>}
+                  </p>
                   <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
                     {refused ? t.refused(campaign) : `${t.said(campaign, clip.note?.when ?? "")} · ${clip.title}`}
                   </p>
-                  {/* The whole line opens the clip, at the second the client talks about. */}
-                  <button
-                    type="button"
-                    onClick={() => setOpened(clip.id)}
-                    className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-medium underline underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:no-underline focus-visible:after:ring-2 focus-visible:after:ring-ring max-md:py-1"
-                  >
-                    <PlayIcon aria-hidden="true" className="size-3 fill-current" />
-                    {t.watch(moment === null ? null : formatClock(moment))}
-                  </button>
+                  <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] font-medium">
+                    {/* The whole line opens the clip, at the second the client talks about. */}
+                    <button type="button" onClick={() => setOpened(clip.id)} className={cn(link, "after:inset-0")}>
+                      <PlayIcon aria-hidden="true" className="size-3 fill-current" />
+                      {t.watch(moment === null ? null : formatClock(moment))}
+                    </button>
+                    {clip.source && !refused ? (
+                      <a
+                        href={clip.source}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={cn(link, "relative z-1 after:-inset-2")}
+                      >
+                        <ExternalLinkIcon aria-hidden="true" className="size-3" />
+                        {t.source(formatClock(clip.at))}
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
               </div>
               {refused ? (
@@ -207,7 +229,7 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
                   className="max-md:w-full"
                   onClick={() => {
                     agency.withdraw(clip.id);
-                    shell.say(t.withdrawn(campaign), () => agency.unsettle([clip.id]));
+                    shell.say(t.withdrawn(campaign), { run: () => agency.unsettle([clip.id]) });
                   }}
                 >
                   <XIcon aria-hidden="true" />
@@ -229,7 +251,7 @@ function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
               <SaveOne clip={opened} />
               {opened.fetched || missing.length === 0 ? (
                 <Button variant="outline" onClick={() => giveBack([opened])}>
-                  {t.giveBack(1)}
+                  {t.giveBack}
                 </Button>
               ) : null}
             </div>
@@ -255,15 +277,15 @@ function MovingLine({ entry }: { entry: Moving }) {
 }
 
 function ClipTable({ clips }: { clips: Clip[] }) {
-  const [filter, setFilter] = React.useState<ClipState | "all">("all");
+  const [filter, setFilter] = React.useState<Shown | "all">("all");
   const [shown, setShown] = React.useState(PAGE_SIZE);
   const [opened, setOpened] = React.useState<Clip | null>(null);
-  const count = (value: ClipState | "all") =>
-    value === "all" ? clips.length : clips.filter((clip) => clip.state === value).length;
+  const count = (value: Shown | "all") =>
+    value === "all" ? clips.length : clips.filter((clip) => shownState(clip) === value).length;
   // Only the steps this campaign has reached: an empty tab is a question for nothing.
   const reached = FILTERS.filter((value) => count(value) > 0);
   const current = filter !== "all" && !reached.includes(filter) ? "all" : filter;
-  const list = clips.filter((clip) => current === "all" || clip.state === current);
+  const list = clips.filter((clip) => current === "all" || shownState(clip) === current);
 
   return (
     <>
@@ -344,11 +366,12 @@ function ClipTable({ clips }: { clips: Clip[] }) {
 
 /** A word and a shape, never a colour alone. */
 function State({ clip, className }: { clip: Clip; className?: string }) {
-  const Icon = STATES[clip.state];
+  const state = shownState(clip);
+  const Icon = STATES[state];
   return (
     <span className={cn("flex items-center gap-2 text-[13px]", className)}>
       <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      {t.state[clip.state]}
+      {t.state[state]}
     </span>
   );
 }

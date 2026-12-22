@@ -438,6 +438,7 @@ export const fr = {
     unmute: "Rétablir le son",
     volume: "Volume",
     volumeValue: "{percent} pour cent",
+    speed: "Vitesse : {speed}",
     enterFullscreen: "Plein écran",
     exitFullscreen: "Quitter le plein écran",
     instructions:

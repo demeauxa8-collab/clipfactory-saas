@@ -98,19 +98,20 @@ export function Triage({ campaignId }: { campaignId: string }) {
     ),
     spoken: t.spoken(index + 1, batch.length, kept, discarded),
     position: t.progress(index + 1, batch.length),
+    tally: kept ? t.keptSoFar(kept) : undefined,
   };
 
   return (
     <div className="flex h-dvh flex-col">
       <AgencyHeader
         crumbs={[{ label: copy.nav.todo, href: agency.base }, { label: campaign.client }]}
-        center={<DeskProgress {...progress} className="w-90 max-lg:w-64 max-md:hidden" />}
+        center={<DeskProgress {...progress} className="w-104 max-lg:w-80 max-md:hidden" />}
       >
         <Button
           variant="ghost"
           onClick={() => {
             router.push(agency.base as Route);
-            if (kept + discarded) say(t.saved(left));
+            if (kept + discarded) say(t.saved(kept, left));
           }}
         >
           {t.later}
@@ -127,6 +128,7 @@ export function Triage({ campaignId }: { campaignId: string }) {
               labels={{ yes: t.keep, no: t.discard }}
               onDecide={decide}
               mediaRef={mediaRef}
+              speeds
             />
             {leaving.layer}
           </>
@@ -144,9 +146,10 @@ export function Triage({ campaignId }: { campaignId: string }) {
             <StepBack
               label={t.undo}
               said={previous.state === "kept" ? t.kept : t.discarded}
+              icon={previous.state === "kept" ? CheckIcon : XIcon}
               title={previous.title}
               onPress={undo}
-              keys="Z"
+              shortcut="Z"
             />
           ) : (
             t.safe

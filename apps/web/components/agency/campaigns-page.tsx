@@ -8,7 +8,7 @@ import { Button } from "@/components/workspace/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
 import { useAgency } from "./context";
 import { campaignLabel, copy } from "./copy";
-import { AgencyHeader, useShell } from "./shell";
+import { AgencyHeader, AgencyMain, useShell } from "./shell";
 import { movingOf, todoOf } from "./todo";
 import { movingWords, taskWords } from "./todo-row";
 
@@ -31,7 +31,7 @@ export function CampaignsPage() {
   return (
     <>
       <AgencyHeader crumbs={[{ label: t.title }]} />
-      <main className="mx-auto w-full max-w-[1180px] px-8 pt-6 pb-24 max-md:px-4">
+      <AgencyMain>
         <PageTitle
           title={t.title}
           meta={agency.campaigns.length ? t.meta(agency.campaigns.length) : undefined}
@@ -82,7 +82,7 @@ export function CampaignsPage() {
             <EmptyBox title={t.none.title}>{t.none.body}</EmptyBox>
           )}
         </div>
-      </main>
+      </AgencyMain>
     </>
   );
 }

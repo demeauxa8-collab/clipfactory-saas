@@ -106,7 +106,9 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
         }));
         return linkFor(campaignId);
       },
-      confirm: (campaignId) =>
+      readyAt: () => "11 h 05",
+      confirm: (campaignId) => {
+        const before = data;
         change((now) => {
           const own = now.clips.filter((entry) => entry.campaignId === campaignId);
           const leaving = own.filter((entry) => entry.state === "kept").map((entry) => entry.id);
@@ -137,18 +139,23 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
                   : [],
             ),
           };
-        }),
+        });
+        return () => change(() => before);
+      },
       save: async () => {
         await new Promise((resolve) => setTimeout(resolve, 900));
       },
       linkOf: (campaignId) => (data.links.some((link) => link.campaignId === campaignId) ? linkFor(campaignId) : null),
-      nudged: (campaignId) =>
+      nudged: (campaignId) => {
+        const before = data;
         change((now) => ({
           ...now,
           links: now.links.map((link) =>
             link.campaignId === campaignId ? { ...link, days: 0, when: "relancé à l’instant" } : link,
           ),
-        })),
+        }));
+        return () => change(() => before);
+      },
       deliver: (campaignId) =>
         change((now) => ({
           ...now,
@@ -163,7 +170,7 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
             entry.campaignId === campaignId && clipIds.includes(entry.id) ? { ...entry, state: "approved" } : entry,
           ),
         })),
-      launch: ({ campaignId, client, brief, sources, perVideo }) => {
+      launch: ({ campaignId, client, brief, sources }) => {
         const id = campaignId ?? slug(client);
         const minutes = sources.reduce((sum, source) => sum + source.minutes, 0);
         change(
@@ -189,7 +196,7 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
                   id: `v-${id}-${now.videos.length + index}`,
                   campaignId: id,
                   title: source.title,
-                  clips: perVideo,
+                  clips: 3,
                   status: "running" as const,
                   ready: "11 h 05",
                   when: "à l’instant",

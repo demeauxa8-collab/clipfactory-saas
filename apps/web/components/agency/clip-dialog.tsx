@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/di
 import { formatClock } from "@/lib/i18n/format";
 import { useAutoPlay } from "./clip-stage";
 import { useAgency } from "./context";
-import { copy, watchTime } from "./copy";
+import { copy, isRefusal, isReturned, watchTime } from "./copy";
 import type { Clip } from "./types";
 
 /** Mounted with the dialog, so it starts when the dialog opens. */
@@ -22,7 +22,7 @@ function Player({
   mediaRef: React.RefObject<HTMLVideoElement | null>;
 }) {
   useAutoPlay(mediaRef, clip.id, from);
-  return <VideoPlayer src={clip.src} poster={clip.poster} title={clip.title} mediaRef={mediaRef} />;
+  return <VideoPlayer src={clip.src} poster={clip.poster} title={clip.title} mediaRef={mediaRef} bar="row" />;
 }
 
 /** Saves this clip alone. */
@@ -32,7 +32,7 @@ export function SaveOne({ clip }: { clip: Clip }) {
     <Button asChild variant="outline">
       <a href={clip.src} download={`${clip.title}.mp4`} onClick={() => agency.markFetched([clip.id])}>
         <DownloadIcon aria-hidden="true" />
-        {copy.campaign.download}
+        {isReturned(clip) ? copy.campaign.downloadFirst : copy.campaign.download}
       </a>
     </Button>
   );
@@ -69,9 +69,10 @@ export function ClipDialog({
               <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
                 {watchTime([clip])} · {clip.video}, {copy.triage.from(formatClock(clip.at))}
               </p>
-              {clip.state === "changes" ? (
+              {clip.state === "changes" && !isRefusal(clip.note?.text ?? "") ? (
                 <p className="mt-3 text-[14px] leading-relaxed">«&nbsp;{clip.note?.text}&nbsp;»</p>
               ) : null}
+              {isReturned(clip) ? <p className="mt-3 text-[14px] leading-relaxed">{copy.campaign.elsewhere}</p> : null}
               <div className="mt-5">{action ?? <SaveOne clip={clip} />}</div>
             </div>
           </div>

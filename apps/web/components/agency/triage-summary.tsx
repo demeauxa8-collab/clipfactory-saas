@@ -10,7 +10,7 @@ import { useAgency } from "./context";
 import { copy } from "./copy";
 import { NextStep } from "./next-step";
 import { SendPanel } from "./send-panel";
-import { AgencyHeader } from "./shell";
+import { AgencyHeader, AgencyMain } from "./shell";
 import { sortOf } from "./todo";
 import type { Clip } from "./types";
 
@@ -19,7 +19,8 @@ const t = copy.summary;
 /** The end of a sort: what is kept, what is not, and the one thing left to do, send. */
 export function TriageSummary({ campaignId }: { campaignId: string }) {
   const agency = useAgency();
-  const [sent, setSent] = React.useState(false);
+  /** Set once the message is gone: how to take it back. */
+  const [sent, setSent] = React.useState<(() => void) | null>(null);
   const [opened, setOpened] = React.useState<Clip | null>(null);
   const campaign = agency.campaigns.find((entry) => entry.id === campaignId);
   if (!campaign) return null;
@@ -31,16 +32,42 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
   return (
     <>
       <AgencyHeader crumbs={[{ label: copy.nav.todo, href: agency.base }, { label: campaign.client }]} />
-      <main className="mx-auto w-full max-w-[1180px] px-8 pt-6 pb-24 max-md:px-4">
+      <AgencyMain>
         {sent ? (
-          <NextStep title={copy.send.done(campaign)} body={copy.send.doneBody} />
+          <NextStep
+            title={copy.send.done(campaign)}
+            body={copy.send.doneBody}
+            onUndo={() => {
+              sent();
+              setSent(null);
+            }}
+          />
         ) : batch.length === 0 ? (
           <EmptyBox title={copy.triage.nothing.title}>{copy.triage.nothing.body}</EmptyBox>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)_380px] grid-rows-[auto_1fr] items-start gap-x-10 gap-y-6 max-lg:grid-cols-1 max-lg:grid-rows-none">
             <PageTitle
               title={t.title(kept.length, batch.length)}
-              meta={kept.length ? (left ? t.partial(left) : t.all) : t.none}
+              meta={
+                kept.length ? (
+                  <>
+                    {left ? t.partial(left) : t.all} {t.open}
+                    {discarded.length ? (
+                      <>
+                        {" "}
+                        <a
+                          href="#discarded"
+                          className="text-foreground underline underline-offset-4 hover:no-underline"
+                        >
+                          {t.seeDiscarded(discarded.length)}
+                        </a>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  t.none
+                )
+              }
             />
             {kept.length ? (
               <section
@@ -54,9 +81,11 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
                   campaign={campaign}
                   clips={kept}
                   tone="first"
+                  more={left > 0}
+                  autoFocus
                   onSent={() => {
-                    agency.confirm(campaign.id);
-                    setSent(true);
+                    const undo = agency.confirm(campaign.id);
+                    setSent(() => undo);
                   }}
                 />
               </section>
@@ -83,7 +112,7 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
               ) : null}
               {discarded.length ? (
                 <section aria-labelledby="discarded">
-                  <h2 id="discarded" className="text-[15px] font-semibold">
+                  <h2 id="discarded" className="scroll-mt-16 text-[15px] font-semibold">
                     {t.discarded(discarded.length)}
                     <span className="ml-2 text-[13px] font-normal text-muted-foreground">
                       {t.discardedHint(campaign)}
@@ -108,7 +137,7 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
             </div>
           </div>
         )}
-      </main>
+      </AgencyMain>
       <ClipDialog
         clip={opened}
         onClose={() => setOpened(null)}

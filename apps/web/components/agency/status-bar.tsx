@@ -4,11 +4,14 @@ import * as React from "react";
 import { Button } from "@/components/workspace/ui/button";
 import { copy } from "./copy";
 
-export type Status = { id: number; text: string; undo?: () => void };
+/** `label` names the way back when "Annuler" could be read two ways. */
+export type Undo = { label?: string; run: () => void };
+export type Status = { id: number; at: number; text: string; undo?: Undo };
 
 /**
  * What just happened, said once, with a way back. Leaves alone, waits while pointed at.
- * Under the top bar on a phone: the bottom is where the next button waits for the thumb.
+ * In the empty middle of the top bar, or right under it on a phone: it never covers
+ * the line it talks about, nor the next button.
  */
 export function StatusBar({ status, onDone }: { status: Status | null; onDone: () => void }) {
   const [held, setHeld] = React.useState(false);
@@ -22,7 +25,7 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 z-40 flex justify-center max-md:top-17 md:bottom-4"
+      className="pointer-events-none fixed inset-x-4 z-40 flex justify-center max-md:top-17 md:top-1 md:left-60"
     >
       {status ? (
         <div
@@ -31,7 +34,7 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
           onPointerLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
-          className="ag-rise pointer-events-auto flex min-h-11 items-center justify-between gap-3 rounded-md bg-popover px-4 py-1.5 text-[14px] text-popover-foreground shadow-md ring-1 ring-foreground/10 has-[button]:pr-1.5 max-md:w-full md:max-w-[520px]"
+          className="ag-drop pointer-events-auto flex min-h-10 items-center max-md:min-h-11 justify-between gap-3 rounded-md bg-popover px-4 py-1.5 text-[14px] text-popover-foreground shadow-md ring-1 ring-foreground/10 has-[button]:pr-1.5 max-md:w-full md:max-w-[520px]"
         >
           <span>{status.text}</span>
           {status.undo ? (
@@ -39,11 +42,11 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
               variant="outline"
               size="sm"
               onClick={() => {
-                status.undo?.();
+                status.undo?.run();
                 onDone();
               }}
             >
-              {copy.nav.undo}
+              {status.undo.label ?? copy.nav.undo}
             </Button>
           ) : null}
         </div>
@@ -55,10 +58,12 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
 export function useStatus() {
   const [status, setStatus] = React.useState<Status | null>(null);
   const count = React.useRef(0);
-  const say = React.useCallback((text: string, undo?: () => void) => {
+  const say = React.useCallback((text: string, undo?: Undo) => {
     count.current += 1;
-    setStatus({ id: count.current, text, undo });
+    setStatus({ id: count.current, at: Date.now(), text, undo });
   }, []);
   const clear = React.useCallback(() => setStatus(null), []);
-  return { status, say, clear };
+  /** Another page was opened: what was said about the one before has been read. */
+  const moved = React.useCallback(() => setStatus((now) => (now && Date.now() - now.at > 1500 ? null : now)), []);
+  return { status, say, clear, moved };
 }

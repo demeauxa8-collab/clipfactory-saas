@@ -36,6 +36,7 @@ export function ClipStage({
   labels,
   onDecide,
   mediaRef,
+  speeds = false,
 }: {
   clip: Clip;
   next: Clip | undefined;
@@ -43,6 +44,8 @@ export function ClipStage({
   /** Leave it out to turn the swipe off (while the client writes, for instance). */
   onDecide?: (verdict: Verdict, release: Release) => void;
   mediaRef: React.RefObject<HTMLVideoElement | null>;
+  /** For someone with fifty clips to watch. */
+  speeds?: boolean;
 }) {
   const reduced = useReducedMotion();
   const drag = useDragControls();
@@ -120,6 +123,8 @@ export function ClipStage({
             title={clip.title}
             mediaRef={mediaRef}
             onPlaybackError={() => setBroken(true)}
+            bar="row"
+            speeds={speeds}
             className="h-full"
           />
         )}
@@ -163,8 +168,8 @@ function SwipeLabel({ side, opacity, children }: { side: string; opacity: Motion
 }
 
 /**
- * How far the clip is and how long it lasts, always in view: the player hides its own
- * bar while it plays, and a picture without one reads as a photo.
+ * How far the clip is and how long it lasts, on a touch screen: there the player hides
+ * its bar while it plays, and a picture without one reads as a photo.
  */
 function Playhead({ mediaRef, seconds }: { mediaRef: React.RefObject<HTMLVideoElement | null>; seconds: number }) {
   const bar = React.useRef<HTMLSpanElement>(null);
