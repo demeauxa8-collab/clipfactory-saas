@@ -16,22 +16,18 @@ import yt_dlp
 import app.niche.providers.ytdlp_metadata as metadata_module
 import app.niche.worker as worker_module
 from app.niche.budget import Budget
+from app.niche.captions import analyze_captions, parse_vtt
 from app.niche.cli import dry_run
 from app.niche.models import (
     Evidence,
     ResearchError,
-    SubtitleCue,
     VideoAnalysis,
     add_view_velocity,
     inspiration_url,
 )
 from app.niche.providers.discovery import DiscoveryProvider, ThirdPartyDiscoveryProvider
 from app.niche.providers.youtube import YouTubeProvider
-from app.niche.providers.ytdlp_metadata import (
-    YtDlpMetadataProvider,
-    analyze_subtitles,
-    parse_vtt,
-)
+from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings
 from app.niche.validator import build_profile, validate_synthesis
 
@@ -76,10 +72,10 @@ def evidence():
 
 
 class FakeProcess:
-    def __init__(self, stdout: bytes, *, returncode=0, stalled=False):
+    def __init__(self, stdout: bytes, *, stderr=b"", returncode=0, stalled=False):
         self.stdout, self.stderr = asyncio.StreamReader(), asyncio.StreamReader()
         self.stdout.feed_data(stdout)
-        self.stderr.feed_data(b"private provider body must never escape")
+        self.stderr.feed_data(b"private provider body must never escape\n" + stderr)
         if not stalled:
             self.stdout.feed_eof()
             self.stderr.feed_eof()
@@ -105,17 +101,18 @@ class FakeProcess:
 def extractor(monkeypatch):
     calls = []
 
-    def install(*, metadata=None, captions=VTT, returncode=0, stalled=False, raw=None):
+    def install(*, metadata=None, captions=VTT, tracks=("fr.vtt",), raw=None, **process_options):
         async def spawn(*args, **kwargs):
             calls.append(args)
-            if captions is not None:
-                (Path(kwargs["cwd"]) / "source.fr.vtt").write_text(captions)
+            for track in tracks if captions is not None else ():
+                (Path(kwargs["cwd"]) / f"source.{track}").write_text(captions)
             data = (
                 metadata
                 if metadata is not None
                 else {
                     "title": "Conseils accessibles",
                     "description": "Exemple public",
+                    "availability": "public",
                     "duration": 27.5,
                     "view_count": 2400,
                     "like_count": 70,
@@ -123,9 +120,7 @@ def extractor(monkeypatch):
                 }
             )
             process = FakeProcess(
-                raw if raw is not None else json.dumps(data).encode(),
-                returncode=returncode,
-                stalled=stalled,
+                raw if raw is not None else json.dumps(data).encode(), **process_options
             )
             calls.append(process)
             return process
@@ -159,13 +154,14 @@ async def test_public_inspiration_metadata_and_no_media(settings, extractor, url
     assert command[1:3] == ("-I", str(Path(metadata_module.__file__).with_name("ytdlp_guard.py")))
     assert command[-2:] == ("--", url)
     assert not Path(command[command.index("--paths") + 1]).exists()
-    if lang == "fr":
-        assert result.analysis.hook_text == "Voici le problème Regardez cette méthode"
-        assert result.analysis.cta_text == "Abonnez-vous pour la suite"
-        assert len(result.analysis.subtitle_cues) == 4
-        assert result.analysis.fetched_at is not None
-    else:
-        assert result.analysis.subtitles_status == "unavailable"
+    # Only original tracks on YouTube: it refuses its machine translations to anonymous
+    # clients, and a translation is not what the video says.
+    wanted = "fr-orig,en-orig" if "youtube" in url else "fr.*,en.*"
+    assert options["subtitleslangs"] == wanted.split(",")
+    assert options["subtitlesformat"] == "json3/vtt/srt"
+    assert result.analysis.hook_text == "Voici le problème Regardez cette méthode"
+    assert "Abonnez-vous pour la suite" in result.analysis.cta_text
+    assert result.analysis.fetched_at is not None
 
 
 @pytest.mark.parametrize(
@@ -229,6 +225,112 @@ async def test_extractor_rejects_bad_metadata(settings, extractor, raw):
     assert "private provider body" not in str(error.value)
 
 
+async def test_empty_shell_of_a_private_video_is_not_a_result(settings, extractor):
+    # What yt-dlp really returns, with exit status 0, for a missing or refused video.
+    extractor(metadata={"title": "youtube video #fixture0001", "view_count": None}, captions=None)
+    with pytest.raises(ResearchError) as error:
+        await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")
+    assert error.value.code == "metadata_unavailable"
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        b"WARNING: Unable to download subtitles: HTTP Error 429: Too Many Requests",
+        "Sign in to confirm you\u2019re not a bot".encode(),
+    ],
+)
+async def test_refusing_platform_is_left_alone_for_the_rest_of_the_run(settings, extractor, stderr):
+    calls = extractor(raw=b"null", captions=None, stderr=stderr)
+    provider = YtDlpMetadataProvider(settings)
+    for _ in range(4):
+        with pytest.raises(ResearchError) as error:
+            await provider.collect(URLS[2], "fr")
+        assert error.value.code == "metadata_throttled"
+    assert len(calls) == 2 * settings.niche_throttle_limit  # One command and one process each.
+    # The other platforms are not concerned, nor is the next run.
+    extractor()
+    assert (await provider.collect(URLS[0], "fr")).metrics["view_count"] == 2400
+    assert await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")
+
+
+@pytest.mark.parametrize(
+    "url,declared,tracks,expected",
+    [
+        # An automatic dub: the page declares the language that is really spoken.
+        (URLS[2], "fr-FR", ("en-orig.vtt", "fr-orig.vtt"), "fr-orig"),
+        (URLS[2], "en", ("en-orig.vtt", "fr-orig.vtt"), "en-orig"),
+        # TikTok adds an English machine translation without saying so.
+        (URLS[0], None, ("eng-US.vtt", "fra-FR.vtt"), "fra-FR"),
+        (URLS[0], None, ("eng-US.vtt",), "eng-US"),
+    ],
+)
+async def test_captions_are_the_words_spoken_not_a_translation(
+    settings, extractor, url, declared, tracks, expected
+):
+    extractor(
+        metadata={"title": "Example", "availability": "public", "language": declared},
+        tracks=tracks,
+    )
+    analysis = (await YtDlpMetadataProvider(settings).collect(url, "en")).analysis
+    assert analysis.subtitle_language == expected
+    doubtful = "captions_may_be_translated" in analysis.limitations
+    assert doubtful is (declared is None and len(tracks) > 1)
+
+
+async def test_unreadable_captions_do_not_lose_the_metadata(settings, extractor):
+    for captions, tracks in (("{", ("fr.json3",)), ('{"events":[{}, 3]}', ("fr.json3",))):
+        extractor(captions=captions, tracks=tracks)
+        result = await YtDlpMetadataProvider(settings).collect(URLS[0], "fr")
+        assert result.metrics["view_count"] == 2400
+        assert "captions_unreadable" in result.analysis.limitations
+
+
+async def test_captions_can_be_switched_off(settings, extractor, evidence):
+    settings.niche_captions_enabled = False
+    calls = extractor()
+    provider = YtDlpMetadataProvider(settings)
+    source = evidence.model_copy(update={"kind": "youtube_short", "url": URLS[2]})
+    result = await provider.enrich(source, "fr")
+    assert calls == [] and result.metrics == source.metrics
+    assert {"captions_disabled", "short_format_unverified"} <= set(result.analysis.limitations)
+    # A link given by the customer still needs its public metadata.
+    result = await provider.collect(URLS[0], "fr")
+    assert result.metrics["view_count"] == 2400 and result.analysis.hook_text is None
+    assert "--write-subs" not in calls[0] and "--write-auto-subs" not in calls[0]
+
+
+@pytest.mark.parametrize(
+    "title,description,expected",
+    [
+        ("Video by fixture.account", "Mon premier million\nLa suite ici", "Mon premier million"),
+        ("Video by fixture.account", "", "Fixture"),
+        ("TikTok video #1234567890123456789", "", "Fixture"),
+        ("Un vrai titre", "Une description", "Un vrai titre"),
+    ],
+)
+async def test_title_invented_by_the_extractor_is_not_shown(
+    settings, extractor, title, description, expected
+):
+    extractor(metadata={"title": title, "description": description, "channel": "Fixture"})
+    assert (await YtDlpMetadataProvider(settings).collect(URLS[1], "fr")).title == expected
+
+
+@pytest.mark.parametrize(
+    "media_type,kind,checked",
+    [("short", "youtube_short", True), ("video", "youtube_video", True)],
+)
+async def test_page_tells_shorts_from_ordinary_videos(
+    settings, extractor, evidence, media_type, kind, checked
+):
+    extractor(metadata={"title": "x", "availability": "public", "media_type": media_type})
+    source = evidence.model_copy(update={"kind": "youtube_short", "url": URLS[2]})
+    result = await YtDlpMetadataProvider(settings).enrich(source, "fr")
+    assert result.kind == kind
+    assert ("short_format_unverified" not in result.analysis.limitations) is checked
+    assert (await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")).kind == kind
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -259,20 +361,27 @@ async def test_day_precision_and_unavailable_metrics_remain_explicit(settings, e
 
 
 async def test_subtitle_failure_keeps_available_metadata(settings, extractor):
-    extractor(returncode=1, captions=None)
+    extractor(returncode=1, captions=None, stderr=b"HTTP Error 429")
     result = await YtDlpMetadataProvider(settings).collect(URLS[0], "fr")
     assert result.metrics["view_count"] == 2400
-    assert "subtitle_fetch_failed" in result.analysis.limitations
+    assert {"captions_unavailable", "metadata_throttled"} <= set(result.analysis.limitations)
 
 
-@pytest.mark.parametrize("case", ["timeout", "stdout", "subtitles", "cancelled"])
+async def test_oversized_captions_are_not_read(settings, extractor):
+    extractor(captions="x" * (settings.niche_subtitle_max_bytes + 1))
+    result = await YtDlpMetadataProvider(settings).collect(URLS[0], "fr")
+    assert result.metrics["view_count"] == 2400
+    assert "captions_too_large" in result.analysis.limitations
+
+
+@pytest.mark.parametrize("case", ["timeout", "stdout", "cancelled"])
 async def test_extraction_resource_limits_and_cleanup(settings, extractor, case):
     if case == "stdout":
         settings.niche_ytdlp_max_output_bytes = 1024
     settings.niche_ytdlp_timeout_seconds = 0.01
     calls = extractor(
         raw=b"x" * 1025 if case == "stdout" else None,
-        captions="x" * (settings.niche_subtitle_max_bytes + 1) if case == "subtitles" else None,
+        captions=None,
         stalled=case in ("timeout", "cancelled"),
     )
     if case == "cancelled":
@@ -289,7 +398,6 @@ async def test_extraction_resource_limits_and_cleanup(settings, extractor, case)
             == {
                 "timeout": "metadata_timeout",
                 "stdout": "metadata_output_too_large",
-                "subtitles": "subtitle_too_large",
             }[case]
         )
     process = calls[1]
@@ -312,7 +420,7 @@ async def test_startup_error_is_sanitized_and_unsupported_language_never_starts(
 
 
 async def test_subtitles_do_not_override_official_statistics(settings, evidence, extractor):
-    calls = extractor(metadata={"view_count": 999999, "duration": 99})
+    calls = extractor(metadata={"view_count": 999999, "duration": 99, "availability": "public"})
     source = evidence.model_copy(update={"kind": "youtube_short", "url": URLS[2]})
     result = await YtDlpMetadataProvider(settings).enrich(source, "fr")
     assert result.metrics == evidence.metrics and result.fetched_at == evidence.fetched_at
@@ -322,43 +430,6 @@ async def test_subtitles_do_not_override_official_statistics(settings, evidence,
     result = await YtDlpMetadataProvider(settings).enrich(source, "fr")
     assert result.metrics == evidence.metrics and result.analysis.subtitles_status == "unavailable"
     assert "metadata_unavailable" in result.analysis.limitations
-
-
-def test_vtt_is_sanitized_timed_and_bounded(settings):
-    assert parse_vtt("WEBVTT\n\nNothing timed") == []
-    cues = parse_vtt(VTT + "\n00:00:28.000 --> 00:00:27.000\nInvalid\n")
-    assert len(cues) == 4 and cues[0].start_seconds == 0
-    assert "<b>" not in cues[0].text
-    assert parse_vtt("1\n00:00:00,000 --> 00:00:02,000\nSRT caption\n")[0].text == "SRT caption"
-    cues = [SubtitleCue(start_seconds=i, end_seconds=i + 1, text=f"Cue {i}") for i in range(500)]
-    result = analyze_subtitles(cues, "en", settings)
-    assert len(result.subtitle_cues) == settings.niche_subtitle_max_cues
-    assert result.subtitle_cues[0].start_seconds == 0
-    assert result.subtitle_cues[-1].start_seconds == 499
-    assert result.hook_text == "Cue 0 Cue 1 Cue 2"
-    assert result.cta_text is None
-    with pytest.raises(ValueError):
-        SubtitleCue(start_seconds=3, end_seconds=2, text="Invalid")
-
-
-async def test_srt_and_regional_subtitles_are_supported(settings, extractor, monkeypatch):
-    calls = extractor(captions=None)
-    spawn = metadata_module.asyncio.create_subprocess_exec
-
-    async def with_srt(*args, **kwargs):
-        result = await spawn(*args, **kwargs)
-        (Path(kwargs["cwd"]) / "source.en-US.srt").write_text(
-            "1\n00:00:00,000 --> 00:00:02,000\nPublic opening\n"
-        )
-        return result
-
-    monkeypatch.setattr(metadata_module.asyncio, "create_subprocess_exec", with_srt)
-    budget = Budget(Decimal("0.50"))
-    result = await YtDlpMetadataProvider(settings, budget).collect(URLS[0], "en")
-    assert result.analysis.subtitle_language == "en-US"
-    assert result.analysis.hook_text == "Public opening"
-    assert budget.response_hashes[0]["provider"] == "yt_dlp"
-    assert calls
 
 
 @pytest.mark.parametrize(
@@ -376,11 +447,15 @@ def test_evidence_rejects_nonfinite_or_untyped_metrics(evidence, updates):
 
 
 async def test_short_inspiration_requires_short_duration_and_matching_url(settings, extractor):
-    extractor(metadata={"title": "Long form", "duration": 181})
+    extractor(metadata={"title": "Long form", "duration": 181, "availability": "public"})
     with pytest.raises(ResearchError, match="malformed"):
         await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")
     extractor(
-        metadata={"title": "Other", "webpage_url": "https://www.youtube.com/shorts/fixture0002"}
+        metadata={
+            "title": "Other",
+            "availability": "public",
+            "webpage_url": "https://www.youtube.com/shorts/fixture0002",
+        }
     )
     with pytest.raises(ResearchError, match="unavailable"):
         await YtDlpMetadataProvider(settings).collect(URLS[2], "fr")
@@ -585,7 +660,7 @@ async def test_failed_concurrent_extraction_cancels_siblings(settings, evidence,
 
 
 def test_profile_distinguishes_sources_and_requires_observed_text(settings, evidence):
-    analysis = analyze_subtitles(parse_vtt(VTT), "fr", settings)
+    analysis = analyze_captions(parse_vtt(VTT.encode()), "fr", settings, word_timing=False)
     video = evidence.model_copy(
         update={
             "kind": "instagram_reel",

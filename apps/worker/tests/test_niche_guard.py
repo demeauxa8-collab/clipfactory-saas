@@ -123,9 +123,17 @@ def test_a_platform_name_pointing_inside_is_refused(address):
     assert guard.refusal("socket.connect", (None, (address, 443))) == "address"
 
 
-@pytest.mark.parametrize("address", [("142.251.39.206", 80), ("142.251.39.206", 6379), "/a.sock"])
-def test_only_https_ports_are_reachable(address):
-    assert guard.refusal("socket.connect", (None, address)) == "address"
+@pytest.mark.parametrize(
+    "address,reason",
+    [
+        (("142.251.39.206", 80), "port"),
+        (("142.251.39.206", 6379), "port"),
+        (("192.168.1.1", 80), "address"),
+        ("/a.sock", "address"),
+    ],
+)
+def test_only_https_ports_are_reachable(address, reason):
+    assert guard.refusal("socket.connect", (None, address)) == reason
 
 
 def test_a_local_proxy_is_reached_by_yt_dlp_alone_and_never_through_the_guard():
@@ -217,7 +225,7 @@ async def test_extractor_inherits_neither_secrets_nor_proxies(settings, monkeypa
     probe = tmp_path / "probe.py"
     probe.write_text(
         "import json, os, sys\n"
-        "print(json.dumps({'title': 'x', 'webpage_url': sys.argv[-1],"
+        "print(json.dumps({'title': 'x', 'webpage_url': sys.argv[-1], 'availability': 'public',"
         " 'environment': dict(os.environ), 'arguments': sys.argv[1:]}))\n"
     )
     monkeypatch.setattr(metadata_module, "_GUARD", probe)
@@ -243,4 +251,4 @@ async def test_refused_destination_is_reported_without_the_link(settings, monkey
     with pytest.raises(ResearchError) as error:
         await YtDlpMetadataProvider(settings).collect(SHORT, "fr")
     assert error.value.code == "metadata_unavailable"
-    assert events == [("niche.destination_refused", {"platform": "www.youtube.com"})]
+    assert events == [("niche.destination_refused", {"platform": "youtube"})]

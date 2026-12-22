@@ -75,6 +75,9 @@ async def process_run(
                     async with asyncio.TaskGroup() as group:
                         tasks = [group.create_task(enrich(e)) for e in collected]
                     collected = [task.result() for task in tasks]
+                    if any("metadata_throttled" in e.analysis.limitations for e in collected):
+                        gaps.append("captions_throttled")
+                        error_code = "captions_throttled"
                 await repository.evidence(run["id"], collected)
                 evidence.extend(collected)
                 if not collected and (

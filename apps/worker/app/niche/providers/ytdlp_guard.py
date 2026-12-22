@@ -58,7 +58,10 @@ def is_public(address: str) -> bool:
 
 
 def refusal(event: str, args: tuple) -> str | None:
-    """Reason to refuse this audited operation, or None to let it through."""
+    """Reason to refuse this audited operation, or None to let it through.
+
+    "port" is not an alarm: YouTube sends the clients it doubts to plain HTTP.
+    """
     if event == "socket.getaddrinfo":
         host = args[0].decode("ascii", "replace") if isinstance(args[0], bytes) else str(args[0])
         host = host.rstrip(".").lower()
@@ -67,11 +70,13 @@ def refusal(event: str, args: tuple) -> str | None:
     elif event == "socket.connect":
         address = args[1]
         try:
-            allowed = isinstance(address, tuple) and address[1] == 443 and is_public(address[0])
+            public = isinstance(address, tuple) and is_public(address[0])
         except ValueError:
-            allowed = False
-        if not allowed:
+            public = False
+        if not public:
             return "address"
+        if address[1] != 443:
+            return "port"
     elif event in DATAGRAMS:
         return "datagram"
     elif event in PROCESSES:
@@ -86,7 +91,8 @@ def main(arguments: list[str]) -> None:
         reason = refusal(event, args)
         if reason is None:
             return
-        if reason != "process":  # yt-dlp probes for ffmpeg on every run; it copes without.
+        # yt-dlp also looks for ffmpeg on every run, and copes without it.
+        if reason not in ("process", "port"):
             refused.append(reason)
         raise PermissionError(f"niche fence: {reason} refused")
 

@@ -33,12 +33,15 @@ class NicheOptions(BaseSettings):
     niche_videos_per_channel: int = Field(default=3, ge=1, le=20)
     niche_short_max_duration_seconds: int = Field(default=180, ge=1, le=180)
     niche_ytdlp_timeout_seconds: float = Field(default=20, gt=0, le=120)
-    niche_metadata_concurrency: int = Field(default=3, ge=1, le=4)
+    # Reads the public pages of the videos, which the official API does not cover.
+    niche_captions_enabled: bool = True
+    niche_metadata_concurrency: int = Field(default=2, ge=1, le=4)
+    # Refusals by one platform before a run stops asking it.
+    niche_throttle_limit: int = Field(default=2, ge=1)
     niche_ytdlp_socket_timeout_seconds: float = Field(default=10, gt=0, le=30)
     niche_ytdlp_max_output_bytes: int = Field(default=8_388_608, ge=1024, le=16_777_216)
     niche_subtitle_max_bytes: int = Field(default=262_144, ge=1024, le=1_048_576)
-    niche_subtitle_max_cues: int = Field(default=60, ge=3, le=60)
-    niche_subtitle_max_chars: int = Field(default=4000, ge=400, le=8000)
+    niche_transcript_chars: int = Field(default=3000, ge=400, le=8000)
     niche_hook_seconds: float = Field(default=3, gt=0, le=3)
     niche_third_party_discovery_enabled: bool = False
     niche_third_party_request_cost_usd: Decimal | None = Field(default=None, gt=0)

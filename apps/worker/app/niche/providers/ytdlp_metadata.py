@@ -1,4 +1,4 @@
-"""Bounded, anonymous metadata/subtitle extraction. Never downloads video or audio."""
+"""Bounded, anonymous metadata/caption extraction. Never downloads video or audio."""
 
 from __future__ import annotations
 
@@ -9,17 +9,18 @@ import math
 import re
 import sys
 import tempfile
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
 import structlog
 
 from ..budget import Budget
+from ..captions import analyze_captions, parse_json3, parse_vtt
 from ..models import (
     EVIDENCE_TTL,
     Evidence,
     ResearchError,
-    SubtitleCue,
     VideoAnalysis,
     add_view_velocity,
     inspiration_url,
@@ -33,77 +34,30 @@ log = structlog.get_logger()
 _GUARD = Path(__file__).with_name("ytdlp_guard.py")
 # Never "generic": it would fetch any address a page points to.
 _EXTRACTORS = "youtube,TikTok,Instagram,vm.tiktok"
-_LANGUAGES = {
-    "fr": ("fr", "fr-FR", "fr-CA", "fra-FR", "en", "en-US", "en-GB", "eng-US"),
-    "en": ("en", "en-US", "en-GB", "eng-US"),
-}
-_STAMP = r"(?:\d+:)?\d{2}:\d{2}[.,]\d{3}"
-_TIMING = re.compile(rf"^({_STAMP})\s+-->\s+({_STAMP})(?:\s.*)?$")
-_CTA = re.compile(
-    r"\b(?:abonne[rz]?|abonnez[- ]vous|abonne[- ]toi|suivez|suis[- ]moi|"
-    r"commente[rz]?|partage[rz]?|lien en bio|subscribe|follow|comment|share|link in bio)\b",
-    re.IGNORECASE,
-)
+_THROTTLED = re.compile(rb"HTTP Error 429|Too Many Requests|not a bot", re.IGNORECASE)
+# yt-dlp names the posts that have no title. Nobody wrote these words.
+_INVENTED_TITLE = re.compile(r"Video by .+|\w+ video #\S+")
+_PARSERS = {".json3": parse_json3, ".vtt": parse_vtt, ".srt": parse_vtt}
 
 
-def parse_vtt(text: str) -> list[SubtitleCue]:
-    """Parse VTT/SRT cues, ignoring headers/styles and duplicate rolling captions."""
-    lines = text.replace("\r\n", "\n").splitlines()
-    cues = []
-    index = 0
-
-    def seconds(stamp: str) -> float:
-        parts = [float(p) for p in stamp.replace(",", ".").split(":")]
-        return sum(p * 60**i for i, p in enumerate(reversed(parts)))
-
-    while index < len(lines):
-        timing = _TIMING.fullmatch(lines[index].strip())
-        index += 1
-        if timing is None:
-            continue
-        parts = []
-        while index < len(lines) and lines[index].strip():
-            parts.append(lines[index])
-            index += 1
-        start, end = seconds(timing[1]), seconds(timing[2])
-        content = clean_untrusted_text(" ".join(parts), 400)
-        if end > start and content:
-            cue = SubtitleCue(start_seconds=start, end_seconds=end, text=content)
-            if not cues or cues[-1].text != cue.text:
-                cues.append(cue)
-    return sorted(cues, key=lambda c: (c.start_seconds, c.end_seconds))
+def _platform(url: str) -> str:
+    return next(name for name in ("youtube", "tiktok", "instagram") if f"{name}.com/" in url)
 
 
-def analyze_subtitles(
-    cues: list[SubtitleCue], lang: str | None, settings: NicheSettings
-) -> VideoAnalysis:
-    if not cues:
-        return VideoAnalysis(limitations=["subtitles_unavailable", "no_visual_or_audio_analysis"])
-    hook = clean_untrusted_text(
-        " ".join(c.text for c in cues if c.start_seconds < settings.niche_hook_seconds), 400
-    )
-    cta = next((c.text for c in reversed(cues) if _CTA.search(c.text)), None)
-    limit = settings.niche_subtitle_max_cues
-    indices = sorted({round(i * (len(cues) - 1) / (limit - 1)) for i in range(limit)})
-    sampled, size = [], 0
-    for index in indices:
-        cue = cues[index]
-        if size + len(cue.text) <= settings.niche_subtitle_max_chars:
-            sampled.append(cue)
-            size += len(cue.text)
-    return VideoAnalysis(
-        subtitles_status="available",
-        subtitle_language=lang,
-        subtitle_cues=sampled,
-        hook_text=hook or None,
-        cta_text=cta,
-        limitations=[
-            "subtitle_sample_not_full_transcript",
-            "hook_uses_overlapping_subtitle_cues",
-            "cta_is_text_match_not_verified_intent",
-            "no_visual_or_audio_analysis",
-        ],
-    )
+def _youtube_kind(metadata: dict) -> str:
+    """The page knows what the official API does not say: whether it is really a Short."""
+    known = metadata.get("media_type")
+    return "youtube_short" if known in (None, "short") else "youtube_video"
+
+
+def _spoken_track(tracks: list[str], declared: str | None, platform: str, lang: str) -> str:
+    """The track of the language spoken in the video. The others are dubs or translations."""
+    if declared:
+        tracks = [t for t in tracks if t[:2] == declared[:2]] or tracks
+    elif platform == "tiktok":
+        # TikTok translates foreign videos into English and does not say which is which.
+        tracks = [t for t in tracks if t[:2] != "en"] or tracks
+    return next((t for t in tracks if t[:2] == lang), tracks[0])
 
 
 async def _read_bounded(stream, limit: int) -> bytes:
@@ -119,135 +73,177 @@ async def _read_bounded(stream, limit: int) -> bytes:
 
 
 class YtDlpMetadataProvider:
+    """One instance per run: it stops asking a platform that refuses."""
+
     def __init__(self, settings: NicheSettings, budget: Budget | None = None) -> None:
         self.settings = settings
         self.budget = budget
+        self.refusals: Counter[str] = Counter()
 
-    async def _extract(self, url: str, lang: str) -> tuple[str, dict, VideoAnalysis]:
+    def _command(self, url: str, languages: str, temporary: str) -> list[str]:
+        captions = (
+            ["--write-subs", "--write-auto-subs", "--sub-langs", languages]
+            if self.settings.niche_captions_enabled
+            else []
+        )
+        return [
+            sys.executable,
+            "-I",
+            str(_GUARD),
+            "--use-extractors",
+            _EXTRACTORS,
+            "--proxy",
+            "",
+            "--no-js-runtimes",
+            "--no-remote-components",
+            "--ignore-config",
+            "--no-plugin-dirs",
+            "--no-cache-dir",
+            "--no-playlist",
+            "--no-cookies",
+            "--no-cookies-from-browser",
+            "--skip-download",
+            *captions,
+            "--sub-format",
+            "json3/vtt/srt",
+            # A caption file that fails must not lose the metadata already read.
+            "--ignore-errors",
+            "--ignore-no-formats-error",
+            "--extractor-args",
+            "youtube:skip=hls,dash,translated_subs",
+            "--dump-single-json",
+            "--no-simulate",
+            "--no-progress",
+            "--quiet",
+            "--retries",
+            "0",
+            "--extractor-retries",
+            "0",
+            "--file-access-retries",
+            "0",
+            "--socket-timeout",
+            str(self.settings.niche_ytdlp_socket_timeout_seconds),
+            "--paths",
+            temporary,
+            "--output",
+            "source.%(ext)s",
+            "--",
+            url,
+        ]
+
+    async def _run(self, command: list[str], temporary: str) -> tuple[bytes, bytes, int]:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                *command,
+                cwd=temporary,
+                # Nothing inherited: the worker's own environment holds the database
+                # URL and the provider keys, and may define a proxy.
+                env={"PATH": "/usr/bin:/bin", "HOME": temporary, "TMPDIR": temporary},
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except OSError as exc:
+            raise ResearchError("metadata_unavailable", "Metadata extractor cannot start.") from exc
+        limit = self.settings.niche_ytdlp_max_output_bytes
+        tasks = [
+            asyncio.create_task(_read_bounded(process.stdout, limit)),
+            asyncio.create_task(_read_bounded(process.stderr, limit)),
+            asyncio.create_task(process.wait()),
+        ]
+        try:
+            return await asyncio.wait_for(
+                asyncio.gather(*tasks), timeout=self.settings.niche_ytdlp_timeout_seconds
+            )
+        except TimeoutError as exc:
+            raise ResearchError("metadata_timeout", "Metadata extraction timed out.") from exc
+        finally:
+            if process.returncode is None:
+                process.kill()
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await process.wait()
+
+    async def _extract(
+        self, url: str, lang: str, *, known_language: bool = False
+    ) -> tuple[str, dict, VideoAnalysis]:
         """Final canonical URL, raw metadata and observations of one video."""
         url = inspiration_url(url)
         if lang not in ("fr", "en"):
             raise ResearchError("metadata_invalid_language", "Unsupported subtitle language.")
+        platform = _platform(url)
+        if self.refusals[platform] >= self.settings.niche_throttle_limit:
+            raise ResearchError("metadata_throttled", "The platform refuses further requests.")
+        # On YouTube, "-orig" is the spoken language. Any other name may be one of 150
+        # machine translations, which YouTube refuses to anonymous clients.
+        languages = "fr.*,en.*"
+        if platform == "youtube":
+            languages = f"{lang}-orig" if known_language else "fr-orig,en-orig"
         with tempfile.TemporaryDirectory(prefix="niche-metadata-") as temporary:
-            command = [
-                sys.executable,
-                "-I",
-                str(_GUARD),
-                "--use-extractors",
-                _EXTRACTORS,
-                "--proxy",
-                "",
-                "--no-js-runtimes",
-                "--no-remote-components",
-                "--ignore-config",
-                "--no-plugin-dirs",
-                "--no-cache-dir",
-                "--no-playlist",
-                "--no-cookies",
-                "--no-cookies-from-browser",
-                "--skip-download",
-                "--write-subs",
-                "--write-auto-subs",
-                "--sub-langs",
-                ",".join(_LANGUAGES[lang]),
-                "--sub-format",
-                "vtt/srt",
-                "--dump-single-json",
-                "--no-simulate",
-                "--no-progress",
-                "--no-warnings",
-                "--quiet",
-                "--retries",
-                "0",
-                "--extractor-retries",
-                "0",
-                "--file-access-retries",
-                "0",
-                "--socket-timeout",
-                str(self.settings.niche_ytdlp_socket_timeout_seconds),
-                "--paths",
-                temporary,
-                "--output",
-                "source.%(ext)s",
-                "--",
-                url,
-            ]
-            try:
-                process = await asyncio.create_subprocess_exec(
-                    *command,
-                    cwd=temporary,
-                    # Nothing inherited: the worker's own environment holds the database
-                    # URL and the provider keys, and may define a proxy.
-                    env={"PATH": "/usr/bin:/bin", "HOME": temporary, "TMPDIR": temporary},
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-            except OSError as exc:
-                raise ResearchError(
-                    "metadata_unavailable", "Metadata extractor cannot start."
-                ) from exc
-            tasks = [
-                asyncio.create_task(
-                    _read_bounded(process.stdout, self.settings.niche_ytdlp_max_output_bytes)
-                ),
-                asyncio.create_task(
-                    _read_bounded(process.stderr, self.settings.niche_ytdlp_max_output_bytes)
-                ),
-                asyncio.create_task(process.wait()),
-            ]
-            try:
-                stdout, _stderr, returncode = await asyncio.wait_for(
-                    asyncio.gather(*tasks), timeout=self.settings.niche_ytdlp_timeout_seconds
-                )
-            except TimeoutError as exc:
-                raise ResearchError("metadata_timeout", "Metadata extraction timed out.") from exc
-            finally:
-                if process.returncode is None:
-                    process.kill()
-                for task in tasks:
-                    if not task.done():
-                        task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-                await process.wait()
+            stdout, stderr, returncode = await self._run(
+                self._command(url, languages, temporary), temporary
+            )
+            if self.budget is not None:
+                self.budget.record_response("yt_dlp", stdout)
+            throttled = _THROTTLED.search(stderr) is not None
+            if throttled:
+                self.refusals[platform] += 1
+                log.warning("niche.metadata_throttled", platform=platform)
             if returncode == REFUSED:
-                log.warning("niche.destination_refused", platform=url.split("/")[2])
+                log.warning("niche.destination_refused", platform=platform)
             try:
-                if self.budget is not None:
-                    self.budget.record_response("yt_dlp", stdout)
                 metadata = json.loads(stdout)
                 if not isinstance(metadata, dict) or metadata.get("_type", "video") != "video":
                     raise ValueError("not an individual video")
+                # Without access to a video, YouTube's extractor returns an empty shell
+                # that looks like a success.
+                if platform == "youtube" and metadata.get("availability") != "public":
+                    raise ValueError("not a public video")
                 final_url = inspiration_url(metadata.get("webpage_url", url))
                 if is_share_link(final_url) or (final_url != url and not is_share_link(url)):
                     raise ValueError("unexpected video")
             except (TypeError, ValueError) as exc:
                 raise ResearchError(
-                    "metadata_unavailable", "Public metadata is unavailable."
+                    "metadata_throttled" if throttled else "metadata_unavailable",
+                    "Public metadata is unavailable.",
                 ) from exc
-            cues, subtitle_language = [], None
-            for language in _LANGUAGES[lang]:
-                for extension in ("vtt", "srt"):
-                    path = Path(temporary) / f"source.{language}.{extension}"
-                    if path.is_file() and not path.is_symlink():
-                        with path.open("rb") as handle:
-                            content = handle.read(self.settings.niche_subtitle_max_bytes + 1)
-                        if len(content) > self.settings.niche_subtitle_max_bytes:
-                            raise ResearchError(
-                                "subtitle_too_large", "Subtitles exceeded their limit."
-                            )
-                        cues = parse_vtt(content.decode("utf-8", errors="replace"))
-                        if cues:
-                            subtitle_language = language
-                            break
-                if cues:
-                    break
-            analysis = analyze_subtitles(cues, subtitle_language, self.settings)
+            analysis = self._captions(Path(temporary), metadata.get("language"), platform, lang)
             analysis.fetched_at = datetime.now(UTC)
-            if returncode:
-                # yt-dlp can emit usable metadata before a subtitle request fails.
-                log.warning("niche.subtitle_fetch_failed", code="subtitle_fetch_failed")
-                analysis.limitations.append("subtitle_fetch_failed")
+            if throttled:
+                analysis.limitations.append("metadata_throttled")
             return final_url, metadata, analysis
+
+    def _captions(self, folder: Path, declared, platform: str, lang: str) -> VideoAnalysis:
+        if not self.settings.niche_captions_enabled:
+            return VideoAnalysis(limitations=["captions_disabled", "no_visual_or_audio_analysis"])
+        files = {
+            path.name.removeprefix("source.").removesuffix(path.suffix): path
+            for path in sorted(folder.glob("source.*"))
+            if path.suffix in _PARSERS and path.is_file() and not path.is_symlink()
+        }
+        if not files:
+            return VideoAnalysis(
+                limitations=["captions_unavailable", "no_visual_or_audio_analysis"]
+            )
+        declared = declared if isinstance(declared, str) else None
+        track = _spoken_track(list(files), declared, platform, lang)
+        limit = self.settings.niche_subtitle_max_bytes
+        with files[track].open("rb") as handle:
+            content = handle.read(limit + 1)
+        if len(content) > limit:
+            return VideoAnalysis(limitations=["captions_too_large", "no_visual_or_audio_analysis"])
+        try:
+            captions = _PARSERS[files[track].suffix](content)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            log.warning("niche.captions_unreadable", platform=platform)
+            return VideoAnalysis(limitations=["captions_unreadable", "no_visual_or_audio_analysis"])
+        analysis = analyze_captions(
+            captions, track, self.settings, word_timing=files[track].suffix == ".json3"
+        )
+        if len(files) > 1 and declared is None:
+            analysis.limitations.append("captions_may_be_translated")
+        return analysis
 
     async def collect(self, url: str, lang: str) -> Evidence:
         url, metadata, analysis = await self._extract(url, lang)
@@ -277,44 +273,36 @@ class YtDlpMetadataProvider:
             if published and published > now:
                 raise ValueError("future publication date")
             metrics = add_view_velocity(metrics, published, now)
-            kind = (
-                "youtube_short"
-                if "youtube.com/" in url
-                else "tiktok_video"
-                if "tiktok.com/" in url
-                else "instagram_reel"
-            )
+            platform = _platform(url)
+            kind = {"tiktok": "tiktok_video", "instagram": "instagram_reel"}.get(platform)
             if (
-                kind == "youtube_short"
+                platform == "youtube"
                 and metrics.get("duration_seconds", 0)
                 > self.settings.niche_short_max_duration_seconds
             ):
                 raise ValueError("not a short video")
-            excerpt = clean_untrusted_text(
-                metadata.get("description", ""), self.settings.niche_excerpt_chars
+            description = str(metadata.get("description") or "")
+            channel = clean_untrusted_text(
+                metadata.get("channel") or metadata.get("uploader") or "", 200
             )
+            title = metadata["title"]
+            if _INVENTED_TITLE.fullmatch(title):
+                title = next((line for line in description.splitlines() if line.strip()), channel)
+            excerpt = clean_untrusted_text(description, self.settings.niche_excerpt_chars)
             return Evidence(
-                kind=kind,
+                kind=kind or _youtube_kind(metadata),
                 source="client_inspiration",
                 provider="yt_dlp",
                 url=url,
-                title=clean_untrusted_text(metadata["title"], 500),
-                channel=clean_untrusted_text(
-                    metadata.get("channel") or metadata.get("uploader") or "", 200
-                )
-                or None,
+                title=clean_untrusted_text(title, 500),
+                channel=channel or None,
                 published_at=published,
                 metrics=metrics,
                 analysis=analysis,
                 fetched_at=now,
                 expires_at=now + EVIDENCE_TTL,
                 excerpt=excerpt,
-                content_hash=hashlib.sha256(
-                    json.dumps(
-                        {"excerpt": excerpt, "analysis": analysis.model_dump(mode="json")},
-                        sort_keys=True,
-                    ).encode()
-                ).hexdigest(),
+                content_hash=_content_hash(excerpt, analysis),
             )
         except (ValueError, TypeError, OverflowError, OSError) as exc:
             raise ResearchError(
@@ -322,20 +310,33 @@ class YtDlpMetadataProvider:
             ) from exc
 
     async def enrich(self, evidence: Evidence, lang: str) -> Evidence:
-        """Keep official API statistics and their collection date authoritative."""
-        try:
-            _url, _metadata, analysis = await self._extract(evidence.url, lang)
-        except ResearchError as exc:
-            log.warning("niche.subtitle_unavailable", code=exc.code)
-            analysis = VideoAnalysis(limitations=[exc.code, "no_visual_or_audio_analysis"])
+        """Add what only the public page says. Official statistics stay authoritative."""
+        kind, analysis = evidence.kind, None
+        if not self.settings.niche_captions_enabled:
+            analysis = VideoAnalysis(
+                limitations=["captions_disabled", "no_visual_or_audio_analysis"]
+            )
+        else:
+            try:
+                _url, metadata, analysis = await self._extract(
+                    evidence.url, lang, known_language=True
+                )
+                kind = _youtube_kind(metadata)
+            except ResearchError as exc:
+                log.warning("niche.captions_unavailable", code=exc.code)
+                analysis = VideoAnalysis(limitations=[exc.code, "no_visual_or_audio_analysis"])
+        if analysis.fetched_at is None:
+            # The official API gives a duration, not a format.
+            analysis.limitations.append("short_format_unverified")
         return evidence.model_copy(
             update={
+                "kind": kind,
                 "analysis": analysis,
-                "content_hash": hashlib.sha256(
-                    json.dumps(
-                        {"excerpt": evidence.excerpt, "analysis": analysis.model_dump(mode="json")},
-                        sort_keys=True,
-                    ).encode()
-                ).hexdigest(),
+                "content_hash": _content_hash(evidence.excerpt, analysis),
             }
         )
+
+
+def _content_hash(excerpt: str, analysis: VideoAnalysis) -> str:
+    content = {"excerpt": excerpt, "analysis": analysis.model_dump(mode="json")}
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()

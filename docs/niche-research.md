@@ -2,7 +2,7 @@
 
 This feature runs separately from video processing. It collects public YouTube
 Shorts candidates and Exa excerpts, plus metadata from client-supplied TikTok,
-Instagram Reel and Shorts inspiration links. Available subtitles supply observed
+Instagram Reel and Shorts inspiration links. Available captions supply the observed
 opening text and structure/CTA evidence. It produces a versioned profile with
 clickable evidence; campaign edits and clip selection remain explicit later steps.
 Video/audio downloads and automatic TikTok/Instagram discovery are disabled.
@@ -60,12 +60,13 @@ belong to the worker only.
 | `NICHE_SHORT_MAX_DURATION_SECONDS` | `180` | Duration filter after official metadata |
 | `NICHE_YTDLP_TIMEOUT_SECONDS` | `20` | Hard timeout for each metadata subprocess |
 | `NICHE_YTDLP_SOCKET_TIMEOUT_SECONDS` | `10` | Extractor socket timeout |
-| `NICHE_METADATA_CONCURRENCY` | `3` | Concurrent metadata/subtitle extractions, maximum 4 |
+| `NICHE_CAPTIONS_ENABLED` | `true` | Read the public pages of the videos for their captions |
+| `NICHE_METADATA_CONCURRENCY` | `2` | Concurrent metadata/caption extractions, maximum 4 |
+| `NICHE_THROTTLE_LIMIT` | `2` | Refusals by one platform before a run stops asking it |
 | `NICHE_YTDLP_MAX_OUTPUT_BYTES` | `8388608` | Maximum stdout/stderr per subprocess |
 | `NICHE_SUBTITLE_MAX_BYTES` | `262144` | Maximum bytes read per subtitle file |
-| `NICHE_SUBTITLE_MAX_CUES` | `60` | Evenly sampled timed cues per evidence |
-| `NICHE_SUBTITLE_MAX_CHARS` | `4000` | Total sampled subtitle text per evidence |
-| `NICHE_HOOK_SECONDS` | `3` | Opening subtitle window, maximum 3 seconds |
+| `NICHE_TRANSCRIPT_CHARS` | `3000` | Caption text given to the model, per video |
+| `NICHE_HOOK_SECONDS` | `3` | Opening caption window, maximum 3 seconds |
 | `NICHE_THIRD_PARTY_DISCOVERY_ENABLED` | `false` | Fail-closed gate; no live adapter is wired |
 | `NICHE_THIRD_PARTY_REQUEST_COST_USD` | unset | Required before a test-injected adapter can run |
 | `NICHE_WEB_RESULTS` | `5` | Exa result cap, maximum 10 |
@@ -261,8 +262,8 @@ Official discovery makes one `search.list` call with `videoDuration=short`,
 thresholds, number of candidates, exclusions by reason, videos and channels kept.
 
 The official search has no definitive Shorts flag;
-the profile labels results as **candidates**, since duration and a hashtag do not
-prove vertical/square format. See the [official search parameters](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
+a video is a `youtube_short` until its page says otherwise (`youtube_video`), and
+`short_format_unverified` marks those whose page was not read. See the [official search parameters](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
 and [Shorts eligibility](https://support.google.com/youtube/answer/15424877).
 
 yt-dlp runs through `app/niche/providers/ytdlp_guard.py`, in a process that inherits no
@@ -277,20 +278,37 @@ It is called with `--skip-download --write-auto-subs
 --write-subs --dump-single-json --no-simulate`, no playlist, config, plugins,
 cookies, browser credentials or persistent cache. Its installed CLI parser is
 tested to ensure video download remains disabled despite `--no-simulate`.
-Only temporary text subtitle files are written; they are deleted on success,
-failure, timeout and cancellation. VTT and SRT captions are supported in French
-and English, including common regional tags. A bounded timed sample is passed as
-untrusted data into the existing synthesis client, alongside titles/descriptions.
-No visual editing or audio analysis is inferred.
+Only temporary caption files are written; they are deleted on success,
+failure, timeout and cancellation. No visual editing or audio analysis is inferred.
 
-The opening quote uses cues whose start is inside the first three seconds; cue
-boundaries may overlap that window and are not word-level ASR timing. CTA text is
-the last observed cue matching a conservative French/English action vocabulary,
-not proof of the creator's intent. Missing captions leave hook/CTA values null
-and expose limitations. yt-dlp metrics never replace official YouTube metrics;
-their separate retrieval time remains in `analysis.fetched_at`. Client metrics
-come from public extraction, with day precision explicitly flagged when only an
-upload date exists. Extractor failures become sanitized codes, never raw stderr.
+### Captions
+
+- **Track**: the language spoken in the video. YouTube only gets its `-orig` tracks: any
+  other name may be a machine translation, which it refuses to anonymous clients. Among
+  several originals (automatic dubs), the language declared by the page decides. TikTok
+  adds an unmarked English translation to foreign videos, so another language wins, and
+  `captions_may_be_translated` marks the doubt.
+- **Opening** (`hook_text`): the words that start before the third second. YouTube times
+  each word. TikTok times lines, marked `hook_may_run_past_three_seconds`. Without speech
+  in the opening, it stays null: later words are never presented as the hook.
+- **Call to action** (`cta_text`): the last request addressed to the viewer, with the
+  words around it, found with a separate vocabulary per language.
+- **Storage**: the transcript is given to the model, then dropped. The database and the
+  API only hold the opening, the call to action and the quotes used in the profile.
+- **Refusals**: YouTube intermittently asks anonymous clients to prove they are human
+  (HTTP 429, "not a bot"). After `NICHE_THROTTLE_LIMIT` refusals a run stops asking that
+  platform, keeps its official data, and ends `partial` with `captions_throttled`.
+
+Reading captions from public pages is not covered by the YouTube API and its terms
+restrict automated access. `NICHE_CAPTIONS_ENABLED=false` turns it off: official data and
+client links still work, without openings or structures for the YouTube sample.
+
+yt-dlp metrics never replace official YouTube metrics; their separate retrieval time
+remains in `analysis.fetched_at`. Client metrics come from public extraction (TikTok
+rounds them), with day precision flagged when only an upload date exists, and Instagram
+gives neither views nor captions to anonymous clients. A title invented by the extractor
+("Video by …") is replaced by the first line of the description, or by the account name.
+Extractor failures become sanitized codes, never raw stderr.
 
 `DiscoveryProvider` is the structural async `search(niche, lang)` boundary used
 by collection. `ThirdPartyDiscoveryProvider` gates an injected adapter and its

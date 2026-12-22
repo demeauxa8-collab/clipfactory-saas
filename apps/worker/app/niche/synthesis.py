@@ -80,7 +80,7 @@ async def synthesize(
                 "subtitles_status": e.analysis.subtitles_status,
                 "hook_text": e.analysis.hook_text,
                 "cta_text": e.analysis.cta_text,
-                "subtitle_cues": [c.model_dump() for c in e.analysis.subtitle_cues],
+                "transcript": [w.model_dump() for w in e.analysis.transcript],
             },
         }
         for e in evidence

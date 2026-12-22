@@ -32,12 +32,9 @@ pytestmark = pytest.mark.skipif(
 
 load_worker_package()
 from niche_worker_app.niche.brief_context import niche_profile_to_brief_context  # noqa: E402
+from niche_worker_app.niche.captions import analyze_captions, parse_vtt  # noqa: E402
 from niche_worker_app.niche.models import inspiration_url as worker_inspiration_url  # noqa: E402
-from niche_worker_app.niche.providers.ytdlp_metadata import (  # noqa: E402
-    YtDlpMetadataProvider,
-    analyze_subtitles,
-    parse_vtt,
-)
+from niche_worker_app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider  # noqa: E402
 from niche_worker_app.niche.repository import ResearchRepository  # noqa: E402
 from niche_worker_app.niche.settings import NicheSettings as WorkerSettings  # noqa: E402
 from niche_worker_app.niche.worker import process_run  # noqa: E402
@@ -724,9 +721,11 @@ async def test_inspirations_end_to_end_and_never_shared(
     conn, _user, other, campaign, other_campaign = db
     before = dict(await conn.fetchrow("select * from campaigns where id=$1", campaign))
     vtt = (
-        "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n\n"
-        "00:00:02.000 --> 00:00:04.000\nExplain the method\n\n"
-        "00:00:20.000 --> 00:00:23.000\nSubscribe for more\n"
+        b"WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n\n"
+        b"00:00:02.000 --> 00:00:04.000\nExplain the method\n\n"
+        b"00:00:08.000 --> 00:00:09.000\nOnly read by the model\n\n"
+        b"00:00:09.000 --> 00:00:19.000\n" + b"and a long development " * 4 + b"\n\n"
+        b"00:00:20.000 --> 00:00:23.000\nSubscribe for more\n"
     )
 
     async def extract(self, url, language):
@@ -738,7 +737,7 @@ async def test_inspirations_end_to_end_and_never_shared(
                 "view_count": 2400,
                 "upload_date": "20261201",
             },
-            analyze_subtitles(parse_vtt(vtt), language, worker_settings),
+            analyze_captions(parse_vtt(vtt), language, worker_settings, word_timing=False),
         )
 
     monkeypatch.setattr(YtDlpMetadataProvider, "_extract", extract)
@@ -765,6 +764,11 @@ async def test_inspirations_end_to_end_and_never_shared(
         e["analysis"]["hook_text"] == "Concrete advice Explain the method" for e in client_evidence
     )
     assert all(e["metrics"]["duration_seconds"] == 23.5 for e in client_evidence)
+    # The words of a video are read, never stored: only its opening and call to action are.
+    assert all("transcript" not in e["analysis"] for e in client_evidence)
+    for table in ("niche_evidence", "niche_profiles"):
+        rows = await conn.fetch(f"select t::text as content from {table} t")
+        assert rows and not any("read by the model" in r["content"] for r in rows)
     assert all(e["fetched_at"] and e["url"] for e in client_evidence)
     assert len(data["profile"]["coverage"]["client_inspiration_evidence_ids"]) == 3
     assert data["profile"]["coverage"]["third_party_discovery"].startswith("disabled")
@@ -839,10 +843,11 @@ async def test_generic_cache_copies_source_analysis_and_excludes_legacy(
     async def enrich(self, evidence, lang):
         return evidence.model_copy(
             update={
-                "analysis": analyze_subtitles(
-                    parse_vtt("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n"),
+                "analysis": analyze_captions(
+                    parse_vtt(b"WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n"),
                     lang,
                     worker_settings,
+                    word_timing=False,
                 )
             }
         )

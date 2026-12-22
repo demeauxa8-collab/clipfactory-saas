@@ -90,17 +90,10 @@ def inspiration_url(value: str) -> str:
     raise ValueError("expected a TikTok video, Instagram Reel or YouTube Shorts URL")
 
 
-class SubtitleCue(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    start_seconds: float = Field(ge=0)
-    end_seconds: float = Field(gt=0)
+class TranscriptWindow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    at: int = Field(ge=0)
     text: str = Field(min_length=1, max_length=400)
-
-    @model_validator(mode="after")
-    def ordered(self) -> SubtitleCue:
-        if self.end_seconds <= self.start_seconds:
-            raise ValueError("subtitle end must follow start")
-        return self
 
 
 class VideoAnalysis(BaseModel):
@@ -110,10 +103,11 @@ class VideoAnalysis(BaseModel):
     fetched_at: datetime | None = None
     subtitles_status: Literal["available", "unavailable"] = "unavailable"
     subtitle_language: str | None = Field(default=None, max_length=32)
-    subtitle_cues: list[SubtitleCue] = Field(default_factory=list, max_length=60)
     hook_text: str | None = Field(default=None, max_length=400)
     cta_text: str | None = Field(default=None, max_length=400)
     limitations: list[str] = Field(default_factory=list, max_length=10)
+    # What a person says is read, not kept: excluded from the database and from the API.
+    transcript: list[TranscriptWindow] = Field(default_factory=list, exclude=True)
 
 
 def add_view_velocity(metrics: dict, published_at: datetime | None, fetched_at: datetime) -> dict:

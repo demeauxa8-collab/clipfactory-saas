@@ -63,7 +63,8 @@ class ResearchRepository:
                        metrics,fetched_at,expires_at,excerpt,content_hash,source,provider,analysis)
                     values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15::jsonb)
                     on conflict (run_id,url) do update
-                      set analysis = excluded.analysis, content_hash = excluded.content_hash
+                      set kind = excluded.kind, analysis = excluded.analysis,
+                          content_hash = excluded.content_hash
                 """,
                     e.id,
                     run_id,
