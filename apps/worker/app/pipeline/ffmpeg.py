@@ -1731,7 +1731,7 @@ async def _measure_dialogue_loudness(
     )
     # loudnorm prints its analysis at the info level: no "-loglevel error".
     code, _, err = await _run([
-        ffmpeg_bin, "-hide_banner", "-nostats", *plan.input_args(source),
+        ffmpeg_bin, "-hide_banner", "-nostats", *plan.sound_input_args(source),
         "-filter_complex", graph, "-map", "[a_loudness_probe]", "-f", "null", "-",
     ], what="loudness measurement",
         timeout_seconds=time_limit(seconds, base=60.0, per_second=15.0))
@@ -1831,9 +1831,10 @@ async def render_compiled_edl(
     # Loudnorm reads seconds ahead of what it lets out. In one graph with the pictures,
     # every 1080x1920 frame of the clip ends up waiting for it: 6 to 10 GB measured on
     # 45 s, against 1 to 3 GB for the same file when the sound has a graph of its own.
-    # Every edit is rendered that way, treated or not.
+    # Every edit is rendered that way, treated or not. The sound opens the source by
+    # itself too: FFmpeg 8.0 stops for ever when two graphs read the same openings.
     picture_graph = [plan.video_filter_complex]
-    sound_graph = [plan.audio_filter_complex]
+    sound_graph = [plan.sound_graph(len(plan.inputs))]
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
         escaped = _escape_subtitles_filter_path(subtitles_path)
@@ -1844,7 +1845,7 @@ async def render_compiled_edl(
     asset_input_args, audio_graph = mix_graph(
         edl=edl,
         audio_plan=audio_plan,
-        first_input_index=len(plan.inputs),
+        first_input_index=len(plan.inputs) + len(plan.sound_inputs),
         dialogue_label=plan.audio_label,
         source_has_audio=source_probe.has_audio,
         loudnorm_filter=loudnorm_filter,
@@ -1860,6 +1861,7 @@ async def render_compiled_edl(
         "error",
         "-y",
         *plan.input_args(source),
+        *plan.sound_input_args(source),
         *asset_input_args,
         *(arg for graph in graphs for arg in ("-filter_complex", ";".join(graph))),
         "-map",

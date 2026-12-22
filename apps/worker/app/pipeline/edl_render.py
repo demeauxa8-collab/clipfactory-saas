@@ -221,21 +221,34 @@ class FFmpegRenderPlan:
     height: int
     requires_source_audio: bool = True
     joint_fades: tuple[JointFade, ...] = ()
-    # The same dialogue chain without any video, ending on [audio_label]: lets
-    # the renderer measure loudness before the real encode.
-    audio_filter_complex: str = ""
-    # And the pictures without any sound, ending on [video_label].
+    # The pictures without any sound, ending on [video_label].
     video_filter_complex: str = ""
+    # The openings the voice is read from, in the order ``sound_graph`` numbers them, how
+    # each is shared out, and the chain that follows, ending on [audio_label].
+    sound_inputs: tuple[DecodeIslandInput, ...] = ()
+    sound_heads: tuple[str, ...] = ()
+    sound_chain: str = ""
     deferred_music_asset_ids: tuple[str, ...] = ()
     deferred_sfx_asset_ids: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
 
     def input_args(self, source_path: str | Path) -> list[str]:
         """Build all input argv fragments for a trusted local source path."""
-        args: list[str] = []
-        for item in self.inputs:
-            args.extend(item.input_args(source_path))
-        return args
+        return [arg for item in self.inputs for arg in item.input_args(source_path)]
+
+    def sound_input_args(self, source_path: str | Path) -> list[str]:
+        """The same source opened again, for the sound alone."""
+        return [arg for item in self.sound_inputs for arg in item.input_args(source_path)]
+
+    def sound_graph(self, first_input: int = 0) -> str:
+        """The dialogue chain without any picture, its openings numbered from ``first_input``."""
+        heads = [f"[{first_input + n}:a]{head}" for n, head in enumerate(self.sound_heads)]
+        return ";".join([*heads, self.sound_chain])
+
+    @property
+    def audio_filter_complex(self) -> str:
+        """The dialogue alone, as the loudness measurement reads it."""
+        return self.sound_graph()
 
 
 def _seconds(value_ms: int) -> str:
@@ -1270,7 +1283,10 @@ def compile_ffmpeg_render_plan(
     passages = _passages(edl, shot_to_island)
 
     lines: list[str] = []
-    # The dialogue chain alone, for the loudness measurement pass.
+    # The dialogue has openings of the source and a chain of its own.
+    sound_inputs: list[DecodeIslandInput] = []
+    sound_heads: list[str] = []
+    heads: set[str] = set()
     audio_lines: list[str] = []
     video_source_by_shot: dict[str, str] = {}
     audio_source_by_shot: dict[str, str] = {}
@@ -1301,12 +1317,15 @@ def compile_ffmpeg_render_plan(
                 for index in range(len(heard_shot_ids))
             )
             if len(audio_labels) == 1:
-                audio_line = f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]"
+                head = f"anull[{audio_labels[0]}]"
             else:
                 labels = "".join(f"[{label}]" for label in audio_labels)
-                audio_line = f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}"
+                head = f"asplit={len(audio_labels)}{labels}"
+            audio_line = f"[{input_spec.input_index}:a]{head}"
             lines.append(audio_line)
-            audio_lines.append(audio_line)
+            heads.add(audio_line)
+            sound_inputs.append(input_spec)
+            sound_heads.append(head)
             audio_source_by_shot.update(dict(zip(heard_shot_ids, audio_labels, strict=True)))
 
     rendered_shots: list[RenderedShot] = []
@@ -1490,8 +1509,11 @@ def compile_ffmpeg_render_plan(
         effects=tuple(rendered_effects),
         transitions=tuple(transitions),
         filter_complex=";".join(lines),
-        audio_filter_complex=";".join(audio_lines),
-        video_filter_complex=";".join(line for line in lines if line not in audio_lines),
+        video_filter_complex=";".join(
+            line for line in lines if line not in heads and line not in audio_lines),
+        sound_inputs=tuple(sound_inputs),
+        sound_heads=tuple(sound_heads),
+        sound_chain=";".join(audio_lines),
         video_label="v_dialogue",
         audio_label="a_dialogue",
         duration_ms=edl.duration_ms,
