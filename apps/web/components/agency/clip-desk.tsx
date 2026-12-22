@@ -65,22 +65,31 @@ export function ClipDesk({
   );
 }
 
-type ProgressState = {
+export type ProgressState = {
   steps: Step[];
   spoken: string;
   position: string;
   /** What the count adds up to so far: "24 gardés". */
   tally?: string;
+  /** Clips per long video, in order. */
+  groups?: number[];
 };
 
 /** Where one is in the batch. A single clip needs no counter; without steps, only the words are left. */
-export function DeskProgress({ steps, spoken, position, tally, className }: ProgressState & { className?: string }) {
+export function DeskProgress({
+  steps,
+  spoken,
+  position,
+  tally,
+  groups,
+  className,
+}: ProgressState & { className?: string }) {
   if (!steps.length && position)
     return <p className={cn("text-center text-[14px] font-medium", className)}>{position}</p>;
   if (steps.length < 2) return null;
   return (
     <div className={cn("flex items-center gap-4", className)}>
-      <Progress steps={steps} label={spoken} className="flex-1" />
+      <Progress steps={steps} label={spoken} groups={groups} className="flex-1" />
       <p className="text-[14px] font-medium whitespace-nowrap tabular-nums">
         {position}
         {tally ? <span className="ml-3 font-normal text-muted-foreground">{tally}</span> : null}
@@ -147,7 +156,7 @@ export function TwoWays({ no, yes, keys }: { no: Way; yes: Way; keys?: [no: stri
 }
 
 /** The key that does the same thing, shown where there is a keyboard. */
-function Key({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Key({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <kbd
       aria-hidden="true"

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import type { AgencyData } from "./todo";
+import type { ReasonCode } from "./reasons";
+import type { Angle, Form, Lesson } from "./sheet";
 import type { Channel, SourcePreview } from "./types";
 
 /**
@@ -18,7 +20,8 @@ export type Agency = AgencyData & {
   base: string;
   reload: () => void;
   keep: (clipId: string) => void;
-  discard: (clipId: string) => void;
+  /** With the reason when one was given: POST /clips/{id}/status keeps it in clip_status_events. */
+  discard: (clipId: string, reason?: ReasonCode) => void;
   /** Back to "à trier": undo of the two above. */
   reset: (clipId: string) => void;
   /** Gives the address of the review link for these clips, and creates it the first time. */
@@ -48,6 +51,8 @@ export type Agency = AgencyData & {
   answer: (clipId: string, answer: { yes: true } | { yes: false; text: string } | null) => void;
   channel: Channel | null;
   setChannel: (channel: Channel) => void;
+  /** The campaign file of the second brain, as the agency may read it. Null before the first one. */
+  fileOf: (campaignId: string) => { angles: Angle[]; forms: Form[]; lessons: Lesson[] } | null;
 };
 
 const AgencyContext = React.createContext<Agency | null>(null);

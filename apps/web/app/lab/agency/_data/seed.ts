@@ -1,6 +1,7 @@
 import type { AgencyData } from "@/components/agency/todo";
 import type { Campaign, Clip, ClipState, ReviewLink, SourcePreview, Video } from "@/components/agency/types";
 import raw from "./clips.json";
+import { SHEETS, VIDEO_SECONDS } from "./sheets";
 
 /**
  * Invented agency, clients, videos and quotes. The people in the pictures have
@@ -129,6 +130,10 @@ const toClip = (entry: Raw, state: ClipState, extra: Partial<Clip> = {}): Clip =
   src: `${MEDIA}${entry.id}.mp4`,
   poster: `${MEDIA}${entry.id}.jpg`,
   state,
+  // A clip that only borrows this one's picture has its own words, which the lab does not have.
+  said: extra.title ? undefined : entry.text,
+  videoSeconds: VIDEO_SECONDS[extra.video ?? entry.video],
+  sheet: extra.title ? undefined : SHEETS.find((sheet) => sheet.clip_id === entry.id),
   ...extra,
 });
 const of = (campaignId: string) => raw.filter((entry) => entry.campaign === campaignId);

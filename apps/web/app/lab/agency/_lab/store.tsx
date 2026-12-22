@@ -6,6 +6,7 @@ import { AgencyProvider, type Agency } from "@/components/agency/context";
 import type { AgencyData } from "@/components/agency/todo";
 import type { Campaign, Channel, Clip } from "@/components/agency/types";
 import { AGENCY, SCENES, readLink, seed, type Scene } from "../_data/seed";
+import { ANGLES, FORMS, LESSONS } from "../_data/sheets";
 
 const KEY = "agency-lab";
 
@@ -80,9 +81,9 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
         setFailed(false);
         change((now) => now, { scene: "matin" });
       },
-      keep: (id) => set([id], { state: "kept", past: false }),
-      discard: (id) => set([id], { state: "discarded" }),
-      reset: (id) => set([id], { state: "new", past: false }),
+      keep: (id) => set([id], { state: "kept", past: false, reason: undefined }),
+      discard: (id, reason) => set([id], { state: "discarded", reason }),
+      reset: (id) => set([id], { state: "new", past: false, reason: undefined }),
       settle: (ids) => set(ids, { state: "delivered" }),
       withdraw: (id) => set([id], { state: "discarded", past: true }),
       unsettle: (ids) => set(ids, { state: "changes", past: false }),
@@ -254,6 +255,8 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
           };
         }),
       setChannel: (channel) => change((now) => now, { channel }),
+      fileOf: (campaignId) =>
+        LESSONS[campaignId] ? { angles: ANGLES, forms: FORMS, lessons: LESSONS[campaignId] } : null,
     };
   }, [saved, failed, change]);
 

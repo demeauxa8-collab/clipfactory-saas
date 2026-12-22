@@ -9,7 +9,20 @@ const MARKS = 24;
  * How far, and what was decided, told by shape: a full mark is a yes, a thin one
  * a no, a tall one is the clip on screen. Reads the same in every theme.
  */
-export function Progress({ steps, label, className }: { steps: Step[]; label: string; className?: string }) {
+export function Progress({
+  steps,
+  label,
+  groups,
+  className,
+}: {
+  steps: Step[];
+  label: string;
+  /** How many clips each long video gave, in order: a wider gap parts them. */
+  groups?: number[];
+  className?: string;
+}) {
+  const starts = new Set<number>();
+  groups?.reduce((sum, size) => (starts.add(sum), sum + size), 0);
   const done = steps.filter((step) => step === "yes" || step === "no").length;
   return (
     <div
@@ -27,6 +40,7 @@ export function Progress({ steps, label, className }: { steps: Step[]; label: st
             key={index}
             className={cn(
               "flex-1",
+              index > 0 && starts.has(index) && "ml-2",
               step === "yes" && "h-1.5 bg-foreground",
               step === "no" && "h-0.5 bg-foreground",
               step === "current" && "h-3 bg-primary",

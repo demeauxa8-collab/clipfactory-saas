@@ -1,4 +1,5 @@
 import { formatLength } from "@/lib/i18n/format";
+import { reasonInline, reasonLabel, type ReasonCode } from "./reasons";
 import type { BlockReason, Campaign, Channel, Clip } from "./types";
 
 /**
@@ -222,6 +223,70 @@ export const copy = {
     sound: "Activer le son",
     broken: { title: "Ce clip ne se lit pas.", action: "Réessayer" },
     nothing: { title: "Rien à trier ici", body: "Tous les clips de cette campagne sont déjà triés." },
+  },
+  /** Setting a clip aside, and saying why: one more press, never a sentence to write. */
+  reason: {
+    ask: "Qu’est-ce qui ne va pas ?",
+    more: "Autre raison",
+    back: "Retour",
+    skip: "Écarter sans raison",
+    cancel: "Annuler",
+    escape: "Échap",
+    /** Under a tile, the picture already says "écarté": only the reason is left to say. */
+    short: (code?: ReasonCode) => (code ? reasonLabel(code) : "Sans raison"),
+    /** With its number, like "Clip 2 gardé": what was said, and where it goes. */
+    said: (index: number, code?: ReasonCode) =>
+      code ? `Clip ${index} écarté : ${reasonInline(code)}` : `Clip ${index} écarté`,
+    state: (code?: ReasonCode) => (code ? `Écarté : ${reasonInline(code)}` : "Écarté"),
+    /** Where a reason goes. The editor is a program; the sentence says what it will do, not how. */
+    goes: (c: Campaign) => `Le monteur lit tes raisons avant la prochaine vidéo ${of(c.contact.first)}.`,
+  },
+  /** Why this clip exists: the editor's sheet, in the words of someone who cuts for a living. */
+  why: {
+    title: "Pourquoi ce clip",
+    sendsTo: (who: string) => `À envoyer à ${who}.`,
+    ideas: (dropped: number) =>
+      dropped === 0
+        ? "Une seule idée testée."
+        : `${dropped + 1} idées testées, ${dropped > 1 ? `${dropped} écartées` : "une écartée"}.`,
+    kept: "Gardée",
+    dropped: (because: string) => `Écartée : ${because}.`,
+    clean: "Relu comme un inconnu : rien à reprendre.",
+    fixed: (at: string, because: string, fixed: string) =>
+      `Relu comme un inconnu : on décrochait à ${at} (${because}). Corrigé : ${fixed}.`,
+    cut: (time: string, pictures: number, longest: string) =>
+      `${time}, ${pictures} plans, le plus long dure ${longest}.`,
+    open: "Voir ses 3 idées",
+    openLabel: "Voir les idées du monteur",
+    close: "Replier",
+    none: "Pas encore de fiche pour ce clip.",
+    from: (video: string, time: string) => `${video}, à ${time}`,
+    /** What earlier verdicts changed. Only what was really given back to the editor. */
+    learnt: "Ce que tes refus ont changé",
+    lesson: (count: number, reason: ReasonCode, now: string) =>
+      `${count} clips écartés pour « ${reasonInline(reason)} » : depuis, ${now}.`,
+  },
+  /** The three ways to sort that are being compared. Lab words, gone once one is picked. */
+  ways: {
+    one: "Un par un",
+    sheet: "La planche",
+    list: "La liste",
+    tally: (kept: number, discarded: number, left: number) =>
+      [
+        kept ? many(kept, "gardé", "gardés") : null,
+        discarded ? many(discarded, "écarté", "écartés") : null,
+        left ? `${left} à voir` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    send: (c: Campaign, count: number) => (count > 1 ? `Envoyer les ${count} à ${c.contact.first}` : `Envoyer le clip à ${c.contact.first}`),
+    takes: (count: number, length: string) => `${clips(count)} · ${length}`,
+    open: "Voir en grand",
+    startsShort: "Début",
+    endsShort: "Fin",
+    position: (index: number, total: number) => `Clip ${index} sur ${total}`,
+    back: "Y revenir",
+    kept: "Gardé",
   },
   summary: {
     title: (kept: number, total: number) =>

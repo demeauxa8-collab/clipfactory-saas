@@ -1,3 +1,6 @@
+import type { ReasonCode } from "./reasons";
+import type { EditSheet } from "./sheet";
+
 /**
  * What the agency screens need to know. The comments give the value the agency
  * API uses today (apps/api/app/agency), so each screen can be wired without
@@ -32,6 +35,14 @@ export type Clip = {
   fetched?: boolean;
   /** Set aside before the last sending: it no longer counts in the sort under way. */
   past?: boolean;
+  /** Why it was set aside: a code of the closed list, read by the editor before the next video. */
+  reason?: ReasonCode;
+  /** What is said, as the captions write it. */
+  said?: string;
+  /** Length of the long video, in seconds: places the clip on its line. */
+  videoSeconds?: number;
+  /** Why this clip exists, written by the editor. */
+  sheet?: EditSheet;
 };
 
 export type Campaign = {
