@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { notFound } from "next/navigation";
-import { AlertTriangle, Clapperboard, RotateCcw } from "lucide-react";
+import { AlertTriangle, Clapperboard } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,12 +13,13 @@ import {
   ProductStatus,
 } from "@/components/product/product-primitives";
 import { getI18n } from "@/lib/i18n/server";
-import { describeJobFailure } from "@/lib/job-failure";
+import { describeJobFailure, nextStep } from "@/lib/job-failure";
 import { readableJobStatus, RUNNING_STATUSES } from "@/lib/job-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ClipFeedback } from "./clip-actions";
 import { ClipReview, type ClipReviewData } from "./clip-review";
 import { JobMonitor } from "./job-monitor";
+import { RelaunchButton } from "./relaunch-button";
 import { UpgradeWall } from "./upgrade-wall";
 import styles from "./job-page.module.css";
 
@@ -90,9 +91,15 @@ export default async function JobPage({
     job.campaign_id ? `/app/campaigns/${job.campaign_id}` : "/app"
   ) as Route;
   const isRunning = RUNNING_STATUSES.has(job.status);
-  const failure = job.error_code
-    ? describeJobFailure(job.error_code, job.error_message, t, currentMaxMinutes)
-    : null;
+  const canceled = job.status === "canceled";
+  const outcome = canceled
+    ? { title: t("job.canceled.title"), body: t("job.canceled.body") }
+    : job.error_code
+      ? describeJobFailure(job.error_code, job.error_message, t, currentMaxMinutes)
+      : null;
+  const next = canceled ? "relaunch" : nextStep(job.error_code);
+  // Without a clip, the panel above already says why and what to do.
+  const showResults = clipList.length > 0 || !(canceled || job.status === "failed");
 
   return (
     <div className="cf-page">
@@ -124,26 +131,44 @@ export default async function JobPage({
         jobId={String(job.id)}
         initialStatus={String(job.status)}
         initialStep={job.current_step as string | null}
+        initialReady={clipList.length}
+        clipCount={Number(job.target_clip_count)}
       />
 
-      {failure ? (
+      {outcome ? (
         <ProductPanel tone="signal" className={styles.errorPanel}>
           <AlertTriangle aria-hidden="true" />
           <div>
-            <strong>{failure.title}</strong>
-            <p>{failure.body}</p>
-            <Button asChild variant="secondary" size="sm">
-              <Link href={backHref}>
-                <RotateCcw aria-hidden="true" /> {t("job.returnToCampaign")}
-              </Link>
-            </Button>
+            <strong>{outcome.title}</strong>
+            <p>{outcome.body}</p>
+            <div className={styles.outcomeActions}>
+              {next === "relaunch" && job.campaign_id ? (
+                <RelaunchButton
+                  campaignId={String(job.campaign_id)}
+                  sourceUrl={String(job.source_url)}
+                  clipCount={Number(job.target_clip_count)}
+                />
+              ) : null}
+              {next === "plan" ? (
+                <Button asChild size="sm">
+                  <Link href="/app/billing">{t("common.seePlans")}</Link>
+                </Button>
+              ) : null}
+              <Button asChild variant={next === "another_video" ? "primary" : "secondary"} size="sm">
+                <Link href={backHref}>
+                  {t(next === "another_video" ? "job.empty.tryAnother" : "job.returnToCampaign")}
+                </Link>
+              </Button>
+            </div>
           </div>
         </ProductPanel>
       ) : null}
 
-      {downloadsLocked && clipList.length > 0 && starter ? <UpgradeWall plan={starter} /> : null}
+      {downloadsLocked && clipList.length > 0 && !isRunning && starter ? (
+        <UpgradeWall plan={starter} />
+      ) : null}
 
-      <section className={styles.results}>
+      {showResults ? <section className={styles.results}>
         <ProductSectionTitle
           eyebrow={t("job.results.eyebrow")}
           title={
@@ -153,7 +178,13 @@ export default async function JobPage({
           }
           description={
             clipList.length
-              ? t(downloadsLocked ? "job.results.trialDescription" : "job.results.description")
+              ? t(
+                  isRunning
+                    ? "job.results.partialDescription"
+                    : downloadsLocked
+                      ? "job.results.trialDescription"
+                      : "job.results.description",
+                )
               : t("job.results.waitingDescription")
           }
         />
@@ -172,19 +203,15 @@ export default async function JobPage({
               title={
                 job.status === "completed"
                   ? t("job.empty.completedTitle")
-                  : job.status === "failed"
-                    ? t("job.empty.failedTitle")
-                    : t("job.empty.runningTitle")
+                  : t("job.empty.runningTitle")
               }
               description={
                 job.status === "completed"
                   ? t("job.empty.completedBody")
-                  : job.status === "failed"
-                    ? t("job.empty.failedBody")
-                    : t("job.empty.runningBody")
+                  : t("job.empty.runningBody")
               }
               action={
-                job.status === "completed" || job.status === "failed" ? (
+                job.status === "completed" ? (
                   <Button asChild>
                     <Link href={backHref}>{t("job.empty.tryAnother")}</Link>
                   </Button>
@@ -193,7 +220,7 @@ export default async function JobPage({
             />
           </ProductPanel>
         )}
-      </section>
+      </section> : null}
     </div>
   );
 }
