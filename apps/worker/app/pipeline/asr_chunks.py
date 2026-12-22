@@ -11,7 +11,8 @@ chunks:
 3. at each joint both chunks transcribed the same words: they are aligned by
    TEXT and spliced on the matching word nearest the cut, so no word is doubled
    or lost even when the two passes disagree on its clock;
-4. sentences are trimmed to the same splice, by text as well.
+4. sentences are trimmed to the same splice, by text as well, and the two halves
+   of a sentence the splice went through become one sentence again.
 """
 
 from __future__ import annotations
@@ -39,6 +40,9 @@ FRAME_SECONDS = 0.02
 # A silence is a stretch this long staying this far below the window's speech.
 SILENCE_SPANS_SECONDS = (1.0, 0.6, 0.3)
 SILENCE_DROP_DB = 20.0
+# Below this level nobody speaks, whatever the window's own volume: ten minutes
+# of digital silence have no speech to be 20 dB under.
+SILENCE_LEVEL_DB = -60.0
 FLOOR_DB = -96.0
 # The same word, seen by two passes, cannot be further apart than this.
 MAX_CLOCK_DISAGREEMENT_SECONDS = 1.5
@@ -65,7 +69,7 @@ class Joint:
     method: str  # "aligned" or "clock"
     matched_words: int
     gap_seconds: float
-    sentences: str  # "text" or "clock"
+    sentences: str  # "text", "fused" (one sentence across the joint) or "clock"
 
 
 # --- where to cut -----------------------------------------------------------
@@ -93,7 +97,7 @@ def find_silence(levels: Sequence[float]) -> Cut:
     if not levels:
         raise ValueError("no audio frames to search")
     speech = sorted(levels)[int(0.75 * (len(levels) - 1))]
-    quiet = speech - SILENCE_DROP_DB
+    quiet = max(speech - SILENCE_DROP_DB, SILENCE_LEVEL_DB)
     best = Cut(0.0, 0.0, levels[0])
     for span in SILENCE_SPANS_SECONDS:
         width = min(len(levels), round(span / FRAME_SECONDS))
@@ -174,6 +178,7 @@ def shifted(transcript: Transcript, offset: float) -> Transcript:
 
 def align_words(
     left: Sequence[TranscriptWord], right: Sequence[TranscriptWord],
+    max_apart: float = MAX_CLOCK_DISAGREEMENT_SECONDS,
 ) -> list[tuple[int, int]]:
     """Pairs of the same word heard by two passes, in order.
 
@@ -186,9 +191,9 @@ def align_words(
 
     def pair(i: int, j: int) -> float:
         apart = abs(left[i].start - right[j].start)
-        if not a[i] or a[i] != b[j] or apart > MAX_CLOCK_DISAGREEMENT_SECONDS:
+        if not a[i] or a[i] != b[j] or apart > max_apart:
             return 0.0
-        return 1.0 - 0.5 * apart / MAX_CLOCK_DISAGREEMENT_SECONDS
+        return 1.0 - 0.5 * apart / max_apart
 
     for i in range(len(a) - 1, -1, -1):
         for j in range(len(b) - 1, -1, -1):
@@ -214,15 +219,26 @@ def splice_words(
     """(words kept from left, first word kept from right, words both heard).
 
     Both passes heard the overlap. The splice is the word they agree on whose
-    end is nearest the cut: left up to and including it, right after it. With
-    no common word (nobody speaks there), the cut itself decides.
+    end is nearest the cut: left up to and including it, right after it. A match
+    whose neighbour matches too is preferred: alone, "de" can be another "de".
+    With no common word the cut itself decides; when only one pass heard anyone
+    there, what it heard is kept whole.
     """
     low, high = cut - OVERLAP_SECONDS - 1.0, cut + OVERLAP_SECONDS + 1.0
     lefts = [i for i, w in enumerate(left) if w.end > low and w.start < high]
     rights = [j for j, w in enumerate(right) if w.end > low and w.start < high]
-    pairs = align_words([left[i] for i in lefts], [right[j] for j in rights])
+    if not lefts or not rights:
+        return len(left), 0, 0
+    heard = [left[i] for i in lefts], [right[j] for j in rights]
+    pairs = align_words(*heard)
+    if 2 * len(pairs) < min(map(len, heard)):
+        # Most words found no match: their clocks may be further apart than usual.
+        pairs = max(pairs, align_words(*heard, max_apart=OVERLAP_SECONDS), key=len)
     if pairs:
-        i, j = min(((lefts[a], rights[b]) for a, b in pairs),
+        known = set(pairs)
+        backed = [(a, b) for a, b in pairs
+                  if (a - 1, b - 1) in known or (a + 1, b + 1) in known]
+        i, j = min(((lefts[a], rights[b]) for a, b in backed or pairs),
                    key=lambda p: abs(left[p[0]].end - cut))
         return i + 1, j + 1, len(pairs)
     kept = sum((w.start + w.end) / 2 < cut for w in left)
@@ -245,6 +261,8 @@ def _drop_tail(
                 return None
             dropped = dropped[:len(dropped) - len(piece)]
             tokens.pop()
+        while tokens and not _chars(tokens[-1]):
+            tokens.pop()  # a bare "»" or "-" went with the word it introduced
         out[-1] = replace(out[-1], text=" ".join(tokens))
         if not tokens:
             out.pop()
@@ -271,12 +289,25 @@ def _drop_head(
     return out
 
 
+def _ends_sentence(word: str) -> bool:
+    return word.rstrip("\"»”)' ").endswith((".", "?", "!", "…"))
+
+
 def join(left: Transcript, right: Transcript, cut: float) -> tuple[Transcript, Joint]:
     """Rejoin two overlapping transcripts already on the source's clock."""
     kept, first, matched = splice_words(left.words, right.words, cut)
     head, tail = left.words[:kept], right.words[first:]
     ends = head[-1].end if head else cut
     starts = tail[0].start if tail else cut
+    gap = round(starts - ends, 3)
+    if head and starts < ends:
+        # The passes disagree by a few ms on the words either side. Same rule as
+        # repair_word_clock, which then fixes the words themselves: sentences and
+        # words keep one clock.
+        if starts >= head[-1].start:
+            ends = starts
+        else:
+            starts = ends
 
     lefts = _drop_tail(left.sentences, "".join(_chars(w.word) for w in left.words[kept:]))
     rights = _drop_head(right.sentences, "".join(_chars(w.word) for w in right.words[:first]))
@@ -287,14 +318,25 @@ def join(left: Transcript, right: Transcript, cut: float) -> tuple[Transcript, J
         middle = (ends + starts) / 2
         lefts = [s for s in left.sentences if (s.start + s.end) / 2 < middle]
         rights = [s for s in right.sentences if (s.start + s.end) / 2 >= middle]
+    elif (
+        lefts and rights and not _ends_sentence(head[-1].word)
+        and lefts[-1] != left.sentences[len(lefts) - 1]
+        and rights[0] != right.sentences[-len(rights)]
+    ):
+        # Both passes have this sentence running through the splice. Two halves
+        # would read as a sentence end, and clips are cut on sentence ends.
+        how = "fused"
+        lefts[-1] = replace(lefts[-1], text=f"{lefts[-1].text} {rights[0].text}",
+                            end=rights[0].end)
+        rights = rights[1:]
     # A trimmed sentence ends (or starts) with the words it kept.
-    if lefts and lefts[-1].end > ends > lefts[-1].start:
+    if how != "fused" and lefts and lefts[-1].end > ends > lefts[-1].start:
         lefts[-1] = replace(lefts[-1], end=ends)
-    if rights and rights[0].start < starts < rights[0].end:
+    if how != "fused" and rights and rights[0].start < starts < rights[0].end:
         rights[0] = replace(rights[0], start=starts)
     sentences = [*lefts, *rights]
     words = [*head, *tail]
     text = " ".join(s.text for s in sentences) or " ".join(w.word for w in words)
     joint = Joint(cut=cut, method="aligned" if matched else "clock", matched_words=matched,
-                  gap_seconds=round(starts - ends, 3), sentences=how)
+                  gap_seconds=gap, sentences=how)
     return replace(left, text=text, words=words, sentences=sentences), joint

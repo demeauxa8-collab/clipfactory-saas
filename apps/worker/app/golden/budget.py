@@ -18,12 +18,29 @@ from pathlib import Path
 
 import httpx
 
+from ..pipeline.asr_chunks import CHUNK_MAX_SECONDS, OVERLAP_SECONDS, SINGLE_PASS_SECONDS
+
 source_context = contextvars.ContextVar("golden_source", default="")
 duration_context = contextvars.ContextVar("golden_duration", default=0.0)
 
 
 class BudgetExceeded(RuntimeError):
     pass
+
+
+def _asr_bound() -> Decimal:
+    """Ceiling of one transcription request, at whisper-1's $0.0001 per second.
+
+    OpenRouter's observed price is 3 to 13 times lower. A source over 30 minutes
+    is sent in chunks: each request is bounded by the longest chunk, not by the
+    whole source again.
+    """
+    seconds = duration_context.get()
+    if seconds <= 0:
+        raise ValueError("ASR requires known source duration")
+    if seconds > SINGLE_PASS_SECONDS:
+        seconds = CHUNK_MAX_SECONDS + 2 * OVERLAP_SECONDS
+    return Decimal(math.ceil(seconds + 1)) * Decimal("0.0001")
 
 
 class Budget:
@@ -167,18 +184,11 @@ class Budget:
             }:
                 return await original(client, request, *args, **kwargs)
             if host == "api.openai.com" and request.url.path == "/v1/audio/transcriptions":
-                if duration_context.get() <= 0:
-                    raise ValueError("ASR requires known source duration")
-                model, stage = "whisper-1", "transcription"
-                bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
+                model, stage, bound = "whisper-1", "transcription", _asr_bound()
             elif host == "openrouter.ai" and request.url.path.endswith("/audio/transcriptions"):
-                # OpenRouter STT (production ASR). Billed per second of audio;
-                # reserve at whisper-1's tariff (4x the observed price), settle
-                # on the usage.cost the reply carries.
-                if duration_context.get() <= 0:
-                    raise ValueError("ASR requires known source duration")
-                model, stage = "openrouter_stt", "transcription"
-                bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
+                # OpenRouter STT (production ASR): settled on the usage.cost the
+                # reply carries.
+                model, stage, bound = "openrouter_stt", "transcription", _asr_bound()
             elif request.url.path.endswith(("/chat/completions", "/messages")):
                 body = json.loads(await request.aread())
                 model, stage, bound = budget.quote(body)

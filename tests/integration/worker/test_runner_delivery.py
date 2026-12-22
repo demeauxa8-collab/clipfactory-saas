@@ -288,6 +288,7 @@ async def test_transcription_failure_has_its_own_code_and_refunds(
     )
     job_id = await new_job(db_pool, account)
     await runner.run_job(db_pool, job_id)
+    await runner.run_job(db_pool, job_id)  # the queue delivers it twice: one refund
     async with db_pool.acquire() as conn:
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
         ledger = await conn.fetch(
