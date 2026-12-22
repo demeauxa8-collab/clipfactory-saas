@@ -282,6 +282,11 @@ def spread(heard: Sequence[str], said: Sequence[str]) -> list[str]:
             for text in (word, *[""] * (len(group) - 1))]
 
 
+def _shown(text: str) -> list[str]:
+    """The words of a text, each with the signs around it: "et tout ?" -> "et", "tout ?"."""
+    return re.findall(r"(?:[^\w\s]+ )?\S*\w\S*(?: [^\w\s]+(?= |$))*", text)
+
+
 def _dressed(texts: Sequence[str], heard: Sequence[str], *, opens_sentence: bool) -> list[str]:
     """Give the new words the punctuation and the sentence capital of the old."""
     out = list(texts)
@@ -426,7 +431,7 @@ def review(
                 return "already_a_name"
             said = _one_spelling(said, spellings)
         texts = _dressed(spread(heard, said), heard, opens_sentence=opens_sentence)
-        if any(len(part) > MAX_TOKEN_CHARS for text in texts for part in text.split()):
+        if any(len(part) > MAX_TOKEN_CHARS for text in texts for part in _shown(text)):
             return "too_long_for_a_caption"
         return Correction(ids, tuple(word.strip() for word in heard), tuple(texts), confidence)
 
@@ -455,7 +460,7 @@ def review(
 
 def _pieces(word: CaptionWord, text: str) -> list[CaptionWord]:
     """The words a token now holds share its time by their length."""
-    parts = text.split()
+    parts = _shown(text)
     total, done, start = sum(map(len, parts)), 0, word.timeline_in_ms
     out = []
     for part in parts:

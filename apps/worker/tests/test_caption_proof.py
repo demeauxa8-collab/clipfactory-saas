@@ -180,6 +180,18 @@ async def test_only_the_words_that_differ_change_and_keep_their_punctuation():
     assert [one["heard"] for one in record["corrections"]] == ["blaquefridet,", "Près"]
 
 
+async def test_a_sign_stays_with_its_word():
+    spoken = transcript(
+        ["et", "là", "tu", "dis", "« mots", "art", "étou ?", *"et puis voilà c'est fini".split()])
+    _, after, _ = await proofread(
+        FakeEar(fix(5, 7, "mots art étou", "Mozart et tout", name=True)),
+        prepared_edit(spoken), spoken)
+    assert [w.text for w in shown(after)][4:7] == ["« Mozart", "et", "tout ?"]
+    _, after, _ = await proofread(
+        FakeEar(fix(7, 7, "étou", "et tout")), prepared_edit(spoken), spoken)
+    assert [w.text for w in shown(after)][6:8] == ["et", "tout ?"]
+
+
 async def test_a_mangled_name_may_sound_less_alike_than_a_misheard_word():
     spoken = transcript("et là tu vois nappe au long qui arrive avec son cheval blanc".split())
     edit = prepared_edit(spoken)
