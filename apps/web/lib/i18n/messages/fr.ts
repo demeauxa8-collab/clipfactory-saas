@@ -470,7 +470,7 @@ export const fr = {
   errors: {
     network: "Impossible de joindre ClipFactory. Vérifie ta connexion, puis réessaie.",
     session: "Ta session a expiré. Reconnecte-toi, puis réessaie.",
-    rateLimited: "Trop de tentatives d'affilée. Attends une minute avant de réessayer.",
+    rateLimited: "Trop de tentatives d'affilée. Réessaie un peu plus tard.",
     server: "Le service ne répond pas pour le moment. Réessaie dans un instant ; si ça continue, écris-nous à {email}.",
     unknown: "Ça n'a pas marché. Réessaie dans un instant.",
     validation: {

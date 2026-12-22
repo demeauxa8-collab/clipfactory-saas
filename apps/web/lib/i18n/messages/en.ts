@@ -470,7 +470,7 @@ export const en: Messages = {
   errors: {
     network: "ClipFactory cannot be reached. Check your connection, then try again.",
     session: "Your session expired. Sign in again, then try again.",
-    rateLimited: "Too many attempts in a row. Wait a minute before trying again.",
+    rateLimited: "Too many attempts in a row. Try again a little later.",
     server: "The service is not answering right now. Try again in a moment; if it persists, write to us at {email}.",
     unknown: "That did not work. Try again in a moment.",
     validation: {
