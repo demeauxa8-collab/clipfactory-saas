@@ -83,12 +83,7 @@ async def db(dsn):
 
 @pytest.fixture
 def settings():
-    return NicheSettings(
-        _env_file=None,
-        youtube_api_key="fixture",
-        exa_api_key="fixture",
-        openrouter_api_key="fixture",
-    )
+    return NicheSettings(_env_file=None, niche_research_enabled=True)
 
 
 @pytest.fixture
@@ -384,19 +379,21 @@ async def test_create_rate_limit_is_per_user(db, web, settings, monkeypatch):
     assert await db[0].fetchval("select count(*) from niche_research_runs") == 1
 
 
-async def test_unavailable_missing_campaign_empty_niche_and_invalid_request(db, web, settings):
+async def test_disabled_missing_campaign_empty_niche_and_invalid_request(db, web, settings):
     conn, _, _, campaign, _ = db
-    _, client, _ = web
-    settings.youtube_api_key = ""
+    _, client, queue = web
+    assert NicheSettings(_env_file=None).niche_research_enabled is False
+    settings.niche_research_enabled = False
     response = await client.post(f"/campaigns/{campaign}/niche-research", json={})
     assert (
         response.status_code == 503
         and response.json()["detail"]["code"] == "niche_research_unavailable"
     )
     assert await conn.fetchval("select count(*) from niche_research_runs") == 0
+    assert await queue.llen(service.QUEUE_KEY) == 0
+    settings.niche_research_enabled = True
     response = await client.post(f"/campaigns/{uuid4()}/niche-research", json={})
     assert response.status_code == 404
-    settings.youtube_api_key = "fixture"
     await conn.execute("update campaigns set niche='' where id=$1", campaign)
     response = await client.post(f"/campaigns/{campaign}/niche-research", json={})
     assert response.status_code == 422 and response.json()["detail"]["code"] == "niche_required"

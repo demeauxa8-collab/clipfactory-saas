@@ -23,15 +23,21 @@ the run's `inspiration_urls` snapshot and evidence `source`, `provider`, `analys
 extends evidence kinds, and purges expired input URLs. Both research migrations
 are idempotent and preserve the original tables' policies and signup function.
 
+The feature is **off by default**. `NICHE_RESEARCH_ENABLED` is read at startup by both
+processes. While it is false, the API answers 503 before writing anything and the
+worker claims no run: it calls no provider, needs no key, and only applies the
+retention rules. Existing results stay readable.
+
 The API reads `app.niche_settings.NicheSettings`. The research worker extends the
-existing worker settings through `app.niche.settings.NicheSettings`. Set the same
-research options on both processes; existing settings files remain unchanged.
+existing worker settings through `app.niche.settings.NicheSettings`. Provider keys
+belong to the worker only.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `YOUTUBE_API_KEY` | empty | Official YouTube Data API key |
-| `EXA_API_KEY` | empty | Exa search key |
-| `OPENROUTER_API_KEY` | empty | Existing synthesis client |
+| `NICHE_RESEARCH_ENABLED` | `false` | Master switch, API and worker |
+| `YOUTUBE_API_KEY` | empty | Official YouTube Data API key (worker) |
+| `EXA_API_KEY` | empty | Exa search key (worker) |
+| `OPENROUTER_API_KEY` | empty | Existing synthesis client (worker) |
 | `NICHE_MAX_COST_USD` | `0.50` | Maximum reservation per run |
 | `NICHE_CACHE_DAYS` | `14` | Cache lifetime, bounded to 30 days |
 | `NICHE_RATE_LIMIT` | `5/hour` | API creation limit per authenticated user |
@@ -116,8 +122,8 @@ No live paid call has been used to validate billing or editorial usefulness.
 
 All three routes require a Supabase bearer token and ownership of the campaign.
 Another user's IDs return 404. Direct authenticated database access is read-only
-and constrained by campaign ownership. Missing provider keys return HTTP 503
-with `detail.code = "niche_research_unavailable"` before inserting a run.
+and constrained by campaign ownership. While the feature is disabled, creation
+returns HTTP 503 with `detail.code = "niche_research_unavailable"`.
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |

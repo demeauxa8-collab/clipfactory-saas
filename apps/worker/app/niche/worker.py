@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import json
 import signal
+from contextlib import suppress
 from decimal import Decimal
 from uuid import UUID
 
@@ -190,11 +191,15 @@ async def consume(
 ) -> None:
     loop = asyncio.get_running_loop()
     next_maintenance = 0.0
-    log.info("niche.consumer_ready", queue=QUEUE_KEY)
+    log.info("niche.consumer_ready", queue=QUEUE_KEY, enabled=settings.niche_research_enabled)
     while not stop.is_set():
         if loop.time() >= next_maintenance:
             await repository.maintenance(settings.niche_run_timeout_seconds)
             next_maintenance = loop.time() + settings.niche_maintenance_seconds
+        if not settings.niche_research_enabled:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), settings.niche_poll_seconds)
+            continue
         run = await repository.claim()
         if run is None:
             try:
@@ -230,7 +235,8 @@ async def consume(
 
 async def serve() -> None:
     settings = get_niche_settings()
-    if not all((settings.youtube_api_key, settings.exa_api_key, settings.openrouter_api_key)):
+    keys = (settings.youtube_api_key, settings.exa_api_key, settings.openrouter_api_key)
+    if settings.niche_research_enabled and not all(keys):
         raise ResearchError(
             "niche_research_unavailable",
             "YOUTUBE_API_KEY, EXA_API_KEY and OPENROUTER_API_KEY are required.",

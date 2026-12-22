@@ -81,6 +81,12 @@ async def create_research(
     settings: NicheSettings,
     inspiration_urls: list[str] | None = None,
 ) -> dict:
+    if not settings.niche_research_enabled:
+        raise NicheError(
+            "niche_research_unavailable",
+            "La recherche de niche n'est pas disponible pour le moment.",
+            503,
+        )
     if lang not in ("fr", "en"):
         raise NicheError("niche_invalid_language", "Langue non prise en charge.")
     inspiration_urls = ResearchCreate(
@@ -94,12 +100,6 @@ async def create_research(
         )
         if campaign is None:
             raise NicheError("campaign_not_found", "Campagne introuvable.", 404)
-        if not all((settings.youtube_api_key, settings.exa_api_key, settings.openrouter_api_key)):
-            raise NicheError(
-                "niche_research_unavailable",
-                "La recherche nécessite les clés YouTube, Exa et OpenRouter.",
-                503,
-            )
         niche = _normalize(campaign["niche"])
         active = await conn.fetchrow(
             """select * from niche_research_runs where campaign_id = $1

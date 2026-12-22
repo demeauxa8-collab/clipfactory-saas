@@ -11,6 +11,9 @@ from ..settings import Settings
 
 class NicheOptions(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Off: the process only applies the retention rules. It claims no run, so it can
+    # neither spend money nor contact a provider.
+    niche_research_enabled: bool = False
     youtube_api_key: str = ""
     exa_api_key: str = ""
     niche_max_cost_usd: Decimal = Field(default=Decimal("0.50"), gt=0, le=10)

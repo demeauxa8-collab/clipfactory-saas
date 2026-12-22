@@ -1,4 +1,4 @@
-"""The research process started for real: it survives a Redis outage and stops on SIGTERM."""
+"""The research process started for real: disabled, without Redis, stopped by SIGTERM."""
 
 from __future__ import annotations
 
@@ -15,15 +15,24 @@ import pytest
 
 WORKER = Path(__file__).resolve().parents[3] / "apps/worker"
 CLOSED = "127.0.0.1:9"
+KEYS = ("YOUTUBE_API_KEY", "EXA_API_KEY", "OPENROUTER_API_KEY")
 
 
 @pytest.mark.asyncio
-async def test_process_polls_the_database_without_redis_and_stops_cleanly(
-    db_pool, tmp_path
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_process_polls_without_redis_or_stays_idle_then_stops(
+    db_pool, account, tmp_path, enabled
 ):
     name = await db_pool.fetchval("select current_database()")
     admin = urlparse(os.environ["CLIPFACTORY_TEST_DATABASE_URL"])
     log_path = tmp_path / "worker.log"
+    if not enabled:
+        await db_pool.execute(
+            """insert into niche_research_runs
+                 (campaign_id, niche_key, lang, max_cost_usd, expires_at)
+               values ($1, 'podcast', 'fr', 0.2, now() + interval '1 day')""",
+            account[1],
+        )
 
     async def wait_for(event: str) -> None:
         deadline = time.monotonic() + 15
@@ -42,9 +51,9 @@ async def test_process_polls_the_database_without_redis_and_stops_cleanly(
                 "DATABASE_URL": urlunparse(admin._replace(path=f"/{name}")),
                 "REDIS_URL": f"redis://{CLOSED}/0",
                 "OPENAI_API_KEY": "fixture",
-                "YOUTUBE_API_KEY": "fixture",
-                "EXA_API_KEY": "fixture",
-                "OPENROUTER_API_KEY": "fixture",
+                "NICHE_RESEARCH_ENABLED": str(enabled).lower(),
+                # A disabled process starts without any provider key.
+                **({key: "fixture" for key in KEYS} if enabled else {}),
                 "STORAGE_BACKEND": "local",
                 "STORAGE_LOCAL_DIR": str(tmp_path),
                 # Even an accidental provider attempt stays on a closed local port.
@@ -58,7 +67,12 @@ async def test_process_polls_the_database_without_redis_and_stops_cleanly(
         )
         try:
             await wait_for("niche.consumer_ready")
-            await wait_for("niche.redis_unavailable")
+            if enabled:
+                await wait_for("niche.redis_unavailable")
+            else:
+                await asyncio.sleep(2.5)  # Two polling intervals.
+                status = "select status from niche_research_runs"
+                assert await db_pool.fetchval(status) == "queued"
             process.send_signal(signal.SIGTERM)
             assert process.wait(timeout=10) == 0, log_path.read_text()
             assert "niche.consumer_stopped" in log_path.read_text()

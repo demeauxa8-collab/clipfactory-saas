@@ -44,6 +44,7 @@ def settings(monkeypatch):
         openrouter_api_key="fixture",
         youtube_api_key="fixture",
         exa_api_key="fixture",
+        niche_research_enabled=True,
     )
     monkeypatch.setattr(openrouter, "get_settings", lambda: result)
 
@@ -446,6 +447,21 @@ async def test_worker_stops_cleanly_and_never_uses_video_queue(settings):
     repo.maintenance.assert_awaited_once()
 
 
+async def test_disabled_research_claims_nothing_and_still_purges(settings):
+    settings.niche_research_enabled = False
+    settings.niche_maintenance_seconds = settings.niche_poll_seconds = 1
+    stop, repo, client = asyncio.Event(), AsyncMock(), AsyncMock()
+
+    async def purge(timeout):
+        if repo.maintenance.await_count == 2:
+            stop.set()
+
+    repo.maintenance.side_effect = purge
+    await asyncio.wait_for(consume(repo, client, settings, stop), timeout=5)
+    repo.claim.assert_not_awaited()
+    client.blpop.assert_not_awaited()
+
+
 async def test_cancelled_run_is_marked_interrupted(settings):
     repo = AsyncMock()
     repo.step.side_effect = asyncio.CancelledError()
@@ -528,12 +544,17 @@ async def test_invalid_queue_messages_and_redis_outage_are_logged(settings, monk
     assert client.blpop.await_count == 2
 
 
-async def test_worker_startup_requires_provider_keys(settings, monkeypatch):
+async def test_provider_keys_are_required_only_when_enabled(settings, monkeypatch):
     settings.youtube_api_key = ""
+    connect = AsyncMock(side_effect=ConnectionError("reached the database"))
     monkeypatch.setattr(worker_module, "get_niche_settings", lambda: settings)
+    monkeypatch.setattr(worker_module.asyncpg, "create_pool", connect)
     with pytest.raises(ResearchError) as error:
         await worker_module.serve()
     assert error.value.code == "niche_research_unavailable"
+    settings.niche_research_enabled = False
+    with pytest.raises(ConnectionError):
+        await worker_module.serve()
 
 
 def test_settings_are_bounded_and_environment_backed(monkeypatch):
@@ -541,6 +562,7 @@ def test_settings_are_bounded_and_environment_backed(monkeypatch):
     monkeypatch.setenv("NICHE_CACHE_DAYS", "7")
     get_niche_settings.cache_clear()
     config = get_niche_settings()
+    assert config.niche_research_enabled is False
     assert config.niche_max_cost_usd == Decimal("0.25") and config.niche_cache_days == 7
     with pytest.raises(ValueError):
         NicheSettings(niche_cache_days=31)
