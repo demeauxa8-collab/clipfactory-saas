@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 from app.auth import CurrentUser
 from app.routers import clips, jobs
@@ -5,13 +7,18 @@ from app.routers import clips, jobs
 pytestmark = pytest.mark.asyncio
 
 
-async def test_ready_clips_go_through_the_api_direct_reads_wait_for_completion(
+async def seen_directly(conn, user_id):
+    """What the site's pages read: the table itself, under row level security."""
+    async with conn.transaction():
+        await conn.execute("set local role authenticated")
+        await conn.fetchval("select set_config('request.jwt.claim.sub', $1, true)", user_id)
+        return await conn.fetchval("select count(*) from clips")
+
+
+async def test_a_ready_clip_is_seen_by_its_owner_only_before_the_video_ends(
     db_pool, account, monkeypatch
 ):
-    """A ready clip is never taken back, so the API shows it while others are rendered.
-
-    Direct reads of the table (site pages, row level security) still wait for the end.
-    """
+    """A clip row exists once its file is stored, and a ready clip is never taken back."""
     user = CurrentUser(str(account[0]), None, "authenticated")
     monkeypatch.setattr(clips, "get_pool", lambda: db_pool)
     monkeypatch.setattr(jobs, "get_pool", lambda: db_pool)
@@ -34,22 +41,11 @@ async def test_ready_clips_go_through_the_api_direct_reads_wait_for_completion(
             job_id,
             account[0],
         )
-        async with conn.transaction():
-            await conn.execute("set local role authenticated")
-            await conn.fetchval(
-                "select set_config('request.jwt.claim.sub', $1, true)", user.user_id
-            )
-            assert await conn.fetchval("select count(*) from clips") == 0
-    assert [c.id for c in (await jobs.get_job(str(job_id), user)).clips] == [str(clip_id)]
-    async with db_pool.acquire() as conn:
-        await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
-        async with conn.transaction():
-            await conn.execute("set local role authenticated")
-            await conn.fetchval(
-                "select set_config('request.jwt.claim.sub', $1, true)", user.user_id
-            )
-            assert await conn.fetchval("select count(*) from clips") == 1
-    assert len((await jobs.get_job(str(job_id), user)).clips) == 1
+        for status in ("rendering", "queued", "completed"):
+            await conn.execute("update jobs set status = $2 where id = $1", job_id, status)
+            assert await seen_directly(conn, user.user_id) == 1
+            assert await seen_directly(conn, str(uuid4())) == 0
+            assert len((await jobs.get_job(str(job_id), user)).clips) == 1
     assert (
         await clips.download_clip(str(clip_id), user)
     ).url == "https://example.com/clip"

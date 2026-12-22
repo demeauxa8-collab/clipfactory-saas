@@ -11,6 +11,7 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant` et `upgrade_grant` de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
 - `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
 - `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan.
+- `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
 
 ## Overview
 
