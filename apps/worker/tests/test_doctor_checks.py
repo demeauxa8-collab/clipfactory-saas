@@ -33,6 +33,39 @@ def test_unusable_web_url_is_a_check_failure(url):
         checks.web_origin(url)
 
 
+STRIPE = {
+    "secret_key": "sk_test_" + "x" * 24,
+    "webhook_secret": "whsec_" + "x" * 24,
+    "starter_price": "price_" + "x" * 24,
+    "portal_configuration": "bpc_" + "x" * 24,
+}
+
+
+def test_stripe_mode_is_read_from_the_key():
+    assert checks.stripe_mode(**STRIPE) == "test"
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": "sk_live_" + "x" * 24}) == "live"
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": "rk_live_" + "x" * 24}) == "live"
+
+
+@pytest.mark.parametrize("key", ["", "sk_test_xxxx", "x"])
+def test_stripe_without_a_real_key_is_off(key):
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": key}) == "off"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "name"),
+    [
+        ("webhook_secret", "whsec_xxxx", "STRIPE_WEBHOOK_SECRET"),
+        ("starter_price", "", "STRIPE_STARTER_PRICE_ID"),
+        ("portal_configuration", "", "STRIPE_PORTAL_CONFIGURATION_ID"),
+    ],
+)
+def test_a_half_filled_stripe_configuration_fails_by_name_only(field, value, name):
+    with pytest.raises(checks.CheckError) as failure:
+        checks.stripe_mode(**{**STRIPE, field: value})
+    assert name in str(failure.value) and STRIPE["secret_key"] not in str(failure.value)
+
+
 def test_yt_dlp_release_date_reads_stable_and_nightly_versions():
     assert checks.yt_dlp_release_date("2026.12.12") == date(2026, 12, 12)
     assert checks.yt_dlp_release_date("2026.12.18.232715") == date(2026, 12, 18)

@@ -21,6 +21,7 @@ from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
     pinned_yt_dlp_version,
+    stripe_mode,
     web_origin,
     yt_dlp_freshness,
 )
@@ -183,7 +184,7 @@ def storage_check():
         partial = httpx.get(url, headers={"Range": "bytes=0-3"}, timeout=20)
         if partial.status_code != 206 or partial.content != b"clip":
             raise CheckError("public media seeking failed")
-        download = httpx.get(url + "&download=1", timeout=20)
+        download = httpx.get(presigned_get_url(key, download_filename="doctor.mp4"), timeout=20)
         if "attachment" not in download.headers.get("content-disposition", ""):
             raise CheckError("attachment download failed")
         expired = httpx.get(presigned_get_url(key, expires_in=-1), timeout=20)
@@ -192,6 +193,42 @@ def storage_check():
     finally:
         path.unlink(missing_ok=True)
     return "signed public download and expiry verified"
+
+
+async def stripe_database_state() -> asyncpg.Record:
+    conn = await asyncpg.connect(require_settings().database_url, statement_cache_size=0,
+                                 timeout=10)
+    try:
+        return await conn.fetchrow(
+            """select (select stripe_price_id from plan_definitions where code = 'starter') as price,
+                      (select count(*) from stripe_events where processed_at is null) as waiting"""
+        )
+    finally:
+        await conn.close()
+
+
+def stripe_check():
+    s = require_settings()
+    mode = stripe_mode(
+        secret_key=s.stripe_secret_key, webhook_secret=s.stripe_webhook_secret,
+        starter_price=s.stripe_starter_price_id,
+        portal_configuration=s.stripe_portal_configuration_id,
+    )
+    if mode == "off":
+        return "no key yet, nobody can pay WARN"
+    # Read-only: the key works and the Starter price exists in the same mode.
+    price = httpx.get(f"https://api.stripe.com/v1/prices/{s.stripe_starter_price_id}",
+                      auth=(s.stripe_secret_key, ""), timeout=10)
+    if price.status_code != 200 or not price.json().get("active"):
+        raise CheckError("key rejected, or the Starter price is closed or in the other mode")
+    state = asyncio.run(stripe_database_state())
+    if state["price"] and state["price"] != s.stripe_starter_price_id:
+        raise CheckError("plan_definitions and STRIPE_STARTER_PRICE_ID name different prices")
+    if state["waiting"]:
+        raise CheckError(f"{state['waiting']} Stripe event(s) not applied: read "
+                         "stripe_events.error, fix, then Resend them in the Dashboard")
+    detail = f"{mode} mode, Starter price open, every event applied"
+    return f"{detail} WARN: no real payment" if mode == "test" and s.env == "prod" else detail
 
 
 def provider_check(url: str, token: str):
@@ -308,6 +345,7 @@ if __name__ == "__main__":
     check("CORS", cors_check)
     check("Database", lambda: (asyncio.run(database_check_async()), "select 1")[1])
     check("Storage", storage_check)
+    check("Stripe", stripe_check)
     check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",
                                                worker_env.get("OPENROUTER_API_KEY", "")))
     check("OpenAI", openai_check)
