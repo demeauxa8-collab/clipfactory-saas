@@ -50,6 +50,18 @@ def test_a_word_gives_back_the_silence_it_swallowed():
         assert vc.settle_words(glued, quiet).words == glued.words
 
 
+def test_a_word_timed_at_zero_can_be_told_from_its_neighbours():
+    def spans(*times):
+        words = vc.settle_words(said(*times), []).words
+        return [(round(w.start, 3), round(w.end, 3)) for w in words]
+
+    # The next word is the longer one, then the previous one, then there is a gap.
+    assert spans((0.0, 0.1), (0.1, 0.1), (0.1, 0.5)) == [(0.0, 0.1), (0.1, 0.14), (0.14, 0.5)]
+    assert spans((0.0, 0.4), (0.4, 0.4), (0.4, 0.5)) == [(0.0, 0.36), (0.36, 0.4), (0.4, 0.5)]
+    assert spans((0.0, 0.4), (0.6, 0.6), (0.9, 1.0)) == [(0.0, 0.4), (0.6, 0.64), (0.9, 1.0)]
+    assert spans((0.0, 0.0),) == [(0.0, 0.04)]
+
+
 def test_a_pause_leaves_room_for_the_voice_to_die_out():
     # The ASR ends the word at 1.0; the voice is really gone at 1.3.
     pauses = vc.removable_pauses(said((0.0, 1.0), (2.0, 2.5)), [(1.3, 1.95)])
