@@ -80,6 +80,12 @@ class Settings(BaseSettings):
     clip_judge_model: str = _locked("clip_judge")
     clip_judge_max_video_mb: float = 18.0
 
+    # Caption proofreading: a model listens to each clip again and corrects the
+    # words the ASR misheard, never their timing (pipeline/caption_proof.py).
+    # Off by default; it is a paid call per rendered clip.
+    caption_proof_enabled: bool = False
+    caption_proof_model: str = _locked("caption_proof")
+
     # Fallback toggle and eval sampling
     enable_fallback: bool = True
     eval_sample_rate: float = 0.0   # 0..1, fraction of jobs that run secondary in parallel for A/B

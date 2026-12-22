@@ -67,6 +67,13 @@ provider = "openrouter"
 model = "google/gemini-3.1-pro-preview"
 env = "CLIP_JUDGE_MODEL"
 
+[stages.caption_proof]
+# Listens to a clip and corrects misheard caption words. Off by default
+# (CAPTION_PROOF_ENABLED). The only model its rules were measured with.
+provider = "openrouter"
+model = "google/gemini-3.8-flash"
+env = "CAPTION_PROOF_MODEL"
+
 # Per-model call handling (see models.lock.toml for the field semantics).
 # GPT-6 / Gemini 3.1 Pro are reasoning models: their thinking tokens count
 # against max_tokens, so keep a generous output floor. reasoning_max_tokens

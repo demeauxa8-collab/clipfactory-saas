@@ -264,6 +264,26 @@ class OpenRouterProvider(LLMProvider):
             _apply_model_profile(body, model), model, "vision parse"
         )
 
+    async def _media_json(
+        self, *, model: str, system: str, user_text: str, media: dict[str, Any],
+        max_tokens: int, temperature: float, label: str, reasoning_effort: str | None = None,
+    ) -> LLMCallResult:
+        body: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "reasoning": {"max_tokens": 0},
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": [media, {"type": "text", "text": user_text}]},
+            ],
+        }
+        body = _apply_model_profile(body, model)
+        if reasoning_effort:
+            body["reasoning"] = {"effort": reasoning_effort}
+        return await self._post_and_extract(body, model, label)
+
     async def video_json(
         self,
         *,
@@ -276,26 +296,30 @@ class OpenRouterProvider(LLMProvider):
     ) -> LLMCallResult:
         """Native video input (e.g. Gemini) as an inline mp4 data URL."""
         b64 = base64.b64encode(video_mp4).decode("ascii")
-        body: dict[str, Any] = {
-            "model": model,
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "reasoning": {"max_tokens": 0},
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system},
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "video_url",
-                            "video_url": {"url": f"data:video/mp4;base64,{b64}"},
-                        },
-                        {"type": "text", "text": user_text},
-                    ],
-                },
-            ],
-        }
-        return await self._post_and_extract(
-            _apply_model_profile(body, model), model, "video parse"
+        return await self._media_json(
+            model=model, system=system, user_text=user_text, max_tokens=max_tokens,
+            temperature=temperature, label="video parse",
+            media={"type": "video_url", "video_url": {"url": f"data:video/mp4;base64,{b64}"}},
+        )
+
+    async def audio_json(
+        self,
+        *,
+        model: str,
+        system: str,
+        user_text: str,
+        audio_wav: bytes,
+        max_tokens: int = 1024,
+        temperature: float = 0.0,
+        reasoning_effort: str | None = None,
+    ) -> LLMCallResult:
+        """Native audio input (e.g. Gemini) as inline WAV.
+
+        ``reasoning_effort`` replaces the lock's reasoning budget for this call.
+        """
+        b64 = base64.b64encode(audio_wav).decode("ascii")
+        return await self._media_json(
+            model=model, system=system, user_text=user_text, max_tokens=max_tokens,
+            temperature=temperature, label="audio parse", reasoning_effort=reasoning_effort,
+            media={"type": "input_audio", "input_audio": {"data": b64, "format": "wav"}},
         )

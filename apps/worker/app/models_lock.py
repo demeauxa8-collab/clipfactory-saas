@@ -25,6 +25,7 @@ STAGES = (
     "fallback_text",
     "fallback_vision",
     "clip_judge",
+    "caption_proof",
 )
 
 
