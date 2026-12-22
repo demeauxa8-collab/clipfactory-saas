@@ -43,7 +43,7 @@ def clip_row(monkeypatch: pytest.MonkeyPatch):
 
     class Connection:
         async def fetchrow(self, sql, clip_id, user_id):
-            assert "c.user_id = $2" in sql and "j.status = 'completed'" in sql
+            assert "c.user_id = $2" in sql
             assert "trial_entitlements" in sql
             return state["row"]
 

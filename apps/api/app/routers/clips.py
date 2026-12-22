@@ -17,8 +17,10 @@ DOWNLOAD_TTL_SECONDS = 600
 PREVIEW_TTL_SECONDS = 600
 DOWNLOAD_NAME_MAX = 80
 
-# A completed clip owned by the caller, with what its file name and the trial
-# lock need. Trial accounts (trial_entitlements) watch previews, not downloads.
+# A clip owned by the caller, with what its file name and the trial lock need. Its
+# row exists once the file is rendered, checked and stored, so it can be watched
+# while the video's other clips are still being made.
+# Trial accounts (trial_entitlements) watch previews, not downloads.
 _OWNED_CLIP_SQL = """
     select c.r2_key, c.idx, c.title, cp.name as campaign_name,
            exists (select 1 from trial_entitlements t where t.user_id = c.user_id)
@@ -26,7 +28,7 @@ _OWNED_CLIP_SQL = """
       from clips c
       join jobs j on j.id = c.job_id
       left join campaigns cp on cp.id = j.campaign_id
-     where c.id = $1 and c.user_id = $2 and j.status = 'completed'
+     where c.id = $1 and c.user_id = $2
 """
 
 

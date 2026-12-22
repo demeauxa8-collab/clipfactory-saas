@@ -1,14 +1,17 @@
 import pytest
 from app.auth import CurrentUser
 from app.routers import clips, jobs
-from fastapi import HTTPException
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_intermediate_clips_are_hidden_until_completion_commits(
+async def test_ready_clips_go_through_the_api_direct_reads_wait_for_completion(
     db_pool, account, monkeypatch
 ):
+    """A ready clip is never taken back, so the API shows it while others are rendered.
+
+    Direct reads of the table (site pages, row level security) still wait for the end.
+    """
     user = CurrentUser(str(account[0]), None, "authenticated")
     monkeypatch.setattr(clips, "get_pool", lambda: db_pool)
     monkeypatch.setattr(jobs, "get_pool", lambda: db_pool)
@@ -37,10 +40,7 @@ async def test_intermediate_clips_are_hidden_until_completion_commits(
                 "select set_config('request.jwt.claim.sub', $1, true)", user.user_id
             )
             assert await conn.fetchval("select count(*) from clips") == 0
-    assert (await jobs.get_job(str(job_id), user)).clips == []
-    with pytest.raises(HTTPException) as error:
-        await clips.download_clip(str(clip_id), user)
-    assert error.value.status_code == 404
+    assert [c.id for c in (await jobs.get_job(str(job_id), user)).clips] == [str(clip_id)]
     async with db_pool.acquire() as conn:
         await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
         async with conn.transaction():
