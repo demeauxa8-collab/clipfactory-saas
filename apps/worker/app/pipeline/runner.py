@@ -542,7 +542,8 @@ def _framing_for_candidate(
 
     The model says what the picture is; where the face is, it only guesses from a
     few frames. When faces were measured (face_map.py) the crop is centred on the
-    one who speaks, and a clear face makes up for a missing vision.
+    one who speaks (and follows them, see FaceMap.track), and a clear face makes up
+    for a missing vision.
 
     Talking heads read best face-cropped edge-to-edge; screen-dominant segments
     keep the fit+blur letterbox so dashboards stay readable. A brief screen
@@ -1300,6 +1301,11 @@ async def _render_candidate(
         raise ClipRejected("unsafe_black_opening")
     await _measure_faces(ctx, cand, source_duration=source_duration)
     framings = _framing_for_candidate(ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx)
+    tracks = [
+        ctx.face_map.track(seg.start, seg.end)
+        if ctx.face_map is not None and mode == "face_crop" else ()
+        for seg, (mode, _center) in zip(cand.segments, framings, strict=True)
+    ]
     source_captioned = _source_captioned_segments(cand)
     transitions = joints if joints is not None else _transitions_for_candidate(
         cand, candidate_idx=candidate_idx, log_ctx=log_ctx
@@ -1328,6 +1334,7 @@ async def _render_candidate(
                 leads=leads,
                 transitions=transitions,
                 source_captioned=source_captioned,
+                tracks=tracks,
                 min_segment_seconds=min_segment_seconds,
                 min_clip_seconds=min_clip_seconds,
                 treatments=treatments,

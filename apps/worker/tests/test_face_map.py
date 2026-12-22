@@ -21,6 +21,7 @@ from app.models import (
     VisionResult,
 )
 from app.pipeline import face_map, runner
+from app.pipeline.crop_path import center_at
 from app.pipeline.face_map import FaceMap, map_faces
 
 STEP = 1000 / 6
@@ -212,6 +213,79 @@ def test_only_the_time_asked_for_counts():
     assert found.framing(2.5, 3.5).center_x == pytest.approx(0.75, abs=0.01)
     assert not found.covers(3.0, 9.0)
     assert found.framing(3.0, 9.0) is None
+
+
+# --- the crop that follows --------------------------------------------------------
+
+
+def centers(track):
+    return [[center for _, center in span.keys] for span in track]
+
+
+def test_a_face_that_stays_gives_one_still_crop_around_its_eyes():
+    found, end = built(*[[face(0.40, eye_line=0.30)]] * 18)
+    (span,) = found.track(0.5, end - 0.5)
+    assert span.keys == ((0, pytest.approx(0.40, abs=0.005)),)
+    assert span.eyes == (pytest.approx(0.5, abs=0.02), pytest.approx(0.30))
+
+
+def test_the_crop_jumps_between_the_last_picture_of_a_camera_and_the_first_of_the_next():
+    first, second = [[face(0.25, eye_line=0.30)]] * 12, [[face(0.75, eye_line=0.45)]] * 12
+    found, end = built(*first, *second, changes=[cut(12)])
+    before, after = found.track(0.5, end)
+    assert after.keys[0][0] == round(12 * STEP - 20)
+    assert centers((before, after)) == [
+        [pytest.approx(0.25, abs=0.01)], [pytest.approx(0.75, abs=0.01)]]
+    # A zoom turns around the eyes of the picture it is in.
+    assert (before.eyes[1], after.eyes[1]) == (0.30, 0.45)
+
+
+def test_a_face_that_crosses_the_picture_is_followed():
+    frames = [[face(0.15 + 0.01 * i)] for i in range(60)]
+    found, end = built(*frames)
+    assert not found.framing(0, end).fixed_crop_holds
+    (span,) = found.track(0, end)
+    for index in range(60):
+        seen = found.windows[0][0].tracks[0].seen[index][1]
+        low, high = found._holding(seen)
+        # The crop itself stops at the edge of the picture.
+        center = max(found.crop_width / 2, center_at(span.keys, index * STEP))
+        assert low - 1e-6 <= center <= high + 1e-6
+
+
+def test_the_crop_does_not_jump_for_a_flash():
+    # One picture of 40 ms between two cuts, as many transitions have.
+    frames = [
+        *({"ms": i * STEP, "faces": [face(0.40)]} for i in range(12)),
+        {"ms": 12 * STEP, "faces": [face(0.80)]},
+        *({"ms": i * STEP, "faces": [face(0.40)]} for i in range(13, 24)),
+    ]
+    flash = [{"ms": 12 * STEP, "before_ms": 12 * STEP - 40, "amount": 90, "usual": 1},
+             {"ms": 12 * STEP + 40, "before_ms": 12 * STEP, "amount": 90, "usual": 1}]
+    found, end = built(*frames, changes=flash)
+    assert len(found.cuts(0, end)) == 2
+    assert centers(found.track(0, end)) == [[pytest.approx(0.40, abs=0.01)]]
+
+
+def test_a_crowd_or_an_empty_place_before_the_speaker_is_framed_in_its_middle():
+    found, end = built(*[[]] * 18, *[[face(0.75)]] * 18, changes=[cut(18)])
+    assert centers(found.track(0, end)) == [[0.5], [pytest.approx(0.75, abs=0.01)]]
+    # But the crop does not move for it when the speaker is not far.
+    found, end = built(*[[]] * 18, *[[face(0.52)]] * 18, changes=[cut(18)])
+    assert centers(found.track(0, end)) == [[pytest.approx(0.52, abs=0.01)]]
+
+
+def test_the_shot_can_still_grow_by_its_rolls():
+    # Measured half a second around the shot: the crop there is known too.
+    found, _ = built(*[[face(0.25)]] * 12, *[[face(0.75)]] * 12, changes=[cut(12)])
+    assert len(found.track(0.2, 1.7)) == 2  # the cut is at 1.98 s
+    assert len(found.track(0.2, 1.2)) == 1
+
+
+def test_no_face_no_track():
+    found, end = built(*[[]] * 12)
+    assert found.track(0, end) == ()
+    assert found.track(3.0, 9.0) == ()
 
 
 # --- the words for the editor ----------------------------------------------------

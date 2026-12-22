@@ -19,6 +19,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Literal
 
 from ..models import Transcript
@@ -131,6 +132,8 @@ MAX_ONSET_ADVANCE_MS = 150
 MAX_EFFECT_DURATION_MS = 1_500
 MAX_MUSIC_TRACKS = 2
 MAX_SFX_CUES = 12
+# Six per second over the longest shot, twice: only a bug writes more than that.
+MAX_CROP_KEYS = 1_000
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _WORD_ID_RE = re.compile(r"^w_(\d{6})$")
@@ -159,11 +162,28 @@ class FramingRegion:
 
 
 @dataclass(frozen=True)
+class CropSpan:
+    """Where a crop that follows a face looks, from one jump to the next.
+
+    ``keys`` are (source ms, centre of the crop as a share of the width of the source):
+    a single one when the crop stands still. It jumps to the first one (or waits there,
+    in the first span of a shot), glides from key to key, and stays on the last one.
+    ``eyes`` is where the eyes are in the cropped picture, as shares of it: a zoom
+    turns around them.
+    """
+
+    keys: tuple[tuple[int, float], ...]
+    eyes: tuple[float, float]
+
+
+@dataclass(frozen=True)
 class FramingIntent:
     mode: FramingMode = "source_safe"
     center_x: float = 0.5
     base_scale: float = 1.0
     screen_region: FramingRegion | None = None
+    # follow_primary_face only: the measured way of the crop (see face_map.py).
+    track: tuple[CropSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -462,6 +482,24 @@ def _validate_framing_region(
         raise EDLValidationError(f"shot {shot_id}: screen_region must stay in-frame")
 
 
+def crop_track_problem(framing: FramingIntent) -> str | None:
+    """What is wrong with the way of a crop, checked here and again at render time."""
+    track = framing.track
+    if not track:
+        return None
+    if framing.mode != "follow_primary_face" or framing.base_scale != 1.0:
+        return "track is only valid with follow_primary_face, at its own scale"
+    keys = [key for span in track for key in span.keys]
+    if len(keys) > MAX_CROP_KEYS or not all(span.keys for span in track):
+        return "track has too many or missing keys"
+    numbers = [*(center for _, center in keys), *(eye for span in track for eye in span.eyes)]
+    if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in numbers):
+        return "track leaves the picture"
+    if any(after <= before for (before, _), (after, _) in pairwise(keys)):
+        return "track goes back in time"
+    return None
+
+
 def _validate_shot_intent(
     shot: EditShotIntent,
     *,
@@ -490,6 +528,8 @@ def _validate_shot_intent(
                 f"shot {shot.shot_id}: screen_region is only valid with screen_focus"
             )
         _validate_framing_region(shot.framing.screen_region, shot_id=shot.shot_id)
+    if problem := crop_track_problem(shot.framing):
+        raise EDLValidationError(f"shot {shot.shot_id}: {problem}")
     if not MIN_SPEED <= shot.speed <= MAX_SPEED:
         raise EDLValidationError(
             f"shot {shot.shot_id}: speed must be in [{MIN_SPEED}, {MAX_SPEED}]"
