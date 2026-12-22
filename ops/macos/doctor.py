@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
     pinned_yt_dlp_version,
+    service_health,
     stripe_mode,
     web_origin,
     yt_dlp_freshness,
@@ -123,10 +125,18 @@ def redis_check():
 
 
 def health(url: str):
-    response = httpx.get(url, timeout=10, follow_redirects=False)
-    if response.status_code != 200 or response.json().get("status") != "ok":
-        raise CheckError("health failed")
-    return "status ok"
+    # Right after an update the services need a few seconds to announce themselves.
+    deadline = time.monotonic() + 45
+    while True:
+        try:
+            response = httpx.get(url, timeout=10, follow_redirects=False)
+            if response.status_code != 200:
+                raise CheckError(f"HTTP {response.status_code}")
+            return service_health(response.json())
+        except (CheckError, httpx.HTTPError):
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(3)
 
 
 def public_health():

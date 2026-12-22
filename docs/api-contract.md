@@ -14,7 +14,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/health` | — | `{ "status": "ok" }` |
+| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown" }`. `ok` seulement si les vidéos des clients sont vraiment traitées. |
 | GET | `/public/stats` | — | `{ clips_generated, hours_processed, creators_active }` |
 | POST | `/auth/turnstile/verify` | `{ "token": str }` | `{ "ok": true }` |
 | POST | `/stripe/webhook` | Stripe event raw | `{ "received": true }` |

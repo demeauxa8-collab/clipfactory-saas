@@ -87,3 +87,35 @@ def test_pinned_version_is_read_from_the_worker_lock():
     assert pinned == "2026.12.12"
     pyproject = (ROOT / "apps/worker/pyproject.toml").read_text()
     assert f'"yt-dlp=={pinned}"' in pyproject
+
+
+@pytest.mark.parametrize(
+    ("answer", "detail"),
+    [
+        (
+            {"status": "ok", "worker": "ready", "videos": "ok", "credit": "ok"},
+            "worker ready, videos ok, model credit ok",
+        ),
+        # A video lost before the update must not make the update look failed.
+        (
+            {"status": "degraded", "worker": "ready", "videos": "failing", "credit": "low"},
+            "WARN worker ready, videos failing, model credit low",
+        ),
+    ],
+)
+def test_service_health_reads_the_health_answer(answer, detail):
+    assert checks.service_health(answer) == detail
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {},
+        {"status": "degraded", "worker": "silent", "videos": "ok", "credit": "unknown"},
+        {"status": "degraded", "worker": "paused", "videos": "ok", "credit": "low"},
+        {"status": "degraded", "worker": "ready", "videos": "unknown", "credit": "ok"},
+    ],
+)
+def test_service_health_refuses_a_service_that_cannot_work(answer):
+    with pytest.raises(checks.CheckError):
+        checks.service_health(answer)

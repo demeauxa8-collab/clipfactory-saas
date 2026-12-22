@@ -19,7 +19,7 @@ OpenAPI: http://localhost:8000/docs (dev only).
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | none | liveness |
+| GET | `/health` | none | `status: ok` only while customers' videos are being processed (worker, queue, recent failures) |
 | GET | `/me` | Bearer (Supabase JWT) | profile + subscription + credits |
 | GET | `/jobs` | Bearer | list user's jobs |
 | POST | `/jobs` | Bearer | submit a new clipping job |
