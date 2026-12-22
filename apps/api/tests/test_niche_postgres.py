@@ -261,6 +261,10 @@ async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
     assert await conn.fetchval(
         "select has_table_privilege('service_role','niche_research_runs','INSERT')"
     )
+    for role in ("anon", "authenticated"):
+        assert not await conn.fetchval(
+            "select has_table_privilege($1,'niche_research_usage','SELECT')", role
+        )
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
@@ -469,7 +473,88 @@ async def test_concurrent_submissions_and_claims_cannot_duplicate_paid_work(sett
     finally:
         async with pool.acquire() as conn:
             await conn.execute("delete from auth.users where id=$1", user)
+            await conn.execute("delete from niche_research_usage")
         await pool.close()
+
+
+async def test_daily_ceilings_survive_concurrency_and_campaign_deletion(settings, dsn):
+    pool = await asyncpg.create_pool(dsn, min_size=1, max_size=5)
+    users = [uuid4() for _ in range(4)]
+    settings.niche_daily_runs_per_account = 2
+    settings.niche_max_cost_usd = Decimal("0.20")
+    settings.niche_daily_cost_usd = Decimal("0.80")
+
+    async def submit(user):
+        async with pool.acquire() as conn:
+            campaign = await conn.fetchval(
+                "insert into campaigns(user_id,name,niche) values($1,'Fixture',$2) returning id",
+                user,
+                f"podcast {uuid4()}",
+            )
+            try:
+                run = await service.create_research(
+                    conn, user_id=str(user), campaign_id=campaign, lang="fr", settings=settings
+                )
+                return run["id"]
+            except service.NicheError as exc:
+                assert exc.status == 429
+                # A refusal leaves nothing behind.
+                assert not await conn.fetchval(
+                    "select count(*) from niche_research_runs where campaign_id=$1", campaign
+                )
+                return exc.code
+
+    try:
+        await pool.executemany(
+            "insert into auth.users(id,email) values($1,'fixture@example.com')",
+            [(u,) for u in users],
+        )
+        results = await asyncio.gather(*(submit(users[0]) for _ in range(5)))
+        assert results.count("niche_daily_limit") == 3
+        # Deleting the campaigns deletes the runs, never the consumption.
+        await pool.execute("delete from campaigns where user_id=$1", users[0])
+        assert await pool.fetchval("select count(*) from niche_research_runs") == 0
+        assert await submit(users[0]) == "niche_daily_limit"
+        # Service-wide: the first account holds 0.40 of 0.80 dollars.
+        results = await asyncio.gather(*(submit(u) for u in users[1:]))
+        assert results.count("niche_daily_capacity") == 1
+        accepted = [r for r in results if isinstance(r, UUID)]
+        repository = ResearchRepository(pool)
+        run = await repository.claim(accepted[0])
+        await repository.checkpoint(run["id"], Decimal("0.03"), 2)
+        await repository.finish(run, status="partial")
+        # Once settled, a run weighs what it reserved: 0.40 + 0.20 + 0.03 of 0.80 dollars.
+        settings.niche_max_cost_usd = Decimal("0.17")
+        assert isinstance(await submit(users[3]), UUID)
+        assert await submit(users[3]) == "niche_daily_capacity"
+        # Yesterday's consumption no longer counts, unless the run is still active.
+        await pool.execute("update niche_research_usage set admitted_at = now() - interval '2 day'")
+        today = """select count(*) from niche_research_runs
+                    where status in ('queued','collecting','synthesizing') or started_at > now() -
+                          interval '1 hour'"""
+        settings.niche_daily_runs = await pool.fetchval(today) + 1
+        assert settings.niche_daily_runs == 4
+        assert isinstance(await submit(users[0]), UUID)
+        assert await submit(users[0]) == "niche_daily_capacity"
+    finally:
+        await pool.execute("delete from auth.users where id = any($1::uuid[])", users)
+        await pool.execute("delete from niche_research_usage")
+        await pool.close()
+
+
+async def test_cached_result_uses_no_daily_capacity(db, settings, worker_settings):
+    conn = db[0]
+    await make_run(db, settings)
+    repository = ResearchRepository(OneConnectionPool(conn))
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        await process_run(await repository.claim(), repository, worker_settings)
+    settings.niche_daily_runs = 1
+    assert (await make_run(db, settings, other=True))["cache_hit"]
+    assert await conn.fetchval("select count(*) from niche_research_usage") == 1
+    with pytest.raises(service.NicheError) as error:
+        await make_run(db, settings, lang="en", other=True)
+    assert error.value.code == "niche_daily_capacity"
 
 
 @pytest.mark.parametrize("case", ["empty", "quota", "budget", "hallucinated"])

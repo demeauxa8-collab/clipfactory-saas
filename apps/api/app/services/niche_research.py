@@ -72,6 +72,52 @@ async def enqueue_research(run_id: UUID, redis_url: str) -> None:
         await client.aclose()
 
 
+async def _reserve_daily_capacity(
+    conn: asyncpg.Connection, *, run_id: UUID, user_id: str, settings: NicheSettings
+) -> None:
+    """Count this run against the daily ceilings, or refuse it. One admission at a time.
+
+    A run weighs its maximum cost until the worker settles it, and counts today when it
+    was admitted, started or is still active today. Days follow YouTube's quota, which
+    resets at midnight Pacific time.
+    """
+    await conn.execute("select pg_advisory_xact_lock(hashtext('niche_research_admission'))")
+    today = await conn.fetchrow(
+        """
+        select count(*) filter (where u.user_id = $1) as own_runs, count(*) as runs,
+               coalesce(sum(u.reserved_usd), 0) as reserved
+          from niche_research_usage u left join niche_research_runs r on r.id = u.run_id
+         where greatest(u.admitted_at, r.started_at) >=
+               date_trunc('day', now() at time zone 'America/Los_Angeles')
+                 at time zone 'America/Los_Angeles'
+            or r.status in ('queued', 'collecting', 'synthesizing')
+    """,
+        user_id,
+    )
+    if today["own_runs"] >= settings.niche_daily_runs_per_account:
+        raise NicheError(
+            "niche_daily_limit",
+            "Limite quotidienne de recherches atteinte. Réessayez demain.",
+            429,
+        )
+    if (
+        today["runs"] >= settings.niche_daily_runs
+        or today["reserved"] + settings.niche_max_cost_usd > settings.niche_daily_cost_usd
+    ):
+        log.warning("niche.daily_capacity_reached", runs=today["runs"], usd=str(today["reserved"]))
+        raise NicheError(
+            "niche_daily_capacity",
+            "La recherche de niche est complète pour aujourd'hui. Réessayez demain.",
+            429,
+        )
+    await conn.execute(
+        "insert into niche_research_usage(run_id, user_id, reserved_usd) values ($1, $2, $3)",
+        run_id,
+        user_id,
+        settings.niche_max_cost_usd,
+    )
+
+
 async def create_research(
     conn: asyncpg.Connection,
     *,
@@ -138,6 +184,8 @@ async def create_research(
             bool(inspiration_urls),
         )
         run_id = uuid4()
+        if cached is None:
+            await _reserve_daily_capacity(conn, run_id=run_id, user_id=user_id, settings=settings)
         expiry = (
             min(cached["expires_at"], datetime.now(UTC) + timedelta(days=settings.niche_cache_days))
             if cached

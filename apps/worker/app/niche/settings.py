@@ -16,7 +16,7 @@ class NicheOptions(BaseSettings):
     niche_research_enabled: bool = False
     youtube_api_key: str = ""
     exa_api_key: str = ""
-    niche_max_cost_usd: Decimal = Field(default=Decimal("0.50"), gt=0, le=10)
+    niche_max_cost_usd: Decimal = Field(default=Decimal("0.20"), gt=0, le=10)
     niche_cache_days: int = Field(default=14, ge=1, le=30)
     niche_youtube_base_url: str = "https://www.googleapis.com/youtube/v3"
     niche_exa_base_url: str = "https://api.exa.ai"

@@ -122,10 +122,21 @@ class ResearchRepository:
                 message,
                 json.dumps(audit or {}),
             )
+            # The daily ceiling held the run's maximum; keep what it really reserved.
+            await conn.execute(
+                """
+                update niche_research_usage u set reserved_usd = r.cost_usd
+                  from niche_research_runs r where r.id = $1 and u.run_id = r.id
+            """,
+                run["id"],
+            )
 
     async def maintenance(self, run_timeout_seconds: float) -> None:
         async with self.pool.acquire() as conn, conn.transaction():
             await conn.execute("select public.purge_expired_niche_data()")
+            await conn.execute(
+                "delete from niche_research_usage where admitted_at < now() - interval '30 days'"
+            )
             # A crashed paid attempt is never silently replayed.
             await conn.execute(
                 """

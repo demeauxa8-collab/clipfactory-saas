@@ -18,10 +18,14 @@ owner-only read policies, service-role write grants, citation/decision validatio
 and `public.purge_expired_niche_data()`. It does not change signup, billing,
 existing policies, or the campaigns table. The new migration can be reapplied.
 
-Then apply `db/migrations/20261222120100_niche_discovery_sources.sql`. It adds
+`20261222120100_niche_discovery_sources.sql` adds
 the run's `inspiration_urls` snapshot and evidence `source`, `provider`, `analysis`,
-extends evidence kinds, and purges expired input URLs. Both research migrations
-are idempotent and preserve the original tables' policies and signup function.
+extends evidence kinds, and purges expired input URLs.
+
+`20261222120200_niche_research_usage.sql` adds the ledger behind the daily ceilings.
+
+All of them are idempotent and preserve the original tables' policies and signup
+function.
 
 The feature is **off by default**. `NICHE_RESEARCH_ENABLED` is read at startup by both
 processes. While it is false, the API answers 503 before writing anything and the
@@ -38,9 +42,12 @@ belong to the worker only.
 | `YOUTUBE_API_KEY` | empty | Official YouTube Data API key (worker) |
 | `EXA_API_KEY` | empty | Exa search key (worker) |
 | `OPENROUTER_API_KEY` | empty | Existing synthesis client (worker) |
-| `NICHE_MAX_COST_USD` | `0.50` | Maximum reservation per run |
+| `NICHE_MAX_COST_USD` | `0.20` | Maximum reservation per run |
+| `NICHE_DAILY_RUNS_PER_ACCOUNT` | `3` | Runs per account and per day (API) |
+| `NICHE_DAILY_RUNS` | `50` | Runs per day, all accounts: one YouTube search each (API) |
+| `NICHE_DAILY_COST_USD` | `1.00` | Reserved dollars per day, all accounts (API) |
+| `NICHE_RATE_LIMIT` | `5/hour` | Anti-burst limit per user, in memory (API) |
 | `NICHE_CACHE_DAYS` | `14` | Cache lifetime, bounded to 30 days |
-| `NICHE_RATE_LIMIT` | `5/hour` | API creation limit per authenticated user |
 | `NICHE_MAX_VIDEOS` | `15` | Selected Shorts candidate cap, maximum 20 |
 | `NICHE_YOUTUBE_CANDIDATES` | `50` | Official search candidate pool, maximum 50 |
 | `NICHE_SHORT_MAX_DURATION_SECONDS` | `180` | Duration filter after official metadata |
@@ -91,6 +98,22 @@ come from the model lock and exclude per-request fees. Its existing retry logic
 is retained. A budget rejection returns a partial profile with a coverage gap,
 without making the rejected request. HTTP response bodies are hashed for audit;
 the bodies and credentials are not stored in the audit.
+
+### Daily ceilings
+
+A run is admitted only if the three daily ceilings allow it. The check and the insert
+happen in one transaction, one admission at a time, so parallel requests cannot pass
+together. Each run holds `NICHE_MAX_COST_USD` until the worker settles it to what it
+really reserved; it counts on the day it was admitted or started, and as long as it is
+active. Days follow the YouTube quota, reset at midnight Pacific time. A cache hit costs
+nothing and does not count. `niche_research_usage` survives the deletion of a campaign
+or an account, has no client access, and keeps 30 days.
+
+A refusal returns 429: `niche_daily_limit` (this account) or `niche_daily_capacity` (the
+service). The official quota is 100 searches a day for the whole Google project: keep
+`NICHE_DAILY_RUNS` below it if the key serves anything else.
+
+### Cache
 
 Only successful, unexpired generic profiles are cached by normalized niche and
 language. A cache hit copies public evidence with new IDs into the owner's run,
