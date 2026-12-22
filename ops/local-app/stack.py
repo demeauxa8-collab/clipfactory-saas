@@ -307,8 +307,9 @@ async def main() -> None:
         sys.exit("PostgreSQL not found: pass --pg-bin")
     run: Path = args.run_dir
     (run / "media").mkdir(parents=True, exist_ok=True)
-    for clip in args.media.glob("*.mp4") if args.media else []:
-        shutil.copy(clip, run / "media")
+    for file in args.media.iterdir() if args.media else []:
+        if file.suffix in {".mp4", ".jpg"}:
+            shutil.copy(file, run / "media")
     if not (run / "pg").exists():
         subprocess.run([pg / "initdb", "-D", run / "pg", "-U", "postgres", "-A", "trust",
                         "--no-sync"], check=True, stdout=subprocess.DEVNULL)

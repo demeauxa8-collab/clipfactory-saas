@@ -40,6 +40,30 @@ CLIPS = [
        "compter ça comme une charge et que je l'ai mis dans la colonne publicité, tout le "
        "calcul a changé. Je n'ai plus jamais acheté une annonce.")]),
 ]
+# Montages of many short passages: (role, start, seconds, words).
+STRONG_LINE = "Le banquier m'a rappelée. Six ans après."
+LONG_MONTAGE = [
+    ("teaser", 1386.4, 3.1, STRONG_LINE),
+    ("setup", 212.0, 4.2, "J'avais préparé mon dossier pendant quatre mois."),
+    ("setup", 219.6, 2.4, "Il l'a refermé sans l'ouvrir."),
+    ("tension", 231.2, 3.8, "Il m'a dit : une librairie, ici ? Vous plaisantez."),
+    ("tension", 402.7, 2.9, "Donc j'ai commencé dans mon garage."),
+    ("proof", 418.0, 1.6, "Douze étagères."),
+    ("proof", 421.3, 1.4, "Aucun chauffage."),
+    ("proof", 655.9, 3.3, "Le premier mois, j'ai vendu neuf livres."),
+    ("tension", 661.0, 0.8, "Neuf."),
+    ("setup", 903.5, 4.6, "La deuxième année, les écoles sont venues, puis les médiathèques."),
+    ("proof", 1121.8, 2.7, "On a ouvert la vraie boutique un 14 mars."),
+    ("answer", 1386.4, 3.1, STRONG_LINE),
+    ("reveal", 1390.2, 4.9, "Il voulait nous proposer un prêt. J'ai refermé le dossier sans l'ouvrir."),
+    ("ending", 1398.0, 1.9, "Et je lui ai offert un livre."),
+]
+MONTAGES = [
+    ("Le banquier rappelle six ans plus tard", "fin_au_debut",
+     "Que lui veut le banquier, six ans après l'avoir renvoyée ?", LONG_MONTAGE),
+    ("Neuf livres vendus le premier mois", "escalade",
+     "Combien de temps peut-on tenir sans clients ?", LONG_MONTAGE[4:12]),
+]
 BRIEF = {
     "audience": "Gens de 25 à 45 ans qui pensent à reprendre un commerce",
     "niche": "Podcast sur les métiers de proximité",
@@ -92,7 +116,8 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
     async def job(user: str, campaign_id: str, *, status: str = "completed", step: str | None = None,
                   hours: float = 5, duration: int | None = 1712, error: str | None = None,
                   message: str | None = None, clips: int = 3, series: str | None = None,
-                  position: int | None = None, votes: tuple[str | None, ...] = ()) -> str:
+                  position: int | None = None, votes: tuple[str | None, ...] = (),
+                  montages: bool = False) -> str:
         nonlocal counter
         counter += 1
         queued = NOW - timedelta(hours=hours)
@@ -117,7 +142,21 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
             rows = [{"role": r, "start": int((s + shift) * ratio),
                      "end": int((s + shift) * ratio) + e - s, "transcript_excerpt": x}
                     for r, s, e, x in segments]
-            length = sum(row["end"] - row["start"] for row in rows)
+            holds = 0.0
+            if montages and idx < len(MONTAGES):
+                title, structure, question, plans = MONTAGES[idx]
+                hook, picture = plans[0][3], "L'invitée face caméra, étagères derrière elle."
+                why = "Une seule histoire, avec une question posée dès la première phrase."
+                record = {"structure": structure, "reflection": {"question": question},
+                          "review": None, "plans": [
+                              {"role": role, "words": [n * 10, n * 10 + 9], "label": None,
+                               "hold_ms": 500 if n == 0 else 0, "out": "hard_cut", "speed": 1.0}
+                              for n, (role, *_) in enumerate(plans)]}
+                rows = [{"role": "setup", "start": at, "end": round(at + seconds, 2),
+                         "transcript_excerpt": words, "montage": record}
+                        for _, at, seconds, words in plans]
+                holds = 0.5
+            length = holds + sum(row["end"] - row["start"] for row in rows)
             clip = await conn.fetchval(
                 """insert into clips (job_id, user_id, idx, title, hook_text, rationale,
                                       visual_summary, transcript_excerpt, start_seconds,
@@ -126,8 +165,8 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                    values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13,
                            $14::jsonb, $15) returning id""",
                 job_id, user, idx, title, hook, why, picture,
-                " ".join(row["transcript_excerpt"] for row in rows), rows[0]["start"],
-                rows[-1]["end"], json.dumps(rows), length - 0.2 * (len(rows) - 1), score,
+                " ".join(row["transcript_excerpt"] for row in rows), min(row["start"] for row in rows),
+                max(row["end"] for row in rows), json.dumps(rows), length - 0.2 * (len(rows) - 1), score,
                 json.dumps({"hook": score + 4, "campaign_fit": score, "payoff_strength": score - 6}),
                 media[(counter + idx) % len(media)] if media else "missing.mp4")
             vote = votes[idx] if idx < len(votes) else None
@@ -171,6 +210,11 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
               error="download_failed")
     await job(user, mixed, hours=3, votes=("good",))
     await job(user, mixed, status="rendering", step="render", hours=0.15)
+    # Montages of 14 and 8 passages next to a clip made before they existed.
+    user = await account("montage", plan="starter", credits=236)
+    edited = await campaign(user, "Librairies de quartier", days=2)
+    await job(user, edited, hours=2, montages=True)
+    await job(user, edited, status="analyzing", step="montage_check", hours=0.1)
     # Pro: many campaigns, many clips, series, long names.
     user = await account("pro", plan="pro", credits=1246)
     big = await campaign(user, "Arrière-boutique, saison 4", days=30)

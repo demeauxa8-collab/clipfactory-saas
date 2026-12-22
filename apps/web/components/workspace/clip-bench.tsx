@@ -12,13 +12,17 @@ import { DownloadClip } from "@/components/workspace/download-clip";
 import { ButtonLink } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
 import { SourceStrip } from "@/components/workspace/source-strip";
+import { ClipThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import { useI18n } from "@/lib/i18n/client";
-import { formatClock, formatLength } from "@/lib/i18n/format";
+import { formatClock, formatLength, formatPassage } from "@/lib/i18n/format";
 import type { MessageKey } from "@/lib/i18n/translate";
 import {
   clipSeconds,
   clipTimeOf,
+  MANY_PASSAGES,
+  playedSeconds,
+  repeats,
   segmentsOf,
   sourcePosition,
   voteOf,
@@ -26,6 +30,7 @@ import {
   type ClipRow,
 } from "@/lib/workspace/clip";
 import { leaveFrom } from "@/lib/workspace/morph";
+import { usePosters } from "@/lib/workspace/posters";
 import { sourceUrlAt, youtubeId } from "@/lib/workspace/video";
 import { cn } from "@/lib/utils";
 
@@ -70,19 +75,31 @@ export function ClipBench({
   locked: boolean;
   plan: PaywallPlan | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const mediaRef = React.useRef<HTMLVideoElement>(null);
   const [position, setPosition] = React.useState<{ index: number; seconds: number } | null>(null);
+  const posters = usePosters(siblings.map((sibling) => sibling.id));
   const segments = segmentsOf(clip);
+  const played = playedSeconds(clip);
   const length = clipSeconds(clip);
+  const many = segments.length > MANY_PASSAGES;
+  const { montage } = clip;
+  // The montage names its passages better than the four generic roles do.
+  const plans = montage?.plans.length === segments.length ? montage.plans : null;
+  const roles = segments.map((segment, index) => {
+    const role = plans?.[index]?.role;
+    if (role) return t(`ws.bench.plan.${role}`);
+    return segments.length > 1 && segment.role ? t(`clip.roles.${segment.role}`) : null;
+  });
+  const again = segments.map((_, index) => repeats(segments, index));
   const videoName = t("ws.campaign.videos.name", { number: video.number });
 
   function seek(index: number) {
     const media = mediaRef.current;
     if (!media) return;
     const duration = Number.isFinite(media.duration) ? media.duration : length;
-    media.currentTime = clipTimeOf(segments, index, duration);
+    media.currentTime = clipTimeOf(played, index, duration);
     void media.play().catch(() => undefined);
     // On a phone the player is above: bring it back into view.
     media.scrollIntoView({ block: "nearest" });
@@ -147,7 +164,7 @@ export function ClipBench({
             watchOnly={locked}
             mediaRef={mediaRef}
             onTime={(seconds, duration) =>
-              setPosition(sourcePosition(segments, seconds, Number.isFinite(duration) ? duration : length))
+              setPosition(sourcePosition(segments, played, seconds, Number.isFinite(duration) ? duration : length))
             }
           />
         </section>
@@ -173,6 +190,33 @@ export function ClipBench({
                 {t("ws.bench.hook")}
               </h2>
               <p className="mt-1 text-[14px] leading-relaxed [overflow-wrap:anywhere]">{clip.hook_text}</p>
+            </section>
+          ) : null}
+          {montage?.question ? (
+            <section aria-labelledby="bench-question">
+              <h2 id="bench-question" className={heading}>
+                {t("ws.bench.question")}
+              </h2>
+              <p className="mt-1 text-[14px] leading-relaxed [overflow-wrap:anywhere]">{montage.question}</p>
+            </section>
+          ) : null}
+          {montage ? (
+            <section aria-labelledby="bench-montage">
+              <h2 id="bench-montage" className={heading}>
+                {t("ws.bench.montage")}
+              </h2>
+              {montage.structure ? (
+                <p className="mt-1 text-[14px] leading-relaxed">
+                  {t(`ws.bench.structures.${montage.structure}.name`)}
+                  {". "}
+                  <span className="text-muted-foreground">
+                    {t(`ws.bench.structures.${montage.structure}.help`)}
+                  </span>
+                </p>
+              ) : null}
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                {t("ws.bench.plans", { count: segments.length, length: formatLength(length) })}
+              </p>
             </section>
           ) : null}
           <section aria-labelledby="bench-why">
@@ -218,13 +262,18 @@ export function ClipBench({
           <h2 id="bench-said" className="text-[15px] font-semibold">
             {t("ws.bench.said")}
           </h2>
-          <ol className="mt-3 space-y-5">
+          <ol className={cn("mt-3", many ? "space-y-2.5 max-md:space-y-3" : "space-y-5")}>
             {segments.map((segment, index) => {
               const source = youtubeId(video.url) ? sourceUrlAt(video.url, segment.start) : null;
               const active = position?.index === index;
               return (
-                <li key={index}>
-                  <p className="flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground">
+                <li key={index} className={cn(many && "md:grid md:grid-cols-[148px_minmax(0,1fr)] md:gap-x-4")}>
+                  <p
+                    className={cn(
+                      "flex flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground",
+                      many && "gap-x-2 md:content-start md:pt-0.5",
+                    )}
+                  >
                     <button
                       type="button"
                       onClick={() => seek(index)}
@@ -235,10 +284,11 @@ export function ClipBench({
                         active && "text-primary",
                       )}
                     >
-                      {formatClock(segment.start)} – {formatClock(segment.end)}
+                      {formatClock(segment.start)}
+                      {many ? null : ` – ${formatClock(segment.end)}`}
                     </button>
-                    <span>{formatLength(segment.end - segment.start)}</span>
-                    {segments.length > 1 ? <span>{t(`clip.roles.${segment.role}`)}</span> : null}
+                    {many ? null : <span>{formatPassage(segment.end - segment.start, locale)}</span>}
+                    {roles[index] ? <span>{roles[index]}</span> : null}
                     {source ? (
                       <a
                         href={source}
@@ -248,12 +298,17 @@ export function ClipBench({
                         title={t("ws.bench.onYoutube", { at: formatClock(segment.start) })}
                         className="inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring max-md:py-2.5"
                       >
-                        YouTube
+                        {many ? null : "YouTube"}
                         <ExternalLinkIcon aria-hidden="true" className="size-3" />
                       </a>
                     ) : null}
                   </p>
-                  <p className="mt-1 max-w-[62ch] text-[16px] leading-relaxed [overflow-wrap:anywhere]">
+                  <p
+                    className={cn(
+                      "max-w-[62ch] [overflow-wrap:anywhere]",
+                      many ? "text-[15px] leading-snug" : "mt-1 text-[16px] leading-relaxed",
+                    )}
+                  >
                     {segment.transcript_excerpt || (
                       <span className="text-muted-foreground">{t("ws.bench.noTranscript")}</span>
                     )}
@@ -285,6 +340,9 @@ export function ClipBench({
             <SourceStrip
               clipId={clip.id}
               segments={segments}
+              played={played}
+              roles={roles}
+              again={again}
               others={siblings.flatMap(segmentsOf)}
               duration={video.duration}
               clipLength={length}
@@ -318,6 +376,7 @@ export function ClipBench({
                       href={`/app/clips/${other.id}` as Route}
                       className="flex min-h-11 items-center gap-4 px-4 py-2.5 text-[14px] outline-none transition-colors duration-150 hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
+                      <ClipThumb url={posters.get(other.id)} className="w-8" />
                       <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
                         {other.title || t("clip.fallbackTitle", { index: other.idx + 1 })}
                       </span>

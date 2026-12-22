@@ -27,10 +27,21 @@ const STEP_KEYS: Record<string, MessageKey> = {
   verify_arcs: "monitor.steps.verify_arcs",
   snap_segments: "monitor.steps.snap_segments",
   deep_vision: "monitor.steps.deep_vision",
+  montage_scout: "monitor.steps.montage_scout",
+  montage_edit: "monitor.steps.montage_edit",
+  montage_check: "monitor.steps.montage_check",
+  montage_retouch: "monitor.steps.montage_retouch",
   render: "monitor.steps.render",
   render_qc: "monitor.steps.render_qc",
   series_claimed: "monitor.steps.series_claimed",
   completed: "monitor.steps.completed",
+};
+
+/** Editing starts while the job is still "analyzing": the step says more than the status. */
+const STEP_PHASE: Record<string, (typeof PHASES)[number]> = {
+  montage_edit: "rendering",
+  montage_check: "rendering",
+  montage_retouch: "rendering",
 };
 
 const POLL_INTERVAL_MS = 5000;
@@ -80,7 +91,7 @@ export function VideoProgress({
     if (ended) router.refresh();
   }, [ended, router]);
 
-  const active = Math.max(0, PHASES.findIndex((phase) => phase === status));
+  const active = Math.max(0, PHASES.findIndex((phase) => phase === ((!ended && step && STEP_PHASE[step]) || status)));
   const phase = PHASES[active] ?? "queued";
   const stepKey = step ? STEP_KEYS[step] : undefined;
 

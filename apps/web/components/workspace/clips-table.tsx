@@ -7,12 +7,14 @@ import { useRouter } from "next/navigation";
 import { PlayIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { DownloadClip } from "@/components/workspace/download-clip";
+import { ClipThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
 import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength } from "@/lib/i18n/format";
-import { clipSeconds, segmentsOf, voteOf, type ClipRow, type ClipSegment, type Vote } from "@/lib/workspace/clip";
+import { clipSeconds, MANY_PASSAGES, segmentsOf, voteOf, type ClipRow, type ClipSegment, type Vote } from "@/lib/workspace/clip";
 import { arriveAt, leaveFrom } from "@/lib/workspace/morph";
+import { usePosters } from "@/lib/workspace/posters";
 
 /** What the table needs to know of the video a clip comes from. */
 export type ClipSource = { number: number; duration: number | null };
@@ -33,6 +35,7 @@ export function ClipsTable({
 }) {
   const { t } = useI18n();
   const router = useRouter();
+  const posters = usePosters(clips.map((clip) => clip.id));
 
   const rows = clips.map((clip) => {
     const source = sources[clip.job_id];
@@ -116,8 +119,13 @@ export function ClipsTable({
                 }}
               >
                 <TableCell>
-                  {titleLink(row)}
-                  <span className="mt-0.5 block text-[12px] text-muted-foreground">{row.origin}</span>
+                  <div className="flex items-center gap-3">
+                    <ClipThumb url={posters.get(row.clip.id)} className="w-10" />
+                    <div className="min-w-0">
+                      {titleLink(row)}
+                      <span className="mt-0.5 block text-[12px] text-muted-foreground">{row.origin}</span>
+                    </div>
+                  </div>
                 </TableCell>
                 <TableCell>
                   {row.clip.hook_text ? (
@@ -146,6 +154,7 @@ export function ClipsTable({
       <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-surface lg:hidden">
         {rows.map((row) => (
           <li key={row.clip.id} data-clip className="flex gap-3 p-4">
+            <ClipThumb url={posters.get(row.clip.id)} className="w-[60px] self-start" />
             <div className="min-w-0 flex-1">
               {titleLink(row)}
               {row.clip.hook_text ? (
@@ -224,7 +233,12 @@ function ClipRuler({
         ))}
       </div>
       <span aria-hidden="true" className="mt-1 block truncate text-[12px] text-muted-foreground">
-        {starts}
+        {segments.length > MANY_PASSAGES
+          ? t("ws.campaign.clips.span", {
+              from: formatClock(Math.min(...segments.map((segment) => segment.start))),
+              to: formatClock(Math.max(...segments.map((segment) => segment.end))),
+            })
+          : starts}
       </span>
     </div>
   );

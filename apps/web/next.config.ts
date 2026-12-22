@@ -16,7 +16,7 @@ const contentSecurityPolicy = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob: https:",
+  `img-src 'self' data: blob: https:${devOrigins}`,
   `media-src 'self' blob: https:${devOrigins}`,
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",

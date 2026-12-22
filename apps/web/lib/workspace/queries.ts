@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { ClipDetail, ClipRow, Vote } from "@/lib/workspace/clip";
+import { readClip, type ClipDetail, type ClipRow, type Vote } from "@/lib/workspace/clip";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Server reads of the signed-in app, under the caller's RLS. A failed read
@@ -165,7 +165,7 @@ export async function listClips(
   );
   // 416: the page is past the end (clips filtered away since the link was made).
   if (result.status === 416) return { clips: [], total: 0 };
-  return { clips: read(result), total: result.count ?? 0 };
+  return { clips: read<ClipRow[]>(result).map(readClip), total: result.count ?? 0 };
 }
 
 /** The same order as the table, light enough to walk a whole campaign. */
@@ -194,7 +194,7 @@ export async function countVotes(campaignId: string): Promise<Record<Vote, numbe
 export async function getClip(id: string): Promise<ClipDetail | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  return read(
+  const clip = read<ClipDetail | null>(
     await supabase
       .from("clips")
       .select(
@@ -203,6 +203,7 @@ export async function getClip(id: string): Promise<ClipDetail | null> {
       .eq("id", id)
       .maybeSingle(),
   );
+  return clip && readClip(clip);
 }
 
 export function clipCount(video: Pick<Video, "clips">): number {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { ExternalLinkIcon } from "lucide-react";
 import { VideoStatus } from "@/components/workspace/parts";
+import { VideoThumb } from "@/components/workspace/thumb";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
 import { RetryButton } from "@/components/workspace/video-failure";
 import type { Locale } from "@/lib/i18n/config";
@@ -34,7 +35,7 @@ export function VideosTable({
           <TableHead className="w-[72px] text-right max-md:hidden">{t("ws.campaign.videos.columns.clips")}</TableHead>
           <TableHead className="w-[88px] text-right max-lg:hidden">{t("ws.campaign.videos.columns.credits")}</TableHead>
           <TableHead className="w-[136px] max-lg:hidden">{t("ws.campaign.videos.columns.added")}</TableHead>
-          <TableHead className="w-[30%] max-md:w-[152px]">{t("ws.campaign.videos.columns.state")}</TableHead>
+          <TableHead className="w-[30%] max-md:w-[136px]">{t("ws.campaign.videos.columns.state")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -47,32 +48,37 @@ export function VideosTable({
           return (
             <TableRow key={video.id}>
               <TableCell>
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                  <Link
-                    href={`/app/jobs/${video.id}` as Route}
-                    className="rounded-sm text-[14px] font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring max-md:py-1"
-                  >
-                    {name}
-                  </Link>
-                  {linkSeries && video.series_id ? (
-                    <Link
-                      href={`/app/series/${video.series_id}` as Route}
-                      className="rounded-sm text-[12px] text-muted-foreground underline underline-offset-4 outline-none max-md:py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {t("ws.campaign.videos.inSeries")}
-                    </Link>
-                  ) : null}
-                </span>
-                <SourceLink url={source} label={shortSource(video.source_url)} />
-                <span className="mt-0.5 block text-[12px] text-muted-foreground md:hidden">
-                  {[length, clips ? t("common.clips", { count: clips }) : null].filter(Boolean).join(" · ")}
-                </span>
+                <div className="flex items-center gap-3 max-md:items-start">
+                  <VideoThumb source={video.source_url} className="w-20 max-md:w-16" />
+                  <div className="min-w-0">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <Link
+                        href={`/app/jobs/${video.id}` as Route}
+                        className="rounded-sm text-[14px] font-medium outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring max-md:py-1"
+                      >
+                        {name}
+                      </Link>
+                      {linkSeries && video.series_id ? (
+                        <Link
+                          href={`/app/series/${video.series_id}` as Route}
+                          className="rounded-sm text-[12px] text-muted-foreground underline underline-offset-4 outline-none max-md:py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {t("ws.campaign.videos.inSeries")}
+                        </Link>
+                      ) : null}
+                    </span>
+                    <SourceLink url={source} label={shortSource(video.source_url)} />
+                    <span className="mt-0.5 block text-[12px] text-muted-foreground md:hidden">
+                      {[length, clips ? t("common.clips", { count: clips }) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </div>
+                </div>
               </TableCell>
               <TableCell className="text-right tabular-nums max-md:hidden">{length ?? "–"}</TableCell>
               <TableCell className="text-right tabular-nums max-md:hidden">{clips}</TableCell>
               <TableCell className="text-right tabular-nums max-lg:hidden">{video.credits_charged ?? 0}</TableCell>
               <TableCell className="max-lg:hidden">{formatRelative(video.queued_at, locale)}</TableCell>
-              <TableCell className="max-md:w-[152px]">
+              <TableCell className="max-md:w-[136px]">
                 <div className="flex flex-col items-start gap-1.5">
                   <VideoStatus status={video.status} t={t} />
                   {failed ? (
