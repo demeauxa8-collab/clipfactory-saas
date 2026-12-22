@@ -276,6 +276,45 @@ async def test_cuts_are_drawn_on_their_own_frames(tmp_path):
     assert levels[shot.timeline_out_frame] == pytest.approx(grey(10), abs=2)
 
 
+async def patch(path: str, frame: int, x: float, y: float) -> tuple[float, float, float]:
+    """Mean Y, U and V of a small square of one frame."""
+    printed = (await ffmpeg(
+        "-i", path, "-vf", f"select=eq(n\\,{frame}),crop=40:40:iw*{x}-20:ih*{y}-20,signalstats,"
+        "metadata=mode=print:file=-", "-f", "null", "-",
+    )).decode()
+    return tuple(float(re.search(rf"\.{plane}AVG=([\d.]+)", printed)[1]) for plane in "YUV")
+
+
+async def test_a_look_grades_its_shot_and_no_other(tmp_path):
+    # Skin beside a blue wall of the same grey, a white band, then black.
+    top = "lt(Y,0.4*H)"
+    source = await make_source(
+        tmp_path / "scene.mp4",
+        f"geq=lum='if({top},120,if(lt(Y,0.6*H),235,16))':"
+        f"cb='if({top},if(lt(X,W/2),112,150),128)':cr='if({top},if(lt(X,W/2),148,112),128)'",
+    )
+    looks = (None, ShotTreatment(look="mono"), ShotTreatment(look="memory"), None)
+    edl, delivered = await render(
+        source, tmp_path, *looks, spans=((4, 7), (10, 13), (16, 19), (22, 25)))
+    seen = {}
+    for name, (x, y) in {
+        "skin": (0.35, 0.3), "wall": (0.65, 0.3), "white": (0.5, 0.5), "black": (0.5, 0.9),
+    }.items():
+        seen[name] = [await patch(delivered.output_path, shot.timeline_in_frame + 20, x, y)
+                      for shot in edl.shots]
+    for name, original in (("white", (235, 128, 128)), ("skin", (120, 112, 148)),
+                           ("wall", (120, 150, 112)), ("black", (16, 128, 128))):
+        for plain in (seen[name][0], seen[name][3]):
+            assert plain == pytest.approx(original, abs=2)
+        assert seen[name][1][1:] == pytest.approx((128, 128), abs=1)  # not a colour left
+    _, mono, memory, _ = range(4)
+    assert seen["skin"][mono][0] > seen["wall"][mono][0] + 20
+    assert seen["black"][mono][0] < 24 and seen["white"][mono][0] > 205
+    # A memory fades: lifted blacks, half the colour, and whites that stay white.
+    assert seen["black"][memory][0] > 30 and seen["white"][memory][0] > 205
+    assert 6 < seen["skin"][memory][2] - seen["wall"][memory][2] < 0.65 * 36
+
+
 async def test_a_cutaway_changes_the_picture_and_not_the_voice(tmp_path):
     source = await words_source(tmp_path)
     edl, delivered = await render(

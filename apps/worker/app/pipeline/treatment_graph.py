@@ -147,25 +147,29 @@ def _append_look(
     width: int, height: int,
 ) -> None:
     if look == "mono":
-        # Silver print: deep blacks, bright skin, a little grain.
-        luma = _graded_luma(light, black=0.75, headroom=28, middle=0.44, gamma=(0.6, 1.3),
-                            contrast=0.65, floor=16, reach=216)
+        # Silver print: a red filter lights the skin and darkens the sky, then deep
+        # blacks, bright highlights, a little grain.
+        luma = _graded_luma(light, black=0.75, headroom=16, middle=0.50, gamma=(0.6, 1.3),
+                            contrast=0.8, floor=16, reach=219)
+        red_filter = ":".join(["0.5:0.42:0.08:0"] * 3)
         lines.append(
-            f"[{source}]lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.2:dither=0,"
+            f"[{source}]format=gbrp,colorchannelmixer={red_filter},format=yuv420p,"
+            f"lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.8:dither=0,"
             f"noise=c0_seed=5:c0s=9:c0f=t[{target}]"
         )
         return
     # A memory: faded blacks, washed warm colours, light spilling over its edges.
-    luma = _graded_luma(light, black=0.35, headroom=40, middle=0.41, gamma=(0.8, 1.3),
-                        contrast=0.2, floor=30, reach=180)
+    # The whites stay white: dimmed, a sunny place turns to mud.
+    luma = _graded_luma(light, black=0.35, headroom=14, middle=0.44, gamma=(0.8, 1.3),
+                        contrast=0.35, floor=34, reach=198)
     lines += [
-        f"[{source}]lutyuv=y='{luma}':u='121+(val-128)*0.5':v='132+(val-128)*0.5',"
+        f"[{source}]lutyuv=y='{luma}':u='122+(val-128)*0.5':v='132+(val-128)*0.55',"
         f"split=2[{target}_sharp][{target}_wide]",
         f"[{target}_wide]scale={width // 4}:{height // 4}:flags=fast_bilinear,"
-        f"gblur=sigma={number(width / 77)},scale={width}:{height}:flags=bilinear[{target}_glow]",
-        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.4:"
+        f"gblur=sigma={number(width / 60)},scale={width}:{height}:flags=bilinear[{target}_glow]",
+        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.6:"
         "c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1,"
-        f"vignette=angle=PI/4.8:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
+        f"vignette=angle=PI/5.4:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
     ]
 
 
