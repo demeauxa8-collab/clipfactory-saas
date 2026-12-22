@@ -74,11 +74,11 @@ def test_the_example_given_to_the_model_passes_every_rule():
     transcript = example_transcript()
     edit = parse(me.EXAMPLE_EDIT, transcript=transcript, allowed=[(100, 154)])
     assert edit.structure == "fin_au_debut" and edit.reveal == (153, 154)
-    assert edit.bounds == [(143, 152), (100, 110), (122, 127), (130, 139), (140, 154)]
+    assert edit.bounds == [(140, 147), (100, 110), (122, 127), (130, 139), (140, 154)]
     assert len(edit.hooks) == me.HOOK_VARIANTS  # none gives the answer or invents a number
     assert not [note for note in edit.notes if "dropped" in note]
     assert 15 <= edit.duration_seconds <= 35
-    assert edit.plans[0].hold_ms == 500 and edit.plans[0].out == "rewind"
+    assert edit.plans[0].hold_ms == 400 and edit.plans[0].out == "rewind"
     assert_renderable(edit)
 
 

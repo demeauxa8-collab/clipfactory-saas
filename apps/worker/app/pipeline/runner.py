@@ -1295,6 +1295,7 @@ async def _render_candidate(
                 min_segment_seconds=min_segment_seconds,
                 min_clip_seconds=min_clip_seconds,
                 treatments=treatments,
+                hook_text=hook_overlay,
             )
             break
         except ClipRejected as exc:
