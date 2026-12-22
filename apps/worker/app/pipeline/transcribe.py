@@ -15,7 +15,7 @@ from openai import AsyncOpenAI
 
 from ..models import JobContext, Transcript, TranscriptSentence, TranscriptWord
 from ..settings import get_settings
-from . import asr_chunks
+from . import asr_chunks, asr_holes
 from .asr_languages import whisper_language
 from .ffmpeg import _run, probe_duration_seconds
 from .model_trace import record_call
@@ -401,16 +401,8 @@ def parse_sentences(raw_segments: object) -> list[TranscriptSentence]:
     return out
 
 
-def build_transcript(
-    *, text: str, raw_words: object, raw_segments: object,
-    language: str | None, backend: str, opening: bool = True,
-) -> Transcript:
-    """Apply the same word and sentence cleanup to every ASR provider.
-
-    ``opening`` is False for a chunk that starts while somebody speaks: a
-    "Merci." there is speech, not an invented caption.
-    """
-    language = whisper_language(language) or language
+def clean_words(raw_words: object) -> tuple[list[TranscriptWord], dict[str, int]]:
+    """An ASR's words on a clock that never overlaps, and what that took."""
     words: list[TranscriptWord] = []
     for entry in raw_words if isinstance(raw_words, (list, tuple)) else []:
         try:
@@ -424,10 +416,23 @@ def build_transcript(
         except (TypeError, ValueError):
             continue
     words, clock = repair_word_clock([w for w in words if w.word.strip()])
+    return repair_zero_duration_words(merge_french_elisions(words)), clock
+
+
+def build_transcript(
+    *, text: str, raw_words: object, raw_segments: object,
+    language: str | None, backend: str, opening: bool = True,
+) -> Transcript:
+    """Apply the same word and sentence cleanup to every ASR provider.
+
+    ``opening`` is False for a chunk that starts while somebody speaks: a
+    "Merci." there is speech, not an invented caption.
+    """
+    language = whisper_language(language) or language
+    words, clock = clean_words(raw_words)
     if clock["trimmed_ends"] or clock["moved_starts"]:
         log.warning("transcribe.word_clock_repaired", backend=backend, words=len(words),
                     **clock)
-    words = repair_zero_duration_words(merge_french_elisions(words))
     sentences = parse_sentences(raw_segments)
     removed: list[str] = []
     if opening:
@@ -477,10 +482,9 @@ class TranscriptionHTTPError(RuntimeError):
         self.status_code = status_code
 
 
-async def _transcribe_openrouter(
-    audio_path: str, settings: object, language: str | None = None,
-    opening: bool = True,
-) -> Transcript:
+async def _openrouter_stt(
+    audio_path: str, settings: object, language: str | None, model: str,
+) -> dict:
     """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply.
 
     ``language`` (ISO 639-1) pins the spoken language: without it large-v3
@@ -489,7 +493,7 @@ async def _transcribe_openrouter(
     url = settings.openrouter_base_url.rstrip("/") + "/audio/transcriptions"
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     data = {
-        "model": settings.openrouter_transcribe_model,
+        "model": model,
         "response_format": "verbose_json",
         "timestamp_granularities[]": ["word", "segment"],
         "provider": json.dumps({"order": STT_PROVIDER_ORDER}),
@@ -498,11 +502,12 @@ async def _transcribe_openrouter(
         data["language"] = language
     # Upstream providers stop at 60 s each: a reply still missing after 240 s,
     # their fallbacks included, will not come.
+    kind = "audio/wav" if audio_path.endswith(".wav") else "audio/mpeg"
     async with httpx.AsyncClient(timeout=httpx.Timeout(240.0, connect=20.0)) as client:
         with open(audio_path, "rb") as fh:
             resp = await client.post(
                 url, headers=headers, data=data,
-                files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
+                files={"file": (os.path.basename(audio_path), fh, kind)},
             )
     if resp.status_code != 200:
         log.warning("transcribe.refused", status=resp.status_code, reply=resp.text[:300])
@@ -517,8 +522,17 @@ async def _transcribe_openrouter(
         code = error.get("code") if isinstance(error, dict) else None
         raise TranscriptionHTTPError(code if isinstance(code, int) else 502)
     usage = payload.get("usage") or {}
-    log.info("transcribe.request", seconds=usage.get("seconds"), cost_usd=usage.get("cost"),
-             generation_id=resp.headers.get("x-generation-id"))
+    log.info("transcribe.request", model=model, seconds=usage.get("seconds"),
+             cost_usd=usage.get("cost"), generation_id=resp.headers.get("x-generation-id"))
+    return payload
+
+
+async def _transcribe_openrouter(
+    audio_path: str, settings: object, language: str | None = None,
+    opening: bool = True,
+) -> Transcript:
+    payload = await _openrouter_stt(
+        audio_path, settings, language, settings.openrouter_transcribe_model)
     returned = whisper_language(payload.get("language"))
     if language and returned and returned != language:
         log.warning("transcribe.language_mismatch", requested=language, returned=returned)
@@ -628,6 +642,22 @@ async def _transcribe_hosted(
     return await patient(audio_path, language, True)
 
 
+async def _fill_holes(
+    transcript: Transcript, audio_path: str, settings: object,
+) -> Transcript:
+    """The transcript with the phrases its ASR skipped (see asr_holes)."""
+    def ear(model: str) -> asr_holes.Ear:
+        async def words(path: str) -> list[TranscriptWord]:
+            payload = await _openrouter_stt(
+                path, settings, whisper_language(transcript.language), model)
+            return clean_words(payload.get("words"))[0]
+        return words
+
+    return await asr_holes.fill_holes(
+        transcript, audio_path,
+        ear(settings.openrouter_transcribe_model), ear(settings.asr_holes_model))
+
+
 async def transcribe(
     audio_or_video_path: str, *, trace_ctx: JobContext | None = None,
     language: str | None = None,
@@ -637,9 +667,9 @@ async def transcribe(
     if trace_ctx is not None or language:
         log.info("transcribe.language_hint", language=language)
 
-    async def observed(backend, model, call, *, fallback=False):
+    async def observed(backend, model, call, *, fallback=False, operation="transcribe"):
         metadata = {
-            "step": "transcribe", "operation": "transcribe", "provider": backend,
+            "step": "transcribe", "operation": operation, "provider": backend,
             "requested_model": model, "fallback": fallback,
         }
         try:
@@ -671,7 +701,7 @@ async def transcribe(
     try:
         if settings.asr_backend == "openrouter":
             try:
-                return await observed(
+                transcript = await observed(
                     "openrouter", settings.openrouter_transcribe_model,
                     lambda: _transcribe_hosted(
                         audio_path, language,
@@ -683,6 +713,19 @@ async def transcribe(
                 if not can_fall_back("openrouter", exc):
                     raise
                 fallback = True
+            else:
+                if not settings.asr_fill_holes:
+                    return transcript
+                try:
+                    return await observed(
+                        "openrouter", settings.asr_holes_model,
+                        lambda: _fill_holes(transcript, audio_path, settings),
+                        operation="fill_holes",
+                    )
+                except Exception as exc:
+                    log.warning("transcribe.holes_failed", error_type=type(exc).__name__,
+                                err=str(exc)[:200])
+                    return transcript
         if settings.asr_backend == "mlx_whisper":
             try:
                 from .asr_mlx import transcribe_mlx

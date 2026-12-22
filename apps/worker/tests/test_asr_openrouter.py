@@ -18,6 +18,7 @@ def _settings(**overrides):
         openai_transcribe_model="whisper-1",
         openai_api_key="sk-test",
         asr_fallback_to_openai=True,
+        asr_fill_holes=False,
     )
     base.update(overrides)
     return SimpleNamespace(**base)

@@ -32,6 +32,8 @@ def test_every_stage_default_comes_from_the_lock(monkeypatch):
     for env in (
         "OPENAI_TRANSCRIBE_MODEL",
         "OPENROUTER_TRANSCRIBE_MODEL",
+        "ASR_HOLES_MODEL",
+        "ASR_FILL_HOLES",
         "ASR_BACKEND",
         "PRIMARY_TEXT_MODEL",
         "PRIMARY_VISION_DEEP_MODEL",
@@ -46,6 +48,8 @@ def test_every_stage_default_comes_from_the_lock(monkeypatch):
     assert s.openrouter_transcribe_model == models_lock.stage_model("transcription")
     assert s.openrouter_transcribe_model == "openai/whisper-large-v3"
     assert s.openai_transcribe_model == models_lock.stage_model("transcription_fallback")
+    assert s.asr_holes_model == models_lock.stage_model("transcription_holes")
+    assert s.asr_fill_holes is False
     assert s.primary_text_model == models_lock.stage_model("text")
     assert s.primary_vision_deep_model == models_lock.stage_model("vision_deep")
     assert s.vision_cheap_model == models_lock.stage_model("vision_cheap")

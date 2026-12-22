@@ -19,6 +19,7 @@ STAGES = (
     "transcription",
     "transcription_fallback",
     "transcription_local",
+    "transcription_holes",
     "text",
     "vision_deep",
     "vision_cheap",

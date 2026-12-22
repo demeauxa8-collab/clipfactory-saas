@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     # Fall back to OpenAI when the primary ASR fails; effective only when
     # OPENAI_API_KEY is set (otherwise the primary error is raised as is).
     asr_fallback_to_openai: bool = True
+    # Hear again the phrases the ASR skipped (pipeline/asr_holes.py). Off by
+    # default; needs ASR_BACKEND=openrouter. A second ASR has to agree.
+    asr_fill_holes: bool = False
+    asr_holes_model: str = _locked("transcription_holes")
 
     # Primary LLM stack (OpenRouter — text + vision deep + vision cheap)
     openrouter_api_key: str = ""

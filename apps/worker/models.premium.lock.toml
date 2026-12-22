@@ -33,6 +33,11 @@ provider = "mlx_whisper"
 model = "mlx-community/whisper-large-v3-turbo"
 env = "MLX_WHISPER_MODEL"
 
+[stages.transcription_holes]
+provider = "openrouter"
+model = "cohere/transcribe-2"
+env = "ASR_HOLES_MODEL"
+
 [stages.text]
 # Candidate selection, story arcs, arc verification, scoring prompts.
 provider = "openrouter"
