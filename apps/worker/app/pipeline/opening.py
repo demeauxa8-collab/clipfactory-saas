@@ -465,7 +465,7 @@ def hook_lines(text: str) -> tuple[str, ...] | None:
     return min(breaks)[2:] if breaks else None
 
 
-def _em_width(line: str) -> float:
+def text_width_ems(line: str) -> float:
     """Advance width in ems of bold grotesque type: within 4 % of Helvetica Bold
     on French and English sentences, and wider than Inter at the same ASS size."""
     width = 0.0
@@ -488,7 +488,7 @@ def hook_layout(text: str) -> HookLayout | None:
     lines = hook_lines(text)
     if lines is None:
         return None
-    widest = max(_em_width(line) for line in lines)
+    widest = max(text_width_ems(line) for line in lines)
     return HookLayout(lines, min(HOOK_MAX_FONT_SIZE, int(HOOK_MAX_TEXT_WIDTH / widest)))
 
 

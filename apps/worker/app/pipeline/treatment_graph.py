@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from .treatments import (
     WHIP_FRAMES,
@@ -38,6 +39,20 @@ WHIP_TRAVEL = (0.04, 0.16, 0.40, 0.78)
 FLASH_DECAY = (1.0, 0.55, 0.20)
 
 _BLUR = "avgblur=sizeX={radius}:sizeY=1"
+
+
+@dataclass(frozen=True)
+class ShotLight:
+    """How bright a framed shot is: 10th percentile, mean and 90th percentile of
+    its luma. A look starts from there: one fixed curve would crush a face filmed
+    at dusk and wash out a face filmed at noon."""
+
+    low: int
+    mean: int
+    high: int
+
+
+NEUTRAL_LIGHT = ShotLight(40, 95, 180)
 
 
 def number(value: float) -> str:
@@ -107,6 +122,53 @@ def zoom_filter(
     )
 
 
+# --- looks ----------------------------------------------------------------------
+
+
+def _graded_luma(
+    light: ShotLight, *, black: float, headroom: int, middle: float,
+    gamma: tuple[float, float], contrast: float, floor: int, reach: int,
+) -> str:
+    """A tone curve placed on the light of the shot, as an FFmpeg expression.
+
+    The shadows of the shot go to ``floor``, its mean to ``middle`` of the range,
+    then a sine S-curve of strength ``contrast`` spreads what is around it.
+    """
+    dark = min(48.0, 16 + black * (light.low - 16))
+    bright = min(235.0, max(light.high + headroom, dark + 60))
+    mean = min(0.95, max(0.05, (light.mean - dark) / (bright - dark)))
+    power = min(gamma[1], max(gamma[0], math.log(middle) / math.log(mean)))
+    x = f"pow(clip((val-{number(dark)})/{number(bright - dark)},0,1),{power:.3f})"
+    return f"{floor}+{reach}*({x}-{contrast}*sin(2*PI*{x})/(2*PI))"
+
+
+def _append_look(
+    lines: list[str], *, source: str, target: str, look: str, light: ShotLight,
+    width: int, height: int,
+) -> None:
+    if look == "mono":
+        # Silver print: deep blacks, bright skin, a little grain.
+        luma = _graded_luma(light, black=0.75, headroom=28, middle=0.44, gamma=(0.6, 1.3),
+                            contrast=0.65, floor=16, reach=216)
+        lines.append(
+            f"[{source}]lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.2:dither=0,"
+            f"noise=c0_seed=5:c0s=9:c0f=t[{target}]"
+        )
+        return
+    # A memory: faded blacks, washed warm colours, light spilling over its edges.
+    luma = _graded_luma(light, black=0.35, headroom=40, middle=0.41, gamma=(0.8, 1.3),
+                        contrast=0.2, floor=30, reach=180)
+    lines += [
+        f"[{source}]lutyuv=y='{luma}':u='121+(val-128)*0.5':v='132+(val-128)*0.5',"
+        f"split=2[{target}_sharp][{target}_wide]",
+        f"[{target}_wide]scale={width // 4}:{height // 4}:flags=fast_bilinear,"
+        f"gblur=sigma={number(width / 77)},scale={width}:{height}:flags=bilinear[{target}_glow]",
+        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.4:"
+        "c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1,"
+        f"vignette=angle=PI/4.8:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
+    ]
+
+
 # --- transitions ----------------------------------------------------------------
 
 
@@ -161,16 +223,17 @@ def _append_whip(
     lines.append(f"{order}concat=n=2:v=1:a=0[{target}]")
 
 
-def _append_rewind(
-    lines: list[str], *, source: str, target: str, frames: int, rewind_frames: int,
-    spoken_frames: int, fps: int, width: int, height: int,
+def _append_tape(
+    lines: list[str], *, source: str, target: str, frames: int, spoken_frames: int,
+    fps: int, width: int, height: int,
 ) -> None:
-    """The shot run backwards on tape: colours washed out, a band of static rolling
-    down the picture. It replays what the viewer just saw, looks and zooms included."""
+    """The shot run backwards on tape in ``frames`` frames: colours washed out, a
+    band of static rolling down the picture. Looks and zooms are on the tape; the
+    flash or the slide the shot came in with is not."""
     # Fast at first, then slowing to a stop on the opening frame of the shot.
     sampled = sorted({
-        round((spoken_frames - 1) * (index / (rewind_frames - 1)) ** 1.5)
-        for index in range(rewind_frames)
+        round((spoken_frames - 1) * (index / (frames - 1)) ** 1.5)
+        for index in range(frames)
     })
     picks = "+".join(f"eq(n,{frame})" for frame in sampled)
     band, snow = round(height * 0.135), round(height * 0.115)
@@ -178,10 +241,9 @@ def _append_rewind(
     roll = f"mod({round(height * 3.8)}-n*{round(height * 0.137)},{round(height * 1.125)})-{snow}"
     strip_y = f"clip({roll}-{round(height * 0.01)},0,{height - band})"
     lines += [
-        f"[{source}]split=2[{target}_seen][{target}_tape]",
-        f"[{target}_tape]trim=end_frame={frames},select='{picks}',{_retime(fps)},reverse,"
-        f"{_retime(fps)},tpad=stop_mode=clone:stop={rewind_frames},"
-        f"trim=end_frame={rewind_frames},{_retime(fps)},"
+        f"[{source}]trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
+        f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
+        f"trim=end_frame={frames},{_retime(fps)},"
         "eq=saturation=0.5:contrast=1.08:brightness=0.03,"
         "chromashift=cbh=-14:crh=14:edge=smear,avgblur=sizeX=4:sizeY=2,"
         f"split=2[{target}_base][{target}_strip]",
@@ -191,15 +253,14 @@ def _append_rewind(
         "geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*min(1,min(Y,H-Y)/50)'"
         f"[{target}_torn]",
         f"[{target}_base][{target}_torn]overlay=x=0:y='{strip_y}'[{target}_rolled]",
-        f"color=c=gray:s={width}x{snow}:r={fps}:d={number(rewind_frames / fps)},format=gray,"
+        f"color=c=gray:s={width}x{snow}:r={fps}:d={number(frames / fps)},format=gray,"
         f"noise=all_seed=7:alls=100:allf=t+u,{_BLUR.format(radius=9)},"
         "lut=y='clip((val-128)*9+90,0,255)',format=yuva420p,"
         "geq=lum=225:cb=128:cr=128:a='0.9*lum(X,Y)*pow(max(0,1-abs(2*Y/H-1)),1.4)'"
         f"[{target}_snow]",
         f"[{target}_rolled][{target}_snow]overlay=x=0:y='{roll}':eof_action=pass,"
-        f"noise=all_seed=3:alls=18:allf=t,format=yuv420p,trim=end_frame={rewind_frames},"
-        f"{_retime(fps)}[{target}_played]",
-        f"[{target}_seen][{target}_played]concat=n=2:v=1:a=0[{target}]",
+        f"noise=all_seed=3:alls=18:allf=t,format=yuv420p,trim=end_frame={frames},"
+        f"{_retime(fps)},setsar=1[{target}]",
     ]
 
 
@@ -219,8 +280,10 @@ def append_treated_pictures(
     width: int,
     height: int,
     anchor: tuple[float, float],
+    light: ShotLight,
 ) -> str:
-    """Every picture tool of one shot, in the order a compositor stacks them."""
+    """Every picture tool of one shot, in the order a compositor stacks them:
+    camera, look, light, then the cut."""
     t = treatment or CompiledTreatment()
     spoken = shot_frames - t.tail_frames
     visible = spoken + t.hold_frames
@@ -233,13 +296,23 @@ def append_treated_pictures(
         chain.append(zoom_filter(
             t.zooms, fps=fps, width=width, height=height, anchor_x=anchor[0], anchor_y=anchor[1]
         ))
+    if t.look != "none":
+        graded = f"v_look_{shot_index}"
+        lines.append(f"[{source_label}]{','.join(chain)}[{graded}_in]")
+        _append_look(lines, source=f"{graded}_in", target=graded, look=t.look, light=light,
+                     width=width, height=height)
+        source_label, chain = graded, []
     if t.hold_frames:
         # A fade that would need far longer than the hold: only its start is seen.
         chain.append(f"fade=t=out:s={spoken}:n={round(t.hold_frames / HOLD_DIM)}")
-    chain += _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
-                            frames=visible)
-    label = f"v_tool_{shot_index}"
-    lines.append(f"[{source_label}]{','.join(chain)},setsar=1[{label}]")
+    label, tape = f"v_tool_{shot_index}", f"v_tape_{shot_index}"
+    ends = f"split=2[{label}][{tape}_in]" if t.rewind_frames else f"null[{label}]"
+    lines.append(f"[{source_label}]{','.join([*chain, 'setsar=1', ends])}")
+    flash = _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
+                           frames=visible)
+    if flash:
+        lines.append(f"[{label}]{','.join(flash)}[{label}_flash]")
+        label = f"{label}_flash"
     for active, is_leaving in ((entering == "whip", False), (leaving == "whip", True)):
         if active:
             target = f"v_whip_{shot_index}_{'out' if is_leaving else 'in'}"
@@ -247,11 +320,10 @@ def append_treated_pictures(
                          fps=fps, width=width, height=height)
             label = target
     if t.rewind_frames:
-        target = f"v_rewind_{shot_index}"
-        _append_rewind(lines, source=label, target=target, frames=visible,
-                       rewind_frames=t.rewind_frames, spoken_frames=spoken,
-                       fps=fps, width=width, height=height)
-        label = target
+        _append_tape(lines, source=f"{tape}_in", target=tape, frames=t.rewind_frames,
+                     spoken_frames=spoken, fps=fps, width=width, height=height)
+        lines.append(f"[{label}][{tape}]concat=n=2:v=1:a=0[v_rewind_{shot_index}]")
+        label = f"v_rewind_{shot_index}"
     return label
 
 

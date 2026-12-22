@@ -55,6 +55,24 @@ def transcript_sha256(transcript: Transcript) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
+def _hook_overlay(prepared: PreparedV2Edit, hook_text: str | None) -> dict | None:
+    """The written hook and how long it stays, or None when there is none to show.
+
+    A label never shares the screen with it: two texts at once are read by nobody.
+    """
+    if not hook_text or hook_layout(hook_text) is None:
+        return None
+    shots = prepared.edl.shots
+    seconds = round(hook_display_seconds(
+        hook_text, [shot.timeline_in_ms / 1000 for shot in shots[1:]]
+    ), 3)
+    for index, shot in enumerate(shots):
+        for label in shot.treatment.labels if shot.treatment else ():
+            if (shot.timeline_in_frame + label.in_frame) / prepared.edl.fps < seconds:
+                raise ClipRejected(f"segment_{index}:label_under_hook")
+    return {"text": hook_text, "seconds": seconds}
+
+
 def prepare_candidate_edit(
     candidate: MontageCandidate,
     transcript: Transcript,
@@ -70,6 +88,7 @@ def prepare_candidate_edit(
     width: int = 1080,
     height: int = 1920,
     treatments: Sequence[ShotTreatment] | None = None,
+    hook_text: str | None = None,
     sound_pack: AudioAssetRegistry | None = None,
 ) -> PreparedV2Edit:
     """Adapt the existing selector to the same word-ID EDL as the director.
@@ -86,6 +105,8 @@ def prepare_candidate_edit(
     ``treatments`` (one per segment, see treatments.py) adds the editing tools.
     One that cannot be honoured as asked rejects the clip with
     ``segment_<index>:<code>``, the code taken from ``treatments.REJECTIONS``.
+    ``hook_text`` (the one the clip will be rendered with) lets a label that
+    would share the screen with the written hook be refused here.
     ``sound_pack`` replaces the shipped effects (tests).
     """
     if not math.isfinite(source_duration_seconds) or source_duration_seconds <= 0:
@@ -214,6 +235,7 @@ def prepare_candidate_edit(
         for shot in prepared.edl.shots
     ):
         raise ClipRejected("segment_too_short_after_compilation")
+    _hook_overlay(prepared, hook_text)  # refuses a label under it
     # Persist only the final compiler-owned windows. The selection model's
     # original proposal remains available separately in candidate.arc.
     candidate.segments = [
@@ -258,11 +280,7 @@ async def render_prepared_candidate(
     captions = output.with_suffix(".ass")
     source_captions_only = all(shot.caption_theme == "none" for shot in prepared.edl.shots)
     subtitles: str | None = None
-    hook = None
-    if hook_text and hook_layout(hook_text) is not None:
-        hook = {"text": hook_text, "seconds": round(hook_display_seconds(
-            hook_text, [shot.timeline_in_ms / 1000 for shot in prepared.edl.shots[1:]]
-        ), 3)}
+    hook = _hook_overlay(prepared, hook_text)
     overlay = {"hook_text": hook["text"], "hook_seconds": hook["seconds"]} if hook else {}
     try:
         if source_captions_only:

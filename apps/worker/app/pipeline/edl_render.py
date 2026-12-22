@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,8 +37,21 @@ from .edl import (
 from .treatment_graph import (
     ANCHOR_Y_FACE,
     ANCHOR_Y_WIDE,
+    NEUTRAL_LIGHT,
+    ShotLight,
     append_treated_pictures,
     mute_filter,
+)
+from .treatments import (
+    BLEEP,
+    HOLD_DRIFT,
+    LOOKS,
+    MAX_LABELS,
+    MAX_SCALE_FACE,
+    MAX_SOUNDS,
+    MAX_ZOOM_KEYS,
+    SOUNDS,
+    label_text,
 )
 
 # Audio at a joint between two shots: each side fades over the silence it owns
@@ -506,6 +520,7 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
                 raise EDLRenderError(
                     f"word occurrence {occurrence.occurrence_id!r} is not frame-authoritative"
                 )
+        _validate_treatment(shot, fps=edl.fps)
         if len(shot.effects) > MAX_EFFECTS_PER_SHOT:
             raise EDLRenderError(f"shot {shot.shot_id} exceeds the effect catalogue limit")
         for effect in shot.effects:
@@ -532,7 +547,68 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
     if edl.shots[-1].transition_out != "hard_cut":
         raise EDLRenderError("final EDL shot must end with a hard_cut transition")
     _validate_deferred_audio(edl, known_shot_ids=known_shot_ids)
+    _validate_sounds(edl, known_shot_ids=known_shot_ids)
     return islands
+
+
+def _validate_treatment(shot: CompiledShot, *, fps: int) -> None:
+    """The invariants the graph of the editing tools relies on."""
+    treatment = shot.treatment
+    if (shot.transition_out == "rewind") != bool(treatment and treatment.rewind_frames):
+        raise EDLRenderError(f"shot {shot.shot_id} has no tape for its rewind")
+    if treatment is None:
+        return
+    spoken = shot.spoken_out_frame - shot.timeline_in_frame
+    visible = spoken + treatment.hold_frames
+    if spoken < 1 or treatment.hold_frames < 0 or treatment.rewind_frames < 0:
+        raise EDLRenderError(f"shot {shot.shot_id} has an invalid held picture")
+    if treatment.look not in LOOKS:
+        raise EDLRenderError(f"shot {shot.shot_id} has an unsupported look")
+    ceiling = (MAX_SCALE_FACE + HOLD_DRIFT) + 1e-6
+    starts = [zoom.at_frame for zoom in treatment.zooms]
+    if (
+        len(starts) > MAX_ZOOM_KEYS + 1
+        or starts != sorted(set(starts))
+        or any(
+            not 0 <= zoom.at_frame < visible
+            or zoom.ease_frames < 0
+            or not (math.isfinite(zoom.start) and 1.0 <= zoom.start <= ceiling)
+            or not (math.isfinite(zoom.target) and 1.0 <= zoom.target <= ceiling)
+            for zoom in treatment.zooms
+        )
+    ):
+        raise EDLRenderError(f"shot {shot.shot_id} has an invalid camera move")
+    muted_until = 0
+    for window in treatment.mutes:
+        if not muted_until <= window.in_ms < window.out_ms <= math.ceil(spoken * 1000 / fps):
+            raise EDLRenderError(f"shot {shot.shot_id} has an invalid muted window")
+        muted_until = window.out_ms
+    if len(treatment.labels) > MAX_LABELS or any(
+        not 0 <= label.in_frame < label.out_frame <= visible
+        or label_text(label.text) != label.text
+        for label in treatment.labels
+    ):
+        raise EDLRenderError(f"shot {shot.shot_id} has an invalid label")
+    picture = treatment.picture
+    if picture is not None and not (
+        picture.source_in_ms >= 0
+        and picture.source_out_ms - picture.source_in_ms == math.ceil(spoken * 1000 / fps)
+    ):
+        raise EDLRenderError(f"shot {shot.shot_id} has invalid cutaway bounds")
+
+
+def _validate_sounds(edl: CompiledEDL, *, known_shot_ids: set[str]) -> None:
+    if sum(sound.kind != BLEEP for sound in edl.sounds) > MAX_SOUNDS:
+        raise EDLRenderError("EDL exceeds the sound budget")
+    for sound in edl.sounds:
+        if (
+            sound.kind not in SOUNDS | {BLEEP}
+            or sound.shot_id not in known_shot_ids
+            or not 0 <= sound.timeline_in_ms < edl.duration_ms
+            or sound.duration_ms <= 0
+            or sound.skip_ms < 0
+        ):
+            raise EDLRenderError("EDL has an invalid sound")
 
 
 def _simple_frame_filter(shot: CompiledShot, *, width: int, height: int) -> str:
@@ -962,6 +1038,16 @@ def _apply_transitions(
     return current, rendered
 
 
+def shot_light_filter(shot: CompiledShot) -> str:
+    """The shot as it is framed, small and four times a second, with its luma
+    statistics printed for each frame."""
+    if shot.framing.mode in {"locked_face", "follow_primary_face"}:
+        framed = _simple_frame_filter(shot, width=180, height=320)
+    else:
+        framed = "scale=320:-2"
+    return f"fps=4,{framed},signalstats,metadata=mode=print:file=-"
+
+
 def _zoom_anchor(
     shot: CompiledShot, *, source_aspect: float | None, canvas: float
 ) -> tuple[float, float]:
@@ -982,13 +1068,15 @@ def compile_ffmpeg_render_plan(
     *,
     source_has_audio: bool = True,
     source_aspect: float | None = None,
+    lights: Mapping[str, ShotLight] | None = None,
 ) -> FFmpegRenderPlan:
     """Lower a validated EDL into an island-aware, source-audio FFmpeg graph.
 
     This function is deterministic: the same EDL/transcript returns byte-for-
     byte identical graph text.  It does not call FFmpeg and never resolves an
     external asset ID to a filesystem path. ``source_aspect`` (width / height)
-    tells a zoom where the face of a crop held at the frame edge really is.
+    tells a zoom where the face of a crop held at the frame edge really is, and
+    ``lights`` how bright each shot with a look is (see ``shot_light_filter``).
     """
     if not transcript.words:
         raise EDLRenderError("a transcript is required for word-timed effects")
@@ -1004,6 +1092,17 @@ def compile_ffmpeg_render_plan(
         for index, island in enumerate(edl.decode_islands)
     )
     input_by_island = {item.island_id: item for item in inputs}
+    # A cutaway is decoded on its own: its pictures are elsewhere in the source.
+    pictures: dict[str, DecodeIslandInput] = {}
+    for shot_index, shot in enumerate(edl.shots):
+        if shot.treatment is not None and shot.treatment.picture is not None:
+            pictures[shot.shot_id] = DecodeIslandInput(
+                island_id=f"picture_{shot_index:02d}",
+                input_index=len(inputs) + len(pictures),
+                source_in_ms=shot.treatment.picture.source_in_ms,
+                source_out_ms=shot.treatment.picture.source_out_ms,
+            )
+    inputs += tuple(pictures.values())
     shot_to_island = {
         shot_id: island.island_id for island in edl.decode_islands for shot_id in island.shot_ids
     }
@@ -1021,16 +1120,17 @@ def compile_ffmpeg_render_plan(
         ordered_shot_ids = tuple(
             shot.shot_id for shot in edl.shots if shot_to_island[shot.shot_id] == island.island_id
         )
+        seen_shot_ids = tuple(item for item in ordered_shot_ids if item not in pictures)
         video_labels = tuple(
             f"island_{input_spec.input_index}_v_{index}"
-            for index in range(len(ordered_shot_ids))
+            for index in range(len(seen_shot_ids))
         )
         if len(video_labels) == 1:
             lines.append(f"[{input_spec.input_index}:v]null[{video_labels[0]}]")
-        else:
+        elif video_labels:
             labels = "".join(f"[{label}]" for label in video_labels)
             lines.append(f"[{input_spec.input_index}:v]split={len(video_labels)}{labels}")
-        video_source_by_shot.update(dict(zip(ordered_shot_ids, video_labels, strict=True)))
+        video_source_by_shot.update(dict(zip(seen_shot_ids, video_labels, strict=True)))
 
         if source_has_audio:
             audio_labels = tuple(
@@ -1062,11 +1162,18 @@ def compile_ffmpeg_render_plan(
         speed = _number(shot.speed)
         shot_frames = shot.timeline_out_frame - shot.timeline_in_frame
         shot_duration = _number(shot_frames / edl.fps)
-        lines.append(
-            f"[{video_source_by_shot[shot.shot_id]}]"
-            f"trim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
-            f"setpts=(PTS-STARTPTS)/{speed},fps={edl.fps}[{raw_video}]"
-        )
+        if shot.shot_id in pictures:
+            # Real time, whatever the speed of the voice.
+            lines.append(
+                f"[{pictures[shot.shot_id].input_index}:v]"
+                f"setpts=PTS-STARTPTS,fps={edl.fps}[{raw_video}]"
+            )
+        else:
+            lines.append(
+                f"[{video_source_by_shot[shot.shot_id]}]"
+                f"trim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
+                f"setpts=(PTS-STARTPTS)/{speed},fps={edl.fps}[{raw_video}]"
+            )
         _append_framing(
             lines,
             source_label=raw_video,
@@ -1132,6 +1239,7 @@ def compile_ffmpeg_render_plan(
                 height=edl.height,
                 anchor=_zoom_anchor(shot, source_aspect=source_aspect, canvas=(
                     edl.width / edl.height)),
+                light=(lights or {}).get(shot.shot_id, NEUTRAL_LIGHT),
             )
         normalized_video = f"v_shot_{shot_index}"
         dips = ""
