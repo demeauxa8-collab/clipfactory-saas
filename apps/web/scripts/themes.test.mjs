@@ -141,7 +141,7 @@ describe("each theme", () => {
 });
 
 describe("the app", () => {
-  const files = ["components/workspace", "components/product", "app/app", "lib/workspace"]
+  const files = ["components/workspace", "components/agency", "components/product", "app/app", "app/lab", "lib/workspace"]
     .flatMap((folder) => readdirSync(join(WEB, folder), { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile() && /\.(tsx?|css)$/.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name));

@@ -1,0 +1,238 @@
+"use client";
+
+// Structure of components/workspace/shell.tsx (rail, drawer, top bar); what changes is
+// what it asks: the to-do list first, one place to launch, and a count that means "your turn".
+import * as React from "react";
+import Link from "next/link";
+import type { Route } from "next";
+import { usePathname } from "next/navigation";
+import { ChevronRightIcon, InboxIcon, LayoutListIcon, LogOutIcon, PanelLeftIcon, PlusIcon } from "lucide-react";
+import { ProductMark } from "@/components/product/product-primitives";
+import { Button } from "@/components/workspace/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
+import { cn } from "@/lib/utils";
+import { useAgency } from "./context";
+import { campaignLabel, copy, number } from "./copy";
+import { LaunchDialog } from "./launch-dialog";
+import { SendPanel } from "./send-panel";
+import { StatusBar, useStatus } from "./status-bar";
+import { todoOf, type Task } from "./todo";
+import type { Video } from "./types";
+
+type ShellState = {
+  toggle: () => void;
+  openMenu: () => void;
+  /** Opens the launch dialog, on a campaign or on a stuck video when given. */
+  openLaunch: (context?: { campaignId?: string; blocked?: Video }) => void;
+  openNudge: (task: SilentTask) => void;
+  setFocus: (focus: boolean) => void;
+  /** Says what just happened, with a way back when there is one. */
+  say: (text: string, undo?: () => void) => void;
+};
+type SilentTask = Extract<Task, { kind: "silent" }>;
+const ShellContext = React.createContext<ShellState | null>(null);
+
+export function useShell() {
+  const shell = React.useContext(ShellContext);
+  if (!shell) throw new Error("useShell must be used inside AgencyShell");
+  return shell;
+}
+
+export function AgencyShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [focus, setFocus] = React.useState(false);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [launch, setLaunch] = React.useState<{ campaignId?: string; blocked?: Video } | null>(null);
+  const [nudge, setNudge] = React.useState<SilentTask | null>(null);
+  const agency = useAgency();
+  const { status, say, clear } = useStatus();
+  const shell = React.useMemo<ShellState>(
+    () => ({
+      toggle: () => setCollapsed((value) => !value),
+      openMenu: () => setMenuOpen(true),
+      openLaunch: (context) => {
+        setMenuOpen(false);
+        setLaunch(context ?? {});
+      },
+      openNudge: setNudge,
+      setFocus: (value) => {
+        setFocus(value);
+        if (value) clear();
+      },
+      say,
+    }),
+    [say, clear],
+  );
+  React.useEffect(() => setMenuOpen(false), [pathname]);
+
+  return (
+    <ShellContext.Provider value={shell}>
+      <div className="flex min-h-dvh w-full">
+        <aside
+          className={cn(
+            "sticky top-0 h-dvh w-60 shrink-0 border-r border-border bg-rail text-foreground max-md:hidden",
+            (collapsed || focus) && "md:hidden",
+          )}
+        >
+          <Nav />
+        </aside>
+        <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+          <DialogContent
+            variant="drawer"
+            className="bg-rail text-foreground md:hidden"
+            closeLabel={copy.nav.close}
+            aria-describedby={undefined}
+          >
+            <DialogTitle className="sr-only">{copy.nav.label}</DialogTitle>
+            <Nav />
+          </DialogContent>
+        </Dialog>
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <LaunchDialog context={launch} onClose={() => setLaunch(null)} />
+        <Dialog open={nudge !== null} onOpenChange={(open) => (open ? null : setNudge(null))}>
+          <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined}>
+            {nudge ? (
+              <>
+                <DialogTitle>{copy.send.nudge(nudge.campaign)}</DialogTitle>
+                <div className="mt-4">
+                  <SendPanel
+                    campaign={nudge.campaign}
+                    clips={nudge.clips}
+                    tone="again"
+                    autoFocus
+                    onSent={() => {
+                      agency.nudged(nudge.campaign.id);
+                      setNudge(null);
+                      say(copy.send.sent(nudge.campaign));
+                    }}
+                  />
+                </div>
+              </>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+        <StatusBar status={status} onDone={clear} />
+      </div>
+    </ShellContext.Provider>
+  );
+}
+
+const item =
+  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[14px] outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium max-md:h-11";
+
+function Nav() {
+  const agency = useAgency();
+  const shell = useShell();
+  const pathname = usePathname();
+  const count = agency.status === "ready" ? todoOf(agency).length : 0;
+  const current = (href: string) => (pathname === href ? "page" : undefined);
+
+  return (
+    <nav aria-label={copy.nav.label} className="flex h-full flex-col">
+      <div className="flex h-12 shrink-0 items-center px-3 max-md:h-14">
+        <Link
+          href={agency.base as Route}
+          className="flex h-8 items-center gap-2 rounded-md px-2 text-[15px] font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ProductMark />
+          ClipFactory
+        </Link>
+      </div>
+
+      <div className="flex flex-col gap-0.5 px-3">
+        <Link href={agency.base as Route} className={item} aria-current={current(agency.base)}>
+          <InboxIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          <span className="flex-1">{copy.nav.todo}</span>
+          {count > 0 ? (
+            <span className="text-[13px] font-medium tabular-nums">
+              {count}
+              <span className="sr-only"> {copy.nav.waiting(count)}</span>
+            </span>
+          ) : null}
+        </Link>
+        <Link
+          href={`${agency.base}/campaigns` as Route}
+          className={item}
+          aria-current={current(`${agency.base}/campaigns`)}
+        >
+          <LayoutListIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          {copy.nav.campaigns}
+        </Link>
+        <button type="button" className={item} onClick={() => shell.openLaunch()}>
+          <PlusIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          {copy.nav.launch}
+        </button>
+      </div>
+
+      <ul aria-label={copy.nav.campaigns} className="mt-5 min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
+        {agency.campaigns.map((campaign) => {
+          const href = `${agency.base}/campaigns/${campaign.id}`;
+          return (
+            <li key={campaign.id}>
+              <Link href={href as Route} title={campaignLabel(campaign)} className={item} aria-current={current(href)}>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground in-aria-[current=page]:text-foreground">
+                  {campaign.client}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="border-t border-border p-3">
+        <div className="flex h-8 items-center justify-between px-2 text-[14px]">
+          <span className="font-medium">Plan {agency.plan}</span>
+          <span className="text-[13px] text-muted-foreground tabular-nums">{number(agency.credits)} crédits</span>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1 pl-2">
+          <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{agency.name}</span>
+          <Button type="button" variant="ghost" size="icon" aria-label={copy.nav.signOut} title={copy.nav.signOut}>
+            <LogOutIcon aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+export type Crumb = { label: string; href?: string };
+
+export function AgencyHeader({ crumbs, children }: { crumbs: Crumb[]; children?: React.ReactNode }) {
+  const shell = useShell();
+  return (
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 max-md:h-14">
+      <Button variant="ghost" size="icon" className="max-md:hidden" aria-label={copy.nav.toggle} onClick={shell.toggle}>
+        <PanelLeftIcon aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="icon" className="md:hidden" aria-label={copy.nav.open} onClick={shell.openMenu}>
+        <PanelLeftIcon aria-hidden="true" />
+      </Button>
+      <nav aria-label={copy.nav.crumbs} className="min-w-0 flex-1">
+        <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted-foreground">
+          {crumbs.map((crumb, index) => {
+            const last = index === crumbs.length - 1;
+            return (
+              <li key={crumb.label} className={cn("flex min-w-0 items-center gap-1.5", !last && "shrink-0")}>
+                {index > 0 ? <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+                {crumb.href && !last ? (
+                  <Link
+                    href={crumb.href as Route}
+                    className="truncate rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3"
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span aria-current={last ? "page" : undefined} className="truncate font-medium text-foreground">
+                    {crumb.label}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+      {children ? <div className="flex shrink-0 items-center gap-1.5">{children}</div> : null}
+    </header>
+  );
+}

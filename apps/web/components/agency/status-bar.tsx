@@ -1,0 +1,61 @@
+"use client";
+
+import * as React from "react";
+import { Button } from "@/components/workspace/ui/button";
+import { copy } from "./copy";
+
+export type Status = { id: number; text: string; undo?: () => void };
+
+/** What just happened, said once, with a way back. Leaves alone, waits while pointed at. */
+export function StatusBar({ status, onDone }: { status: Status | null; onDone: () => void }) {
+  const [held, setHeld] = React.useState(false);
+  React.useEffect(() => {
+    if (!status || held) return;
+    const timer = window.setTimeout(onDone, 8000);
+    return () => window.clearTimeout(timer);
+  }, [status, held, onDone]);
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center"
+    >
+      {status ? (
+        <div
+          key={status.id}
+          onPointerEnter={() => setHeld(true)}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
+          className="ag-rise pointer-events-auto flex min-h-11 max-w-[520px] items-center gap-3 rounded-lg bg-popover px-4 py-1.5 text-[14px] text-popover-foreground shadow-md ring-1 ring-foreground/10 has-[button]:pr-1.5"
+        >
+          <span>{status.text}</span>
+          {status.undo ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                status.undo?.();
+                onDone();
+              }}
+            >
+              {copy.triage.undo}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function useStatus() {
+  const [status, setStatus] = React.useState<Status | null>(null);
+  const count = React.useRef(0);
+  const say = React.useCallback((text: string, undo?: () => void) => {
+    count.current += 1;
+    setStatus({ id: count.current, text, undo });
+  }, []);
+  const clear = React.useCallback(() => setStatus(null), []);
+  return { status, say, clear };
+}

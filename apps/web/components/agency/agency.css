@@ -1,0 +1,42 @@
+/* What the agency screens add to workspace.css. */
+
+/* The status line rises from the edge it sits on. */
+@keyframes ag-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.ag-rise {
+  animation: ag-rise 220ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-rise {
+    animation-name: ws-fade;
+  }
+}
+
+/* The largest 9:16 frame that fits: all the room left on a phone, a set height beside
+   the buttons on a wider screen. */
+.ag-stage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+}
+.ag-stage > * {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  width: min(100cqw, 100cqh * 9 / 16);
+  border-radius: var(--radius-xl);
+}
+@media (min-width: 48rem) {
+  .ag-stage {
+    --height: min(760px, 100dvh - 6rem);
+    flex: none;
+    height: var(--height);
+    width: calc(var(--height) * 9 / 16);
+  }
+}

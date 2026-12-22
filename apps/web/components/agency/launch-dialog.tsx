@@ -1,0 +1,466 @@
+"use client";
+
+import * as React from "react";
+import { CheckIcon, LoaderCircleIcon, PlusIcon, XIcon } from "lucide-react";
+import { Button } from "@/components/workspace/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
+import { Input, Textarea } from "@/components/workspace/ui/input";
+import { Skeleton } from "@/components/workspace/ui/skeleton";
+import { cn } from "@/lib/utils";
+import { useAgency } from "./context";
+import { campaignLabel, copy } from "./copy";
+import { SendPanel } from "./send-panel";
+import { useShell } from "./shell";
+import type { SourcePreview, Video } from "./types";
+
+const t = copy.launch;
+/** From this many clients, typing a name is faster than reading them all. */
+const FILTER_FROM = 9;
+const PER_VIDEO = [1, 2, 3] as const;
+
+export function LaunchDialog({
+  context,
+  onClose,
+}: {
+  context: { campaignId?: string; blocked?: Video } | null;
+  onClose: () => void;
+}) {
+  const agency = useAgency();
+  const shell = useShell();
+  const [other, setOther] = React.useState(false);
+  React.useEffect(() => setOther(false), [context]);
+  const blocked = other ? undefined : context?.blocked;
+  const owner = agency.campaigns.find((campaign) => campaign.id === context?.blocked?.campaignId);
+
+  return (
+    <Dialog open={context !== null} onOpenChange={(open) => (open ? null : onClose())}>
+      <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined}>
+        {blocked && owner ? (
+          <>
+            <DialogTitle>{t.unblock(owner)}</DialogTitle>
+            <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t.ask(owner)}</p>
+            <div className="mt-4">
+              <SendPanel
+                campaign={owner}
+                clips={[]}
+                tone="unlock"
+                autoFocus
+                onSent={() => {
+                  agency.asked(blocked.id);
+                  onClose();
+                  shell.say(t.asked(owner));
+                }}
+              />
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4 text-[14px]">
+              <span className="text-muted-foreground">{t.already}</span>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  agency.unblock(blocked.id);
+                  onClose();
+                  shell.say(t.launched(campaignLabel(owner), blocked.clips));
+                }}
+              >
+                {t.retry}
+              </Button>
+              <Button variant="ghost" onClick={() => setOther(true)}>
+                {t.other}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <DialogTitle>{t.title}</DialogTitle>
+            <div className="mt-4">
+              <LaunchForm
+                campaignId={context?.campaignId ?? context?.blocked?.campaignId}
+                onLaunched={(text) => {
+                  onClose();
+                  shell.say(text);
+                }}
+              />
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Source = { url: string; preview?: SourcePreview };
+const linksIn = (text: string) => text.split(/[\s,]+/).filter((part) => /[a-z0-9]\.[a-z]{2,}\/\S/i.test(part));
+
+/**
+ * One field. The link becomes the video, the channel gives the client, the last
+ * campaign gives the brief: what is left to do is press the button. Each answer
+ * found for the user can be read, and changed, on its own line.
+ */
+export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; onLaunched: (text: string) => void }) {
+  const agency = useAgency();
+  const id = React.useId();
+  const [text, setText] = React.useState("");
+  const [sources, setSources] = React.useState<Source[]>([]);
+  const [adding, setAdding] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [who, setWho] = React.useState<string | "new" | null>(campaignId ?? null);
+  const [editing, setEditing] = React.useState<"who" | "brief" | "count" | null>(null);
+  const [query, setQuery] = React.useState("");
+  const [name, setName] = React.useState<string | null>(null);
+  const [brief, setBrief] = React.useState<string | null>(null);
+  const [perVideo, setPerVideo] = React.useState<number>(3);
+  const fieldRef = React.useRef<HTMLInputElement>(null);
+
+  const ready = sources.flatMap((source) => (source.preview ? [source.preview] : []));
+  const reading = ready.length < sources.length;
+  const known = agency.campaigns.find(
+    (campaign) => ready.length > 0 && ready.every((one) => one.channel === campaign.channel),
+  );
+  const chosen = who ?? known?.id ?? null;
+  const campaign = agency.campaigns.find((entry) => entry.id === chosen);
+  const asking = ready.length > 0 && (editing === "who" || !chosen);
+  const freshName = name ?? ready[0]?.channel ?? "";
+  const currentBrief = brief ?? campaign?.brief ?? "";
+  const total = Math.max(1, ready.length) * perVideo;
+  const cost = ready.reduce((sum, source) => sum + source.minutes, 0);
+
+  async function take(value: string) {
+    const links = linksIn(value).filter((link) => !sources.some((source) => source.url === link));
+    setText(value);
+    setError(null);
+    if (!links.length) return;
+    setText("");
+    setAdding(false);
+    setSources((now) => [...now, ...links.map((url) => ({ url }))]);
+    await Promise.all(
+      links.map(async (url) => {
+        const found = await agency.read(url);
+        if (typeof found === "string") {
+          setSources((now) => now.filter((source) => source.url !== url));
+          setError(t.errors[found]);
+          setText(url);
+          setAdding(true);
+          requestAnimationFrame(() => fieldRef.current?.focus());
+        } else setSources((now) => now.map((source) => (source.url === url ? { url, preview: found } : source)));
+      }),
+    );
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (reading) return;
+    if (!ready.length) {
+      setError(text.trim() ? t.errors.invalid : t.errors.empty);
+      fieldRef.current?.focus();
+      return;
+    }
+    if (!chosen) return setError(t.errors.who);
+    if (chosen === "new" && !freshName.trim()) return setError(t.errors.name);
+    if (cost > agency.credits) return setError(t.errors.credits(cost - agency.credits));
+    agency.launch({
+      campaignId: campaign?.id ?? null,
+      client: campaign?.client ?? freshName.trim(),
+      brief: currentBrief,
+      sources: ready,
+      perVideo,
+    });
+    onLaunched(t.launched(campaign ? campaignLabel(campaign) : freshName.trim(), total));
+  }
+
+  function pick(value: string) {
+    setWho(value);
+    setEditing(null);
+    setBrief(null);
+    setError(null);
+  }
+
+  const visible = agency.campaigns.filter((entry) =>
+    campaignLabel(entry).toLocaleLowerCase("fr").includes(query.trim().toLocaleLowerCase("fr")),
+  );
+  const typing = !sources.length || adding;
+
+  return (
+    <form onSubmit={submit} noValidate>
+      {sources.length ? (
+        <ul className="space-y-2" aria-live="polite">
+          {sources.map((source) => (
+            <SourceRow
+              key={source.url}
+              preview={source.preview}
+              onRemove={() => setSources((now) => now.filter((one) => one.url !== source.url))}
+            />
+          ))}
+        </ul>
+      ) : null}
+
+      {typing ? (
+        <div className={cn(sources.length > 0 && "mt-3")}>
+          <label htmlFor={id} className="text-[13px] font-medium">
+            {t.link}
+          </label>
+          <Input
+            ref={fieldRef}
+            id={id}
+            type="url"
+            inputMode="url"
+            autoFocus
+            autoComplete="off"
+            value={text}
+            placeholder={t.placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={`${id}-hint`}
+            onChange={(event) => void take(event.target.value)}
+            className="mt-1.5 h-11 text-[16px]"
+          />
+          <p
+            id={`${id}-hint`}
+            role={error ? "alert" : undefined}
+            className={cn("mt-2 text-[13px] leading-relaxed", error ? "text-destructive" : "text-muted-foreground")}
+          >
+            {error ?? t.hint}
+          </p>
+        </div>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-2 -ml-2.5 text-muted-foreground"
+          onClick={() => setAdding(true)}
+        >
+          <PlusIcon aria-hidden="true" />
+          {t.another}
+        </Button>
+      )}
+
+      {ready.length ? (
+        <div className="mt-4 border-t border-border pt-4">
+          {asking ? (
+            <fieldset>
+              <legend className="text-[15px] font-semibold">{t.whoAsk}</legend>
+              {agency.campaigns.length >= FILTER_FROM ? (
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  aria-label={t.find}
+                  placeholder={t.find}
+                  className="mt-2"
+                />
+              ) : null}
+              <div className="mt-2 grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto max-md:grid-cols-1">
+                <Choice name={`${id}-who`} checked={chosen === "new"} onPick={() => pick("new")} fresh>
+                  {t.freshOne(freshName)}
+                </Choice>
+                {visible.map((entry) => (
+                  <Choice key={entry.id} name={`${id}-who`} checked={chosen === entry.id} onPick={() => pick(entry.id)}>
+                    {campaignLabel(entry)}
+                  </Choice>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <dl className="space-y-3 text-[14px]">
+              <Answer label={t.who} action={t.change} hint={t.changeWho} onEdit={() => setEditing("who")}>
+                {chosen === "new" ? (
+                  <Input aria-label={t.freshName} value={freshName} onChange={(event) => setName(event.target.value)} />
+                ) : (
+                  <>
+                    <span className="font-medium [overflow-wrap:anywhere]">
+                      {campaign ? campaignLabel(campaign) : null}
+                    </span>
+                    {known && !who ? <span className="block text-[13px] text-muted-foreground">{t.known}</span> : null}
+                  </>
+                )}
+              </Answer>
+              <Answer
+                label={t.brief}
+                action={currentBrief ? t.edit : t.add}
+                hint={currentBrief ? t.editBrief : t.addBrief}
+                onEdit={editing === "brief" ? undefined : () => setEditing("brief")}
+              >
+                {editing === "brief" ? (
+                  <Textarea
+                    autoFocus
+                    aria-label={t.briefField}
+                    value={currentBrief}
+                    placeholder={t.briefPlaceholder}
+                    onFocus={(event) =>
+                      event.target.setSelectionRange(event.target.value.length, event.target.value.length)
+                    }
+                    onChange={(event) => setBrief(event.target.value)}
+                  />
+                ) : (
+                  currentBrief || t.briefNew
+                )}
+              </Answer>
+              <Answer
+                label={t.count}
+                action={t.change}
+                hint={t.changeCount}
+                onEdit={editing === "count" ? undefined : () => setEditing("count")}
+              >
+                {editing === "count" ? (
+                  <span role="radiogroup" aria-label={t.perVideo} className="flex gap-1.5">
+                    {PER_VIDEO.map((count) => (
+                      <label
+                        key={count}
+                        className="relative flex size-8 items-center justify-center rounded-md border border-border tabular-nums has-checked:border-foreground has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:size-11"
+                      >
+                        <input
+                          type="radio"
+                          name={`${id}-count`}
+                          autoFocus={perVideo === count}
+                          className="absolute inset-0 cursor-pointer opacity-0"
+                          checked={perVideo === count}
+                          onChange={() => setPerVideo(count)}
+                        />
+                        {count}
+                      </label>
+                    ))}
+                  </span>
+                ) : (
+                  t.counted(perVideo, ready.length)
+                )}
+              </Answer>
+            </dl>
+          )}
+        </div>
+      ) : null}
+
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button type="submit" size="lg" className="max-md:w-full">
+          {ready.length ? t.submit(total) : t.submitEmpty}
+        </Button>
+        {ready.length ? (
+          <p className="text-[13px] text-muted-foreground max-md:order-first max-md:w-full">
+            {t.cost(cost, agency.credits - cost)}
+          </p>
+        ) : null}
+        {error && !typing ? (
+          <p role="alert" className="w-full text-[13px] text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function SourceRow({ preview, onRemove }: { preview?: SourcePreview; onRemove: () => void }) {
+  const picture = "aspect-video w-28 shrink-0 rounded-sm max-md:w-24";
+  if (!preview)
+    return (
+      <li className="flex items-center gap-3">
+        <span className={cn(picture, "flex items-center justify-center bg-muted text-muted-foreground")}>
+          <LoaderCircleIcon aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+        </span>
+        <span className="sr-only">{t.reading}</span>
+        <div className="ws-late flex-1 space-y-2">
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-3 w-2/5" />
+        </div>
+      </li>
+    );
+  return (
+    <li className="flex items-center gap-3">
+      <img
+        src={preview.poster}
+        width={112}
+        height={63}
+        alt=""
+        className={cn(picture, "object-cover ring-1 ring-foreground/10")}
+      />
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 text-[14px] leading-snug font-medium">{preview.title}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          {preview.channel} · {t.minutes(preview.minutes)}
+        </p>
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="-mr-2"
+        aria-label={t.remove(preview.title)}
+        onClick={onRemove}
+      >
+        <XIcon aria-hidden="true" />
+      </Button>
+    </li>
+  );
+}
+
+/** One answer already filled in: what, its value, and the way to change it. */
+function Answer({
+  label,
+  action,
+  hint,
+  onEdit,
+  children,
+}: {
+  label: string;
+  action: string;
+  hint: string;
+  onEdit?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[3.5rem_1fr_auto] items-baseline gap-x-3 max-md:grid-cols-[1fr_auto]">
+      <dt className="text-muted-foreground max-md:text-[13px]">{label}</dt>
+      <dd className={cn("min-w-0 leading-relaxed max-md:order-last max-md:col-span-2", !onEdit && "md:col-span-2")}>
+        {children}
+      </dd>
+      {onEdit ? (
+        <dd>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto max-md:h-8"
+            onClick={onEdit}
+            aria-label={hint}
+          >
+            {action}
+          </Button>
+        </dd>
+      ) : null}
+    </div>
+  );
+}
+
+function Choice({
+  name,
+  checked,
+  onPick,
+  fresh = false,
+  children,
+}: {
+  name: string;
+  checked: boolean;
+  onPick: () => void;
+  /** Not one of the clients of the list: it gets a line of its own. */
+  fresh?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "relative flex min-h-10 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px] leading-snug transition-colors duration-150 hover:bg-muted has-checked:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset max-md:min-h-11",
+        fresh && "col-span-full",
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onPick}
+        onClick={() => checked && onPick()}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      />
+      {fresh ? <PlusIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : null}
+      <span className="line-clamp-2 min-w-0 flex-1">{children}</span>
+      {checked ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
+    </label>
+  );
+}
