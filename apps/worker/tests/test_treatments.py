@@ -116,6 +116,9 @@ def test_neutral_treatments_change_nothing():
     (ShotTreatment(zooms=(ZoomKey(4, 0.9),)), "zoom_scale"),
     (ShotTreatment(zooms=(ZoomKey(4, 1.1, 400),)), "zoom_ease"),
     (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(5, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(6, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1, 900), ZoomKey(6, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(6, 1.2, 160))), "zoom_order"),
     (ShotTreatment(zooms=tuple(ZoomKey(4, 1.1) for _ in range(9))), "too_many_zooms"),
     (ShotTreatment(muted_word_ids=(10,)), "muted_word"),
     (ShotTreatment(muted_word_ids=(4, 5, 6, 7, 8, 9)), "muted_every_word"),
@@ -157,11 +160,47 @@ def test_the_last_shot_neither_holds_nor_leaves():
         "segment_2:transition_on_last_shot")
 
 
-def test_a_key_too_close_to_the_last_one_is_refused():
-    # Two words said at once share a frame: the two moves would be one glitch.
-    words = transcript(word5=TranscriptWord("word5", 2.05, 2.05))
-    keys = ShotTreatment(zooms=(ZoomKey(4, 1.1), ZoomKey(5, 1.2)))
-    assert refusal(keys, None, None, words=words) == "segment_0:zoom_keys_too_close"
+def zooms(*keys: ZoomKey, **changed: TranscriptWord):
+    """Frames, scales and eases of the moves of a first shot, words 4 to 9."""
+    prepared = edit(ShotTreatment(zooms=keys), None, None, words=transcript(**changed))
+    return [(z.at_frame, z.ease_frames, z.start, z.target)
+            for z in prepared.edl.shots[0].treatment.zooms]
+
+
+# Said 90 ms after the word before it.
+QUICK = {"word7": TranscriptWord("word7", 3.09, 3.44)}
+
+
+def test_two_jumps_in_a_blink_are_refused():
+    for first, second in ((0, 0), (0, 160), (160, 0)):
+        keys = ShotTreatment(zooms=(ZoomKey(6, 1.1, first), ZoomKey(7, 1.2, second)))
+        assert refusal(keys, None, None, words=transcript(**QUICK)) == (
+            "segment_0:zoom_keys_too_close")
+
+
+def test_a_push_leaves_from_the_scale_of_a_cut():
+    # On the same word, or on the one said right after it.
+    assert zooms(ZoomKey(6, 1.1), ZoomKey(6, 1.2, 1_200)) == [(30, 36, 1.1, 1.2)]
+    assert zooms(ZoomKey(6, 1.1), ZoomKey(7, 1.2, 1_200), **QUICK) == [
+        (30, 0, 1.1, 1.1), (33, 36, 1.1, 1.2)]
+
+
+def test_a_push_waits_for_the_punch_to_land():
+    landed_then_pushed = [(30, 5, 1.0, 1.1), (35, 36, 1.1, 1.2)]
+    assert zooms(ZoomKey(6, 1.1, 160), ZoomKey(6, 1.2, 1_200)) == landed_then_pushed
+    assert zooms(ZoomKey(6, 1.1, 160), ZoomKey(7, 1.2, 1_200), **QUICK) == landed_then_pushed
+
+
+def test_a_push_takes_over_from_the_one_before_it():
+    first, second = zooms(ZoomKey(4, 1.1), ZoomKey(4, 1.2, 6_000), ZoomKey(6, 1.12, 1_200))
+    assert first == (0, 180, 1.1, 1.2)
+    assert second[0] == 30 and 1.1 < second[2] < 1.12 and second[3] == 1.12
+
+
+def test_a_cut_in_the_first_frames_opens_the_shot():
+    early = {"word5": TranscriptWord("word5", 2.1, 2.44)}
+    assert zooms(ZoomKey(5, 1.1), **early) == [(0, 0, 1.1, 1.1)]
+    assert zooms(ZoomKey(5, 1.1, 160), **early) == [(3, 5, 1.0, 1.1)]
 
 
 @pytest.mark.parametrize("framing,captioned", [("fit_blur", False), ("face_crop", True)])
