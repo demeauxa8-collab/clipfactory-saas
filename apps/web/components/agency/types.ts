@@ -68,8 +68,6 @@ export type ReviewLink = {
   days: number;
   when: string;
   answered: boolean;
-  /** The client may save the clips they approved. */
-  download?: boolean;
   /** The link works, but the agency has not said yet that its message is gone. */
   draft?: boolean;
 };

@@ -37,6 +37,7 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
           <NextStep
             title={copy.send.done(campaign)}
             body={copy.send.doneBody}
+            campaignId={campaign.id}
             onUndo={() => {
               sent();
               setSent(null);
@@ -102,7 +103,8 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
                       <button
                         type="button"
                         onClick={() => setOpened(clip)}
-                        className="mt-2 line-clamp-2 text-left text-[13px] leading-snug outline-none after:absolute after:inset-0 after:rounded-sm after:transition-colors after:duration-150 hover:after:bg-foreground/10 focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                        title={clip.title}
+                        className="mt-2 line-clamp-4 text-left text-[13px] leading-snug outline-none after:absolute after:inset-0 after:rounded-sm after:transition-colors after:duration-150 hover:after:bg-foreground/10 focus-visible:after:ring-2 focus-visible:after:ring-ring"
                       >
                         {clip.title}
                       </button>

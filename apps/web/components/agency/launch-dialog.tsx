@@ -22,9 +22,11 @@ const PER_VIDEO = 3;
 export function LaunchDialog({
   context,
   onClose,
+  onCloseAutoFocus,
 }: {
   context: { campaignId?: string; blocked?: Video } | null;
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const agency = useAgency();
   const shell = useShell();
@@ -38,7 +40,7 @@ export function LaunchDialog({
 
   return (
     <Dialog open={context !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined}>
+      <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus}>
         {blocked && owner ? (
           <>
             <DialogTitle>{t.unblock(owner)}</DialogTitle>
@@ -180,7 +182,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
       brief: currentBrief,
       sources: ready,
     });
-    onLaunched(t.launched(campaign ? campaignLabel(campaign) : freshName.trim(), total));
+    onLaunched(t.launched(campaign ? campaignLabel(campaign) : freshName.trim(), total, readyAt));
   }
 
   function pick(value: string) {
@@ -294,6 +296,10 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                 {visible.map((entry) => (
                   <Choice key={entry.id} checked={chosen === entry.id} onPick={() => pick(entry.id)}>
                     {campaignLabel(entry)}
+                    {/* One thinks of the person, the list gives the show: both are there. */}
+                    {campaignLabel(entry).includes(entry.contact.first) ? null : (
+                      <span className="text-muted-foreground"> · {entry.contact.first}</span>
+                    )}
                   </Choice>
                 ))}
               </div>
@@ -357,7 +363,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                 )}
               </Answer>
               <Answer label={t.clips}>
-                <p className="leading-relaxed">{t.choice(ready.length)}</p>
+                <p className="leading-relaxed">{t.choice}</p>
               </Answer>
             </dl>
           )}

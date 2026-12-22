@@ -22,7 +22,7 @@ export type Agency = AgencyData & {
   /** Back to "à trier": undo of the two above. */
   reset: (clipId: string) => void;
   /** Gives the address of the review link for these clips, and creates it the first time. */
-  share: (campaignId: string, clipIds: string[], download: boolean) => string;
+  share: (campaignId: string, clipIds: string[]) => string;
   /** The message is gone: from now on the clips are with the client. Gives back the way to take it back. */
   confirm: (campaignId: string) => () => void;
   linkOf: (campaignId: string) => string | null;

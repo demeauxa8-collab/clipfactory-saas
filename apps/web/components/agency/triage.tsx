@@ -15,6 +15,8 @@ import { sortOf } from "./todo";
 import { TriageSummary } from "./triage-summary";
 
 const t = copy.triage;
+/** Seconds an arrow moves by, the same as inside the player. */
+const STEP = 5;
 
 /** Clip after clip: watch, keep or set aside, and the next one is already there. */
 export function Triage({ campaignId }: { campaignId: string }) {
@@ -35,7 +37,8 @@ export function Triage({ campaignId }: { campaignId: string }) {
   const discarded = batch.filter((entry) => entry.state === "discarded").length;
   const left = batch.length - kept - discarded;
   const sorting = Boolean(clip);
-  const previous = agency.clips.find((entry) => entry.id === last[last.length - 1]);
+  const before = batch.findIndex((entry) => entry.id === last[last.length - 1]);
+  const previous = batch[before];
 
   React.useEffect(() => {
     setFocus(sorting);
@@ -69,15 +72,19 @@ export function Triage({ campaignId }: { campaignId: string }) {
     if (target.closest("input,textarea,[role=dialog]")) return;
     // Inside the player, its own keys work as it announces them.
     const inPlayer = target.closest("[data-stage]");
-    if ((key === "arrowright" || key === "arrowleft") && !inPlayer) {
+    const video = mediaRef.current;
+    if (key === t.keys.keep.toLowerCase() || key === t.keys.discard.toLowerCase()) {
       event.preventDefault();
-      if (!event.repeat) decide(key === "arrowright" ? "yes" : "no");
+      if (!event.repeat) decide(key === t.keys.keep.toLowerCase() ? "yes" : "no");
+    } else if ((key === "arrowright" || key === "arrowleft") && !inPlayer && video?.duration) {
+      event.preventDefault();
+      const to = video.currentTime + (key === "arrowright" ? STEP : -STEP);
+      video.currentTime = Math.max(0, Math.min(video.duration, to));
     } else if (key === "z") {
       event.preventDefault();
       undo();
     } else if (key === " " && !inPlayer && !target.closest("button,a")) {
       event.preventDefault();
-      const video = mediaRef.current;
       if (video?.paused) void video.play().catch(() => undefined);
       else video?.pause();
     }
@@ -111,7 +118,10 @@ export function Triage({ campaignId }: { campaignId: string }) {
           variant="ghost"
           onClick={() => {
             router.push(agency.base as Route);
-            if (kept + discarded) say(t.saved(kept, left));
+            if (!kept && !discarded) return;
+            // What is kept can leave right away: offered here, and still in the list afterwards.
+            const send = () => router.push(`${agency.base}/send/${campaignId}` as Route);
+            say(t.saved(kept, left), kept ? { label: t.sendNow(kept), run: send } : undefined);
           }}
         >
           {t.later}
@@ -139,13 +149,13 @@ export function Triage({ campaignId }: { campaignId: string }) {
         <TwoWays
           no={{ label: t.discard, icon: XIcon, onPress: press("no") }}
           yes={{ label: t.keep, icon: CheckIcon, onPress: press("yes") }}
-          keys
+          keys={[t.keys.discard, t.keys.keep]}
         />
         <UnderWays>
           {previous ? (
             <StepBack
               label={t.undo}
-              said={previous.state === "kept" ? t.kept : t.discarded}
+              said={previous.state === "kept" ? t.kept(before + 1) : t.discarded(before + 1)}
               icon={previous.state === "kept" ? CheckIcon : XIcon}
               title={previous.title}
               onPress={undo}

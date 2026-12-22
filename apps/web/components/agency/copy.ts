@@ -1,5 +1,5 @@
 import { formatLength } from "@/lib/i18n/format";
-import type { BlockReason, Campaign, Clip } from "./types";
+import type { BlockReason, Campaign, Channel, Clip } from "./types";
 
 /**
  * Every word of the agency screens, in one place: easier to read aloud, to test
@@ -29,6 +29,12 @@ const REASONS: Record<BlockReason, string> = {
   too_long: "Elle dure plus d’une heure.",
 };
 
+const ANSWERS: Record<Channel, string> = {
+  whatsapp: "dans WhatsApp",
+  email: "par e-mail",
+  copy: "dans ta conversation",
+};
+
 /** "À 0:12, c'est 2 300 €": the second the client is talking about, when they gave one. */
 export const momentIn = (text: string) => {
   const found = /(\d{1,2}):(\d{2})/.exec(text);
@@ -36,7 +42,7 @@ export const momentIn = (text: string) => {
 };
 
 /** The client's ready-made answers: they say what they saw, never how to cut. */
-const WORD = "Un mot est faux";
+const WORD = "Erreur de texte";
 /** What the API receives for a clip the client does not want: it has no answer of its own for it. */
 export const REFUSAL = "Clip refusé";
 /** The one request there is nothing to correct for: the clip leaves. */
@@ -88,17 +94,25 @@ export const copy = {
     blocked: {
       title: (c: Campaign) => `La vidéo ${of(c.contact.first)} est bloquée`,
       detail: (reason: BlockReason) => `${REASONS[reason]} Aucun crédit utilisé.`,
-      action: "Débloquer",
+      /** Only the owner of a private video can open it; otherwise another link is the way out. */
+      action: (c: Campaign, reason: BlockReason) =>
+        reason === "private" ? `Écrire à ${c.contact.first}` : "Coller un autre lien",
     },
     triage: {
       title: (c: Campaign, count: number, started: boolean) =>
         `${clips(count)} ${started ? "encore à trier" : "à trier"} pour ${c.contact.first}`,
-      detail: (time: string, done: number) => (done ? `${done} déjà triés` : `${time} à regarder`),
+      detail: (time: string, done: number) => (done ? `${done} déjà triés, ${time} à regarder` : `${time} à regarder`),
       action: (started: boolean) => (started ? "Continuer le tri" : "Trier"),
     },
     send: {
       title: (c: Campaign, count: number) => `${clips(count)} à envoyer à ${c.contact.first}`,
-      detail: (count: number) => (count > 1 ? "gardés, prêts à partir" : "gardé, prêt à partir"),
+      /** `more`: the sort goes on. Both ways are fine, and it says so. */
+      detail: (count: number, more: boolean) =>
+        more
+          ? `${count > 1 ? "gardés" : "gardé"} : tout de suite, ou à la fin du tri`
+          : count > 1
+            ? "gardés, prêts à partir"
+            : "gardé, prêt à partir",
       action: "Préparer l’envoi",
     },
     silent: {
@@ -111,7 +125,7 @@ export const copy = {
       running: (count: number, ready: string) =>
         `${clips(count)} en préparation, ${count > 1 ? "prêts" : "prêt"} vers ${ready}`,
       asked: (c: Campaign) => `${c.contact.first} doit ouvrir sa vidéo sur YouTube`,
-      waiting: (c: Campaign, count: number, when: string) => `${clips(count)} chez ${c.contact.first}, ${when}`,
+      waiting: (c: Campaign, count: number, when: string) => `${c.contact.first} a ${clips(count)} à valider, ${when}`,
     },
     empty: {
       title: "Tout est à jour",
@@ -160,12 +174,14 @@ export const copy = {
     add: "Écrire",
     clips: "Clips",
     /** Three clips cost the same as one: nothing to ask, only something to know. */
-    choice: (sources: number) => `3 clips${sources > 1 ? " par vidéo" : ""}, c’est le maximum. Tu gardes les bons.`,
+    choice: "3 clips par vidéo, c’est le maximum. Tu gardes les bons.",
     cost: (minutes: number, left: number) =>
       `${number(minutes)} crédits pour ${number(minutes)} min de vidéo. Il t’en restera ${number(left)}.`,
     ready: (time: string) => `Prêts vers ${time}.`,
     submit: (count: number) => `Créer ${clips(count)}`,
-    launched: (name: string, count: number) => `C’est parti : ${clips(count)} pour ${name}.`,
+    /** "En préparation": nothing here may read as sent to the client. */
+    launched: (name: string, count: number, ready?: string | null) =>
+      `${clips(count)} en préparation pour ${name}${ready ? `, ${count > 1 ? "prêts" : "prêt"} vers ${ready}` : ""}.`,
     /** Nothing to ask the client: only another link gets it going. */
     replace: (reason: BlockReason) => `${REASONS[reason]} Colle un autre lien.`,
     unblock: (c: Campaign) => `La vidéo ${of(c.contact.first)} est privée`,
@@ -190,14 +206,18 @@ export const copy = {
       `Clip ${index} sur ${total}. ${many(kept, "gardé", "gardés")}, ${many(discarded, "écarté", "écartés")}.`,
     keep: "Garder",
     discard: "Écarter",
-    kept: "Gardé",
-    discarded: "Écarté",
-    safe: "Rien n’est supprimé : tu revois tes choix à la fin.",
-    undo: "Clip précédent",
+    /** The first letter of each button. The arrows move inside the video, as in any editor. */
+    keys: { keep: "G", discard: "E" },
+    /** With its number: "Gardé" alone reads as the clip on screen. */
+    kept: (index: number) => `Clip ${index} gardé`,
+    discarded: (index: number) => `Clip ${index} écarté`,
+    safe: "Ni supprimé, ni envoyé : tu revois tout à la fin.",
+    undo: "Y revenir",
     later: "Finir plus tard",
     keptSoFar: (count: number) => many(count, "gardé", "gardés"),
     saved: (kept: number, left: number) =>
       `Tri enregistré : ${many(kept, "clip gardé", "clips gardés")}, ${left} encore à trier.`,
+    sendNow: (count: number) => (count > 1 ? `Envoyer les ${count}` : "Envoyer ce clip"),
     from: (time: string) => `à ${time}`,
     sound: "Activer le son",
     broken: { title: "Ce clip ne se lit pas.", action: "Réessayer" },
@@ -229,8 +249,8 @@ export const copy = {
       /** `more`: the sort is not over, other clips will follow. */
       first: (c: Campaign, count: number, time: string, more = false) =>
         count > 1
-          ? `Salut ${c.contact.first} ! ${more ? `Voici ${count} premiers clips, la suite arrive.` : `Tes ${clips(count)} sont prêts.`} Tu me dis lesquels sont bons, et ce qu’il faut changer ? Ça prend ${time}, sans compte à créer.`
-          : `Salut ${c.contact.first} ! ${more ? "Voici un premier clip, la suite arrive." : "Ton clip est prêt."} Tu me dis s’il est bon, ou ce qu’il faut changer ? Ça prend ${time}, sans compte à créer.`,
+          ? `Salut ${c.contact.first} ! ${more ? `Voici ${count} premiers clips, la suite arrive.` : `Tes ${clips(count)} sont prêts.`} Tu me dis lesquels sont bons, et ce qu’il faut changer ? Tu réponds directement sur la page : ${time}, sans compte à créer.`
+          : `Salut ${c.contact.first} ! ${more ? "Voici un premier clip, la suite arrive." : "Ton clip est prêt."} Tu me dis s’il est bon, ou ce qu’il faut changer ? Tu réponds directement sur la page : ${time}, sans compte à créer.`,
       again: (c: Campaign, count: number, time: string) =>
         `Salut ${c.contact.first}, tu as pu regarder ${count > 1 ? `les ${clips(count)}` : "le clip"} ? Ça prend ${time}, sans compte à créer, et tu réponds directement sur la page.`,
       fixed: (c: Campaign, count: number) =>
@@ -247,7 +267,6 @@ export const copy = {
       count > 1
         ? "Tes clips corrigés ne partent pas tout seuls : tu les ajouteras au message."
         : "Ton clip corrigé ne part pas tout seul : tu l’ajouteras au message.",
-    download: (c: Campaign) => `${c.contact.first} publie les clips : autoriser le téléchargement`,
     by: "Envoyer par",
     open: { whatsapp: "Ouvrir WhatsApp", email: "Ouvrir l’e-mail", copy: "Copier le message" },
     short: { whatsapp: "WhatsApp", email: "E-mail", copy: "Copier le message" },
@@ -281,19 +300,20 @@ export const copy = {
     how: (c: Campaign, count: number, fetched: boolean) => {
       const them = count > 1 ? "les" : "le";
       const fix = `corrige-${them} dans ton logiciel de montage, puis renvoie-${them} à ${c.contact.first}.`;
-      if (!fetched) return `Télécharge-${them} avec ${count > 1 ? "leurs" : "ses"} sous-titres, ${fix}`;
-      return `${count > 1 ? "Clips téléchargés" : "Clip téléchargé"} : ${fix}`;
+      if (!fetched) return `Télécharge-${them} (vidéo et sous-titres .srt), ${fix}`;
+      return `${count > 1 ? "Ils sont" : "Il est"} dans tes téléchargements : ${fix}`;
     },
     refused: (c: Campaign) => `${c.contact.first} n’en veut pas : retire-le, il quittera sa page.`,
-    watch: (time: string | null) => (time ? `Regarder à ${time}` : "Regarder"),
+    watch: (time: string | null) => (time ? `Regarder vers ${time}` : "Regarder"),
     /** The long video, at the second this clip starts: where a cut or a missing word is found. */
     source: (time: string) => `Vidéo d’origine à ${time}`,
     download: "Télécharger",
     downloadAll: (count: number) => (count > 1 ? `Télécharger les ${clips(count)}` : "Télécharger le clip"),
     downloadAgain: "Télécharger à nouveau",
     giveBack: "Préparer l’envoi",
-    returned: (c: Campaign, count: number) =>
-      `${clips(count)} ${count > 1 ? "renvoyés" : "renvoyé"} à ${c.contact.first}.`,
+    /** The files left by another app: that is where the answer will come. */
+    returned: (c: Campaign, count: number, channel: Channel | null) =>
+      `${clips(count)} ${count > 1 ? "renvoyés" : "renvoyé"}. ${c.contact.first} te répondra ${ANSWERS[channel ?? "copy"]}.`,
     elsewhere: "La version corrigée est dans tes fichiers, pas dans ClipFactory.",
     downloadFirst: "Télécharger la première version",
     withdraw: "Retirer ce clip",
@@ -341,11 +361,11 @@ export const copy = {
     how: (count: number) =>
       `${count > 1 ? "Pour chaque clip, une réponse" : "Une réponse"} : c’est bon, à retoucher, ou refusé.`,
     name: "Prénom",
-    nameHint: (agency: string) => `Pour que ${agency} sache qui répond.`,
+    nameHint: "Quelqu’un d’autre peut répondre : il suffit de changer le prénom.",
     nameError: "Il manque un prénom.",
     start: (count: number) => (count > 1 ? "Voir les clips" : "Voir le clip"),
     resume: (index: number) => `Reprendre au clip ${index}`,
-    footnote: (time: string) => `${time} à regarder, sans créer de compte.`,
+    footnote: (time: string) => `${time} à regarder, en une ou plusieurs fois, sans compte.`,
     /** The name in the address bar is not the agency's: said next to the agency's name. */
     host: "avec ClipFactory",
     trial: "Aperçu : ici, les réponses ne comptent pas.",
@@ -354,6 +374,12 @@ export const copy = {
     refuse: "Refuser",
     /** Said back once the answer is in. */
     got: { yes: "Validé", change: "Retouche envoyée", refuse: "Clip refusé" },
+    /** Under the next clip: with its number, or it reads as the clip on screen. */
+    said: {
+      yes: (index: number) => `Clip ${index} validé`,
+      change: (index: number) => `Clip ${index} : retouche envoyée`,
+      refuse: (index: number) => `Clip ${index} refusé`,
+    },
     titleLabel: "Titre",
     changeTitle: "Qu’est-ce qui ne va pas ?",
     quick: ["Le début est coupé", "La fin est coupée", WORD, "C’est trop long"],
@@ -369,7 +395,7 @@ export const copy = {
     commentError: "Il manque une raison, ou quelques mots.",
     submit: "Envoyer la demande",
     cancel: "Annuler",
-    back: "Clip précédent",
+    back: "Y revenir",
     given: (answer: string) => `Réponse actuelle : ${answer.toLocaleLowerCase("fr")}`,
     /** Out of a clip reopened on purpose, the answer left as it is. */
     leave: { end: "Retour à la liste", next: "Revenir au clip en cours" },

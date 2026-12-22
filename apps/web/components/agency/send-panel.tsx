@@ -46,7 +46,6 @@ export function SendPanel({
   /** Null until edited: the ready-made message then follows the number of clips. */
   const [edited, setText] = React.useState<string | null>(null);
   const text = edited ?? t.text[tone](campaign, clips.length, watchTime(clips), more);
-  const [download, setDownload] = React.useState(false);
   const [opened, setOpened] = React.useState<Channel | null>(null);
   const [refused, setRefused] = React.useState(false);
   // Where the keyboard picks up when coming back from the other app.
@@ -70,7 +69,6 @@ export function SendPanel({
       : agency.share(
           campaign.id,
           clips.map((clip) => clip.id),
-          download,
         );
 
   const open = async (channel: Channel) => {
@@ -175,17 +173,6 @@ export function SendPanel({
         <p role="alert" className="mt-2 text-[13px] leading-relaxed text-destructive">
           {t.refused}
         </p>
-      ) : null}
-      {tone === "first" ? (
-        <label className="mt-3 flex min-h-6 items-center gap-2 text-[13px] max-md:min-h-11">
-          <input
-            type="checkbox"
-            checked={download}
-            onChange={(event) => setDownload(event.target.checked)}
-            className="size-4 accent-(--color-action)"
-          />
-          {t.download(campaign)}
-        </label>
       ) : null}
       <div role="group" aria-label={t.by} className="mt-4 grid grid-cols-[auto_1fr] gap-2">
         {order.map(({ id: channel, icon: Icon }, index) => (

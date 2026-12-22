@@ -29,7 +29,7 @@ export function taskWords(task: Task) {
       return {
         title: t.blocked.title(c),
         detail: t.blocked.detail(task.video.reason ?? "private"),
-        action: t.blocked.action,
+        action: t.blocked.action(c, task.video.reason ?? "private"),
       };
     case "triage":
       return {
@@ -40,7 +40,7 @@ export function taskWords(task: Task) {
     case "send":
       return {
         title: t.send.title(c, task.clips.length),
-        detail: t.send.detail(task.clips.length),
+        detail: t.send.detail(task.clips.length, task.more),
         action: t.send.action,
       };
     case "silent":

@@ -12,10 +12,22 @@ import { todoOf } from "./todo";
 import { TodoRow } from "./todo-row";
 
 /** The end of a path says what was done, then hands over the next thing to do. */
-export function NextStep({ title, body, onUndo }: { title: string; body: string; onUndo?: () => void }) {
+export function NextStep({
+  title,
+  body,
+  campaignId,
+  onUndo,
+}: {
+  title: string;
+  body: string;
+  /** What this campaign still asks for goes first: one client at a time. */
+  campaignId: string;
+  onUndo?: () => void;
+}) {
   const agency = useAgency();
   const shell = useShell();
-  const task = todoOf(agency)[0];
+  const tasks = todoOf(agency);
+  const task = tasks.find((entry) => entry.campaign.id === campaignId) ?? tasks[0];
   React.useEffect(focusNext, []);
   return (
     <div className="mx-auto max-w-[768px] pt-8 max-md:pt-2">

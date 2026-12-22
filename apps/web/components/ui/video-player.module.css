@@ -310,11 +310,9 @@
   font-weight: 600;
 }
 
-/* A mouse has nothing to tap on the picture to find the controls: they stay in view. */
-@media (hover: hover) and (pointer: fine) {
-  .root[data-playing="true"] .row {
-    opacity: 1;
-  }
+/* Nobody guesses that a tap on the picture pauses it: this bar stays in view. */
+.root[data-playing="true"] .row {
+  opacity: 1;
 }
 
 @media (pointer: coarse) {

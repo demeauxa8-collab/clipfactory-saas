@@ -16,20 +16,6 @@
   }
 }
 
-/* The thin bar of a clip that plays, where the player shows its own only on pause. */
-.ag-playhead {
-  transition: opacity 140ms var(--ease-out);
-}
-[data-stage]:has([data-playing="false"]) .ag-playhead,
-[data-stage]:has(:focus-visible) .ag-playhead {
-  opacity: 0;
-}
-@media (hover: hover) and (pointer: fine) {
-  .ag-playhead {
-    display: none;
-  }
-}
-
 /* The largest 9:16 frame that fits: all the room left on a phone, a set height beside
    the buttons on a wider screen. */
 .ag-stage {

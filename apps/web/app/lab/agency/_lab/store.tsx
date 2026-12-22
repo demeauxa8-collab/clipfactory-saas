@@ -87,7 +87,7 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
       withdraw: (id) => set([id], { state: "discarded", past: true }),
       unsettle: (ids) => set(ids, { state: "changes", past: false }),
       markFetched: (ids) => set(ids, { fetched: true }),
-      share: (campaignId, clipIds, download) => {
+      share: (campaignId, clipIds) => {
         change((now) => ({
           ...now,
           links: [
@@ -96,7 +96,6 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
               id: `l-${campaignId}-${now.links.length}`,
               campaignId,
               clipIds,
-              download,
               days: 0,
               when: "envoyés à l’instant",
               answered: false,

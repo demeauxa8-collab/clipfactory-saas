@@ -8,7 +8,7 @@ export type Task =
   | { kind: "deliver"; id: string; campaign: Campaign; clips: Clip[]; when: string }
   | { kind: "blocked"; id: string; campaign: Campaign; video: Video; when: string }
   | { kind: "triage"; id: string; campaign: Campaign; clips: Clip[]; done: Clip[]; when: string }
-  | { kind: "send"; id: string; campaign: Campaign; clips: Clip[]; when: string }
+  | { kind: "send"; id: string; campaign: Campaign; clips: Clip[]; more: boolean; when: string }
   | { kind: "silent"; id: string; campaign: Campaign; clips: Clip[]; link: ReviewLink; when: string };
 
 export type Moving =
@@ -69,7 +69,8 @@ export function stepsOf(campaign: Campaign, { clips, videos, links }: AgencyData
       clips: fresh,
       done: [...kept, ...having("discarded")],
     });
-  if (kept.length) steps.push({ ...base, kind: "send", id: `send-${campaign.id}`, clips: kept });
+  if (kept.length)
+    steps.push({ ...base, kind: "send", id: `send-${campaign.id}`, clips: kept, more: fresh.length > 0 });
   if (link && link.days >= SILENT_AFTER && sent.length)
     steps.push({ ...base, kind: "silent", id: `silent-${campaign.id}`, clips: sent, link, when: link.when });
   return steps.sort(byUrgency);

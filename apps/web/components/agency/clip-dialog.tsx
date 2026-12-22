@@ -9,6 +9,7 @@ import { formatClock } from "@/lib/i18n/format";
 import { useAutoPlay } from "./clip-stage";
 import { useAgency } from "./context";
 import { copy, isRefusal, isReturned, watchTime } from "./copy";
+import { useReturnFocus } from "./shell";
 import type { Clip } from "./types";
 
 /** Mounted with the dialog, so it starts when the dialog opens. */
@@ -56,11 +57,18 @@ export function ClipDialog({
   action?: React.ReactNode;
 }) {
   const mediaRef = React.useRef<HTMLVideoElement>(null);
+  const { remember, giveBack } = useReturnFocus();
   return (
     <Dialog open={clip !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined} className="md:max-w-[680px]">
+      <DialogContent
+        closeLabel={copy.nav.close}
+        aria-describedby={undefined}
+        onOpenAutoFocus={remember}
+        onCloseAutoFocus={giveBack}
+        className="md:max-w-[720px]"
+      >
         {clip ? (
-          <div className="grid grid-cols-[270px_1fr] items-end gap-6 max-md:grid-cols-1">
+          <div className="grid grid-cols-[min(320px,56dvh)_1fr] items-end gap-6 max-md:grid-cols-1">
             <div data-player className="rounded-xl max-md:mx-auto max-md:w-[min(100%,34dvh)]">
               <Player clip={clip} from={from} mediaRef={mediaRef} />
             </div>

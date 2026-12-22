@@ -43,8 +43,7 @@ export type VideoPlayerProps = {
   /** Gives the page the media element, to move the playhead from outside. */
   mediaRef?: React.RefObject<HTMLVideoElement | null>;
   onTime?: (seconds: number, duration: number) => void;
-  /** `row`: one line that stays in view while a mouse is there, for a clip people judge.
-   * On a touch screen it hides while the clip plays, like the default bar. */
+  /** `row`: one line that stays in view, for a clip people judge. */
   bar?: "auto" | "row";
   /** Offers 1×, 1.5× and 2×. */
   speeds?: boolean;

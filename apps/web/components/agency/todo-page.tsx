@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/workspace/ui/skeleton";
 import { useAgency } from "./context";
 import { campaignLabel, copy } from "./copy";
 import { LaunchForm } from "./launch-dialog";
-import { AgencyHeader, AgencyMain, useShell } from "./shell";
+import { AgencyHeader, AgencyMain, focusNext, useShell } from "./shell";
 import { movingOf, todoOf, type Moving } from "./todo";
 import { movingWords, TodoRow } from "./todo-row";
 
@@ -40,7 +40,12 @@ export function TodoPage() {
           <>
             <PageTitle title={t.first.title} meta={t.first.body} />
             <div className="mt-6 rounded-md border border-border bg-surface p-6 max-md:p-4">
-              <LaunchForm onLaunched={shell.say} />
+              <LaunchForm
+                onLaunched={(text) => {
+                  shell.say(text);
+                  focusNext();
+                }}
+              />
             </div>
           </>
         ) : (

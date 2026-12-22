@@ -49,22 +49,30 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
   const [sending, setSending] = React.useState<Sending | null>(null);
   const agency = useAgency();
   const { status, say, clear, moved } = useStatus();
+  const { remember, giveBack } = useReturnFocus();
   const shell = React.useMemo<ShellState>(
     () => ({
       toggle: () => setCollapsed((value) => !value),
-      openMenu: () => setMenuOpen(true),
+      openMenu: () => {
+        remember();
+        setMenuOpen(true);
+      },
       openLaunch: (context) => {
+        remember();
         setMenuOpen(false);
         setLaunch(context ?? {});
       },
-      openSend: setSending,
+      openSend: (task) => {
+        remember();
+        setSending(task);
+      },
       setFocus: (value) => {
         setFocus(value);
         if (value) clear();
       },
       say,
     }),
-    [say, clear],
+    [say, clear, remember],
   );
   React.useEffect(() => {
     setMenuOpen(false);
@@ -74,12 +82,11 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
   const sent = ({ kind, campaign, clips }: Sending) => {
     const ids = clips.map((clip) => clip.id);
     setSending(null);
-    focusNext();
     if (kind === "silent")
       say(copy.send.nudged(campaign), { label: copy.send.notSent, run: agency.nudged(campaign.id) });
     else {
       agency.settle(ids);
-      say(copy.campaign.returned(campaign, ids.length), {
+      say(copy.campaign.returned(campaign, ids.length, agency.channel), {
         label: copy.send.notSent,
         run: () => agency.unsettle(ids),
       });
@@ -103,15 +110,16 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
             className="bg-rail text-foreground md:hidden"
             closeLabel={copy.nav.close}
             aria-describedby={undefined}
+            onCloseAutoFocus={giveBack}
           >
             <DialogTitle className="sr-only">{copy.nav.label}</DialogTitle>
             <Nav themeMenu={themeMenu} />
           </DialogContent>
         </Dialog>
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-        <LaunchDialog context={launch} onClose={() => setLaunch(null)} />
+        <LaunchDialog context={launch} onClose={() => setLaunch(null)} onCloseAutoFocus={giveBack} />
         <Dialog open={sending !== null} onOpenChange={(open) => (open ? null : setSending(null))}>
-          <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined}>
+          <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined} onCloseAutoFocus={giveBack}>
             {sending ? (
               <>
                 <DialogTitle className="pr-8">
@@ -230,6 +238,29 @@ export function focusNext() {
   window.setTimeout(() => {
     if (document.activeElement === document.body) document.querySelector<HTMLElement>("[data-next]")?.focus();
   }, 60);
+}
+
+/**
+ * A dialog gives the focus back to its trigger, and these have none: back to what
+ * opened it, or on to the next step when that line has left with its work.
+ */
+export function useReturnFocus() {
+  const opener = React.useRef<Element | null>(null);
+  return React.useMemo(
+    () => ({
+      remember: () => {
+        opener.current = document.activeElement;
+      },
+      giveBack: (event: Event) => {
+        event.preventDefault();
+        const from = opener.current;
+        if (!(from instanceof HTMLElement) || from === document.body) return;
+        if (from.isConnected) from.focus({ preventScroll: true });
+        else focusNext();
+      },
+    }),
+    [],
+  );
 }
 
 /** The column of a page: the width and rhythm of components/workspace/page.tsx. */

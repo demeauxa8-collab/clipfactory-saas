@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, DownloadIcon, MessageSquareIcon, XIcon } from "lucide-react";
+import { CheckIcon, MessageSquareIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { Input, Textarea } from "@/components/workspace/ui/input";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,6 @@ export function ClientReview({
       agency={agency.name}
       clips={clips}
       name={name}
-      download={link.download}
       onEdit={(id) => {
         setStarted(true);
         setAt(id);
@@ -118,6 +117,16 @@ export function ClientReview({
       <div className="min-h-0 flex-1 overflow-y-auto">{page}</div>
     </div>
   );
+}
+
+/** The button just pressed has left with its screen: the keyboard, and a screen reader, go on from here. */
+function useLanding<T extends HTMLElement>(...moments: unknown[]) {
+  const ref = React.useRef<T>(null);
+  React.useEffect(() => {
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the moments are the dependencies
+  }, moments);
+  return ref;
 }
 
 /** Not answered yet. A draft link shows its clips before they are "sent". */
@@ -221,7 +230,7 @@ function Intro({
           role={missing ? "alert" : undefined}
           className={`mt-1.5 text-[13px] ${missing ? "text-destructive" : "text-muted-foreground"}`}
         >
-          {missing ? t.nameError : t.nameHint(agency)}
+          {missing ? t.nameError : t.nameHint}
         </p>
         <Button type="submit" className="mt-5 h-13 w-full text-[16px] max-md:h-13">
           {done ? t.resume(done + 1) : t.start(clips.length)}
@@ -254,11 +263,14 @@ function Review({
   const [writing, setWriting] = React.useState(false);
   const index = clips.findIndex((entry) => entry.id === clip.id);
   const previous = clips[index - 1];
+  /** Opened again: the answer it already has, shown on its own button. */
+  const given = waiting(clip) ? null : kindOf(clip);
   /** Everything is answered: this clip was opened again to change one answer. */
   const over = !clips.some(waiting);
   const lost = failed?.yes === false && !isRefusal(failed.text) ? failed.text : null;
 
   React.useEffect(() => setWriting(lost !== null), [clip.id, lost]);
+  const titleRef = useLanding<HTMLHeadingElement>(clip.id, writing);
 
   const yes = (release: Release = { x: 0, velocity: 0 }) => {
     leaving.send("yes", release);
@@ -306,6 +318,7 @@ function Review({
           </>
         }
         titleLabel={t.titleLabel}
+        titleRef={titleRef}
         title={clip.title}
         asking={writing}
       >
@@ -327,9 +340,9 @@ function Review({
           <>
             <ThreeWays
               ways={[
-                { label: t.refuse, icon: ICONS.refuse, onPress: refuse },
-                { label: t.change, icon: ICONS.change, onPress: ask },
-                { label: t.yes, icon: ICONS.yes, onPress: () => yes() },
+                { label: t.refuse, icon: ICONS.refuse, onPress: refuse, pressed: given === "refuse" },
+                { label: t.change, icon: ICONS.change, onPress: ask, pressed: given === "change" },
+                { label: t.yes, icon: ICONS.yes, onPress: () => yes(), pressed: given === "yes" },
               ]}
             />
             {failed ? (
@@ -348,7 +361,7 @@ function Review({
               ) : previous ? (
                 <StepBack
                   label={t.back}
-                  said={t.got[kindOf(previous)]}
+                  said={t.said[kindOf(previous)](index)}
                   icon={ICONS[kindOf(previous)]}
                   title={previous.title}
                   onPress={() => onOpen(previous.id)}
@@ -383,10 +396,14 @@ function ChangeForm({
   const word = picked.includes(t.word);
   const example = word ? t.wordPlaceholder : picked.length ? t.example : t.commentPlaceholder;
   const fieldRef = React.useRef<HTMLTextAreaElement>(null);
+  const questionRef = useLanding<HTMLLegendElement>();
   return (
     <form
       className="md:mt-6"
       noValidate
+      onKeyDown={(event) => {
+        if (event.key === "Escape") onCancel();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const message = [picked.join(", "), text.trim()]
@@ -398,7 +415,9 @@ function ChangeForm({
       }}
     >
       <fieldset>
-        <legend className="text-[16px] font-semibold">{t.changeTitle}</legend>
+        <legend ref={questionRef} tabIndex={-1} className="text-[16px] font-semibold rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t.changeTitle}
+        </legend>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {t.quick.map((reason) => {
             const on = picked.includes(reason);
@@ -460,21 +479,23 @@ function End({
   agency,
   clips,
   name,
-  download = false,
   onEdit,
 }: {
   agency: string;
   clips: Clip[];
   name: string;
-  /** The agency lets its client keep the clips that are good. */
-  download?: boolean;
   onEdit: (id: string) => void;
 }) {
   const count = (kind: Kind) => clips.filter((clip) => kindOf(clip) === kind).length;
   const [approved, asked, refused] = [count("yes"), count("change"), count("refuse")];
+  const titleRef = useLanding<HTMLHeadingElement>();
   return (
     <Frame agency={agency}>
-      <h1 className="text-[30px] leading-tight font-semibold tracking-[-0.025em]">
+      <h1
+        ref={titleRef}
+        tabIndex={-1}
+        className="text-[30px] leading-tight font-semibold tracking-[-0.025em] rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {/* A long first name stays in one piece as long as it fits. */}
         {t.end.thanks} <span className="inline-block">{name.trim()},</span> {t.end.over}
       </h1>
@@ -499,29 +520,18 @@ function End({
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {kind === "change" ? clip.note?.text : t.got[kind]}
                   </span>
+                  {/* Right after the answer: it is the answer that changes, not the clip. */}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="relative ml-1 h-auto shrink-0 self-start text-[13px] after:absolute after:-inset-x-3 after:-inset-y-3 max-md:h-auto"
+                    onClick={() => onEdit(clip.id)}
+                    aria-label={`${t.edit} : ${clip.title}`}
+                  >
+                    {t.edit}
+                  </Button>
                 </p>
               </div>
-              {download && kind === "yes" ? (
-                <Button asChild variant="ghost" size="icon" className="-mr-3">
-                  <a
-                    href={clip.src}
-                    download={`${clip.title}.mp4`}
-                    aria-label={`${copy.campaign.download} : ${clip.title}`}
-                    title={copy.campaign.download}
-                  >
-                    <DownloadIcon aria-hidden="true" />
-                  </a>
-                </Button>
-              ) : null}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-mr-2.5"
-                onClick={() => onEdit(clip.id)}
-                aria-label={`${t.edit} : ${clip.title}`}
-              >
-                {t.edit}
-              </Button>
             </li>
           );
         })}
