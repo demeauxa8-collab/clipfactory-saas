@@ -66,7 +66,7 @@ from .clip_render import (
     prepare_candidate_edit,
     render_prepared_candidate,
 )
-from .failures import provider_unavailable
+from .failures import account_refused, provider_unavailable
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
@@ -966,6 +966,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             cap=TOP_ARCS_FOR_DEEP_VISION,
         )
         candidates: list[MontageCandidate] = []
+        unseen = 0
         for idx, arc in enumerate(top_for_vision):
             try:
                 _, (per_seg, frames, tokens) = await _call_with_fallback(
@@ -984,7 +985,12 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                     label="deep_vision",
                     ctx=ctx, stage="vision_deep",
                 )
-            except ProviderError:
+            except ProviderError as exc:
+                unseen += 1
+                if account_refused(exc) or unseen == len(top_for_vision):
+                    # Nobody looked at the picture: refund instead of selling clips
+                    # framed blind.
+                    raise
                 per_seg, frames, tokens = [], 0, 0
             ctx.vision_frames_count += frames
             ctx.analysis_tokens += tokens

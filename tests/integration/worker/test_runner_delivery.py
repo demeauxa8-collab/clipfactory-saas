@@ -6,11 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
-from app.pipeline import runner
+from app.pipeline import runner, vision
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import YtDlpError
 from app.pipeline.transcribe import TranscriptionHTTPError
 from app.providers import ProviderError
+from app.providers.base import ImageInput, LLMCallResult
 
 pytestmark = pytest.mark.asyncio
 
@@ -223,6 +224,56 @@ async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
     readable = f"{job['error_message']} {notes}".lower()
     for internal in ("openrouter", "http", "yt-dlp", "/users/", "402", "timeout"):
         assert internal not in readable
+
+
+@pytest.mark.parametrize(
+    ("answers", "delivered"),
+    [
+        pytest.param([EMPTY_KEY], False, id="key-empty"),
+        pytest.param([None, EMPTY_KEY], False, id="key-empties-halfway"),
+        pytest.param(
+            [ProviderError("openrouter 503", kind="http", status_code=503)], False, id="outage"
+        ),
+        pytest.param(
+            [ProviderError("openrouter 503", kind="http", status_code=503), None],
+            True,
+            id="one-call-lost",
+        ),
+        pytest.param([ProviderError("not JSON", kind="parse")], True, id="unusable-answers"),
+    ],
+)
+async def test_clips_nobody_could_look_at_are_not_sold(
+    db_pool, account, offline_pipeline, monkeypatch, answers, delivered
+):
+    """Framing and doubled captions depend on this look at the picture."""
+    seen = []
+
+    async def look(**_kwargs):
+        answer = answers[min(len(seen), len(answers) - 1)]
+        seen.append(answer)
+        if answer is not None:
+            raise answer
+        return LLMCallResult(payload={"decor": "studio", "person_visible": True})
+
+    monkeypatch.setattr(runner, "deep_vision_for_arc", vision.deep_vision_for_arc)
+    monkeypatch.setattr(
+        vision, "_extract_segment_frames", AsyncMock(return_value=["frame.jpg"])
+    )
+    monkeypatch.setattr(vision, "_load_images", lambda _paths: [ImageInput(bytes_jpeg=b"jpeg")])
+    monkeypatch.setattr(
+        runner, "_provider_pair", lambda: (SimpleNamespace(name="offline", vision_json=look), None)
+    )
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetchval("select count(*) from clips where job_id = $1", job_id)
+        balance = await conn.fetchval("select sum(delta) from credit_ledger")
+    if delivered:
+        assert (job["status"], clips, balance) == ("completed", 2, 7)
+    else:
+        assert (job["status"], job["error_code"]) == ("failed", "provider_unavailable")
+        assert (clips, balance) == (0, 10)
 
 
 async def test_montage_row_stores_edited_duration_and_arc_reasons(
