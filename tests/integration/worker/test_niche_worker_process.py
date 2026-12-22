@@ -11,10 +11,13 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
+import pytest
+
 WORKER = Path(__file__).resolve().parents[3] / "apps/worker"
 CLOSED = "127.0.0.1:9"
 
 
+@pytest.mark.asyncio
 async def test_process_polls_the_database_without_redis_and_stops_cleanly(
     db_pool, tmp_path
 ):
