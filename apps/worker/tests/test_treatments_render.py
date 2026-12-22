@@ -354,6 +354,38 @@ async def test_a_cutaway_changes_the_picture_and_not_the_voice(tmp_path):
     assert len(levels) == edl.duration_frames
 
 
+async def test_the_voice_crosses_a_cut_of_the_picture_untouched(tmp_path):
+    source = await words_source(tmp_path)
+    (tmp_path / "whole").mkdir()
+    fast = ShotTreatment(speed=1.1)
+    whole, uncut = await render(source, tmp_path / "whole", fast, spans=((4, 15),))
+    edl, cut = await render(
+        source, tmp_path, fast, ShotTreatment(speed=1.1, picture_from_ms=15_000), fast,
+        spans=((4, 7), (8, 11), (12, 15)))
+    assert edl.duration_frames == whole.duration_frames
+    before, after = await samples(uncut.output_path), await samples(cut.output_path)
+    assert max(abs(a - b) for a, b in zip(before, after, strict=True)) < 0.001
+    levels = await band_levels(cut.output_path)
+    for shot in (edl.shots[0], edl.shots[2]):
+        for word in shot.word_occurrences:
+            assert levels[word.timeline_in_frame + 3] == pytest.approx(grey(word.word_id), abs=2)
+    assert levels[edl.shots[1].timeline_in_frame + 3] == pytest.approx(grey(30), abs=2)
+
+
+async def test_a_word_is_muted_wherever_its_sentence_is_cut(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, None, ShotTreatment(muted_word_ids=(9,)), spans=((4, 7), (8, 13)))
+    assert edl.shots[1].carries_on
+    sound = await samples(delivered.output_path)
+    heard = {
+        word.word_id: level(sound, word.timeline_in_ms + 90, word.timeline_out_ms - 90,
+                            pitch(word.word_id))
+        for shot in edl.shots for word in shot.word_occurrences
+    }
+    assert heard.pop(9) < min(heard.values()) - 50
+
+
 async def test_sounds_never_push_the_voice_or_the_peak(tmp_path):
     source = await words_source(tmp_path)
     spans = ((4, 9), (20, 25), (10, 15))

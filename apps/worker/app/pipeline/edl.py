@@ -19,6 +19,7 @@ import math
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Literal
 
 from ..models import Transcript
@@ -128,6 +129,8 @@ MAX_POST_ROLL_MS = 400
 # An acoustic onset may sit at most this far before the ASR start of the first
 # word, and never inside the first half of the previous word (see onset.py).
 MAX_ONSET_ADVANCE_MS = 150
+# Between two words of one sentence. A longer silence is taken out by the cut.
+MAX_CARRIED_GAP_MS = 250
 MAX_EFFECT_DURATION_MS = 1_500
 MAX_MUSIC_TRACKS = 2
 MAX_SFX_CUES = 12
@@ -300,6 +303,8 @@ class CompiledShot:
     word_occurrences: tuple[CompiledWordOccurrence, ...]
     onset_ms: int | None = None
     treatment: CompiledTreatment | None = None
+    # Cut in the middle of a sentence: its voice goes straight on from the shot before.
+    carries_on: bool = False
 
     @property
     def spoken_out_frame(self) -> int:
@@ -716,6 +721,80 @@ def _scoped_source_bounds(
     return source_in, source_out
 
 
+def _source_window(
+    intent: EditShotIntent,
+    *,
+    transcript: Transcript,
+    source_duration_ms: int,
+    edit_scope: EditScope | None,
+) -> tuple[int, int]:
+    """The part of the source a shot speaks from: its words and their rolls."""
+    first_word = transcript.words[intent.from_word_id]
+    last_word = transcript.words[intent.to_word_id]
+    selected_words = transcript.words[intent.from_word_id:intent.to_word_id + 1]
+    previous_start = -1.0
+    for word in selected_words:
+        if (
+            not math.isfinite(word.start) or not math.isfinite(word.end)
+            or not 0 <= word.start <= word.end <= source_duration_ms / 1000 + 0.001
+            or word.start < previous_start
+        ):
+            raise EDLValidationError(f"shot {intent.shot_id}: invalid source word timestamps")
+        previous_start = word.start
+    if edit_scope is None:
+        # Preserve the original V2 behaviour outside a scoped edit: rolls
+        # are a creative timing choice and may include neighbouring audio.
+        source_in = (
+            intent.onset_ms if intent.onset_ms is not None
+            else max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
+        )
+        source_out = min(
+            source_duration_ms,
+            round(last_word.end * 1000) + intent.post_roll_ms,
+        )
+        return source_in, source_out
+    return _scoped_source_bounds(
+        intent,
+        transcript=transcript,
+        source_duration_ms=source_duration_ms,
+        allowed_range=_narrowest_allowed_range_for_shot(intent, scope=edit_scope),
+    )
+
+
+def _asked_speed(intent: EditShotIntent) -> float:
+    return intent.speed if intent.treatment is None else intent.treatment.speed
+
+
+def _cut_in_a_sentence(
+    intent: EditShotIntent,
+    following: EditShotIntent,
+    *,
+    transcript: Transcript,
+    window: tuple[int, int],
+    next_window: tuple[int, int],
+    fps: int,
+) -> int | None:
+    """Where to cut the picture, in the source, when ``following`` goes on with the
+    sentence of ``intent``. None when the joint is a real one: other words, another
+    speed, a held picture between them, or a silence worth taking out."""
+    treatment = intent.treatment or ShotTreatment()
+    if (
+        following.from_word_id != intent.to_word_id + 1
+        or _asked_speed(following) != _asked_speed(intent)
+        or treatment.hold_ms
+        or (treatment.transition_out or intent.transition_out) == "rewind"
+    ):
+        return None
+    spoken_until = round(transcript.words[intent.to_word_id].end * 1000)
+    speaks_from = round(transcript.words[following.from_word_id].start * 1000)
+    skipped = next_window[0] - window[1]
+    if speaks_from - spoken_until > MAX_CARRIED_GAP_MS and skipped > 1000 / fps:
+        return None
+    if speaks_from < spoken_until:
+        return (speaks_from + spoken_until) // 2
+    return min(speaks_from, max(spoken_until, next_window[0]))
+
+
 def _compile_music(
     music: tuple[MusicIntent, ...],
     *,
@@ -890,6 +969,9 @@ def compile_edit_intent(
     clocks: list[ShotClock] = []
     seen_ids: set[str] = set()
     timeline_cursor_frames = 0
+    treated = any(item.treatment not in (None, ShotTreatment()) for item in plan.shots)
+    # The passage being spoken without a break: where it starts, and its frames so far.
+    carries_on, passage_in_ms, passage_frames = False, 0, 0
     for shot_index, intent in enumerate(plan.shots):
         _validate_shot_intent(intent, transcript=transcript)
         if edit_scope is not None:
@@ -913,37 +995,27 @@ def compile_edit_intent(
             speed = intent.treatment.speed
             transition_out = intent.treatment.transition_out or transition_out
 
-        first_word = transcript.words[intent.from_word_id]
-        last_word = transcript.words[intent.to_word_id]
-        selected_words = transcript.words[intent.from_word_id:intent.to_word_id + 1]
-        previous_start = -1.0
-        for word in selected_words:
-            if (
-                not math.isfinite(word.start) or not math.isfinite(word.end)
-                or not 0 <= word.start <= word.end <= source_duration_ms / 1000 + 0.001
-                or word.start < previous_start
-            ):
-                raise EDLValidationError(f"shot {intent.shot_id}: invalid source word timestamps")
-            previous_start = word.start
-        if edit_scope is None:
-            # Preserve the original V2 behaviour outside a scoped edit: rolls
-            # are a creative timing choice and may include neighbouring audio.
-            source_in = (
-                intent.onset_ms if intent.onset_ms is not None
-                else max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
-            )
-            source_out = min(
-                source_duration_ms,
-                round(last_word.end * 1000) + intent.post_roll_ms,
-            )
+        window = partial(
+            _source_window, transcript=transcript, source_duration_ms=source_duration_ms,
+            edit_scope=edit_scope,
+        )
+        source_in, source_out = window(intent)
+        if carries_on:
+            source_in = compiled[-1].source_out_ms
         else:
-            allowed_range = _narrowest_allowed_range_for_shot(intent, scope=edit_scope)
-            source_in, source_out = _scoped_source_bounds(
-                intent,
-                transcript=transcript,
-                source_duration_ms=source_duration_ms,
-                allowed_range=allowed_range,
+            passage_in_ms, passage_frames = source_in, 0
+        cut = None
+        if treated and shot_index + 1 < len(plan.shots):
+            following = plan.shots[shot_index + 1]
+            _validate_shot_intent(following, transcript=transcript)
+            cut = _cut_in_a_sentence(
+                intent, following, transcript=transcript, fps=fps,
+                window=(source_in, source_out), next_window=window(following),
             )
+        if cut is not None:
+            # On a frame of this clock, so that the next shot starts right there.
+            passage_frames += max(1, round((cut - source_in) / speed * fps / 1000))
+            source_out = passage_in_ms + round(passage_frames * 1000 * speed / fps)
         source_duration = source_out - source_in
         if not MIN_SHOT_SOURCE_MS <= source_duration <= MAX_SHOT_SOURCE_MS:
             raise EDLValidationError(
@@ -1050,11 +1122,13 @@ def compile_edit_intent(
                 transition_out=transition_out,
                 caption_theme=intent.caption_theme,
                 word_occurrences=tuple(occurrences),
-                onset_ms=intent.onset_ms,
+                onset_ms=None if carries_on else intent.onset_ms,
                 treatment=treatment,
+                carries_on=carries_on,
             )
         )
         timeline_cursor_frames = timeline_out_frame
+        carries_on = cut is not None
 
     timeline_cursor_ms = round(timeline_cursor_frames * 1000 / fps)
 

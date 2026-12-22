@@ -5,6 +5,7 @@ import hashlib
 import math
 import re
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
@@ -578,6 +579,47 @@ def test_leftovers_are_replaced_and_every_frame_kept():
         f",fps=30,trim=start_frame=4:end_frame={frames - 5},setpts=N/(30*TB),"
         "tpad=start_mode=clone:start=4:stop_mode=clone:stop=5[v_raw_0]" in graph)
     assert "fps=30[v_raw_1]" in graph
+
+
+def test_a_sentence_cut_in_three_is_said_in_one_breath():
+    prepared = edit(
+        ShotTreatment(transition_out="whip"), ShotTreatment(picture_from_ms=15_000), None,
+        spans=((4, 9), (10, 12), (13, 16)))
+    shots = prepared.edl.shots
+    assert [shot.carries_on for shot in shots] == [False, True, True]
+    # Not one millisecond of it said twice, nor lost: the clock is the one of the source.
+    for before, shot in pairwise(shots):
+        assert shot.source_in_ms == before.source_out_ms
+        assert shot.source_in_ms - shots[0].source_in_ms == pytest.approx(
+            shot.timeline_in_ms, abs=1)
+    plan = compile_ffmpeg_render_plan(prepared.edl, transcript())
+    assert plan.audio_filter_complex.count("atrim=start=") == 1
+    assert "afade" not in plan.audio_filter_complex
+    assert {(fade.out_ms, fade.in_ms) for fade in plan.joint_fades} == {(0, 0)}
+
+
+@pytest.mark.parametrize("first,second,options", [
+    (ShotTreatment(hold_ms=400), None, {}),
+    (ShotTreatment(transition_out="rewind"), None, {}),
+    (ShotTreatment(speed=1.1), None, {}),
+    (ShotTreatment(look="mono"), None, {"spans": ((4, 9), (11, 16))}),
+    # A silence long enough to be worth cutting out.
+    (ShotTreatment(look="mono"), None, {"words": transcript(
+        word10=TranscriptWord("word10", 5.3, 5.44))}),
+])
+def test_a_real_cut_is_still_one(first, second, options):
+    prepared = edit(first, second, **{"spans": ((4, 9), (10, 16)), **options})
+    assert not prepared.edl.shots[1].carries_on
+    (fade,) = joint_fades(prepared.edl, options.get("words", transcript()))
+    assert fade.out_ms >= 8 and fade.in_ms >= 8
+
+
+def test_a_shot_cannot_pretend_to_carry_on():
+    prepared = edit(ShotTreatment(look="mono"), None, None)
+    first, second, third = prepared.edl.shots
+    forged = replace(prepared.edl, shots=(first, replace(second, carries_on=True), third))
+    with pytest.raises(EDLRenderError, match="carry on"):
+        compile_ffmpeg_render_plan(forged, transcript())
 
 
 def test_the_sound_has_a_graph_of_its_own():

@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..models import Transcript
@@ -170,6 +170,9 @@ def joint_fades(edl: CompiledEDL, transcript: Transcript) -> tuple[JointFade, ..
     """Deterministic fade lengths for every joint of the EDL."""
     fades = []
     for outgoing, incoming in zip(edl.shots, edl.shots[1:], strict=False):
+        if incoming.carries_on:  # one voice: only the picture is cut
+            fades.append(JointFade(outgoing.shot_id, incoming.shot_id, 0, 0))
+            continue
         out_frames = outgoing.spoken_out_frame - outgoing.timeline_in_frame
         in_frames = incoming.spoken_out_frame - incoming.timeline_in_frame
         # Never longer than half a shot, whatever its silence.
@@ -403,6 +406,7 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
     expected_in_frame = 0
     known_shot_ids: set[str] = set()
     known_occurrence_ids: set[str] = set()
+    previous: CompiledShot | None = None
     for shot in edl.shots:
         _validate_safe_id(shot.shot_id, label="shot ID")
         if shot.shot_id in known_shot_ids:
@@ -433,6 +437,14 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
             raise EDLRenderError(f"shot {shot.shot_id} does not start at its acoustic onset")
         if not math.isfinite(shot.speed) or not 0.5 <= shot.speed <= 2.0:
             raise EDLRenderError(f"shot {shot.shot_id} has an unsupported speed")
+        if shot.carries_on and (
+            previous is None
+            or previous.source_out_ms != shot.source_in_ms
+            or previous.speed != shot.speed
+            or previous.spoken_out_frame != previous.timeline_out_frame
+        ):
+            raise EDLRenderError(f"shot {shot.shot_id} does not carry on the voice before it")
+        previous = shot
         if shot.timeline_in_ms != expected_in or shot.timeline_out_ms <= expected_in:
             raise EDLRenderError("EDL shots must form a contiguous positive timeline")
         expected_in = shot.timeline_out_ms
@@ -1097,6 +1109,21 @@ def _zoom_anchor(
     return min(1.0, max(0.0, (shot.framing.center_x - left) / seen)), ANCHOR_Y_FACE
 
 
+def _passages(edl: CompiledEDL, shot_to_island: Mapping[str, str]) -> dict[str, list[CompiledShot]]:
+    """The shots that speak in one breath, by the first of them. Read in one piece, the
+    voice crosses their cuts as it does in the source."""
+    passages: dict[str, list[CompiledShot]] = {}
+    current: list[CompiledShot] = []
+    for shot in edl.shots:
+        together = shot.carries_on and (
+            shot_to_island[shot.shot_id] == shot_to_island[current[-1].shot_id]
+        )
+        if not together:
+            current = passages[shot.shot_id] = []
+        current.append(shot)
+    return passages
+
+
 def compile_ffmpeg_render_plan(
     edl: CompiledEDL,
     transcript: Transcript,
@@ -1142,6 +1169,7 @@ def compile_ffmpeg_render_plan(
     shot_to_island = {
         shot_id: island.island_id for island in edl.decode_islands for shot_id in island.shot_ids
     }
+    passages = _passages(edl, shot_to_island)
 
     lines: list[str] = []
     # The dialogue chain alone, for the loudness measurement pass.
@@ -1169,9 +1197,10 @@ def compile_ffmpeg_render_plan(
         video_source_by_shot.update(dict(zip(seen_shot_ids, video_labels, strict=True)))
 
         if source_has_audio:
+            heard_shot_ids = tuple(item for item in ordered_shot_ids if item in passages)
             audio_labels = tuple(
                 f"island_{input_spec.input_index}_a_{index}"
-                for index in range(len(ordered_shot_ids))
+                for index in range(len(heard_shot_ids))
             )
             if len(audio_labels) == 1:
                 audio_line = f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]"
@@ -1180,7 +1209,7 @@ def compile_ffmpeg_render_plan(
                 audio_line = f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}"
             lines.append(audio_line)
             audio_lines.append(audio_line)
-            audio_source_by_shot.update(dict(zip(ordered_shot_ids, audio_labels, strict=True)))
+            audio_source_by_shot.update(dict(zip(heard_shot_ids, audio_labels, strict=True)))
 
     rendered_shots: list[RenderedShot] = []
     rendered_effects: list[RenderedEffect] = []
@@ -1195,9 +1224,7 @@ def compile_ffmpeg_render_plan(
         raw_video = f"v_raw_{shot_index}"
         framed_video = f"v_frame_{shot_index}"
         base_audio = f"a_base_{shot_index}"
-        speed = _number(shot.speed)
         shot_frames = shot.timeline_out_frame - shot.timeline_in_frame
-        shot_duration = _number(shot_frames / edl.fps)
         measured = (pictures or {}).get(shot.shot_id, ShotPictures())
         timing = _shot_timing(shot, edl.fps) + without_leftovers(
             measured, frames=shot.spoken_out_frame - shot.timeline_in_frame, fps=edl.fps)
@@ -1218,36 +1245,49 @@ def compile_ffmpeg_render_plan(
             width=edl.width,
             height=edl.height,
         )
-        if source_has_audio:
+        passage = passages.get(shot.shot_id)
+        if passage is not None:
+            last = passage[-1]
+            passage_out = last.source_out_ms - island.source_in_ms
+            heard_seconds = _number((last.timeline_out_frame - shot.timeline_in_frame) / edl.fps)
+            last_index = shot_index + len(passage) - 1
             joint_audio = ""
-            if shot_index > 0:
+            if shot_index > 0 and fades[shot_index - 1].in_ms:
                 joint_audio += (
                     f",afade=t=in:st=0:d={_number(fades[shot_index - 1].in_ms / 1000)}"
                 )
-            if shot_index < len(edl.shots) - 1:
-                fade_out = fades[shot_index].out_ms / 1000
-                spoken_frames = shot.spoken_out_frame - shot.timeline_in_frame
+            if last_index < len(edl.shots) - 1 and fades[last_index].out_ms:
+                fade_out = fades[last_index].out_ms / 1000
+                spoken_frames = last.spoken_out_frame - shot.timeline_in_frame
                 fade_start = max(0.0, spoken_frames / edl.fps - fade_out)
                 joint_audio += (
                     f",afade=t=out:st={_number(fade_start)}:d={_number(fade_out)}"
                 )
-            if shot.treatment is not None and shot.treatment.mutes:
-                joint_audio += f",{mute_filter(shot.treatment.mutes)}"
-            audio_line = (
-                f"[{audio_source_by_shot[shot.shot_id]}]"
-                f"atrim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
-                f"asetpts=PTS-STARTPTS,atempo={speed},aresample=48000,"
-                f"aformat=sample_rates=48000:channel_layouts=stereo,"
-                f"apad=pad_dur={shot_duration},atrim=duration={shot_duration},"
-                f"asetpts=PTS-STARTPTS{joint_audio}[{base_audio}]"
-            )
-        else:
-            audio_line = (
-                "anullsrc=r=48000:cl=stereo,"
-                f"atrim=duration={shot_duration},asetpts=PTS-STARTPTS[{base_audio}]"
-            )
-        lines.append(audio_line)
-        audio_lines.append(audio_line)
+            mutes = [
+                replace(window, in_ms=window.in_ms + late, out_ms=window.out_ms + late)
+                for item in passage if item.treatment is not None
+                for late in [item.timeline_in_ms - shot.timeline_in_ms]
+                for window in item.treatment.mutes
+            ]
+            if mutes:
+                joint_audio += f",{mute_filter(mutes)}"
+            if source_has_audio:
+                audio_line = (
+                    f"[{audio_source_by_shot[shot.shot_id]}]"
+                    f"atrim=start={_seconds(offset_in)}:end={_seconds(passage_out)},"
+                    f"asetpts=PTS-STARTPTS,atempo={_number(shot.speed)},aresample=48000,"
+                    f"aformat=sample_rates=48000:channel_layouts=stereo,"
+                    f"apad=pad_dur={heard_seconds},atrim=duration={heard_seconds},"
+                    f"asetpts=PTS-STARTPTS{joint_audio}[{base_audio}]"
+                )
+            else:
+                audio_line = (
+                    "anullsrc=r=48000:cl=stereo,"
+                    f"atrim=duration={heard_seconds},asetpts=PTS-STARTPTS[{base_audio}]"
+                )
+            lines.append(audio_line)
+            audio_lines.append(audio_line)
+            audio_concat_inputs.append(f"[{base_audio}]")
         video_label, effect_records = _apply_effects(
             lines,
             shot=shot,
@@ -1289,7 +1329,6 @@ def compile_ffmpeg_render_plan(
             f"[{normalized_video}]"
         )
         video_concat_inputs.append(f"[{normalized_video}]")
-        audio_concat_inputs.append(f"[{base_audio}]")
         rendered_shots.append(
             RenderedShot(
                 shot_id=shot.shot_id,
