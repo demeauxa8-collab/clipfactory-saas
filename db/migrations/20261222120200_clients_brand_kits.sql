@@ -73,7 +73,7 @@ begin
       raise exception 'Organization unavailable' using errcode = '42501';
     end if;
     if tg_op = 'UPDATE' and old.org_id is distinct from new.org_id
-      and not public.is_org_member(old.org_id, 'editor') then
+      and not public.is_org_member(old.org_id, 'admin') then
       raise exception 'Organization unavailable' using errcode = '42501';
     end if;
   end if;

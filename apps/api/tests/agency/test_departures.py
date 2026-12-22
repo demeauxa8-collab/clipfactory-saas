@@ -203,3 +203,34 @@ async def test_an_owner_stepping_down_leaves_the_campaigns_to_another_owner(api,
             await conn.fetchval("select user_id from campaigns where id=$1", campaign)
             == accounts["admin"]
         )
+
+
+async def test_an_editor_cannot_take_a_campaign_out_of_the_agency(pool, accounts):
+    async with pool.acquire() as conn:
+        campaign = await conn.fetchval(
+            "insert into campaigns(user_id,org_id,name) values($1,$2,'Launch') returning id",
+            accounts["editor"],
+            accounts["org_id"],
+        )
+        personal = await conn.fetchval(
+            "select id from organizations where kind='personal' and created_by=$1",
+            accounts["editor"],
+        )
+
+        async def edit(sql, *args):
+            async with conn.transaction():
+                await conn.execute("set local role authenticated")
+                await conn.execute(
+                    "select set_config('request.jwt.claim.sub',$1,true)", str(accounts["editor"])
+                )
+                return await conn.execute(sql, *args)
+
+        assert await edit("update campaigns set name='Launch 2' where id=$1", campaign) == (
+            "UPDATE 1"
+        )
+        with pytest.raises(asyncpg.InsufficientPrivilegeError):
+            await edit("update campaigns set org_id=$2 where id=$1", campaign, personal)
+        assert (
+            await conn.fetchval("select org_id from campaigns where id=$1", campaign)
+            == accounts["org_id"]
+        )
