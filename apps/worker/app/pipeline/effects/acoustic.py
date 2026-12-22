@@ -183,3 +183,42 @@ def removed_energy_ok(
         if len(frames) and float(frames.max()) > limit_db + tolerance_db:
             failures.append((start, end, float(frames.max())))
     return failures
+
+
+def extend_over_sound(
+    words: list[TranscriptWord],
+    first: int,
+    last: int,
+    env: Envelope,
+    loud_db: float,
+    *,
+    min_gap_s: float = 0.1,
+) -> tuple[list[TranscriptWord], int]:
+    """Grow word edges over sound the ASR left outside them.
+
+    The mirror of ``refine_word_clock``: a gap whose edges still carry sound above
+    ``loud_db`` (a trailing consonant, a breath onset) shrinks to its quiet core, so a
+    pause cut never clips the edge of a syllable. Returns the copy and the edits made.
+    """
+    out = list(words)
+    edits = 0
+    for i in range(first, last):
+        a, b = out[i].end, out[i + 1].start
+        if b - a <= min_gap_s:
+            continue
+        frames = env.window(a, b)
+        if not len(frames):
+            continue
+        quiet = frames <= loud_db
+        if not quiet.any():
+            new_a, new_b = b, b  # sound all the way: no pause to cut
+        else:
+            head = int(quiet.argmax())
+            tail = int(quiet[::-1].argmax())
+            new_a = a + head * env.hop_s
+            new_b = b - tail * env.hop_s
+        if new_a > a or new_b < b:
+            out[i] = replace(out[i], end=min(new_a, b))
+            out[i + 1] = replace(out[i + 1], start=max(new_b, out[i].end))
+            edits += 1
+    return out, edits

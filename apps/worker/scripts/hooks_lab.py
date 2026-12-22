@@ -30,6 +30,7 @@ from app.pipeline.effects.acoustic import (
     SilenceRules,
     decode_mono,
     envelope,
+    extend_over_sound,
     find_silences,
     refine_word_clock,
     removed_energy_ok,
@@ -191,6 +192,9 @@ def refine_clock(
         if s[0] > words[first].start and s[1] < words[last].end
     ]
     refined, changes = refine_word_clock(list(words), first, last, silences, rules)
+    # Then the reverse: word edges grow over sound left outside them, so a cut never
+    # clips a syllable or the start of a breath that belongs to a word.
+    refined, edge_edits = extend_over_sound(refined, first, last, env, qc_limit)
     # A gap is tightened only if the audio proves it silent. ASR clocks can be late or
     # early: a local re-transcription found whole words inside gaps that the word clock
     # alone called pauses.
@@ -234,6 +238,7 @@ def refine_clock(
         },
         "unverified_boundaries": unverified,
         "filler_or_breath_gaps": filler_gaps,
+        "edges_grown_over_sound": edge_edits,
     }
 
 

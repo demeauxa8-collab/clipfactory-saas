@@ -513,7 +513,12 @@ def test_only_audio_silent_gaps_can_be_tightened(tmp_path):
     ]
     t = Transcript("", words, "fr")
     refinement = module.refine_clock({"source": str(source)}, t, 0, 2, settings)
-    assert refinement["unverified_boundaries"] == [2]  # the loud 2.5-3.0 s gap is protected
+    refined = module.apply_refinement(t, refinement)
+    # The 2.5-3.0 s "gap" is sound all the way: the words grow over it, nothing to cut.
+    assert refined.words[1].end == refined.words[2].start
+    # The silent 1.0-1.5 s gap stays a pause that may be tightened.
+    assert refined.words[1].start - refined.words[0].end > 0.3
+    assert 1 not in refinement["unverified_boundaries"]
 
 
 def test_a_second_transcription_vetoes_cuts_where_it_hears_words(tmp_path):
@@ -539,8 +544,8 @@ def test_a_second_transcription_vetoes_cuts_where_it_hears_words(tmp_path):
             "-f",
             "lavfi",
             "-i",
-            # Speech-level sound only inside the two gaps, a low hum elsewhere.
-            "aevalsrc='if(between(t,1.0,1.6)+between(t,2.5,3.1),0.5,0.01)"
+            # A loud burst in the middle of each gap (quiet edges), a low hum elsewhere.
+            "aevalsrc='if(between(t,1.2,1.4)+between(t,2.7,2.9),0.5,0.01)"
             "*sin(2*PI*220*t)':s=16000:d=5",
             "-c:a",
             "aac",
@@ -556,10 +561,27 @@ def test_a_second_transcription_vetoes_cuts_where_it_hears_words(tmp_path):
 
     class Fake:
         def words_inside(self, source, start, end):
-            return ["euh"] if start < 1.5 else ["mets", "un", "fil"]
+            return ["euh"] if start < 1.5 else ["il", "faut", "partir"]
 
     t = Transcript("", words, "fr")
     refinement = module.refine_clock({"source": str(source)}, t, 0, 2, settings, Fake())
-    # Both gaps are loud; the first only holds a verbal tic, the second real words.
+    # Both gaps hold sound; the first only a verbal tic, the second real words.
     assert refinement["unverified_boundaries"] == [2]
     assert refinement["filler_or_breath_gaps"] == [{"before_word": 1, "heard": ["euh"]}]
+
+
+def test_word_edges_grow_over_sound_left_outside_them():
+    from app.pipeline.effects.acoustic import Envelope, extend_over_sound
+
+    # 10 ms frames from 1.0 s: loud until 1.10, quiet until 1.40, loud again.
+    db = np.array([-10.0] * 10 + [-50.0] * 30 + [-10.0] * 20)
+    env = Envelope(1.0, 0.01, db)
+    words = [TranscriptWord("a", 0.5, 1.0), TranscriptWord("b", 1.6, 2.0)]
+    grown, edits = extend_over_sound(words, 0, 1, env, -30.0)
+    assert edits == 1
+    assert grown[0].end == pytest.approx(1.10)
+    assert grown[1].start == pytest.approx(1.40)
+    # Sound all the way through: the gap closes, nothing left to cut.
+    loud = Envelope(1.0, 0.01, np.array([-10.0] * 60))
+    closed, _ = extend_over_sound(words, 0, 1, loud, -30.0)
+    assert closed[0].end == closed[1].start
