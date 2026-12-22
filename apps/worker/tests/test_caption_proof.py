@@ -5,6 +5,7 @@ import itertools
 import json
 import shutil
 import wave
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -153,6 +154,18 @@ async def test_a_merge_across_two_cues_leaves_no_empty_cue():
     assert cues(after) == ["demain matin on", "va sortir dans", "Paris avec parapluie"]
     assert after.captions.cues[2].timeline_out_ms == before.captions.cues[3].timeline_out_ms
     assert after.captions.cues[2].cue_id == before.captions.cues[2].cue_id
+
+
+async def test_a_word_the_plan_does_not_show_as_heard_is_left_alone():
+    spoken = transcript()
+    edit = prepared_edit(spoken)
+    cues = tuple(replace(cue, words=tuple(
+        replace(word, text="███") if word.word_id == 7 else word for word in cue.words
+    )) for cue in edit.captions.cues)
+    edit = replace(edit, captions=replace(edit.captions, cues=cues))
+    _, after, _ = await proofread(
+        FakeEar(fix(7, 9, "mots art étou", "Mozart et tout", name=True)), edit, spoken)
+    assert "que mots ███ étou ils" in text(after)
 
 
 async def test_a_split_token_shares_its_time_by_length():

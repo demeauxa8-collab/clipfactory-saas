@@ -474,14 +474,17 @@ def _pieces(word: CaptionWord, text: str) -> list[CaptionWord]:
 
 def corrected_plan(plan: CaptionPlan, corrections: Sequence[Correction]) -> CaptionPlan:
     """The same cues at the same times, with the corrected words in them."""
-    shown_in: dict[str, set[int]] = {}
+    shown_in: dict[str, dict[int, str]] = {}
     for cue in plan.cues:
-        shown_in.setdefault(cue.shot_id, set()).update(word.word_id for word in cue.words)
+        shown_in.setdefault(cue.shot_id, {}).update(
+            (word.word_id, word.text.strip()) for word in cue.words)
     cues: list[list[CaptionWord]] = []
     for cue in plan.cues:
-        # A replay may show only part of a corrected passage: that part stays.
+        # Only where the ASR's own words are shown, all of them: a replay may hold
+        # part of a corrected passage, and the plan may have masked a word.
+        shown_words = shown_in[cue.shot_id]
         texts = {word_id: text for one in corrections
-                 if set(one.word_ids) <= shown_in[cue.shot_id]
+                 if [shown_words.get(i) for i in one.word_ids] == list(one.heard)
                  for word_id, text in zip(one.word_ids, one.texts, strict=True)}
         shown: list[CaptionWord] = []
         for word in cue.words:
