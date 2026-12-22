@@ -1810,9 +1810,9 @@ async def render_compiled_edl(
     # Loudnorm reads seconds ahead of what it lets out. In one graph with the pictures,
     # every 1080x1920 frame of the clip ends up waiting for it: 6 to 10 GB measured on
     # 45 s, against 1 to 3 GB for the same file when the sound has a graph of its own.
-    apart = tool_sounds or treated
-    picture_graph = [plan.video_filter_complex if apart else plan.filter_complex]
-    sound_graph = [plan.audio_filter_complex] if apart else []
+    # Every edit is rendered that way, treated or not.
+    picture_graph = [plan.video_filter_complex]
+    sound_graph = [plan.audio_filter_complex]
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
         escaped = _escape_subtitles_filter_path(subtitles_path)
@@ -1829,7 +1829,7 @@ async def render_compiled_edl(
         loudnorm_filter=loudnorm_filter,
     )
     sound_graph.extend(audio_graph)
-    graphs = [picture_graph, sound_graph] if apart else [picture_graph + sound_graph]
+    graphs = [picture_graph, sound_graph]
     intended_seconds = edl.duration_frames / edl.fps
 
     cmd = [
