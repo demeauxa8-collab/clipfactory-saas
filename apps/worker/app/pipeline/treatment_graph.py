@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from .treatments import (
     WHIP_FRAMES,
@@ -38,6 +39,20 @@ WHIP_TRAVEL = (0.04, 0.16, 0.40, 0.78)
 FLASH_DECAY = (1.0, 0.55, 0.20)
 
 _BLUR = "avgblur=sizeX={radius}:sizeY=1"
+
+
+@dataclass(frozen=True)
+class ShotLight:
+    """How bright a framed shot is: 10th percentile, mean and 90th percentile of
+    its luma. A look starts from there: one fixed curve would crush a face filmed
+    at dusk and wash out a face filmed at noon."""
+
+    low: int
+    mean: int
+    high: int
+
+
+NEUTRAL_LIGHT = ShotLight(40, 95, 180)
 
 
 def number(value: float) -> str:
@@ -105,6 +120,53 @@ def zoom_filter(
         f"x2={left}:y2={bottom}:x3={right}:y3={bottom}:"
         "sense=source:interpolation=cubic:eval=frame"
     )
+
+
+# --- looks ----------------------------------------------------------------------
+
+
+def _graded_luma(
+    light: ShotLight, *, black: float, headroom: int, middle: float,
+    gamma: tuple[float, float], contrast: float, floor: int, reach: int,
+) -> str:
+    """A tone curve placed on the light of the shot, as an FFmpeg expression.
+
+    The shadows of the shot go to ``floor``, its mean to ``middle`` of the range,
+    then a sine S-curve of strength ``contrast`` spreads what is around it.
+    """
+    dark = min(48.0, 16 + black * (light.low - 16))
+    bright = min(235.0, max(light.high + headroom, dark + 60))
+    mean = min(0.95, max(0.05, (light.mean - dark) / (bright - dark)))
+    power = min(gamma[1], max(gamma[0], math.log(middle) / math.log(mean)))
+    x = f"pow(clip((val-{number(dark)})/{number(bright - dark)},0,1),{power:.3f})"
+    return f"{floor}+{reach}*({x}-{contrast}*sin(2*PI*{x})/(2*PI))"
+
+
+def _append_look(
+    lines: list[str], *, source: str, target: str, look: str, light: ShotLight,
+    width: int, height: int,
+) -> None:
+    if look == "mono":
+        # Silver print: deep blacks, bright skin, a little grain.
+        luma = _graded_luma(light, black=0.75, headroom=28, middle=0.44, gamma=(0.6, 1.3),
+                            contrast=0.65, floor=16, reach=216)
+        lines.append(
+            f"[{source}]lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.2:dither=0,"
+            f"noise=c0_seed=5:c0s=9:c0f=t[{target}]"
+        )
+        return
+    # A memory: faded blacks, washed warm colours, light spilling over its edges.
+    luma = _graded_luma(light, black=0.35, headroom=40, middle=0.41, gamma=(0.8, 1.3),
+                        contrast=0.2, floor=30, reach=180)
+    lines += [
+        f"[{source}]lutyuv=y='{luma}':u='121+(val-128)*0.5':v='132+(val-128)*0.5',"
+        f"split=2[{target}_sharp][{target}_wide]",
+        f"[{target}_wide]scale={width // 4}:{height // 4}:flags=fast_bilinear,"
+        f"gblur=sigma={number(width / 77)},scale={width}:{height}:flags=bilinear[{target}_glow]",
+        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.4:"
+        "c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1,"
+        f"vignette=angle=PI/4.8:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
+    ]
 
 
 # --- transitions ----------------------------------------------------------------
@@ -219,8 +281,10 @@ def append_treated_pictures(
     width: int,
     height: int,
     anchor: tuple[float, float],
+    light: ShotLight,
 ) -> str:
-    """Every picture tool of one shot, in the order a compositor stacks them."""
+    """Every picture tool of one shot, in the order a compositor stacks them:
+    camera, look, light, then the cut."""
     t = treatment or CompiledTreatment()
     spoken = shot_frames - t.tail_frames
     visible = spoken + t.hold_frames
@@ -233,13 +297,19 @@ def append_treated_pictures(
         chain.append(zoom_filter(
             t.zooms, fps=fps, width=width, height=height, anchor_x=anchor[0], anchor_y=anchor[1]
         ))
+    if t.look != "none":
+        graded = f"v_look_{shot_index}"
+        lines.append(f"[{source_label}]{','.join(chain)}[{graded}_in]")
+        _append_look(lines, source=f"{graded}_in", target=graded, look=t.look, light=light,
+                     width=width, height=height)
+        source_label, chain = graded, []
     if t.hold_frames:
         # A fade that would need far longer than the hold: only its start is seen.
         chain.append(f"fade=t=out:s={spoken}:n={round(t.hold_frames / HOLD_DIM)}")
     chain += _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
                             frames=visible)
     label = f"v_tool_{shot_index}"
-    lines.append(f"[{source_label}]{','.join(chain)},setsar=1[{label}]")
+    lines.append(f"[{source_label}]{','.join([*chain, 'setsar=1'])}[{label}]")
     for active, is_leaving in ((entering == "whip", False), (leaving == "whip", True)):
         if active:
             target = f"v_whip_{shot_index}_{'out' if is_leaving else 'in'}"

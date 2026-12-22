@@ -22,7 +22,16 @@ from typing import Literal
 from ..models import Transcript
 from .captions import BASE_FONT_SIZE, MAX_LINE_CHARS, MIN_FONT_SIZE, _layout_lines
 from .edl import CaptionTheme, CompiledEDL, CompiledShot
-from .opening import DEFAULT_HOOK_SECONDS, hook_events, hook_style_line
+from .opening import (
+    DEFAULT_HOOK_SECONDS,
+    HOOK_BAND_ALPHA,
+    HOOK_BAND_TOP,
+    HOOK_LAYER,
+    HOOK_STYLE_NAME,
+    hook_events,
+    hook_style_line,
+    text_width_ems,
+)
 
 
 class EDLCaptionError(ValueError):
@@ -80,6 +89,21 @@ _PAUSE_CUT_MS = 300
 _MASK_CHARS = (3, 8)
 _MASK_CHAR_EMS = 0.5
 _MASK_HEIGHT_EMS = 0.66
+# The word the shot is about: alone on the last line of its cue, larger, in the
+# accent colour. It lands when it is said and never pushes its neighbours.
+_EMPHASIS_SCALE = 1.36
+_EMPHASIS_MIN_MS = 400  # said in 150 ms, it still has to be seen
+_EMPHASIS_MAX_WIDTH = 940
+_EMPHASIS_POP = "\\fscx82\\fscy82\\t(0,90,0.6,\\fscx107\\fscy107)\\t(90,190,\\fscx100\\fscy100)"
+# A label speaks with the hook's voice (same band, same type), smaller. Above the
+# captions on a wide shot; on a face, up where the hook was: the captions already
+# sit against the chin.
+LABEL_FONT_SIZE = 60
+_LABEL_MAX_WIDTH = 920
+_LABEL_PADDING = (32, 20)
+_LABEL_FADE_MS = 120
+_LABEL_RISE = 14
+_LABEL_GAP_ABOVE_CAPTIONS = 36
 _SENTENCE_WORD_END_TOLERANCE_SECONDS = 0.025
 
 
@@ -211,6 +235,7 @@ class CaptionWord:
     timeline_in_ms: int
     timeline_out_ms: int
     masked: bool = False
+    emphasis: bool = False
 
 
 @dataclass(frozen=True)
@@ -228,11 +253,23 @@ class CaptionCue:
 
 
 @dataclass(frozen=True)
+class LabelCue:
+    """One on-screen label, by the top of its band."""
+
+    shot_id: str
+    text: str
+    top_y: int
+    timeline_in_ms: int
+    timeline_out_ms: int
+
+
+@dataclass(frozen=True)
 class CaptionPlan:
     """A deterministic, renderer-independent caption representation."""
 
     duration_ms: int
     cues: tuple[CaptionCue, ...]
+    labels: tuple[LabelCue, ...] = ()
 
 
 def _format_ass_time(milliseconds: int) -> str:
@@ -347,6 +384,7 @@ def _caption_words_for_shot(
     words: list[CaptionWord] = []
     seen_occurrences: set[str] = set()
     muted = shot.treatment.muted_word_ids if shot.treatment else frozenset()
+    emphasised = shot.treatment.emphasis_word_ids if shot.treatment else ()
     for occurrence in sorted(
         shot.word_occurrences,
         key=lambda item: (item.timeline_in_ms, item.timeline_out_ms, item.occurrence_id),
@@ -390,6 +428,7 @@ def _caption_words_for_shot(
                 timeline_in_ms=occurrence.timeline_in_ms,
                 timeline_out_ms=occurrence.timeline_out_ms,
                 masked=masked,
+                emphasis=occurrence.word_id in emphasised,
             )
         )
     return tuple(words)
@@ -421,7 +460,11 @@ def _groups(
     current: list[CaptionWord] = []
     for word in words:
         gap = word.timeline_in_ms - current[-1].timeline_out_ms if current else 0
-        semantic_boundary = bool(current and current[-1].word_id in semantic_break_after_word_ids)
+        # An emphasised word closes its cue: it is the last thing read, and two
+        # of them never share a cue.
+        semantic_boundary = bool(current) and (
+            current[-1].word_id in semantic_break_after_word_ids or current[-1].emphasis
+        )
         if current and (semantic_boundary or gap >= _PAUSE_CUT_MS):
             phrases.append(tuple(current))
             current = []
@@ -433,9 +476,11 @@ def _groups(
     for phrase in phrases:
         cue_count = (len(phrase) + max_words - 1) // max_words
         base_size, larger_cues = divmod(len(phrase), cue_count)
+        sizes = [base_size + (1 if i < larger_cues else 0) for i in range(cue_count)]
+        if phrase[-1].emphasis:
+            sizes.reverse()  # "le plus riche" says more than "riche" on its own
         cursor = 0
-        for cue_index in range(cue_count):
-            cue_size = base_size + (1 if cue_index < larger_cues else 0)
+        for cue_size in sizes:
             groups.append(phrase[cursor : cursor + cue_size])
             cursor += cue_size
     # Several ASR words can start on the same output frame, including words
@@ -448,6 +493,25 @@ def _groups(
             group = resolved.pop() + group
         resolved.append(group)
     return resolved
+
+
+def _held_words(
+    words: tuple[CaptionWord, ...], *, edl: CompiledEDL, shot: CompiledShot
+) -> tuple[CaptionWord, ...]:
+    """Words that stay on screen longer than they are said: an emphasised one long
+    enough to be read, and the last one over a held picture."""
+    assert shot.treatment is not None
+    hold = shot.treatment.hold_frames
+    visible_ms = round((shot.spoken_out_frame + hold) * 1000 / edl.fps)
+    held = [
+        replace(word, timeline_out_ms=max(
+            word.timeline_out_ms, min(word.timeline_in_ms + _EMPHASIS_MIN_MS, visible_ms)
+        )) if word.emphasis else word
+        for word in words
+    ]
+    if hold:
+        held[-1] = replace(held[-1], timeline_out_ms=visible_ms)
+    return tuple(held)
 
 
 def build_caption_plan(
@@ -478,12 +542,8 @@ def build_caption_plan(
         style = THEME_STYLES[shot.caption_theme]
         zone = _safe_zone_for_shot(shot, safe_zones)
         words = _caption_words_for_shot(shot, transcript)
-        if words and shot.treatment and shot.treatment.hold_frames:
-            # The picture stops and dims, the last words stay lit.
-            held = shot.spoken_out_frame + shot.treatment.hold_frames
-            words = (*words[:-1], replace(
-                words[-1], timeline_out_ms=round(held * 1000 / edl.fps)
-            ))
+        if words and shot.treatment:
+            words = _held_words(words, edl=edl, shot=shot)
         for group_index, group in enumerate(
             _groups(
                 words,
@@ -506,7 +566,63 @@ def build_caption_plan(
                     timeline_out_ms=end,
                 )
             )
-    return CaptionPlan(duration_ms=edl.duration_ms, cues=tuple(cues))
+    return CaptionPlan(
+        duration_ms=edl.duration_ms, cues=tuple(cues), labels=_label_cues(edl, safe_zones)
+    )
+
+
+def _label_cues(
+    edl: CompiledEDL, safe_zones: Mapping[str, CaptionSafeZone] | None
+) -> tuple[LabelCue, ...]:
+    cues: list[LabelCue] = []
+    for shot in edl.shots:
+        if shot.treatment is None or not shot.treatment.labels:
+            continue
+        top = HOOK_BAND_TOP
+        if shot.framing.mode not in {"locked_face", "follow_primary_face"}:
+            # Two lines of captions, then the label.
+            captions_top = (
+                1920 - _safe_zone_for_shot(shot, safe_zones).margin_v
+                - 2 * THEME_STYLES[shot.caption_theme].font_size
+            )
+            top = captions_top - _LABEL_GAP_ABOVE_CAPTIONS - _label_height()
+        for label in shot.treatment.labels:
+            cues.append(LabelCue(
+                shot.shot_id, label.text, top,
+                round((shot.timeline_in_frame + label.in_frame) * 1000 / edl.fps),
+                round((shot.timeline_in_frame + label.out_frame) * 1000 / edl.fps),
+            ))
+    return tuple(cues)
+
+
+def _label_height() -> int:
+    return LABEL_FONT_SIZE + 2 * _LABEL_PADDING[1]
+
+
+def _label_events(cue: LabelCue) -> list[str]:
+    """The band and its text, rising into place while they fade in."""
+    ems = text_width_ems(cue.text)
+    size = min(LABEL_FONT_SIZE, int(_LABEL_MAX_WIDTH / ems))
+    width, height = round(ems * size) + 2 * _LABEL_PADDING[0], _label_height()
+
+    def event(layer: int, y: int, tags: str, content: str) -> str:
+        move = f"\\move(540,{y + _LABEL_RISE},540,{y},0,{_LABEL_FADE_MS})"
+        return (
+            f"Dialogue: {layer},{_format_ass_time(cue.timeline_in_ms)},"
+            f"{_format_ass_time(cue.timeline_out_ms)},{HOOK_STYLE_NAME},,0,0,0,,"
+            f"{{\\an8{move}\\fad({_LABEL_FADE_MS},{_LABEL_FADE_MS}){tags}}}{content}"
+        )
+
+    return [
+        event(
+            HOOK_LAYER, cue.top_y, f"\\1c&H000000&\\1a&H{HOOK_BAND_ALPHA}&\\p1",
+            f"m 0 0 l {width} 0 l {width} {height} l 0 {height}{{\\p0}}",
+        ),
+        event(
+            HOOK_LAYER + 1, cue.top_y + round((height - size) / 2 + 0.05 * size),
+            f"\\fs{size}", _ass_text(cue.text),
+        ),
+    ]
 
 
 def _mask_bar(characters: int, *, font_size: int) -> str:
@@ -519,6 +635,32 @@ def _mask_bar(characters: int, *, font_size: int) -> str:
         f"l {width} {height - r} b {width} {height} {width} {height} {width - r} {height} "
         f"l {r} {height} b 0 {height} 0 {height} 0 {height - r} l 0 {r} b 0 0 0 0 {r} 0{{\\p0}}"
     )
+
+
+def _emphasis_events(cue: CaptionCue, *, start: int, end: int, active_index: int) -> list[str]:
+    """A cue that ends on its emphasised word, placed line by line: the words
+    before it above, then the word itself, popping in when it is said."""
+    style = THEME_STYLES[cue.theme]
+    word = cue.words[-1]
+    text = _ass_text(word.text)
+    size = min(
+        round(_EMPHASIS_SCALE * style.font_size),
+        int(_EMPHASIS_MAX_WIDTH / text_width_ems(text)),
+    )
+    bottom = 1920 - cue.margin_v
+    head = (
+        f"Dialogue: 0,{_format_ass_time(start)},{_format_ass_time(end)},{cue.style_name},,0,0,0,,"
+    )
+    events: list[str] = []
+    if len(cue.words) > 1:
+        before = _cue_text(replace(cue, words=cue.words[:-1]), active_index=active_index)
+        events.append(f"{head}{{\\an2\\pos(540,{bottom - size})}}{before}")
+    if active_index == len(cue.words) - 1:
+        events.append(
+            f"{head}{{\\an5\\pos(540,{bottom - size // 2})\\fs{size}\\c&H{HIGHLIGHT_BGR}&"
+            f"{_EMPHASIS_POP}}}{text}"
+        )
+    return events
 
 
 def _cue_text(cue: CaptionCue, *, active_index: int) -> str:
@@ -566,6 +708,7 @@ def render_ass(
     if hook_text:
         hook = hook_events(hook_text, end_seconds=min(hook_seconds, plan.duration_ms / 1000.0))
     lines = [*hook]
+    held_until = 0
     for cue_index, cue in enumerate(plan.cues):
         if cue.theme not in THEME_STYLES:
             raise EDLCaptionError(f"cue {cue.cue_id}: unsupported theme")
@@ -574,9 +717,14 @@ def render_ass(
             if cue_index + 1 < len(plan.cues)
             else plan.duration_ms
         )
+        if cue.words[-1].emphasis and cue_index + 1 < len(plan.cues):
+            # It may stay over the start of the next cue, never past half of it.
+            following = plan.cues[cue_index + 1]
+            middle = (following.timeline_in_ms + following.timeline_out_ms) // 2
+            cue_limit = max(cue_limit, min(cue.timeline_out_ms, middle))
         emitted = 0
         for index, word in enumerate(cue.words):
-            start = word.timeline_in_ms
+            start = max(word.timeline_in_ms, held_until)
             end = (
                 cue.words[index + 1].timeline_in_ms
                 if index + 1 < len(cue.words)
@@ -587,6 +735,10 @@ def render_ass(
                 # Tied ASR timestamps share the next visible active-word event;
                 # the whole cue stays visible, without two superimposed lines.
                 continue
+            if cue.words[-1].emphasis:
+                lines += _emphasis_events(cue, start=start, end=end, active_index=index)
+                emitted += 1
+                continue
             lines.append(
                 "Dialogue: 0,"
                 f"{_format_ass_time(start)},{_format_ass_time(end)},"
@@ -595,7 +747,10 @@ def render_ass(
             emitted += 1
         if not emitted:
             raise EDLCaptionError(f"cue {cue.cue_id}: no visible ASS interval")
-    return ass_header(with_hook=bool(hook)) + "\n".join(lines) + ("\n" if lines else "")
+        held_until = cue_limit if cue.words[-1].emphasis else 0
+    lines += [event for label in plan.labels for event in _label_events(label)]
+    with_hook = bool(hook or plan.labels)
+    return ass_header(with_hook=with_hook) + "\n".join(lines) + ("\n" if lines else "")
 
 
 def write_ass_for_edl(
