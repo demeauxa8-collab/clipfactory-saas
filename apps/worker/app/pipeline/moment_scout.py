@@ -14,6 +14,13 @@ The replay curve is a hint, never the judge: on a tutorial, people replay the
 steps they copy, not the moments that make a clip. It is shown to the model as
 marks on the transcript and weighs a little in the ranking.
 
+The subject alone does not make a clip break through. On 3,020 pairs of French
+Shorts (same channel, same weeks, twice the views or more), announcing or
+selling something loses (38 % of the pairs), advice is neutral (50 %) and so are
+money, shock and confessions. Conflict, danger, the forbidden and famous names
+win together 57 % of the time, and so does telling the story of someone: enough
+to choose between two moments of the same strength, no more.
+
 The model names clause IDs only. Code owns the clock, drops overlaps and
 self-promotion, and keeps the list varied.
 """
@@ -37,13 +44,13 @@ SCOUT_REASONING_EFFORT = "medium"
 SCOUT_MOMENTS = 12
 MAX_LINKS = 2
 
-# What a moment is made of. "conseil" and "promo" exist so that the model can
-# say it, and code can rank them last.
+# What a moment is made of. "promo" exists so that the model can say it, and code
+# can leave it out.
 KINDS = (
     "celebrite", "argent", "interdit", "danger", "conflit", "confession", "humour", "choc",
     "histoire", "jamais_vu", "conseil", "promo",
 )
-_KIND_PENALTY = {"conseil": 2.0, "promo": 6.0}
+_KIND_WEIGHT = {"promo": -6.0} | dict.fromkeys(("conflit", "danger", "interdit", "celebrite"), 0.4)
 MAX_SAME_KIND = 2
 MIN_STOP = 4  # below this a moment is only used when nothing else is left
 MIN_MOMENT_SECONDS = 3.0
@@ -63,7 +70,8 @@ _SCOUT_SYSTEM = """Tu es le repéreur d'une équipe de clippeurs dont les clips 
 Le seul test qui compte : quelqu'un qui n'a JAMAIS entendu parler de cette chaîne, le pouce prêt à défiler. Pourquoi s'arrête-t-il ? Pourquoi reste-t-il jusqu'au bout ? À qui l'envoie-t-il ?
 
 Ce qui arrête un inconnu : un nom que tout le monde connaît ; une somme, un prix, un écart énorme ; un lieu interdit, des coulisses, un secret ; un danger ; un conflit, un désaccord, une insulte, un malaise ; une confession, une honte, une larme ; un fou rire ; une affirmation qui choque ou contredit ce que tout le monde croit ; une histoire dont on veut la fin ; une chose qu'on n'a jamais vue.
-Ce qui ne l'arrête pas : la promotion de la boîte ou du programme de l'intervenant, les conseils généraux, les présentations, les remerciements, le jargon, « c'était incroyable » sans rien montrer.
+Ce qui ne l'arrête pas : la promotion de la boîte ou du programme de l'intervenant, l'annonce d'un épisode, d'une date ou d'une collaboration, la présentation d'un invité, les remerciements, le jargon, un thème général sans cas précis, « c'était incroyable » sans rien montrer. Tout cela est du type "promo" dès que quelqu'un vend ou annonce quelque chose.
+Un moment se raconte en 20 à 40 secondes : une scène, pas un chapitre. À force égale, prends celui qui raconte ce qui arrive à quelqu'un de précis plutôt que celui qui explique une méthode.
 
 Pour chaque moment :
 - "from" et "to" : les propositions (U0012) qui vont de la mise en place à la fin de la révélation. Uniquement des identifiants du transcript. Prends assez large pour que le monteur ait le début ET la fin de l'histoire.
@@ -138,12 +146,11 @@ class Moment:
 
     @property
     def strength(self) -> float:
-        """The scout's mark, minus what never makes a clip, plus a little of
-        what the audience already replays."""
+        """The scout's mark, plus the little that views and replays add to it."""
         bonus = 0.0
         if self.replayed is not None:
             bonus = next((b for floor, b in _REPLAY_BONUS if self.replayed >= floor), 0.0)
-        return self.stop - _KIND_PENALTY.get(self.kind, 0.0) + bonus
+        return self.stop + _KIND_WEIGHT.get(self.kind, 0.0) + bonus
 
     def record(self) -> dict[str, Any]:
         return {

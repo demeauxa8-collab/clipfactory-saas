@@ -1,10 +1,12 @@
 """A fictional episode shared by the montage tests, and the story told to the
-editor as its example, rebuilt with its own word numbers."""
+editor as its example, rebuilt with its own word numbers and its silences."""
 
 import re
+from itertools import pairwise
 
 from app.models import Transcript, TranscriptSentence, TranscriptWord
 from app.pipeline.montage_editor import EXAMPLE_EXTRACT
+from app.pipeline.voice_clock import removable_pauses
 
 # Six words each: 2.9 s per sentence at two words per second.
 EPISODE = [
@@ -43,11 +45,17 @@ def example_transcript():
     lines = EXAMPLE_EXTRACT.splitlines()
     clocks = [float(re.match(r"\[([\d.]+)\]", line).group(1)) for line in lines]
     for line, clock, following in zip(lines, clocks, [*clocks[1:], clocks[-1] + 2.4], strict=True):
-        tokens = re.findall(r"(\d+)·(\S+)", line)
-        silence = 0.9 if line.endswith("//") else 0.4
+        tokens = re.findall(r"(\d+)·(\S+(?: [!?:])?)", line)
+        silence = 0.9 if line.endswith("//") or line is lines[-1] else 0.4
         length = (following - clock - silence) / len(tokens)
         for position, (number, text) in enumerate(tokens):
             assert int(number) == len(words)
             words.append(TranscriptWord(text, clock + position * length,
                                         clock + (position + 1) * length))
     return Transcript(" ".join(w.word for w in words), words, language="fr")
+
+
+def silences(transcript, *, least=0.25):
+    """Every gap between two words, as the sound would show it."""
+    quiet = [(a.end, b.start) for a, b in pairwise(transcript.words) if b.start - a.end >= least]
+    return removable_pauses(transcript, quiet)

@@ -71,10 +71,12 @@ class FakeModels:
         if system.startswith("Tu es le repéreur"):
             self.scouted = request
             payload = {"moments": self.moments}
-        elif system.startswith("Tu es un monteur de clips courts"):
+        elif system.startswith("Tu es le monteur"):
             self.edit_requests.append(request)
             answers = self.edits[request["moment"]["question"]]
             payload = answers.pop(0) if len(answers) > 1 else answers[0]
+            if isinstance(payload, Exception):
+                raise payload
         elif system.startswith("Tu es directeur éditorial"):
             self.checked.append(request["clips"])
             # What each clip says, without the extract around it.
@@ -113,8 +115,9 @@ def montage_pipeline(editorial_pipeline):  # noqa: F811
     return editorial_pipeline
 
 
-async def _run(pool, account, pipeline, models, target):
-    pipeline.monkeypatch.setattr(runner, "transcribe", AsyncMock(return_value=_transcript()))
+async def _run(pool, account, pipeline, models, target, transcript=None):
+    pipeline.monkeypatch.setattr(
+        runner, "transcribe", AsyncMock(return_value=transcript or _transcript()))
     pipeline.monkeypatch.setattr(runner, "_provider_pair", lambda: (models, None))
     job_id = await _job(pool, account, target=target)
     await runner.run_job(pool, job_id)
@@ -160,7 +163,7 @@ async def test_a_clip_opens_on_its_end_and_the_best_one_is_delivered_first(
     assert all(r["structure_demandee"] not in r["structures_des_autres_clips"] for r in first)
     assert models.scouted["episode"].startswith("U0001 [0.0-3.0] mot0x0")
     record = json.loads(clips[1]["segments"])[0]["montage"]
-    assert record["method"] == "montage_v2" and record["structure"] == "fin_au_debut"
+    assert record["method"] == "montage_v3" and record["structure"] == "fin_au_debut"
     assert record["plans"][0]["out"] == "rewind" and record["plans"][0]["hold_ms"] == 500
     assert record["review"]["score"] == 8 and record["retouched"] is False
     report = montage_pipeline.checkpoints["editorial"]["report"]
@@ -175,7 +178,7 @@ async def test_a_clip_that_did_not_hold_a_stranger_is_edited_again(
     db_pool, account, montage_pipeline
 ):
     shorter = _edit("Alpha", 1)
-    shorter["plans"] = [shorter["plans"][0], _plan(3, 4), shorter["plans"][-1]]
+    shorter["plans"] = [shorter["plans"][0], _plan(3, 5), shorter["plans"][-1]]
     models = FakeModels(
         moments=[_moment("Alpha", 1, 10, stop=9), _moment("Beta", 13, 22)],
         edits={"Alpha": [_edit("Alpha", 1), shorter], "Beta": [_edit("Beta", 13)]},
@@ -186,7 +189,7 @@ async def test_a_clip_that_did_not_hold_a_stranger_is_edited_again(
     assert job["status"] == "completed", job["error_message"]
     again = models.requests_for("Alpha")[1]
     assert "Il serait parti à 5 s : Trop long avant la réponse" in again["retour_d_un_spectateur"]
-    assert _shots(montage_pipeline.renders[2]) == [(54, 57), (12, 23), (54, 59)]
+    assert _shots(montage_pipeline.renders[2]) == [(54, 57), (12, 29), (54, 59)]
     record = json.loads(clips[1]["segments"])[0]["montage"]
     assert clips[1]["title"] == "Alpha" and record["retouched"] is True
     report = montage_pipeline.checkpoints["editorial"]["report"]
@@ -231,6 +234,62 @@ async def test_a_clip_the_check_dislikes_goes_back_to_the_editor_before_any_rend
     report = montage_pipeline.checkpoints["editorial"]["report"]
     assert report["corrected"] == 2 and report["renders"] == 1
     assert [r["reason"] for r in report["rejected"]] == ["not_standalone"]
+
+
+async def test_nothing_that_breaks_later_loses_a_clip_already_rendered(
+    db_pool, account, montage_pipeline
+):
+    """22 December: six good renders were thrown away by one failed retouch."""
+    broke = RuntimeError("request blocked: budget exhausted")
+    models = FakeModels(
+        moments=[_moment("Alpha", 1, 10, stop=9)], edits={"Alpha": [_edit("Alpha", 1), broke]})
+    montage_pipeline.reviews += [_seen(3)]
+    job, clips = await _run(db_pool, account, montage_pipeline, models, target=1)
+    assert job["status"] == "completed", job["error_message"]
+    assert [c["title"] for c in clips] == ["Alpha"]
+    report = montage_pipeline.checkpoints["editorial"]["report"]
+    assert report["rejected"][-1]["reason"] == "retouch:RuntimeError" and report["clips"] == 1
+
+    # A second batch that breaks keeps what the first one rendered...
+    models = FakeModels(
+        moments=[_moment("Alpha", 1, 10, stop=9), _moment("Beta", 13, 22),
+                 _moment("Gamma", 25, 34), _moment("Delta", 37, 46, stop=6),
+                 _moment("Omega", 23, 24, stop=5)],
+        edits={"Alpha": [_edit("Alpha", 1)], "Beta": [{"plans": []}], "Gamma": [{"plans": []}],
+               "Delta": [{"plans": []}], "Omega": [broke]})
+    job, clips = await _run(db_pool, account, montage_pipeline, models, target=2)
+    assert job["status"] == "completed", job["error_message"]
+    assert [c["title"] for c in clips] == ["Alpha"]
+    # ...and with nothing rendered, the job fails and the report still says why.
+    models = FakeModels(moments=[_moment("Alpha", 1, 10)], edits={"Alpha": [broke]})
+    job, clips = await _run(db_pool, account, montage_pipeline, models, target=1)
+    assert job["status"] == "failed" and clips == []
+    assert montage_pipeline.checkpoints["editorial"]["report"]["moments"]
+
+
+async def test_a_silence_heard_in_the_source_is_cut_out(db_pool, account, montage_pipeline):
+    """The ASR counts 1.2 s of silence inside word 9; the sound knows better."""
+    talk = _transcript()
+    for word in talk.words[9:]:
+        word.start += 1.2 if word is not talk.words[9] else 0.0
+        word.end += 1.2
+    for sentence in talk.sentences[1:]:
+        sentence.start += 1.2 if sentence is not talk.sentences[1] else 0.0
+        sentence.end += 1.2
+    levels = [-20.0] * round(talk.words[-1].end * 100)
+    levels[450:570] = [-80.0] * 120
+    montage_pipeline.monkeypatch.setattr(runner, "sound_levels", AsyncMock(return_value=levels))
+    models = FakeModels(moments=[_moment("Alpha", 1, 10)], edits={"Alpha": [_edit("Alpha", 1)]})
+    job, clips = await _run(db_pool, account, montage_pipeline, models, target=1, transcript=talk)
+    assert job["status"] == "completed", job["error_message"]
+    render, = montage_pipeline.renders
+    assert _shots(render) == [(54, 57), (0, 8), (9, 11), (18, 23), (54, 59)]
+    _, before, after, *_ = render["prepared"].edl.shots
+    assert 4_450 <= before.source_out_ms <= 4_600 and 5_600 <= after.source_in_ms <= 5_700
+    assert montage_pipeline.checkpoints["editorial"]["report"]["sound_read"] is True
+    # The record of the montage is written once, not on every shot.
+    rows = json.loads(clips[0]["segments"])
+    assert "montage" in rows[0] and not any("montage" in row for row in rows[1:])
 
 
 async def test_an_invented_hook_is_never_burned(db_pool, account, montage_pipeline):
