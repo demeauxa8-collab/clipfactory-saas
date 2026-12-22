@@ -56,23 +56,21 @@ class ShotLight:
 
 NEUTRAL_LIGHT = ShotLight(40, 95, 180)
 
-# Episodes are edited videos: they cut where a sentence ends, right where our shots
-# do. Left alone, one frame of the next picture flickers at the end of the shot.
-SOURCE_CUT_SCORE = 8.0  # of ``scdet``: hand-held moves stay under 7, cuts start at 11
-LEFTOVER_MS = 250  # longer than this, it is a picture the viewer has time to see
-
 
 @dataclass(frozen=True)
 class ShotPictures:
     """What was measured on the frames of a shot, before the render.
 
-    ``first`` and ``end`` bound the frames that belong to it: the source had not
-    cut yet before them, or had already cut after them.
+    ``first`` and ``end`` bound the frames that belong to it: the source shows something
+    else before and after them. A cutaway starts ``slide_ms`` later than it was asked to
+    (earlier when negative) and runs at ``pace``, to stay inside one picture.
     """
 
     light: ShotLight = NEUTRAL_LIGHT
     first: int = 0
     end: int | None = None
+    slide_ms: int = 0
+    pace: float = 1.0
 
     def own_anchors(self, anchors: Sequence[ZoomAnchor]) -> tuple[ZoomAnchor, ...]:
         """The points a zoom turns around, without the ones of the leftovers: the
@@ -84,19 +82,6 @@ class ShotPictures:
             and (self.end is None or anchor.from_frame < self.end)
         ]
         return (*(replace(anchor, from_frame=0) for anchor in opening), *later)
-
-
-def own_frames(scores: Sequence[float], *, fps: int) -> tuple[int, int | None]:
-    """The frames of a shot between two leftovers of its neighbours in the source,
-    from how much each frame differs from the one before it.
-
-    One frame more is taken off each side: the cut may be blended.
-    """
-    limit, count = round(LEFTOVER_MS * fps / 1000), len(scores)
-    cuts = [index for index, score in enumerate(scores) if index and score >= SOURCE_CUT_SCORE]
-    first = max((cut + 1 for cut in cuts if cut <= limit), default=0)
-    end = min((cut - 1 for cut in cuts if count - cut <= limit and cut - 1 > first), default=None)
-    return (first, end) if first < count else (0, None)
 
 
 @dataclass(frozen=True)

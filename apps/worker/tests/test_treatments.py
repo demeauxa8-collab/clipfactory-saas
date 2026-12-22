@@ -20,7 +20,6 @@ from app.pipeline.treatment_graph import (
     ShotLight,
     ShotPictures,
     ZoomAnchor,
-    own_frames,
     zoom_expression,
 )
 from app.pipeline.treatments import (
@@ -561,28 +560,9 @@ def test_only_a_look_on_a_measured_face_reads_its_light():
     shots = [edit(ShotTreatment(look="mono"), ShotTreatment(zooms=(ZoomKey(20, 1.1),)), None,
                   tracks=tracks).edl.shots[0:2] for tracks in (seen, [()] * 3)]
     (measured, plain), (unseen, _) = shots
-    assert "part:value=face" in edl_render.shot_probe_filter(measured, fps=30)
+    assert "part:value=face" in edl_render.shot_probe_graph(measured, fps=30, origin_ms=0)
     for shot in (plain, unseen):
-        assert "part:value=face" not in edl_render.shot_probe_filter(shot, fps=30)
-
-
-@pytest.mark.parametrize("cuts,own", [
-    ({}, (0, None)),
-    ({3: 30.0}, (4, None)),
-    ({86: 12.0}, (0, 85)),
-    ({1: 9.0, 6: 30.0, 85: 12.0, 88: 40.0}, (7, 84)),
-    ({9: 30.0, 80: 30.0}, (0, None)),  # long enough to be seen: the editor's business
-    ({3: 6.5, 87: 7.0}, (0, None)),  # a hand-held camera
-])
-def test_the_frames_of_a_shot_stop_where_the_source_cuts(cuts, own):
-    scores = [cuts.get(index, 0.4) for index in range(90)]
-    assert own_frames(scores, fps=30) == own
-
-
-def test_a_very_short_shot_keeps_a_picture():
-    for cut in range(1, 12):
-        first, end = own_frames([20.0 if i == cut else 0.0 for i in range(12)], fps=30)
-        assert 0 <= first < (12 if end is None else end) <= 12
+        assert "part:value=face" not in edl_render.shot_probe_graph(shot, fps=30, origin_ms=0)
 
 
 def test_leftovers_are_replaced_and_every_frame_kept():
@@ -613,6 +593,22 @@ def test_a_sentence_cut_in_three_is_said_in_one_breath():
     assert plan.audio_filter_complex.count("atrim=start=") == 1
     assert "afade" not in plan.audio_filter_complex
     assert {(fade.out_ms, fade.in_ms) for fade in plan.joint_fades} == {(0, 0)}
+
+
+def test_the_texts_do_not_know_that_the_picture_changed():
+    spans = ((4, 9), (10, 12), (13, 16), (17, 20))
+    written = [
+        render_ass(
+            edit(None, *elsewhere, ShotTreatment(emphasis_word_ids=(18,)), spans=spans,
+                 framings=framings).captions,
+            hook_text="Ils ont tout perdu\nPuis un client revient", hook_seconds=3.0)
+        for elsewhere, framings in (
+            ((None, None), [("face_crop", 0.5)] * 4),
+            ((ShotTreatment(picture_from_ms=15_000), ShotTreatment(picture_from_ms=500)),
+             [("face_crop", 0.5), ("fit_blur", 0.5), ("face_crop", 0.8), ("face_crop", 0.5)]),
+        )
+    ]
+    assert written[0] == written[1]
 
 
 @pytest.mark.parametrize("first,second,options", [

@@ -54,23 +54,27 @@ async def make_source(path, picture: str) -> str:
     return str(path)
 
 
-def transcript() -> Transcript:
-    words = [TranscriptWord(f"word{i}", i * 0.5, i * 0.5 + 0.44) for i in range(40)]
+def transcript(quiet_after: int | None = None) -> Transcript:
+    """Forty words, or nothing but silence after one of them until the last."""
+    words = [TranscriptWord(f"word{i}", i * 0.5, i * 0.5 + 0.44) for i in range(40)
+             if quiet_after is None or i <= quiet_after or i == 39]
     return Transcript(" ".join(word.word for word in words), words)
 
 
-async def render(source, tmp_path, *treatments, spans, framings=None, **options):
+async def render(source, tmp_path, *treatments, spans, framings=None, tail=0.0, **options):
+    # Nobody speaks during the ``tail`` seconds that follow the last word.
+    said = transcript(spans[-1][1] if tail else None)
+    segments = [MontageSegment("beat", a * 0.5, b * 0.5 + 0.44) for a, b in spans]
+    segments[-1].end += tail
     prepared = prepare_candidate_edit(
-        MontageCandidate("Edit", None, [
-            MontageSegment("beat", a * 0.5, b * 0.5 + 0.44) for a, b in spans
-        ], "why", 80, {}),
-        transcript(), source_duration_seconds=20, min_clip_seconds=1, max_clip_seconds=60,
+        MontageCandidate("Edit", None, segments, "why", 80, {}),
+        said, source_duration_seconds=20, min_clip_seconds=1, max_clip_seconds=60,
         min_segment_seconds=0.4, width=WIDTH, height=HEIGHT,
         framings=framings or [("face_crop", 0.5)] * len(spans),
         treatments=[t or ShotTreatment() for t in treatments], **options,
     )
     delivered = await render_prepared_candidate(
-        prepared=prepared, source=source, transcript=transcript(),
+        prepared=prepared, source=source, transcript=said,
         out_path=str(tmp_path / "clip.mp4"), source_sha256="0" * 64,
     )
     assert delivered.quality.ok, delivered.quality.problems
@@ -193,6 +197,27 @@ async def test_the_source_cutting_near_the_ends_of_a_shot_is_not_seen(tmp_path):
     assert max(levels) < 63 and len(held) == 12
     assert all(level == pytest.approx(60, abs=2) for frame, level in enumerate(levels)
                if frame not in held)
+
+
+@pytest.mark.parametrize("leaving", ["burn", "fade"])
+async def test_a_clip_ends_on_its_own_picture_and_the_sound_goes_on(tmp_path, leaving):
+    # The last word ends at 12.94 s. Three frames earlier the light leaks into the
+    # picture, then the title of the next chapter comes on black. Or it fades to black.
+    away = {
+        "burn": "if(lt(N,385),60,if(lt(N,392),110+20*(N-385),20))",
+        "fade": "clip(60-4*(N-385),16,60)",
+    }[leaving]
+    source = await make_source(
+        tmp_path / "s.mp4", f"geq=lum='{away}+6*sin(X/9)*sin(Y/11+N/7)':cb=128:cr=128")
+    edl, delivered = await render(
+        source, tmp_path, None, ShotTreatment(zooms=(ZoomKey(20, 1.1, 600),)),
+        spans=((4, 9), (20, 25)), tail=0.4)
+    last = edl.shots[-1]
+    assert last.source_out_ms == 13_340
+    levels, sound = await band_levels(delivered.output_path), await samples(delivered.output_path)
+    assert len(levels) == edl.duration_frames
+    assert all(level == pytest.approx(60, abs=3) for level in levels)
+    assert level(sound, last.timeline_out_ms - 180, last.timeline_out_ms - 40) > -30
 
 
 async def test_a_caption_leaves_on_the_cut_and_not_one_frame_later(tmp_path):
@@ -381,22 +406,68 @@ async def test_a_cutaway_changes_the_picture_and_not_the_voice(tmp_path):
     assert len(levels) == edl.duration_frames
 
 
+@pytest.mark.parametrize("cuts,shown", [
+    ((2.6,), 100),  # it goes back inside its picture
+    ((1.15,), 60),  # asked a moment before its picture starts
+    ((0.6, 2.4), 60),  # shorter than the cutaway: it slows down
+    ((0.9, 1.6, 1.8), 60),  # far shorter: its last frame stays
+])
+async def test_a_cutaway_shows_its_own_picture_only(tmp_path, cuts, shown):
+    # Around 1 s, where the cutaway is asked, the source cuts: 100, then 60, then 180...
+    grey_at = "100" if len(cuts) == 1 else "180"
+    for at, value in zip(cuts, (60, 180, 220), strict=False):
+        grey_at = f"if(lt(T,{at}),{grey_at},{value})"
+    source = await make_source(
+        tmp_path / "s.mp4", f"geq=lum='{grey_at}+6*sin(X/9)*sin(Y/11+N/7)':cb=128:cr=128")
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(picture_from_ms=1_000), None, spans=((20, 23), (30, 33)))
+    shot = edl.shots[0]
+    levels = (await band_levels(delivered.output_path))[:shot.timeline_out_frame]
+    assert shot.timeline_out_frame > 55
+    assert all(level == pytest.approx(shown, abs=3) for level in levels)
+    sound = await samples(delivered.output_path)
+    assert level(sound, 200, 400, pitch(20)) > -30
+
+
+async def test_a_wide_cutaway_fills_the_frame_around_its_centre(tmp_path):
+    # A landscape picture, brighter from left to right.
+    path = str(tmp_path / "wide.mp4")
+    await ffmpeg(
+        "-f", "lavfi", "-i", "color=c=gray:size=960x540:rate=30:duration=20,"
+        "geq=lum='40+160*X/W':cb=128:cr=128",
+        "-f", "lavfi", "-i", "sine=frequency=300:sample_rate=48000:duration=20",
+        "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", path)
+    edl, delivered = await render(
+        path, tmp_path, None, ShotTreatment(picture_from_ms=15_000),
+        spans=((4, 9), (10, 13)), framings=[("face_crop", 0.3), ("face_crop", 0.7)])
+    assert edl.shots[1].carries_on
+    for shot, centre in zip(edl.shots, (0.3, 0.7), strict=True):
+        for y in (0.02, 0.5, 0.98):  # no blurred bar above nor below
+            for x in (0.1, 0.5, 0.9):
+                seen = (await patch(delivered.output_path, shot.timeline_in_frame + 9, x, y))[0]
+                at = centre + (x - 0.5) * 9 / 16 * 540 / 960
+                assert seen == pytest.approx(40 + 160 * at, abs=4)
+
+
 async def test_the_voice_crosses_a_cut_of_the_picture_untouched(tmp_path):
     source = await words_source(tmp_path)
     (tmp_path / "whole").mkdir()
     fast = ShotTreatment(speed=1.1)
     whole, uncut = await render(source, tmp_path / "whole", fast, spans=((4, 15),))
     edl, cut = await render(
-        source, tmp_path, fast, ShotTreatment(speed=1.1, picture_from_ms=15_000), fast,
-        spans=((4, 7), (8, 11), (12, 15)))
+        source, tmp_path, fast, ShotTreatment(speed=1.1, picture_from_ms=15_000),
+        ShotTreatment(speed=1.1, picture_from_ms=500), fast,
+        spans=((4, 7), (8, 9), (10, 11), (12, 15)))
     assert edl.duration_frames == whole.duration_frames
     before, after = await samples(uncut.output_path), await samples(cut.output_path)
     assert max(abs(a - b) for a, b in zip(before, after, strict=True)) < 0.001
     levels = await band_levels(cut.output_path)
-    for shot in (edl.shots[0], edl.shots[2]):
+    for shot in (edl.shots[0], edl.shots[3]):
         for word in shot.word_occurrences:
             assert levels[word.timeline_in_frame + 3] == pytest.approx(grey(word.word_id), abs=2)
-    assert levels[edl.shots[1].timeline_in_frame + 3] == pytest.approx(grey(30), abs=2)
+    for shot, elsewhere in zip(edl.shots[1:3], (30, 1), strict=True):
+        assert levels[shot.timeline_in_frame + 3] == pytest.approx(grey(elsewhere), abs=2)
 
 
 async def test_a_word_is_muted_wherever_its_sentence_is_cut(tmp_path):

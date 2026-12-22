@@ -6,7 +6,6 @@ import math
 import os
 import re
 import signal
-import statistics
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -14,13 +13,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..settings import get_settings
-from .treatment_graph import ShotLight, ShotPictures, own_frames
 
 if TYPE_CHECKING:
     from ..models import Transcript
     from .audio_map import AudioMap
     from .audio_render_plan import AudioRenderPlan
-    from .edl import CompiledEDL, CompiledShot
+    from .edl import CompiledEDL
 
 
 class FFmpegError(RuntimeError):
@@ -38,7 +36,6 @@ LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
 # times the sample rate, a little under the ceiling the AAC encoder overshoots.
 TOOL_MIX_LIMIT_DB = -1.5
 TOOL_SOUND_CUT_FADE_SECONDS = 0.03
-SHOT_PROBES_AT_ONCE = 4
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
 # Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
@@ -1628,46 +1625,6 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
-async def _measure_pictures(
-    edl: CompiledEDL, *, source: str, ffmpeg_bin: str
-) -> dict[str, ShotPictures]:
-    """The light of every shot, and which of its frames are its own."""
-    from .edl_render import shot_probe_filter
-
-    turns = asyncio.Semaphore(SHOT_PROBES_AT_ONCE)
-
-    async def measure(shot: CompiledShot) -> ShotPictures:
-        window = (shot.treatment and shot.treatment.picture) or shot
-        async with turns:
-            rc, stdout, stderr = await _run([
-                ffmpeg_bin, "-hide_banner", "-nostats", "-loglevel", "error",
-                "-ss", f"{window.source_in_ms / 1000:.3f}",
-                "-t", f"{(window.source_out_ms - window.source_in_ms) / 1000:.3f}", "-i", source,
-                "-map", "0:v:0", "-vf", shot_probe_filter(shot, fps=edl.fps), "-f", "null", "-",
-            ])
-        if rc != 0:
-            raise FFmpegError(f"shot measurement failed (rc={rc}): {stderr.strip()[-300:]}")
-        frames, faces = [], []
-        for printed in stdout.split("frame:")[1:]:
-            values = {name: float(value) for name, value in
-                      re.findall(r"\.(score|YLOW|YAVG|YHIGH)=([\d.]+)", printed)}
-            (faces if "part=face" in printed else frames).append(values)
-        first, end = own_frames([values["score"] for values in frames], fps=edl.fps)
-        if not frames[first:end]:
-            raise FFmpegError("shot measurement returned nothing")
-
-        def mean(name: str, measured: list[dict[str, float]]) -> int:
-            return round(statistics.fmean(values[name] for values in measured[first:end]))
-
-        return ShotPictures(ShotLight(
-            mean("YLOW", frames), mean("YAVG", frames), mean("YHIGH", frames),
-            mean("YAVG", faces) if faces else None,
-        ), first, end)
-
-    measured = await asyncio.gather(*(measure(shot) for shot in edl.shots))
-    return {shot.shot_id: item for shot, item in zip(edl.shots, measured, strict=True)}
-
-
 def _tool_mix_graph(
     *,
     edl: CompiledEDL,
@@ -1791,6 +1748,7 @@ async def render_compiled_edl(
     the measurement and the elapsed time of each pass.
     """
     from .edl_render import EDLRenderError, compile_ffmpeg_render_plan
+    from .shot_pictures import measure_pictures
 
     if ffmpeg_bin is None or ffprobe_bin is None:
         settings = get_settings()
@@ -1800,9 +1758,11 @@ async def render_compiled_edl(
     if not source_probe.has_video:
         raise FFmpegError("EDL source has no video stream")
     treated = any(shot.treatment is not None for shot in edl.shots)
-    pictures = (
-        await _measure_pictures(edl, source=source, ffmpeg_bin=ffmpeg_bin) if treated else {}
-    )
+    output = Path(out_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pictures = await measure_pictures(
+        edl, source=source, ffmpeg_bin=ffmpeg_bin, workdir=str(output.parent)
+    ) if treated else {}
     if pictures and render_log is not None:
         render_log["pictures"] = {shot_id: asdict(item) for shot_id, item in pictures.items()}
     if subtitles_path is not None and not Path(subtitles_path).is_file():
@@ -1872,8 +1832,6 @@ async def render_compiled_edl(
     graphs = [picture_graph, sound_graph] if apart else [picture_graph + sound_graph]
     intended_seconds = edl.duration_frames / edl.fps
 
-    output = Path(out_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         ffmpeg_bin,
         "-hide_banner",

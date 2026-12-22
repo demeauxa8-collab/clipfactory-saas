@@ -1118,41 +1118,53 @@ def _apply_transitions(
     return current, rendered
 
 
-def _shot_timing(shot: CompiledShot, fps: int) -> str:
-    # A cutaway runs in real time, whatever the speed of the voice over it.
+def _shot_timing(shot: CompiledShot, fps: int, *, pace: float = 1.0) -> str:
+    # A cutaway runs in real time, whatever the speed of the voice over it, or slower
+    # when its picture is too short.
     cutaway = shot.treatment is not None and shot.treatment.picture is not None
-    clock = "PTS-STARTPTS" if cutaway else f"(PTS-STARTPTS)/{_number(shot.speed)}"
+    speed = pace if cutaway else shot.speed
+    clock = "PTS-STARTPTS" if cutaway and pace == 1 else f"(PTS-STARTPTS)/{_number(speed)}"
     return f"setpts={clock},fps={fps}"
 
 
 # Where the light of a face is read: its width and height, and how far under the eyes,
 # as shares of the picture. The nose and the cheeks, of a close-up as of a wide shot.
 _FACE_LIGHT = (0.16, 0.09, 0.03)
+# Side of the grey squares the frames of a shot are compared on.
+COMPARED_SIDE = 120
 
 
-def shot_probe_filter(shot: CompiledShot, *, fps: int) -> str:
-    """The frames of a shot as the render times and frames them, small, printing for
-    each one how much it differs from the one before it and how bright it is. A look
-    also needs the light of the face, printed apart, where the eyes were measured."""
+def shot_probe_graph(shot: CompiledShot, *, fps: int, origin_ms: int) -> str:
+    """The frames of a shot as the render times and frames them, small, from
+    ``origin_ms`` on. ``[measured]`` prints for each one how much it differs from the one
+    before it and how bright it is; ``[compared]`` gives them as grey squares.
+
+    A look also needs the light of the face, printed apart, where the eyes were measured.
+    """
     steps = [_shot_timing(shot, fps), "scale=320:-2"]
     if shot.framing.mode in {"locked_face", "follow_primary_face"}:
-        shown = (shot.treatment.picture if shot.treatment else None) or shot
-        steps[1] = _simple_frame_filter(shot, width=180, height=320, origin_ms=shown.source_in_ms)
+        steps[1] = _simple_frame_filter(shot, width=180, height=320, origin_ms=origin_ms)
         if _crop_moves(shot):  # it reads the time of the frames of the source
             steps.reverse()
     printed = "metadata=mode=print:file=-:direct=1"
-    steps += ["scdet=threshold=100", "signalstats", printed]
+    measures = ["scdet=threshold=100", "signalstats", printed]
     if shot.framing.track and shot.treatment is not None and shot.treatment.look != "none":
+        shown = shot.treatment.picture or shot
+        speed = 1.0 if shot.treatment.picture else shot.speed
+        lead = round((shown.source_in_ms - origin_ms) * fps / 1000 / speed)
         eyes = _zoom_anchors(shot, source_aspect=None, canvas=1, fps=fps)
-        before = [f"lt(n,{place.from_frame})" for place in eyes[1:]]
+        before = [f"lt(n,{lead + place.from_frame})" for place in eyes[1:]]
         width, height, under = _FACE_LIGHT
         left = piecewise([_number(place.x - width / 2) for place in eyes], before)
         top = piecewise([_number(place.y + under - height / 2) for place in eyes], before)
-        steps += [
+        measures += [
             f"crop=iw*{width}:ih*{height}:'iw*({left})':'ih*({top})'",
             "signalstats", "metadata=mode=add:key=part:value=face", printed,
         ]
-    return ",".join(steps)
+    return (
+        f"[0:v:0]{','.join(steps)},split=2[shown][small];[shown]{','.join(measures)}[measured];"
+        f"[small]scale={COMPARED_SIDE}:{COMPARED_SIDE}:flags=area,format=gray[compared]"
+    )
 
 
 def _zoom_anchors(
@@ -1220,11 +1232,13 @@ def compile_ffmpeg_render_plan(
     external asset ID to a filesystem path. ``source_aspect`` (width / height)
     tells a zoom where the face of a crop held at the frame edge really is, and
     ``pictures`` what was measured on the frames of each shot (see
-    ``shot_probe_filter``).
+    ``shot_pictures.py``).
     """
     if not transcript.words:
         raise EDLRenderError("a transcript is required for word-timed effects")
     islands = _validate_edl(edl, transcript)
+    measured = {
+        shot.shot_id: (pictures or {}).get(shot.shot_id, ShotPictures()) for shot in edl.shots}
 
     inputs = tuple(
         DecodeIslandInput(
@@ -1240,11 +1254,14 @@ def compile_ffmpeg_render_plan(
     cutaways: dict[str, DecodeIslandInput] = {}
     for shot_index, shot in enumerate(edl.shots):
         if shot.treatment is not None and shot.treatment.picture is not None:
+            window, seen = shot.treatment.picture, measured[shot.shot_id]
+            starts_at = window.source_in_ms + seen.slide_ms
             cutaways[shot.shot_id] = DecodeIslandInput(
                 island_id=f"picture_{shot_index:02d}",
                 input_index=len(inputs) + len(cutaways),
-                source_in_ms=shot.treatment.picture.source_in_ms,
-                source_out_ms=shot.treatment.picture.source_out_ms,
+                source_in_ms=starts_at,
+                source_out_ms=starts_at + math.ceil(
+                    (window.source_out_ms - window.source_in_ms) * seen.pace),
             )
     inputs += tuple(cutaways.values())
     shot_to_island = {
@@ -1306,9 +1323,9 @@ def compile_ffmpeg_render_plan(
         framed_video = f"v_frame_{shot_index}"
         base_audio = f"a_base_{shot_index}"
         shot_frames = shot.timeline_out_frame - shot.timeline_in_frame
-        measured = (pictures or {}).get(shot.shot_id, ShotPictures())
-        timing = _shot_timing(shot, edl.fps) + without_leftovers(
-            measured, frames=shot.spoken_out_frame - shot.timeline_in_frame, fps=edl.fps)
+        seen = measured[shot.shot_id]
+        timing = _shot_timing(shot, edl.fps, pace=seen.pace) + without_leftovers(
+            seen, frames=shot.spoken_out_frame - shot.timeline_in_frame, fps=edl.fps)
         if shot.shot_id in cutaways:
             cutaway = cutaways[shot.shot_id]
             source, origin_ms, taken = f"{cutaway.input_index}:v", cutaway.source_in_ms, ""
@@ -1400,10 +1417,10 @@ def compile_ffmpeg_render_plan(
                 fps=edl.fps,
                 width=edl.width,
                 height=edl.height,
-                anchors=measured.own_anchors(_zoom_anchors(
+                anchors=seen.own_anchors(_zoom_anchors(
                     shot, source_aspect=source_aspect, canvas=edl.width / edl.height, fps=edl.fps
                 )),
-                light=measured.light,
+                light=seen.light,
             )
         normalized_video = f"v_shot_{shot_index}"
         dips = ""
