@@ -202,6 +202,7 @@ async def _research(
         evidence_count=len(evidence),
         item_count=len(synthesis.items),
         off_topic_count=len(synthesis.off_topic),
+        copy_count=len(profile["coverage"]["copy_evidence_ids"]),
         rejected_claims=synthesis.rejected,
         cost_upper_usd=str(budget.spent),
         billed_usd=str(budget.billed),

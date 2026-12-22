@@ -25,6 +25,7 @@ from app.niche.cli import dry_run, main
 from app.niche.models import (
     Evidence,
     ResearchError,
+    TranscriptWindow,
     VideoAnalysis,
     duration_seconds,
     normalize_niche,
@@ -526,7 +527,7 @@ def model(*answers, beyond=()):
     return endpoint
 
 
-def sent(call) -> list[dict]:
+def sent(call):
     """The untrusted data of a request, out of its fence."""
     user = json.loads(call.request.content)["messages"][1]["content"]
     return json.loads(user.split("---\n", 1)[1].rsplit("\n---", 1)[0])
@@ -682,6 +683,23 @@ async def test_only_the_videos_that_show_a_sentence_are_counted(
     assert [q["text"] for q in item["quotes"]] == [openings[0], *openings[2:]]
     assert str(videos[1].id) not in json.dumps(item) and len(item["sources"]) == videos_left
     assert synthesis.rejected == {} and not gaps
+
+
+@respx.mock
+async def test_a_passage_published_twice_is_read_and_counted_once(settings, evidence):
+    spoken = "il faut rester exemplaire car toute l'équipe regarde ce que fait le fondateur"
+    analysis = VideoAnalysis(transcript=[TranscriptWindow(at=0, text=spoken)])
+    video = evidence[0].model_copy(update={"analysis": analysis, "metrics": {"view_count": 9}})
+    copy = video.model_copy(update={"id": uuid4(), "channel": "Autre", "metrics": {}})
+    route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
+        side_effect=model(payload())
+    )
+    synthesis, _ = await synthesize(
+        [copy, video], "podcast", "fr", settings, Budget(settings.niche_max_cost_usd)
+    )
+    assert len(sent(route.calls[0])["evidence"]) == 1
+    [item] = synthesis.items
+    assert item["evidence_ids"] == [str(video.id)] and item["support"]["sampled_videos"] == 1
 
 
 @pytest.mark.parametrize("failure", ["provider", "answer", "budget", "slow"])

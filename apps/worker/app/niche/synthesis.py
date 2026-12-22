@@ -20,6 +20,7 @@ from .validator import (
     Synthesis,
     SynthesisOutput,
     clean_untrusted_text,
+    copies,
     quotable,
     recount,
     validate_synthesis,
@@ -224,6 +225,8 @@ async def synthesize(
     """What the evidence proves, and coverage gaps."""
     if not evidence:
         return Synthesis([], {}, []), ["no_evidence"]
+    repeated = copies(evidence)
+    evidence = [e for e in evidence if str(e.id) not in repeated]
     provider = BudgetedOpenRouter(settings, budget, SynthesisOutput)
     system = _SYSTEM.format(
         language="French" if lang == "fr" else "English",

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 
 from app.niche.models import Evidence, ResearchError, TranscriptWindow, VideoAnalysis
-from app.niche.validator import Synthesis, build_profile, validate_synthesis
+from app.niche.validator import Synthesis, build_profile, copies, validate_synthesis
 
 NOW = datetime.now(UTC)
 
@@ -380,3 +381,44 @@ def test_off_topic_videos_stay_visible_but_count_for_nothing():
     assert str(evidence[0].id) not in profile["formats"]["evidence_ids"]
     # Four videos found and on topic are left: too few to summarise durations.
     assert profile["formats"]["duration_p50_s"] is None
+
+
+INTERVIEW = [
+    "En un an nous avons vendu la société à un groupe",
+    "et les cent premiers jours après la vente il faut rester exemplaire",
+    "parce que toute l'équipe regarde ce que fait le fondateur",
+]
+
+
+def test_a_passage_published_twice_counts_once():
+    evidence = [
+        video(1, spoken=INTERVIEW),
+        # Another channel cuts it later and adds its own ending.
+        video(2, spoken=[*INTERVIEW[1:], "abonnez-vous pour voir la suite de cet entretien"]),
+        video(3, spoken=["Aujourd'hui on parle de la gestion d'une petite équipe"]),
+        *(video(n, spoken=[f"Une histoire numéro {n} tout à fait différente"]) for n in (4, 5, 6)),
+    ]
+    # The most viewed stays.
+    assert copies(evidence) == {str(evidence[0].id)}
+    profile = build_profile("podcast", "fr", Synthesis([], {}, []), evidence, expires_at=NOW)
+    assert profile["coverage"]["copy_evidence_ids"] == [str(evidence[0].id)]
+    assert profile["coverage"]["n_videos_analyzed"] == 5
+    assert str(evidence[0].id) not in profile["formats"]["evidence_ids"]
+
+
+def test_a_shared_introduction_is_not_a_copy():
+    hello = "Bonjour à tous et bienvenue dans le podcast des bâtisseurs"
+    evidence = [
+        video(1, spoken=[hello, *INTERVIEW]),
+        video(2, spoken=[hello, "une boulangère raconte comment elle recrute ses apprentis"]),
+        # Nothing was heard: nothing can be compared.
+        video(3, title="Un titre"),
+        video(4, title="Un titre"),
+    ]
+    assert copies(evidence) == set()
+
+
+def test_the_customers_own_example_is_never_set_aside():
+    own = video(1, spoken=INTERVIEW, source="client_inspiration")
+    evidence = [video(2, spoken=INTERVIEW), own, own.model_copy(update={"id": uuid4()})]
+    assert copies(evidence) == {str(evidence[0].id)}

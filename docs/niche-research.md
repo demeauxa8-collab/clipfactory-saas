@@ -243,6 +243,10 @@ them first; the code takes them out of every count, percentile and claim and rep
 `coverage.off_topic_evidence_ids`. They stay in `evidence`: leave them out of a list of the
 niche's videos, or show them as set aside. The customer's own links are never concerned.
 
+The same passage is often published several times, by a sponsor or by several clippers. Code
+compares the captions: videos that share half of their words count as one, the most viewed.
+The others are reported in `coverage.copy_evidence_ids`, to be shown the same way.
+
 ### What the code refuses
 
 The model must quote its evidence. A claim is dropped, alone, unless the code finds those

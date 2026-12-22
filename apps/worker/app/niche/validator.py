@@ -58,6 +58,9 @@ MAX_QUOTE_WORDS = 40
 MIN_SHARED_VIDEOS = 3
 # Below this, a percentile describes the videos one by one, not a habit.
 MIN_VIDEOS_FOR_PERCENTILES = 5
+# Two speakers do not share this many runs of five words by chance: about fourteen in a row.
+_RUN_WORDS = 5
+_MIN_SHARED_RUNS = 10
 
 # This module's own prompt fences; sanitize_text already defuses the dash runs.
 _FENCE = re.compile(r"\b(?:BEGIN|END)\s+NICHE\s+(?:DATA|CONTEXT)\b", re.IGNORECASE)
@@ -191,6 +194,30 @@ def quotable(e: Evidence) -> dict[str, str]:
         "call_to_action": e.analysis.cta_text or "",
         "captions": " ".join(w.text for w in e.analysis.transcript),
     }
+
+
+def copies(evidence: list[Evidence]) -> set[str]:
+    """Videos that repeat another one: a sponsor or several clippers publish the same passage.
+
+    Half of the words of the shorter one are enough, as each cuts it differently. The most
+    viewed stays, after the customer's own examples, which are never set aside.
+    """
+    kept: list[set[tuple[str, ...]]] = []
+    repeated: set[str] = set()
+    for e in sorted(
+        evidence,
+        key=lambda e: (e.source != "client_inspiration", -e.metrics.get("view_count", 0)),
+    ):
+        words = [word for word, _, _ in _words(quotable(e).get("captions", ""))]
+        runs = {tuple(words[i : i + _RUN_WORDS]) for i in range(len(words) - _RUN_WORDS + 1)}
+        if e.source != "client_inspiration" and any(
+            len(runs & other) >= max(_MIN_SHARED_RUNS, min(len(runs), len(other)) / 2)
+            for other in kept
+        ):
+            repeated.add(str(e.id))
+        else:
+            kept.append(runs)
+    return repeated
 
 
 def _passage(category: str, citation: Citation, sources: dict[str, Evidence]) -> Passage | str:
@@ -414,7 +441,9 @@ def build_profile(
     youtube_search: dict | None = None,
     third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
-    videos = [e for e in evidence if e.kind != "web_page" and str(e.id) not in synthesis.off_topic]
+    repeated = copies(evidence)
+    aside = repeated.union(synthesis.off_topic)
+    videos = [e for e in evidence if e.kind != "web_page" and str(e.id) not in aside]
     # The customer's own examples say what they like, not what the niche does.
     found = [e for e in videos if e.source != "client_inspiration"]
     durations = sorted(
@@ -489,6 +518,7 @@ def build_profile(
             },
             # Judged by the model, so kept in evidence, but out of every count above.
             "off_topic_evidence_ids": synthesis.off_topic,
+            "copy_evidence_ids": sorted(repeated),
             "rejected_claims": synthesis.rejected,
             "youtube_search": youtube_search,
             "velocity_definition": (
