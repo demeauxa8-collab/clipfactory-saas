@@ -160,7 +160,7 @@ Lue sans auth via `GET /public/stats`, alimente les compteurs live sur la landin
 
 ---
 
-## Migrations 20261222130000 à 130700 — agences et grosses campagnes
+## Migrations 20261222130000 à 130800 — agences et grosses campagnes
 
 À appliquer dans l'ordre des fichiers, après celles de la facturation (`20261222100000` à `100200`), et **avant de déployer l'API et le worker** : tous deux appellent `work_role`, même pour un compte solo. L'ancien code, lui, tourne sur le nouveau schéma. Toutes sont transactionnelles et rejouables ; celles qui verrouillent `profiles`, `campaigns` ou `clips` abandonnent au bout de 5 secondes, il suffit de les relancer.
 
@@ -174,8 +174,9 @@ Lue sans auth via `GET /public/stats`, alimente les compteurs live sur la landin
 | `20261222130500_campaign_briefs` | `campaign_briefs`, une ligne par version |
 | `20261222130600_agency_handover` | ce que devient le travail d'un membre qui supprime son compte |
 | `20261222130700_agency_sharing` | le partage entre collègues : fonction `work_role(utilisateur, auteur, campagne)` pour l'API et le worker, politiques RLS ajoutées à `campaigns`, `jobs`, `clip_series`, `clips` et `campaign_feedback` |
+| `20261222130800_invite_history` | `organization_invites.canceled_at`, une seule invitation ouverte par adresse, `organization_invite_events` (envoyée, renvoyée, annulée, acceptée) |
 
-- Les comptes connectés lisent ces tables par RLS (`is_org_member`) et n'y écrivent jamais. `organization_invites`, `review_links`, `clip_reviews` et `library_exports` ne sont lisibles que par l'API.
+- Les comptes connectés lisent ces tables par RLS (`is_org_member`) et n'y écrivent jamais. `organization_invites`, `organization_invite_events`, `review_links`, `clip_reviews` et `library_exports` ne sont lisibles que par l'API.
 - Qui voit et fait quoi : [`agency-rights.md`](agency-rights.md). `jobs.user_id` et `clips.user_id` disent qui a lancé et payé la vidéo, plus qui y a accès. Les politiques des comptes solo n'ont pas bougé : celles des agences s'y ajoutent.
 - `campaigns.user_id` permet encore à son créateur de modifier la campagne en direct (RLS). Quand un membre est retiré ou devient `viewer`, un autre propriétaire la reprend : c'est l'API qui le fait, donc ne pas retirer un membre à la main en SQL.
 - **Supprimer un compte** : ses campagnes, ses vidéos terminées et ses clips produits dans une agence passent à un autre propriétaire, sinon à l'administrateur le plus ancien, qui devient propriétaire. S'il ne reste que des `editor` ou des `viewer`, la suppression s'arrête avec « Name another owner… » : nommer d'abord un propriétaire. L'espace personnel et une agence sans autre membre partent avec le compte.

@@ -33,6 +33,7 @@ AGENCY_MIGRATIONS = [
         "20261222130500_campaign_briefs.sql",
         "20261222130600_agency_handover.sql",
         "20261222130700_agency_sharing.sql",
+        "20261222130800_invite_history.sql",
     )
 ]
 
@@ -138,6 +139,8 @@ async def api(pool, accounts, monkeypatch, tmp_path):
 
     async def test_user(request: Request):
         role = request.headers.get("X-Test-Role", "owner")
+        if role == "nobody":  # Signed out: the real check answers.
+            return await auth.current_user(request)
         request.state.user_id = str(accounts[role])
         return auth.CurrentUser(str(accounts[role]), f"{role}@example.test", "authenticated")
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -10,11 +11,23 @@ from fastapi import APIRouter, Depends, Response
 from .. import db
 from ..auth import CurrentUser, current_user
 from ..settings import get_settings
-from .access import fail, organization_access, require_role
+from .access import OrganizationAccess, fail, organization_access, require_role
 from .schemas import InviteCreate, MemberUpdate, OrganizationCreate
 from .settings import get_agency_settings
 
 router = APIRouter(tags=["organizations"])
+
+# An invitation works as long as its sender could still send it: an administrator who was
+# removed must not come back, or bring someone in, with a link kept aside.
+INVITE_STATUS = """case
+    when i.accepted_at is not null then 'accepted'
+    when i.canceled_at is not null then 'canceled'
+    when i.expires_at > now() and exists (
+        select 1 from public.organization_members m
+        where m.org_id = i.org_id and m.user_id = i.invited_by
+        and (m.role = 'owner' or (m.role = 'admin' and i.role <> 'admin'))
+    ) then 'pending'
+    else 'expired' end"""
 
 
 def token_hash(token: str) -> str:
@@ -69,6 +82,80 @@ async def get_organization(org_id: UUID, user: CurrentUser = Depends(current_use
         return {**dict(row), "role": access.role, "members": [dict(r) for r in members]}
 
 
+async def _inviter(conn, org_id: UUID, user: CurrentUser) -> OrganizationAccess:
+    access = await organization_access(conn, org_id, UUID(user.user_id))
+    require_role(access, "admin")
+    if access.kind == "personal":
+        fail("personal_org", "Personal workspaces have one owner.", 409)
+    return access
+
+
+def _check_invited_role(access: OrganizationAccess, role: str) -> None:
+    if role == "admin" and access.role != "owner":
+        fail("owner_required", "Only an owner manages the invitation of an administrator.", 403)
+
+
+async def _lock_invite(conn, access: OrganizationAccess, invite_id: UUID):
+    """An invitation the caller may change. The lock keeps it from being accepted meanwhile."""
+    invite = await conn.fetchrow(
+        "select * from public.organization_invites where id = $1 and org_id = $2 for update",
+        invite_id,
+        access.org_id,
+    )
+    if invite is None:
+        fail("invite_not_found", "Invitation not found or unavailable.")
+    _check_invited_role(access, invite["role"])
+    if invite["accepted_at"]:
+        fail("invite_accepted", "This person has already joined.", 409)
+    return invite
+
+
+async def _record(conn, invite_id: UUID, kind: str, user: CurrentUser) -> None:
+    await conn.execute(
+        "insert into public.organization_invite_events(invite_id, kind, actor_user_id) "
+        "values ($1, $2, $3)",
+        invite_id,
+        kind,
+        UUID(user.user_id),
+    )
+
+
+def _new_link():
+    """A token, what is stored of it, and until when it works."""
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(UTC) + timedelta(days=get_agency_settings().invite_days)
+    return token, token_hash(token), expires_at
+
+
+def _shown_once(invite, token: str):
+    url = f"{get_settings().web_base_url.rstrip('/')}/invites/{token}"
+    return {**dict(invite), "token": token, "invite_url": url}
+
+
+@router.get("/orgs/{org_id}/invites")
+async def list_invites(org_id: UUID, user: CurrentUser = Depends(current_user)):
+    async with db.get_pool().acquire() as conn:
+        await _inviter(conn, org_id, user)
+        rows = await conn.fetch(
+            f"""
+            select i.id, i.email, i.role, {INVITE_STATUS} as status, i.created_at, i.expires_at,
+            (
+                select coalesce(jsonb_agg(jsonb_build_object(
+                    'kind', e.kind, 'user_id', e.actor_user_id, 'full_name', p.full_name,
+                    'created_at', e.created_at
+                ) order by e.created_at), '[]')
+                from public.organization_invite_events e
+                left join public.profiles p on p.user_id = e.actor_user_id
+                where e.invite_id = i.id
+            ) as history
+            from public.organization_invites i where i.org_id = $1
+            order by i.created_at desc, i.id
+            """,
+            org_id,
+        )
+        return [{**dict(row), "history": json.loads(row["history"])} for row in rows]
+
+
 @router.post("/orgs/{org_id}/invites", status_code=201)
 async def create_invite(
     org_id: UUID,
@@ -76,43 +163,70 @@ async def create_invite(
     user: CurrentUser = Depends(current_user),
 ):
     async with db.get_pool().acquire() as conn, conn.transaction():
-        access = await organization_access(conn, org_id, UUID(user.user_id))
-        require_role(access, "admin")
-        if access.kind == "personal":
-            fail("personal_org", "Personal workspaces have one owner.", 409)
-        if payload.role == "admin" and access.role != "owner":
-            fail("owner_required", "Only an owner can invite an administrator.", 403)
-        token = secrets.token_urlsafe(32)
-        row = await conn.fetchrow(
+        access = await _inviter(conn, org_id, user)
+        _check_invited_role(access, payload.role)
+        token, digest, expires_at = _new_link()
+        invite = await conn.fetchrow(
             """insert into public.organization_invites
                (org_id, email, role, token_hash, expires_at, invited_by)
-               values ($1, $2, $3, $4, $5, $6) returning id, expires_at""",
+               values ($1, $2, $3, $4, $5, $6)
+               on conflict (org_id, email) where accepted_at is null and canceled_at is null
+               do nothing returning id, expires_at""",
             org_id,
             payload.email,
             payload.role,
-            token_hash(token),
-            datetime.now(UTC) + timedelta(days=get_agency_settings().invite_days),
-            UUID(user.user_id),
+            digest,
+            expires_at,
+            access.user_id,
         )
-        return {
-            **dict(row),
-            "token": token,
-            "invite_url": f"{get_settings().web_base_url.rstrip('/')}/invites/{token}",
-        }
+        if invite is None:
+            fail("invite_exists", "This address is already invited: send it again or cancel.", 409)
+        await _record(conn, invite["id"], "sent", user)
+        return _shown_once(invite, token)
+
+
+@router.post("/orgs/{org_id}/invites/{invite_id}/resend")
+async def resend_invite(org_id: UUID, invite_id: UUID, user: CurrentUser = Depends(current_user)):
+    """A new link; the previous one stops working at once."""
+    async with db.get_pool().acquire() as conn, conn.transaction():
+        access = await _inviter(conn, org_id, user)
+        invite = await _lock_invite(conn, access, invite_id)
+        if invite["canceled_at"]:
+            fail("invite_canceled", "This invitation was canceled: send a new one.", 409)
+        token, digest, expires_at = _new_link()
+        invite = await conn.fetchrow(
+            """update public.organization_invites
+               set token_hash = $2, expires_at = $3, invited_by = $4
+               where id = $1 returning id, expires_at""",
+            invite_id,
+            digest,
+            expires_at,
+            access.user_id,
+        )
+        await _record(conn, invite_id, "resent", user)
+        return _shown_once(invite, token)
+
+
+@router.delete("/orgs/{org_id}/invites/{invite_id}", status_code=204)
+async def cancel_invite(org_id: UUID, invite_id: UUID, user: CurrentUser = Depends(current_user)):
+    async with db.get_pool().acquire() as conn, conn.transaction():
+        access = await _inviter(conn, org_id, user)
+        invite = await _lock_invite(conn, access, invite_id)
+        if invite["canceled_at"] is None:
+            await conn.execute(
+                "update public.organization_invites set canceled_at = now() where id = $1",
+                invite_id,
+            )
+            await _record(conn, invite_id, "canceled", user)
+    return Response(status_code=204)
 
 
 @router.post("/invites/{token}/accept")
 async def accept_invite(token: str, user: CurrentUser = Depends(current_user)):
     async with db.get_pool().acquire() as conn, conn.transaction():
-        # The sender must still be allowed to send it: an administrator who was removed
-        # must not come back, or bring someone in, with an invitation kept aside.
         invite = await conn.fetchrow(
-            """select i.* from public.organization_invites i
-               join public.organization_members m
-                 on m.org_id = i.org_id and m.user_id = i.invited_by
-               where i.token_hash = $1 and i.expires_at > now() and i.accepted_at is null
-               and (m.role = 'owner' or (m.role = 'admin' and i.role <> 'admin'))
-               for update of i""",
+            f"""select i.* from public.organization_invites i
+                where i.token_hash = $1 and {INVITE_STATUS} = 'pending' for update""",
             token_hash(token),
         )
         if invite is None or not user.email or invite["email"] != user.email.casefold():
@@ -130,6 +244,7 @@ async def accept_invite(token: str, user: CurrentUser = Depends(current_user)):
             invite["id"],
             UUID(user.user_id),
         )
+        await _record(conn, invite["id"], "accepted", user)
         return {"org_id": invite["org_id"], "accepted": True}
 
 

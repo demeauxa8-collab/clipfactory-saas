@@ -30,13 +30,14 @@
 | Télécharger | Le fichier d'un clip, ou un export ZIP. |
 | Lancer une vidéo | Une vidéo ou une série, dans n'importe quelle campagne de l'agence. |
 | Supprimer | Écarter un clip (il quitte les liens des clients et peut être repris), retirer un lien de relecture, archiver un client, supprimer un kit de marque. |
-| Inviter | Envoyer une invitation. Un espace personnel n'a qu'un propriétaire : on n'y invite personne. |
+| Inviter | Envoyer une invitation, voir la liste avec son historique, la renvoyer, l'annuler. Un administrateur ne touche pas à l'invitation d'un autre administrateur. Un espace personnel n'a qu'un propriétaire : on n'y invite personne. |
 
 **Personne n'efface pour de bon** une campagne, une vidéo ou un clip d'agence, pas même le propriétaire : aucune route ne le fait et la base refuse l'accès direct.
 
 ## Cas particuliers
 
 - **Membre retiré.** Il perd tout à la seconde, y compris les vidéos qu'il a lui-même lancées et payées ; elles restent à l'agence. Une vidéo qu'il avait mise en file est refusée au démarrage, sans débit ; une vidéo déjà en cours se termine pour l'agence. Un lien de lecture ou de téléchargement déjà ouvert reste valable jusqu'à son expiration, 10 minutes au plus.
+- **Invitations.** Annuler ou renvoyer coupe l'ancien lien tout de suite. Une adresse n'a qu'une invitation ouverte à la fois, sinon un second lien resterait valable. Une invitation meurt aussi avec les droits de celui qui l'a envoyée ; quelqu'un d'autre peut la renvoyer. ClipFactory n'envoie pas d'e-mail : « renvoyer » donne un nouveau lien à transmettre.
 - **Liens de relecture.** Ils appartiennent à l'agence : le départ de celui qui les a créés ne les coupe pas, un membre peut les retirer.
 - **Qui paie.** Celui qui lance la vidéo : son abonnement, ses limites, ses crédits, son essai gratuit. Le plan du propriétaire ne sert pas à lancer. La facturation par agence viendra plus tard.
 - **Téléchargement et essai gratuit.** Un clip fait pendant un essai gratuit se regarde mais ne se télécharge pas (402 `upgrade_required`), sauf si un propriétaire de l'agence a un abonnement actif : c'est alors le plan de l'agence qui ouvre le fichier, pour les membres comme pour le client.

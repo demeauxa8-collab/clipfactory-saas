@@ -13,7 +13,6 @@ import asyncpg
 import pytest
 import pytest_asyncio
 
-from app import auth
 from app.agency import exports
 from app.services import jobs as jobs_svc
 
@@ -192,13 +191,30 @@ async def remove(case):
 async def invite(case):
     path = f"/orgs/{case.work.org}/invites"
     await case.ask("POST", path, {"email": "new@example.test", "role": "editor"})
-    invited = await case.rows("select role from organization_invites")
-    assert [row["role"] for row in invited] == (["editor"] if case.allowed else [])
+    await case.ask("GET", path)
+    if case.person.home:
+        return  # Alone in a personal space: there is no invitation to manage.
+    for email, role, managed in (
+        ("sent@example.test", "editor", case.allowed),
+        ("admin@example.test", "admin", case.cell == "oui"),
+    ):
+        sent = await case.as_owner("POST", path, {"email": email, "role": role})
+        for method, end, state in (("POST", "/resend", "pending"), ("DELETE", "", "canceled")):
+            if case.allowed and not managed:
+                refused = await case.request(
+                    method, f"{path}/{sent['id']}{end}", headers=case.ways_in()[0]
+                )
+                assert (refused.status_code, error_code(refused)) == (403, "owner_required")
+            else:
+                await case.ask(method, f"{path}/{sent['id']}{end}")
+            listed = {i["id"]: i["status"] for i in await case.as_owner("GET", path)}
+            assert listed[sent["id"]] == (state if managed else "pending")
     if case.allowed:
         admin = await case.request(
             "POST", path, {"email": "other@example.test", "role": "admin"}, case.ways_in()[0]
         )
         assert admin.status_code == (201 if case.cell == "oui" else 403), admin.text
+    assert len(listed) == 2 + case.allowed
 
 
 async def review_see(case):
@@ -253,6 +269,7 @@ UNKNOWN = {
     (404, "job_not_found"),
     (404, "series_not_found"),
     (404, "export_not_found"),
+    (404, "invite_not_found"),
     (404, "resource_not_found"),
     (422, "campaign_not_found"),
 }
@@ -340,10 +357,6 @@ async def test_cell(api, pool, accounts, removed_member, tmp_path, monkeypatch, 
         await case.as_owner("DELETE", f"/orgs/{work.org}/members/{accounts['removed']}")
 
     check = ACTIONS[action]
-    if someone.account is None:
-        if case.allowed:
-            check = BY_LINK[check]
-        else:
-            # The routes of the members, without a session.
-            api._transport.app.dependency_overrides.pop(auth.current_user)
+    if someone.account is None and case.allowed:
+        check = BY_LINK[check]
     await check(case)

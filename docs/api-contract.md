@@ -286,8 +286,11 @@ what the caller launched or created. The lists of the team are `/library/videos`
 | --- | --- | --- | --- | --- |
 | GET, POST | `/orgs` | signed in | `{ name }` | the caller's organizations with their role; the new agency |
 | GET | `/orgs/{id}` | viewer | — | organization and members (no e-mail address) |
-| POST | `/orgs/{id}/invites` | admin; owner to invite an admin | `{ email, role }` | `{ id, token, invite_url, expires_at }`, token shown once, 7 days |
-| POST | `/invites/{token}/accept` | invited address | — | `{ org_id, accepted }`; 404 once the sender lost the right to invite |
+| GET | `/orgs/{id}/invites` | admin | — | newest first: `{ id, email, role, status, created_at, expires_at, history }` |
+| POST | `/orgs/{id}/invites` | admin; owner to invite an admin | `{ email, role }` | `{ id, token, invite_url, expires_at }`, token shown once, 7 days; 409 `invite_exists` |
+| POST | `/orgs/{id}/invites/{invite_id}/resend` | same | — | the same with a new link, the previous one stops at once; 409 `invite_accepted`, `invite_canceled` |
+| DELETE | `/orgs/{id}/invites/{invite_id}` | same | — | 204, the link stops at once; 409 `invite_accepted` |
+| POST | `/invites/{token}/accept` | invited address | — | `{ org_id, accepted }`; 404 once canceled, sent again, or its sender lost the right to invite |
 | PATCH, DELETE | `/orgs/{id}/members/{user_id}` | admin; owner for admins and owners | `{ role }` | the last owner stays (409 `last_owner`) |
 | GET, POST, PATCH, DELETE | `/clients`, `/clients/{id}` | viewer to read, editor to write | `{ name, notes, archived_at }` | DELETE archives |
 | GET, POST, PUT, DELETE | `/brand-kits`, `/brand-kits/{id}` | viewer, editor | `{ name, client_id, colors, caption_theme, font, logo_key, logo_position, safe_zone }` | 409 `brand_in_use` |
@@ -304,6 +307,11 @@ what the caller launched or created. The lists of the team are `/library/videos`
 | GET, PUT | `/campaigns/{id}/brief` | viewer, editor | `{ rules, expected_version }` | a new version; 409 `brief_version_conflict` |
 | GET | `/clips/{id}/compliance` | viewer | — | `{ brief_version, status, rules, publication_text }`, see below |
 | GET | `/campaigns/{id}/report`, `/campaigns/{id}/dashboard` | viewer | `after`, `limit` | figures for the client; figures for the team |
+
+An invitation is `pending` when its link works, `expired` when it no longer does (too old, or
+its sender left or lost the right to invite: send it again), `accepted` or `canceled`.
+`history` lists `{ kind, user_id, full_name, created_at }`, oldest first, `kind` being `sent`,
+`resent`, `canceled` or `accepted`. No e-mail is sent: the caller passes the link on.
 
 Compliance with the brief has three states, for a clip and for each rule: `compliant`,
 `to_complete`, `non_compliant`. The worst rule gives the state of the clip, `null` when the

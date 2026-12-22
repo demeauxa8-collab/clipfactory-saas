@@ -107,7 +107,13 @@ async def test_new_tables_are_read_only_or_private_for_client_roles(pool):
         "campaign_briefs",
         "clip_status_events",
     }
-    private = {"organization_invites", "review_links", "clip_reviews", "library_exports"}
+    private = {
+        "organization_invites",
+        "organization_invite_events",
+        "review_links",
+        "clip_reviews",
+        "library_exports",
+    }
     async with pool.acquire() as conn:
         for role in ("anon", "authenticated"):
             for table in sorted(readable | private):
