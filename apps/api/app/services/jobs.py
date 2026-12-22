@@ -7,6 +7,7 @@ from ..schemas import JobCreate, JobOut
 from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import queue as queue_svc
+from . import trial as trial_svc
 
 log = structlog.get_logger()
 
@@ -33,6 +34,21 @@ async def _active_subscription(conn: asyncpg.Connection, user_id: str) -> asyncp
         """,
         user_id,
     )
+
+
+async def _trial_plan(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
+    """Trial limits for an account without a paid plan; refuses once its video is used."""
+    trial = await trial_svc.trial_entitlement(conn, user_id)
+    if trial is None and await trial_svc.grant_trial(conn, user_id) == "granted":
+        # The signup trigger grants the trial; this repairs a grant that failed there.
+        log.warning("job.trial_granted_late", user_id=user_id)
+        trial = await trial_svc.trial_entitlement(conn, user_id)
+    if trial is not None and trial["trial_used"]:
+        raise JobError(
+            "trial_used",
+            "Your free video has been used. Choose a plan to keep creating clips.",
+        )
+    return trial
 
 
 async def _concurrent_jobs(conn: asyncpg.Connection, user_id: str) -> int:
@@ -102,6 +118,8 @@ async def create_job(
         # Match series creation so two submissions cannot both pass the queue limit.
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
         sub = await _active_subscription(conn, user_id)
+        if sub is None:
+            sub = await _trial_plan(conn, user_id)
         if sub is None:
             raise JobError(
                 "no_active_subscription", "You need an active subscription to create a job."

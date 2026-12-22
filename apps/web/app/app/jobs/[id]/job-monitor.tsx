@@ -11,40 +11,18 @@ import {
   ProductStatus,
 } from "@/components/product/product-primitives";
 import { apiFetch } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey, Translator } from "@/lib/i18n/translate";
 
 import styles from "./job-monitor.module.css";
 
 const PHASES = [
-  {
-    key: "queued",
-    label: "Queued",
-    description: "Waiting for an available worker",
-  },
-  {
-    key: "downloading",
-    label: "Source",
-    description: "Copying and checking the public video",
-  },
-  {
-    key: "transcribing",
-    label: "Words",
-    description: "Locking transcript words to source time",
-  },
-  {
-    key: "analyzing",
-    label: "Story",
-    description: "Finding setup, proof, payoff and campaign fit",
-  },
-  {
-    key: "rendering",
-    label: "Render",
-    description: "Building vertical edits and running quality checks",
-  },
-  {
-    key: "completed",
-    label: "Ready",
-    description: "Cuts and reasoning are available for review",
-  },
+  "queued",
+  "downloading",
+  "transcribing",
+  "analyzing",
+  "rendering",
+  "completed",
 ] as const;
 
 const PHASE_POSITIONS = [3, 22, 42, 62, 82, 97] as const;
@@ -83,6 +61,7 @@ export function JobMonitor({
   initialStep: string | null;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const reduceMotion = Boolean(useReducedMotion());
   const isTerminal = (status: string) =>
     ["completed", "failed", "canceled"].includes(status);
@@ -102,7 +81,7 @@ export function JobMonitor({
   const activeKey = failed ? phaseForStep(step) : status;
   const activeIndex = Math.max(
     0,
-    PHASES.findIndex((phase) => phase.key === activeKey),
+    PHASES.findIndex((phase) => phase === activeKey),
   );
   const activePhase = PHASES[activeIndex] ?? PHASES[0];
   const progress = status === "completed" ? 100 : PHASE_POSITIONS[activeIndex];
@@ -121,13 +100,13 @@ export function JobMonitor({
     <ProductPanel className={styles.monitor}>
       <div className={styles.header}>
         <div>
-          <p>Live source timeline</p>
+          <p>{t("monitor.kicker")}</p>
           <h2>
             {failed
-              ? "This source needs attention."
+              ? t("monitor.titleFailed")
               : status === "completed"
-                ? "The cuts are ready."
-                : "Building evidence before the edit."}
+                ? t("monitor.titleDone")
+                : t("monitor.titleRunning")}
           </h2>
         </div>
         <ProductStatus
@@ -136,11 +115,15 @@ export function JobMonitor({
           }
           pulse={!failed && status !== "completed"}
         >
-          {failed ? "Stopped" : status === "completed" ? "Ready" : "Live"}
+          {failed
+            ? t("monitor.pillStopped")
+            : status === "completed"
+              ? t("monitor.pillReady")
+              : t("monitor.pillLive")}
         </ProductStatus>
       </div>
 
-      <section className={styles.stage} aria-label="Analysis stages">
+      <section className={styles.stage} aria-label={t("monitor.stagesLabel")}>
         <div className={styles.ambient} aria-hidden="true" />
         <div className={styles.waveform} aria-hidden="true">
           {WAVEFORM.map((height, index) => (
@@ -186,7 +169,7 @@ export function JobMonitor({
 
             return (
               <li
-                key={phase.key}
+                key={phase}
                 data-state={state}
                 style={
                   {
@@ -198,9 +181,11 @@ export function JobMonitor({
                 <span className={styles.marker} aria-hidden="true">
                   {done ? <Check /> : stopped ? <CircleAlert /> : <span />}
                 </span>
-                <span className={styles.phaseLabel}>{phase.label}</span>
+                <span className={styles.phaseLabel}>
+                  {t(`monitor.phases.${phase}.label`)}
+                </span>
                 <span className={styles.srOnly}>
-                  {phase.label}: {state}
+                  {t(`monitor.phases.${phase}.label`)}: {t(`monitor.state.${state}`)}
                 </span>
               </li>
             );
@@ -226,13 +211,11 @@ export function JobMonitor({
             </span>
             <div>
               <strong>
-                {failed ? "Processing stopped" : activePhase.description}
+                {failed
+                  ? t("monitor.stopped")
+                  : t(`monitor.phases.${activePhase}.description`)}
               </strong>
-              <p>
-                {step
-                  ? humanizeStep(step)
-                  : "Waiting for the next confirmed worker event"}
-              </p>
+              <p>{step ? humanizeStep(step, t) : t("monitor.waitingStep")}</p>
             </div>
           </motion.div>
         </AnimatePresence>
@@ -241,30 +224,26 @@ export function JobMonitor({
       <div className={styles.footer}>
         {error ? (
           <p role="status">
-            <CircleAlert aria-hidden="true" /> Live updates are interrupted. The
-            last confirmed state is still shown.
+            <CircleAlert aria-hidden="true" /> {t("monitor.footerError")}
           </p>
         ) : isLoading && !data ? (
           <p>
-            <Radio aria-hidden="true" /> Reconnecting to the analysis log…
+            <Radio aria-hidden="true" /> {t("monitor.footerReconnecting")}
           </p>
         ) : status === "completed" ? (
           <p>
-            <Check aria-hidden="true" /> Transcript, selected words and
-            delivered cuts are ready below.
+            <Check aria-hidden="true" /> {t("monitor.footerDone")}
           </p>
         ) : failed ? (
           <p>
-            <CircleAlert aria-hidden="true" /> Return to the campaign to submit
-            a new source.
+            <CircleAlert aria-hidden="true" /> {t("monitor.footerFailed")}
           </p>
         ) : (
           <p>
-            <Radio aria-hidden="true" /> You can leave this page. ClipFactory
-            will keep processing.
+            <Radio aria-hidden="true" /> {t("monitor.footerRunning")}
           </p>
         )}
-        <span>No invented percentage or completion estimate.</span>
+        <span>{t("monitor.honesty")}</span>
       </div>
     </ProductPanel>
   );
@@ -292,22 +271,26 @@ function phaseForStep(step: string | null) {
   return "queued";
 }
 
-function humanizeStep(step: string) {
-  const labels: Record<string, string> = {
-    validate_url: "Checking the source address",
-    download: "Copying the public source",
-    probe: "Reading duration and format",
-    check_credits: "Confirming plan and credit balance",
-    transcribe: "Transcribing source words",
-    select_arcs: "Finding candidate story arcs",
-    video_map: "Mapping visible moments",
-    story_arcs: "Connecting setup and payoff",
-    anchor_arcs: "Anchoring selected words to time",
-    verify_arcs: "Verifying candidate evidence",
-    snap_segments: "Snapping the edit to transcript boundaries",
-    deep_vision: "Inspecting visual proof",
-    render: "Rendering vertical clips",
-    render_qc: "Checking the final renders",
-  };
-  return labels[step] ?? step.replaceAll("_", " ");
+const STEP_KEYS: Record<string, MessageKey> = {
+  validate_url: "monitor.steps.validate_url",
+  download: "monitor.steps.download",
+  probe: "monitor.steps.probe",
+  check_credits: "monitor.steps.check_credits",
+  transcribe: "monitor.steps.transcribe",
+  select_arcs: "monitor.steps.select_arcs",
+  video_map: "monitor.steps.video_map",
+  story_arcs: "monitor.steps.story_arcs",
+  anchor_arcs: "monitor.steps.anchor_arcs",
+  verify_arcs: "monitor.steps.verify_arcs",
+  snap_segments: "monitor.steps.snap_segments",
+  deep_vision: "monitor.steps.deep_vision",
+  render: "monitor.steps.render",
+  render_qc: "monitor.steps.render_qc",
+  series_claimed: "monitor.steps.series_claimed",
+  completed: "monitor.steps.completed",
+};
+
+function humanizeStep(step: string, t: Translator) {
+  const key = STEP_KEYS[step];
+  return key ? t(key) : step.replaceAll("_", " ");
 }

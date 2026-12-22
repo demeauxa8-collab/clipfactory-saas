@@ -1,9 +1,13 @@
 "use client";
 
-import { Film } from "lucide-react";
-import { ProductStatus } from "@/components/product/product-primitives";
+import { Film, Quote } from "lucide-react";
+import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClipActions } from "./clip-actions";
+import { useI18n } from "@/lib/i18n/client";
+import type { Locale } from "@/lib/i18n/config";
+import { formatSeconds } from "@/lib/i18n/format";
+import type { MessageKey, Translator } from "@/lib/i18n/translate";
+import { ClipActions, type ClipFeedback } from "./clip-actions";
 import { RenderedClipPlayer } from "./rendered-clip-player";
 import styles from "./clip-review.module.css";
 
@@ -31,20 +35,32 @@ export type ClipReviewData = {
   score_breakdown: Record<string, number> | null;
 };
 
-export function ClipReview({ clips }: { clips: ClipReviewData[] }) {
+export function ClipReview({
+  clips,
+  downloadsLocked = false,
+  feedbackByClip = {},
+  paywallPlan = null,
+}: {
+  clips: ClipReviewData[];
+  downloadsLocked?: boolean;
+  feedbackByClip?: Record<string, ClipFeedback>;
+  paywallPlan?: PaywallPlan | null;
+}) {
+  const { locale, t } = useI18n();
   return (
     <Tabs defaultValue={clips[0]?.id} className={styles.review}>
-      <TabsList className={styles.browser} aria-label="Delivered clips">
+      <TabsList className={styles.browser} aria-label={t("clip.listLabel")}>
         {clips.map((clip) => (
           <TabsTrigger key={clip.id} value={clip.id} className={styles.clipTab}>
             <span className={styles.tabIndex}>
               {String(clip.idx + 1).padStart(2, "0")}
             </span>
             <span className={styles.tabCopy}>
-              <strong>{clip.title || `Cut ${clip.idx + 1}`}</strong>
+              <strong>{clipTitle(clip, t)}</strong>
               <small>
-                {formatDuration(
+                {formatSeconds(
                   clip.rendered_duration_seconds ?? clip.duration_seconds,
+                  locale,
                 )}
               </small>
             </span>
@@ -56,7 +72,14 @@ export function ClipReview({ clips }: { clips: ClipReviewData[] }) {
       <div className={styles.stage}>
         {clips.map((clip) => (
           <TabsContent key={clip.id} value={clip.id} className={styles.content}>
-            <ClipStage clip={clip} />
+            <ClipStage
+              clip={clip}
+              t={t}
+              locale={locale}
+              downloadsLocked={downloadsLocked}
+              feedback={feedbackByClip[clip.id] ?? null}
+              paywallPlan={paywallPlan}
+            />
           </TabsContent>
         ))}
       </div>
@@ -64,7 +87,25 @@ export function ClipReview({ clips }: { clips: ClipReviewData[] }) {
   );
 }
 
-function ClipStage({ clip }: { clip: ClipReviewData }) {
+function clipTitle(clip: ClipReviewData, t: Translator) {
+  return clip.title || t("clip.fallbackTitle", { index: clip.idx + 1 });
+}
+
+function ClipStage({
+  clip,
+  t,
+  locale,
+  downloadsLocked,
+  feedback,
+  paywallPlan,
+}: {
+  clip: ClipReviewData;
+  t: Translator;
+  locale: Locale;
+  downloadsLocked: boolean;
+  feedback: ClipFeedback | null;
+  paywallPlan: PaywallPlan | null;
+}) {
   const segments = clip.segments?.length
     ? clip.segments
     : [
@@ -82,12 +123,13 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
     <div className={styles.stageGrid}>
       <section
         className={styles.viewerColumn}
-        aria-label={`Rendered clip for ${clip.title || `cut ${clip.idx + 1}`}`}
+        aria-label={t("clip.viewerLabel", { title: clipTitle(clip, t) })}
       >
         <div className={styles.viewerShell}>
           <RenderedClipPlayer
             clipId={clip.id}
-            title={clip.title || `Cut ${clip.idx + 1}`}
+            title={clipTitle(clip, t)}
+            watchOnly={downloadsLocked}
           />
         </div>
       </section>
@@ -95,25 +137,32 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
       <aside className={styles.inspector}>
         <div className={styles.inspectorHead}>
           <div>
-            <ProductStatus tone="success">Words verified</ProductStatus>
-            <p>Why this cut</p>
-            <h3>{clip.title || `Cut ${clip.idx + 1}`}</h3>
+            <p>{t("clip.why")}</p>
+            <h3>{clipTitle(clip, t)}</h3>
           </div>
           <div className={styles.totalScore}>
-            <span>Score</span>
+            <span>{t("clip.score")}</span>
             <strong>{clip.score_total ?? "—"}</strong>
           </div>
         </div>
 
         <p className={styles.rationale}>
-          {clip.rationale ||
-            "This cut was selected from transcript-anchored candidate moments that matched the campaign brief."}
+          {clip.rationale || t("clip.rationaleFallback")}
         </p>
+        {clip.hook_text ? (
+          <div className={styles.visualProof}>
+            <Quote aria-hidden="true" />
+            <div>
+              <span>{t("clip.hook")}</span>
+              <p>{clip.hook_text}</p>
+            </div>
+          </div>
+        ) : null}
         {clip.visual_summary ? (
           <div className={styles.visualProof}>
             <Film aria-hidden="true" />
             <div>
-              <span>Visual proof</span>
+              <span>{t("clip.visual")}</span>
               <p>{clip.visual_summary}</p>
             </div>
           </div>
@@ -126,7 +175,7 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
               return (
                 <div key={key}>
                   <div>
-                    <dt>{shortLabel(key)}</dt>
+                    <dt>{scoreLabel(key, t)}</dt>
                     <dd>{value}</dd>
                   </div>
                   <span aria-hidden="true">
@@ -138,16 +187,21 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
           </dl>
         ) : null}
 
-        <ClipActions clipId={clip.id} />
+        <ClipActions
+          clipId={clip.id}
+          locked={downloadsLocked}
+          initialFeedback={feedback}
+          paywallPlan={paywallPlan}
+        />
       </aside>
 
       <section
         className={styles.timeline}
-        aria-label="Source segments used in this cut"
+        aria-label={t("clip.timelineLabel")}
       >
         <div className={styles.timelineHead}>
-          <span>Source thread</span>
-          <strong>{formatDuration(duration)} delivered cut</strong>
+          <span>{t("clip.timelineTitle")}</span>
+          <strong>{t("clip.delivered", { duration: formatSeconds(duration, locale) })}</strong>
         </div>
         <ol className={styles.timelineTrack}>
           {segments.map((segment, index) => (
@@ -156,7 +210,7 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
               style={{ flexGrow: Math.max(1, segment.end - segment.start) }}
               data-role={segment.role}
             >
-              <span>{segment.role}</span>
+              <span>{t(ROLE_KEYS[segment.role] ?? "clip.roles.single")}</span>
               <strong>
                 {formatTimestamp(segment.start)}–{formatTimestamp(segment.end)}
               </strong>
@@ -171,7 +225,7 @@ function ClipStage({ clip }: { clip: ClipReviewData }) {
                 .map((segment) => segment.transcript_excerpt)
                 .filter(Boolean)
                 .join(" ") ||
-              "Transcript excerpt remains attached to these source timestamps."}
+              t("clip.transcriptFallback")}
           </p>
         </div>
       </section>
@@ -185,22 +239,27 @@ function formatTimestamp(seconds: number) {
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
-function formatDuration(seconds: number) {
-  return `${Number(seconds || 0).toFixed(1)}s`;
-}
+const ROLE_KEYS: Record<string, MessageKey> = {
+  setup: "clip.roles.setup",
+  transition: "clip.roles.transition",
+  payoff: "clip.roles.payoff",
+  single: "clip.roles.single",
+};
 
-function shortLabel(key: string) {
-  const labels: Record<string, string> = {
-    hook: "Hook",
-    emotion: "Emotion",
-    visual: "Visual proof",
-    campaign_fit: "Campaign fit",
-    editing_difficulty: "Edit continuity",
-    editing_continuity: "Edit continuity",
-    payoff_strength: "Payoff",
-    setup_clarity: "Setup",
-    visual_proof: "Visual proof",
-    retention: "Retention",
-  };
-  return labels[key] ?? key.replaceAll("_", " ");
+const SCORE_KEYS: Record<string, MessageKey> = {
+  hook: "clip.scores.hook",
+  emotion: "clip.scores.emotion",
+  visual: "clip.scores.visual",
+  campaign_fit: "clip.scores.campaign_fit",
+  editing_difficulty: "clip.scores.editing_difficulty",
+  editing_continuity: "clip.scores.editing_continuity",
+  payoff_strength: "clip.scores.payoff_strength",
+  setup_clarity: "clip.scores.setup_clarity",
+  visual_proof: "clip.scores.visual_proof",
+  retention: "clip.scores.retention",
+};
+
+function scoreLabel(key: string, t: Translator) {
+  const known = SCORE_KEYS[key];
+  return known ? t(known) : key.replaceAll("_", " ");
 }
