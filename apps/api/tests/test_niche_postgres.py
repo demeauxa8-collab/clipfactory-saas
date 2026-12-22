@@ -185,6 +185,13 @@ def mock_sources(mock, *, empty=False, quota=False, invalid_number=False):
             "Private audience" not in request.content.decode()
             and "Private goal" not in request.content.decode()
         )
+        if body["response_format"]["json_schema"]["name"] == "SecondReading":
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": '{"beyond": []}'}, "finish_reason": "stop"}]
+                },
+            )
         user = body["messages"][1]["content"]
         data = json.loads(user.split("\n", 1)[1].split("\n--- END NICHE DATA", 1)[0])
         assert data["evidence"][0]["id"] == "E1"
@@ -282,7 +289,7 @@ async def test_http_to_worker_to_review_and_private_cache(db, web, settings, wor
     with respx.mock(assert_all_called=False) as mock:
         llm = mock_sources(mock)
         await process_run(run, repository, worker_settings)
-        assert llm.call_count == 1
+        assert llm.call_count == 2  # The synthesis, then its second reading.
     response = await client.get(f"/niche-research/{run_id}")
     assert response.status_code == 200
     result = response.json()

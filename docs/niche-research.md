@@ -71,7 +71,7 @@ belong to the worker only.
 | `NICHE_THIRD_PARTY_DISCOVERY_ENABLED` | `false` | Fail-closed gate; no live adapter is wired |
 | `NICHE_THIRD_PARTY_REQUEST_COST_USD` | unset | Required before a test-injected adapter can run |
 | `NICHE_WEB_RESULTS` | `5` | Exa result cap, maximum 10 |
-| `NICHE_RUN_TIMEOUT_SECONDS` | `600` | Maximum processing time per run. Usual runs take one to two minutes; reaching the limit loses the synthesis |
+| `NICHE_RUN_TIMEOUT_SECONDS` | `720` | Maximum processing time per run. Usual runs take one to two minutes; reaching the limit loses the synthesis |
 | `NICHE_MAINTENANCE_SECONDS` | `60` | Maintenance interval between runs |
 | `NICHE_POLL_SECONDS` | `2` | Idle queue/database polling interval |
 | `NICHE_YOUTUBE_SEARCH_UNITS` | `1` | Configurable search quota accounting |
@@ -102,7 +102,7 @@ whose execution remains bounded by its timeout.
 
 Cost is a **reserved upper estimate**, not measured provider billing. Each Exa
 call and each OpenRouter HTTP attempt reserves its maximum cost first; retries,
-timeouts and one semantic repair consume the same budget. OpenRouter price caps
+timeouts, one semantic repair and the second reading consume the same budget. OpenRouter price caps
 come from the model lock and exclude per-request fees. Its existing retry logic
 is retained. The amount OpenRouter says it charged is kept apart, in the run's audit
 (`openrouter_billed_usd`). A budget rejection returns a partial profile with a coverage
@@ -254,12 +254,18 @@ consecutive words (3 to 40, one for vocabulary) in the cited evidence:
   counted in the whole sample, not only where the model cited them.
 - `order_not_shown`: `structures` need two passages or more of one video, in that order.
 - `too_few_videos`: `working` means shared by three videos of two channels or more.
+- `beyond_quote`: the words of the quote are real, but the sentence says more than they do.
+  Code cannot judge that: a second, separate request receives the sentences and their
+  quotes only, and names the ones a reader could not accept. Tried on 24 sentences labelled
+  by hand, it found 10 or 11 of the 11 wrong ones and refused one faithful sentence at most,
+  for a tenth of a cent. Its opinion on arguable sentences changes from one call to the next.
+  If it fails, the claims are published and `coverage.gaps` contains `claims_not_reread`.
 - Hooks are quoted from the spoken opening, or from the title, and the `field` says which.
   Calls to action are quoted from the observed request.
 
 `coverage.rejected_claims` counts the refusals by reason. If every claim is refused, one
-repair is attempted. The quotes are exact; whether `text` reads them well still needs a
-human, hence the explicit accept/reject decisions. Always show the quotes and
+repair is attempted. The quotes are exact; the last word on `text` belongs to a human,
+hence the explicit accept/reject decisions. Always show the quotes and
 `support.label` next to `text`.
 
 `formats` contains duration percentiles of the videos found by the search, without the

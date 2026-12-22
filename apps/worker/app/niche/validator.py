@@ -130,10 +130,9 @@ class Claim(BaseModel):
     citations: list[Citation]
 
 
+# Also the schema sent to the model, whose provider refuses size limits ("too many states"):
+# validate_synthesis enforces them.
 class SynthesisOutput(BaseModel):
-    """Also the schema sent to the model, whose provider refuses size limits ("too many
-    states"): validate_synthesis enforces them."""
-
     model_config = ConfigDict(extra="forbid", strict=True)
     off_topic: list[str]
     items: list[Claim]
@@ -178,7 +177,7 @@ _PROOF_FIELDS = {
     "structures": ("captions",),
     "calls_to_action": ("call_to_action",),
 }
-_VOCABULARY = ("terms", "slang")
+VOCABULARY = ("terms", "slang")
 
 
 def quotable(e: Evidence) -> dict[str, str]:
@@ -200,7 +199,7 @@ def _passage(category: str, citation: Citation, sources: dict[str, Evidence]) ->
     if source is None:
         return "unknown_evidence"
     count = len(_words(citation.quote))
-    if count < (1 if category in _VOCABULARY else MIN_QUOTE_WORDS) or count > MAX_QUOTE_WORDS:
+    if count < (1 if category in VOCABULARY else MIN_QUOTE_WORDS) or count > MAX_QUOTE_WORDS:
         return "quote_length"
     texts = quotable(source)
     fields = _PROOF_FIELDS.get(category) or ("title", "description", "page", "captions")
@@ -226,7 +225,7 @@ def _in_order(passages: list[Passage]) -> list[Passage]:
 
 def _unsupported(category: str, text: str, passages: list[Passage]) -> str | None:
     """Reason to refuse a claim whose quotes are real but do not prove it."""
-    if category in _VOCABULARY:
+    if category in VOCABULARY:
         if len(_words(text)) > 5 or not all(_find(text, p.text) for p in passages):
             return "word_not_in_quote"
     elif _UNPROVABLE.search(text):
@@ -327,7 +326,7 @@ def validate_synthesis(
             if reason:
                 rejected[reason] += 1
                 continue
-            if claim.category in _VOCABULARY:
+            if claim.category in VOCABULARY:
                 # A word can be counted exactly, beyond the evidence the model thought of.
                 cited = {p.evidence.id for p in passages}
                 passages += [

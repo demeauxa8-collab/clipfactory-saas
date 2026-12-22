@@ -502,6 +502,19 @@ def llm_response(data, **usage):
     )
 
 
+def model(*answers, beyond=()):
+    """A provider that gives these answers in turn, then does the second reading."""
+    remaining = iter(answers)
+
+    def endpoint(request):
+        asked = json.loads(request.content)["response_format"]["json_schema"]["name"]
+        return llm_response(
+            {"beyond": list(beyond)} if asked == "SecondReading" else next(remaining)
+        )
+
+    return endpoint
+
+
 @respx.mock
 async def test_request_respects_the_real_limits_of_the_provider(settings, evidence):
     # The three failures below were observed on the real endpoint with the default model.
@@ -517,27 +530,28 @@ async def test_request_respects_the_real_limits_of_the_provider(settings, eviden
         schema = json.dumps(body["response_format"])
         if any(name in schema for name in ("minLength", "maxLength", "minItems", "maxItems")):
             return httpx.Response(400, text="The schema has too many states for serving.")
-        return llm_response(payload(), cost=0.0123)
+        reading = body["response_format"]["json_schema"]["name"] == "SecondReading"
+        return llm_response({"beyond": []} if reading else payload(), cost=0.0123)
 
     route = respx.post(settings.openrouter_base_url + "/chat/completions")
     route.mock(side_effect=endpoint)
     budget = Budget(settings.niche_max_cost_usd)
     synthesis, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
     assert synthesis.items and not gaps
-    # One answer, one reservation. The invoice is known and stays under it.
-    assert route.call_count == 1
-    assert budget.billed == Decimal("0.0123") < budget.spent
+    # One answer and its second reading. The invoice is known and stays under the reserve.
+    assert route.call_count == 2
+    assert budget.billed == Decimal("0.0246") < budget.spent
 
 
 @respx.mock
 async def test_synthesis_repairs_once_when_every_claim_is_refused(settings, evidence):
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
-        side_effect=[llm_response(payload("Presque 999 vues")), llm_response(payload())]
+        side_effect=model(payload("Presque 999 vues"), payload())
     )
     budget = Budget(settings.niche_max_cost_usd)
     synthesis, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
     assert len(synthesis.items) == 1 and synthesis.rejected == {"number": 1} and not gaps
-    first, second = (json.loads(call.request.content) for call in route.calls)
+    first, second, _ = (json.loads(call.request.content) for call in route.calls)
     assert first["response_format"]["type"] == "json_schema"
     assert first["provider"]["max_price"]["request"] == 0
     assert budget.spent > 0
@@ -569,6 +583,59 @@ async def test_repeated_refusal_publishes_no_claims(settings, evidence, answer, 
     )
     assert result == (Synthesis([], {reason: 2}, []), ["no_supported_claims"])
     assert route.call_count == 2
+
+
+@respx.mock
+async def test_second_reading_drops_a_sentence_that_says_more_than_its_quote(settings, evidence):
+    answer = payload()
+    quote = answer["items"][0]["citations"][0]
+    evidence[0].analysis.hook_text = "Des conseils accessibles pour tous"
+    answer["items"] += [
+        {"category": "desires", "text": "Le public rêve de conseils", "citations": [quote]},
+        {"category": "terms", "text": "conseils", "citations": [quote]},
+        {"category": "hook_patterns", "text": "Annoncer des conseils", "citations": [quote]},
+    ]
+    # A number that was never submitted changes nothing: the term, or an invented one.
+    route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
+        side_effect=model(answer, beyond=[2, 3, 99])
+    )
+    synthesis, gaps = await synthesize(
+        evidence, "podcast", "fr", settings, Budget(settings.niche_max_cost_usd)
+    )
+    assert [i["category"] for i in synthesis.items] == ["pains", "terms", "hook_patterns"]
+    assert synthesis.rejected == {"beyond_quote": 1} and not gaps
+    system, user = (m["content"] for m in json.loads(route.calls[1].request.content)["messages"])
+    # The reader sees what the customer sees, and none of the rest.
+    assert json.loads(user.split("---\n", 1)[1].rsplit("\n---", 1)[0])[1] == {
+        "number": 2,
+        "about": "content",
+        "sentence": "Le public rêve de conseils",
+        "quotes": ["des conseils accessibles"],
+    }
+    assert '"number": 3' not in user and '"about": "opening"' in user
+    assert evidence[0].title not in user and "untrusted" in system
+
+
+@pytest.mark.parametrize("failure", ["provider", "answer", "budget", "slow"])
+@respx.mock
+async def test_proven_claims_survive_a_failed_second_reading(settings, evidence, failure):
+    async def endpoint(request):
+        asked = json.loads(request.content)["response_format"]["json_schema"]["name"]
+        if asked != "SecondReading":
+            if failure == "budget":
+                budget.limit = budget.spent
+            if failure == "slow":
+                settings.niche_llm_timeout_seconds = 0.01
+            return llm_response(payload())
+        if failure == "slow":
+            await asyncio.sleep(5)
+        return httpx.Response(400) if failure == "provider" else llm_response({"beyond": "none"})
+
+    respx.post(settings.openrouter_base_url + "/chat/completions").mock(side_effect=endpoint)
+    budget = Budget(settings.niche_max_cost_usd)
+    synthesis, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
+    assert len(synthesis.items) == 1 and synthesis.rejected == {}
+    assert gaps == ["claims_not_reread"]
 
 
 @respx.mock
@@ -712,7 +779,7 @@ def test_slowest_run_ends_by_itself_before_the_deadline(settings):
     slowest = (
         http_requests * settings.niche_http_timeout_seconds
         + extractions * settings.niche_ytdlp_timeout_seconds
-        + 2 * settings.niche_llm_timeout_seconds
+        + 3 * settings.niche_llm_timeout_seconds  # One repair, then the second reading.
     )
     assert slowest < settings.niche_run_timeout_seconds
 

@@ -22,7 +22,7 @@ class NicheOptions(BaseSettings):
     niche_exa_base_url: str = "https://api.exa.ai"
     niche_http_timeout_seconds: float = Field(default=30, gt=0)
     # Above the sum of the timeouts below: a slow run must end by itself, with its results.
-    niche_run_timeout_seconds: float = Field(default=600, gt=0)
+    niche_run_timeout_seconds: float = Field(default=720, gt=0)
     niche_poll_seconds: int = Field(default=2, ge=1, le=30)
     niche_maintenance_seconds: int = Field(default=60, ge=1, le=3600)
     niche_max_videos: int = Field(default=15, ge=1, le=20)
