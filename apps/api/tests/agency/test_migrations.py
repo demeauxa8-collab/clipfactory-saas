@@ -8,7 +8,7 @@ from app.agency.access import active_organization
 from app.agency.library import LibraryFilters, list_library_clips
 from app.auth import CurrentUser
 
-from .conftest import ROOT, schema
+from .conftest import AGENCY_MIGRATIONS, ROOT, schema
 
 pytestmark = pytest.mark.asyncio
 
@@ -16,9 +16,8 @@ pytestmark = pytest.mark.asyncio
 async def test_real_legacy_data_backfill_and_schema_replay(empty_pool, tmp_path, monkeypatch):
     legacy = tmp_path / "db" / "migrations"
     legacy.mkdir(parents=True)
-    migrations = sorted((ROOT / "db/migrations").glob("*.sql"))
-    for path in migrations:
-        if not path.name.startswith("20261222"):
+    for path in (ROOT / "db/migrations").glob("*.sql"):
+        if path not in AGENCY_MIGRATIONS:
             (legacy / path.name).write_text(path.read_text())
     user_id = uuid4()
     async with empty_pool.acquire() as conn:
@@ -59,9 +58,8 @@ async def test_real_legacy_data_backfill_and_schema_replay(empty_pool, tmp_path,
         before = await original_contract()
         original_tables = {row["tablename"] for row in before[0]}
         for _ in range(2):
-            for path in migrations:
-                if path.name.startswith("20261222"):
-                    await conn.execute(path.read_text())
+            for path in AGENCY_MIGRATIONS:
+                await conn.execute(path.read_text())
             after = await original_contract()
             assert before[0] == [r for r in after[0] if r["tablename"] in original_tables]
             assert before[1:] == after[1:]

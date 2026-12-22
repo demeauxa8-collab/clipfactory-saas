@@ -1,4 +1,3 @@
-from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
@@ -6,6 +5,7 @@ import pytest
 
 from app.agency.access import active_organization
 
+from .conftest import AGENCY_MIGRATIONS
 from .helpers import headers
 
 pytestmark = pytest.mark.asyncio
@@ -20,7 +20,7 @@ async def test_personal_backfill_trigger_and_idempotence(pool, accounts):
         )
         await conn.execute("delete from organizations where id=$1", org_id)
         for _ in range(2):
-            for path in sorted(Path("db/migrations").glob("20261222010*.sql")):
+            for path in AGENCY_MIGRATIONS[:2]:
                 await conn.execute(path.read_text())
         assert await conn.fetchval("select count(*) from organizations where kind='personal'") == 5
         assert (

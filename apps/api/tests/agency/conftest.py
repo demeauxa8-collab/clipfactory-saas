@@ -21,6 +21,19 @@ spec = importlib.util.spec_from_file_location(
 schema = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(schema)
 
+# Named one by one: other branches ship migrations on the same day.
+AGENCY_MIGRATIONS = [
+    ROOT / "db" / "migrations" / name
+    for name in (
+        "20261222120000_orgs_members.sql",
+        "20261222120100_personal_orgs_backfill.sql",
+        "20261222120200_clients_brand_kits.sql",
+        "20261222120300_clip_library.sql",
+        "20261222120400_review_links.sql",
+        "20261222120500_campaign_briefs.sql",
+    )
+]
+
 
 @pytest_asyncio.fixture
 async def empty_pool():
@@ -161,7 +174,7 @@ async def library_data(pool, accounts):
                 idx,
                 f"Clip {idx}",
                 score,
-                f'clips/{accounts["owner"]}/{job}/attempt/{idx}.mp4',
+                f"clips/{accounts['owner']}/{job}/attempt/{idx}.mp4",
             )
             clips.append(cid)
         foreign_job = await conn.fetchval(

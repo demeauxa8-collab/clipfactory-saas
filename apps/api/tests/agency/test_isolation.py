@@ -1,12 +1,12 @@
 import asyncio
 from dataclasses import fields
-from pathlib import Path
 
 import asyncpg
 import pytest
 
 from app.auth import CurrentUser
 
+from .conftest import AGENCY_MIGRATIONS
 from .helpers import headers
 
 pytestmark = pytest.mark.asyncio
@@ -182,7 +182,7 @@ async def test_migrations_replay_twice_preserve_legacy_contract(pool, accounts):
         )
         await conn.execute("alter table campaigns enable trigger campaigns_organization_defaults")
         for _ in range(2):
-            for path in sorted(Path("db/migrations").glob("20261222*.sql")):
+            for path in AGENCY_MIGRATIONS:
                 await conn.execute(path.read_text())
         assert before == await conn.fetch("""
             select * from pg_policies where tablename in ('campaigns','clips','jobs','profiles')
