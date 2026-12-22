@@ -8,6 +8,9 @@ import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
 from app.pipeline import runner
 from app.pipeline.clip_render import ClipRejected
+from app.pipeline.ffmpeg import YtDlpError
+from app.pipeline.transcribe import TranscriptionHTTPError
+from app.providers import ProviderError
 
 pytestmark = pytest.mark.asyncio
 
@@ -174,6 +177,54 @@ async def test_canceled_attempt_refunds_and_propagates(
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
 
 
+EMPTY_KEY = ProviderError(
+    'openrouter 402: {"error": {"message": "Insufficient credits. Add more using '
+    'https://openrouter.ai/settings/credits", "code": 402}}',
+    kind="http",
+    status_code=402,
+)
+
+
+@pytest.mark.parametrize(
+    ("stage", "error", "code"),
+    [
+        ("transcribe", TranscriptionHTTPError(402), "provider_unavailable"),
+        ("transcribe", TranscriptionHTTPError(503), "provider_unavailable"),
+        ("_run_simple_path", EMPTY_KEY, "provider_unavailable"),
+        (
+            "_run_simple_path",
+            ProviderError("openrouter 401: revoked", kind="http", status_code=401),
+            "provider_unavailable",
+        ),
+        ("_run_simple_path", ProviderError("timeout: 90 s", kind="timeout"), "provider_unavailable"),
+        ("_run_simple_path", RuntimeError("no such file: /Users/someone/work"), "internal_error"),
+        (
+            "yt_dlp_download",
+            YtDlpError(
+                "[unknown] yt-dlp: unable to write /Users/someone/work/source.mp4",
+                category="unknown",
+            ),
+            "download_failed",
+        ),
+    ],
+)
+async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
+    db_pool, account, offline_pipeline, monkeypatch, stage, error, code
+):
+    """jobs.error_message and the ledger notes are readable by the customer."""
+    monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", code)
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+        notes = await conn.fetchval("select string_agg(note, ' ') from credit_ledger")
+    readable = f"{job['error_message']} {notes}".lower()
+    for internal in ("openrouter", "http", "yt-dlp", "/users/", "402", "timeout"):
+        assert internal not in readable
+
+
 async def test_montage_row_stores_edited_duration_and_arc_reasons(
     db_pool, account, offline_pipeline, monkeypatch
 ):
@@ -218,8 +269,6 @@ async def test_montage_row_stores_edited_duration_and_arc_reasons(
 async def test_download_failure_category_reaches_the_job_error(
     db_pool, account, offline_pipeline, monkeypatch
 ):
-    from app.pipeline.ffmpeg import YtDlpError
-
     async def refuse(url, workdir):
         raise YtDlpError(
             "[login_required] yt-dlp: Sign in to confirm your age",
@@ -234,7 +283,7 @@ async def test_download_failure_category_reaches_the_job_error(
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
     assert job["status"] == "failed"
     assert job["error_code"] == "download_failed"
-    assert job["error_message"].startswith("[login_required] yt-dlp:")
+    assert job["error_message"].startswith("[login_required] ")
 
 
 async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(

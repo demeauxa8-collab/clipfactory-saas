@@ -66,6 +66,7 @@ from .clip_render import (
     prepare_candidate_edit,
     render_prepared_candidate,
 )
+from .failures import provider_unavailable
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
@@ -127,11 +128,24 @@ TOP_ARCS_FOR_DEEP_VISION = 5
 
 
 class PipelineFailure(RuntimeError):
+    """``message`` reaches the customer's browser: a plain sentence, never raw output."""
+
     def __init__(self, code: str, step: str, message: str) -> None:
         super().__init__(message)
         self.code = code
         self.step = step
         self.message = message
+
+
+def _public_failure(exc: Exception) -> tuple[str, str, str]:
+    """(error_code, failed_step, error_message) the customer may read; the log has the rest."""
+    known = isinstance(exc, (PipelineFailure, JobStateError))
+    step = exc.step if known else "unknown"
+    if provider_unavailable(exc):
+        return "provider_unavailable", step, "Our analysis service is unavailable."
+    if known:
+        return exc.code, step, exc.message
+    return "internal_error", step, "An unexpected error on our side stopped this video."
 
 
 # =============================================================
@@ -824,14 +838,14 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             log_ctx.warning(
                 "pipeline.download_failed",
                 category=category,
+                err=str(exc),
                 stderr_tail=getattr(exc, "stderr_tail", "")[-2000:],
             )
             # error_code stays "download_failed" (the web maps it); the closed
             # category leads the message so an operator can act on it at once.
-            message = str(exc)
-            if not message.startswith("["):
-                message = f"[{category}] {message}"
-            raise PipelineFailure("download_failed", "download", message[:500]) from exc
+            raise PipelineFailure(
+                "download_failed", "download", f"[{category}] The video could not be downloaded."
+            ) from exc
         await _log_source_media(ctx.source_path, log_ctx=log_ctx)
 
         # Step 2b — audience heatmap (bonus, never blocking)
@@ -860,7 +874,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         try:
             dur = await probe_duration_seconds(ctx.source_path)
         except FFmpegError as exc:
-            raise PipelineFailure("probe_failed", "probe", str(exc)) from exc
+            log_ctx.warning("pipeline.probe_failed", err=str(exc))
+            raise PipelineFailure(
+                "probe_failed", "probe", "The downloaded file could not be read."
+            ) from exc
 
         # Reserve measured duration atomically before any paid analysis.
         minutes = billable_minutes(dur, max_minutes)
@@ -1265,34 +1282,19 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             )
         )
         raise
-    except (PipelineFailure, JobStateError) as exc:
-        log_ctx.error("pipeline.failed", step=exc.step, code=exc.code, err=exc.message)
-        await _mark_failed(
-            pool,
-            job_id=job_id,
-            user_id=user_id,
-            code=exc.code,
-            step=exc.step,
-            message=exc.message,
-            token=token,
-        )
-        analytics.fire_and_forget(
-            analytics.track(
-                pool,
-                event_name="job_failed",
-                user_id=user_id,
-                properties={"job_id": job_id, "code": exc.code, "step": exc.step},
-            )
-        )
     except Exception as exc:
-        log_ctx.exception("pipeline.crashed", err=str(exc))
+        code, step, message = _public_failure(exc)
+        if isinstance(exc, (PipelineFailure, JobStateError)):
+            log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
+        else:
+            log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
         await _mark_failed(
             pool,
             job_id=job_id,
             user_id=user_id,
-            code="internal_error",
-            step="unknown",
-            message=str(exc)[:500],
+            code=code,
+            step=step,
+            message=message,
             token=token,
         )
         analytics.fire_and_forget(
@@ -1300,7 +1302,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 pool,
                 event_name="job_failed",
                 user_id=user_id,
-                properties={"job_id": job_id, "code": "internal_error", "step": "unknown"},
+                properties={"job_id": job_id, "code": code, "step": step},
             )
         )
     finally:

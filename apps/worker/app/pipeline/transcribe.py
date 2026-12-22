@@ -431,6 +431,12 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
                             language=getattr(resp, "language", None), backend="openai")
 
 
+class TranscriptionHTTPError(RuntimeError):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"openrouter_transcription_http_{status_code}")
+        self.status_code = status_code
+
+
 async def _transcribe_openrouter(
     audio_path: str, settings: object, language: str | None = None
 ) -> Transcript:
@@ -455,7 +461,7 @@ async def _transcribe_openrouter(
                 files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
             )
     if resp.status_code != 200:
-        raise RuntimeError(f"openrouter_transcription_http_{resp.status_code}")
+        raise TranscriptionHTTPError(resp.status_code)
     payload = resp.json()
     returned = payload.get("language")
     if language and returned and str(returned).lower()[:2] != language[:2]:
