@@ -237,6 +237,14 @@ async def test_one_link_cannot_use_up_the_budget_of_another(
     assert (await decide(quiet, library_data["clips"][0])).status_code == 201
 
 
+async def test_a_client_can_decide_on_a_full_page_in_one_go(api, accounts, library_data):
+    token = (await link(api, accounts, library_data))["token"]
+    path = f"/public/review/{token}/clips/{library_data['clips'][0]}"
+    decision = {"reviewer_name": "Reviewer", "status": "approved"}
+    page = 50
+    assert [(await api.post(path, json=decision)).status_code for _ in range(page)] == [201] * page
+
+
 async def store_videos(pool, library_data, root):
     async with pool.acquire() as conn:
         for row in await conn.fetch(

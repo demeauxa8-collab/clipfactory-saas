@@ -12,7 +12,7 @@ class AgencySettings(BaseSettings):
     review_days: int = Field(default=14, ge=1, le=90)
     preview_ttl_seconds: int = Field(default=300, ge=1, le=600)
     public_read_limit: str = "60/minute"
-    public_write_limit: str = "30/minute"
+    public_write_limit: str = "60/minute"
     export_metadata_max_bytes: int = Field(default=8_000_000, ge=1024)
     export_max_clips: int = Field(default=1000, ge=1, le=10000)
     export_max_bytes: int = Field(default=2_000_000_000, ge=1024)

@@ -302,7 +302,7 @@ The client of an agency has no account, only the link:
 | --- | --- | --- | --- | --- |
 | GET | `/public/review/{token}` | `after`, `limit` (50 max) | campaign name, clips with `preview_url` and `download_url` (null when downloads are off) | 60/min |
 | GET | `/public/review/{token}/clips/{id}/video` | `download=1` | the video, inline or as an attachment; 403 `download_not_allowed` | — |
-| POST | `/public/review/{token}/clips/{id}` | `{ reviewer_name, status: approved or changes, comment }` | 201; `changes` needs a comment | 30/min |
+| POST | `/public/review/{token}/clips/{id}` | `{ reviewer_name, status: approved or changes, comment }` | 201; `changes` needs a comment | 60/min |
 
 - An unknown, expired or revoked link answers the same 404. Clips the agency rejected are not shown.
 - Clips made on the free trial can be watched, not taken away: `download_url` is null for the client and an export answers 402 `upgrade_required`.
