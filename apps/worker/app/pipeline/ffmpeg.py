@@ -13,13 +13,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..settings import get_settings
-from .treatment_graph import ShotLight
+from .treatment_graph import ShotLight, ShotPictures, own_frames
 
 if TYPE_CHECKING:
     from ..models import Transcript
     from .audio_map import AudioMap
     from .audio_render_plan import AudioRenderPlan
-    from .edl import CompiledEDL
+    from .edl import CompiledEDL, CompiledShot
 
 
 class FFmpegError(RuntimeError):
@@ -37,7 +37,7 @@ LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
 # times the sample rate, a little under the ceiling the AAC encoder overshoots.
 TOOL_MIX_LIMIT_DB = -1.5
 TOOL_SOUND_CUT_FADE_SECONDS = 0.03
-LIGHT_PROBE_SECONDS = 6.0  # enough frames of a shot to know how bright it is
+SHOT_PROBES_AT_ONCE = 4
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
 # Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
@@ -1627,33 +1627,38 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
-async def _measure_lights(
+async def _measure_pictures(
     edl: CompiledEDL, *, source: str, ffmpeg_bin: str
-) -> dict[str, ShotLight]:
-    """How bright each shot that asks for a look is, measured on its own frames."""
-    from .edl_render import shot_light_filter
+) -> dict[str, ShotPictures]:
+    """The light of every shot, and which of its frames are its own."""
+    from .edl_render import shot_probe_filter
 
-    lights: dict[str, ShotLight] = {}
-    for shot in edl.shots:
-        if shot.treatment is None or shot.treatment.look == "none":
-            continue
-        window = shot.treatment.picture or shot
-        seconds = min((window.source_out_ms - window.source_in_ms) / 1000, LIGHT_PROBE_SECONDS)
-        rc, stdout, stderr = await _run([
-            ffmpeg_bin, "-hide_banner", "-nostats", "-loglevel", "error",
-            "-ss", f"{window.source_in_ms / 1000:.3f}", "-t", f"{seconds:.3f}", "-i", source,
-            "-map", "0:v:0", "-vf", shot_light_filter(shot), "-f", "null", "-",
-        ])
+    turns = asyncio.Semaphore(SHOT_PROBES_AT_ONCE)
+
+    async def measure(shot: CompiledShot) -> ShotPictures:
+        window = (shot.treatment and shot.treatment.picture) or shot
+        async with turns:
+            rc, stdout, stderr = await _run([
+                ffmpeg_bin, "-hide_banner", "-nostats", "-loglevel", "error",
+                "-ss", f"{window.source_in_ms / 1000:.3f}",
+                "-t", f"{(window.source_out_ms - window.source_in_ms) / 1000:.3f}", "-i", source,
+                "-map", "0:v:0", "-vf", shot_probe_filter(shot, fps=edl.fps), "-f", "null", "-",
+            ])
         if rc != 0:
-            raise FFmpegError(f"light measurement failed (rc={rc}): {stderr.strip()[-300:]}")
-        levels = []
-        for name in ("YLOW", "YAVG", "YHIGH"):
-            values = [float(v) for v in re.findall(rf"signalstats\.{name}=([\d.]+)", stdout)]
-            if not values:
-                raise FFmpegError("light measurement returned nothing")
-            levels.append(round(sum(values) / len(values)))
-        lights[shot.shot_id] = ShotLight(*levels)
-    return lights
+            raise FFmpegError(f"shot measurement failed (rc={rc}): {stderr.strip()[-300:]}")
+        printed = {
+            name: [float(v) for v in re.findall(rf"\.{name}=([\d.]+)", stdout)]
+            for name in ("score", "YLOW", "YAVG", "YHIGH")
+        }
+        first, end = own_frames(printed["score"], fps=edl.fps)
+        levels = [printed[name][first:end] for name in ("YLOW", "YAVG", "YHIGH")]
+        if not all(levels):
+            raise FFmpegError("shot measurement returned nothing")
+        light = ShotLight(*(round(sum(values) / len(values)) for values in levels))
+        return ShotPictures(light, first, end)
+
+    measured = await asyncio.gather(*(measure(shot) for shot in edl.shots))
+    return {shot.shot_id: item for shot, item in zip(edl.shots, measured, strict=True)}
 
 
 def _tool_mix_graph(
@@ -1787,9 +1792,12 @@ async def render_compiled_edl(
     source_probe = await probe_media(source, ffprobe_bin=ffprobe_bin)
     if not source_probe.has_video:
         raise FFmpegError("EDL source has no video stream")
-    lights = await _measure_lights(edl, source=source, ffmpeg_bin=ffmpeg_bin)
-    if lights and render_log is not None:
-        render_log["lights"] = {shot_id: asdict(light) for shot_id, light in lights.items()}
+    treated = any(shot.treatment is not None for shot in edl.shots)
+    pictures = (
+        await _measure_pictures(edl, source=source, ffmpeg_bin=ffmpeg_bin) if treated else {}
+    )
+    if pictures and render_log is not None:
+        render_log["pictures"] = {shot_id: asdict(item) for shot_id, item in pictures.items()}
     if subtitles_path is not None and not Path(subtitles_path).is_file():
         raise FFmpegError(f"EDL subtitles file does not exist: {subtitles_path}")
 
@@ -1802,7 +1810,7 @@ async def render_compiled_edl(
                 source_probe.width / source_probe.height
                 if source_probe.width and source_probe.height else None
             ),
-            lights=lights,
+            pictures=pictures,
         )
     except EDLRenderError as exc:
         raise FFmpegError(f"EDL render plan is invalid: {exc}") from exc
@@ -1835,7 +1843,7 @@ async def render_compiled_edl(
     # Loudnorm reads seconds ahead of what it lets out. In one graph with the pictures,
     # every 1080x1920 frame of the clip ends up waiting for it: 6 to 10 GB measured on
     # 45 s, against 1 to 3 GB for the same file when the sound has a graph of its own.
-    apart = tool_sounds or any(shot.treatment is not None for shot in edl.shots)
+    apart = tool_sounds or treated
     picture_graph = [plan.video_filter_complex if apart else plan.filter_complex]
     sound_graph = [plan.audio_filter_complex] if apart else []
     video_map = f"[{plan.video_label}]"

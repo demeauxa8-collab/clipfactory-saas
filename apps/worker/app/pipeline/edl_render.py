@@ -37,10 +37,10 @@ from .edl import (
 from .treatment_graph import (
     ANCHOR_Y_FACE,
     ANCHOR_Y_WIDE,
-    NEUTRAL_LIGHT,
-    ShotLight,
+    ShotPictures,
     append_treated_pictures,
     mute_filter,
+    without_leftovers,
 )
 from .treatments import (
     BLEEP,
@@ -1063,14 +1063,24 @@ def _apply_transitions(
     return current, rendered
 
 
-def shot_light_filter(shot: CompiledShot) -> str:
-    """The shot as it is framed, small and four times a second, with its luma
-    statistics printed for each frame."""
+def _shot_timing(shot: CompiledShot, fps: int) -> str:
+    # A cutaway runs in real time, whatever the speed of the voice over it.
+    cutaway = shot.treatment is not None and shot.treatment.picture is not None
+    clock = "PTS-STARTPTS" if cutaway else f"(PTS-STARTPTS)/{_number(shot.speed)}"
+    return f"setpts={clock},fps={fps}"
+
+
+def shot_probe_filter(shot: CompiledShot, *, fps: int) -> str:
+    """The frames of a shot as the render times and frames them, small, printing for
+    each one how much it differs from the one before it and how bright it is."""
     if shot.framing.mode in {"locked_face", "follow_primary_face"}:
         framed = _simple_frame_filter(shot, width=180, height=320)
     else:
         framed = "scale=320:-2"
-    return f"fps=4,{framed},signalstats,metadata=mode=print:file=-"
+    return (
+        f"{_shot_timing(shot, fps)},{framed},scdet=threshold=100,signalstats,"
+        "metadata=mode=print:file=-"
+    )
 
 
 def _zoom_anchor(
@@ -1093,7 +1103,7 @@ def compile_ffmpeg_render_plan(
     *,
     source_has_audio: bool = True,
     source_aspect: float | None = None,
-    lights: Mapping[str, ShotLight] | None = None,
+    pictures: Mapping[str, ShotPictures] | None = None,
 ) -> FFmpegRenderPlan:
     """Lower a validated EDL into an island-aware, source-audio FFmpeg graph.
 
@@ -1101,7 +1111,8 @@ def compile_ffmpeg_render_plan(
     byte identical graph text.  It does not call FFmpeg and never resolves an
     external asset ID to a filesystem path. ``source_aspect`` (width / height)
     tells a zoom where the face of a crop held at the frame edge really is, and
-    ``lights`` how bright each shot with a look is (see ``shot_light_filter``).
+    ``pictures`` what was measured on the frames of each shot (see
+    ``shot_probe_filter``).
     """
     if not transcript.words:
         raise EDLRenderError("a transcript is required for word-timed effects")
@@ -1118,16 +1129,16 @@ def compile_ffmpeg_render_plan(
     )
     input_by_island = {item.island_id: item for item in inputs}
     # A cutaway is decoded on its own: its pictures are elsewhere in the source.
-    pictures: dict[str, DecodeIslandInput] = {}
+    cutaways: dict[str, DecodeIslandInput] = {}
     for shot_index, shot in enumerate(edl.shots):
         if shot.treatment is not None and shot.treatment.picture is not None:
-            pictures[shot.shot_id] = DecodeIslandInput(
+            cutaways[shot.shot_id] = DecodeIslandInput(
                 island_id=f"picture_{shot_index:02d}",
-                input_index=len(inputs) + len(pictures),
+                input_index=len(inputs) + len(cutaways),
                 source_in_ms=shot.treatment.picture.source_in_ms,
                 source_out_ms=shot.treatment.picture.source_out_ms,
             )
-    inputs += tuple(pictures.values())
+    inputs += tuple(cutaways.values())
     shot_to_island = {
         shot_id: island.island_id for island in edl.decode_islands for shot_id in island.shot_ids
     }
@@ -1145,7 +1156,7 @@ def compile_ffmpeg_render_plan(
         ordered_shot_ids = tuple(
             shot.shot_id for shot in edl.shots if shot_to_island[shot.shot_id] == island.island_id
         )
-        seen_shot_ids = tuple(item for item in ordered_shot_ids if item not in pictures)
+        seen_shot_ids = tuple(item for item in ordered_shot_ids if item not in cutaways)
         video_labels = tuple(
             f"island_{input_spec.input_index}_v_{index}"
             for index in range(len(seen_shot_ids))
@@ -1187,17 +1198,16 @@ def compile_ffmpeg_render_plan(
         speed = _number(shot.speed)
         shot_frames = shot.timeline_out_frame - shot.timeline_in_frame
         shot_duration = _number(shot_frames / edl.fps)
-        if shot.shot_id in pictures:
-            # Real time, whatever the speed of the voice.
-            lines.append(
-                f"[{pictures[shot.shot_id].input_index}:v]"
-                f"setpts=PTS-STARTPTS,fps={edl.fps}[{raw_video}]"
-            )
+        measured = (pictures or {}).get(shot.shot_id, ShotPictures())
+        timing = _shot_timing(shot, edl.fps) + without_leftovers(
+            measured, frames=shot.spoken_out_frame - shot.timeline_in_frame, fps=edl.fps)
+        if shot.shot_id in cutaways:
+            lines.append(f"[{cutaways[shot.shot_id].input_index}:v]{timing}[{raw_video}]")
         else:
             lines.append(
                 f"[{video_source_by_shot[shot.shot_id]}]"
                 f"trim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
-                f"setpts=(PTS-STARTPTS)/{speed},fps={edl.fps}[{raw_video}]"
+                f"{timing}[{raw_video}]"
             )
         _append_framing(
             lines,
@@ -1264,7 +1274,7 @@ def compile_ffmpeg_render_plan(
                 height=edl.height,
                 anchor=_zoom_anchor(shot, source_aspect=source_aspect, canvas=(
                     edl.width / edl.height)),
-                light=(lights or {}).get(shot.shot_id, NEUTRAL_LIGHT),
+                light=measured.light,
             )
         normalized_video = f"v_shot_{shot_index}"
         dips = ""

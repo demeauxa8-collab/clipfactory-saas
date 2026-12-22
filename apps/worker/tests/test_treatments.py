@@ -14,7 +14,7 @@ from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, rende
 from app.pipeline.edl_captions import render_ass
 from app.pipeline.edl_render import EDLRenderError, compile_ffmpeg_render_plan, joint_fades
 from app.pipeline.onset import LeadDecision
-from app.pipeline.treatment_graph import ShotLight, zoom_expression
+from app.pipeline.treatment_graph import ShotLight, ShotPictures, own_frames, zoom_expression
 from app.pipeline.treatments import (
     REJECTIONS,
     CompiledZoom,
@@ -539,12 +539,45 @@ def test_a_look_starts_from_the_light_of_its_shot():
     prepared = edit(ShotTreatment(look="mono"), None, None)
     graphs = {
         name: compile_ffmpeg_render_plan(
-            prepared.edl, transcript(), lights={"segment_00": light}).filter_complex
+            prepared.edl, transcript(),
+            pictures={"segment_00": ShotPictures(light)}).filter_complex
         for name, light in {"dusk": ShotLight(28, 55, 95), "noon": ShotLight(90, 160, 220)}.items()
     }
     lift = {name: float(re.search(r",0,1\),([\d.]+)\)", graph)[1])
             for name, graph in graphs.items()}
     assert lift["dusk"] < 1 < lift["noon"]
+
+
+@pytest.mark.parametrize("cuts,own", [
+    ({}, (0, None)),
+    ({3: 30.0}, (4, None)),
+    ({86: 12.0}, (0, 85)),
+    ({1: 9.0, 6: 30.0, 85: 12.0, 88: 40.0}, (7, 84)),
+    ({9: 30.0, 80: 30.0}, (0, None)),  # long enough to be seen: the editor's business
+    ({3: 6.5, 87: 7.0}, (0, None)),  # a hand-held camera
+])
+def test_the_frames_of_a_shot_stop_where_the_source_cuts(cuts, own):
+    scores = [cuts.get(index, 0.4) for index in range(90)]
+    assert own_frames(scores, fps=30) == own
+
+
+def test_a_very_short_shot_keeps_a_picture():
+    for cut in range(1, 12):
+        first, end = own_frames([20.0 if i == cut else 0.0 for i in range(12)], fps=30)
+        assert 0 <= first < (12 if end is None else end) <= 12
+
+
+def test_leftovers_are_replaced_and_every_frame_kept():
+    prepared = edit(ShotTreatment(hold_ms=400), None, None)
+    first, second = (shot.shot_id for shot in prepared.edl.shots[:2])
+    frames = prepared.edl.shots[0].spoken_out_frame
+    graph = compile_ffmpeg_render_plan(prepared.edl, transcript(), pictures={
+        first: ShotPictures(first=4, end=frames - 5), second: ShotPictures(),
+    }).filter_complex
+    assert (
+        f",fps=30,trim=start_frame=4:end_frame={frames - 5},setpts=N/(30*TB),"
+        "tpad=start_mode=clone:start=4:stop_mode=clone:stop=5[v_raw_0]" in graph)
+    assert "fps=30[v_raw_1]" in graph
 
 
 def test_the_sound_has_a_graph_of_its_own():

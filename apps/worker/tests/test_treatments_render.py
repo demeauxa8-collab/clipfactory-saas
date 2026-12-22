@@ -172,6 +172,28 @@ async def test_a_hold_is_silent_and_dims_a_frozen_picture(tmp_path):
     assert level(sound, quiet_from + 25, shot.timeline_out_ms - 25) < -80
 
 
+async def test_the_source_cutting_near_the_ends_of_a_shot_is_not_seen(tmp_path):
+    spans, treatments = ((4, 9), (20, 25)), (ShotTreatment(hold_ms=400), ShotTreatment(speed=1.2))
+    plain = await make_source(tmp_path / "plain.mp4", "geq=lum=60:cb=128:cr=128")
+    edl, _ = await render(plain, tmp_path, *treatments, spans=spans)
+    # The source shows something else until 3 frames after each shot starts, and
+    # again from 4 frames before it ends.
+    others = "+".join(
+        f"between(N,{math.ceil(at * 0.03) + shift},{math.ceil(at * 0.03) + shift + 14})"
+        for shot in edl.shots
+        for at, shift in ((shot.source_in_ms, 3 - 15), (shot.source_out_ms, -4))
+    )
+    source = await make_source(
+        tmp_path / "cuts.mp4", f"geq=lum='if({others},200,60)':cb=128:cr=128")
+    edl, delivered = await render(source, tmp_path, *treatments, spans=spans)
+    levels = await band_levels(delivered.output_path)
+    assert len(levels) == edl.duration_frames
+    held = range(edl.shots[0].spoken_out_frame, edl.shots[0].timeline_out_frame)
+    assert max(levels) < 63 and len(held) == 12
+    assert all(level == pytest.approx(60, abs=2) for frame, level in enumerate(levels)
+               if frame not in held)
+
+
 async def test_a_caption_leaves_on_the_cut_and_not_one_frame_later(tmp_path):
     source = await words_source(tmp_path)
     edl, delivered = await render(

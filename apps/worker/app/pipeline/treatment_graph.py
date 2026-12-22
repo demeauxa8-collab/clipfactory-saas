@@ -54,6 +54,37 @@ class ShotLight:
 
 NEUTRAL_LIGHT = ShotLight(40, 95, 180)
 
+# Episodes are edited videos: they cut where a sentence ends, right where our shots
+# do. Left alone, one frame of the next picture flickers at the end of the shot.
+SOURCE_CUT_SCORE = 8.0  # of ``scdet``: hand-held moves stay under 7, cuts start at 11
+LEFTOVER_MS = 250  # longer than this, it is a picture the viewer has time to see
+
+
+@dataclass(frozen=True)
+class ShotPictures:
+    """What was measured on the frames of a shot, before the render.
+
+    ``first`` and ``end`` bound the frames that belong to it: the source had not
+    cut yet before them, or had already cut after them.
+    """
+
+    light: ShotLight = NEUTRAL_LIGHT
+    first: int = 0
+    end: int | None = None
+
+
+def own_frames(scores: Sequence[float], *, fps: int) -> tuple[int, int | None]:
+    """The frames of a shot between two leftovers of its neighbours in the source,
+    from how much each frame differs from the one before it.
+
+    One frame more is taken off each side: the cut may be blended.
+    """
+    limit, count = round(LEFTOVER_MS * fps / 1000), len(scores)
+    cuts = [index for index, score in enumerate(scores) if index and score >= SOURCE_CUT_SCORE]
+    first = max((cut + 1 for cut in cuts if cut <= limit), default=0)
+    end = min((cut - 1 for cut in cuts if count - cut <= limit and cut - 1 > first), default=None)
+    return (first, end) if first < count else (0, None)
+
 
 def number(value: float) -> str:
     if not math.isfinite(value):
@@ -63,6 +94,17 @@ def number(value: float) -> str:
 
 def _retime(fps: int) -> str:
     return f"setpts=N/({fps}*TB)"
+
+
+def without_leftovers(pictures: ShotPictures, *, frames: int, fps: int) -> str:
+    """The first and the last frame of the shot held over the leftovers around it."""
+    end = frames if pictures.end is None else min(pictures.end, frames)
+    if pictures.first == 0 and end == frames:
+        return ""
+    return (
+        f",trim=start_frame={pictures.first}:end_frame={end},{_retime(fps)},"
+        f"tpad=start_mode=clone:start={pictures.first}:stop_mode=clone:stop={frames - end}"
+    )
 
 
 # --- camera ---------------------------------------------------------------------
