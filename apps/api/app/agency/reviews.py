@@ -20,6 +20,7 @@ from .export_files import ascii_name
 from .organizations import token_hash
 from .schemas import Payload
 from .settings import get_agency_settings
+from .trial import trial_locked
 
 router = APIRouter(tags=["client review"])
 
@@ -190,6 +191,7 @@ async def public_review(
             after,
             limit + 1,
         )
+        locked = await trial_locked(conn, [row["id"] for row in rows])
     more = len(rows) > limit
     rows = rows[:limit]
     settings = get_settings()
@@ -197,11 +199,12 @@ async def public_review(
     clips = []
     for row in rows:
         url = f"{base}/public/review/{token}/clips/{row['id']}/video"
+        downloadable = link["allow_download"] and row["id"] not in locked
         clips.append(
             {
                 **document(row),
                 "preview_url": url,
-                "download_url": f"{url}?download=1" if link["allow_download"] else None,
+                "download_url": f"{url}?download=1" if downloadable else None,
             }
         )
     return {
@@ -228,9 +231,10 @@ async def review_video(token: str, clip_id: UUID, download: bool = False):
             link["job_id"],
             clip_id,
         )
+        locked = await trial_locked(conn, [clip_id]) if download else set()
     if clip is None:
         fail("clip_not_found", "Clip not found.")
-    if download and not link["allow_download"]:
+    if download and (not link["allow_download"] or locked):
         fail("download_not_allowed", "This link does not allow downloads.", 403)
     if get_settings().storage_backend != "local":
         return RedirectResponse(storage.presigned_get_url(clip["r2_key"], expires_in=300))

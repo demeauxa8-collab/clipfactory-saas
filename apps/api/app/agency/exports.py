@@ -19,6 +19,7 @@ from .briefs import campaign_context, evaluate_row
 from .export_files import ExportSizeError, build_archive
 from .schemas import Payload
 from .settings import get_agency_settings
+from .trial import trial_locked
 
 log = structlog.get_logger()
 
@@ -84,6 +85,12 @@ async def create_export(
         if count != len(payload.clip_ids):
             fail("clip_not_found", "One or more clips were not found.")
         require_role(org, "editor")
+        if await trial_locked(conn, payload.clip_ids):
+            fail(
+                "upgrade_required",
+                "Downloads come with a paid plan. The preview stays free.",
+                402,
+            )
         row = await conn.fetchrow(
             """insert into public.library_exports(org_id,created_by,clip_ids,expires_at)
             values($1,$2,$3,$4) returning id,status,created_at,expires_at""",
