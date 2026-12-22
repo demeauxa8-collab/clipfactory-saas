@@ -51,7 +51,12 @@ def dressed(payload, cut=CUT, faces=None):
 
 def built(payload, cut=CUT):
     return timeline.build(
-        M, cut, dressed(payload, cut), M.faces, {"riser": 1.0}, {"calme": "/m/calme.wav"}
+        M,
+        cut,
+        dressed(payload, cut),
+        M.faces,
+        {"riser": 1.0},
+        {"calme": timeline.Bed("/m/calme.wav", (4.0, 40.0, 80.0))},
     )
 
 
@@ -111,7 +116,12 @@ def test_the_strip_and_the_counter_never_share_a_place():
 
 def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
     line = built(plain(music={"bed": "calme", "stop": "25"}))
-    assert line["music"] == {"file": "/m/calme.wav", "cut": timeline.ms(CUT.voice.spoken[24].at)}
+    stop = CUT.voice.spoken[24].at
+    assert line["music"] == {
+        "file": "/m/calme.wav",
+        "from": timeline.ms(40.0 - stop),  # its best moment falls on the word it stops at
+        "cut": timeline.ms(stop),
+    }
     assert built(plain(music={"bed": "tube de l'été", "stop": None}))["music"] is None
     assert built(plain())["music"] is None
 

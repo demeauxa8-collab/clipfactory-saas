@@ -493,11 +493,23 @@ def _cards(cut: Cut, dress: Dress) -> list[dict[str, Any]]:
     return out
 
 
-def _music(dress: Dress, beds: Mapping[str, str]) -> dict[str, Any] | None:
+@dataclass(frozen=True)
+class Bed:
+    """Music that may lie under the voice."""
+
+    file: str
+    cuts: tuple[float, ...] = ()  # seconds of the file where it stops best: the top of a rise
+
+
+def _music(dress: Dress, beds: Mapping[str, Bed]) -> dict[str, Any] | None:
+    """The bed begins where it must for its best moment to fall on the word it stops at."""
     if not dress.music or dress.music[0] not in beds:
         return None
-    bed, stop = dress.music
-    return {"file": beds[bed], **({"cut": ms(stop)} if stop else {})}
+    bed, stop = beds[dress.music[0]], dress.music[1]
+    if not stop:
+        return {"file": bed.file}
+    begins = min((c - stop for c in bed.cuts if c >= stop), default=0.0)
+    return {"file": bed.file, "from": ms(begins), "cut": ms(stop)}
 
 
 def build(
@@ -506,9 +518,9 @@ def build(
     dress: Dress,
     faces: Sequence[Face],
     sound_seconds: dict[str, float],
-    beds: Mapping[str, str] | None = None,
+    beds: Mapping[str, Bed] | None = None,
 ) -> dict[str, Any]:
-    """`beds`: the files of the music that may be laid, by name."""
+    """`beds`: the music that may be laid, by name."""
     voice = cut.voice
     frames = math.ceil(voice.duration * FPS - 1e-6)
     duration = frames / FPS
