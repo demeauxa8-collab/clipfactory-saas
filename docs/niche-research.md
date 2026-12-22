@@ -48,12 +48,13 @@ belong to the worker only.
 | `OPENROUTER_API_KEY` | empty | Existing synthesis client (worker) |
 | `NICHE_MAX_COST_USD` | `0.20` | Maximum reservation per run |
 | `NICHE_DAILY_RUNS_PER_ACCOUNT` | `3` | Runs per account and per day (API) |
-| `NICHE_DAILY_RUNS` | `50` | Runs per day, all accounts: one YouTube search each (API) |
+| `NICHE_DAILY_RUNS` | `50` | Runs per day, all accounts: one or two YouTube searches each (API) |
 | `NICHE_DAILY_COST_USD` | `1.00` | Reserved dollars per day, all accounts (API) |
 | `NICHE_RATE_LIMIT` | `5/hour` | Anti-burst limit per user, in memory (API) |
 | `NICHE_CACHE_DAYS` | `14` | Cache lifetime, bounded to 30 days |
 | `NICHE_MAX_VIDEOS` | `15` | Selected Shorts candidate cap, maximum 20 |
-| `NICHE_YOUTUBE_CANDIDATES` | `50` | Official search candidate pool, maximum 50 |
+| `NICHE_YOUTUBE_CANDIDATES` | `50` | Candidates per result page, maximum 50 |
+| `NICHE_YOUTUBE_SEARCH_PAGES` | `2` | Result pages read at most; each one is a search of the daily quota |
 | `NICHE_SEARCH_DAYS` | `365` | Only videos published in this period |
 | `NICHE_MIN_VIEWS` | `1000` | Videos below it are left out |
 | `NICHE_VIDEOS_PER_CHANNEL` | `3` | Maximum videos of one channel in a sample |
@@ -62,7 +63,7 @@ belong to the worker only.
 | `NICHE_YTDLP_SOCKET_TIMEOUT_SECONDS` | `10` | Extractor socket timeout |
 | `NICHE_CAPTIONS_ENABLED` | `true` | Read the public pages of the videos for their captions |
 | `NICHE_METADATA_CONCURRENCY` | `2` | Concurrent metadata/caption extractions, maximum 4 |
-| `NICHE_THROTTLE_LIMIT` | `2` | Refusals by one platform before a run stops asking it |
+| `NICHE_THROTTLE_LIMIT` | `2` | Refusals in a row by one platform before a run stops asking it |
 | `NICHE_YTDLP_MAX_OUTPUT_BYTES` | `8388608` | Maximum stdout/stderr per subprocess |
 | `NICHE_SUBTITLE_MAX_BYTES` | `262144` | Maximum bytes read per subtitle file |
 | `NICHE_TRANSCRIPT_CHARS` | `3000` | Caption text given to the model, per video |
@@ -119,8 +120,9 @@ nothing and does not count. `niche_research_usage` survives the deletion of a ca
 or an account, has no client access, and keeps 30 days.
 
 A refusal returns 429: `niche_daily_limit` (this account) or `niche_daily_capacity` (the
-service). The official quota is 100 searches a day for the whole Google project: keep
-`NICHE_DAILY_RUNS` below it if the key serves anything else.
+service). The official quota is 100 searches a day for the whole Google project, and a run
+makes up to `NICHE_YOUTUBE_SEARCH_PAGES`: lower `NICHE_DAILY_RUNS` if the key serves
+anything else.
 
 ### Cache
 
@@ -273,6 +275,8 @@ ones.
 Official discovery makes one `search.list` call with `videoDuration=short`,
 `type=video`, `order=relevance`, `relevanceLanguage`, `regionCode` (FR or US) and
 `publishedAfter`, then one `videos.list` call for statistics, durations and languages.
+The same search brings different videos from one minute to the next, and half of a page
+can be unusable: the next page is read when fewer than `NICHE_MAX_VIDEOS` remain.
 
 - **Query**: the keywords of the niche only (`search_terms`). YouTube tries to match
   every word, so connectors and "en français" bring other subjects, and a hashtag brings
@@ -323,8 +327,10 @@ failure, timeout and cancellation. No visual editing or audio analysis is inferr
 - **Storage**: the transcript is given to the model, then dropped. The database and the
   API only hold the opening, the call to action and the quotes used in the profile.
 - **Refusals**: YouTube intermittently asks anonymous clients to prove they are human
-  (HTTP 429, "not a bot"). After `NICHE_THROTTLE_LIMIT` refusals a run stops asking that
-  platform, keeps its official data, and ends `partial` with `captions_throttled`.
+  (HTTP 429, "not a bot"). After `NICHE_THROTTLE_LIMIT` refusals in a row a run stops
+  asking that platform, keeps its official data, and ends `partial` with
+  `captions_throttled`. Do not raise it on a host that also imports customers' videos:
+  both use the same address, and YouTube refuses addresses, not features.
 
 Reading captions from public pages is not covered by the YouTube API and its terms
 restrict automated access. `NICHE_CAPTIONS_ENABLED=false` turns it off: official data and

@@ -90,22 +90,25 @@ class YouTubeProvider:
     async def search(self, niche: str, lang: str) -> list[Evidence]:
         if not self.settings.youtube_api_key:
             raise ResearchError("niche_research_unavailable", "YOUTUBE_API_KEY is required.")
-        terms = search_terms(niche, lang)
         since = (datetime.now(UTC) - timedelta(days=self.settings.niche_search_days)).replace(
             microsecond=0
         )
-        excluded: Counter[str] = Counter()
-        self.report = {
-            "query": terms,
-            "region": _REGIONS[lang],
-            "published_after": since.date().isoformat(),
-            "min_views": self.settings.niche_min_views,
-            "max_per_channel": self.settings.niche_videos_per_channel,
-            "candidates": 0,
-            "excluded": excluded,
-            "selected": 0,
-            "channels": 0,
+        query = {
+            "part": "snippet",
+            "q": search_terms(niche, lang),
+            "type": "video",
+            "videoDuration": "short",
+            "relevanceLanguage": lang,
+            "regionCode": _REGIONS[lang],
+            "publishedAfter": since.isoformat().replace("+00:00", "Z"),
+            "maxResults": self.settings.niche_youtube_candidates,
+            # "viewCount" returns the biggest videos of the world, whatever the language and
+            # almost whatever the subject. Views rank the results below.
+            "order": "relevance",
         }
+        excluded, ranked_out, pages = Counter(), Counter(), []
+        found: dict[str, tuple[Evidence, str]] = {}
+        selected: list[Evidence] = []
         async with httpx.AsyncClient(
             base_url=self.settings.niche_youtube_base_url + "/",
             # In a header, never in the URL: httpx logs the URL of every request, and its
@@ -113,50 +116,76 @@ class YouTubeProvider:
             headers={"X-Goog-Api-Key": self.settings.youtube_api_key},
             timeout=self.settings.niche_http_timeout_seconds,
         ) as client:
-            result = await self._get(
-                client,
-                "search",
-                self.settings.niche_youtube_search_units,
-                part="snippet",
-                q=terms,
-                type="video",
-                videoDuration="short",
-                relevanceLanguage=lang,
-                regionCode=_REGIONS[lang],
-                publishedAfter=since.isoformat().replace("+00:00", "Z"),
-                maxResults=self.settings.niche_youtube_candidates,
-                # "viewCount" returns the biggest videos of the world, whatever the
-                # language and almost whatever the subject. Views rank the results below.
-                order="relevance",
-            )
-            ids = list(
-                dict.fromkeys(
-                    item.get("id", {}).get("videoId", "")
-                    for item in result["items"]
-                    if isinstance(item, dict) and isinstance(item.get("id"), dict)
-                )
-            )[: self.settings.niche_youtube_candidates]
-            ids = [v for v in ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", v)]
-            if not ids:
-                return []
-            details = await self._get(
-                client,
-                "videos",
-                self.settings.niche_youtube_video_units,
-                part="snippet,statistics,contentDetails",
-                id=",".join(ids),
-            )
+            # YouTube answers the same search differently from one call to the next, and most
+            # of a page can be unusable. The next page is read only when videos are missing.
+            for _page in range(self.settings.niche_youtube_search_pages):
+                try:
+                    videos, query["pageToken"] = await self._page(client, query, pages)
+                    self._keep_usable(videos, lang, found, excluded)
+                except ResearchError:
+                    if not selected:
+                        raise
+                    break
+                pages.append([video["id"] for video in videos])
+                selected, ranked_out = self._select(found)
+                if len(selected) >= self.settings.niche_max_videos or not query["pageToken"]:
+                    break
+        self.report = {
+            "query": query["q"],
+            "region": query["regionCode"],
+            "published_after": since.date().isoformat(),
+            "min_views": self.settings.niche_min_views,
+            "max_per_channel": self.settings.niche_videos_per_channel,
+            "pages": len(pages),
+            "candidates": sum(map(len, pages)),
+            "excluded": {**excluded, **ranked_out},
+            "selected": len(selected),
+            "channels": len({found[e.url][1] for e in selected}),
+        }
+        return selected
+
+    async def _page(
+        self, client: httpx.AsyncClient, query: dict, previous: list[list[str]]
+    ) -> tuple[list[dict], str | None]:
+        """Official details of the new videos of a result page, and the next page's token."""
+        result = await self._get(
+            client,
+            "search",
+            self.settings.niche_youtube_search_units,
+            **{key: value for key, value in query.items() if value is not None},
+        )
+        ids = dict.fromkeys(
+            item.get("id", {}).get("videoId", "")
+            for item in result["items"]
+            if isinstance(item, dict) and isinstance(item.get("id"), dict)
+        )
+        known = {v for page in previous for v in page}
+        ids = [v for v in ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", v) and v not in known]
+        ids = ids[: self.settings.niche_youtube_candidates]
+        token = result.get("nextPageToken")
+        token = token if isinstance(token, str) and token else None
+        if not ids:
+            return [], token
+        details = await self._get(
+            client,
+            "videos",
+            self.settings.niche_youtube_video_units,
+            part="snippet,statistics,contentDetails",
+            id=",".join(ids),
+        )
+        videos = {v["id"]: v for v in details["items"] if isinstance(v, dict) and v.get("id")}
+        return [videos[v] for v in ids if v in videos], token
+
+    def _keep_usable(
+        self,
+        items: list[dict],
+        lang: str,
+        found: dict[str, tuple[Evidence, str]],
+        excluded: Counter[str],
+    ) -> None:
         now = datetime.now(UTC)
-        evidence, channels = [], {}
         try:
-            seen = set()
-            for item in details["items"][: self.settings.niche_youtube_candidates]:
-                if item["id"] not in ids:
-                    raise ValueError("unrequested video")
-                if item["id"] in seen:
-                    continue
-                seen.add(item["id"])
-                self.report["candidates"] += 1
+            for item in items:
                 snippet, stats = item["snippet"], item["statistics"]
                 if not isinstance(snippet, dict) or not isinstance(stats, dict):
                     raise ValueError("invalid video metadata")
@@ -194,40 +223,43 @@ class YouTubeProvider:
                 excerpt = clean_untrusted_text(
                     snippet.get("description", ""), self.settings.niche_excerpt_chars
                 )
-                channels[f"https://www.youtube.com/shorts/{item['id']}"] = (
-                    snippet.get("channelId") or snippet.get("channelTitle") or item["id"]
+                url = f"https://www.youtube.com/shorts/{item['id']}"
+                e = Evidence(
+                    kind="youtube_short",
+                    url=url,
+                    title=clean_untrusted_text(snippet["title"], 500),
+                    channel=clean_untrusted_text(snippet.get("channelTitle", ""), 200),
+                    published_at=published,
+                    metrics=metrics,
+                    fetched_at=now,
+                    expires_at=now + EVIDENCE_TTL,
+                    excerpt=excerpt,
+                    content_hash=hashlib.sha256(excerpt.encode()).hexdigest(),
                 )
-                evidence.append(
-                    Evidence(
-                        kind="youtube_short",
-                        url=f"https://www.youtube.com/shorts/{item['id']}",
-                        title=clean_untrusted_text(snippet["title"], 500),
-                        channel=clean_untrusted_text(snippet.get("channelTitle", ""), 200),
-                        published_at=published,
-                        metrics=metrics,
-                        fetched_at=now,
-                        expires_at=now + EVIDENCE_TTL,
-                        excerpt=excerpt,
-                        content_hash=hashlib.sha256(excerpt.encode()).hexdigest(),
-                    )
-                )
+                found[url] = e, snippet.get("channelId") or snippet.get("channelTitle") or url
         except (KeyError, TypeError, ValueError) as exc:
             raise ResearchError(
                 "youtube_invalid_response", "YouTube metadata is malformed."
             ) from exc
-        selected, per_channel = [], Counter()
-        for e in sorted(
-            evidence,
-            key=lambda e: (e.metrics.get("views_per_day", -1), e.metrics.get("view_count", -1)),
+
+    def _select(
+        self, found: dict[str, tuple[Evidence, str]]
+    ) -> tuple[list[Evidence], Counter[str]]:
+        """The most viewed per day, a few per channel."""
+        selected, per_channel, ranked_out = [], Counter(), Counter()
+        for e, channel in sorted(
+            found.values(),
+            key=lambda pair: (
+                pair[0].metrics.get("views_per_day", -1),
+                pair[0].metrics.get("view_count", -1),
+            ),
             reverse=True,
         ):
-            channel = channels[e.url]
             if per_channel[channel] >= self.settings.niche_videos_per_channel:
-                excluded["same_channel"] += 1
+                ranked_out["same_channel"] += 1
             elif len(selected) >= self.settings.niche_max_videos:
-                excluded["lower_rank"] += 1
+                ranked_out["lower_rank"] += 1
             else:
                 per_channel[channel] += 1
                 selected.append(e)
-        self.report.update(selected=len(selected), channels=len(per_channel))
-        return selected
+        return selected, ranked_out

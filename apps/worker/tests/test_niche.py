@@ -320,11 +320,62 @@ async def test_sample_keeps_the_language_real_views_and_several_channels(setting
         "region": "FR",
         "min_views": 1000,
         "max_per_channel": 3,
+        "pages": 1,
         "candidates": 11,
         "excluded": {"language": 2, "views": 1, "duration": 1, "same_channel": 2},
         "selected": 5,
         "channels": 3,
     }
+
+
+def two_pages(settings, second=None):
+    """A first page where most videos are unusable, as YouTube sometimes answers."""
+    first = [youtube_item(n, channel=f"c{n}", views=n * 1000) for n in (1, 2)]
+    first += [youtube_item(n, views=9_000_000, defaultAudioLanguage="hi") for n in (3, 4)]
+    # The pages of a same search overlap.
+    pages = {None: first, "NEXT": [first[1], youtube_item(5, channel="c5", views=50_000)]}
+
+    def search(request):
+        token = request.url.params.get("pageToken")
+        if token and second:
+            return second
+        items = [{"id": {"videoId": item["id"]}} for item in pages[token]]
+        more = {} if token else {"nextPageToken": "NEXT"}
+        return httpx.Response(200, json={"items": items, **more})
+
+    def details(request):
+        wanted = request.url.params["id"].split(",")
+        items = {item["id"]: item for page in pages.values() for item in page}
+        return httpx.Response(200, json={"items": [items[v] for v in wanted]})
+
+    respx.get(settings.niche_youtube_base_url + "/videos").mock(side_effect=details)
+    return respx.get(settings.niche_youtube_base_url + "/search").mock(side_effect=search)
+
+
+@pytest.mark.parametrize("wanted,searches", [(2, 1), (15, 2)])
+@respx.mock
+async def test_next_page_is_read_only_when_videos_are_missing(settings, wanted, searches):
+    settings.niche_max_videos = wanted
+    route = two_pages(settings)
+    budget = Budget(Decimal("1"))
+    provider = YouTubeProvider(settings, budget)
+    result = await provider.search("podcast", "fr")
+    # The videos of both pages compete, and none is counted twice.
+    expected = ["Video 2", "Video 1"] if searches == 1 else ["Video 5", "Video 2", "Video 1"]
+    assert [e.title for e in result] == expected
+    assert route.call_count == searches and budget.quota_units == 2 * searches
+    assert provider.report["pages"] == searches
+    assert provider.report["candidates"] == 4 + (searches - 1)
+    assert provider.report["excluded"] == {"language": 2}
+
+
+@respx.mock
+async def test_refused_next_page_keeps_the_first_one(settings):
+    quota = {"error": {"errors": [{"reason": "quotaExceeded"}]}}
+    route = two_pages(settings, second=httpx.Response(403, json=quota))
+    provider = YouTubeProvider(settings, Budget(Decimal("1")))
+    assert [e.title for e in await provider.search("podcast", "fr")] == ["Video 2", "Video 1"]
+    assert route.call_count == 2 and provider.report["pages"] == 1
 
 
 @pytest.mark.parametrize(
@@ -655,7 +706,7 @@ def test_slowest_run_ends_by_itself_before_the_deadline(settings):
     # Reaching the deadline cancels the run: what it collected and paid for is lost.
     pages = settings.niche_max_videos + 10  # The API accepts ten links.
     extractions = math.ceil(pages / settings.niche_metadata_concurrency)
-    http_requests = 3  # YouTube search, YouTube statistics, web search.
+    http_requests = 2 * settings.niche_youtube_search_pages + 1  # Statistics, then web pages.
     slowest = (
         http_requests * settings.niche_http_timeout_seconds
         + extractions * settings.niche_ytdlp_timeout_seconds

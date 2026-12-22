@@ -187,8 +187,10 @@ class YtDlpMetadataProvider:
             if self.budget is not None:
                 self.budget.record_response("yt_dlp", stdout)
             throttled = _THROTTLED.search(stderr) is not None
+            # An isolated refusal is common. Several in a row mean that the platform wants
+            # this address to stop.
+            self.refusals[platform] = self.refusals[platform] + 1 if throttled else 0
             if throttled:
-                self.refusals[platform] += 1
                 log.warning("niche.metadata_throttled", platform=platform)
             if returncode == REFUSED:
                 log.warning("niche.destination_refused", platform=platform)

@@ -245,6 +245,14 @@ async def test_refusing_platform_is_left_alone_for_the_rest_of_the_run(settings,
             await provider.collect(URLS[2], "fr")
         assert error.value.code == "metadata_throttled"
     assert len(calls) == 2 * settings.niche_throttle_limit  # One command and one process each.
+    # An isolated refusal says nothing: only refusals in a row stop the run.
+    provider = YtDlpMetadataProvider(settings)
+    for _ in range(4):
+        extractor(raw=b"null", captions=None, stderr=stderr)
+        with pytest.raises(ResearchError):
+            await provider.collect(URLS[2], "fr")
+        extractor()
+        assert (await provider.collect(URLS[2], "fr")).metrics["view_count"] == 2400
     # The other platforms are not concerned, nor is the next run.
     extractor()
     assert (await provider.collect(URLS[0], "fr")).metrics["view_count"] == 2400

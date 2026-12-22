@@ -27,6 +27,8 @@ class NicheOptions(BaseSettings):
     niche_maintenance_seconds: int = Field(default=60, ge=1, le=3600)
     niche_max_videos: int = Field(default=15, ge=1, le=20)
     niche_youtube_candidates: int = Field(default=50, ge=1, le=50)
+    # Each page is one of the project's 100 daily searches.
+    niche_youtube_search_pages: int = Field(default=2, ge=1, le=5)
     niche_search_days: int = Field(default=365, ge=7, le=3650)
     # Below this, a view count says nothing about what works.
     niche_min_views: int = Field(default=1000, ge=0)
@@ -37,7 +39,7 @@ class NicheOptions(BaseSettings):
     # Reads the public pages of the videos, which the official API does not cover.
     niche_captions_enabled: bool = True
     niche_metadata_concurrency: int = Field(default=2, ge=1, le=4)
-    # Refusals by one platform before a run stops asking it.
+    # Refusals in a row by one platform before a run stops asking it.
     niche_throttle_limit: int = Field(default=2, ge=1)
     niche_ytdlp_socket_timeout_seconds: float = Field(default=10, gt=0, le=30)
     niche_ytdlp_max_output_bytes: int = Field(default=8_388_608, ge=1024, le=16_777_216)
