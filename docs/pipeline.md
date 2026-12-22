@@ -230,7 +230,7 @@ Livré ensuite (passe qualité 2026-07-06 → 2026-07-08, commits `7463048`/`525
 | Brique | Où (code) | Effet |
 | --- | --- | --- |
 | Recadrage face-aware par segment | `ffmpeg.py` (`_vertical_face_crop_vf`), `prompts.py`/`vision.py` (`face_center_x`) | visage plein cadre (~50 % de hauteur) sur les plans visage, fit+blur réservé aux écrans |
-| Élisions françaises | `transcribe.py` (`merge_french_elisions`) | whisper-1 renvoie "J","ai" sans apostrophe → "J'ai" (U+2019) partout (captions, excerpts, prompts) |
+| Mots coupés par l'ASR | `transcribe.py` (`merge_french_elisions`) | "J","ai" → "J'ai" (U+2019), "peut","-être" → "peut-être", "C","'est","-à","-dire" → "C'est-à-dire", "70","%" → "70%" partout (captions, excerpts, prompts) ; jamais les suites de nombres ("10","-12") |
 | Captions style Submagic | `captions.py` | MAJUSCULES, 2-3 mots/groupe coupés sur pauses et joints, wrap `\N` + shrink `\fs` anti-débordement, highlight vert #00E676 jamais sur mots-outils |
 | Snap frontières v2 | `boundaries.py` | frontières de phrase par les segments ASR, puis repli sur les plus grands silences (rang, pas seuil) ; extension avant jusqu'à +8 s pour finir la phrase. Si les deux ancres citées sont résolues, le snap est sauté (cause des fins suspendues, voir la méthode éditoriale) |
 | Garde anti-noir | `ffmpeg.py` (`detect_black_open_for_segments`) + `runner.py` | plus d'ouverture de segment sur des frames noires |
