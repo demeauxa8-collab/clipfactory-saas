@@ -14,6 +14,7 @@ import structlog
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
+from .pipeline.job_state import fail_abandoned_attempts
 from .pipeline.runner import run_job
 from .series_queue import claim_next_series_job
 from .settings import get_settings
@@ -81,6 +82,8 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
             try:
                 if await journal.recover(pool):
                     log.info("worker.attempt_journal.resolved")
+                for abandoned_id in await fail_abandoned_attempts(pool):
+                    log.warning("worker.attempt_abandoned", job_id=abandoned_id)
             except Exception as exc:
                 log.warning("worker.attempt_recovery.error", error_type=type(exc).__name__)
                 await asyncio.sleep(2)

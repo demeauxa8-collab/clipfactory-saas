@@ -2,7 +2,12 @@
 
 Row locks work with transaction-mode connection poolers. A queue delivery can
 claim only a queued job; every mutation carries the attempt's fencing token.
-There is deliberately no automatic reclaim of an active attempt without a lease.
+
+A running attempt holds a lease: its worker refreshes ``jobs.updated_at`` every
+``LEASE_RENEWAL_SECONDS``. The local attempt journal ends an attempt interrupted
+by a restart at once; the lease covers what the journal cannot, a journal that
+did not survive. An attempt silent for ``ATTEMPT_LEASE_SECONDS`` has no worker
+left: any worker may end it and refund it.
 """
 
 from __future__ import annotations
@@ -11,6 +16,9 @@ import math
 from uuid import UUID, uuid4
 
 import asyncpg
+
+LEASE_RENEWAL_SECONDS = 30.0
+ATTEMPT_LEASE_SECONDS = 300.0
 
 
 class JobStateError(RuntimeError):
@@ -87,6 +95,19 @@ async def _lock_attempt(conn: asyncpg.Connection, job_id: str, user_id: str, tok
     )
     if row is None:
         raise JobStateError("job_ownership_lost", "This attempt no longer owns the active job.")
+
+
+async def renew_lease(conn: asyncpg.Connection, *, job_id: str, token: str) -> bool:
+    """Sign of life of a running attempt; False once it ended or changed hands."""
+    renewed = await conn.fetchval(
+        """update jobs set updated_at = now()
+            where id = $1 and worker_id = $2
+              and status in ('downloading', 'transcribing', 'analyzing', 'rendering')
+            returning id""",
+        job_id,
+        token,
+    )
+    return renewed is not None
 
 
 async def _reserved(conn: asyncpg.Connection, job_id: str, user_id: str) -> int:
@@ -196,3 +217,50 @@ async def fail_job(
             token,
         )
     return True
+
+
+async def fail_abandoned_attempts(
+    pool: asyncpg.Pool, *, lease_seconds: float = ATTEMPT_LEASE_SECONDS
+) -> list[str]:
+    """End and refund attempts whose lease expired; returns their job ids.
+
+    Without it such a video stays "in progress" forever: its credits are gone and
+    the account cannot start another one. The lease is read again under the same
+    locks as every credit write, so a renewal or another worker always wins.
+    """
+    ended: list[str] = []
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """select id, user_id, worker_id from jobs
+                where status in ('downloading', 'transcribing', 'analyzing', 'rendering')
+                  and worker_id is not null
+                  and updated_at < now() - make_interval(secs => $1)
+                order by updated_at""",
+            lease_seconds,
+        )
+        for row in rows:
+            async with conn.transaction():
+                await conn.fetchrow(
+                    "select user_id from profiles where user_id = $1 for update", row["user_id"]
+                )
+                expired = await conn.fetchval(
+                    """select id from jobs
+                        where id = $1 and worker_id = $2
+                          and status in ('downloading', 'transcribing', 'analyzing', 'rendering')
+                          and updated_at < now() - make_interval(secs => $3)
+                        for update""",
+                    row["id"],
+                    row["worker_id"],
+                    lease_seconds,
+                )
+                if expired is not None and await fail_job(
+                    conn,
+                    job_id=str(row["id"]),
+                    user_id=str(row["user_id"]),
+                    token=row["worker_id"],
+                    code="worker_interrupted",
+                    step="interrupted",
+                    message="The worker disappeared. Reserved credits were refunded.",
+                ):
+                    ended.append(str(row["id"]))
+    return ended

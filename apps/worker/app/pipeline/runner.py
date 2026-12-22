@@ -77,11 +77,13 @@ from .ffmpeg import (
 )
 from .job_artifacts import checkpoint_job
 from .job_state import (
+    LEASE_RENEWAL_SECONDS,
     JobStateError,
     billable_minutes,
     claim_job,
     confirm_reservation,
     fail_job,
+    renew_lease,
     reserve_credits,
     trial_plan_limits,
 )
@@ -262,6 +264,20 @@ async def _set_status(
     )
     if updated is None:
         raise JobStateError("job_ownership_lost", "The active attempt was replaced or terminated.")
+
+
+async def _hold_lease(pool: asyncpg.Pool, *, job_id: str, token: str) -> None:
+    """Renew the attempt's lease until canceled, whatever the current stage takes."""
+    while True:
+        await asyncio.sleep(LEASE_RENEWAL_SECONDS)
+        try:
+            async with pool.acquire() as conn:
+                await renew_lease(conn, job_id=job_id, token=token)
+        except Exception as exc:
+            # The lease outlasts several missed renewals; the next one may pass.
+            log.warning(
+                "pipeline.lease_renewal_failed", job_id=job_id, error_type=type(exc).__name__
+            )
 
 
 async def _mark_failed(
@@ -741,6 +757,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         run_token=token,
         model_trace=initialize_trace(settings),
     )
+    lease = asyncio.create_task(_hold_lease(pool, job_id=job_id, token=token))
 
     try:
         Path(workdir).mkdir(parents=True, exist_ok=True)
@@ -1287,6 +1304,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             )
         )
     finally:
+        lease.cancel()
         await checkpoint_job(ctx, "model_trace", {})
         # Terminal state reached (delivered, failed or canceled): drop the
         # working files, the downloaded source included, unless KEEP_SOURCES.
