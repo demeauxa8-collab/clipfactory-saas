@@ -8,9 +8,10 @@ import re
 import signal
 import time
 from collections import Counter
+from collections.abc import Awaitable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..settings import get_settings
 
@@ -210,6 +211,19 @@ async def _run(
         stdout.decode("utf-8", "replace"),
         stderr.decode("utf-8", "replace"),
     )
+
+
+async def together(*jobs: Awaitable[Any]) -> list[Any]:
+    """All of them, or none: the first failure stops the others, and waits until they have
+    put their own files away."""
+    tasks = [asyncio.ensure_future(job) for job in jobs]
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
 
 
 # ---------------- probe / scene detection ----------------

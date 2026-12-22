@@ -26,7 +26,7 @@ from PIL import Image, ImageChops, ImageStat
 
 from .edl import CompiledEDL, CompiledShot
 from .edl_render import COMPARED_SIDE, shot_probe_graph
-from .ffmpeg import FFmpegError, _run, time_limit
+from .ffmpeg import FFmpegError, _run, time_limit, together
 from .treatment_graph import ShotLight, ShotPictures
 
 # How much a frame differs from the one before it, out of 100. In 200,000 frames of five
@@ -311,5 +311,5 @@ async def measure_pictures(
             return await _measure(
                 shot, source=source, fps=edl.fps, ffmpeg_bin=ffmpeg_bin, workdir=workdir)
 
-    measured = await asyncio.gather(*(one(shot) for shot in edl.shots))
+    measured = await together(*(one(shot) for shot in edl.shots))
     return {shot.shot_id: item for shot, item in zip(edl.shots, measured, strict=True)}
