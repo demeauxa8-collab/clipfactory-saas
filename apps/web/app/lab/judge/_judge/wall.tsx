@@ -9,7 +9,7 @@ import { reasonLabel } from "@/components/agency/reasons";
 import { Button } from "@/components/workspace/ui/button";
 import { cn } from "@/lib/utils";
 import type { JudgeClip } from "../_data/clips";
-import { Film } from "./film";
+import { Film, useAhead } from "./film";
 import { EASE_OUT, KeyRow, Place, Shelf, StartBars, TOTAL, useWide } from "./pieces";
 import { useJudge, useKeys, type Judge } from "./store";
 import { ThumbLink } from "./thumb";
@@ -27,6 +27,7 @@ const SHUT = 40;
 export function Wall() {
   const wide = useWide();
   const judge = useJudge();
+  useAhead(judge.clip);
   return wide ? <Columns judge={judge} /> : <Palm judge={judge} />;
 }
 
@@ -194,7 +195,7 @@ function Column({
         </button>
         {shut && verdict?.state === "refused" ? (
           <span className="pointer-events-none absolute inset-0 flex items-end justify-center pb-4">
-            <span className="rotate-180 text-[14px] font-medium whitespace-nowrap text-film-foreground [writing-mode:vertical-rl]">
+            <span className="rotate-180 text-[14px] font-medium whitespace-nowrap text-film-foreground [text-orientation:sideways] [writing-mode:vertical-rl]">
               {reasonLabel(verdict.reason, locale)}
             </span>
           </span>
@@ -246,7 +247,7 @@ function Column({
             {opening.say}
           </p>
           <p className={cn("mt-1.5 text-foreground/80", open ? "text-[16px] leading-[1.4]" : "text-[13px] leading-[1.38]")}>
-            {clip.why}
+            {opening.why}
           </p>
           {open ? (
             <div className="mt-3 flex gap-2">
@@ -356,12 +357,18 @@ function Palm({ judge }: { judge: Judge }) {
                 transition={{ duration: 0.24, ease: EASE_OUT }}
                 className="absolute inset-x-0 bottom-0 z-10 bg-popover px-4 pt-3 pb-2"
               >
-                <ReasonPad dense onPick={(code) => code && judge.refuse(code)} onCancel={() => setAsking(false)} />
+                {/* The sheet already frames the question: a second frame around it would be cut by its edge. */}
+                <ReasonPad
+                  dense
+                  className="ring-offset-0 focus-visible:ring-0"
+                  onPick={(code) => code && judge.refuse(code)}
+                  onCancel={() => setAsking(false)}
+                />
               </motion.div>
             ) : null}
           </AnimatePresence>
         </div>
-        <div aria-live="polite" className="h-32 shrink-0 px-4 pt-3">
+        <div aria-live="polite" className="min-h-32 shrink-0 px-4 pt-3">
           <h2
             className={cn(
               "font-[650] tracking-[-0.018em]",
@@ -370,7 +377,7 @@ function Palm({ judge }: { judge: Judge }) {
           >
             {opening.say}
           </h2>
-          <p className="mt-1.5 text-[15px] leading-[1.35] text-foreground/80">{clip.why}</p>
+          <p className="mt-1.5 text-[15px] leading-[1.35] text-foreground/80">{opening.why}</p>
         </div>
         <div className="grid shrink-0 grid-cols-2 gap-2 px-4 pt-2">
           <Button variant="outline" className="h-12 text-[16px] max-md:h-12" aria-expanded={asking} onClick={() => setAsking(!asking)}>

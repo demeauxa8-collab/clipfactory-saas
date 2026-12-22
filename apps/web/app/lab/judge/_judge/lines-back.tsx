@@ -6,7 +6,7 @@ import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { Key } from "@/components/agency/clip-desk";
 import { Button } from "@/components/workspace/ui/button";
 import { ANSWERS, type JudgeClip } from "../_data/clips";
-import { lengthOf, lineAt, useBack, useDoneKey, type Back } from "./back";
+import { changedWords, lengthOf, lineAt, useBack, useDoneKey, type Back } from "./back";
 import { Remark, Replace } from "./bench";
 import { Film } from "./film";
 import { Mark, MarkerText } from "./marker-text";
@@ -46,7 +46,9 @@ function Row({ clip, back }: { clip: JudgeClip; back: Back }) {
   const answer = ANSWERS[clip.id]!;
   const place = back.todo.findIndex((one) => one.id === clip.id);
   if (clip.id === back.clip.id) return <Open back={back} />;
-  const good = answer.state === "ok" || back.fixes[clip.id]?.done;
+  const fix = back.fixes[clip.id];
+  const good = answer.state === "ok" || fix?.done;
+  const retyped = fix?.done ? changedWords(lineAt(clip, 0, answer.at ?? 0), fix.line) : [];
   return (
     <li className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-5">
       <Film clip={clip} start={0} className="ml-auto h-14 w-[74px] rounded-sm" />
@@ -65,6 +67,11 @@ function Row({ clip, back }: { clip: JudgeClip; back: Back }) {
         <p className="mt-1.5 flex items-center gap-2 text-[15px]">
           <State clip={clip} back={back} />
           {answer.note && !good ? <span className="truncate text-foreground/80">{answer.note}</span> : null}
+          {retyped.map(([was, now]) => (
+            <span key={was} className="text-foreground/80">
+              <s className="text-muted-foreground decoration-destructive decoration-2">{was}</s> {now}
+            </span>
+          ))}
           {place >= 0 ? (
             <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => back.go(place)}>
               {w.openIt}

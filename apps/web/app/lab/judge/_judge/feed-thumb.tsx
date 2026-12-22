@@ -98,7 +98,7 @@ export function FeedThumb() {
         </div>
         <Link
           href={to("wall")}
-          className="pointer-events-auto flex h-11 shrink-0 items-center rounded-md px-3 text-[15px] outline-none hover:bg-film-foreground/12 focus-visible:ring-2 focus-visible:ring-film-foreground max-md:-mr-3"
+          className="pointer-events-auto -mt-2.5 flex h-11 shrink-0 items-center rounded-md px-3 text-[15px] outline-none hover:bg-film-foreground/12 focus-visible:ring-2 focus-visible:ring-film-foreground max-md:-mr-3"
         >
           {w.pause}
         </Link>

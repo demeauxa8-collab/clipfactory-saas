@@ -94,7 +94,7 @@ function Standing({ clip, back, film, width }: { clip: JudgeClip; back: Back; fi
         />
         {shut ? (
           <span className="absolute inset-0 flex items-end justify-center pb-4">
-            <span className="rotate-180 text-[14px] font-medium whitespace-nowrap text-film-foreground [writing-mode:vertical-rl]">
+            <span className="rotate-180 text-[14px] font-medium whitespace-nowrap text-film-foreground [text-orientation:sideways] [writing-mode:vertical-rl]">
               {w.refused} : {answer.note}
             </span>
           </span>

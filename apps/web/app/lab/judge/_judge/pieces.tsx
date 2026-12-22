@@ -90,7 +90,7 @@ export function Mini({ clip, start, className }: { clip: JudgeClip; start: numbe
       alt={opening.say}
       width={540}
       height={960}
-      className={cn("aspect-[9/16] w-auto rounded-sm object-cover", className)}
+      className={cn("aspect-[9/16] w-auto shrink-0 rounded-sm object-cover", className)}
       style={{ objectPosition: opening.focus }}
     />
   );
@@ -147,7 +147,7 @@ export function Shelf({ judge, shape }: { judge: Judge; shape: "bar" | "corner" 
     <ol className="flex min-w-0 flex-1 items-center gap-1.5">
       <AnimatePresence initial={false} mode="popLayout">
         {kept.map((clip) => (
-          <motion.li key={clip.id} layout={!reduced} {...pop}>
+          <motion.li key={clip.id} layout={!reduced} {...pop} className="shrink-0">
             <Mini clip={clip} start={startOf(clip)} className={shape === "bar" ? "h-13 max-md:h-11" : "h-12"} />
           </motion.li>
         ))}
@@ -156,10 +156,12 @@ export function Shelf({ judge, shape }: { judge: Judge; shape: "bar" | "corner" 
   );
   if (shape === "corner")
     return (
-      <aside className="flex min-h-18 items-center gap-4 rounded-lg bg-rail py-3 pr-3 pl-5 text-foreground">
-        {name}
-        {kept.length ? row : <p className="max-w-[24ch] text-[14px] leading-snug text-muted-foreground">{w.shelfEmpty}</p>}
-        {kept.length ? send : null}
+      <aside className="w-full max-w-[400px] rounded-md bg-rail p-4 pl-5 text-foreground">
+        <div className="flex min-h-10 items-center justify-between gap-4">
+          {name}
+          {kept.length ? send : <p className="max-w-[22ch] text-[14px] leading-snug text-muted-foreground">{w.shelfEmpty}</p>}
+        </div>
+        {kept.length ? <div className="mt-3 flex">{row}</div> : null}
       </aside>
     );
   if (unknown && kept.length)

@@ -75,7 +75,7 @@ export function Return({ back, shape }: { back: Back; shape: "bar" | "corner" | 
     );
   if (shape === "corner")
     return (
-      <aside className="grid gap-3 rounded-lg bg-rail p-5 text-foreground">
+      <aside className="grid gap-3 rounded-md bg-rail p-5 text-foreground">
         {line}
         {button}
         {link}

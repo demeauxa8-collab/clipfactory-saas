@@ -77,7 +77,7 @@ function Desk({ judge }: { judge: Judge }) {
           <Place line={<p className="text-[15px] text-muted-foreground">{w.rank(cursor, TOTAL)}</p>} />
           <div aria-live="polite" className="max-w-[420px]">
             <h2 className="text-[42px] leading-[1.06] font-[650] tracking-[-0.03em]">{opening.say}</h2>
-            <p className="mt-5 text-[19px] leading-[1.42] text-foreground/80">{clip.why}</p>
+            <p className="mt-5 text-[19px] leading-[1.42] text-foreground/80">{opening.why}</p>
           </div>
           <div className="max-w-[420px]">
             <p className="mb-2 text-[14px] text-muted-foreground">
@@ -323,7 +323,7 @@ function Phone({ judge }: { judge: Judge }) {
         </header>
         <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <h2 className="text-[27px] leading-[1.12] font-[650] tracking-[-0.022em]">{opening.say}</h2>
-          <p className="mt-2 text-[16px] leading-[1.4]">{clip.why}</p>
+          <p className="mt-2 text-[16px] leading-[1.4]">{opening.why}</p>
           <div className="pointer-events-auto mt-4 grid grid-cols-[auto_1fr] gap-2">
             <Button
               variant="outline"

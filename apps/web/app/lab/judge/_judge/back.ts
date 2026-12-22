@@ -32,6 +32,13 @@ export function lineAt(clip: JudgeClip, start: number, at: number) {
 
 export const lengthOf = (clip: JudgeClip, start = 0) => clip.starts[start]!.seconds + clip.bodySeconds;
 
+/** The words that were retyped, before and after: "ninety-one" became "eighty-one". */
+export function changedWords(was: string, now: string) {
+  const [before, after] = [was.split(" "), now.split(" ")];
+  if (before.length !== after.length) return was === now ? [] : [[was, now] as const];
+  return before.flatMap((word, index) => (word === after[index] ? [] : [[word, after[index]!] as const]));
+}
+
 /** The clips the client sent back, one after the other, and what was done to each. */
 export function useBack() {
   const sent = React.useMemo(
@@ -84,7 +91,7 @@ export function useBack() {
 }
 export type Back = ReturnType<typeof useBack>;
 
-/** G says "fixed" here as it says "keep" when sorting: the hand does not learn a second key. */
+/** G says "fixed" here as it says "keep" when sorting; the arrows go from one change to the next. */
 export function useDoneKey(back: Back) {
   const latest = React.useRef(back);
   latest.current = back;
@@ -92,7 +99,12 @@ export function useDoneKey(back: Back) {
     const listen = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if ((event.target as HTMLElement).closest?.("input,textarea,[data-own-keys]")) return;
-      if (event.key.toLowerCase() === "g") latest.current.done();
+      const { at, todo, go, done } = latest.current;
+      if (event.key.toLowerCase() === "g") done();
+      else if (event.key === "ArrowDown" || event.key === "ArrowRight") go(Math.min(todo.length - 1, at + 1));
+      else if (event.key === "ArrowUp" || event.key === "ArrowLeft") go(Math.max(0, at - 1));
+      else return;
+      event.preventDefault();
     };
     window.addEventListener("keydown", listen);
     return () => window.removeEventListener("keydown", listen);

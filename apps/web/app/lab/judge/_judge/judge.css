@@ -41,3 +41,15 @@
 .judge-caption [data-said] {
   color: gold;
 }
+
+/* A stroke under the finger: struck from the last word back, underlined from the first
+   word on. As a sliced background it runs from line to line, like a pen. */
+.judge-stroke {
+  background-image:
+    linear-gradient(var(--color-destructive), var(--color-destructive)),
+    linear-gradient(var(--color-primary), var(--color-primary));
+  background-repeat: no-repeat;
+  background-position:
+    100% 58%,
+    0 100%;
+}

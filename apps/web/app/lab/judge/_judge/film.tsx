@@ -10,6 +10,38 @@ import { captionLines, timeWords, type Word } from "../_data/timing";
 const FREEZE = "judge:freeze";
 
 /**
+ * A film that leaves the screen lets go of its download. A removed <video> keeps its
+ * connection until the browser collects it: after five quick answers there is none left,
+ * and the next films stay black.
+ */
+function useRelease(film: React.RefObject<HTMLVideoElement | null>, src: string) {
+  React.useEffect(() => {
+    const el = film.current;
+    if (!el) return;
+    if (!el.hasAttribute("src")) el.src = src;
+    return () => {
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [film, src]);
+}
+
+/** The other openings of the clip one is on, fetched before they are asked for: the change has to be instant. */
+export function useAhead(clip: JudgeClip) {
+  React.useEffect(() => {
+    const stop = new AbortController();
+    const wait = window.setTimeout(() => {
+      for (const one of clip.starts) void fetch(one.film, { signal: stop.signal }).catch(() => undefined);
+    }, 400);
+    return () => {
+      window.clearTimeout(wait);
+      stop.abort();
+    };
+  }, [clip]);
+}
+
+/**
  * A clip as it is posted. At rest its opening plays by itself, again and again; `full`
  * goes on with the body, which is the same film whatever the opening. The parent sets
  * the size: a 9:16 box shows the whole frame, a narrower one keeps the face.
@@ -44,6 +76,8 @@ export function Film({
   const [line, setLine] = React.useState<{ words: Word[]; now: number } | null>(null);
   const tell = React.useRef(onTime);
   tell.current = onTime;
+  useRelease(head, opening.film);
+  useRelease(body, clip.body);
 
   const lines = React.useMemo(
     () => captionLines([...timeWords(opening.say), ...timeWords(clip.rest, opening.seconds + 0.1)]),
@@ -124,7 +158,11 @@ export function Film({
   const media = "absolute inset-0 size-full object-cover";
   const style = { objectPosition: opening.focus };
   return (
-    <div className={cn("judge-film relative overflow-hidden bg-film", className)}>
+    <div
+      className={cn("judge-film relative overflow-hidden bg-film bg-cover", className)}
+      // The first picture holds the place while the film loads.
+      style={{ backgroundImage: `url(${opening.poster})`, backgroundPosition: opening.focus }}
+    >
       <video
         key={opening.film}
         ref={head}
@@ -145,6 +183,7 @@ export function Film({
       />
       {full ? (
         <video
+          key={clip.body}
           ref={body}
           src={clip.body}
           muted

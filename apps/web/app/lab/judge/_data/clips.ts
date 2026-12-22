@@ -12,6 +12,8 @@ const LETTERS = ["a", "b", "c"] as const;
 /** One of the openings the editor prepared: another first sentence, another first picture. */
 export type Start = {
   say: string;
+  /** Why this start could take off, or what stops it: one sentence, never a mark. */
+  why: string;
   film: string;
   poster: string;
   seconds: number;
@@ -23,8 +25,6 @@ export type JudgeClip = {
   episode: number;
   /** Second of the episode the clip comes from. */
   at: number;
-  /** Why it could take off, or what stops it: one sentence, never a mark. */
-  why: string;
   starts: Start[];
   /** What follows, whatever the opening. */
   rest: string;
@@ -38,9 +38,9 @@ export const CLIPS: JudgeClip[] = raw.clips.map((clip) => ({
   id: clip.id,
   episode: clip.episode,
   at: clip.at,
-  why: clip.why,
   starts: clip.starts.map((start, index) => ({
     say: start.say,
+    why: start.why,
     focus: start.focus.map((share) => `${share * 100}%`).join(" "),
     film: `${MEDIA}${clip.id}-${LETTERS[index]}.mp4`,
     poster: `${MEDIA}${clip.id}-${LETTERS[index]}.jpg`,
