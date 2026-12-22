@@ -22,7 +22,7 @@ from typing import Literal
 from ..models import Transcript
 from .captions import BASE_FONT_SIZE, MAX_LINE_CHARS, MIN_FONT_SIZE, _layout_lines
 from .edl import CaptionTheme, CompiledEDL, CompiledShot
-from .opening import DEFAULT_HOOK_SECONDS, hook_dialogue_line, hook_style_line
+from .opening import DEFAULT_HOOK_SECONDS, hook_events, hook_style_line
 
 
 class EDLCaptionError(ValueError):
@@ -526,16 +526,10 @@ def render_ass(
     the reserved top band, so it cannot collide with either caption position.
     """
 
-    lines: list[str] = []
-    hook_line = None
+    hook: list[str] = []
     if hook_text:
-        hook_line = hook_dialogue_line(
-            hook_text,
-            start_seconds=0.0,
-            end_seconds=min(hook_seconds, plan.duration_ms / 1000.0),
-        )
-    if hook_line:
-        lines.append(hook_line)
+        hook = hook_events(hook_text, end_seconds=min(hook_seconds, plan.duration_ms / 1000.0))
+    lines = [*hook]
     for cue_index, cue in enumerate(plan.cues):
         if cue.theme not in THEME_STYLES:
             raise EDLCaptionError(f"cue {cue.cue_id}: unsupported theme")
@@ -565,7 +559,7 @@ def render_ass(
             emitted += 1
         if not emitted:
             raise EDLCaptionError(f"cue {cue.cue_id}: no visible ASS interval")
-    return ass_header(with_hook=hook_line is not None) + "\n".join(lines) + ("\n" if lines else "")
+    return ass_header(with_hook=bool(hook)) + "\n".join(lines) + ("\n" if lines else "")
 
 
 def write_ass_for_edl(

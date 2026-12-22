@@ -1300,7 +1300,6 @@ async def _render_and_save(
             source_sha256=source_digest,
             extra_manifest={"leads": [asdict(lead) for lead in leads], **(extra_manifest or {})},
             hook_text=hook_overlay,
-            hook_seconds=montage_planner.HOOK_SECONDS,
         )
     except (ClipRejected, FFmpegError) as exc:
         log_ctx.warning(

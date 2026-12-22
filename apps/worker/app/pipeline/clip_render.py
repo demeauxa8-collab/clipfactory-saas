@@ -24,7 +24,7 @@ from .edl_captions import EDLCaptionError, write_ass_for_edl
 from .edl_render import joint_fades
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
 from .onset import LeadDecision, segment_word_range
-from .opening import DEFAULT_HOOK_SECONDS
+from .opening import hook_display_seconds, hook_layout
 
 
 class ClipRejected(ValueError):
@@ -208,14 +208,13 @@ async def render_prepared_candidate(
     source_sha256: str,
     extra_manifest: dict | None = None,
     hook_text: str | None = None,
-    hook_seconds: float = DEFAULT_HOOK_SECONDS,
 ) -> DeliveredClip:
     """Execute the frozen EDL, require captions and validate the actual output.
 
     ``extra_manifest`` adds caller-owned evidence (e.g. lead decisions) to the
     sidecar; it can never overwrite the renderer's own keys.
-    ``hook_text`` burns the written hook over the first ``hook_seconds`` (see
-    pipeline/opening.py); None renders captions only.
+    ``hook_text`` burns the written hook over the opening, for the time to read
+    it and until the next cut (pipeline/opening.py); None renders captions only.
     Captions are required, except on shots deliberately left to the source's
     own burned-in captions (theme "none"); a clip made only of such shots is
     rendered without a caption file.
@@ -225,18 +224,20 @@ async def render_prepared_candidate(
     captions = output.with_suffix(".ass")
     source_captions_only = all(shot.caption_theme == "none" for shot in prepared.edl.shots)
     subtitles: str | None = None
+    hook = None
+    if hook_text and hook_layout(hook_text) is not None:
+        hook = {"text": hook_text, "seconds": round(hook_display_seconds(
+            hook_text, [shot.timeline_in_ms / 1000 for shot in prepared.edl.shots[1:]]
+        ), 3)}
+    overlay = {"hook_text": hook["text"], "hook_seconds": hook["seconds"]} if hook else {}
     try:
         if source_captions_only:
             if prepared.captions.cues:
                 raise ClipRejected("captions_on_source_captioned_shots")
-            if hook_text and write_ass_for_edl(
-                prepared.captions, out_path=str(captions), hook_text=hook_text,
-                hook_seconds=hook_seconds,
-            ):
+            if hook and write_ass_for_edl(prepared.captions, out_path=str(captions), **overlay):
                 subtitles = str(captions)
         elif not prepared.captions.cues or not write_ass_for_edl(
-            prepared.captions, out_path=str(captions), hook_text=hook_text,
-            hook_seconds=hook_seconds,
+            prepared.captions, out_path=str(captions), **overlay
         ):
             raise ClipRejected("missing_required_captions")
         else:
@@ -272,7 +273,7 @@ async def render_prepared_candidate(
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
         "audio_joints": [asdict(fade) for fade in joint_fades(prepared.edl, transcript)],
         "render": render_log,
-        "hook_overlay": {"text": hook_text, "seconds": hook_seconds} if hook_text else None,
+        "hook_overlay": hook,
     }
     for key, value in (extra_manifest or {}).items():
         if key in manifest:

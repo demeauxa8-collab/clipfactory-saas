@@ -90,10 +90,9 @@ async def test_ranked_montages_are_rendered_in_their_planned_order(
     words = [(s.from_word_id, s.to_word_id) for s in cold["prepared"].edl.shots]
     assert words == [(114, 119), (90, 101), (108, 119)]  # six words per clause
     assert {s.transition_out for s in cold["prepared"].edl.shots} == {"hard_cut"}
-    # An invented hook is never burned; a faithful one is, for three seconds.
+    # An invented hook is never burned; a faithful one is.
     assert cold["hook_text"] is None and clips[0]["hook_text"] is None
     assert story["hook_text"] == clips[1]["hook_text"] == "Il a tout perdu"
-    assert story["hook_seconds"] == montage_planner.HOOK_SECONDS
     record = json.loads(clips[1]["segments"])[0]["montage"]
     assert record["method"] == "montage_v1" and record["pattern"] == "recit_court"
     assert [b["from"] for b in record["beats"]] == ["U0001", "U0004", "U0008", "U0011"]

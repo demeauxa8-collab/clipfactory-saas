@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+import pytest
+from PIL import Image, ImageFilter, ImageFont
 
 from app.models import MontageSegment, Transcript, TranscriptWord
 from app.pipeline.captions import FACE_CROP_MARGIN_V, FIT_BLUR_MARGIN_V, write_ass_for_montage
@@ -15,15 +16,15 @@ from app.pipeline.edl_captions import (
 )
 from app.pipeline.opening import (
     DEFAULT_HOOK_SECONDS,
-    HOOK_LINE_HEIGHT_RATIO,
-    HOOK_MAX_BOTTOM_Y,
-    HOOK_MAX_LINES,
+    HOOK_MAX_FONT_SIZE,
     HOOK_STYLE_NAME,
     SEARCH_RADIUS_SECONDS,
     FrameCandidate,
     choose_opening_frame,
-    hook_dialogue_line,
+    hook_display_seconds,
+    hook_events,
     hook_layout,
+    hook_lines,
     score_frame,
 )
 
@@ -247,61 +248,74 @@ def test_no_eligible_candidate_returns_none(tmp_path) -> None:
 # B. hook layout
 # ---------------------------------------------------------------------------
 
-def test_short_hook_stays_on_one_line_at_full_size(tmp_path) -> None:
-    layout = hook_layout("1 euro pour")
-    assert layout is not None
-    assert layout.lines == ("1 euro pour",)
-    assert layout.font_size == 108
-    assert layout.truncated is False
-
-
-def test_long_hook_wraps_and_shrinks_inside_the_top_band() -> None:
-    layout = hook_layout(
-        f"Il a lancé sa boutique avec un seul euro et voilà ce qui s{APOS}est passé"
-    )
-    assert layout is not None
-    assert len(layout.lines) > 1
-    assert len(layout.lines) <= HOOK_MAX_LINES
-    assert layout.font_size < 108
-    assert layout.bottom_y <= HOOK_MAX_BOTTOM_Y
-    assert layout.truncated is False
-
-
-def test_absurdly_long_hook_is_cut_rather_than_overflowing() -> None:
-    layout = hook_layout("mot " * 80)
-    assert layout is not None
-    assert layout.truncated is True
-    assert layout.lines[-1].endswith("…")
-    assert layout.bottom_y <= HOOK_MAX_BOTTOM_Y
-    assert len(layout.lines) <= HOOK_MAX_LINES
-
-
-def test_a_written_line_break_is_kept() -> None:
+def test_the_author_s_two_lines_are_kept_as_written() -> None:
     layout = hook_layout("200 boîtes vont pitcher\n  Mais eux, ils viennent pour quoi ?")
-    assert layout is not None and layout.truncated is False
-    assert "pitcher|Mais" in "|".join(layout.lines)  # the two ideas never share a line
-
-
-def test_hook_layout_ignores_empty_text() -> None:
-    assert hook_layout("") is None
-    assert hook_layout("   ") is None
-    assert hook_dialogue_line("") is None
-
-
-def test_hook_never_reaches_any_caption_line(tmp_path) -> None:
-    """Geometry proof: the lowest hook pixel stays above the highest caption."""
-    layout = hook_layout("mot " * 80)  # worst case: full band
     assert layout is not None
+    assert layout.lines == ("200 boîtes vont pitcher", "Mais eux, ils viennent pour quoi ?")
+    assert 50 <= layout.font_size <= HOOK_MAX_FONT_SIZE
+    assert hook_layout("1 euro pour").font_size == HOOK_MAX_FONT_SIZE
+
+
+def test_a_long_line_breaks_where_nothing_is_left_hanging() -> None:
+    assert hook_lines("Pourquoi il a quitté son travail pour vendre des boîtes") == (
+        "Pourquoi il a quitté son travail", "pour vendre des boîtes",
+    )
+    # The author's own break is moved only when it leaves an article behind.
+    assert hook_lines(f"Ils ont investi tout l{APOS}argent de la\nfamille") == (
+        "Ils ont investi tout", f"l{APOS}argent de la famille",
+    )
+
+
+def test_a_hook_too_long_for_two_lines_is_not_shown_rather_than_cut() -> None:
+    assert hook_layout("mot " * 80) is None
+    assert hook_events("mot " * 80) == []
+    assert hook_layout("") is None and hook_layout("   ") is None
+    assert hook_events("promesse", end_seconds=0.0) == []
+
+
+def test_every_two_line_hook_fits_the_frame() -> None:
+    """Measured with a real bold font at the size the overlay asks for."""
+    font_path = next((path for path in (
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+    ) if Path(path).exists()), None)
+    if font_path is None:
+        pytest.skip("no Helvetica-width bold font on this machine")
+    for text in (
+        "Il a dit à son pote qu'il serait riche\nils ont rigolé",
+        "Des Pokémon version entrepreneurs\nTu penses qu'il va tirer qui ?",
+        "Elle refuse 2 millions en direct, puis\nWWW MMM mmm www",
+    ):
+        layout = hook_layout(text)
+        assert layout is not None
+        font = ImageFont.truetype(font_path, layout.font_size)
+        assert max(font.getlength(line) for line in layout.lines) <= 1000
+
+
+def test_the_hook_leaves_on_the_first_cut_after_it_is_read() -> None:
+    hook = "Il a dit à son pote qu'il serait riche\nils ont rigolé"  # 52 characters
+    assert hook_display_seconds(hook) == 2.6
+    assert hook_display_seconds(hook, [1.2, 2.53, 4.0]) == 2.53
+    assert hook_display_seconds(hook, [1.2, 3.4]) == 3.4
+    assert hook_display_seconds(hook, [1.2, 7.0]) == 2.6
+    assert hook_display_seconds("Court") == 2.5
+    assert hook_display_seconds("x" * 38 + "\n" + "y" * 38, [9.0]) == 3.8
+
+
+def test_hook_never_reaches_any_caption_line() -> None:
+    """Geometry proof: the band stays above the highest caption."""
+    layout = hook_layout("Il part de rien\nIl finit ici")
+    assert layout is not None and layout.font_size == HOOK_MAX_FONT_SIZE  # tallest band
     caption_margins = [
         FACE_CROP_MARGIN_V,
         FIT_BLUR_MARGIN_V,
         *_MARGIN_V_BY_POSITION.values(),
     ]
     tallest_caption = max(style.font_size for style in THEME_STYLES.values())
-    line_height = round(tallest_caption * HOOK_LINE_HEIGHT_RATIO)
     for margin_v in caption_margins:
-        # Captions are bottom-anchored: their top pixel on a 1920 px canvas.
-        caption_top = 1920 - margin_v - line_height
+        # Captions are bottom-anchored: their top pixel on a 1920 px canvas,
+        # for two lines of the tallest style.
+        caption_top = 1920 - margin_v - 2 * round(tallest_caption * 1.2)
         assert layout.bottom_y < caption_top
 
 
@@ -344,17 +358,17 @@ def test_default_output_is_byte_identical_without_a_hook(tmp_path) -> None:
     assert before == after
 
 
-def test_hook_emits_one_static_event_in_its_own_style(tmp_path) -> None:
-    text = _write_clip(tmp_path, hook_text="1 euro pour se lancer")
-    hook_lines = [line for line in text.splitlines() if line.startswith("Dialogue: 1,")]
-    assert len(hook_lines) == 1
-    hook = hook_lines[0]
-    assert HOOK_STYLE_NAME in hook
-    assert hook.startswith("Dialogue: 1,0:00:00.00,0:00:02.00,")
-    assert f"Style: {HOOK_STYLE_NAME}" in text
-    # No karaoke: the hook carries no per-word highlight override.
-    assert "\\fscx" not in hook
-    assert "76E600" not in hook
+def test_hook_emits_one_band_and_one_static_event_per_line(tmp_path) -> None:
+    text = _write_clip(tmp_path, hook_text="1 euro pour se lancer\nEt après ?")
+    events = [line for line in text.splitlines() if HOOK_STYLE_NAME in line]
+    style, band, *lines = events
+    assert style.startswith(f"Style: {HOOK_STYLE_NAME}")
+    assert band.startswith("Dialogue: 1,0:00:00.00,0:00:02.50,") and "\\p1" in band
+    assert [line.rsplit("}", 1)[1] for line in lines] == ["1 euro pour se lancer", "Et après ?"]
+    for line in lines:
+        assert line.startswith("Dialogue: 2,0:00:00.00,0:00:02.50,")
+        # No karaoke: the hook carries no per-word highlight override.
+        assert "\\fscx" not in line and "76E600" not in line
 
 
 def test_captions_still_render_next_to_the_hook(tmp_path) -> None:
@@ -362,7 +376,7 @@ def test_captions_still_render_next_to_the_hook(tmp_path) -> None:
     caption_lines = [line for line in text.splitlines() if line.startswith("Dialogue: 0,")]
     assert caption_lines
     assert any("EURO" in line for line in caption_lines)
-    # Captions keep layer 0, the hook owns layer 1: they never share a plane.
+    # Captions keep layer 0, the hook owns the two above: never the same plane.
     assert all(HOOK_STYLE_NAME not in line for line in caption_lines)
 
 
@@ -391,9 +405,8 @@ def test_hook_is_clamped_to_a_short_clip(tmp_path) -> None:
 
 def test_hook_text_cannot_break_the_ass_tag_stream(tmp_path) -> None:
     text = _write_clip(tmp_path, hook_text="il gagne {\\c&HFF0000&} par jour")
-    hook = next(line for line in text.splitlines() if line.startswith("Dialogue: 1,"))
-    assert "{\\c&HFF0000&}" not in hook
-    assert "(\\c&HFF0000&)" in hook
+    hook = next(line for line in text.splitlines() if line.startswith("Dialogue: 2,"))
+    assert hook.endswith("}il gagne (/c&HFF0000&) par jour")
 
 
 # ---------------------------------------------------------------------------

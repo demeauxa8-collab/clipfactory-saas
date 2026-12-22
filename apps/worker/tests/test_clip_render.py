@@ -99,14 +99,16 @@ async def test_a_written_hook_is_burned_and_recorded(monkeypatch, tmp_path):
     result = await render_prepared_candidate(
         prepared=prepared(), source="source.mp4", transcript=transcript(),
         out_path=str(output), source_sha256="a" * 64,
-        hook_text="Ils ont tout perdu\nPuis un client revient", hook_seconds=3.0,
+        hook_text="Ils ont tout perdu\nPuis un client revient",
     )
-    captions = output.with_suffix(".ass").read_text()
-    assert "CFOpeningHook" in captions and "0:00:03.00" in captions
-    assert "Ils ont" in captions and "karaoke" not in captions.lower().split("dialogue")[-1]
+    # One uncut shot: the hook stays for the time to read it.
+    written = [line for line in output.with_suffix(".ass").read_text().splitlines()
+               if line.startswith("Dialogue: 2,0:00:00.00,0:00:02.50,CFOpeningHook")]
+    assert [line.rsplit("}", 1)[1] for line in written] == [
+        "Ils ont tout perdu", "Puis un client revient"]
     manifest = json.loads(Path(result.manifest_path).read_text())
     assert manifest["hook_overlay"] == {
-        "text": "Ils ont tout perdu\nPuis un client revient", "seconds": 3.0}
+        "text": "Ils ont tout perdu\nPuis un client revient", "seconds": 2.5}
 
 
 async def test_renderer_failure_never_retries_without_required_captions(monkeypatch, tmp_path):
