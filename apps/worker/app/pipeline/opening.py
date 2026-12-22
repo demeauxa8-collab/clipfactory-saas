@@ -392,7 +392,10 @@ HOOK_STYLE_NAME = "CFOpeningHook"
 HOOK_MAX_LINES = 3
 HOOK_MAX_LINE_CHARS = 26
 HOOK_TOP = 230  # under the apps' own top bar, above the eyes of a close-up
+HOOK_HIGHEST = 150  # where it goes up to when a face is high in the frame
+HOOK_LOWEST = 1200  # under a chin, it stays above two lines of captions
 HOOK_MAX_FONT_SIZE = 104
+HOOK_MIN_FONT_SIZE = 72
 HOOK_MAX_TEXT_WIDTH = 900
 BOX_LINE_HEIGHT = 1.02  # of the type size: the boxes of two lines touch
 BOX_OVERLAP = 2  # pixels, or a hairline of picture shows between two boxes
@@ -411,15 +414,19 @@ DEFAULT_HOOK_SECONDS = HOOK_MIN_SECONDS
 
 @dataclass(frozen=True)
 class HookLayout:
-    """The written hook, line by line, at the size that fits the frame."""
+    """The written hook, line by line, at the size and the height that fit the frame."""
 
     lines: tuple[str, ...]
     font_size: int
+    top: int = HOOK_TOP
 
     @property
     def bottom_y(self) -> int:
-        height = box_height(self.font_size)
-        return HOOK_TOP + len(self.lines) * (height - BOX_OVERLAP) + BOX_OVERLAP
+        return self.top + _hook_height(len(self.lines), self.font_size)
+
+
+def _hook_height(lines: int, font_size: int) -> int:
+    return lines * (box_height(font_size) - BOX_OVERLAP) + BOX_OVERLAP
 
 
 def _splits(words: list[str], parts: int) -> Iterator[tuple[str, ...]]:
@@ -457,13 +464,30 @@ def hook_lines(text: str) -> tuple[str, ...] | None:
     return min(breaks)[3] if breaks else None
 
 
-def hook_layout(text: str) -> HookLayout | None:
-    """Lines and type size of the written hook, or None when it cannot be shown."""
+def hook_layout(text: str, face: tuple[int, int] | None = None) -> HookLayout | None:
+    """Lines, type size and place of the written hook, or None when it cannot be shown.
+
+    ``face`` is the band of the frame, in pixels, where the face under the hook is
+    while it is shown, from the forehead to the chin. The hook stays out of it: it
+    goes up, then gets smaller, then goes under the chin.
+    """
     lines = hook_lines(text)
     if lines is None:
         return None
     widest = max(text_width(line) for line in lines)
-    return HookLayout(lines, min(HOOK_MAX_FONT_SIZE, int(HOOK_MAX_TEXT_WIDTH / widest)))
+    size = min(HOOK_MAX_FONT_SIZE, int(HOOK_MAX_TEXT_WIDTH / widest))
+    if face is None:
+        return HookLayout(lines, size)
+    forehead, chin = face
+    sizes = range(size, min(size, HOOK_MIN_FONT_SIZE) - 1, -1)
+    for smaller in sizes:
+        height = _hook_height(len(lines), smaller)
+        if HOOK_HIGHEST + height <= forehead:
+            return HookLayout(lines, smaller, min(HOOK_TOP, forehead - height))
+    for smaller in sizes:
+        if chin + _hook_height(len(lines), smaller) <= HOOK_LOWEST:
+            return HookLayout(lines, smaller, max(HOOK_TOP, chin))
+    return HookLayout(lines, size, HOOK_HIGHEST)
 
 
 def hook_display_seconds(text: str, cuts: Sequence[float] = ()) -> float:
@@ -522,11 +546,13 @@ def boxed_line(
     )
 
 
-def hook_events(text: str, *, end_seconds: float = DEFAULT_HOOK_SECONDS) -> list[str]:
+def hook_events(
+    text: str, *, end_seconds: float = DEFAULT_HOOK_SECONDS, face: tuple[int, int] | None = None
+) -> list[str]:
     """The written hook as ASS Dialogue events, one box and one line of type per
     line, from the first frame to ``end_seconds``. Empty when there is nothing to
-    show."""
-    layout = hook_layout(text)
+    show. ``face``: see :func:`hook_layout`."""
+    layout = hook_layout(text, face)
     if layout is None or end_seconds <= 0:
         return []
     head = (
@@ -539,7 +565,7 @@ def hook_events(text: str, *, end_seconds: float = DEFAULT_HOOK_SECONDS) -> list
         return f"\\pos(540,{y})\\fad(0,{HOOK_FADE_OUT_MS})"
 
     drawn = [
-        boxed_line(line, font_size=layout.font_size, top=HOOK_TOP + index * step, place=place)
+        boxed_line(line, font_size=layout.font_size, top=layout.top + index * step, place=place)
         for index, line in enumerate(layout.lines)
     ]
     # Every box under every letter: a box never covers the line above it.

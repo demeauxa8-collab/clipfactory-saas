@@ -227,6 +227,7 @@ def test_a_face_that_stays_gives_one_still_crop_around_its_eyes():
     (span,) = found.track(0.5, end - 0.5)
     assert span.keys == ((0, pytest.approx(0.40, abs=0.005)),)
     assert span.eyes == (pytest.approx(0.5, abs=0.02), pytest.approx(0.30))
+    assert 0 < span.face_height < 1
 
 
 def test_the_crop_jumps_between_the_last_picture_of_a_camera_and_the_first_of_the_next():
