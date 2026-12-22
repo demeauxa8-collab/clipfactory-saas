@@ -276,6 +276,12 @@ def test_absurdly_long_hook_is_cut_rather_than_overflowing() -> None:
     assert len(layout.lines) <= HOOK_MAX_LINES
 
 
+def test_a_written_line_break_is_kept() -> None:
+    layout = hook_layout("200 boîtes vont pitcher\n  Mais eux, ils viennent pour quoi ?")
+    assert layout is not None and layout.truncated is False
+    assert "pitcher|Mais" in "|".join(layout.lines)  # the two ideas never share a line
+
+
 def test_hook_layout_ignores_empty_text() -> None:
     assert hook_layout("") is None
     assert hook_layout("   ") is None

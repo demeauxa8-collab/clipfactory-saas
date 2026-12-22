@@ -24,6 +24,7 @@ from .edl_captions import EDLCaptionError, write_ass_for_edl
 from .edl_render import joint_fades
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
 from .onset import LeadDecision, segment_word_range
+from .opening import DEFAULT_HOOK_SECONDS
 
 
 class ClipRejected(ValueError):
@@ -61,6 +62,7 @@ def prepare_candidate_edit(
     source_captioned: list[bool] | None = None,
     min_clip_seconds: float = MIN_CLIP_SECONDS,
     max_clip_seconds: float = MAX_CLIP_SECONDS,
+    min_segment_seconds: float = MIN_SEGMENT_SECONDS,
     width: int = 1080,
     height: int = 1920,
 ) -> PreparedV2Edit:
@@ -102,7 +104,7 @@ def prepare_candidate_edit(
             or not 0 <= segment.start < segment.end <= source_duration_seconds + 0.001
         ):
             raise ClipRejected(f"segment_{index}:invalid_source_range")
-        if segment.end - segment.start < MIN_SEGMENT_SECONDS:
+        if segment.end - segment.start < min_segment_seconds:
             raise ClipRejected(f"segment_{index}:too_short_after_repair")
         bounds = segment_word_range(transcript, segment)
         if bounds is None:
@@ -174,7 +176,7 @@ def prepare_candidate_edit(
     if not min_clip_seconds <= duration <= max_clip_seconds:
         raise ClipRejected(f"final_duration_out_of_bounds:{duration:.3f}")
     if any(
-        (shot.source_out_ms - shot.source_in_ms) / 1000 < MIN_SEGMENT_SECONDS
+        (shot.source_out_ms - shot.source_in_ms) / 1000 < min_segment_seconds
         for shot in prepared.edl.shots
     ):
         raise ClipRejected("segment_too_short_after_compilation")
@@ -205,11 +207,15 @@ async def render_prepared_candidate(
     out_path: str,
     source_sha256: str,
     extra_manifest: dict | None = None,
+    hook_text: str | None = None,
+    hook_seconds: float = DEFAULT_HOOK_SECONDS,
 ) -> DeliveredClip:
     """Execute the frozen EDL, require captions and validate the actual output.
 
     ``extra_manifest`` adds caller-owned evidence (e.g. lead decisions) to the
     sidecar; it can never overwrite the renderer's own keys.
+    ``hook_text`` burns the written hook over the first ``hook_seconds`` (see
+    pipeline/opening.py); None renders captions only.
     Captions are required, except on shots deliberately left to the source's
     own burned-in captions (theme "none"); a clip made only of such shots is
     rendered without a caption file.
@@ -223,8 +229,14 @@ async def render_prepared_candidate(
         if source_captions_only:
             if prepared.captions.cues:
                 raise ClipRejected("captions_on_source_captioned_shots")
+            if hook_text and write_ass_for_edl(
+                prepared.captions, out_path=str(captions), hook_text=hook_text,
+                hook_seconds=hook_seconds,
+            ):
+                subtitles = str(captions)
         elif not prepared.captions.cues or not write_ass_for_edl(
-            prepared.captions, out_path=str(captions)
+            prepared.captions, out_path=str(captions), hook_text=hook_text,
+            hook_seconds=hook_seconds,
         ):
             raise ClipRejected("missing_required_captions")
         else:
@@ -260,6 +272,7 @@ async def render_prepared_candidate(
         "captions": asdict(prepared.captions), "technical_qc": asdict(quality),
         "audio_joints": [asdict(fade) for fade in joint_fades(prepared.edl, transcript)],
         "render": render_log,
+        "hook_overlay": {"text": hook_text, "seconds": hook_seconds} if hook_text else None,
     }
     for key, value in (extra_manifest or {}).items():
         if key in manifest:

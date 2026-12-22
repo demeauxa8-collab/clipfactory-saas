@@ -67,6 +67,48 @@ def test_adapter_rechecks_final_bounds_after_mutation(start, end, reason):
         )
 
 
+def short_beats() -> MontageCandidate:
+    # 1.44 s, 1.44 s and 10.44 s of whole words, out of episode order.
+    return MontageCandidate("Beats", None, [
+        MontageSegment("setup", 15.0, 16.44),
+        MontageSegment("transition", 1.0, 2.44),
+        MontageSegment("payoff", 3.0, 13.44),
+    ], "A planned edit.", 80, {})
+
+
+def test_short_beats_need_an_explicit_floor():
+    inputs = dict(source_duration_seconds=20, framings=[("fit_blur", 0.5)] * 3)
+    with pytest.raises(ClipRejected, match="too_short_after_repair"):
+        prepare_candidate_edit(short_beats(), transcript(), **inputs)
+    result = prepare_candidate_edit(
+        short_beats(), transcript(), min_segment_seconds=1.0, transitions=["cut", "cut"], **inputs
+    )
+    assert result.qc.status == "pass"
+    assert [s.role for s in result.edl.shots] == ["hook", "bridge", "payoff"]
+
+
+async def test_a_written_hook_is_burned_and_recorded(monkeypatch, tmp_path):
+    output = tmp_path / "clip.mp4"
+
+    async def render(**kwargs):
+        output.write_bytes(b"verified fixture output")
+
+    monkeypatch.setattr(clip_render, "render_compiled_edl", render)
+    monkeypatch.setattr(clip_render, "validate_rendered_clip", AsyncMock(
+        return_value=RenderQualityReport(True, [], 13.44, 13.44, True, -18, 120)))
+    result = await render_prepared_candidate(
+        prepared=prepared(), source="source.mp4", transcript=transcript(),
+        out_path=str(output), source_sha256="a" * 64,
+        hook_text="Ils ont tout perdu\nPuis un client revient", hook_seconds=3.0,
+    )
+    captions = output.with_suffix(".ass").read_text()
+    assert "CFOpeningHook" in captions and "0:00:03.00" in captions
+    assert "Ils ont" in captions and "karaoke" not in captions.lower().split("dialogue")[-1]
+    manifest = json.loads(Path(result.manifest_path).read_text())
+    assert manifest["hook_overlay"] == {
+        "text": "Ils ont tout perdu\nPuis un client revient", "seconds": 3.0}
+
+
 async def test_renderer_failure_never_retries_without_required_captions(monkeypatch, tmp_path):
     render = AsyncMock(side_effect=FFmpegError("encoder failed"))
     monkeypatch.setattr(clip_render, "render_compiled_edl", render)

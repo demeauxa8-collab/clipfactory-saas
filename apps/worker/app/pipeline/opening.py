@@ -444,9 +444,11 @@ class HookLayout:
 
 
 def _sanitize_hook(text: str) -> str:
-    """Collapse whitespace and neutralize the braces libass reads as overrides."""
+    """Collapse whitespace per line and neutralize the braces libass reads as
+    overrides. Line breaks survive: a writer's two-line hook is two ideas."""
     cleaned = text.replace("{", "(").replace("}", ")")
-    return " ".join(cleaned.split())
+    return "\n".join(line for line in (" ".join(raw.split()) for raw in cleaned.splitlines())
+                     if line)
 
 
 def _chars_per_line(font_size: int) -> int:
@@ -473,6 +475,14 @@ def _wrap_by_chars(words: list[str], max_chars: int) -> list[str]:
     return lines
 
 
+def _wrap_paragraphs(text: str, max_chars: int) -> list[str]:
+    """Wrap each written line on its own, so an intended break never moves."""
+    return [
+        line for paragraph in text.split("\n")
+        for line in _wrap_by_chars(paragraph.split(" "), max_chars)
+    ]
+
+
 def _fits(lines: list[str], font_size: int) -> bool:
     if len(lines) > HOOK_MAX_LINES:
         return False
@@ -491,18 +501,17 @@ def hook_layout(text: str) -> HookLayout | None:
     cleaned = _sanitize_hook(text)
     if not cleaned:
         return None
-    words = cleaned.split(" ")
 
     size = HOOK_BASE_FONT_SIZE
     while size >= HOOK_MIN_FONT_SIZE:
-        lines = _wrap_by_chars(words, _chars_per_line(size))
+        lines = _wrap_paragraphs(cleaned, _chars_per_line(size))
         if _fits(lines, size):
             return HookLayout(lines=tuple(lines), font_size=size, truncated=False)
         size -= HOOK_FONT_STEP
 
     size = HOOK_MIN_FONT_SIZE
     max_chars = _chars_per_line(size)
-    lines = _wrap_by_chars(words, max_chars)
+    lines = _wrap_paragraphs(cleaned, max_chars)
     budget = HOOK_MAX_BOTTOM_Y - HOOK_MARGIN_V - HOOK_BOX_PADDING
     max_lines = max(1, min(HOOK_MAX_LINES, budget // round(size * HOOK_LINE_HEIGHT_RATIO)))
     kept = lines[:max_lines]
