@@ -197,7 +197,8 @@ async def test_a_muted_word_is_gone_and_the_bleep_is_there(tmp_path):
     assert level(sound, *window, pitch(6)) < spoken - 55
     # Not one syllable of it: whatever is left in the window is the tone itself.
     assert level(sound, *window, 1000) > level(sound, *window) - 0.5
-    assert spoken - 20 < level(sound, *window, 1000) < spoken - 6
+    # The level of its file, peak at -3 dBFS, 21 dB down, whole on both sides.
+    assert level(sound, *window, 1000) == pytest.approx(-27, abs=0.6) and spoken > -21
     for neighbour in (muted[1], muted[3]):
         heard = level(sound, neighbour.timeline_in_ms + 90, neighbour.timeline_out_ms - 90,
                       pitch(neighbour.word_id))

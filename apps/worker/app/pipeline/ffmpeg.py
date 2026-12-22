@@ -1679,6 +1679,8 @@ def _tool_mix_graph(
     )
     voice = f"{loudnorm_filter or LOUDNORM_FILTER}," if source_has_audio else ""
     graph = [f"[{dialogue_label}]{voice}{stereo}[a_voice]"]
+    # A mono file keeps its level on both sides; FFmpeg's own upmix takes 3 dB off.
+    both_sides = f"aresample={OUTPUT_AUDIO_SAMPLE_RATE},pan=stereo|FL=FL+FC|FR=FR+FC"
     args: list[str] = []
     labels = ["[a_voice]"]
     for index, item in enumerate(audio_plan.tools):
@@ -1707,7 +1709,8 @@ def _tool_mix_graph(
             seconds / 2, TOOL_SOUND_CUT_FADE_SECONDS if cut_short else asset.mix.fade_out_ms / 1000
         )
         chain += (
-            f"asetpts=PTS-STARTPTS,{stereo},volume={_ffmpeg_number(item.gain_db, label='gain')}dB,"
+            f"asetpts=PTS-STARTPTS,{both_sides},"
+            f"volume={_ffmpeg_number(item.gain_db, label='gain')}dB,"
             f"afade=t=in:st=0:d={_ffmpeg_number(fade_in, label='fade in')},"
             f"afade=t=out:st={_ffmpeg_number(seconds - fade_out, label='fade out start')}:"
             f"d={_ffmpeg_number(fade_out, label='fade out')},"

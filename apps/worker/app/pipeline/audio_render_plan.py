@@ -196,6 +196,11 @@ def resolve_audio_render_plan(
     )
 
 
+# The gains of the pack keep every sound well under a voice. In the silence of a hold or
+# of a tape rewind there is no voice, and those gains leave the sound out of a phone.
+ALONE_BOOST_DB = {"heartbeat": 6.0, "rewind": 4.0}
+
+
 def resolve_tool_sounds(
     edl: CompiledEDL,
     registry: AudioAssetRegistry,
@@ -205,7 +210,8 @@ def resolve_tool_sounds(
     """The verified files of the editing tools' sounds; None when the edit is silent.
 
     Levels are fixed: the voice is brought to its delivery loudness first, then
-    each sound plays at the gain its file was measured against speech with.
+    each sound plays at the gain its file was measured against speech with, or a
+    little louder when the voice is stopped.
     """
     if not edl.sounds:
         return None
@@ -214,5 +220,6 @@ def resolve_tool_sounds(
         asset = registry.resolve(sound.kind, required_scope=required_scope)
         if asset.asset.kind != "sfx":
             raise AudioRenderPlanError("a tool sound references a non-SFX asset")
-        tools.append(ResolvedToolSound(sound, asset, asset.asset.mix.default_gain_db))
+        boost = ALONE_BOOST_DB.get(sound.kind, 0.0) if sound.alone else 0.0
+        tools.append(ResolvedToolSound(sound, asset, asset.asset.mix.default_gain_db + boost))
     return AudioRenderPlan(duration_ms=edl.duration_ms, music=(), sfx=(), tools=tuple(tools))

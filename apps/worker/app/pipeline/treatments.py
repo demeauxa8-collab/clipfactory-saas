@@ -226,6 +226,8 @@ class CompiledSound:
     timeline_in_ms: int
     duration_ms: int
     skip_ms: int = 0
+    # Played while the voice is stopped (a hold, a tape rewind): nothing to protect.
+    alone: bool = False
 
 
 @dataclass(frozen=True)
@@ -551,13 +553,13 @@ def _shot_cues(
         return round(seconds[kind] * 1000)
 
     def cue(kind: str, start: int, *, moment: int | None = None, end: int | None = None,
-            asked: bool = False) -> _Cue:
+            asked: bool = False, alone: bool = False) -> _Cue:
         # A sound that would start before the clip loses its head, not its place.
         skip = max(0, -start)
         room = (duration_ms if end is None else end) - max(0, start)
         duration = min(length(kind) - skip, room)
         return _Cue(
-            CompiledSound(kind, clock.shot_id, max(0, start), duration, skip),
+            CompiledSound(kind, clock.shot_id, max(0, start), duration, skip, alone),
             max(0, start) if moment is None else moment, asked,
         )
 
@@ -576,12 +578,13 @@ def _shot_cues(
         tape_in = at(clock.spoken_frames + treatment.hold_frames)
         tape_out = at(clock.spoken_frames + treatment.tail_frames)
         if tape_in - voice_out >= HEARTBEAT_HOLD_MS - 1:
-            cues.append(cue("heartbeat", voice_out + HEARTBEAT_DELAY_MS, end=tape_in))
+            cues.append(
+                cue("heartbeat", voice_out + HEARTBEAT_DELAY_MS, end=tape_in, alone=True))
         if treatment.rewind_frames:
             # The tape slows to a stop exactly on the cut.
             played = min(tape_out - tape_in, length("rewind"))
             cues.append(_Cue(CompiledSound(
-                "rewind", clock.shot_id, tape_out - played, played, length("rewind") - played,
+                "rewind", clock.shot_id, tape_out - played, played, length("rewind") - played, True,
             ), tape_in, False))
         for window in treatment.mutes:
             # As long as the word it hides: the file is looped or cut to it.

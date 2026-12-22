@@ -417,8 +417,16 @@ def test_tools_carry_their_own_sound():
     whoosh_in, whoosh_out = sounds["whoosh"]
     assert (third.timeline_out_ms - whoosh_in) / (whoosh_out - whoosh_in) == (
         pytest.approx(0.43, abs=0.01))
-    assert [item.gain_db for item in prepared.audio_plan.tools] == [
-        item.asset.asset.mix.max_gain_db for item in prepared.audio_plan.tools]
+    # At the level measured against a voice, louder where the voice is stopped.
+    lifted = {item.sound.kind: item.gain_db - item.asset.asset.mix.max_gain_db
+              for item in prepared.audio_plan.tools}
+    assert lifted == {"pop": 0, "whoosh": 0, "bleep": 0, "heartbeat": 6, "rewind": 4}
+
+
+def test_a_heartbeat_asked_under_the_voice_is_not_lifted():
+    prepared = edit(None, ShotTreatment(sounds=(ShotSound("heartbeat", 21),)), None)
+    (heartbeat,) = prepared.audio_plan.tools
+    assert heartbeat.gain_db == heartbeat.asset.asset.mix.max_gain_db
 
 
 def test_a_riser_stops_dead_on_its_word_from_an_earlier_shot():
