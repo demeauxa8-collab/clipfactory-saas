@@ -35,6 +35,19 @@ def billable_minutes(duration: float, max_minutes: int) -> int:
     return max(1, math.ceil(duration / 60))
 
 
+async def trial_plan_limits(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
+    """Free-trial limits of an account without a paid plan (view trial_entitlements).
+
+    Admission (API) already refused a used trial; the job being processed is
+    what uses it, so this lookup deliberately ignores ``trial_used``.
+    """
+    return await conn.fetchrow(
+        """select max_video_minutes, max_clips_per_video
+             from trial_entitlements where user_id = $1""",
+        user_id,
+    )
+
+
 async def claim_job(
     conn: asyncpg.Connection, job_id: str, *, token: str | None = None,
 ) -> asyncpg.Record | None:

@@ -17,12 +17,14 @@ export function ProductMark({ className }: { className?: string }) {
 export function ProductBrand({
   href = "/",
   compact = false,
+  label = "ClipFactory home",
 }: {
   href?: Route;
   compact?: boolean;
+  label?: string;
 }) {
   return (
-    <Link className="cf-brand" href={href} aria-label="ClipFactory home">
+    <Link className="cf-brand" href={href} aria-label={label}>
       <ProductMark />
       {!compact ? <span>ClipFactory</span> : null}
     </Link>

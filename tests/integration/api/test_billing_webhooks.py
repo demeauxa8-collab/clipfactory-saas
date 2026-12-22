@@ -1,0 +1,514 @@
+"""Stripe webhooks on the real schema, through the real processing path.
+
+Every event is signed, parsed by the locked SDK (billing.construct_event) and
+applied by billing.process_webhook_event, the function POST /stripe/webhook
+calls. Stripe itself is simulated: `stripe_now` holds each subscription as
+Stripe has it *now*, independently of the (possibly old) event delivered.
+"""
+
+import asyncio
+import hashlib
+import hmac
+import json
+import time
+from types import SimpleNamespace
+from uuid import uuid4
+
+import httpx
+import pytest
+import pytest_asyncio
+import stripe
+from app.rate_limit import limiter
+from app.routers import billing as billing_router
+from app.services import billing
+from app.services import jobs as jobs_svc
+from fastapi import FastAPI
+
+pytestmark = pytest.mark.asyncio
+
+WEBHOOK_SECRET = "whsec_" + "fixture-not-a-secret"
+P1 = 1_798_761_600  # 2027-01-01
+P2 = 1_801_440_000  # 2027-02-01
+P3 = 1_803_859_200  # 2027-03-01
+
+
+@pytest.fixture(autouse=True)
+def stripe_settings(monkeypatch):
+    monkeypatch.setattr(
+        billing,
+        "get_settings",
+        lambda: SimpleNamespace(
+            stripe_secret_key="sk_test_" + "fixture",
+            stripe_webhook_secret=WEBHOOK_SECRET,
+            stripe_starter_price_id="price_starter_env",
+            stripe_portal_configuration_id="",
+            web_base_url="https://app.example",
+            env="dev",
+        ),
+    )
+
+
+@pytest.fixture
+def stripe_now(monkeypatch):
+    """Subscriptions as Stripe returns them right now, by id."""
+    current: dict[str, dict] = {}
+
+    def retrieve(sub_id):
+        if sub_id not in current:
+            raise stripe.InvalidRequestError(
+                f"No such subscription: '{sub_id}'", "id", code="resource_missing"
+            )
+        return stripe.Subscription.construct_from(current[sub_id], "sk_test_fixture")
+
+    monkeypatch.setattr(stripe.Subscription, "retrieve", retrieve)
+    return current
+
+
+def signed_payload(event_type: str, obj: dict) -> tuple[bytes, str]:
+    payload = json.dumps(
+        {
+            "id": f"evt_{uuid4().hex}",
+            "object": "event",
+            "api_version": "2025-04-30.basil",
+            "type": event_type,
+            "data": {"object": obj},
+        }
+    ).encode()
+    timestamp = int(time.time())
+    digest = hmac.new(
+        WEBHOOK_SECRET.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
+    ).hexdigest()
+    return payload, f"t={timestamp},v1={digest}"
+
+
+def signed(event_type: str, obj: dict) -> stripe.Event:
+    return billing.construct_event(*signed_payload(event_type, obj))
+
+
+async def deliver(pool, event: stripe.Event) -> str:
+    return await billing.process_webhook_event(pool, event)
+
+
+def subscription(price: str, *, sub_id: str = "sub_1", status: str = "active",
+                 start: int = P1, end: int = P2, user_id=None,
+                 product: str = "prod_fixture") -> dict:
+    """A subscription in the API version the code pins (2025-04-30.basil)."""
+    return {
+        "id": sub_id,
+        "object": "subscription",
+        "customer": "cus_fixture",
+        "status": status,
+        "cancel_at_period_end": False,
+        "canceled_at": None,
+        "metadata": {"user_id": str(user_id)} if user_id else {},
+        "items": {
+            "object": "list",
+            "data": [
+                {
+                    "id": f"si_{sub_id}",
+                    "object": "subscription_item",
+                    "price": {"id": price, "object": "price", "product": product},
+                    "current_period_start": start,
+                    "current_period_end": end,
+                }
+            ],
+        },
+    }
+
+
+def line(price: str, start: int, end: int, amount: int, product: str = "prod_fixture") -> dict:
+    """An invoice line in the basil shape (price under pricing.price_details)."""
+    return {
+        "object": "line_item",
+        "amount": amount,
+        "period": {"start": start, "end": end},
+        "pricing": {"type": "price_details",
+                    "price_details": {"price": price, "product": product}},
+    }
+
+
+def invoice(invoice_id: str, reason: str, *lines: dict, sub_id: str = "sub_1") -> dict:
+    return {
+        "id": invoice_id,
+        "object": "invoice",
+        "billing_reason": reason,
+        "parent": {"type": "subscription_details",
+                   "subscription_details": {"subscription": sub_id}},
+        "lines": {"object": "list", "has_more": False, "data": list(lines)},
+    }
+
+
+def checkout_completed(user_id, sub_id: str = "sub_1", **extra) -> stripe.Event:
+    return signed("checkout.session.completed", {
+        "id": f"cs_{uuid4().hex[:8]}", "object": "checkout.session",
+        "client_reference_id": str(user_id), "customer": "cus_fixture",
+        "subscription": sub_id, "metadata": {}, **extra,
+    })
+
+
+@pytest_asyncio.fixture
+async def customer(db_pool):
+    user_id = uuid4()
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "insert into auth.users (id, email) values ($1, 'buyer@example.com')", user_id
+        )
+        await conn.execute(
+            "update profiles set stripe_customer_id = 'cus_fixture' where user_id = $1", user_id
+        )
+        await conn.execute(
+            "update plan_definitions set stripe_price_id = 'price_starter' where code = 'starter'"
+        )
+        await conn.execute(
+            """update plan_definitions set stripe_price_id = 'price_pro', is_active = true
+                where code = 'pro'"""
+        )
+    return user_id
+
+
+async def ledger(pool, user_id):
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "select delta, reason::text from credit_ledger where user_id = $1 order by id", user_id
+        )
+    return [(row["delta"], row["reason"]) for row in rows]
+
+
+async def subscribed_on_starter(pool, customer, stripe_now):
+    """Checkout, then the paid creation invoice: 300 credits for P1."""
+    stripe_now["sub_1"] = subscription("price_starter")
+    await deliver(pool, checkout_completed(customer))
+    await deliver(pool, signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900))))
+
+
+async def test_checkout_links_the_subscription_and_credits_wait_for_payment(
+    db_pool, customer, stripe_now
+):
+    stripe_now["sub_1"] = subscription("price_starter")
+    event = checkout_completed(customer, payment_status="unpaid")
+    # The SDK object has no .get(): handlers must not depend on dict behaviour.
+    assert not hasattr(event["data"]["object"], "get")
+    assert await deliver(db_pool, event) == "processed"
+    assert await deliver(db_pool, event) == "duplicate"
+    async with db_pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """select plan_code, status::text,
+                      extract(epoch from current_period_start)::bigint as start,
+                      extract(epoch from current_period_end)::bigint as end
+                 from subscriptions where user_id = $1""",
+            customer,
+        )
+    assert dict(row) == {"plan_code": "starter", "status": "active", "start": P1, "end": P2}
+    # No credit for a checkout: a delayed payment (SEPA...) may still fail.
+    assert await ledger(db_pool, customer) == []
+
+    paid = invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900))
+    assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"
+    assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"  # another event
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_a_free_first_month_still_credits_the_plan(db_pool, customer, stripe_now):
+    """A 100 % promotion code: the invoice is paid at 0 and the plan is still granted."""
+    stripe_now["sub_1"] = subscription("price_starter")
+    await deliver(db_pool, checkout_completed(customer))
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_free", "subscription_create", line("price_starter", P1, P2, 0))))
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_renewal_in_basil_shape_grants_the_next_period(db_pool, customer, stripe_now):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_starter", start=P2, end=P3)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_2", "subscription_cycle", line("price_starter", P2, P3, 2900))))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal"),
+    ]
+    async with db_pool.acquire() as conn:
+        end = await conn.fetchval(
+            "select extract(epoch from current_period_end)::bigint from subscriptions"
+        )
+    assert end == P3
+
+
+async def test_upgrade_paid_before_the_renewal_tops_the_period_up_once(
+    db_pool, customer, stripe_now
+):
+    """Review F2: the period rolls at T0, Starter's renewal invoice is paid an hour
+    later; an upgrade at T0 + 10 min must not end with 1,700 credits for P2."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_pro", start=P2, end=P3)
+    upgrade_at = P2 + 600
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_upgrade", "subscription_update",
+        line("price_pro", upgrade_at, P3, 7600), line("price_starter", upgrade_at, P3, -2800))))
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_renewal", "subscription_cycle", line("price_starter", P2, P3, 2900))))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (1000, "upgrade_grant"),
+    ]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval(
+            "select credits_granted from subscription_period_credits where period_end = "
+            "to_timestamp($1)", P3
+        ) == 1000
+
+
+async def test_mid_period_upgrade_grants_the_difference_once(db_pool, customer, stripe_now):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_pro")
+    upgrade = invoice("in_upgrade", "subscription_update",
+                      line("price_pro", P1 + 86_400, P2, 7600),
+                      line("price_starter", P1 + 86_400, P2, -2800))
+    await deliver(db_pool, signed("invoice.paid", upgrade))
+    await deliver(db_pool, signed("invoice.paid", upgrade))  # redelivered as a new event
+    await deliver(db_pool, signed("customer.subscription.updated", subscription("price_pro")))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
+    ]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select plan_code from subscriptions") == "pro"
+
+
+async def test_pro_renewal_then_scheduled_downgrade(db_pool, customer, stripe_now):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_upgrade", "subscription_update", line("price_pro", P1 + 86_400, P2, 7600))))
+    stripe_now["sub_1"] = subscription("price_pro", start=P2, end=P3)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_2", "subscription_cycle", line("price_pro", P2, P3, 7900))))
+    # The downgrade took effect at the period end: the next period renews on Starter.
+    stripe_now["sub_1"] = subscription("price_starter", start=P3, end=P3 + 31 * 86_400)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_3", "subscription_cycle", line("price_starter", P3, P3 + 31 * 86_400, 2900))))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
+        (1000, "subscription_renewal"), (300, "subscription_renewal"),
+    ]
+
+
+async def test_a_late_creation_snapshot_cannot_undo_a_paid_checkout(
+    db_pool, customer, stripe_now
+):
+    """Review F3: the 'incomplete' creation event arrives after the payment."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    await deliver(db_pool, signed(
+        "customer.subscription.created", subscription("price_starter", status="incomplete")))
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select status::text from subscriptions") == "active"
+        assert await jobs_svc._active_subscription(conn, str(customer)) is not None
+        with pytest.raises(billing.BillingError) as refused:
+            await billing.create_checkout_url(
+                conn, user_id=str(customer), email=None, plan_code="starter"
+            )
+        assert refused.value.code == "subscription_exists"
+
+
+async def test_a_late_update_cannot_resurrect_a_canceled_subscription(
+    db_pool, customer, stripe_now
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = {**subscription("price_starter", status="canceled"),
+                           "canceled_at": P1 + 86_400}
+    await deliver(db_pool, signed("customer.subscription.deleted", stripe_now["sub_1"]))
+    await deliver(db_pool, signed("customer.subscription.updated", subscription("price_starter")))
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select status::text from subscriptions") == "canceled"
+        assert await jobs_svc._active_subscription(conn, str(customer)) is None
+
+
+async def test_an_unknown_price_is_recorded_without_blocking_anything(
+    db_pool, customer, stripe_now
+):
+    """Review F6: a price the database does not know never loops or blocks."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_unknown", start=P2, end=P3)
+    updated = signed("customer.subscription.updated", stripe_now["sub_1"])
+    assert await deliver(db_pool, updated) == "needs_attention"
+    renewal = signed("invoice.paid", invoice(
+        "in_2", "subscription_cycle", line("price_unknown", P2, P3, 7900)))
+    assert await deliver(db_pool, renewal) == "needs_attention"
+    async with db_pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """select plan_code, extract(epoch from current_period_end)::bigint as end
+                 from subscriptions"""
+        )
+        errors = await conn.fetch(
+            "select error from stripe_events where event_id = any($1::text[])",
+            [updated["id"], renewal["id"]],
+        )
+    # State still follows Stripe (new period), the plan is kept, both are flagged.
+    assert dict(row) == {"plan_code": "starter", "end": P3}
+    assert all("price_unknown" in record["error"] for record in errors)
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+    # Another customer's renewal is unaffected.
+    other = uuid4()
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "insert into auth.users (id, email) values ($1, 'other@example.com')", other
+        )
+    stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2", user_id=other)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_other", "subscription_create", line("price_starter", P1, P2, 2900), sub_id="sub_2")))
+    assert await ledger(db_pool, other) == [(300, "subscription_grant")]
+
+
+async def test_a_paid_event_on_an_unknown_price_is_credited_once_resent(
+    db_pool, customer, stripe_now
+):
+    """A paid invoice we could not place stays open: fixing the price, then
+    "Resend" in the Dashboard, opens the subscription and its credits, once."""
+    async with db_pool.acquire() as conn:
+        await conn.execute("update plan_definitions set stripe_price_id = null")
+    stripe_now["sub_1"] = subscription("price_starter")
+    paid = signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))
+    assert await deliver(db_pool, paid) == "needs_attention"
+    assert await ledger(db_pool, customer) == []
+    async with db_pool.acquire() as conn:
+        stored = await conn.fetchrow("select processed_at, error from stripe_events")
+        assert stored["processed_at"] is None and "price_starter" in stored["error"]
+        await conn.execute(
+            "update plan_definitions set stripe_price_id = 'price_starter' where code = 'starter'"
+        )
+    assert await deliver(db_pool, paid) == "processed"
+    assert await deliver(db_pool, paid) == "duplicate"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is not None
+
+
+async def test_a_payment_for_an_unknown_account_is_credited_once_linked(
+    db_pool, customer, stripe_now
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute("update profiles set stripe_customer_id = null")
+    stripe_now["sub_1"] = subscription("price_starter")
+    paid = signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))
+    assert await deliver(db_pool, paid) == "needs_attention"
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update profiles set stripe_customer_id = 'cus_fixture' where user_id = $1", customer
+        )
+    assert await deliver(db_pool, paid) == "processed"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_a_price_change_keeps_crediting_existing_subscribers(
+    db_pool, customer, stripe_now
+):
+    """Stripe keeps billing them the previous price, which is no longer on sale:
+    it still belongs to the plan's product."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update plan_definitions set stripe_price_id = 'price_new' where code = 'starter'"
+        )
+    stripe_now["sub_1"] = subscription(
+        "price_starter", start=P2, end=P3, product="clipfactory_starter")
+    renewal = signed("invoice.paid", invoice("in_2", "subscription_cycle", line(
+        "price_starter", P2, P3, 2900, product="clipfactory_starter")))
+    assert await deliver(db_pool, renewal) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal"),
+    ]
+
+
+async def test_a_permanent_failure_is_kept_and_can_be_replayed(db_pool, customer, stripe_now):
+    """Review F11: no 503 loop for three days, no silent loss."""
+    event = checkout_completed(customer)  # Stripe does not know sub_1 (yet)
+    assert await deliver(db_pool, event) == "failed"
+    async with db_pool.acquire() as conn:
+        stored = await conn.fetchrow(
+            "select processed_at, error from stripe_events where event_id = $1", event["id"]
+        )
+    assert stored["processed_at"] is None and "InvalidRequestError" in stored["error"]
+    # "Resend" from the Dashboard delivers the same event again: it is processed.
+    stripe_now["sub_1"] = subscription("price_starter")
+    assert await deliver(db_pool, event) == "processed"
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval(
+            "select error is null and processed_at is not null from stripe_events "
+            "where event_id = $1", event["id"]
+        )
+
+
+async def test_a_transient_failure_asks_stripe_to_retry(db_pool, customer, monkeypatch):
+    def unreachable(_sub_id):
+        raise stripe.APIConnectionError("Stripe is unreachable")
+
+    monkeypatch.setattr(stripe.Subscription, "retrieve", unreachable)
+    event = checkout_completed(customer)
+    with pytest.raises(billing.WebhookRetry):
+        await deliver(db_pool, event)
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select count(*) from stripe_events") == 0
+
+
+async def test_simultaneous_deliveries_grant_once(db_pool, customer, stripe_now):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_starter", start=P2, end=P3)
+    paid = invoice("in_2", "subscription_cycle", line("price_starter", P2, P3, 2900))
+    outcomes = await asyncio.gather(
+        deliver(db_pool, signed("invoice.paid", paid)),
+        deliver(db_pool, signed("invoice.paid", paid)),
+    )
+    assert outcomes == ["processed", "processed"]
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal"),
+    ]
+
+
+async def test_a_second_live_subscription_is_flagged(db_pool, customer, stripe_now):
+    """Review F4: if two checkouts were paid anyway, a human is told to refund one."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2")
+    event = checkout_completed(customer, sub_id="sub_2")
+    assert await deliver(db_pool, event) == "needs_attention"
+    async with db_pool.acquire() as conn:
+        error = await conn.fetchval(
+            "select error from stripe_events where event_id = $1", event["id"]
+        )
+    assert "two live subscriptions" in error and "sub_1" in error and "sub_2" in error
+    # Once a human canceled one of them, "Resend" closes the event.
+    stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2", status="canceled")
+    assert await deliver(db_pool, event) == "processed"
+
+
+async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, monkeypatch):
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.include_router(billing_router.router)
+    monkeypatch.setattr(billing_router, "get_pool", lambda: db_pool)
+    monkeypatch.setattr(billing_router.analytics, "fire_and_forget", lambda call: call.close())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as client:
+        payload, signature = signed_payload("checkout.session.completed", {
+            "id": "cs_route", "object": "checkout.session",
+            "client_reference_id": str(customer), "customer": "cus_fixture",
+            "subscription": "sub_1", "metadata": {},
+        })
+        bad = await client.post("/stripe/webhook", content=payload,
+                                headers={"stripe-signature": signature.replace("v1=", "v1=0")})
+        assert bad.status_code == 400
+
+        def unreachable(_sub_id):
+            raise stripe.APIConnectionError("Stripe is unreachable")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(stripe.Subscription, "retrieve", unreachable)
+            retry = await client.post("/stripe/webhook", content=payload,
+                                      headers={"stripe-signature": signature})
+        assert retry.status_code == 503
+
+        stripe_now["sub_1"] = subscription("price_starter")
+        for _ in range(2):  # processed, then a duplicate
+            ok = await client.post("/stripe/webhook", content=payload,
+                                   headers={"stripe-signature": signature})
+            assert ok.status_code == 200 and ok.json() == {"received": True}
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select count(*) from subscriptions") == 1

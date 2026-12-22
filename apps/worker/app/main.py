@@ -22,6 +22,18 @@ log = structlog.get_logger()
 
 JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
 
+# Customers with a paid plan first: a burst of free trials must not make them wait.
+# Then first come, first served.
+NEXT_SINGLE_JOB_SQL = """
+    select j.id from jobs j
+     where j.status = 'queued' and j.series_id is null
+     order by exists (
+         select 1 from subscriptions s
+          where s.user_id = j.user_id and s.status in ('trialing', 'active')
+       ) desc, j.queued_at, j.id
+     limit 1
+"""
+
 
 def _configure_logging(level: str) -> None:
     logging.basicConfig(level=level.upper())
@@ -91,10 +103,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
             # delivery or a Redis outage cannot strand a queued single-source job.
             try:
                 async with pool.acquire() as conn:
-                    queued_id = await conn.fetchval(
-                        "select id from jobs where status = 'queued' and series_id is null "
-                        "order by queued_at, id limit 1"
-                    )
+                    queued_id = await conn.fetchval(NEXT_SINGLE_JOB_SQL)
                 if queued_id is not None:
                     await _run_until_stop(pool, str(queued_id), stop_event, journal)
                     continue

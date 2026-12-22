@@ -16,9 +16,16 @@ import {
   ProductSectionTitle,
   ProductStatus,
 } from "@/components/product/product-primitives";
+import { formatRelative } from "@/lib/i18n/format";
+import { getI18n } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n/translate";
+import { readableJobStatus, RUNNING_STATUSES } from "@/lib/job-status";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Workspace" };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t("home.metaTitle") };
+}
 
 type CampaignRow = {
   id: string;
@@ -27,6 +34,8 @@ type CampaignRow = {
   niche: string | null;
   goal: string | null;
   created_at: string;
+  // Embedded count of the campaign's jobs (one per source video), under RLS.
+  jobs: Array<{ count: number }> | null;
 };
 
 type JobRow = {
@@ -38,20 +47,13 @@ type JobRow = {
   queued_at: string;
 };
 
-const RUNNING = new Set([
-  "queued",
-  "downloading",
-  "transcribing",
-  "analyzing",
-  "rendering",
-]);
-
 export default async function AppHome() {
   const supabase = await createSupabaseServerClient();
-  const [campaignResult, jobResult, ledgerResult] = await Promise.all([
+  const [{ locale, t }, campaignResult, jobResult, balanceResult] = await Promise.all([
+    getI18n(),
     supabase
       .from("campaigns")
-      .select("id, name, audience, niche, goal, created_at")
+      .select("id, name, audience, niche, goal, created_at, jobs(count)")
       .order("created_at", { ascending: false })
       .limit(8),
     supabase
@@ -61,44 +63,34 @@ export default async function AppHome() {
       )
       .order("queued_at", { ascending: false })
       .limit(12),
-    supabase.from("credit_ledger").select("delta"),
+    // The same view as the header chip: one balance everywhere, never a
+    // client-side sum of ledger rows (PostgREST caps those at 1,000).
+    supabase.from("credit_balances").select("balance").maybeSingle(),
   ]);
 
   const campaigns = (campaignResult.data ?? []) as CampaignRow[];
   const jobs = (jobResult.data ?? []) as JobRow[];
-  const balance = (ledgerResult.data ?? []).reduce(
-    (total, entry) =>
-      total + (typeof entry.delta === "number" ? entry.delta : 0),
-    0,
-  );
+  const balance =
+    typeof balanceResult.data?.balance === "number" ? balanceResult.data.balance : 0;
   const hasDataError = Boolean(
-    campaignResult.error || jobResult.error || ledgerResult.error,
+    campaignResult.error || jobResult.error || balanceResult.error,
   );
-  const activeJob = jobs.find((job) => RUNNING.has(job.status));
+  const activeJob = jobs.find((job) => RUNNING_STATUSES.has(job.status));
   const readyJob = jobs.find((job) => job.status === "completed");
   const latestCampaign = campaigns[0];
-  const primary = getPrimaryAction({ activeJob, readyJob, latestCampaign });
-  const jobCountByCampaign = new Map<string, number>();
-  for (const job of jobs) {
-    if (job.campaign_id) {
-      jobCountByCampaign.set(
-        job.campaign_id,
-        (jobCountByCampaign.get(job.campaign_id) ?? 0) + 1,
-      );
-    }
-  }
+  const primary = getPrimaryAction({ activeJob, readyJob, latestCampaign, t });
 
   return (
     <div className="cf-page">
       <ProductPageIntro
-        eyebrow="Workspace"
-        title="Continue the edit."
-        description="Your brief, source and selected moments stay on one thread. Pick up at the next useful decision."
+        eyebrow={t("home.eyebrow")}
+        title={t("home.title")}
+        description={t("home.description")}
         actions={
           <Button asChild>
             <Link href="/app/campaigns/new">
               <Plus aria-hidden="true" />
-              New campaign
+              {t("home.newCampaign")}
             </Link>
           </Button>
         }
@@ -111,10 +103,8 @@ export default async function AppHome() {
         >
           <AlertTriangle aria-hidden="true" />
           <div>
-            <strong>Part of your workspace could not be loaded.</strong>
-            <p>
-              Nothing has been changed. Refresh before starting a new analysis.
-            </p>
+            <strong>{t("home.loadErrorTitle")}</strong>
+            <p>{t("home.loadErrorBody")}</p>
           </div>
         </ProductPanel>
       ) : null}
@@ -127,7 +117,7 @@ export default async function AppHome() {
           <ProductStatus tone={primary.tone} pulse={primary.pulse}>
             {primary.status}
           </ProductStatus>
-          <p className="cf-next-action__kicker">Next on your source thread</p>
+          <p className="cf-next-action__kicker">{t("home.nextKicker")}</p>
           <h2>{primary.title}</h2>
           <p>{primary.description}</p>
           <div className="cf-next-action__actions">
@@ -141,7 +131,7 @@ export default async function AppHome() {
                 {primary.cta}
               </Link>
             </Button>
-            <span>{balance} credits available</span>
+            <span>{t("common.creditsAvailable", { count: balance })}</span>
           </div>
         </div>
         <div className="cf-next-action__visual" aria-hidden="true">
@@ -149,7 +139,7 @@ export default async function AppHome() {
             <span>9:16</span>
             <div className="cf-source-frame__subject" />
             <div className="cf-source-frame__caption">
-              The proof arrives before the promise.
+              {t("home.frameCaption")}
             </div>
           </div>
           <div className="cf-source-thread-mini">
@@ -163,23 +153,23 @@ export default async function AppHome() {
       <div className="cf-workspace-grid">
         <ProductPanel className="cf-list-panel">
           <ProductSectionTitle
-            eyebrow="Campaigns"
-            title="Briefs in motion"
-            description="Every source is evaluated against one campaign lens."
+            eyebrow={t("home.campaigns.eyebrow")}
+            title={t("home.campaigns.title")}
+            description={t("home.campaigns.description")}
             action={
               <Button asChild variant="secondary" size="sm">
-                <Link href="/app/campaigns/new">New brief</Link>
+                <Link href="/app/campaigns/new">{t("home.campaigns.action")}</Link>
               </Button>
             }
           />
           {campaigns.length === 0 ? (
             <ProductEmptyState
               icon={Target}
-              title="Build your first campaign lens"
-              description="Tell ClipFactory what the audience should feel and do before adding a source."
+              title={t("home.campaigns.emptyTitle")}
+              description={t("home.campaigns.emptyBody")}
               action={
                 <Button asChild>
-                  <Link href="/app/campaigns/new">Create the brief</Link>
+                  <Link href="/app/campaigns/new">{t("home.campaigns.emptyAction")}</Link>
                 </Button>
               }
             />
@@ -196,11 +186,11 @@ export default async function AppHome() {
                       <span>
                         {campaign.goal ||
                           campaign.audience ||
-                          "Campaign brief ready"}
+                          t("home.campaigns.fallback")}
                       </span>
                     </span>
                     <span className="cf-work-list__meta">
-                      {jobCountByCampaign.get(campaign.id) ?? 0} sources
+                      {t("common.videos", { count: campaign.jobs?.[0]?.count ?? 0 })}
                     </span>
                     <ArrowUpRight aria-hidden="true" />
                   </Link>
@@ -212,15 +202,15 @@ export default async function AppHome() {
 
         <ProductPanel className="cf-list-panel">
           <ProductSectionTitle
-            eyebrow="Sources"
-            title="Recent analyses"
-            description="Live work and delivered cuts, without a wall of empty metrics."
+            eyebrow={t("home.jobs.eyebrow")}
+            title={t("home.jobs.title")}
+            description={t("home.jobs.description")}
           />
           {jobs.length === 0 ? (
             <ProductEmptyState
               icon={Clapperboard}
-              title="No source on the thread yet"
-              description="Open a campaign when its brief is ready, then paste a public YouTube or Vimeo URL."
+              title={t("home.jobs.emptyTitle")}
+              description={t("home.jobs.emptyBody")}
             />
           ) : (
             <ul className="cf-work-list">
@@ -233,8 +223,8 @@ export default async function AppHome() {
                     <span className="cf-work-list__main">
                       <strong>{readableSource(job.source_url)}</strong>
                       <span>
-                        {job.target_clip_count} requested clips ·{" "}
-                        {relativeDate(job.queued_at)}
+                        {t("home.jobs.requested", { count: job.target_clip_count })} ·{" "}
+                        {formatRelative(job.queued_at, locale)}
                       </span>
                     </span>
                     <ProductStatus
@@ -245,9 +235,9 @@ export default async function AppHome() {
                             ? "danger"
                             : "neutral"
                       }
-                      pulse={RUNNING.has(job.status)}
+                      pulse={RUNNING_STATUSES.has(job.status)}
                     >
-                      {readableStatus(job.status)}
+                      {readableJobStatus(job.status, t)}
                     </ProductStatus>
                     <ArrowUpRight aria-hidden="true" />
                   </Link>
@@ -265,74 +255,59 @@ function getPrimaryAction({
   activeJob,
   readyJob,
   latestCampaign,
+  t,
 }: {
   activeJob?: JobRow;
   readyJob?: JobRow;
   latestCampaign?: CampaignRow;
+  t: Translator;
 }) {
   if (activeJob) {
     return {
-      status: readableStatus(activeJob.status),
+      status: readableJobStatus(activeJob.status, t),
       tone: "action" as const,
       pulse: true,
-      title: "Your source is becoming a cut.",
-      description:
-        "ClipFactory is keeping the transcript, frames and campaign reasoning locked to the same moments.",
+      title: t("home.next.running.title"),
+      description: t("home.next.running.description"),
       href: `/app/jobs/${activeJob.id}`,
-      cta: "Open live analysis",
+      cta: t("home.next.running.cta"),
       icon: "play" as const,
     };
   }
   if (readyJob) {
     return {
-      status: "Cuts ready",
+      status: t("home.next.ready.status"),
       tone: "success" as const,
       pulse: false,
-      title: "Review why these moments made the cut.",
-      description:
-        "Compare each selected moment against the campaign brief, then download the strongest vertical edit.",
+      title: t("home.next.ready.title"),
+      description: t("home.next.ready.description"),
       href: `/app/jobs/${readyJob.id}`,
-      cta: "Review delivered cuts",
+      cta: t("home.next.ready.cta"),
       icon: "play" as const,
     };
   }
   if (latestCampaign) {
     return {
-      status: "Brief ready",
+      status: t("home.next.campaign.status"),
       tone: "success" as const,
       pulse: false,
-      title: "Add the first source to your campaign.",
-      description: `“${latestCampaign.name}” is ready to evaluate a public YouTube or Vimeo source.`,
+      title: t("home.next.campaign.title"),
+      description: t("home.next.campaign.description", { name: latestCampaign.name }),
       href: `/app/campaigns/${latestCampaign.id}`,
-      cta: "Add a source",
+      cta: t("home.next.campaign.cta"),
       icon: "arrow" as const,
     };
   }
   return {
-    status: "Ready to begin",
+    status: t("home.next.start.status"),
     tone: "action" as const,
     pulse: false,
-    title: "Start with the campaign, not the video.",
-    description:
-      "Set the promise, audience and boundaries first. Starter is only requested once a source is ready to enter processing.",
+    title: t("home.next.start.title"),
+    description: t("home.next.start.description"),
     href: "/app/campaigns/new",
-    cta: "Create campaign brief",
+    cta: t("home.next.start.cta"),
     icon: "arrow" as const,
   };
-}
-
-function readableStatus(status: string) {
-  const labels: Record<string, string> = {
-    queued: "Queued",
-    downloading: "Reading source",
-    transcribing: "Anchoring words",
-    analyzing: "Mapping story",
-    rendering: "Rendering cuts",
-    completed: "Ready",
-    failed: "Needs attention",
-    canceled: "Canceled",
-  };
-  return labels[status] ?? status.replaceAll("_", " ");
 }
 
 function readableSource(source: string) {
@@ -342,13 +317,4 @@ function readableSource(source: string) {
   } catch {
     return source;
   }
-}
-
-function relativeDate(value: string) {
-  const elapsed = Date.now() - new Date(value).getTime();
-  const minutes = Math.max(1, Math.round(elapsed / 60_000));
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
