@@ -37,6 +37,9 @@ export type VideoPlayerProps = {
   /** Watch only: no "Save video as", no download button, no picture-in-picture.
    * Deters casual saving of a clip whose download is locked; it is not DRM. */
   watchOnly?: boolean;
+  /** Gives the page the media element, to move the playhead from outside. */
+  mediaRef?: React.RefObject<HTMLVideoElement | null>;
+  onTime?: (seconds: number, duration: number) => void;
 };
 
 export function VideoPlayer({
@@ -46,10 +49,13 @@ export function VideoPlayer({
   poster,
   onPlaybackError,
   watchOnly = false,
+  mediaRef,
+  onTime,
 }: VideoPlayerProps) {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const ownRef = React.useRef<HTMLVideoElement>(null);
+  const videoRef = mediaRef ?? ownRef;
   const instructionsId = React.useId();
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [currentTime, setCurrentTime] = React.useState(0);
@@ -69,7 +75,7 @@ export function VideoPlayer({
     setDuration(0);
     setAnnouncement("");
     video.load();
-  }, [src]);
+  }, [src, videoRef]);
 
   React.useEffect(() => {
     const root = rootRef.current;
@@ -108,7 +114,7 @@ export function VideoPlayer({
         handleWebkitFullscreenEnd,
       );
     };
-  }, []);
+  }, [videoRef]);
 
   async function togglePlayback() {
     const video = videoRef.current;
@@ -286,9 +292,10 @@ export function VideoPlayer({
             : 0;
           setDuration(nextDuration);
         }}
-        onTimeUpdate={(event) =>
-          setCurrentTime(event.currentTarget.currentTime)
-        }
+        onTimeUpdate={(event) => {
+          setCurrentTime(event.currentTarget.currentTime);
+          onTime?.(event.currentTarget.currentTime, event.currentTarget.duration);
+        }}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onEnded={() => {
