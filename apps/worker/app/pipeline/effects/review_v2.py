@@ -49,9 +49,9 @@ video{width:100%;height:100%;display:block;object-fit:contain;background:#07080a
 .axis{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
 .axis legend,.axis .name{font-size:13px;color:var(--muted)}
 fieldset{border:0;margin:0;padding:0;min-width:0}
-.scale{display:inline-flex;background:var(--ground);border-radius:var(--r-sm);padding:2px;box-shadow:0 0 0 1px var(--line)}
+.scale{display:flex;width:100%;background:var(--ground);border-radius:var(--r-sm);padding:2px;box-shadow:0 0 0 1px var(--line)}
 .scale input{position:absolute;opacity:0;pointer-events:none}
-.scale label{min-width:32px;height:32px;display:grid;place-items:center;font-size:13px;color:var(--muted);border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .12s ease-out,color .12s ease-out}
+.scale label{flex:1;min-width:32px;height:32px;display:grid;place-items:center;font-size:13px;color:var(--muted);border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums;transition:background-color .12s ease-out,color .12s ease-out}
 .scale label:hover{color:var(--text)}
 .scale input:checked+label{background:var(--text);color:#111317;font-weight:650}
 .scale input:focus-visible+label{outline:2px solid var(--focus);outline-offset:1px}
@@ -63,7 +63,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .bar-in{max-width:1240px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:16px;justify-content:space-between}
 .progress{font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
 .progress strong{color:var(--text)}
-.download{font:inherit;font-weight:600;color:#111317;background:var(--text);border:0;border-radius:var(--r-sm);padding:10px 16px;cursor:pointer;transition:transform .12s ease-out}
+.download{font:inherit;font-weight:600;color:#111317;background:var(--text);border:0;border-radius:var(--r-sm);padding:12px 16px;cursor:pointer;transition:transform .12s ease-out}
 .download:active{transform:scale(.97)}
 .status{font-size:13px;color:var(--faint)}
 @media (max-width:900px){.versions{grid-template-columns:1fr}.media{max-height:none;width:min(100%,360px)}.verdict{grid-template-columns:1fr}}
