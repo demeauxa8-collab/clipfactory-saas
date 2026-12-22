@@ -23,6 +23,11 @@ def initialize_trace(settings: Settings) -> dict[str, Any]:
         "vision_deep": ("primary", settings.primary_vision_deep_model),
         "vision_cheap": ("primary", settings.vision_cheap_model),
         "judge": ("openrouter", settings.clip_judge_model),
+        "caption_proof": ("openrouter", settings.caption_proof_model),
+    }
+    disabled = {
+        "judge": not settings.clip_judge_enabled,
+        "caption_proof": not settings.caption_proof_enabled,
     }
     return {
         "schema_version": "1.0",
@@ -31,8 +36,7 @@ def initialize_trace(settings: Settings) -> dict[str, Any]:
             stage: {
                 "configured_provider": provider,
                 "configured_model": model,
-                "status": "disabled" if stage == "judge" and not settings.clip_judge_enabled
-                else "not_called",
+                "status": "disabled" if disabled.get(stage) else "not_called",
                 "calls": [],
             }
             for stage, (provider, model) in configured.items()
@@ -91,3 +95,6 @@ class TracedProvider(LLMProvider):
 
     async def video_json(self, **kwargs):
         return await self._call("video_json", kwargs)
+
+    async def audio_json(self, **kwargs):
+        return await self._call("audio_json", kwargs)

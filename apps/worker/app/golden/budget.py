@@ -125,6 +125,11 @@ class Budget:
                         raise ValueError("video cost requires known duration")
                     # >10x documented default 1 fps video+audio tokenization.
                     return math.ceil(duration_context.get() + 1) * 4096
+                if value.get("type") == "input_audio":
+                    # A clip's 16 kHz 16-bit mono WAV, at twice the documented
+                    # 32 tokens a second.
+                    seconds = len(value["input_audio"]["data"]) * 3 / 4 / 32_000
+                    return math.ceil(seconds + 1) * 64
                 return sum(tokens(v) for v in value.values())
             return 0
 
@@ -134,12 +139,15 @@ class Budget:
             Decimal(input_bound) * Decimal(str(rates["input"]))
             + Decimal(output_bound) * Decimal(str(rates["output"]))
         ) * Decimal("1.1")
-        if any(
-            v.get("type") == "video_url"
+        media = {
+            v.get("type")
             for m in body.get("messages", [])
             for v in (m.get("content") if isinstance(m.get("content"), list) else [])
-        ):
+        }
+        if "video_url" in media:
             stage = "judge"
+        elif "input_audio" in media:
+            stage = "caption_proof"
         elif model.startswith("qwen/"):
             stage = "vision_cheap"
         elif "image_url" in json.dumps(body.get("messages", [])):

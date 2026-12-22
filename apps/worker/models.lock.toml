@@ -68,6 +68,13 @@ provider = "openrouter"
 model = "google/gemini-3.8-flash"
 env = "CLIP_JUDGE_MODEL"
 
+[stages.caption_proof]
+# Listens to a clip and corrects misheard caption words. Off by default
+# (CAPTION_PROOF_ENABLED). The only model its rules were measured with.
+provider = "openrouter"
+model = "google/gemini-3.8-flash"
+env = "CAPTION_PROOF_MODEL"
+
 # Per-model call handling. Only output budget and reasoning are tuned here;
 # prompts stay model-agnostic.
 #   min_output_tokens: floor applied to every call's max_tokens. Models that
