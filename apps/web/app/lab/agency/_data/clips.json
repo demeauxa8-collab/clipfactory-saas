@@ -1,0 +1,190 @@
+[
+  {
+    "id": "ab-01",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 31 : reprendre une boulangerie à 26 ans",
+    "at": 862,
+    "title": "On ne reprend pas une boulangerie, on reprend des habitudes",
+    "hook": "Quand j’ai repris, je croyais acheter un four.",
+    "text": "Quand j’ai repris, je croyais acheter un four. Un four, des murs et une recette. Le premier samedi, j’ai changé la place des croissants. Trois clientes m’ont demandé si c’était toujours la même maison. C’est là que j’ai compris. J’avais acheté leurs habitudes, pas un four. Le lundi, les croissants étaient revenus à leur place.",
+    "shots": [["frame-4.jpg", 0.36, 0.5, 1], ["frame-6.jpg", 0.76, 0.5, 1], ["frame-1.jpg", 0.3, 0.45, 1.15]]
+  },
+  {
+    "id": "ab-02",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 31 : reprendre une boulangerie à 26 ans",
+    "at": 731,
+    "title": "Embaucher un ami : la pire et la meilleure décision de ma vie, et pourquoi je le referais demain sans hésiter une seconde",
+    "hook": "On s’est disputés une fois. Une seule. Elle a duré trois mois.",
+    "text": "Mon premier salarié, c’était mon meilleur ami. On s’est disputés une fois. Une seule. Elle a duré trois mois. On ne se parlait plus que par écrit, sur le carnet des commandes. Et puis on a relu la règle du premier jour : le vendredi, on se dit tout. C’est elle qui nous a sauvés. Je le referais demain.",
+    "shots": [["split", "frame-4.jpg", 0.36, "frame-6.jpg", 0.76]]
+  },
+  {
+    "id": "ab-03",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 31 : reprendre une boulangerie à 26 ans",
+    "at": 2210,
+    "title": "Le premier hiver, personne ne t’en parle",
+    "hook": "En février, j’ai compté les clients sur une main.",
+    "text": "En février, j’ai compté les clients sur une main. Tout le monde m’avait parlé de l’ouverture, personne du premier hiver. J’ai tenu parce que j’avais gardé trois mois de loyer sur un compte à part. Si tu ouvres un commerce, garde tes trois mois. Et n’y touche pas avant mars.",
+    "shots": [["frame-6.jpg", 0.78, 0.45, 1.2], ["frame-3.jpg", 0.78, 0.5, 1.05]]
+  },
+  {
+    "id": "ab-04",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 32 : une épicerie dans un village de 900 habitants",
+    "at": 344,
+    "title": "Le loyer d’une boutique, c’est ton budget pub",
+    "hook": "1 400 € par mois pour être vus de la rue.",
+    "text": "Mille quatre cents euros par mois pour être vus de la rue. Au début, je comptais ça comme une charge. Et puis je l’ai mis dans la colonne publicité, et tout le calcul a changé. Je n’ai plus jamais acheté une annonce. Ma pub, c’est ma vitrine, et je la refais tous les jeudis soir.",
+    "shots": [["fit", "studio-wide.jpg"], ["frame-3.jpg", 0.8, 0.5, 1.25]]
+  },
+  {
+    "id": "ab-05",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 32 : une épicerie dans un village de 900 habitants",
+    "at": 1288,
+    "title": "900 habitants, 300 clients par semaine",
+    "hook": "Tout le monde m’a dit : personne ne viendra.",
+    "text": "Tout le monde m’a dit : personne ne viendra. Neuf cents habitants, une route, pas un feu rouge. Alors j’ai pris les colis. Puis le pain. Puis les timbres. Les gens venaient pour un colis et repartaient avec un fromage. Aujourd’hui, c’est trois cents personnes par semaine.",
+    "shots": [["frame-2.jpg", 0.25, 0.45, 1.1], ["frame-6.jpg", 0.76, 0.5, 1]]
+  },
+  {
+    "id": "ab-06",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 32 : une épicerie dans un village de 900 habitants",
+    "at": 2467,
+    "title": "Affiche ton prix en grand",
+    "hook": "J’ai mis le prix en grand. Les gens sont entrés.",
+    "text": "J’avais peur d’écrire les prix sur la vitrine. Je me disais, ils vont fuir. J’ai mis le prix en grand, et les gens sont entrés. Quand le prix n’est pas affiché, on imagine pire. Maintenant, tout est écrit, même les choses chères. Surtout les choses chères.",
+    "shots": [["studio-host.jpg", 0.3, 0.38, 1.35], ["frame-4.jpg", 0.4, 0.5, 1]]
+  },
+  {
+    "id": "ab-07",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 33 : la librairie qui ferme le lundi",
+    "at": 598,
+    "title": "Fermer un jour de plus a sauvé la librairie",
+    "hook": "J’ai fermé le lundi. J’ai gagné plus.",
+    "text": "J’ai fermé le lundi, et j’ai gagné plus. Le lundi, je vendais quatre livres et je m’épuisais. Cette journée, je l’ai donnée aux commandes des écoles. Elles font un tiers de mon chiffre maintenant. Fermer, ce n’est pas s’arrêter. C’est choisir où tu travailles.",
+    "shots": [["split", "frame-6.jpg", 0.76, "frame-1.jpg", 0.3]]
+  },
+  {
+    "id": "ab-08",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 33 : la librairie qui ferme le lundi",
+    "at": 1131,
+    "title": "Ma meilleure cliente n’a jamais rien acheté",
+    "hook": "Elle passe tous les matins, elle regarde, elle repart.",
+    "text": "Ma meilleure cliente n’a jamais rien acheté. Elle passe tous les matins, elle regarde la table, elle repart. Un jour, j’ai demandé à dix nouveaux clients qui leur avait parlé de nous. Sept m’ont décrit la même dame au manteau vert. Depuis, son café est offert.",
+    "shots": [["frame-3.jpg", 0.76, 0.5, 1], ["frame-2.jpg", 0.26, 0.5, 1.2], ["frame-6.jpg", 0.76, 0.5, 1.1]]
+  },
+  {
+    "id": "ab-09",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 33 : la librairie qui ferme le lundi",
+    "at": 1904,
+    "title": "Ce que j’ai répondu à une étoile sur cinq",
+    "hook": "Un avis à une étoile m’a coûté deux semaines de sommeil.",
+    "text": "Un avis à une étoile m’a coûté deux semaines de sommeil. J’avais écrit dix réponses, toutes méchantes. J’ai envoyé la onzième : vous avez raison sur l’attente, revenez un mardi, je vous garde une chaise. Il est revenu. Il a changé son avis. Et il a pris un abonnement.",
+    "shots": [["frame-1.jpg", 0.3, 0.5, 1], ["frame-4.jpg", 0.36, 0.5, 1.1]]
+  },
+  {
+    "id": "ab-10",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 34 : mon père, la quincaillerie et moi",
+    "at": 402,
+    "title": "Quarante ans de caisse et pas un mot d’explication",
+    "hook": "Mon père ne m’a rien expliqué.",
+    "text": "Mon père a tenu la caisse quarante ans. Quand j’ai repris, il ne m’a rien expliqué. Il m’a juste laissé son carnet. Dedans, pas un chiffre. Des prénoms, des dates de naissance, la taille des vis qu’ils achètent. C’était ça, son fichier clients.",
+    "shots": [["frame-6.jpg", 0.76, 0.5, 1], ["studio-host.jpg", 0.32, 0.4, 1.2]]
+  },
+  {
+    "id": "ab-11",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 34 : mon père, la quincaillerie et moi",
+    "at": 1650,
+    "title": "Le mardi, le jour qui compte",
+    "hook": "Le samedi fait ma semaine. Le mardi fait mes clients.",
+    "text": "Le samedi fait ma semaine, le mardi fait mes clients. Le samedi, je n’ai pas le temps. Le mardi, je connais le nom du chien. Celui qui vient un mardi revient. Celui du samedi, une fois sur quatre. Alors le mardi, c’est moi qui suis au comptoir. Toujours.",
+    "shots": [["frame-2.jpg", 0.24, 0.5, 1], ["fit", "studio-wide.jpg"]]
+  },
+  {
+    "id": "ab-12",
+    "campaign": "arriere-boutique",
+    "video": "Épisode 34 : mon père, la quincaillerie et moi",
+    "at": 2744,
+    "title": "Une vis à douze centimes",
+    "hook": "Douze centimes. Et il revient depuis six ans.",
+    "text": "Une vis. Douze centimes. Mon associé me disait, tu perds de l’argent à ouvrir le tiroir. Il avait raison sur la vis. Mais ce monsieur a refait sa cuisine, sa salle de bains et le toit de sa sœur. Six ans qu’il vient ici. Tout a commencé avec douze centimes.",
+    "shots": [["studio-host.jpg", 0.3, 0.38, 1.1], ["frame-3.jpg", 0.79, 0.5, 1.15]]
+  },
+  {
+    "id": "bst-1",
+    "campaign": "budget-sans-tabou",
+    "video": "Le compte joint, on en parle",
+    "at": 512,
+    "title": "Le compte joint, la question qui fâche",
+    "hook": "On a tenu quatre ans sans jamais parler d’argent.",
+    "text": "On a tenu quatre ans sans jamais parler d’argent. Un compte joint, et chacun regardait l’autre payer. Le jour où on a ouvert le relevé à deux, on a ri. On achetait la même chose, en double, depuis le début. Depuis, c’est le premier dimanche du mois. Et on n’y touche",
+    "shots": [["stage-close.jpg", 0.83, 0.3, 2.3], ["stage-close.jpg", 0.27, 0.36, 2.2]]
+  },
+  {
+    "id": "bst-2",
+    "campaign": "budget-sans-tabou",
+    "video": "Freelance : ce qui reste à la fin du mois",
+    "at": 1377,
+    "title": "Ce qu’il me reste vraiment à la fin du mois",
+    "hook": "Je facture beaucoup. Je garde la moitié.",
+    "text": "Je facture beaucoup, je garde la moitié. Le reste part en cotisations, en matériel et en mois vides. Une fois tout payé, il me reste trois mille deux cents euros. Et encore, les bons mois. Avant de quitter ton travail, fais ce calcul-là. Pas l’autre.",
+    "shots": [["stage-close.jpg", 0.27, 0.36, 2], ["stage-close.jpg", 0.83, 0.3, 2.1]]
+  },
+  {
+    "id": "bst-3",
+    "campaign": "budget-sans-tabou",
+    "video": "Le compte joint, on en parle",
+    "at": 1204,
+    "title": "Trois comptes, zéro dispute",
+    "hook": "Un pour toi, un pour moi, un pour nous.",
+    "text": "Un pour toi, un pour moi, un pour nous. On met la même part, pas la même somme. Celui qui gagne plus met plus. Ce qui reste, personne ne pose de question. C’est la seule règle, et elle tient depuis six ans.",
+    "shots": [["fit", "stage-close.jpg"], ["stage-close.jpg", 0.83, 0.3, 2.2]]
+  },
+  {
+    "id": "mav-1",
+    "campaign": "vandenbro",
+    "video": "Conférence de rentrée",
+    "at": 95,
+    "title": "Le découvert n’est pas un défaut de caractère",
+    "hook": "Personne n’est nul en argent.",
+    "text": "Personne n’est nul en argent. On ne nous a rien appris, c’est tout. La première semaine, tu ne coupes rien. Tu notes. Juste ça, tu notes. Au bout de sept jours, tu sais déjà où ça part. Et ça, aucune application ne le fera à ta place.",
+    "shots": [["../../prototypes/founder-frame-1-v2.webp", 0.52, 0.5, 1], ["../../prototypes/founder-frame-2-v2.webp", 0.5, 0.5, 1]]
+  },
+  {
+    "id": "itz-1", "campaign": "itziar", "video": "À table avec Itziar : le chef qui ne goûte plus", "at": 640,
+    "title": "On mange avant de parler",
+    "hook": "À table, personne ne ment longtemps.",
+    "text": "À table, personne ne ment longtemps. Au bout du deuxième plat, les invités oublient le micro. C’est pour ça qu’on mange avant de parler. La vraie question, je la pose toujours au dessert.",
+    "shots": [["stage-wide.jpg", 0.79, 0.45, 3.1], ["fit", "stage-wide.jpg"]]
+  },
+  {
+    "id": "itz-2", "campaign": "itziar", "video": "À table avec Itziar : le chef qui ne goûte plus", "at": 1820,
+    "title": "La recette que ma grand-mère n’a jamais donnée",
+    "hook": "Elle a juste dit : tu goûtes.",
+    "text": "Ma grand-mère n’a jamais donné sa recette. J’ai demandé les quantités, elle a ri. Elle a juste dit, tu goûtes. Vingt ans plus tard, je donne des quantités à tout le monde, et personne ne goûte.",
+    "shots": [["fit", "stage-wide.jpg"], ["stage-wide.jpg", 0.36, 0.45, 3]]
+  },
+  {
+    "id": "mav-2", "campaign": "vandenbro", "video": "Conférence de rentrée", "at": 611,
+    "title": "Note tout pendant sept jours",
+    "hook": "La première semaine, tu ne coupes rien.",
+    "text": "La première semaine, tu ne coupes rien. Tu notes le café, le parking, l’abonnement oublié. Sept jours. Pas un de plus. Le huitième, tu connais tes trois fuites, et tu n’en bouches qu’une.",
+    "shots": [["../../prototypes/founder-frame-6-v2.webp", 0.52, 0.5, 1], ["../../prototypes/founder-frame-3-v2.webp", 0.62, 0.5, 1]]
+  },
+  {
+    "id": "mav-3", "campaign": "vandenbro", "video": "Conférence de rentrée", "at": 1330,
+    "title": "Le jour de paie est un piège",
+    "hook": "Ton salaire arrive le 28. Ton loyer part le 5.",
+    "text": "Ton salaire arrive le vingt-huit. Ton loyer part le cinq. Entre les deux, tu te crois riche. Le jour de paie est un piège. Alors ce jour-là, tu payes d’abord le mois qui vient, et tu vis avec ce qui reste.",
+    "shots": [["../../prototypes/founder-frame-3-v2.webp", 0.62, 0.5, 1], ["../../prototypes/founder-frame-1-v2.webp", 0.52, 0.5, 1]]
+  }
+]
