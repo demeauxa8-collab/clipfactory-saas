@@ -232,3 +232,62 @@ async def test_public_limits_share_ip_budget_across_tokens_and_clips(
         )
         assert response.status_code == expected
         assert "unavailable-" not in captured[-1]
+
+
+async def store_videos(pool, library_data, root):
+    async with pool.acquire() as conn:
+        for row in await conn.fetch(
+            "select r2_key from clips where id=any($1::uuid[])", library_data["clips"]
+        ):
+            path = root / row["r2_key"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"0123456789")
+
+
+async def test_a_client_plays_clips_without_learning_internal_ids(
+    api, accounts, library_data, pool, tmp_path
+):
+    await store_videos(pool, library_data, tmp_path)
+    created = await link(api, accounts, library_data)
+    response = await api.get("/public/review/" + created["token"])
+    for internal in (accounts["owner"], accounts["org_id"], library_data["job"], "attempt"):
+        assert str(internal) not in response.text
+    clip = response.json()["clips"][0]
+
+    video = await api.get(clip["preview_url"], headers={"Range": "bytes=2-4"})
+    assert video.status_code == 206 and video.content == b"234"
+    assert video.headers["content-type"] == "video/mp4"
+    assert "attachment" not in video.headers.get("content-disposition", "")
+
+    # The link does not allow downloads, so no variation of the preview URL gives one.
+    assert clip["download_url"] is None
+    saved = await api.get(clip["preview_url"], params={"download": "1"})
+    assert saved.status_code == 403, saved.headers
+
+    assert (
+        await api.get(
+            f"/public/review/{created['token']}/clips/{library_data['foreign_clip']}/video"
+        )
+    ).status_code == 404
+    await api.delete("/review-links/" + created["id"], headers=headers(accounts))
+    assert (await api.get(clip["preview_url"])).status_code == 404
+
+
+async def test_a_link_that_allows_downloads_names_the_file(
+    api, accounts, library_data, pool, tmp_path
+):
+    await store_videos(pool, library_data, tmp_path)
+    created = await link(api, accounts, library_data, allow_download=True)
+    data = (await api.get("/public/review/" + created["token"])).json()
+    clip = next(c for c in data["clips"] if c["id"] == str(library_data["clips"][0]))
+    saved = await api.get(clip["download_url"])
+    assert saved.status_code == 200 and saved.content == b"0123456789"
+    assert saved.headers["content-disposition"] == 'attachment; filename="Launch_Clip_0.mp4"'
+    preview = await api.get(clip["preview_url"])
+    assert "attachment" not in preview.headers.get("content-disposition", "")
+
+
+async def test_a_missing_file_is_a_404_for_the_client(api, accounts, library_data):
+    created = await link(api, accounts, library_data)
+    data = (await api.get("/public/review/" + created["token"])).json()
+    assert (await api.get(data["clips"][0]["preview_url"])).status_code == 404

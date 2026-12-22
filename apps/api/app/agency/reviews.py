@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import AwareDatetime, Field, model_validator
 from slowapi.util import get_remote_address
 
@@ -15,11 +16,16 @@ from ..services import storage
 from ..settings import get_settings
 from .access import OrganizationAccess, active_organization, fail, require_role
 from .catalog import document, owned_row
+from .export_files import ascii_name
 from .organizations import token_hash
 from .schemas import Payload
 from .settings import get_agency_settings
 
 router = APIRouter(tags=["client review"])
+
+# What a link gives access to. Listing, playing and deciding must agree on it.
+LINK_CLIPS = """public.clips c join public.jobs j on j.id=c.job_id
+    where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'"""
 
 
 class ReviewLinkCreate(Payload):
@@ -174,13 +180,10 @@ async def public_review(
     async with db.get_pool().acquire() as conn:
         link = await _public_link(conn, token)
         rows = await conn.fetch(
-            """
+            f"""
             select c.id,c.title,c.hook_text,c.rationale,c.score_total,c.score_breakdown,
-            coalesce(c.rendered_duration_seconds,c.duration_seconds) as duration_seconds,
-            c.r2_key
-            from public.clips c join public.jobs j on j.id=c.job_id
-            where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'
-            and ($3::uuid is null or c.id>$3) order by c.id limit $4
+            coalesce(c.rendered_duration_seconds,c.duration_seconds) as duration_seconds
+            from {LINK_CLIPS} and ($3::uuid is null or c.id>$3) order by c.id limit $4
             """,
             link["campaign_id"],
             link["job_id"],
@@ -189,27 +192,58 @@ async def public_review(
         )
     more = len(rows) > limit
     rows = rows[:limit]
-    ttl = min(
-        get_agency_settings().preview_ttl_seconds,
-        int((link["expires_at"] - datetime.now(UTC)).total_seconds()),
-    )
-    if ttl <= 0:
-        fail("review_not_found", "Review link not found or unavailable.")
+    settings = get_settings()
+    base = (settings.media_base_url or settings.api_base_url).rstrip("/")
     clips = []
     for row in rows:
-        clip = document(row)
-        key = clip.pop("r2_key")
-        url = storage.presigned_get_url(key, expires_in=ttl)
+        url = f"{base}/public/review/{token}/clips/{row['id']}/video"
         clips.append(
-            {**clip, "preview_url": url, "download_url": url if link["allow_download"] else None}
+            {
+                **document(row),
+                "preview_url": url,
+                "download_url": f"{url}?download=1" if link["allow_download"] else None,
+            }
         )
     return {
         "campaign_name": link["campaign_name"],
         "allow_download": link["allow_download"],
-        "expires_in_seconds": ttl,
+        "expires_in_seconds": int((link["expires_at"] - datetime.now(UTC)).total_seconds()),
         "clips": clips,
         "next_after": rows[-1]["id"] if more else None,
     }
+
+
+@router.get("/public/review/{token}/clips/{clip_id}/video")
+async def review_video(token: str, clip_id: UUID, download: bool = False):
+    """Play a clip, or save it when the link allows it.
+
+    The link is checked on every request, so revoking it also stops the videos. The
+    storage key stays on the server: it contains the ids of the account and the job.
+    """
+    async with db.get_pool().acquire() as conn:
+        link = await _public_link(conn, token)
+        clip = await conn.fetchrow(
+            f"select c.r2_key,c.title from {LINK_CLIPS} and c.id=$3",
+            link["campaign_id"],
+            link["job_id"],
+            clip_id,
+        )
+    if clip is None:
+        fail("clip_not_found", "Clip not found.")
+    if download and not link["allow_download"]:
+        fail("download_not_allowed", "This link does not allow downloads.", 403)
+    if get_settings().storage_backend != "local":
+        return RedirectResponse(storage.presigned_get_url(clip["r2_key"], expires_in=300))
+    path = storage.local_file(clip["r2_key"])
+    if not path.is_file():
+        fail("clip_not_found", "Clip not found.")
+    name = f"{ascii_name(link['campaign_name'])}_{ascii_name(clip['title'] or 'clip')}.mp4"
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        filename=name if download else None,
+        headers={"Cache-Control": "private, max-age=600"},
+    )
 
 
 @router.post("/public/review/{token}/clips/{clip_id}", status_code=201)
@@ -222,14 +256,10 @@ async def submit_review(request: Request, token: str, clip_id: UUID, payload: Re
     async with db.get_pool().acquire() as conn, conn.transaction():
         link = await _public_link(conn, token, lock=True)
         clip = await conn.fetchval(
-            """
-            select c.id from public.clips c join public.jobs j on j.id=c.job_id
-            where c.id=$1 and j.campaign_id=$2 and ($3::uuid is null or j.id=$3) and
-            j.status='completed'
-            """,
-            clip_id,
+            f"select c.id from {LINK_CLIPS} and c.id=$3",
             link["campaign_id"],
             link["job_id"],
+            clip_id,
         )
         if clip is None:
             fail("clip_not_found", "Clip not found.")

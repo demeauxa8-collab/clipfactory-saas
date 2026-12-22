@@ -47,7 +47,7 @@ def presigned_get_url(key: str, expires_in: int = 600) -> str:
 def upload_file(local_path: str, key: str, content_type: str = "video/mp4") -> None:
     settings = get_settings()
     if settings.storage_backend == "local":
-        target = _local_path(key)
+        target = local_file(key)
         target.parent.mkdir(parents=True, exist_ok=True)
         with NamedTemporaryFile(dir=target.parent, prefix=".upload-", delete=False) as temporary:
             temporary_path = Path(temporary.name)
@@ -66,7 +66,7 @@ def upload_file(local_path: str, key: str, content_type: str = "video/mp4") -> N
     )
 
 
-def _local_path(key: str) -> Path:
+def local_file(key: str) -> Path:
     relative = PurePosixPath(key)
     if not key or relative.is_absolute() or ".." in relative.parts or "\x00" in key:
         raise ValueError("Invalid storage key")
@@ -83,7 +83,7 @@ def download_file(key: str, local_path: str, max_bytes: int) -> int:
         raise ValueError("Byte budget must not be negative")
     settings = get_settings()
     if settings.storage_backend == "local":
-        source = _local_path(key).open("rb")
+        source = local_file(key).open("rb")
     else:
         from botocore.exceptions import ClientError
 
@@ -110,6 +110,6 @@ def delete_file(key: str) -> None:
     """Delete an expired object; a missing object is already cleaned up."""
     settings = get_settings()
     if settings.storage_backend == "local":
-        _local_path(key).unlink(missing_ok=True)
+        local_file(key).unlink(missing_ok=True)
     else:
         _s3_client().delete_object(Bucket=settings.r2_bucket_clips, Key=key)
