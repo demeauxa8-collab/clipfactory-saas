@@ -94,6 +94,17 @@ def test_a_card_says_what_is_wrong_with_it():
         ("words_out_of_order", "cards[0].words")]
 
 
+def test_a_black_is_a_blink_not_a_breakdown():
+    def black(until):
+        return lambda raw: raw.update(blacks=[{"at": 400, "until": until}])
+
+    raw = copy.deepcopy(GOOD)
+    black(900)(raw)
+    assert [(item.first, item.last) for item in read_timeline(raw).blacks] == [(10, 23)]
+    assert refused(black(480)) == [("black_too_short_or_too_long", "blacks[0]")]
+    assert refused(black(1960)) == [("black_too_short_or_too_long", "blacks[0]")]
+
+
 def test_two_voices_at_once_are_refused_but_not_a_rounding():
     def overlap(ms):
         def change(raw):

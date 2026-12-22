@@ -5,8 +5,10 @@ import shutil
 import pytest
 
 from app.pipeline.tracks import render_timeline
+from app.pipeline.tracks.lettering import width
 from app.pipeline.tracks.texts import _CARD_LEFT, _CARD_WIDE, card_layout
-from tests.tracks_source import clip, frames_of, make_source, picture, shown
+from app.pipeline.tracks.voice import decibels, power
+from tests.tracks_source import clip, frames_of, make_source, picture, shown, sound_of
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -85,10 +87,31 @@ async def test_a_card_over_a_face_leaves_it_in_the_dark(numbered, tmp_path):
     tuple("on ne lui a jamais dit pourquoi elle est partie ce soir là sans un mot".split()),
 ])
 def test_a_card_is_large_and_stays_clear_of_the_buttons(words):
-    from app.pipeline.tracks.lettering import width
-
     rows, size = card_layout(words)
     assert [word for row in rows for word in row] == list(words)
     assert size >= 64
     assert max(width(" ".join(row), "bold", size) for row in rows) <= _CARD_WIDE * 1.05
     assert _CARD_LEFT + _CARD_WIDE <= 960
+
+
+# --- black: the voice alone, just before the word that hurts -------------------
+
+
+async def test_a_black_puts_the_picture_out_and_leaves_the_voice(numbered, tmp_path):
+    raw = clip(
+        1200, picture(0, 720, 1000), picture(720, 1200, 5000, punch=0.08),
+        bands=[{"at": 0, "until": 1200, "text": "une bande", "y": 430, "bare": False}],
+        captions=[{"at": 0, "until": 1200, "text": "mot", "y": 1240, "size": 78, "style": "word"}],
+        blacks=[{"at": 320, "until": 720}])
+    done, frames = await drawn(raw, numbered, tmp_path)
+    for n, frame in enumerate(frames):
+        if 8 <= n < 18:
+            assert max(frame[::97]) <= 20, n       # not a letter, not a grey
+        else:
+            assert corner(frame) > 90 and ink(frame)[0] > 100, n
+    # The picture comes back on its own time, not where the light went out.
+    shown(raw, frames, 1)
+    # The beep of the source at 1.5 s is in the dark: it is heard all the same.
+    samples = await sound_of(done.path)
+    beep, before = (decibels(power(samples[ms * 48:(ms + 40) * 48])) for ms in (510, 400))
+    assert beep > -20 > -40 > before

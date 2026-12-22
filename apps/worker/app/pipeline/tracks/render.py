@@ -124,6 +124,8 @@ def light_of(line: Timeline) -> list[float]:
             # Over a face the light goes down in two frames, and comes back at once.
             level = 0.0 if card.on == "black" else 0.6 if n == card.first else 0.27
             light[n] = min(light[n], level)
+    for black in line.blacks:
+        light[black.first:black.last] = [0.0] * (black.last - black.first)
     return light
 
 

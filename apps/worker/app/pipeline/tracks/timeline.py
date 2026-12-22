@@ -25,7 +25,8 @@ Enter = Literal["cut", "flash"]
 Style = Literal["word", "big", "direction"]
 LOOKS, ENTERS, STYLES = ("none", "bw", "alarm"), ("cut", "flash"), ("word", "big", "direction")
 GROUNDS = ("black", "face")
-CARD_MS = (400, 3000)
+# A black shorter than this is a glitch, and longer than that a broken video.
+CARD_MS, BLACK_MS = (400, 3000), (120, 1500)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
 
 
@@ -131,6 +132,14 @@ class Card:
 
 
 @dataclass(frozen=True)
+class Black:
+    """The screen goes out, the voice goes on alone."""
+
+    first: int
+    last: int
+
+
+@dataclass(frozen=True)
 class Sound:
     at_ms: int
     kind: str
@@ -147,10 +156,11 @@ class Timeline:
     captions: tuple[Caption, ...] = ()
     sounds: tuple[Sound, ...] = ()
     cards: tuple[Card, ...] = ()
+    blacks: tuple[Black, ...] = ()
 
     def covered(self, frame: int) -> bool:
-        """A sentence has the screen for itself: nothing else is written."""
-        return any(card.first <= frame < card.last for card in self.cards)
+        """A card has the screen for itself, and a black has nothing: no other text there."""
+        return any(item.first <= frame < item.last for item in (*self.cards, *self.blacks))
 
     @property
     def seconds(self) -> float:
@@ -290,6 +300,13 @@ def read_timeline(raw: object) -> Timeline:
             fields.fail("after_the_end_of_the_clip", f"{at} to {until} ms, of {duration_ms}")
         return first, max(first + 1, min(last, frames))
 
+    def lasting(fields: _Fields, bounds: tuple[int, int], code: str) -> tuple[int, int]:
+        first, last = span(fields)
+        lasts = (last - first) * 1000 / fps
+        if not bounds[0] <= lasts <= bounds[1]:
+            fields.fail(code, f"{lasts:.0f} ms, between {bounds[0]} and {bounds[1]}")
+        return first, last
+
     def voice(fields: _Fields) -> VoicePiece:
         piece = VoicePiece(fields.ms("at"), fields.ms("from"), fields.ms("to"),
                            fields.number("gain_db", -24, 24, 0.0))
@@ -326,11 +343,7 @@ def read_timeline(raw: object) -> Timeline:
                        fields.choice("style", STYLES, "unknown_style", "word"))
 
     def card(fields: _Fields) -> Card:
-        first, last = span(fields)
-        lasts = (last - first) * 1000 / fps
-        if not CARD_MS[0] <= lasts <= CARD_MS[1]:
-            fields.fail("card_too_short_or_too_long",
-                        f"{lasts:.0f} ms, between {CARD_MS[0]} and {CARD_MS[1]}")
+        first, last = lasting(fields, CARD_MS, "card_too_short_or_too_long")
 
         def word(item: _Fields) -> CardWord:
             at = _frame(item.ms("at"), fps)
@@ -360,6 +373,8 @@ def read_timeline(raw: object) -> Timeline:
         captions=tuple(top.items("captions", caption)),
         sounds=tuple(top.items("sounds", sound)),
         cards=tuple(top.items("cards", card)),
+        blacks=tuple(top.items("blacks", lambda fields: Black(
+            *lasting(fields, BLACK_MS, "black_too_short_or_too_long")))),
     )
     if top.take("music", None) is not None:
         top.fail("music_not_ready", field="music")
