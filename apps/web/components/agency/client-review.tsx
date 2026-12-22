@@ -415,7 +415,11 @@ function ChangeForm({
       }}
     >
       <fieldset>
-        <legend ref={questionRef} tabIndex={-1} className="text-[16px] font-semibold rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <legend
+          ref={questionRef}
+          tabIndex={-1}
+          className="text-[16px] font-semibold rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {t.changeTitle}
         </legend>
         <div className="mt-2 grid grid-cols-2 gap-2">
