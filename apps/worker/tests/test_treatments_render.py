@@ -172,6 +172,19 @@ async def test_a_hold_is_silent_and_dims_a_frozen_picture(tmp_path):
     assert level(sound, quiet_from + 25, shot.timeline_out_ms - 25) < -80
 
 
+async def test_a_caption_leaves_on_the_cut_and_not_one_frame_later(tmp_path):
+    source = await words_source(tmp_path)
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(hold_ms=767), None, spans=((4, 9), (20, 29)))
+    cut = edl.shots[0].timeline_out_frame
+    # After a concat, libass reads the clock of this frame, 3.7 s, as 3699 ms.
+    assert cut == 111 and int(3_700_000 * 1e-6 * 1000) == 3699
+    captions = await band_levels(delivered.output_path, top=0.62, height=0.2)
+    background = await band_levels(delivered.output_path)
+    text = [captions[frame] - background[frame] for frame in (cut - 1, cut, cut + 1)]
+    assert text[1] == pytest.approx(text[2], abs=0.15) and abs(text[0] - text[1]) > 1
+
+
 async def test_a_muted_word_is_gone_and_the_bleep_is_there(tmp_path):
     source = await words_source(tmp_path)
     edl, delivered = await render(

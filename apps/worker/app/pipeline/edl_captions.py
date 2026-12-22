@@ -270,6 +270,10 @@ class CaptionPlan:
     duration_ms: int
     cues: tuple[CaptionCue, ...]
     labels: tuple[LabelCue, ...] = ()
+    # libass truncates the clock of a frame: 11.9 s is read as 11899 ms and still
+    # shows what ends there. With tools on the cut, a caption left over on the
+    # first frame of the next shot is seen: events then change a hair early.
+    lead_ms: int = 0
 
 
 def _format_ass_time(milliseconds: int) -> str:
@@ -567,7 +571,8 @@ def build_caption_plan(
                 )
             )
     return CaptionPlan(
-        duration_ms=edl.duration_ms, cues=tuple(cues), labels=_label_cues(edl, safe_zones)
+        duration_ms=edl.duration_ms, cues=tuple(cues), labels=_label_cues(edl, safe_zones),
+        lead_ms=1 if any(shot.treatment for shot in edl.shots) else 0,
     )
 
 
@@ -599,7 +604,7 @@ def _label_height() -> int:
     return LABEL_FONT_SIZE + 2 * _LABEL_PADDING[1]
 
 
-def _label_events(cue: LabelCue) -> list[str]:
+def _label_events(cue: LabelCue, *, lead_ms: int) -> list[str]:
     """The band and its text, rising into place while they fade in."""
     ems = text_width_ems(cue.text)
     size = min(LABEL_FONT_SIZE, int(_LABEL_MAX_WIDTH / ems))
@@ -608,8 +613,8 @@ def _label_events(cue: LabelCue) -> list[str]:
     def event(layer: int, y: int, tags: str, content: str) -> str:
         move = f"\\move(540,{y + _LABEL_RISE},540,{y},0,{_LABEL_FADE_MS})"
         return (
-            f"Dialogue: {layer},{_format_ass_time(cue.timeline_in_ms)},"
-            f"{_format_ass_time(cue.timeline_out_ms)},{HOOK_STYLE_NAME},,0,0,0,,"
+            f"Dialogue: {layer},{_format_ass_time(cue.timeline_in_ms - lead_ms)},"
+            f"{_format_ass_time(cue.timeline_out_ms - lead_ms)},{HOOK_STYLE_NAME},,0,0,0,,"
             f"{{\\an8{move}\\fad({_LABEL_FADE_MS},{_LABEL_FADE_MS}){tags}}}{content}"
         )
 
@@ -735,6 +740,7 @@ def render_ass(
                 # Tied ASR timestamps share the next visible active-word event;
                 # the whole cue stays visible, without two superimposed lines.
                 continue
+            start, end = start - plan.lead_ms, end - plan.lead_ms
             if cue.words[-1].emphasis:
                 lines += _emphasis_events(cue, start=start, end=end, active_index=index)
                 emitted += 1
@@ -748,7 +754,8 @@ def render_ass(
         if not emitted:
             raise EDLCaptionError(f"cue {cue.cue_id}: no visible ASS interval")
         held_until = cue_limit if cue.words[-1].emphasis else 0
-    lines += [event for label in plan.labels for event in _label_events(label)]
+    lines += [event for label in plan.labels
+              for event in _label_events(label, lead_ms=plan.lead_ms)]
     with_hook = bool(hook or plan.labels)
     return ass_header(with_hook=with_hook) + "\n".join(lines) + ("\n" if lines else "")
 

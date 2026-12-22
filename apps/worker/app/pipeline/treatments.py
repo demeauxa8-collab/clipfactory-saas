@@ -539,7 +539,9 @@ class _Cue:
     asked: bool
 
 
-def _shot_cues(clock: ShotClock, *, fps: int, seconds: Mapping[str, float]) -> list[_Cue]:
+def _shot_cues(
+    clock: ShotClock, *, fps: int, seconds: Mapping[str, float], duration_ms: int
+) -> list[_Cue]:
     def at(frame: int) -> int:
         return round((clock.timeline_in_frame + frame) * 1000 / fps)
 
@@ -552,9 +554,8 @@ def _shot_cues(clock: ShotClock, *, fps: int, seconds: Mapping[str, float]) -> l
             asked: bool = False) -> _Cue:
         # A sound that would start before the clip loses its head, not its place.
         skip = max(0, -start)
-        duration = length(kind) - skip
-        if end is not None:
-            duration = min(duration, end - max(0, start))
+        room = (duration_ms if end is None else end) - max(0, start)
+        duration = min(length(kind) - skip, room)
         return _Cue(
             CompiledSound(kind, clock.shot_id, max(0, start), duration, skip),
             max(0, start) if moment is None else moment, asked,
@@ -620,7 +621,7 @@ def plan_sounds(
     cues: list[_Cue] = []
     for index, clock in enumerate(clocks):
         with treating_shot(index):
-            cues += _shot_cues(clock, fps=fps, seconds=seconds)
+            cues += _shot_cues(clock, fps=fps, seconds=seconds, duration_ms=duration_ms)
     kept = [cue for cue in cues if cue.sound.kind == BLEEP]
     dropped: list[DroppedSound] = []
     budget = sound_budget(duration_ms)

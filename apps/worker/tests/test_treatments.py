@@ -351,7 +351,7 @@ def test_an_emphasised_word_closes_its_cue_alone_on_its_line():
     landed = [line for line in dialogue(prepared, "CFStandard") if "\\an5" in line]
     assert [line.rsplit("}", 1)[1] for line in landed] == ["word6", "word9"]
     # Absent until it is said, then larger than the caption it belongs to.
-    said = prepared.edl.shots[0].word_occurrences[2].timeline_in_ms // 10
+    said = (prepared.edl.shots[0].word_occurrences[2].timeline_in_ms - 1) // 10
     assert landed[0].split(",")[1] == f"0:00:{said // 100:02d}.{said % 100:02d}"
     assert int(re.search(r"\\fs(\d+)", landed[0])[1]) > 130
 
@@ -363,7 +363,7 @@ def test_a_short_emphasised_word_stays_long_enough_to_be_read():
     events = [line.split(",", 9) for line in dialogue(prepared, "CFStandard")]
     riche = next(event for event in events if event[9].endswith("riche"))
     after = next(event for event in events if "word7" in event[9])
-    assert (riche[1], riche[2], after[1]) == ("0:00:01.00", "0:00:01.40", "0:00:01.40")
+    assert (riche[1], riche[2], after[1]) == ("0:00:00.99", "0:00:01.39", "0:00:01.39")
 
 
 def test_captions_stay_lit_while_the_picture_is_held():
@@ -433,6 +433,12 @@ def test_a_riser_without_its_full_run_loses_its_head():
     (riser,) = prepared.edl.sounds
     assert (riser.timeline_in_ms, riser.duration_ms) == (0, 1_000)
     assert riser.skip_ms == 600
+
+
+def test_a_sound_never_runs_past_the_end():
+    prepared = edit(None, None, ShotTreatment(sounds=(ShotSound("impact", 15),)))
+    (impact,) = prepared.edl.sounds
+    assert impact.timeline_in_ms + impact.duration_ms == prepared.edl.duration_ms
 
 
 def test_two_sounds_never_crowd_each_other():
