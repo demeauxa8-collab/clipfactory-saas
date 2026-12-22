@@ -187,7 +187,7 @@ export function AddVideoForm({ campaignId, admission, plan }: Props) {
         {launch.busy
           ? t("submit.busy")
           : refusal
-            ? t("common.seePlans")
+            ? t(refusal.copy === "past_due" ? "ws.notice.past_due.action" : "common.seePlans")
             : t(sources.length === 1 ? "submit.submitOne" : "submit.submitMany")}
       </Button>
       {launch.dialog}
@@ -195,13 +195,17 @@ export function AddVideoForm({ campaignId, admission, plan }: Props) {
   );
 }
 
-export function AddVideoButton({ defaultOpen = false, ...props }: Props & { defaultOpen?: boolean }) {
+export function AddVideoButton({ defaultOpen = false, quiet = false, ...props }: Props & {
+  defaultOpen?: boolean;
+  /** Another action on the page comes first. */
+  quiet?: boolean;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = React.useState(defaultOpen);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="max-md:w-full">
+        <Button variant={quiet || knownRefusal(props.admission) ? "outline" : "default"} className="max-md:w-full">
           <PlusIcon aria-hidden="true" />
           {t("ws.campaign.addVideo")}
         </Button>

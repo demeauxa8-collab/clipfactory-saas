@@ -275,7 +275,7 @@ export function ClipBench({
               </h2>
               <Link
                 href={`/app/jobs/${video.id}` as Route}
-                className="rounded-sm text-[13px] text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-sm text-[13px] text-muted-foreground underline underline-offset-4 outline-none max-md:py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {video.duration
                   ? t("ws.bench.stripOf", { number: video.number, length: formatLength(video.duration) })

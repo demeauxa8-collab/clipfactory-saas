@@ -57,7 +57,7 @@ export function VideosTable({
                   {linkSeries && video.series_id ? (
                     <Link
                       href={`/app/series/${video.series_id}` as Route}
-                      className="rounded-sm text-[12px] text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="rounded-sm text-[12px] text-muted-foreground underline underline-offset-4 outline-none max-md:py-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {t("ws.campaign.videos.inSeries")}
                     </Link>

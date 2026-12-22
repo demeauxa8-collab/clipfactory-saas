@@ -115,7 +115,11 @@ function Nav({
   const visible = needle
     ? campaigns.filter((campaign) => campaign.name.toLocaleLowerCase(locale).includes(needle))
     : campaigns;
-  const planKey = account.state ?? "unread";
+  // The only video of a trial counts as used from its launch: not a reason to sell yet.
+  const planKey =
+    account.state === "trial_used" && campaigns.some((campaign) => campaign.running)
+      ? "trial_running"
+      : (account.state ?? "unread");
   const needsPlan = planKey === "trial_used" || planKey === "none" || planKey === "past_due";
 
   return (

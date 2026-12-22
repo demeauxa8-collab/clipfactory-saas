@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckIcon } from "lucide-react";
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
@@ -140,7 +141,17 @@ export function PaywallDialog({
             {billing.error}
           </p>
         ) : null}
-        <p className="mt-3 text-[13px] text-muted-foreground">{t(`${copy}.support`)}</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">{t(`${copy}.support`)}{" "}
+          {opensBilling ? null : (
+            <Link
+              href="/app/billing"
+              onClick={() => onOpenChange(false)}
+              className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("job.upgrade.secondary")}
+            </Link>
+          )}
+        </p>
       </DialogContent>
     </Dialog>
   );

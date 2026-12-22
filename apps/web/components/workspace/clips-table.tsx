@@ -4,9 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import { PlayIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { DownloadClip } from "@/components/workspace/download-clip";
+import { Button } from "@/components/workspace/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
 import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength } from "@/lib/i18n/format";
@@ -68,6 +69,21 @@ export function ClipsTable({
   const ruler = (row: Row) => (
     <ClipRuler clipId={row.clip.id} duration={row.duration} segments={row.segments} />
   );
+  const watch = (row: Row, compact: boolean) => (
+    <Button asChild variant="outline" size={compact ? "icon" : "sm"}>
+      <Link
+        href={row.href}
+        aria-label={`${t("ws.campaign.clips.watch")} (${row.title})`}
+        onClick={(event) => {
+          event.stopPropagation();
+          leave(row, event.currentTarget);
+        }}
+      >
+        <PlayIcon aria-hidden="true" />
+        {compact ? null : t("ws.campaign.clips.watch")}
+      </Link>
+    </Button>
+  );
   const download = (row: Row) => (
     <DownloadClip clipId={row.clip.id} name={row.title} locked={locked} plan={plan} compact />
   );
@@ -79,11 +95,11 @@ export function ClipsTable({
           <TableHeader>
             <TableRow>
               <TableHead>{t("ws.campaign.clips.columns.clip")}</TableHead>
-              <TableHead className="w-[25%]">{t("ws.campaign.clips.columns.hook")}</TableHead>
+              <TableHead className="w-[22%]">{t("ws.campaign.clips.columns.hook")}</TableHead>
               <TableHead className="w-[136px]">{t("ws.campaign.clips.columns.edit")}</TableHead>
               <TableHead className="w-[168px]">{t("ws.campaign.clips.columns.episode")}</TableHead>
               <TableHead className="w-[112px]">{t("ws.campaign.clips.columns.vote")}</TableHead>
-              <TableHead className="w-[72px]">{t("ws.campaign.clips.columns.file")}</TableHead>
+              <TableHead className="w-[168px]">{t("ws.campaign.clips.columns.file")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -115,7 +131,12 @@ export function ClipsTable({
                 <TableCell>
                   <VoteMark vote={row.vote} />
                 </TableCell>
-                <TableCell onClick={(event) => event.stopPropagation()}>{download(row)}</TableCell>
+                <TableCell onClick={(event) => event.stopPropagation()}>
+                  <div className="flex items-center gap-2">
+                    {watch(row, false)}
+                    {download(row)}
+                  </div>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -139,7 +160,10 @@ export function ClipsTable({
                 {row.vote ? <VoteMark vote={row.vote} /> : null}
               </p>
             </div>
-            <div className="shrink-0">{download(row)}</div>
+            <div className="flex shrink-0 flex-col gap-2">
+              {watch(row, true)}
+              {download(row)}
+            </div>
           </li>
         ))}
       </ul>

@@ -87,7 +87,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                 : null}
             </>
           }
-          actions={videos.length > 0 ? <AddVideoButton {...form} defaultOpen={search.add === "1"} /> : null}
+          actions={videos.length > 0 ? <AddVideoButton {...form} defaultOpen={search.add === "1"} quiet={failed !== null} /> : null}
         />
 
         {videos.length === 0 ? (
@@ -120,10 +120,8 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                   maxVideoMinutes={account.maxVideoMinutes}
                 />
               ) : null}
-              {account.downloadsLocked && account.starter && delivered > 0 ? (
-                <UpgradeWall plan={account.starter} />
-              ) : null}
-              {delivered > 0 ? (
+              {/* One video and no verdict: nothing to count yet, the clips come first. */}
+              {delivered > 0 && (videos.length > 1 || votes.good + votes.bad > 0) ? (
               <Counters
                 label={t("ws.campaign.summary")}
                 items={[
@@ -212,6 +210,12 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                     : t(running.length > 0 ? "ws.campaign.clips.emptyRunning" : "ws.campaign.clips.emptyDone")}
                 </EmptyBox>
               )}
+              {/* After the clips: they are what sells the plan. */}
+              {account.downloadsLocked && account.starter && delivered > 0 ? (
+                <div className="mt-4">
+                  <UpgradeWall plan={account.starter} />
+                </div>
+              ) : null}
             </Section>
 
             <Section
