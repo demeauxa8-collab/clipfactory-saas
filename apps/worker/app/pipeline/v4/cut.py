@@ -17,7 +17,6 @@ from typing import Any
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from ..phrases import normalize_token
 from .ideas import (
-    MAX_MOVES,
     MAX_SECONDS,
     MAX_SILENCE,
     MIN_SECONDS,
@@ -31,6 +30,7 @@ from .ideas import (
 from .material import Material
 from .voice import MAX_WAIT, Piece, Voice, heard, lay, pieces_from
 
+MOVES_ADDED = 1  # a plain cut may still find its first sentence elsewhere, nothing more
 MIN_SAME_WORDS = 0.72  # between what the model says it cut and what is heard
 MIN_SPELLING_LIKENESS = 0.5
 
@@ -151,7 +151,7 @@ def parse(payload: Any, m: Material, idea: Idea) -> tuple[Cut | None, str]:
     if not pieces or not isinstance(asked, list):
         return None, "Aucun morceau de voix utilisable : les numéros doivent venir du passage."
     pieces = calm(pieces)
-    if moves(pieces) > max(MAX_MOVES, moves(idea.pieces)):
+    if moves(pieces) > max(MOVES_ADDED, moves(idea.pieces)):
         return None, (
             "Tu as déplacé des phrases : l'ordre est celui de l'idée, on enlève, on ne remonte pas."
         )
