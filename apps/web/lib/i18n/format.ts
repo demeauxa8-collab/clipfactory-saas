@@ -31,18 +31,29 @@ export function formatRelative(value: string | number | Date, locale: Locale): s
   return relative.format(-Math.round(hours / 24), "day");
 }
 
-export function formatSeconds(seconds: number, locale: Locale): string {
-  const value = new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 1,
-    minimumFractionDigits: 1,
-  }).format(Number(seconds) || 0);
-  return `${value} s`;
-}
-
 export function formatEuros(cents: number, locale: Locale): string {
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "EUR",
     maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
   }).format(cents / 100);
+}
+
+/** Position in a video: 14:22, 1:02:03. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** Length of something watched: 47 s, 29 min, 3 h 12. */
+export function formatLength(seconds: number): string {
+  const total = Math.round(seconds);
+  if (total < 90) return `${total}\u00a0s`;
+  const minutes = Math.round(total / 60);
+  if (minutes < 60) return `${minutes}\u00a0min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)}\u00a0h${rest ? `\u00a0${String(rest).padStart(2, "0")}` : ""}`;
 }
