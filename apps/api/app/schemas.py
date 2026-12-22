@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 JobStatus = Literal[
     "queued",
@@ -40,6 +40,23 @@ class SubscriptionInfo(BaseModel):
 
 class CreditBalance(BaseModel):
     balance: int
+
+
+AppTheme = Literal["montage", "encre", "bleu", "petrole"]
+
+
+class ThemeUpdate(BaseModel):
+    """The only field of a profile the app may write. Anything else is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    theme: AppTheme
+    # shown: the question appeared; dismissed: closed without choosing.
+    source: Literal["shown", "first_run", "dismissed", "menu"]
+
+
+class ThemeSaved(BaseModel):
+    saved: bool
 
 
 class MeResponse(BaseModel):
