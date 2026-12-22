@@ -71,7 +71,7 @@ belong to the worker only.
 | `NICHE_THIRD_PARTY_DISCOVERY_ENABLED` | `false` | Fail-closed gate; no live adapter is wired |
 | `NICHE_THIRD_PARTY_REQUEST_COST_USD` | unset | Required before a test-injected adapter can run |
 | `NICHE_WEB_RESULTS` | `5` | Exa result cap, maximum 10 |
-| `NICHE_RUN_TIMEOUT_SECONDS` | `720` | Maximum processing time per run. Usual runs take one to two minutes; reaching the limit loses the synthesis |
+| `NICHE_RUN_TIMEOUT_SECONDS` | `720` | Maximum processing time per run. Real runs took ten to twenty seconds; reaching the limit loses the synthesis |
 | `NICHE_MAINTENANCE_SECONDS` | `60` | Maintenance interval between runs |
 | `NICHE_POLL_SECONDS` | `2` | Idle queue/database polling interval |
 | `NICHE_YOUTUBE_SEARCH_UNITS` | `1` | Configurable search quota accounting |
@@ -102,8 +102,8 @@ whose execution remains bounded by its timeout.
 
 Cost is a **reserved upper estimate**, not measured provider billing. Each Exa
 call and each OpenRouter HTTP attempt reserves its maximum cost first; retries,
-timeouts, one semantic repair and the second reading consume the same budget. OpenRouter price caps
-come from the model lock and exclude per-request fees. Its existing retry logic
+timeouts, one semantic repair and the second reading consume the same budget. OpenRouter
+price caps come from the model lock and exclude per-request fees. Its existing retry logic
 is retained. The amount OpenRouter says it charged is kept apart, in the run's audit
 (`openrouter_billed_usd`). A budget rejection returns a partial profile with a coverage
 gap, without making the rejected request. HTTP response bodies are hashed for audit;
@@ -118,6 +118,9 @@ really reserved; it counts on the day it was admitted or started, and as long as
 active. Days follow the YouTube quota, reset at midnight Pacific time. A cache hit costs
 nothing and does not count. `niche_research_usage` survives the deletion of a campaign
 or an account, has no client access, and keeps 30 days.
+
+The dollar ceiling counts reservations, not invoices: a run settles at about $0.10 and is
+billed about $0.01. With the default values it stops first, after about ten runs a day.
 
 A refusal returns 429: `niche_daily_limit` (this account) or `niche_daily_capacity` (the
 service). The official quota is 100 searches a day for the whole Google project, and a run
