@@ -155,3 +155,19 @@ async def test_r2_download_asks_for_an_attachment_and_preview_does_not(monkeypat
     assert calls[1]["ResponseContentDisposition"] == (
         'attachment; filename="clipsfactory-podcast-ete-2027-01-le-jour-ou-tout-a-bascule.mp4"'
     )
+
+
+def test_a_malformed_clip_id_is_refused_before_the_database(monkeypatch: pytest.MonkeyPatch):
+    """Review F22: a 422, not a 500 from Postgres casting the id to uuid."""
+    app = FastAPI()
+    app.include_router(clips.router)
+    app.dependency_overrides[clips.current_user] = lambda: USER
+
+    def no_database():
+        raise AssertionError("a malformed id must not reach the database")
+
+    monkeypatch.setattr(clips, "get_pool", no_database)
+    client = TestClient(app)
+    for path in ("/clips/not-a-uuid/preview", "/clips/1%27%20or%201=1/download"):
+        response = client.get(path)
+        assert response.status_code == 422, path

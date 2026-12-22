@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -43,10 +44,10 @@ def download_filename(campaign_name: str | None, idx: int, title: str | None) ->
     return f"{stem}-{title_slug}.mp4" if title_slug else f"{stem}.mp4"
 
 
-async def _owned_clip(clip_id: str, user_id: str) -> asyncpg.Record:
+async def _owned_clip(clip_id: UUID | str, user_id: str) -> asyncpg.Record:
     pool = get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(_OWNED_CLIP_SQL, clip_id, user_id)
+        row = await conn.fetchrow(_OWNED_CLIP_SQL, str(clip_id), user_id)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
     return row
@@ -54,7 +55,7 @@ async def _owned_clip(clip_id: str, user_id: str) -> asyncpg.Record:
 
 @router.get("/{clip_id}/preview", response_model=ClipPreviewUrl)
 async def preview_clip(
-    clip_id: str, user: CurrentUser = Depends(current_user)
+    clip_id: UUID, user: CurrentUser = Depends(current_user)
 ) -> ClipPreviewUrl:
     """Inline playback for every owner, trial included. Not a download: the
     file is served without an attachment header and no clip_download is tracked."""
@@ -65,7 +66,7 @@ async def preview_clip(
 
 @router.get("/{clip_id}/download", response_model=ClipDownloadUrl)
 async def download_clip(
-    clip_id: str, user: CurrentUser = Depends(current_user)
+    clip_id: UUID, user: CurrentUser = Depends(current_user)
 ) -> ClipDownloadUrl:
     row = await _owned_clip(clip_id, user.user_id)
     if row["trial_locked"]:
@@ -88,7 +89,7 @@ async def download_clip(
             event_name="clip_download",
             source="api",
             user_id=user.user_id,
-            properties={"clip_id": clip_id},
+            properties={"clip_id": str(clip_id)},
         )
     )
     return ClipDownloadUrl(url=url, expires_in_seconds=DOWNLOAD_TTL_SECONDS)
