@@ -15,7 +15,13 @@ from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, rende
 from app.pipeline.edl_captions import render_ass
 from app.pipeline.edl_render import EDLRenderError, compile_ffmpeg_render_plan, joint_fades
 from app.pipeline.onset import LeadDecision
-from app.pipeline.treatment_graph import ShotLight, ShotPictures, own_frames, zoom_expression
+from app.pipeline.treatment_graph import (
+    ShotLight,
+    ShotPictures,
+    ZoomAnchor,
+    own_frames,
+    zoom_expression,
+)
 from app.pipeline.treatments import (
     REJECTIONS,
     CompiledZoom,
@@ -45,8 +51,8 @@ def edit(*treatments, spans=((4, 9), (20, 25), (10, 15)), words=None, **options)
     options.setdefault("framings", [("face_crop", 0.5)] * len(shots))
     return prepare_candidate_edit(
         MontageCandidate("Edit", None, shots, "why", 80, {}), spoken,
-        source_duration_seconds=20, min_clip_seconds=1, max_clip_seconds=60,
-        **{"min_segment_seconds": 0.4, **options},
+        min_clip_seconds=1, max_clip_seconds=60,
+        **{"source_duration_seconds": 20, "min_segment_seconds": 0.4, **options},
         treatments=[t or ShotTreatment() for t in treatments] if treatments else None,
     )
 
@@ -91,7 +97,7 @@ def test_an_edit_without_treatments_is_byte_identical():
     )
     assert [hashlib.sha256(text.encode()).hexdigest()[:16] for text in texts] == [
         "de3cb9c4f1cfabf8", "45e9fff7f226cdbb", "27ae3402f69961ee",
-        "af4a32ea81a3bfb3", "be7ad2374be4f29f",
+        "3a1c419d1934e2b0", "a000b236980164b8",
     ]
     assert prepared.edl.sounds == () and prepared.audio_plan is None
 
@@ -420,7 +426,7 @@ def test_a_label_sits_clear_of_the_face_and_of_the_captions():
     on_face = edit(label, None, None).captions.labels[0]
     on_wide = edit(label, None, None, framings=[("fit_blur", 0.5)] * 3).captions.labels[0]
     assert on_face.text == on_wide.text == "Trois ans plus tôt"
-    assert on_face.top_y == 270  # where the written hook was
+    assert on_face.top_y == 230  # where the written hook was
     assert 1_100 < on_wide.top_y < 1_300 - 100  # above two lines of captions
     band, text = dialogue(edit(label, None, None), "CFOpeningHook")
     assert "\\fad(120,120)" in band and "\\fad(120,120)" in text
@@ -603,15 +609,35 @@ def test_a_sentence_cut_in_three_is_said_in_one_breath():
     (ShotTreatment(transition_out="rewind"), None, {}),
     (ShotTreatment(speed=1.1), None, {}),
     (ShotTreatment(look="mono"), None, {"spans": ((4, 9), (11, 16))}),
-    # A silence long enough to be worth cutting out.
+    # A tenth of a second left out between the two shots: a silence nobody wants.
     (ShotTreatment(look="mono"), None, {"words": transcript(
-        word10=TranscriptWord("word10", 5.3, 5.44))}),
+        word10=TranscriptWord("word10", 5.04, 5.44))}),
 ])
 def test_a_real_cut_is_still_one(first, second, options):
     prepared = edit(first, second, **{"spans": ((4, 9), (10, 16)), **options})
     assert not prepared.edl.shots[1].carries_on
     (fade,) = joint_fades(prepared.edl, options.get("words", transcript()))
     assert fade.out_ms >= 8 and fade.in_ms >= 8
+
+
+def test_a_zoom_never_turns_around_the_face_of_a_leftover():
+    ways = (ZoomAnchor(0, 0.2, 0.4), ZoomAnchor(3, 0.5, 0.4), ZoomAnchor(40, 0.6, 0.4),
+            ZoomAnchor(81, 0.9, 0.4))
+    assert ShotPictures(first=4, end=80).own_anchors(ways) == (
+        ZoomAnchor(0, 0.5, 0.4), ZoomAnchor(40, 0.6, 0.4))
+    assert ShotPictures().own_anchors(ways) == ways
+
+
+def test_a_story_without_its_dead_air_fits_the_budget():
+    """The busiest montage the editor may ask for: a move on each of two dozen shots."""
+    size = [ShotTreatment(zooms=(ZoomKey(first, 1.14 if index % 2 else 1.05),),
+                          look="mono" if index < 6 else "none")
+            for index, first in enumerate(range(0, 72, 3))]
+    long = Transcript("", [TranscriptWord(f"w{i}", i * 0.5, i * 0.5 + 0.44) for i in range(72)])
+    prepared = edit(*size, spans=[(first, first + 2) for first in range(0, 72, 3)], words=long,
+                    source_duration_seconds=36)
+    assert len(prepared.edl.shots) == 24
+    compile_ffmpeg_render_plan(prepared.edl, long)
 
 
 def test_a_shot_cannot_pretend_to_carry_on():

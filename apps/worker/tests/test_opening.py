@@ -27,6 +27,7 @@ from app.pipeline.opening import (
     hook_lines,
     score_frame,
 )
+from app.pipeline.typeface import FONT_NAME, text_width
 
 APOS = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
 
@@ -248,64 +249,74 @@ def test_no_eligible_candidate_returns_none(tmp_path) -> None:
 # B. hook layout
 # ---------------------------------------------------------------------------
 
-def test_the_author_s_two_lines_are_kept_as_written() -> None:
-    layout = hook_layout("200 boîtes vont pitcher\n  Mais eux, ils viennent pour quoi ?")
+def test_the_author_s_lines_are_kept_as_written() -> None:
+    layout = hook_layout("200 boîtes vont pitcher\n  Mais eux, ils viennent\npour quoi ?")
     assert layout is not None
-    assert layout.lines == ("200 boîtes vont pitcher", "Mais eux, ils viennent pour quoi ?")
-    assert 50 <= layout.font_size <= HOOK_MAX_FONT_SIZE
+    assert layout.lines == ("200 boîtes vont pitcher", "Mais eux, ils viennent", "pour quoi ?")
+    assert 90 <= layout.font_size <= HOOK_MAX_FONT_SIZE
     assert hook_layout("1 euro pour").font_size == HOOK_MAX_FONT_SIZE
 
 
 def test_a_long_line_breaks_where_nothing_is_left_hanging() -> None:
     assert hook_lines("Pourquoi il a quitté son travail pour vendre des boîtes") == (
-        "Pourquoi il a quitté son travail", "pour vendre des boîtes",
+        "Pourquoi il a quitté", "son travail", "pour vendre des boîtes",
     )
+    # Two lines when two are enough, one when one is.
+    assert hook_lines("Il a quitté son travail pour des boîtes") == (
+        "Il a quitté son travail", "pour des boîtes",
+    )
+    assert hook_lines("Il a quitté\nson") == ("Il a quitté", "son")
     # The author's own break is moved only when it leaves an article behind.
-    assert hook_lines(f"Ils ont investi tout l{APOS}argent de la\nfamille") == (
-        "Ils ont investi tout", f"l{APOS}argent de la famille",
+    assert hook_lines(f"Ils ont misé tout l{APOS}argent de la\nfamille") == (
+        "Ils ont misé tout", f"l{APOS}argent de la famille",
     )
 
 
-def test_a_hook_too_long_for_two_lines_is_not_shown_rather_than_cut() -> None:
+def test_a_hook_too_long_for_three_lines_is_not_shown_rather_than_cut() -> None:
     assert hook_layout("mot " * 80) is None
     assert hook_events("mot " * 80) == []
+    assert hook_layout("anticonstitutionnellement-parlant") is None  # one word, too wide
     assert hook_layout("") is None and hook_layout("   ") is None
     assert hook_events("promesse", end_seconds=0.0) == []
 
 
-def test_every_two_line_hook_fits_the_frame() -> None:
-    """Measured with a real bold font at the size the overlay asks for."""
-    font_path = next((path for path in (
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
-    ) if Path(path).exists()), None)
-    if font_path is None:
-        pytest.skip("no Helvetica-width bold font on this machine")
+def test_every_hook_fits_the_frame() -> None:
+    """Measured with the real typeface at the size the overlay asks for."""
+    font_path = Path("/System/Library/Fonts/Avenir Next Condensed.ttc")
+    if not font_path.exists():
+        pytest.skip("the overlay's typeface ships with macOS only")
+    font = next(
+        font for index in range(20)
+        if (font := ImageFont.truetype(str(font_path), 1000, index=index)).getname()[1] == "Heavy"
+    )
+    line_height = sum(font.getmetrics())  # what an ASS font size stands for
     for text in (
-        "Il a dit à son pote qu'il serait riche\nils ont rigolé",
-        "Des Pokémon version entrepreneurs\nTu penses qu'il va tirer qui ?",
-        "Elle refuse 2 millions en direct, puis\nWWW MMM mmm www",
+        "Il a dit à son pote\nqu'il serait riche.\nIls ont rigolé.",
+        "Des Pokémon version\nentrepreneurs",
+        "WWW MMM mmm www WWW MMM m\nElle refuse 2 millions",
     ):
         layout = hook_layout(text)
         assert layout is not None
-        font = ImageFont.truetype(font_path, layout.font_size)
-        assert max(font.getlength(line) for line in layout.lines) <= 1000
+        for line in layout.lines:
+            drawn = font.getlength(line) / line_height * layout.font_size
+            assert drawn <= 900 and drawn == pytest.approx(
+                text_width(line) * layout.font_size, rel=0.03)
 
 
 def test_the_hook_leaves_on_the_first_cut_after_it_is_read() -> None:
-    hook = "Il a dit à son pote qu'il serait riche\nils ont rigolé"  # 52 characters
-    assert hook_display_seconds(hook) == 2.6
-    assert hook_display_seconds(hook, [1.2, 2.53, 4.0]) == 2.53
+    hook = "Il a dit à son pote qu'il\nserait riche, eux tous\nils ont rigolé"  # 61 characters
+    assert hook_display_seconds(hook) == 3.05
+    assert hook_display_seconds(hook, [1.2, 2.9, 4.0]) == 2.9
     assert hook_display_seconds(hook, [1.2, 3.4]) == 3.4
-    assert hook_display_seconds(hook, [1.2, 7.0]) == 2.6
+    assert hook_display_seconds(hook, [1.2, 7.0]) == 3.05
     assert hook_display_seconds("Court") == 2.5
-    assert hook_display_seconds("x" * 38 + "\n" + "y" * 38, [9.0]) == 3.8
+    assert hook_display_seconds("\n".join(c * 26 for c in "xyz"), [9.0]) == 3.9
 
 
 def test_hook_never_reaches_any_caption_line() -> None:
-    """Geometry proof: the band stays above the highest caption."""
-    layout = hook_layout("Il part de rien\nIl finit ici")
-    assert layout is not None and layout.font_size == HOOK_MAX_FONT_SIZE  # tallest band
+    """Geometry proof: the boxes stay above the highest caption."""
+    layout = hook_layout("Il part de rien\nIl finit ici\nEt après ?")
+    assert layout is not None and layout.font_size == HOOK_MAX_FONT_SIZE  # tallest hook
     caption_margins = [
         FACE_CROP_MARGIN_V,
         FIT_BLUR_MARGIN_V,
@@ -358,14 +369,17 @@ def test_default_output_is_byte_identical_without_a_hook(tmp_path) -> None:
     assert before == after
 
 
-def test_hook_emits_one_band_and_one_static_event_per_line(tmp_path) -> None:
+def test_hook_emits_one_box_and_one_static_line_each(tmp_path) -> None:
     text = _write_clip(tmp_path, hook_text="1 euro pour se lancer\nEt après ?")
     events = [line for line in text.splitlines() if HOOK_STYLE_NAME in line]
-    style, band, *lines = events
-    assert style.startswith(f"Style: {HOOK_STYLE_NAME}")
-    assert band.startswith("Dialogue: 1,0:00:00.00,0:00:02.50,") and "\\p1" in band
+    style, *boxes_and_lines = events
+    assert style.startswith(f"Style: {HOOK_STYLE_NAME},{FONT_NAME},")
+    boxes, lines = boxes_and_lines[:2], boxes_and_lines[2:]
+    assert all(box.startswith("Dialogue: 1,0:00:00.00,0:00:02.50,") and "\\p1" in box
+               for box in boxes)
     assert [line.rsplit("}", 1)[1] for line in lines] == ["1 euro pour se lancer", "Et après ?"]
     for line in lines:
+        # Every letter above every box: a box never covers the line before it.
         assert line.startswith("Dialogue: 2,0:00:00.00,0:00:02.50,")
         # No karaoke: the hook carries no per-word highlight override.
         assert "\\fscx" not in line and "76E600" not in line
@@ -404,9 +418,9 @@ def test_hook_is_clamped_to_a_short_clip(tmp_path) -> None:
 
 
 def test_hook_text_cannot_break_the_ass_tag_stream(tmp_path) -> None:
-    text = _write_clip(tmp_path, hook_text="il gagne {\\c&HFF0000&} par jour")
+    text = _write_clip(tmp_path, hook_text="il gagne {\\c&HFF0&} par")
     hook = next(line for line in text.splitlines() if line.startswith("Dialogue: 2,"))
-    assert hook.endswith("}il gagne (/c&HFF0000&) par jour")
+    assert hook.endswith("}il gagne (/c&HFF0&) par")
 
 
 # ---------------------------------------------------------------------------

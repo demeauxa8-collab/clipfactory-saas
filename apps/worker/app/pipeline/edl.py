@@ -20,6 +20,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import partial
+from itertools import pairwise
 from typing import Literal
 
 from ..models import Transcript
@@ -129,11 +130,14 @@ MAX_POST_ROLL_MS = 400
 # An acoustic onset may sit at most this far before the ASR start of the first
 # word, and never inside the first half of the previous word (see onset.py).
 MAX_ONSET_ADVANCE_MS = 150
-# Between two words of one sentence. A longer silence is taken out by the cut.
-MAX_CARRIED_GAP_MS = 250
+# Two shots of one sentence whose windows are this close are heard in one piece.
+# What the caller takes out beyond that is a silence it wants gone.
+MAX_BRIDGED_MS = 60
 MAX_EFFECT_DURATION_MS = 1_500
 MAX_MUSIC_TRACKS = 2
 MAX_SFX_CUES = 12
+# Six per second over the longest shot, twice: only a bug writes more than that.
+MAX_CROP_KEYS = 1_000
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _WORD_ID_RE = re.compile(r"^w_(\d{6})$")
@@ -162,11 +166,28 @@ class FramingRegion:
 
 
 @dataclass(frozen=True)
+class CropSpan:
+    """Where a crop that follows a face looks, from one jump to the next.
+
+    ``keys`` are (source ms, centre of the crop as a share of the width of the source):
+    a single one when the crop stands still. It jumps to the first one (or waits there,
+    in the first span of a shot), glides from key to key, and stays on the last one.
+    ``eyes`` is where the eyes are in the cropped picture, as shares of it: a zoom
+    turns around them.
+    """
+
+    keys: tuple[tuple[int, float], ...]
+    eyes: tuple[float, float]
+
+
+@dataclass(frozen=True)
 class FramingIntent:
     mode: FramingMode = "source_safe"
     center_x: float = 0.5
     base_scale: float = 1.0
     screen_region: FramingRegion | None = None
+    # follow_primary_face only: the measured way of the crop (see face_map.py).
+    track: tuple[CropSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -467,6 +488,29 @@ def _validate_framing_region(
         raise EDLValidationError(f"shot {shot_id}: screen_region must stay in-frame")
 
 
+def crop_track_problem(framing: FramingIntent) -> str | None:
+    """What is wrong with the way of a crop, checked here and again at render time."""
+    track = framing.track
+    if not track:
+        return None
+    if framing.mode != "follow_primary_face" or framing.base_scale != 1.0:
+        return "track is only valid with follow_primary_face, at its own scale"
+    keys = [key for span in track for key in span.keys]
+    if len(keys) > MAX_CROP_KEYS or not all(span.keys for span in track):
+        return "track has too many or missing keys"
+    numbers = [*(center for _, center in keys), *(eye for span in track for eye in span.eyes)]
+    if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in numbers):
+        return "track leaves the picture"
+    clocks = [[ms for ms, _ in span.keys] for span in track]
+    starts = [clock[0] for clock in clocks]
+    # A move may end on the very instant where the source cuts and the next one starts.
+    if any(after <= before for clock in (starts, *clocks) for before, after in pairwise(clock)) or (
+        any(after[0] < before[-1] for before, after in pairwise(clocks))
+    ):
+        return "track goes back in time"
+    return None
+
+
 def _validate_shot_intent(
     shot: EditShotIntent,
     *,
@@ -495,6 +539,8 @@ def _validate_shot_intent(
                 f"shot {shot.shot_id}: screen_region is only valid with screen_focus"
             )
         _validate_framing_region(shot.framing.screen_region, shot_id=shot.shot_id)
+    if problem := crop_track_problem(shot.framing):
+        raise EDLValidationError(f"shot {shot.shot_id}: {problem}")
     if not MIN_SPEED <= shot.speed <= MAX_SPEED:
         raise EDLValidationError(
             f"shot {shot.shot_id}: speed must be in [{MIN_SPEED}, {MAX_SPEED}]"
@@ -772,7 +818,6 @@ def _cut_in_a_sentence(
     transcript: Transcript,
     window: tuple[int, int],
     next_window: tuple[int, int],
-    fps: int,
 ) -> int | None:
     """Where to cut the picture, in the source, when ``following`` goes on with the
     sentence of ``intent``. None when the joint is a real one: other words, another
@@ -785,11 +830,10 @@ def _cut_in_a_sentence(
         or (treatment.transition_out or intent.transition_out) == "rewind"
     ):
         return None
+    if next_window[0] - window[1] > MAX_BRIDGED_MS:
+        return None
     spoken_until = round(transcript.words[intent.to_word_id].end * 1000)
     speaks_from = round(transcript.words[following.from_word_id].start * 1000)
-    skipped = next_window[0] - window[1]
-    if speaks_from - spoken_until > MAX_CARRIED_GAP_MS and skipped > 1000 / fps:
-        return None
     if speaks_from < spoken_until:
         return (speaks_from + spoken_until) // 2
     return min(speaks_from, max(spoken_until, next_window[0]))
@@ -1009,7 +1053,7 @@ def compile_edit_intent(
             following = plan.shots[shot_index + 1]
             _validate_shot_intent(following, transcript=transcript)
             cut = _cut_in_a_sentence(
-                intent, following, transcript=transcript, fps=fps,
+                intent, following, transcript=transcript,
                 window=(source_in, source_out), next_window=window(following),
             )
         if cut is not None:

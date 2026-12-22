@@ -81,11 +81,11 @@ def test_at_most_two_moments_of_a_kind_unless_nothing_else_is_left():
         "argent", "argent", "humour", "argent"]
 
 
-def test_advice_ranks_lower_and_self_promotion_is_never_used():
-    moments = parse(raw(10, 14, kind="conseil", stop=8), raw(20, 24, kind="promo", stop=10),
-                    raw(30, 34, kind="conflit", stop=7))
-    assert [m.kind for m in scout.pick_moments(moments, UNITS, wanted=3)] == [
-        "conflit", "conseil"]
+def test_what_views_say_only_settles_a_tie_and_self_promotion_is_never_used():
+    moments = parse(raw(10, 14, kind="conseil", stop=7), raw(20, 24, kind="promo", stop=10),
+                    raw(30, 34, kind="conflit", stop=7), raw(40, 44, kind="conseil", stop=8))
+    assert [(m.kind, m.stop) for m in scout.pick_moments(moments, UNITS, wanted=4)] == [
+        ("conseil", 8), ("conflit", 7), ("conseil", 7)]
 
 
 def test_what_people_replay_weighs_a_little_and_never_at_the_very_start():

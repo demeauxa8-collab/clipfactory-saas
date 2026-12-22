@@ -54,3 +54,15 @@ def test_pinned_version_is_read_from_the_worker_lock():
     assert pinned == "2026.12.12"
     pyproject = (ROOT / "apps/worker/pyproject.toml").read_text()
     assert f'"yt-dlp=={pinned}"' in pyproject
+
+
+def test_a_missing_or_broken_face_map_warns_and_never_fails(tmp_path):
+    tool = tmp_path / "facemap"
+    assert "WARN: not built" in checks.face_map_state(tool, lambda *args: "ready\n")
+    tool.write_text("")
+    assert checks.face_map_state(tool, lambda *args: "ready\n") == "ready"
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    assert "WARN" in checks.face_map_state(tool, broken)

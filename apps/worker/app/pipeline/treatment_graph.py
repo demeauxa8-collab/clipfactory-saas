@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .treatments import (
     WHIP_FRAMES,
@@ -72,6 +72,17 @@ class ShotPictures:
     first: int = 0
     end: int | None = None
 
+    def own_anchors(self, anchors: Sequence[ZoomAnchor]) -> tuple[ZoomAnchor, ...]:
+        """The points a zoom turns around, without the ones of the leftovers: the
+        picture that covers them brings its own."""
+        opening = [anchor for anchor in anchors if anchor.from_frame <= self.first][-1:]
+        later = [
+            anchor for anchor in anchors
+            if anchor.from_frame > self.first
+            and (self.end is None or anchor.from_frame < self.end)
+        ]
+        return (*(replace(anchor, from_frame=0) for anchor in opening), *later)
+
 
 def own_frames(scores: Sequence[float], *, fps: int) -> tuple[int, int | None]:
     """The frames of a shot between two leftovers of its neighbours in the source,
@@ -86,10 +97,32 @@ def own_frames(scores: Sequence[float], *, fps: int) -> tuple[int, int | None]:
     return (first, end) if first < count else (0, None)
 
 
+@dataclass(frozen=True)
+class ZoomAnchor:
+    """The point of the picture that stays put while the camera zooms, as shares of it,
+    from this frame of the shot on: it changes with the picture, on a cut of the source."""
+
+    from_frame: int
+    x: float
+    y: float
+
+
 def number(value: float) -> str:
     if not math.isfinite(value):
         raise ValueError("filter numbers must be finite")
     return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def piecewise(values: Sequence[str], before: Sequence[str]) -> str:
+    """The value in force: ``before[i]`` is true until ``values[i + 1]`` takes over.
+
+    Halved at each step, because FFmpeg refuses an expression nested a hundred times.
+    """
+    if len(values) == 1:
+        return values[0]
+    half = len(values) // 2
+    return (f"if({before[half - 1]},{piecewise(values[:half], before[:half - 1])},"
+            f"{piecewise(values[half:], before[half:])})")
 
 
 def _retime(fps: int) -> str:
@@ -142,7 +175,7 @@ def zoom_expression(zooms: Sequence[CompiledZoom], *, fps: int) -> str:
 
 def zoom_filter(
     zooms: Sequence[CompiledZoom], *, fps: int, width: int, height: int,
-    anchor_x: float, anchor_y: float,
+    anchors: Sequence[ZoomAnchor],
 ) -> str:
     """A camera move by sub-pixel resampling around a fixed point.
 
@@ -150,13 +183,18 @@ def zoom_filter(
     ``perspective`` samples at 1/256 of a pixel.
     """
     scale = zoom_expression(zooms, fps=fps)
-    x, y = anchor_x * width, anchor_y * height
 
-    def edge(anchor: float, reach: float) -> str:
-        return f"'st(1,{scale});{number(anchor)}+({number(reach)})/ld(1)'"
+    before = [f"lte(on,{anchor.from_frame})" for anchor in anchors[1:]]
 
-    left, right = edge(x, -x), edge(x, width - x)
-    top, bottom = edge(y, -y), edge(y, height - y)
+    def edge(points: Sequence[float], side: float) -> str:
+        fixed = piecewise([number(point) for point in points], before)
+        reach = piecewise([number(side - point) for point in points], before)
+        return f"'st(1,{scale});{fixed}+({reach})/ld(1)'"
+
+    x = [anchor.x * width for anchor in anchors]
+    y = [anchor.y * height for anchor in anchors]
+    left, right = edge(x, 0), edge(x, width)
+    top, bottom = edge(y, 0), edge(y, height)
     return (
         f"perspective=x0={left}:y0={top}:x1={right}:y1={top}:"
         f"x2={left}:y2={bottom}:x3={right}:y3={bottom}:"
@@ -325,7 +363,7 @@ def append_treated_pictures(
     fps: int,
     width: int,
     height: int,
-    anchor: tuple[float, float],
+    anchors: Sequence[ZoomAnchor],
     light: ShotLight,
 ) -> str:
     """Every picture tool of one shot, in the order a compositor stacks them:
@@ -339,9 +377,7 @@ def append_treated_pictures(
         chain += [f"tpad=stop_mode=clone:stop={t.hold_frames}", _retime(fps)]
     chain.append("format=yuv420p")
     if t.zooms:
-        chain.append(zoom_filter(
-            t.zooms, fps=fps, width=width, height=height, anchor_x=anchor[0], anchor_y=anchor[1]
-        ))
+        chain.append(zoom_filter(t.zooms, fps=fps, width=width, height=height, anchors=anchors))
     if t.look != "none":
         graded = f"v_look_{shot_index}"
         lines.append(f"[{source_label}]{','.join(chain)}[{graded}_in]")

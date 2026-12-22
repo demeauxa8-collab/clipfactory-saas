@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ..models import Transcript
+from .crop_path import Glide, glides
 from .edl import (
     MAX_EFFECTS_PER_SHOT,
     MAX_MUSIC_TRACKS,
@@ -33,13 +34,16 @@ from .edl import (
     DecodeIsland,
     EffectIntent,
     FramingRegion,
+    crop_track_problem,
 )
 from .treatment_graph import (
     ANCHOR_Y_FACE,
     ANCHOR_Y_WIDE,
     ShotPictures,
+    ZoomAnchor,
     append_treated_pictures,
     mute_filter,
+    piecewise,
     without_leftovers,
 )
 from .treatments import (
@@ -474,6 +478,8 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
                     f"shot {shot.shot_id} has screen_region outside screen_focus"
                 )
             _validate_screen_region(shot.framing.screen_region, shot_id=shot.shot_id)
+        if problem := crop_track_problem(shot.framing):
+            raise EDLRenderError(f"shot {shot.shot_id}: {problem}")
         island_id = shot_to_island.get(shot.shot_id)
         if island_id is None:
             raise EDLRenderError(f"shot {shot.shot_id} is not assigned to a decode island")
@@ -648,8 +654,41 @@ def _validate_sounds(edl: CompiledEDL, *, known_shot_ids: set[str]) -> None:
             raise EDLRenderError("EDL has an invalid sound")
 
 
-def _simple_frame_filter(shot: CompiledShot, *, width: int, height: int) -> str:
+def _crop_moves(shot: CompiledShot) -> bool:
+    track = shot.framing.track
+    return len(track) > 1 or any(len(span.keys) > 1 for span in track)
+
+
+def _center_expression(shot: CompiledShot, *, origin_ms: int) -> str:
+    """The centre of the crop as FFmpeg reads it, where ``t`` is the time of a frame of
+    the source, in seconds since ``origin_ms``."""
+    track = shot.framing.track
+    if not track:
+        return _number(shot.framing.center_x)
+    pieces = [piece for span in track for piece in glides(span.keys)]
+    if len(track[0].keys) > 1:
+        pieces.insert(0, Glide(-math.inf, pieces[0].a))
+
+    def value(piece: Glide) -> str:
+        if not (piece.b or piece.c or piece.d):
+            return _number(piece.a)
+        since = _number(piece.start - origin_ms / 1000)
+        return (f"st(0,t-({since}));{_number(piece.a)}+ld(0)*({_number(piece.b)}"
+                f"+ld(0)*({_number(piece.c)}+ld(0)*({_number(piece.d)})))")
+
+    return piecewise(
+        [value(piece) for piece in pieces],
+        [f"lt(t,{_number(piece.start - origin_ms / 1000)})" for piece in pieces[1:]],
+    )
+
+
+def _simple_frame_filter(
+    shot: CompiledShot, *, width: int, height: int, origin_ms: int = 0
+) -> str:
     """Closed single-input framing filters.
+
+    A crop that moves has to see the frames of the source, at their own time, in
+    seconds since ``origin_ms``: see :func:`_center_expression`.
 
     ``fit_blur`` needs a split/overlay graph and is handled by
     :func:`_append_framing`. ``pip_proof`` cannot be represented honestly until
@@ -667,14 +706,18 @@ def _simple_frame_filter(shot: CompiledShot, *, width: int, height: int) -> str:
     if mode == "fit_blur":
         raise EDLRenderError("fit_blur must be compiled through its split graph")
 
-    center_x = _number(shot.framing.center_x)
+    center_x = _center_expression(shot, origin_ms=origin_ms)
     scale = _number(shot.framing.base_scale)
     if mode == "screen_focus":
         center_x = "0.5"
+    exact = ""
+    if _crop_moves(shot):
+        # To the pixel: rounded to every other one, a slow glide shakes.
+        center_x, exact = f"({center_x})", ":exact=1"
     return (
         f"scale=w='trunc({width}*{scale}/2)*2':h='trunc({height}*{scale}/2)*2':"
         f"force_original_aspect_ratio=increase,"
-        f"crop={width}:{height}:x='max(0,min(iw-ow,iw*{center_x}-ow/2))':y='(ih-oh)/2'"
+        f"crop={width}:{height}:x='max(0,min(iw-ow,iw*{center_x}-ow/2))':y='(ih-oh)/2'{exact}"
     )
 
 
@@ -1085,28 +1128,50 @@ def _shot_timing(shot: CompiledShot, fps: int) -> str:
 def shot_probe_filter(shot: CompiledShot, *, fps: int) -> str:
     """The frames of a shot as the render times and frames them, small, printing for
     each one how much it differs from the one before it and how bright it is."""
+    steps = [_shot_timing(shot, fps), "scale=320:-2"]
     if shot.framing.mode in {"locked_face", "follow_primary_face"}:
-        framed = _simple_frame_filter(shot, width=180, height=320)
-    else:
-        framed = "scale=320:-2"
-    return (
-        f"{_shot_timing(shot, fps)},{framed},scdet=threshold=100,signalstats,"
-        "metadata=mode=print:file=-"
-    )
+        shown = (shot.treatment.picture if shot.treatment else None) or shot
+        steps[1] = _simple_frame_filter(shot, width=180, height=320, origin_ms=shown.source_in_ms)
+        if _crop_moves(shot):  # it reads the time of the frames of the source
+            steps.reverse()
+    return ",".join((
+        *steps, "scdet=threshold=100", "signalstats", "metadata=mode=print:file=-"
+    ))
 
 
-def _zoom_anchor(
-    shot: CompiledShot, *, source_aspect: float | None, canvas: float
-) -> tuple[float, float]:
-    """The point of the output frame a camera move turns around: the face."""
+def _zoom_anchors(
+    shot: CompiledShot, *, source_aspect: float | None, canvas: float, fps: int
+) -> tuple[ZoomAnchor, ...]:
+    """The point of the output frame a camera move turns around: the face.
+
+    Measured eyes come with the way of the crop, one point for each jump. Otherwise the
+    face is where the crop was centred, and the eyes at their usual height.
+    """
+    if shot.framing.track:
+        picture = shot.treatment.picture if shot.treatment else None
+        # Within a frame of the jump of the crop: the frames of the source are not known
+        # here, and nobody sees a zoom turn around the wrong point for so long.
+        per_ms = fps / 1000 / (1.0 if picture else shot.speed)
+        frames = [
+            max(0, round((span.keys[0][0] - (picture or shot).source_in_ms) * per_ms))
+            for span in shot.framing.track
+        ]
+        # A picture held after the last word stays as it is, whatever came next.
+        shown = shot.spoken_out_frame - shot.timeline_in_frame
+        return tuple(
+            ZoomAnchor(frame, *span.eyes)
+            for index, (frame, span) in enumerate(zip(frames, shot.framing.track, strict=True))
+            if index == 0 or frame < shown
+        )
     if shot.framing.mode not in {"locked_face", "follow_primary_face"}:
-        return shot.framing.center_x, ANCHOR_Y_WIDE
+        return (ZoomAnchor(0, shot.framing.center_x, ANCHOR_Y_WIDE),)
     if source_aspect is None or source_aspect <= canvas:
-        return 0.5, ANCHOR_Y_FACE
+        return (ZoomAnchor(0, 0.5, ANCHOR_Y_FACE),)
     # The crop follows the face until it meets the edge of the source.
     seen = canvas / (source_aspect * shot.framing.base_scale)
     left = min(max(0.0, shot.framing.center_x - seen / 2), 1 - seen)
-    return min(1.0, max(0.0, (shot.framing.center_x - left) / seen)), ANCHOR_Y_FACE
+    x = min(1.0, max(0.0, (shot.framing.center_x - left) / seen))
+    return (ZoomAnchor(0, x, ANCHOR_Y_FACE),)
 
 
 def _passages(edl: CompiledEDL, shot_to_island: Mapping[str, str]) -> dict[str, list[CompiledShot]]:
@@ -1229,22 +1294,29 @@ def compile_ffmpeg_render_plan(
         timing = _shot_timing(shot, edl.fps) + without_leftovers(
             measured, frames=shot.spoken_out_frame - shot.timeline_in_frame, fps=edl.fps)
         if shot.shot_id in cutaways:
-            lines.append(f"[{cutaways[shot.shot_id].input_index}:v]{timing}[{raw_video}]")
+            cutaway = cutaways[shot.shot_id]
+            source, origin_ms, taken = f"{cutaway.input_index}:v", cutaway.source_in_ms, ""
         else:
-            lines.append(
-                f"[{video_source_by_shot[shot.shot_id]}]"
-                f"trim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
-                f"{timing}[{raw_video}]"
+            source, origin_ms = video_source_by_shot[shot.shot_id], island.source_in_ms
+            taken = f"trim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
+        if _crop_moves(shot):
+            # On the frames of the source, before any is dropped or doubled: the crop
+            # jumps on the very frame where the source cuts.
+            framed = _simple_frame_filter(
+                shot, width=edl.width, height=edl.height, origin_ms=origin_ms
             )
-        _append_framing(
-            lines,
-            source_label=raw_video,
-            target_label=framed_video,
-            shot=shot,
-            shot_index=shot_index,
-            width=edl.width,
-            height=edl.height,
-        )
+            lines.append(f"[{source}]{taken}{framed},{timing}[{framed_video}]")
+        else:
+            lines.append(f"[{source}]{taken}{timing}[{raw_video}]")
+            _append_framing(
+                lines,
+                source_label=raw_video,
+                target_label=framed_video,
+                shot=shot,
+                shot_index=shot_index,
+                width=edl.width,
+                height=edl.height,
+            )
         passage = passages.get(shot.shot_id)
         if passage is not None:
             last = passage[-1]
@@ -1312,8 +1384,9 @@ def compile_ffmpeg_render_plan(
                 fps=edl.fps,
                 width=edl.width,
                 height=edl.height,
-                anchor=_zoom_anchor(shot, source_aspect=source_aspect, canvas=(
-                    edl.width / edl.height)),
+                anchors=measured.own_anchors(_zoom_anchors(
+                    shot, source_aspect=source_aspect, canvas=edl.width / edl.height, fps=edl.fps
+                )),
                 light=measured.light,
             )
         normalized_video = f"v_shot_{shot_index}"
@@ -1375,7 +1448,7 @@ def compile_ffmpeg_render_plan(
     limitations = (
         "Music and SFX catalogue IDs are deferred until a trusted asset resolver provides paths.",
         "pip_proof is rejected until the EDL carries an authorised visual insert asset.",
-        "follow_primary_face is a static crop until framing analysis supplies a motion track.",
+        "follow_primary_face is a static crop when no face was measured.",
         "speed_ramp is rejected until the EDL reserves source time and keyframes explicitly.",
     )
     return FFmpegRenderPlan(

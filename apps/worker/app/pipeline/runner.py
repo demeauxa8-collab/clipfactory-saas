@@ -18,7 +18,7 @@ import math
 import os
 import socket
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -92,6 +92,7 @@ from .editorial import (
     round_feedback,
     word_overlap,
 )
+from .face_map import map_faces
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
@@ -112,6 +113,7 @@ from .job_state import (
 )
 from .model_trace import TracedProvider, initialize_trace
 from .montage_check import apply_checks, call_check, correction
+from .montage_shots import Pauses, shot_windows
 from .onset import HOLE_GAP_SECONDS, decide_leads, pause_after_word, speech_continues_after
 from .phrases import build_phrases, phrase_lines, phrase_stats, punctuation_marks
 from .retention import finalize_attempt_files, kept_sources_root
@@ -131,6 +133,7 @@ from .transcribe import (
 from .verify import verify_arcs
 from .video_map import build_video_map
 from .vision import deep_vision_for_arc
+from .voice_clock import quiet_runs, removable_pauses, settle_words, sound_levels
 
 log = structlog.get_logger()
 
@@ -434,13 +437,15 @@ async def _call_with_fallback(
 def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None = None) -> str:
     """Per-segment rows, each carrying the arc-level reasons (and clip-level
     evidence such as the judge verdict) so any reader of the list gets them
-    without a positional convention. Stored in clips.segments: no migration."""
+    without a positional convention. Stored in clips.segments: no migration.
+    A montage has up to two dozen shots: its record goes on the first row only."""
     arc = candidate.arc
     shared = {
         "link_reason": arc.link_reason if arc is not None else None,
         "campaign_fit_reason": arc.campaign_fit_reason if arc is not None else None,
         **(clip_fields or {}),
     }
+    montage = shared.pop("montage", None)
     return json.dumps(
         [
             {
@@ -450,8 +455,9 @@ def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None 
                 "transcript_excerpt": s.transcript_excerpt,
                 "why": s.why,
                 **shared,
+                **({"montage": montage} if montage and index == 0 else {}),
             }
-            for s in candidate.segments
+            for index, s in enumerate(candidate.segments)
         ],
         ensure_ascii=False,
     )
@@ -507,6 +513,27 @@ def _face_time_ratio(ctx: JobContext, start: float, end: float) -> float | None:
     return non_desktop / covered
 
 
+async def _measure_faces(
+    ctx: JobContext, cand: MontageCandidate, *, source_duration: float
+) -> None:
+    """Complete ``ctx.face_map`` with the shots of this candidate it does not cover."""
+    if not get_settings().face_map_enabled or ctx.face_map_failed or ctx.transcript is None:
+        return
+    unseen = [
+        (seg.start, seg.end) for seg in cand.segments
+        if ctx.face_map is None or not ctx.face_map.covers(seg.start, seg.end)
+    ]
+    if not unseen:
+        return
+    found = await map_faces(
+        ctx.source_path or "", unseen, words=ctx.transcript.words, duration=source_duration
+    )
+    if found is None:
+        ctx.face_map_failed = True
+    else:
+        ctx.face_map = found if ctx.face_map is None else ctx.face_map.joined(found)
+
+
 def _framing_for_candidate(
     ctx: JobContext,
     cand: MontageCandidate,
@@ -517,6 +544,11 @@ def _framing_for_candidate(
     """Pick the vertical framing PER SEGMENT from each segment's own deep vision,
     backed by the cheap video map when the deep vision is screen-flagged or
     missing. Returns one ('face_crop', center_x) / ('fit_blur', 0.5) per segment.
+
+    The model says what the picture is; where the face is, it only guesses from a
+    few frames. When faces were measured (face_map.py) the crop is centred on the
+    one who speaks (and follows them, see FaceMap.track), and a clear face makes up
+    for a missing vision.
 
     Talking heads read best face-cropped edge-to-edge; screen-dominant segments
     keep the fit+blur letterbox so dashboards stay readable. A brief screen
@@ -546,6 +578,14 @@ def _framing_for_candidate(
         elif ratio is not None and ratio >= 0.75:
             # Deep vision missing/unparsed but the map is confident it's a person.
             mode, center = "face_crop", 0.5
+        measured = None
+        if ctx.face_map is not None and not source_captioned[seg_idx]:
+            measured = ctx.face_map.framing(seg.start, seg.end)
+        if measured is not None:
+            if vision is None and measured.is_portrait:
+                mode = "face_crop"
+            if mode == "face_crop":
+                center = measured.center_x
         framings.append((mode, center))
         log_ctx.info(
             "pipeline.framing",
@@ -554,6 +594,7 @@ def _framing_for_candidate(
             mode=mode,
             center_x=center,
             source_captions=source_captioned[seg_idx],
+            faces=asdict(measured) if measured is not None else None,
         )
     return framings
 
@@ -926,10 +967,15 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         mode = settings.selection_method
         run_method = {"editorial": _run_editorial, "montage": _run_montage}.get(mode)
         if run_method is not None:
-            planned = await run_method(
-                pool=pool, ctx=ctx, primary=primary, fallback=fallback,
-                source_duration=dur, source_digest=source_digest, log_ctx=log_ctx,
-            )
+            try:
+                planned = await run_method(
+                    pool=pool, ctx=ctx, primary=primary, fallback=fallback,
+                    source_duration=dur, source_digest=source_digest, log_ctx=log_ctx,
+                )
+            finally:
+                # Kept when the selection fails too: it says why.
+                await checkpoint_job(ctx, "editorial", {
+                    "source_sha256": source_digest, "report": ctx.editorial_report})
         if planned is not None:
             clips_saved, render_outcomes = planned
         else:
@@ -1263,7 +1309,13 @@ async def _render_candidate(
         ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx, guarded=guarded,
     ):
         raise ClipRejected("unsafe_black_opening")
+    await _measure_faces(ctx, cand, source_duration=source_duration)
     framings = _framing_for_candidate(ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx)
+    tracks = [
+        ctx.face_map.track(seg.start, seg.end)
+        if ctx.face_map is not None and mode == "face_crop" else ()
+        for seg, (mode, _center) in zip(cand.segments, framings, strict=True)
+    ]
     source_captioned = _source_captioned_segments(cand)
     transitions = joints if joints is not None else _transitions_for_candidate(
         cand, candidate_idx=candidate_idx, log_ctx=log_ctx
@@ -1292,6 +1344,7 @@ async def _render_candidate(
                 leads=leads,
                 transitions=transitions,
                 source_captioned=source_captioned,
+                tracks=tracks,
                 min_segment_seconds=min_segment_seconds,
                 min_clip_seconds=min_clip_seconds,
                 treatments=treatments,
@@ -1622,24 +1675,62 @@ async def _settle_end_on_a_pause(ctx: JobContext, candidate, phrases, *, log_ctx
     return candidate
 
 
+def _scene_specs(
+    segments: list[MontageSegment], scenes: list[int] | None
+) -> list[ArcSegmentSpec]:
+    """What the vision model looks at: each segment, or each scene as a whole."""
+    groups: dict[int, list[MontageSegment]] = {}
+    for index, segment in enumerate(segments):
+        groups.setdefault(index if scenes is None else scenes[index], []).append(segment)
+    return [
+        ArcSegmentSpec(group[0].role, group[0].start, group[-1].end,
+                       " ".join(segment.transcript_excerpt or "" for segment in group))
+        for _, group in sorted(groups.items())
+    ]
+
+
+def _montage_segments(
+    transcript, edit: montage_editor.Edit, pauses: Pauses, *, end_pause_ms: int | None
+) -> list[MontageSegment]:
+    """The shots of a montage as source windows (montage_shots.shot_windows)."""
+    windows = shot_windows(
+        edit.plans, transcript, pauses, end_pause_ms=end_pause_ms,
+        answer=edit.reveal[0] if edit.reveal else None,
+    )
+    last = len(windows) - 1
+    return [
+        MontageSegment(
+            role="single" if not last else "setup" if index == 0 else (
+                "payoff" if index == last else "transition"),
+            start=start, end=end,
+            transcript_excerpt=montage_editor.said(plan.heard, transcript),
+        )
+        for index, (plan, (start, end)) in enumerate(zip(edit.plans, windows, strict=True))
+    ]
+
+
 async def _editorial_montage_candidate(
     ctx: JobContext, candidate, *, primary, fallback, arc_idx: int,
-    arc_type: ArcType = "continuous",
+    arc_type: ArcType = "continuous", segments: list[MontageSegment] | None = None,
+    scenes: list[int] | None = None,
 ) -> MontageCandidate:
-    """Turn an editorial candidate or a storyboard into the shared render
-    contract, with deep vision for framing and joints (the same per-segment
-    vision as legacy)."""
+    """Turn an editorial candidate or a montage into the shared render contract,
+    with deep vision for framing and joints (the same per-segment vision as
+    legacy).
+
+    ``segments`` replaces the windows read off the word bounds. ``scenes`` gives
+    each segment the number of its scene: segments of one scene show the same
+    picture, so the vision model looks at it once."""
     settings = get_settings()
     hook = " ".join((candidate.hook or "").split()) or None
-    segments = _editorial_segments(
-        ctx.transcript, candidate.bounds, end_pause_ms=candidate.end_pause_ms
-    )
+    if segments is None:
+        segments = _editorial_segments(
+            ctx.transcript, candidate.bounds, end_pause_ms=candidate.end_pause_ms
+        )
     arc = StoryArc(
         title=candidate.title or "Clip",
         arc_type=arc_type,
-        segments=[
-            ArcSegmentSpec(s.role, s.start, s.end, s.transcript_excerpt) for s in segments
-        ],
+        segments=_scene_specs(segments, scenes),
         viral_reason=candidate.rationale,
         estimated_retention=candidate.audit_score,
         continuity_risk="low",
@@ -1660,6 +1751,10 @@ async def _editorial_montage_candidate(
         )
     except ProviderError:
         per_seg, frames, tokens = [], 0, 0
+    if scenes is not None:
+        looked = {seen.segment_idx: seen for seen in per_seg}
+        per_seg = [replace(looked[scene], segment_idx=index)
+                   for index, scene in enumerate(scenes) if scene in looked]
     ctx.vision_frames_count += frames
     ctx.analysis_tokens += tokens
     ctx.deep_vision_cost_cents += round(frames * settings.cost_vision_deep_cents_per_frame)
@@ -1886,7 +1981,6 @@ async def _run_editorial(
             await _set_status(conn, ctx.job_id, token=ctx.run_token, status="rendering",
                               current_step="render")
     report.update(clips=clips_saved, renders=renders, rejections=rejections[-60:])
-    await checkpoint_job(ctx, "editorial", {"source_sha256": source_digest, "report": report})
     return clips_saved, outcomes
 
 
@@ -1969,15 +2063,19 @@ async def _run_montage(
 
     Returns (clips_saved, render_outcomes), or None when the transcript is too
     short to assemble anything (the caller then runs the legacy selection and
-    the report says so). The report is checkpointed under "editorial", the
-    selection funnel's stage, with its own ``method``.
+    the report says so). The caller checkpoints the report, with its own
+    ``method``, under "editorial": the selection funnel's stage.
     """
     settings = get_settings()
-    transcript = ctx.transcript
+    # The word clock says which word, the sound says when the voice stops.
+    levels = await sound_levels(ctx.source_path or "", workdir=ctx.workdir)
+    quiet = await asyncio.to_thread(quiet_runs, levels) if levels else None
+    transcript = ctx.transcript = settle_words(ctx.transcript, quiet or [])
+    pauses = removable_pauses(transcript, quiet)
     marks = punctuation_marks(transcript)
     units = build_clauses(transcript, marks)
     report: dict = {"method": montage_editor.METHOD, "units": len(units), "batches": [],
-                    "rejected": []}
+                    "rejected": [], "pauses": len(pauses), "sound_read": quiet is not None}
     ctx.editorial_report = report
     log_ctx.info("montage.units", units=len(units), words=len(transcript.words))
     if len(units) < MIN_CLAUSES:
@@ -2062,7 +2160,7 @@ async def _run_montage(
                 return montage_editor.parse_edit(
                     payload, moment=moment, structure=structure, allowed=ranges,
                     transcript=transcript, marks=marks, candidate_id=candidate_id, holes=holes,
-                    last_try=attempt == MONTAGE_EDIT_ATTEMPTS,
+                    pauses=pauses, last_try=attempt == MONTAGE_EDIT_ATTEMPTS,
                 )
             except montage_editor.EditRejection as exc:
                 reason, refusal = exc.reason, exc.detail
@@ -2110,15 +2208,19 @@ async def _run_montage(
     async def render(edit: montage_editor.Edit) -> _Montage | None:
         """Every gate, the render, then a first viewing."""
         nonlocal renders
-        last = transcript.words[edit.bounds[-1][1]]
-        edit.end_pause_ms, _ = await pause_after_word(
-            ctx.source_path or "", word_start=last.start, word_end=last.end,
-            workdir=ctx.workdir,
-        )
+        last = edit.plans[-1].last
+        if last not in pauses:  # no silence long enough to cut: is there one at all?
+            edit.end_pause_ms, _ = await pause_after_word(
+                ctx.source_path or "", word_start=transcript.words[last].start,
+                word_end=transcript.words[last].end, workdir=ctx.workdir,
+            )
         index = renders
         renders += 1
         cand = await _editorial_montage_candidate(
             ctx, edit, primary=primary, fallback=fallback, arc_idx=renders, arc_type="montage",
+            segments=_montage_segments(
+                transcript, edit, pauses, end_pause_ms=edit.end_pause_ms),
+            scenes=[plan.part for plan in edit.plans],
         )
         try:
             out_clip, delivered = await _render_candidate(
@@ -2144,13 +2246,26 @@ async def _run_montage(
     ready: list[_Montage] = []
     outcomes: list[dict] = []
     structures: list[str] = []
+    retouches: list[dict] = []
     target = ctx.target_clip_count
-    for batch_no in range(1, MONTAGE_MAX_BATCHES + 1):
-        missing = target - len(ready)
-        if missing <= 0 or not queue:
-            break
-        size = missing + (MONTAGE_SPARE_CLIPS if batch_no == 1 else 1)
-        batch, queue = queue[:size], queue[size:]
+
+    async def holds(name: str, work) -> bool:
+        """Do a step. Once a clip is ready nothing that breaks may lose it: the
+        run then stops there (False) and delivers what it has."""
+        try:
+            await work
+        except JobStateError:
+            raise  # the job is not ours any more
+        except Exception as exc:
+            if not ready:
+                raise
+            reject("", f"{name}:{type(exc).__name__}")
+            log_ctx.warning("montage.stopped", step=name, error_type=type(exc).__name__,
+                            ready=len(ready))
+            return False
+        return True
+
+    async def run_batch(batch_no: int, batch: list[moment_scout.Moment]) -> None:
         # 2. Edit every moment, each with its own structure.
         await step("analyzing", "montage_edit")
         chosen = montage_editor.assign_structures(batch, used=structures)
@@ -2162,7 +2277,7 @@ async def _run_montage(
                         "rendered": 0}
         report["batches"].append(batch_report)
         if not edits:
-            continue
+            return
         # 3. Check them against what was really said.
         await step("analyzing", "montage_check")
         try:
@@ -2174,7 +2289,7 @@ async def _run_montage(
                     "montage_check_failed", "montage_check", f"{exc.kind}: {exc}"[:300]
                 ) from exc
             reject("", f"check:{exc.kind}")
-            continue
+            return
         # 4. Render the faithful ones and watch them.
         await step("rendering", "render")
         for edit in sorted(edits, key=lambda e: e.audit_score, reverse=True):
@@ -2191,38 +2306,50 @@ async def _run_montage(
                 structures.append(edit.structure)
                 batch_report["rendered"] += 1
 
+    async def retouch(position: int, montage: _Montage) -> None:
+        """Edit once more a clip a stranger did not love, and keep the better one."""
+        await step("rendering", "montage_retouch")
+        first = montage.edit
+        note = {"title": first.title[:80], "before": montage.review.score, "after": None}
+        retouches.append(note)
+        better = await edit_moment(
+            first.moment, first.structure, [m.edit.structure for m in ready if m is not montage],
+            first.candidate_id, previous=first.source_plans, viewer=montage.review.notes(),
+        )
+        if better is None:
+            return
+        try:
+            await check([better])
+        except ProviderError:
+            return
+        if not better.approved:
+            return
+        better.retouched = True
+        second = await render(better)
+        if second is None or second.review is None:
+            return
+        note["after"] = second.review.score
+        if second.review.score > montage.review.score:
+            ready[position] = second
+
+    for batch_no in range(1, MONTAGE_MAX_BATCHES + 1):
+        missing = target - len(ready)
+        if missing <= 0 or not queue:
+            break
+        size = missing + (MONTAGE_SPARE_CLIPS if batch_no == 1 else 1)
+        batch, queue = queue[:size], queue[size:]
+        if not await holds("batch", run_batch(batch_no, batch)):
+            break
+
     # 5. Retouch the clips about to be delivered that a stranger did not love.
     ready.sort(key=lambda m: m.rank, reverse=True)
-    retouches = []
     for position, montage in enumerate(ready[:target]):
         if len(retouches) >= settings.montage_retouches * target or montage.review is None or (
             montage.review.score >= MONTAGE_RETOUCH_BELOW
         ):
             continue
-        await step("rendering", "montage_retouch")
-        first = montage.edit
-        others = [m.edit.structure for m in ready if m is not montage]
-        better = await edit_moment(
-            first.moment, first.structure, others, first.candidate_id,
-            previous=first.source_plans, viewer=montage.review.notes(),
-        )
-        note = {"title": first.title[:80], "before": montage.review.score, "after": None}
-        retouches.append(note)
-        if better is None:
-            continue
-        try:
-            await check([better])
-        except ProviderError:
-            continue
-        if not better.approved:
-            continue
-        better.retouched = True
-        second = await render(better)
-        if second is None or second.review is None:
-            continue
-        note["after"] = second.review.score
-        if second.review.score > montage.review.score:
-            ready[position] = second
+        if not await holds("retouch", retouch(position, montage)):
+            break
     report["retouches"] = retouches
 
     # 6. Deliver the best, best first.
@@ -2245,7 +2372,6 @@ async def _run_montage(
     report.update(clips=clips_saved, renders=renders, rejected=report["rejected"][-60:],
                   structures=[m.edit.structure for m in ready])
     log_ctx.info("montage.done", clips=clips_saved, renders=renders, retouches=len(retouches))
-    await checkpoint_job(ctx, "editorial", {"source_sha256": source_digest, "report": report})
     return clips_saved, outcomes
 
 

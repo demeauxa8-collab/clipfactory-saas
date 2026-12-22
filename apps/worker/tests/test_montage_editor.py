@@ -4,7 +4,7 @@ import json
 from dataclasses import replace
 
 import pytest
-from montage_story import EPISODE, example_transcript, talk
+from montage_story import EPISODE, example_transcript, silences, talk
 
 from app.models import Transcript, TranscriptWord
 from app.pipeline import montage_editor as me
@@ -72,12 +72,16 @@ def assert_renderable(edit, *, wide=False, source_captioned=False):
 
 def test_the_example_given_to_the_model_passes_every_rule():
     transcript = example_transcript()
-    edit = parse(me.EXAMPLE_EDIT, transcript=transcript, allowed=[(100, 154)])
-    assert edit.structure == "fin_au_debut" and edit.reveal == (153, 154)
-    assert edit.bounds == [(140, 147), (100, 110), (122, 127), (130, 139), (140, 154)]
+    edit = parse(me.EXAMPLE_EDIT, transcript=transcript, allowed=[(100, 207)],
+                 pauses=silences(transcript))
+    assert edit.structure == "fin_au_debut" and edit.reveal == (204, 207)
+    assert [(p.first, p.last) for p in edit.story] == [(166, 173), (100, 139), (140, 162),
+                                                       (163, 207)]
+    assert edit.story[1].skips == [(117, 123)]                  # "il s'appelait, euh, je sais plus"
+    assert "conseiller, (…) il me dit" in edit.excerpt
     assert len(edit.hooks) == me.HOOK_VARIANTS  # none gives the answer or invents a number
-    assert not [note for note in edit.notes if "dropped" in note]
-    assert 15 <= edit.duration_seconds <= 35
+    assert edit.notes == []                                     # nothing to repair or to add
+    assert me.AIM_SECONDS[0] <= edit.duration_seconds <= me.AIM_SECONDS[1]
     assert edit.plans[0].hold_ms == 400 and edit.plans[0].out == "rewind"
     assert_renderable(edit)
 
@@ -220,22 +224,56 @@ def dive(*plans):
     return answer(list(plans), structure="plongee", reveal=None)
 
 
-def test_a_long_block_nobody_cut_is_sent_back():
-    block = plan(0, 23)                                           # 12 s in one go
-    assert refusal(dive(block, plan(30, 35))) == "plan_too_long"
-    # Plans that touch are one block, whatever the model calls them.
-    assert refusal(dive(plan(0, 11), plan(12, 23), plan(30, 35))) == "plan_too_long"
-    # A confession is left to live, and a second try is better than no clip.
-    assert parse(direct(block, plan(30, 35))).bounds[0] == (0, 23)
-    assert parse(dive(block, plan(30, 35)), last_try=True).bounds[0] == (0, 23)
-    assert refusal(dive(plan(0, 35), plan(42, 47)), last_try=True) == "plan_too_long"
+def test_a_story_may_run_in_one_piece():
+    """Nearly half of the real Shorts we measured are one unbroken passage."""
+    whole = parse(direct(plan(0, 35)))                            # 18 s
+    assert whole.bounds == [(0, 35)] and whole.notes == []
+
+
+def test_what_is_skipped_leaves_the_plan_and_nothing_else():
+    edit = parse(direct(plan(0, 35, skip=[[6, 11], [18, 23]])))
+    assert edit.story[0].skips == [(6, 11), (18, 23)]
+    assert edit.bounds == [(0, 5), (12, 17), (24, 35)]
+    assert edit.excerpt.count("(…)") == 2 and "Personne ne" not in edit.excerpt
+    # One range alone, or a digression at an edge, reads the same way.
+    assert parse(direct(plan(0, 35, skip=[6, 11]))).bounds == [(0, 5), (12, 35)]
+    assert parse(direct(plan(0, 35, skip=[[0, 5]]))).bounds == [(6, 35)]
+    assert parse(direct(plan(0, 35, skip=[[30, 35]]))).bounds == [(0, 29)]
+    # A crumb between two skips is not heard, words that do not exist do not leave.
+    assert parse(direct(plan(0, 35, skip=[[6, 10], [12, 17]]))).story[0].skips == [(6, 17)]
+    lost = parse(direct(plan(0, 35, skip=[[40, 47], ["x", 3], [9, 8]])))
+    assert lost.story[0].skips == [] and lost.notes.count("skip_dropped") == 3
+    assert refusal(direct(plan(0, 5, skip=[[0, 5]]), plan(12, 35))) == "nothing_left"
+
+
+def test_a_bare_hesitation_never_plays():
+    words = [replace(w, word="euh,") if i == 9 else w for i, w in enumerate(SHOP.words)]
+    edit = parse(direct(plan(0, 35)), transcript=replace(SHOP, words=words))
+    assert edit.bounds == [(0, 8), (10, 35)] and "euh" not in edit.excerpt
+
+
+def test_a_tool_put_on_a_skipped_word_goes_to_the_next_one_heard():
+    edit = parse(direct(plan(0, 35, skip=[[6, 11]], zoom={"at": 8, "to": 1.2, "how": "cut"},
+                             big=[9], sound={"at": 10, "kind": "impact"})))
+    assert [k.at_word_id for k in edit.story[0].zooms] == [12]
+    # "Le" carries nothing: the hit and the big word land on "premier".
+    assert edit.story[0].sounds[0].at_word_id == 13 and edit.story[0].big == [13]
+
+
+def test_a_story_cut_to_pieces_is_sent_back():
+    long = talk(EPISODE * 3)
+    holes = [[i, i + 1] for i in range(4, 100, 4)]
+    assert refusal(direct(plan(0, 101, skip=holes)), transcript=long) == "too_many_cuts"
 
 
 def test_a_cut_never_leaves_a_word_waiting_for_the_next_one():
     # "On a ouvert la" / "Il a commandé...": the first speaker never said that.
     assert refusal(dive(plan(0, 3), plan(30, 41))) == "cut_breaks_the_sentence"
     # The same word is fine when the cut only skips a stumble in the sentence...
-    assert parse(dive(plan(0, 3), plan(5, 11), plan(18, 23), plan(30, 35)))
+    assert parse(dive(plan(0, 3), plan(5, 11), plan(18, 35)))
+    # ...inside one plan too: seven words are a cut, one is a stumble.
+    assert refusal(dive(plan(0, 35, skip=[[4, 10]]))) == "cut_breaks_the_sentence"
+    assert parse(dive(plan(0, 35, skip=[[4, 4]])))
     # ...and right before the answer, where the sentence is cut on purpose.
     assert parse(answer([plan(42, 52, hold=400, out="rewind"), plan(12, 17), plan(18, 23),
                          plan(42, 53)], reveal=(53, 53)))
@@ -264,10 +302,10 @@ def test_zooms_keep_their_kind_and_stay_inside_what_the_renderer_accepts():
     edit = parse(direct(
         plan(0, 11, zoom=[{"at": 2, "to": 9, "how": "punch"}, {"at": 3, "to": 1.1, "how": "cut"},
                           {"at": 6, "to": 1.12, "how": "slow"}, {"at": 99, "to": 1.2}], speed=3),
-        plan(18, 29, zoom=[{"at": 29, "to": 1.2, "how": "slow"}], speed=1.2),
+        plan(18, 41, zoom=[{"at": 41, "to": 1.2, "how": "slow"}], speed=1.2),
     ))
     first, last = edit.plans
-    assert [(k.at_word_id, k.scale, k.ease_ms) for k in first.zooms][:2] == [
+    assert [(k.at_word_id, k.scale, k.ease_ms) for k in first.zooms] == [
         (2, me.MAX_SCALE, me.PUNCH_MS), (6, 1.12, round(2900 / me.MAX_SPEED))]
     assert first.speed == me.MAX_SPEED and "zoom_dropped:too_close" in edit.notes
     # A slow push asked on the very last word is as short as the renderer allows.
@@ -330,18 +368,6 @@ def test_a_label_has_time_to_be_read_and_never_states_an_unsaid_number():
         assert dropped.plans[0].label is None and "label_dropped:format" in dropped.notes
 
 
-def test_a_picture_never_stays_still_for_long():
-    still = parse(direct(plan(0, 23)))                          # 11.9 s without a zoom
-    keys = still.plans[0].zooms
-    assert len(keys) == 3 and "rhythm_zooms:3" in still.notes
-    assert [k.scale for k in keys] == [me.RHYTHM_SCALE, 1.0, me.RHYTHM_SCALE]  # in, out, in
-    assert all(k.at_word_id % 6 == 0 and k.ease_ms == 0 for k in keys)  # on a clause start
-    moving = parse(direct(plan(0, 23, zoom=[{"at": 0, "to": 1.2, "how": "slow"}])))
-    assert not [note for note in moving.notes if note.startswith("rhythm")]
-    assert_renderable(still)
-    assert_renderable(moving)
-
-
 # --- written hooks ------------------------------------------------------------
 
 
@@ -398,8 +424,8 @@ def test_the_editor_sees_word_numbers_and_where_the_voice_stops():
     transcript = example_transcript()
     marks = punctuation_marks(transcript)
     units = build_clauses(transcript, marks)
-    text = me.extract_text([(100, 154)], units, transcript, marks)
-    assert "110·nez. /" in text and "127·mois. //" in text
+    text = me.extract_text([(100, 162)], units, transcript, marks)
+    assert "107·ans, /" in text and "139·mois. //" in text
     assert "100·Quand 101·j'ai" in text and "99·" not in text
 
 
@@ -496,5 +522,6 @@ def test_an_edit_can_be_read_back_and_saved():
     assert "image figée 0.5 s" in lines[0] and "retour en arrière" in lines[0]
     record = me.edit_record(edit)
     assert json.loads(json.dumps(record)) == record
-    assert record["method"] == "montage_v2" and record["moment"]["from"] == "U0001"
+    assert record["method"] == "montage_v3" and record["moment"]["from"] == "U0001"
     assert [p["words"] for p in record["plans"]] == [[24, 35], [0, 5], [12, 17], [24, 35]]
+    assert [p["part"] for p in record["plans"]] == [0, 1, 2, 3] and len(record["story"]) == 4
