@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
+import traceback
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import AsyncMock
@@ -286,6 +288,26 @@ async def test_youtube_errors_count_attempts(settings, status, body, code):
         await YouTubeProvider(settings, budget).search("podcast", "fr")
     assert error.value.code == code
     assert budget.quota_units == settings.niche_youtube_search_units
+
+
+@pytest.mark.parametrize("status", [200, 500])
+@respx.mock
+async def test_api_key_travels_in_a_header_and_never_reaches_the_logs(settings, caplog, status):
+    settings.youtube_api_key = "private-fixture-key"
+    route = respx.get(settings.niche_youtube_base_url + "/search").mock(
+        return_value=httpx.Response(status, json={"items": []})
+    )
+    caplog.set_level(logging.DEBUG)
+    error = ""
+    try:
+        await YouTubeProvider(settings, Budget(Decimal("1"))).search("podcast", "fr")
+    except ResearchError as exc:
+        error = "".join(traceback.format_exception(exc))
+    request = route.calls[0].request
+    assert request.headers["X-Goog-Api-Key"] == "private-fixture-key"
+    assert "googleapis.com" in caplog.text, "httpx must have logged the request"
+    for text in (str(request.url), caplog.text, error):
+        assert "private-fixture-key" not in text
 
 
 @respx.mock

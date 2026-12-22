@@ -30,9 +30,7 @@ class YouTubeProvider:
             raise ResearchError("youtube_quota_exceeded", "Research YouTube quota ceiling reached.")
         await self.budget.reserve(0, quota_units=units)
         try:
-            response = await client.get(
-                path, params={**params, "key": self.settings.youtube_api_key}
-            )
+            response = await client.get(path, params=params)
             self.budget.record_response("youtube", response.content)
             if response.status_code == 429:
                 raise ResearchError("youtube_quota_exceeded", "YouTube exhausted its quota.")
@@ -63,6 +61,9 @@ class YouTubeProvider:
             raise ResearchError("niche_research_unavailable", "YOUTUBE_API_KEY is required.")
         async with httpx.AsyncClient(
             base_url=self.settings.niche_youtube_base_url + "/",
+            # In a header, never in the URL: httpx logs the URL of every request, and its
+            # exceptions quote it.
+            headers={"X-Goog-Api-Key": self.settings.youtube_api_key},
             timeout=self.settings.niche_http_timeout_seconds,
         ) as client:
             result = await self._get(
