@@ -3,18 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import json
 import os
-import shutil
-import signal
-import subprocess
-import sys
-import tempfile
-import time
 from contextlib import asynccontextmanager
 from decimal import Decimal
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
@@ -26,7 +18,7 @@ import pytest
 import pytest_asyncio
 import respx
 from fastapi import FastAPI
-from niche_support import MIGRATION, ROOT, reset_scratch, scratch_dsn
+from niche_support import MIGRATIONS, load_worker_package, scratch_database
 
 from app.auth import CurrentUser, current_user
 from app.niche_schemas import ResearchCreate, ResearchDecisions, canonical_inspiration_url
@@ -38,16 +30,7 @@ pytestmark = pytest.mark.skipif(
     not os.environ.get("CLIPFACTORY_TEST_DATABASE_URL"), reason="scratch PostgreSQL required"
 )
 
-# Both applications use the package name `app`; load the worker under an alias
-# rather than altering its files or replacing the API's imports.
-spec = importlib.util.spec_from_file_location(
-    "niche_worker_app",
-    ROOT / "apps/worker/app/__init__.py",
-    submodule_search_locations=[str(ROOT / "apps/worker/app")],
-)
-worker_app = importlib.util.module_from_spec(spec)
-sys.modules["niche_worker_app"] = worker_app
-spec.loader.exec_module(worker_app)
+load_worker_package()
 from niche_worker_app.niche.brief_context import niche_profile_to_brief_context  # noqa: E402
 from niche_worker_app.niche.models import inspiration_url as worker_inspiration_url  # noqa: E402
 from niche_worker_app.niche.providers.ytdlp_metadata import (  # noqa: E402
@@ -61,12 +44,10 @@ from niche_worker_app.niche.worker import process_run  # noqa: E402
 from niche_worker_app.providers import openrouter  # noqa: E402
 
 
-@pytest_asyncio.fixture(scope="module", autouse=True)
-async def migrated():
-    # Twice from an empty schema; historical migrations are intentionally not
-    # rewritten to be replayable over existing tables.
-    await reset_scratch()
-    await reset_scratch()
+@pytest_asyncio.fixture(scope="module")
+async def dsn():
+    async with scratch_database() as value:
+        yield value
 
 
 class OneConnectionPool:
@@ -79,8 +60,8 @@ class OneConnectionPool:
 
 
 @pytest_asyncio.fixture
-async def db():
-    conn = await asyncpg.connect(scratch_dsn())
+async def db(dsn):
+    conn = await asyncpg.connect(dsn)
     transaction = conn.transaction()
     await transaction.start()
     user, other, campaign, other_campaign = (uuid4() for _ in range(4))
@@ -111,10 +92,10 @@ def settings():
 
 
 @pytest.fixture
-def worker_settings(monkeypatch):
+def worker_settings(monkeypatch, dsn):
     settings = WorkerSettings(
         _env_file=None,
-        database_url=scratch_dsn(),
+        database_url=dsn,
         openai_api_key="fixture",
         storage_backend="local",
         storage_local_dir="/tmp/niche-tests",
@@ -257,10 +238,8 @@ async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
         "select pg_get_functiondef('public.handle_new_user()'::regprocedure)"
     )
     for _ in range(2):
-        await conn.execute(MIGRATION.read_text())
-        await conn.execute(
-            (ROOT / "db/migrations/20261222110000_niche_discovery_sources.sql").read_text()
-        )
+        for migration in MIGRATIONS:
+            await conn.execute(migration.read_text())
     assert old == await conn.fetch(
         "select tablename, policyname, qual, with_check from pg_policies "
         "where tablename not like 'niche_%' order by tablename,policyname"
@@ -456,8 +435,8 @@ async def test_duplicate_queue_submission_reuses_active_run(db, settings):
     assert await db[0].fetchval("select count(*) from niche_research_runs") == 1
 
 
-async def test_concurrent_submissions_and_claims_cannot_duplicate_paid_work(settings):
-    pool = await asyncpg.create_pool(scratch_dsn(), min_size=1, max_size=3)
+async def test_concurrent_submissions_and_claims_cannot_duplicate_paid_work(settings, dsn):
+    pool = await asyncpg.create_pool(dsn, min_size=1, max_size=3)
     user, campaign = uuid4(), uuid4()
     try:
         async with pool.acquire() as conn:
@@ -789,81 +768,3 @@ async def test_generic_cache_copies_source_analysis_and_excludes_legacy(
     )
     fresh = await make_run(db, settings)
     assert not fresh["cache_hit"] and fresh["status"] == "queued"
-
-
-def test_standalone_worker_sigterm_closes_cleanly(tmp_path):
-    redis_bin = shutil.which("redis-server")
-    if redis_bin is None:
-        pytest.skip("redis-server required for isolated Unix-socket lifecycle test")
-    # macOS Unix sockets have a short path limit; pytest's tmp_path is too long.
-    socket_dir = tempfile.TemporaryDirectory(prefix="cf-niche-", dir="/tmp")
-    socket = Path(socket_dir.name) / "redis.sock"
-    worker_root = ROOT / "apps/worker"
-    redis_process = subprocess.Popen(
-        [
-            redis_bin,
-            "--port",
-            "0",
-            "--unixsocket",
-            str(socket),
-            "--save",
-            "",
-            "--appendonly",
-            "no",
-            "--dir",
-            str(tmp_path),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    worker_process = None
-    try:
-        deadline = time.monotonic() + 5
-        while not socket.exists() and time.monotonic() < deadline:
-            assert redis_process.poll() is None, redis_process.communicate(timeout=1)[0]
-            time.sleep(0.02)
-        assert socket.exists()
-        environment = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": str(worker_root),
-            "PYTHONUNBUFFERED": "1",
-            "DATABASE_URL": scratch_dsn(),
-            "REDIS_URL": f"unix://{socket}",
-            "OPENAI_API_KEY": "fixture",
-            "YOUTUBE_API_KEY": "fixture",
-            "EXA_API_KEY": "fixture",
-            "OPENROUTER_API_KEY": "fixture",
-            "STORAGE_BACKEND": "local",
-            "STORAGE_LOCAL_DIR": str(tmp_path),
-            # Even an accidental provider attempt is restricted to localhost.
-            "OPENROUTER_BASE_URL": "http://127.0.0.1:9",
-            "NICHE_YOUTUBE_BASE_URL": "http://127.0.0.1:9",
-            "NICHE_EXA_BASE_URL": "http://127.0.0.1:9",
-        }
-        log_path = tmp_path / "worker.log"
-        with log_path.open("w") as output:
-            worker_process = subprocess.Popen(
-                [sys.executable, "-m", "app.niche.worker"],
-                cwd=worker_root,
-                env=environment,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-            )
-            deadline = time.monotonic() + 5
-            while (
-                "niche.consumer_ready" not in log_path.read_text() and time.monotonic() < deadline
-            ):
-                assert worker_process.poll() is None, log_path.read_text()
-                time.sleep(0.02)
-            assert "niche.consumer_ready" in log_path.read_text()
-            worker_process.send_signal(signal.SIGTERM)
-            assert worker_process.wait(timeout=6) == 0, log_path.read_text()
-            assert "niche.consumer_stopped" in log_path.read_text()
-    finally:
-        if worker_process is not None and worker_process.poll() is None:
-            worker_process.kill()
-            worker_process.wait(timeout=3)
-        redis_process.terminate()
-        redis_process.communicate(timeout=3)
-        socket_dir.cleanup()

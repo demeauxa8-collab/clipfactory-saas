@@ -254,28 +254,28 @@ python -m app.niche.cli --niche "podcast" --lang en --dry-run
 Output explicitly identifies synthetic fixtures, zero cost and the coverage gap
 `offline_fixture_not_live_research`. This tests contracts, not actual research.
 
-Install the existing API/worker dependencies plus `pytest`, `pytest-asyncio`,
-`respx`, `fakeredis[lua]` and optionally `pytest-cov` in the clone's virtualenv.
-The integration harness accepts only
-`127.0.0.1:55434/cf_niche_test` or `localhost:55434/cf_niche_test` and recreates
-the scratch schemas. **Never point it at application data.**
+The suites run in CI (`.github/workflows/pipeline-quality.yml`) with every provider
+simulated and one disposable PostgreSQL service. `respx` and `fakeredis` are declared
+in the `dev` extras and pinned in both `requirements.lock` files. Locally, start a
+throwaway server and use the same variables:
 
 ```bash
-export PATH=/opt/homebrew/bin:$PATH
-docker run -d --name cf-scratch-niche -e POSTGRES_HOST_AUTH_METHOD=trust \
-  -e POSTGRES_DB=cf_niche_test -p 127.0.0.1:55434:5432 postgres:17-alpine
-export DATABASE_URL=postgresql://postgres@127.0.0.1:55434/cf_niche_test
-export CLIPFACTORY_TEST_DATABASE_URL=$DATABASE_URL
-export OPENAI_API_KEY=fixture
-export STORAGE_BACKEND=local
-export STORAGE_LOCAL_DIR=$PWD/.briefs/test-storage
-PYTHONPATH=apps/api .venv/bin/python -m pytest apps/api/tests -q
-PYTHONPATH=apps/worker .venv/bin/python -m pytest apps/worker/tests -q
+docker run -d --name cf-scratch-niche -e POSTGRES_USER=clipfactory_test \
+  -e POSTGRES_PASSWORD=test -e POSTGRES_DB=clipfactory_test \
+  -p 127.0.0.1:55434:5432 postgres:17
+export CLIPFACTORY_TEST_DATABASE_URL=postgresql://clipfactory_test:test@127.0.0.1:55434/clipfactory_test
+export DATABASE_URL=$CLIPFACTORY_TEST_DATABASE_URL
+export OPENAI_API_KEY=local STORAGE_BACKEND=local STORAGE_LOCAL_DIR=/tmp/clipfactory-test-clips
+PYTHONPATH=apps/api apps/api/.venv/bin/python -m pytest apps/api/tests/test_niche_postgres.py -q
+PYTHONPATH=apps/worker apps/worker/.venv/bin/python -m pytest apps/worker/tests -k niche -q
+PYTHONPATH=apps/worker apps/worker/.venv/bin/python -m pytest \
+  tests/integration/worker/test_niche_worker_process.py -q
 docker rm -f cf-scratch-niche
 ```
 
-Integration tests recreate the full migration chain twice from empty schemas,
-reapply the new migration twice over existing data, check real PostgreSQL RLS and
-concurrent claims, and exercise the API/worker path with all provider HTTP
-simulated. The standalone SIGTERM test uses its own Redis Unix socket, never the
-host's existing Redis. That lifecycle test requires `redis-server` on PATH.
+`CLIPFACTORY_TEST_DATABASE_URL` must be a local `clipfactory_test` database. The API
+suite creates its own `clipfactory_test_niche_<uuid>` database next to it with
+`tests/integration/apply_schema.py` (the full migration chain), then drops it. It
+replays the research migrations over existing data, checks real row-level security and
+concurrent claims, and drives the API → worker → review path. The process test starts
+`python -m app.niche.worker` for real, without Redis, and stops it with SIGTERM.
