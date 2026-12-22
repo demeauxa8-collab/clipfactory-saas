@@ -33,6 +33,7 @@ from .voice import RATE, decode, voice_track
 _AT_ONCE = 5
 # Nobody speaks over a tape that runs back: it may be as loud as the voice was.
 _REWIND_GAIN_DB, _TAPE_STOPS_MS = -8.0, 40
+_SENT_GAIN_DB, _SAME_SOUND_MS = -13.0, 150
 # A time a little past the last frame is a rounding, not a mistake.
 _END_TOLERANCE_S = 0.08
 
@@ -197,13 +198,16 @@ async def _sound(
 
 def _sounds_of_gestures(line: Timeline) -> list[Sound]:
     """The sound a gesture comes with, unless the timeline has already put one there."""
-    found = []
-    for rewind in line.rewinds:
-        at, until = (round(frame * 1000 / line.fps) for frame in (rewind.first, rewind.last))
-        if not any(sound.kind == "rewind" and at - 150 <= sound.at_ms < until
-                   for sound in line.sounds):
-            found.append(Sound(at, "rewind", _REWIND_GAIN_DB, lasts_ms=until - at + _TAPE_STOPS_MS))
-    return found
+    ms = 1000 / line.fps
+    found = [
+        Sound(round(rewind.first * ms), "rewind", _REWIND_GAIN_DB,
+              lasts_ms=round((rewind.last - rewind.first) * ms) + _TAPE_STOPS_MS)
+        for rewind in line.rewinds
+    ]
+    found += [Sound(round(message.sent * ms), "pop", _SENT_GAIN_DB) for message in line.messages]
+    return [sound for sound in found if not any(
+        asked.kind == sound.kind and abs(asked.at_ms - sound.at_ms) <= _SAME_SOUND_MS
+        for asked in line.sounds)]
 
 
 def _music_silences(line: Timeline, music: Music) -> list[tuple[int, int]]:

@@ -127,6 +127,37 @@ async def test_a_black_puts_the_picture_out_and_leaves_the_voice(numbered, tmp_p
     assert beep > -20 > -40 > before
 
 
+# --- message: a sentence written in a bubble, then sent ------------------------
+
+
+async def test_a_message_is_typed_then_turns_white_and_rises(numbered, tmp_path):
+    words = [{"at": 0, "text": "tu"}, {"at": 200, "text": "rentres"}, {"at": 480, "text": "quand"}]
+    raw = clip(
+        1600, picture(0, 1600, 1000), voice=[{"at": 0, "from": 1600, "to": 1980}],
+        captions=[{"at": 0, "until": 1600, "text": "mot", "y": 700, "size": 78, "style": "word"}],
+        messages=[{"at": 0, "until": 1200, "who": "elle", "words": words, "sent": 800}])
+    done, frames = await drawn(raw, numbered, tmp_path)
+
+    def white(frame: bytes) -> int:
+        """In the bubble: under its name, on the right, clear of the numbers of the source."""
+        return sum(frame[y * WIDTH + x] > 225
+                   for y in range(1240, 1500, 3) for x in range(300, 960, 3))
+
+    typed = [white(frame) for frame in frames]
+    assert typed[1] < typed[7] < typed[14] < typed[19]
+    # On the frame it is sent the whole bubble is white, and the letters are dark.
+    assert typed[20] > 5 * typed[19]
+    first, settled = (ink(frame, 235)[4] for frame in (frames[20], frames[27]))
+    assert first - settled > 30
+    # The caption is silent while the bubble speaks, and comes back after it.
+    caption = [ink(frames[n], 235)[3] < 760 for n in (0, 10, 25, 29, 30, 35)]
+    assert caption == [False] * 4 + [True] * 2
+    # A light sound says it left: nothing else is heard there.
+    samples = await sound_of(done.path)
+    pop, before = (decibels(power(samples[ms * 48:(ms + 30) * 48])) for ms in (800, 740))
+    assert pop - before > 15
+
+
 # --- rewind: what was just seen runs backwards ---------------------------------
 
 

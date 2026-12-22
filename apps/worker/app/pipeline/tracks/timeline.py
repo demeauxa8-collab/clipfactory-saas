@@ -22,12 +22,14 @@ LONGEST_CLIP_MS = 180_000
 Tone = Literal["phone"]
 Look = Literal["none", "bw", "alarm"]
 Ground = Literal["black", "face"]
+Side = Literal["left", "right"]
 Enter = Literal["cut", "flash"]
 Style = Literal["word", "big", "direction"]
 LOOKS, ENTERS, STYLES = ("none", "bw", "alarm"), ("cut", "flash"), ("word", "big", "direction")
-GROUNDS, TONES = ("black", "face"), ("phone",)
+GROUNDS, TONES, SIDES = ("black", "face"), ("phone",), ("left", "right")
 # A black shorter than this is a glitch, and longer than that a broken video.
 CARD_MS, BLACK_MS, REWIND_MS = (400, 3000), (120, 1500), (200, 1200)
+MESSAGE_MS = (600, 8000)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
 
 
@@ -119,7 +121,7 @@ class Caption:
 
 
 @dataclass(frozen=True)
-class CardWord:
+class Word:
     first: int
     text: str
 
@@ -130,8 +132,23 @@ class Card:
 
     first: int
     last: int
-    words: tuple[CardWord, ...]
+    words: tuple[Word, ...]
     on: Ground = "black"
+
+
+@dataclass(frozen=True)
+class Message:
+    """A sentence somebody is quoted for, written in a bubble and then sent.
+
+    A drawing, and it looks like one: no name, no time, nothing of a real application."""
+
+    first: int
+    last: int
+    words: tuple[Word, ...]
+    who: str
+    side: Side
+    sent: int                 # the frame it leaves on
+    y: int                    # the middle of the bubble
 
 
 @dataclass(frozen=True)
@@ -183,6 +200,7 @@ class Timeline:
     cards: tuple[Card, ...] = ()
     blacks: tuple[Black, ...] = ()
     rewinds: tuple[Rewind, ...] = ()
+    messages: tuple[Message, ...] = ()
     music: Music | None = None
 
     def covered(self, frame: int) -> bool:
@@ -388,21 +406,40 @@ def read_timeline(raw: object) -> Timeline:
                        round(fields.number("size", 16, 400, 64)),
                        fields.choice("style", STYLES, "unknown_style", "word"))
 
-    def card(fields: _Fields) -> Card:
-        first, last = lasting(fields, CARD_MS, "card_too_short_or_too_long")
-
-        def word(item: _Fields) -> CardWord:
+    def said(fields: _Fields, first: int, last: int, most: int) -> tuple[Word, ...]:
+        """The words of a sentence, each on the frame it is said."""
+        def word(item: _Fields) -> Word:
             at = _frame(item.ms("at"), fps)
             if not first <= at < last:
-                item.fail("outside_its_card", field="at")
-            return CardWord(at, item.text("text", 40).strip())
+                item.fail("outside_its_sentence", field="at")
+            return Word(at, item.text("text", 40).strip())
 
         words = tuple(fields.items("words", word, needed=True))
-        if not 1 <= len(words) <= 16:
-            fields.fail("card_needs_1_to_16_words", f"{len(words)} given", "words")
+        if not 1 <= len(words) <= most:
+            fields.fail("too_few_or_too_many_words", f"{len(words)}, 1 to {most}", "words")
         if any(b.first < a.first for a, b in pairwise(words)):
             fields.fail("words_out_of_order", field="words")
-        return Card(first, last, words, fields.choice("on", GROUNDS, "unknown_ground", "black"))
+        return words
+
+    def card(fields: _Fields) -> Card:
+        first, last = lasting(fields, CARD_MS, "card_too_short_or_too_long")
+        return Card(first, last, said(fields, first, last, 16),
+                    fields.choice("on", GROUNDS, "unknown_ground", "black"))
+
+    def message(fields: _Fields) -> Message:
+        first, last = lasting(fields, MESSAGE_MS, "message_too_short_or_too_long")
+        words = said(fields, first, last, 30)
+        who = fields.text("who", 16).strip().upper()
+        # It leaves when it is written, and stays long enough to be seen leaving.
+        sent = min(last - 1, (words[-1].first if words else first) + _frame(400, fps))
+        if (asked := fields.maybe_ms("sent")) is not None:
+            sent = _frame(asked, fps)
+            if words and not words[-1].first <= sent < last:
+                fields.fail("sent_before_it_is_written", f"{asked} ms", "sent")
+        return Message(
+            first, last, words, who,
+            side=fields.choice("side", SIDES, "unknown_side", "right" if who == "ELLE" else "left"),
+            sent=sent, y=round(fields.number("y", 300, 1500, 1320)))
 
     def rewind(fields: _Fields) -> Rewind:
         first, last = lasting(fields, REWIND_MS, "rewind_too_short_or_too_long")
@@ -443,6 +480,7 @@ def read_timeline(raw: object) -> Timeline:
         blacks=tuple(top.items("blacks", lambda fields: Black(
             *lasting(fields, BLACK_MS, "black_too_short_or_too_long")))),
         rewinds=tuple(top.items("rewinds", rewind)),
+        messages=tuple(top.items("messages", message)),
         music=top.one("music", music),
     )
     top.done()

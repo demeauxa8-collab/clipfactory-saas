@@ -66,11 +66,13 @@ UNDER = Shadow()
 
 @dataclass(frozen=True)
 class Tile:
-    """A small picture, and the point of it that goes where the text was asked."""
+    """A small picture, and the point of it that goes where the text was asked: the middle
+    of the line, or its first letter ``start`` pixels from the left."""
 
     image: Image.Image
     x: int
     y: int
+    start: int = 0
 
     def onto(self, canvas: Image.Image, x: float, y: float) -> None:
         left, top = round(x) - self.x, round(y) - self.y
@@ -78,6 +80,9 @@ class Tile:
         cut = (max(0, -left), max(0, -top))
         if cut[0] < self.image.width and cut[1] < self.image.height:
             canvas.alpha_composite(self.image, (left + cut[0], top + cut[1]), cut)
+
+    def from_left(self, canvas: Image.Image, x: float, y: float) -> None:
+        self.onto(canvas, x + self.x - self.start, y)
 
 
 @lru_cache(maxsize=256)
@@ -177,7 +182,7 @@ def line(
     paint.putalpha(ink)
     image.alpha_composite(paint)
     image.alpha_composite(emojis)
-    return Tile(image, box[0] // 2, margin + (up + down) // 2)
+    return Tile(image, box[0] // 2, margin + (up + down) // 2, margin)
 
 
 def fitted(text: str, face: Face, size: int, limit: float, tracking: float = 0.0) -> int:

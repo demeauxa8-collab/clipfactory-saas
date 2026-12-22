@@ -87,8 +87,9 @@ def test_a_card_says_what_is_wrong_with_it():
     assert (item.first, item.last, item.on) == (10, 35, "black")
     assert [(word.first, word.text) for word in item.words] == [(10, "une"), (18, "phrase")]
     assert refused(card(until=600)) == [
-        ("card_too_short_or_too_long", "cards[0]"), ("outside_its_card", "cards[0].words[1].at")]
-    assert refused(card(words=[])) == [("card_needs_1_to_16_words", "cards[0].words")]
+        ("card_too_short_or_too_long", "cards[0]"),
+        ("outside_its_sentence", "cards[0].words[1].at")]
+    assert refused(card(words=[])) == [("too_few_or_too_many_words", "cards[0].words")]
     assert refused(card(on="green")) == [("unknown_ground", "cards[0].on")]
     assert refused(card(words=[{"at": 800, "text": "à"}, {"at": 500, "text": "rebours"}])) == [
         ("words_out_of_order", "cards[0].words")]
@@ -103,6 +104,25 @@ def test_a_black_is_a_blink_not_a_breakdown():
     assert [(item.first, item.last) for item in read_timeline(raw).blacks] == [(10, 23)]
     assert refused(black(480)) == [("black_too_short_or_too_long", "blacks[0]")]
     assert refused(black(1960)) == [("black_too_short_or_too_long", "blacks[0]")]
+
+
+def test_a_message_is_written_before_it_is_sent():
+    def message(**changes):
+        words = [{"at": 200, "text": "tu"}, {"at": 900, "text": "rentres"}]
+        return lambda raw: raw.update(messages=[
+            {"at": 200, "until": 1800, "who": "elle", "words": words} | changes])
+
+    raw = copy.deepcopy(GOOD)
+    message()(raw)
+    [item] = read_timeline(raw).messages
+    assert (item.first, item.last, item.sent) == (5, 45, 33)
+    assert (item.who, item.side) == ("ELLE", "right")
+    message(who="lui", sent=1000)(raw)
+    [item] = read_timeline(raw).messages
+    assert (item.who, item.side, item.sent) == ("LUI", "left", 25)
+    assert refused(message(sent=600)) == [("sent_before_it_is_written", "messages[0].sent")]
+    assert refused(message(side="middle")) == [("unknown_side", "messages[0].side")]
+    assert refused(message(until=600))[0] == ("message_too_short_or_too_long", "messages[0]")
 
 
 def test_a_tape_needs_something_to_run_back_over():
