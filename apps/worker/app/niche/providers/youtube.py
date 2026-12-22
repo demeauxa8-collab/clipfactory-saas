@@ -7,11 +7,20 @@ from datetime import UTC, datetime
 import httpx
 
 from ..budget import Budget
-from ..models import EVIDENCE_TTL, Evidence, ResearchError, duration_seconds, parse_date
+from ..models import (
+    EVIDENCE_TTL,
+    Evidence,
+    ResearchError,
+    add_view_velocity,
+    duration_seconds,
+    parse_date,
+)
 from ..settings import NicheSettings
 
 
 class YouTubeProvider:
+    name = "youtube"
+
     def __init__(self, settings: NicheSettings, budget: Budget) -> None:
         self.settings = settings
         self.budget = budget
@@ -61,11 +70,12 @@ class YouTubeProvider:
                 "search",
                 self.settings.niche_youtube_search_units,
                 part="snippet",
-                q=niche,
+                q=f"{niche} #shorts",
                 type="video",
+                videoDuration="short",
                 relevanceLanguage=lang,
-                maxResults=self.settings.niche_max_videos,
-                order="relevance",
+                maxResults=self.settings.niche_youtube_candidates,
+                order="viewCount",
             )
             ids = list(
                 dict.fromkeys(
@@ -73,7 +83,7 @@ class YouTubeProvider:
                     for item in result["items"]
                     if isinstance(item, dict) and isinstance(item.get("id"), dict)
                 )
-            )[: self.settings.niche_max_videos]
+            )[: self.settings.niche_youtube_candidates]
             ids = [v for v in ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", v)]
             if not ids:
                 return []
@@ -87,9 +97,13 @@ class YouTubeProvider:
         now = datetime.now(UTC)
         evidence = []
         try:
-            for item in details["items"][: self.settings.niche_max_videos]:
+            seen = set()
+            for item in details["items"][: self.settings.niche_youtube_candidates]:
                 if item["id"] not in ids:
                     raise ValueError("unrequested video")
+                if item["id"] in seen:
+                    continue
+                seen.add(item["id"])
                 snippet, stats = item["snippet"], item["statistics"]
                 if not isinstance(snippet, dict) or not isinstance(stats, dict):
                     raise ValueError("invalid video metadata")
@@ -104,14 +118,24 @@ class YouTubeProvider:
                             raise ValueError("invalid count")
                         metrics[target] = int(stats[source])
                 metrics["duration_seconds"] = duration_seconds(item["contentDetails"]["duration"])
+                if (
+                    not 0
+                    < metrics["duration_seconds"]
+                    <= self.settings.niche_short_max_duration_seconds
+                ):
+                    continue
+                published = parse_date(snippet.get("publishedAt"))
+                if published and published > now:
+                    continue
+                metrics = add_view_velocity(metrics, published, now)
                 excerpt = snippet.get("description", "")[: self.settings.niche_excerpt_chars]
                 evidence.append(
                     Evidence(
-                        kind="youtube_video",
-                        url=f"https://www.youtube.com/watch?v={item['id']}",
+                        kind="youtube_short",
+                        url=f"https://www.youtube.com/shorts/{item['id']}",
                         title=snippet["title"][:500],
                         channel=snippet.get("channelTitle", "")[:200],
-                        published_at=parse_date(snippet.get("publishedAt")),
+                        published_at=published,
                         metrics=metrics,
                         fetched_at=now,
                         expires_at=now + EVIDENCE_TTL,
@@ -123,4 +147,8 @@ class YouTubeProvider:
             raise ResearchError(
                 "youtube_invalid_response", "YouTube metadata is malformed."
             ) from exc
-        return evidence
+        return sorted(
+            evidence,
+            key=lambda e: (e.metrics.get("views_per_day", -1), e.metrics.get("view_count", -1)),
+            reverse=True,
+        )[: self.settings.niche_max_videos]

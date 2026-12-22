@@ -60,8 +60,10 @@ class ResearchRepository:
                     """
                     insert into niche_evidence
                       (id,run_id,kind,url,title,channel,published_at,
-                       metrics,fetched_at,expires_at,excerpt,content_hash)
-                    values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12)
+                       metrics,fetched_at,expires_at,excerpt,content_hash,source,provider,analysis)
+                    values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15::jsonb)
+                    on conflict (run_id,url) do update
+                      set analysis = excluded.analysis, content_hash = excluded.content_hash
                 """,
                     e.id,
                     run_id,
@@ -75,6 +77,9 @@ class ResearchRepository:
                     e.expires_at,
                     e.excerpt,
                     e.content_hash,
+                    e.source,
+                    e.provider,
+                    e.analysis.model_dump_json(),
                 )
 
     async def finish(

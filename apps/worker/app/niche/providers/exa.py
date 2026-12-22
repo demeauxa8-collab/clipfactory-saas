@@ -12,6 +12,8 @@ from ..validator import clean_untrusted_text
 
 
 class ExaProvider:
+    name = "exa"
+
     def __init__(self, settings: NicheSettings, budget: Budget) -> None:
         self.settings = settings
         self.budget = budget
@@ -63,6 +65,8 @@ class ExaProvider:
                 evidence.append(
                     Evidence(
                         kind="web_page",
+                        source="exa",
+                        provider="exa",
                         url=url,
                         title=clean_untrusted_text(item["title"], 500),
                         published_at=parse_date(item.get("publishedDate")),

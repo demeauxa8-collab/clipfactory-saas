@@ -26,6 +26,7 @@ from app.niche.models import (
 )
 from app.niche.providers.exa import ExaProvider
 from app.niche.providers.youtube import YouTubeProvider
+from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings, get_niche_settings
 from app.niche.synthesis import synthesize
 from app.niche.validator import build_profile, clean_untrusted_text, validate_synthesis
@@ -45,6 +46,11 @@ def settings(monkeypatch):
         exa_api_key="fixture",
     )
     monkeypatch.setattr(openrouter, "get_settings", lambda: result)
+
+    async def keep_api_evidence(self, evidence, lang):
+        return evidence
+
+    monkeypatch.setattr(YtDlpMetadataProvider, "enrich", keep_api_evidence)
     return result
 
 
@@ -242,7 +248,14 @@ async def test_youtube_official_metadata_and_quota(settings, lang):
     )
     budget = Budget(settings.niche_max_cost_usd)
     result = await YouTubeProvider(settings, budget).search("podcast", lang)
-    assert result[0].metrics == {"view_count": 500, "like_count": 10, "duration_seconds": 90}
+    assert {k: v for k, v in result[0].metrics.items() if k != "views_per_day"} == {
+        "view_count": 500,
+        "like_count": 10,
+        "duration_seconds": 90,
+    }
+    assert result[0].metrics["views_per_day"] > 0
+    assert result[0].kind == "youtube_short"
+    assert search.calls[0].request.url.params["videoDuration"] == "short"
     assert result[0].expires_at - result[0].fetched_at == timedelta(days=30)
     assert len(result[0].excerpt) == 500
     assert (

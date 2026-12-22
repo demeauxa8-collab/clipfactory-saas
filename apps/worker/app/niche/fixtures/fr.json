@@ -2,8 +2,8 @@
   "evidence": [
     {
       "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      "kind": "youtube_video",
-      "url": "https://www.youtube.com/watch?v=fixture0001",
+      "kind": "youtube_short",
+      "url": "https://www.youtube.com/shorts/fixture0001",
       "title": "Raconter son travail avec clarté",
       "channel": "Example channel",
       "published_at": "2026-12-01T12:00:00Z",
@@ -17,6 +17,8 @@
     {
       "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       "kind": "web_page",
+      "source": "exa",
+      "provider": "exa",
       "url": "https://example.com/audience",
       "title": "Example audience research",
       "excerpt": "Le public cherche des récits concrets et des conseils accessibles.",

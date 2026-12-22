@@ -67,6 +67,7 @@ class Claim(BaseModel):
         "working",
         "hook_patterns",
         "structures",
+        "calls_to_action",
         "norms",
         "sensitive",
     ]
@@ -120,24 +121,45 @@ def validate_synthesis(
             raise ResearchError(
                 "niche_invalid_citation", "Vocabulary must occur in the cited evidence."
             )
-        if claim.category == "hook_patterns" and any(e.kind != "youtube_video" for e in selected):
+        if claim.category in ("hook_patterns", "structures", "calls_to_action") and any(
+            e.kind == "web_page" for e in selected
+        ):
             raise ResearchError("niche_invalid_citation", "Hook patterns require video evidence.")
+        if claim.category == "structures" and not any(
+            e.analysis.subtitles_status == "available" for e in selected
+        ):
+            raise ResearchError("niche_invalid_citation", "Structures require timed subtitles.")
+        if claim.category == "calls_to_action" and not any(e.analysis.cta_text for e in selected):
+            raise ResearchError("niche_invalid_citation", "Calls to action require observed text.")
         item = {"id": str(uuid4()), "category": claim.category, "text": text, "evidence_ids": ids}
         # These fields never come from the LLM.
         item["sources"] = [
             {
                 "evidence_id": str(e.id),
+                "kind": e.kind,
+                "platform": e.platform,
+                "source": e.source,
+                "provider": e.provider,
                 "url": e.url,
                 "title": e.title,
                 "channel": e.channel,
                 "published_at": e.published_at.isoformat() if e.published_at else None,
                 "fetched_at": e.fetched_at.isoformat(),
                 "metrics": e.metrics,
+                "observations": {
+                    "fetched_at": e.analysis.fetched_at.isoformat()
+                    if e.analysis.fetched_at
+                    else None,
+                    "subtitles_status": e.analysis.subtitles_status,
+                    "hook_text": e.analysis.hook_text,
+                    "cta_text": e.analysis.cta_text,
+                },
             }
             for e in selected
         ]
         if claim.category == "hook_patterns":
-            item["example_text"] = selected[0].title
+            item["example_text"] = selected[0].analysis.hook_text or selected[0].title
+            item["example_basis"] = "subtitles" if selected[0].analysis.hook_text else "title"
         items.append(item)
     return items
 
@@ -150,8 +172,10 @@ def build_profile(
     *,
     expires_at: datetime,
     gaps: list[str] | None = None,
+    inspiration_urls: list[str] | None = None,
+    third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
-    videos = [e for e in evidence if e.kind == "youtube_video"]
+    videos = [e for e in evidence if e.kind != "web_page"]
     durations = sorted(
         e.metrics["duration_seconds"] for e in videos if "duration_seconds" in e.metrics
     )
@@ -172,7 +196,7 @@ def build_profile(
         else f"across {len(videos)} sampled videos"
     )
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "niche_key": niche,
         "lang": lang,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -188,14 +212,44 @@ def build_profile(
         },
         "coverage": {
             "sources_used": sorted({e.kind for e in evidence}),
+            "platforms": sorted({e.platform for e in evidence}),
+            "by_source": {
+                source: {
+                    "evidence_ids": [str(e.id) for e in evidence if e.source == source],
+                    "platforms": sorted({e.platform for e in evidence if e.source == source}),
+                }
+                for source in sorted({e.source for e in evidence})
+            },
+            "by_platform": {
+                platform: {
+                    "evidence_ids": [str(e.id) for e in videos if e.platform == platform],
+                    "n_videos": sum(e.platform == platform for e in videos),
+                    "n_with_subtitles": sum(
+                        e.platform == platform and e.analysis.subtitles_status == "available"
+                        for e in videos
+                    ),
+                }
+                for platform in sorted({e.platform for e in videos})
+            },
+            "client_inspiration_evidence_ids": [
+                str(e.id) for e in evidence if e.url in (inspiration_urls or [])
+            ],
+            "third_party_discovery": third_party_status,
+            "youtube_shorts_classification": "candidates_duration_only_not_verified_shorts",
+            "velocity_definition": (
+                "view_count / days_between_publication_and_fetch; lifetime_average"
+            ),
             "n_videos_analyzed": len(videos),
             "sample_label": label,
             "gaps": list(
                 dict.fromkeys(
                     [
                         *(gaps or []),
-                        "titles_and_descriptions_only",
-                        "no_transcript_or_comments",
+                        *(
+                            ["titles_and_descriptions_only", "no_transcript_or_comments"]
+                            if not any(e.analysis.subtitles_status == "available" for e in videos)
+                            else ["subtitle_samples_only", "no_comments"]
+                        ),
                         "not_representative_of_entire_niche",
                         "no_trend_or_saturation_measurement",
                     ]

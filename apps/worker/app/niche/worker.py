@@ -20,8 +20,10 @@ from redis.exceptions import RedisError
 
 from .budget import Budget
 from .models import ResearchError
+from .providers.discovery import DiscoveryProvider, ThirdPartyDiscoveryProvider
 from .providers.exa import ExaProvider
 from .providers.youtube import YouTubeProvider
+from .providers.ytdlp_metadata import YtDlpMetadataProvider
 from .repository import ResearchRepository
 from .settings import NicheSettings, get_niche_settings
 from .synthesis import synthesize
@@ -31,7 +33,13 @@ QUEUE_KEY = "clipfactory:niche:queue"
 log = structlog.get_logger()
 
 
-async def process_run(run, repository: ResearchRepository, settings: NicheSettings) -> None:
+async def process_run(
+    run,
+    repository: ResearchRepository,
+    settings: NicheSettings,
+    *,
+    discovery_adapter: DiscoveryProvider | None = None,
+) -> None:
     async def checkpoint(cost: Decimal, quota: int) -> None:
         await repository.checkpoint(run["id"], cost, quota)
 
@@ -39,16 +47,35 @@ async def process_run(run, repository: ResearchRepository, settings: NicheSettin
     evidence, items, gaps, hashes = [], [], [], []
     error_code = None
     try:
-        for step, provider in (
+        metadata = YtDlpMetadataProvider(settings, budget)
+        semaphore = asyncio.Semaphore(settings.niche_metadata_concurrency)
+        providers: tuple[tuple[str, DiscoveryProvider], ...] = (
             ("youtube", YouTubeProvider(settings, budget)),
             ("exa", ExaProvider(settings, budget)),
-        ):
+            ("third_party", ThirdPartyDiscoveryProvider(settings, budget, discovery_adapter)),
+        )
+        for step, provider in providers:
             await repository.step(run["id"], step)
             try:
                 collected = await provider.search(run["niche_key"], run["lang"])
+                known_urls = {e.url for e in evidence}
+                collected = [e for e in collected if e.url not in known_urls]
+                if step == "youtube":
+                    # Preserve official evidence before optional subtitle work.
+                    await repository.evidence(run["id"], collected)
+
+                    async def enrich(e, semaphore=semaphore):
+                        async with semaphore:
+                            return await metadata.enrich(e, run["lang"])
+
+                    async with asyncio.TaskGroup() as group:
+                        tasks = [group.create_task(enrich(e)) for e in collected]
+                    collected = [task.result() for task in tasks]
                 await repository.evidence(run["id"], collected)
                 evidence.extend(collected)
-                if not collected:
+                if not collected and (
+                    step != "third_party" or settings.niche_third_party_discovery_enabled
+                ):
                     gaps.append(f"{step}_empty")
             except ResearchError as exc:
                 if exc.code == "niche_cost_limit":
@@ -58,6 +85,32 @@ async def process_run(run, repository: ResearchRepository, settings: NicheSettin
                 )
                 gaps.append(exc.code)
                 error_code = exc.code
+        # Client examples are private to this run. They never enter provider queries
+        # or the generic cross-campaign cache, and each URL can fail independently.
+        await repository.step(run["id"], "inspirations")
+        known_urls = {e.url for e in evidence}
+        requests = [
+            (i, u) for i, u in enumerate(run.get("inspiration_urls", [])) if u not in known_urls
+        ]
+
+        async def collect_inspiration(url):
+            async with semaphore:
+                try:
+                    return await metadata.collect(url, run["lang"])
+                except ResearchError as exc:
+                    return exc
+
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(collect_inspiration(url)) for _, url in requests]
+        results = [task.result() for task in tasks]
+        for (index, _url), result in zip(requests, results, strict=True):
+            if isinstance(result, ResearchError):
+                log.warning("niche.inspiration_failed", index=index, code=result.code)
+                gaps.append(f"inspiration_{index + 1}_{result.code}")
+                error_code = result.code
+            else:
+                await repository.evidence(run["id"], [result])
+                evidence.append(result)
         await repository.step(run["id"], "synthesis")
         items, synthesis_gaps, hashes = await synthesize(
             evidence, run["niche_key"], run["lang"], settings, budget
@@ -77,11 +130,31 @@ async def process_run(run, repository: ResearchRepository, settings: NicheSettin
         await repository.finish(run, status="failed", error_code="niche_internal_error")
         raise
     profile = build_profile(
-        run["niche_key"], run["lang"], items, evidence, expires_at=run["expires_at"], gaps=gaps
+        run["niche_key"],
+        run["lang"],
+        items,
+        evidence,
+        expires_at=run["expires_at"],
+        gaps=gaps,
+        inspiration_urls=run.get("inspiration_urls", []),
+        third_party_status=(
+            "disabled_no_approved_provider"
+            if not settings.niche_third_party_discovery_enabled
+            else "adapter_supplied"
+            if discovery_adapter is not None
+            else "unavailable_no_approved_provider"
+        ),
     )
     status = "completed" if items and not gaps else "partial"
     request_hash = hashlib.sha256(
-        json.dumps({"niche": run["niche_key"], "lang": run["lang"]}, sort_keys=True).encode()
+        json.dumps(
+            {
+                "niche": run["niche_key"],
+                "lang": run["lang"],
+                "inspiration_urls": run.get("inspiration_urls", []),
+            },
+            sort_keys=True,
+        ).encode()
     ).hexdigest()
     await repository.finish(
         run,

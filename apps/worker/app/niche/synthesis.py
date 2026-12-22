@@ -71,8 +71,17 @@ async def synthesize(
         {
             "evidence_id": str(e.id),
             "kind": e.kind,
+            "platform": e.platform,
+            "source": e.source,
+            "provider": e.provider,
             "title": clean_untrusted_text(e.title),
             "excerpt": clean_untrusted_text(e.excerpt, settings.niche_excerpt_chars),
+            "observations": {
+                "subtitles_status": e.analysis.subtitles_status,
+                "hook_text": e.analysis.hook_text,
+                "cta_text": e.analysis.cta_text,
+                "subtitle_cues": [c.model_dump() for c in e.analysis.subtitle_cues],
+            },
         }
         for e in evidence
     ]
@@ -84,6 +93,10 @@ async def synthesize(
         "Only evidence_ids may contain digits. Do not invent vocabulary or hook examples. "
         "Do not claim trends, saturation, causality or predict virality. "
         "Hook text describes a formula, not a quotation; examples are joined by code. "
+        "Distinguish platforms and sources. A client example does not prove a platform trend. "
+        "Analyze structures only from available timed subtitles; do not infer visual edits. "
+        "Use calls_to_action only with an observed cta_text. "
+        "Never describe a title as speech from the opening seconds. "
         f"Write in {'French' if lang == 'fr' else 'English'}, "
         f"with at most {settings.niche_max_items} items "
         f"of at most {settings.niche_item_chars} characters. "
