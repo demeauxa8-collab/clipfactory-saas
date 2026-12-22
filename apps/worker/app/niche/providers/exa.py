@@ -19,8 +19,6 @@ class ExaProvider:
         self.budget = budget
 
     async def search(self, niche: str, lang: str) -> list[Evidence]:
-        if not self.settings.exa_api_key:
-            raise ResearchError("niche_research_unavailable", "EXA_API_KEY is required.")
         reserve = (
             self.settings.niche_exa_search_cost_usd
             + self.settings.niche_exa_page_cost_usd * self.settings.niche_web_results

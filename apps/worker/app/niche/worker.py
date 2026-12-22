@@ -53,7 +53,8 @@ async def process_run(
         semaphore = asyncio.Semaphore(settings.niche_metadata_concurrency)
         providers: tuple[tuple[str, DiscoveryProvider], ...] = (
             ("youtube", YouTubeProvider(settings, budget)),
-            ("exa", ExaProvider(settings, budget)),
+            # Web pages are a complement: without a key, the profile says so and stands.
+            *([("exa", ExaProvider(settings, budget))] if settings.exa_api_key else []),
             ("third_party", ThirdPartyDiscoveryProvider(settings, budget, discovery_adapter)),
         )
         for step, provider in providers:
@@ -145,6 +146,7 @@ async def process_run(
         expires_at=run["expires_at"],
         gaps=gaps,
         client_urls=client_urls,
+        web_search=bool(settings.exa_api_key),
         third_party_status=(
             "disabled_no_approved_provider"
             if not settings.niche_third_party_discovery_enabled
@@ -235,11 +237,11 @@ async def consume(
 
 async def serve() -> None:
     settings = get_niche_settings()
-    keys = (settings.youtube_api_key, settings.exa_api_key, settings.openrouter_api_key)
+    keys = (settings.youtube_api_key, settings.openrouter_api_key)
     if settings.niche_research_enabled and not all(keys):
         raise ResearchError(
             "niche_research_unavailable",
-            "YOUTUBE_API_KEY, EXA_API_KEY and OPENROUTER_API_KEY are required.",
+            "YOUTUBE_API_KEY and OPENROUTER_API_KEY are required.",
         )
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

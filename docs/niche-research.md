@@ -32,6 +32,10 @@ processes. While it is false, the API answers 503 before writing anything and th
 worker claims no run: it calls no provider, needs no key, and only applies the
 retention rules. Existing results stay readable.
 
+YouTube and OpenRouter keys are required once enabled. Without an Exa key, web pages are
+not searched: `coverage.gaps` contains `web_search_not_configured` and the run still
+completes.
+
 The API reads `app.niche_settings.NicheSettings`. The research worker extends the
 existing worker settings through `app.niche.settings.NicheSettings`. Provider keys
 belong to the worker only.
@@ -40,7 +44,7 @@ belong to the worker only.
 | --- | --- | --- |
 | `NICHE_RESEARCH_ENABLED` | `false` | Master switch, API and worker |
 | `YOUTUBE_API_KEY` | empty | Official YouTube Data API key (worker) |
-| `EXA_API_KEY` | empty | Exa search key (worker) |
+| `EXA_API_KEY` | empty | Exa search key (worker), optional |
 | `OPENROUTER_API_KEY` | empty | Existing synthesis client (worker) |
 | `NICHE_MAX_COST_USD` | `0.20` | Maximum reservation per run |
 | `NICHE_DAILY_RUNS_PER_ACCOUNT` | `3` | Runs per account and per day (API) |

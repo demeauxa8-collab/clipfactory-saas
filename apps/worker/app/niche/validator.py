@@ -193,6 +193,7 @@ def build_profile(
     expires_at: datetime,
     gaps: list[str] | None = None,
     client_urls: Collection[str] = (),
+    web_search: bool = True,
     third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
     videos = [e for e in evidence if e.kind != "web_page"]
@@ -265,6 +266,7 @@ def build_profile(
                 dict.fromkeys(
                     [
                         *(gaps or []),
+                        *([] if web_search else ["web_search_not_configured"]),
                         *(
                             ["titles_and_descriptions_only", "no_transcript_or_comments"]
                             if not any(e.analysis.subtitles_status == "available" for e in videos)

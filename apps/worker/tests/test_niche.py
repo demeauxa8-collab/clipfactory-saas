@@ -397,7 +397,7 @@ async def test_exa_errors(settings, status, body, code):
 
 
 @respx.mock
-async def test_empty_web_results_and_missing_keys(settings):
+async def test_empty_web_results_and_missing_youtube_key(settings):
     route = respx.post(settings.niche_exa_base_url + "/search").mock(
         return_value=httpx.Response(200, json={"results": []})
     )
@@ -405,12 +405,10 @@ async def test_empty_web_results_and_missing_keys(settings):
         await ExaProvider(settings, Budget(settings.niche_max_cost_usd)).search("podcast", "fr")
         == []
     )
-    settings.exa_api_key = ""
     settings.youtube_api_key = ""
-    for provider in (ExaProvider, YouTubeProvider):
-        with pytest.raises(ResearchError) as error:
-            await provider(settings, Budget(settings.niche_max_cost_usd)).search("podcast", "fr")
-        assert error.value.code == "niche_research_unavailable"
+    with pytest.raises(ResearchError) as error:
+        await YouTubeProvider(settings, Budget(Decimal("1"))).search("podcast", "fr")
+    assert error.value.code == "niche_research_unavailable"
     assert route.call_count == 1
 
 
@@ -515,6 +513,30 @@ async def test_disabled_research_claims_nothing_and_still_purges(settings):
     client.blpop.assert_not_awaited()
 
 
+@pytest.mark.parametrize("key", ["", "fixture"])
+async def test_web_search_is_a_declared_optional_source(settings, evidence, monkeypatch, key):
+    settings.exa_api_key = key
+    web = AsyncMock(return_value=evidence[1:])
+    monkeypatch.setattr(ExaProvider, "search", web)
+    monkeypatch.setattr(YouTubeProvider, "search", AsyncMock(return_value=evidence[:1]))
+    items = validate_synthesis(payload(evidence), evidence)
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=(items, [], [])))
+    repo = AsyncMock()
+    run = {
+        "id": "run",
+        "campaign_id": "campaign",
+        "niche_key": "podcast",
+        "lang": "fr",
+        "max_cost_usd": Decimal("0.20"),
+        "expires_at": evidence[0].expires_at,
+    }
+    await process_run(run, repo, settings)
+    result = repo.finish.call_args.kwargs
+    assert result["status"] == "completed" and web.await_count == bool(key)
+    gaps = result["profile"]["coverage"]["gaps"]
+    assert ("web_search_not_configured" in gaps) is not bool(key)
+
+
 async def test_cancelled_run_is_marked_interrupted(settings):
     repo = AsyncMock()
     repo.step.side_effect = asyncio.CancelledError()
@@ -598,7 +620,7 @@ async def test_invalid_queue_messages_and_redis_outage_are_logged(settings, monk
 
 
 async def test_provider_keys_are_required_only_when_enabled(settings, monkeypatch):
-    settings.youtube_api_key = ""
+    settings.exa_api_key = settings.youtube_api_key = ""
     connect = AsyncMock(side_effect=ConnectionError("reached the database"))
     monkeypatch.setattr(worker_module, "get_niche_settings", lambda: settings)
     monkeypatch.setattr(worker_module.asyncpg, "create_pool", connect)
@@ -607,6 +629,9 @@ async def test_provider_keys_are_required_only_when_enabled(settings, monkeypatc
     assert error.value.code == "niche_research_unavailable"
     settings.niche_research_enabled = False
     with pytest.raises(ConnectionError):
+        await worker_module.serve()
+    settings.niche_research_enabled, settings.youtube_api_key = True, "fixture"
+    with pytest.raises(ConnectionError):  # EXA_API_KEY alone may be missing.
         await worker_module.serve()
 
 
