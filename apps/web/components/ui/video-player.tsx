@@ -260,6 +260,7 @@ export function VideoPlayer({
     <div
       ref={rootRef}
       className={cn(styles.root, className)}
+      data-playing={isPlaying}
       role="region"
       tabIndex={0}
       aria-label={t("video.region", { title })}
