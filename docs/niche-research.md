@@ -9,20 +9,21 @@ Video/audio downloads and automatic TikTok/Instagram discovery are disabled.
 
 ## Configuration and process
 
-Apply the `db/migrations/20261222140*_niche_*.sql` files in name order, after the billing
-(`20261222100000`–`100200`) and agency (`20261222130000`–`130600`) migrations.
+Apply the `db/migrations/20261222150*_niche_*.sql` files in name order, after the billing
+(`20261222100000`–`100200`), agency (`20261222130000`–`130700`) and workspace
+(`20261222140000`) migrations. If a newer version is already applied, renumber them first.
 
-`20261222140000_niche_research.sql` creates the research tables.
+`20261222150000_niche_research.sql` creates the research tables.
 It adds `niche_research_runs`, `niche_evidence`, `niche_profiles`, their indexes,
 owner-only read policies, service-role write grants, citation/decision validation,
 and `public.purge_expired_niche_data()`. It does not change signup, billing,
 existing policies, or the campaigns table. The new migration can be reapplied.
 
-`20261222140100_niche_discovery_sources.sql` adds
+`20261222150100_niche_discovery_sources.sql` adds
 the run's `inspiration_urls` snapshot and evidence `source`, `provider`, `analysis`,
 extends evidence kinds, and purges expired input URLs.
 
-`20261222140200_niche_research_usage.sql` adds the ledger behind the daily ceilings.
+`20261222150200_niche_research_usage.sql` adds the ledger behind the daily ceilings.
 
 All of them are idempotent and preserve the original tables' policies and signup
 function.

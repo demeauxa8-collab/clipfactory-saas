@@ -229,11 +229,14 @@ async def make_run(db, settings, lang="fr", other=False):
     )
 
 
-def test_research_migrations_follow_the_billing_and_agency_chains():
-    # Production already holds those versions when this feature ships, and
-    # `supabase migration up` refuses a file older than the last applied one.
-    assert len(MIGRATIONS) >= 2
-    assert all(path.name > "20261222130600" for path in MIGRATIONS)
+def test_research_migrations_follow_the_other_chains():
+    # Production already holds the billing, agency and workspace versions when this feature
+    # ships, and `supabase migration up` refuses a file older than the last applied one.
+    assert len(MIGRATIONS) == 3
+    assert all(path.name > "20261222140001" for path in MIGRATIONS)
+    # It also applies one file per version, and two branches did take the same one.
+    versions = [path.name.split("_")[0] for path in MIGRATIONS[0].parent.glob("*.sql")]
+    assert len(versions) == len(set(versions))
 
 
 async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
