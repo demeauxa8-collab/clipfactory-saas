@@ -18,6 +18,7 @@ from .pipeline.job_state import fail_abandoned_attempts
 from .pipeline.runner import run_job
 from .series_queue import claim_next_series_job
 from .settings import get_settings
+from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
 
 log = structlog.get_logger()
 
@@ -49,7 +50,10 @@ def _configure_logging(level: str) -> None:
     )
 
 
-async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=None) -> None:
+async def _run_until_stop(
+    pool, job_id: str, stop_event: asyncio.Event, journal=None
+) -> str | None:
+    """The error code the video ended with, None when it was delivered."""
     job = asyncio.create_task(
         run_job(pool, job_id) if journal is None else run_job(pool, job_id, attempt_journal=journal)
     )
@@ -57,11 +61,11 @@ async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=
     try:
         done, _ = await asyncio.wait({job, stopping}, return_when=asyncio.FIRST_COMPLETED)
         if job in done:
+            return await job
+        job.cancel()
+        with suppress(asyncio.CancelledError):
             await job
-        else:
-            job.cancel()
-            with suppress(asyncio.CancelledError):
-                await job
+        return None
     finally:
         # Cancellation must reach the pipeline's refund handler and its child
         # process cleanup before connections are closed.
@@ -76,8 +80,16 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
     settings = get_settings()
     pool = get_pool()
     client = redis_async.from_url(settings.redis_url, decode_responses=True)
+    status = WorkerStatus(client)
+
+    async def run(job_id: str) -> None:
+        with status.working():
+            outcome = await _run_until_stop(pool, job_id, stop_event, journal)
+        await status.finished(outcome)
+
     log.info("worker.ready", concurrency=1)
     try:
+        await status.start()
         while not stop_event.is_set():
             try:
                 if await journal.recover(pool):
@@ -88,6 +100,9 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 log.warning("worker.attempt_recovery.error", error_type=type(exc).__name__)
                 await asyncio.sleep(2)
                 continue
+            if not await status.turn():
+                await asyncio.sleep(PAUSED_TURN_SECONDS)
+                continue
             # Series sources are ordered and claimed in Postgres (SKIP LOCKED),
             # ahead of the Redis queue for ordinary single-source jobs.
             try:
@@ -97,7 +112,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 series_job_id = None
             if series_job_id:
                 try:
-                    await _run_until_stop(pool, series_job_id, stop_event, journal)
+                    await run(series_job_id)
                 except Exception as exc:
                     log.exception("worker.run_job.crash", job_id=series_job_id, err=str(exc))
                 continue
@@ -108,7 +123,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 async with pool.acquire() as conn:
                     queued_id = await conn.fetchval(NEXT_SINGLE_JOB_SQL)
                 if queued_id is not None:
-                    await _run_until_stop(pool, str(queued_id), stop_event, journal)
+                    await run(str(queued_id))
                     continue
             except Exception as exc:
                 log.warning("worker.queued_job.error", error_type=type(exc).__name__)
@@ -136,10 +151,11 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 log.warning("worker.bad_payload", error_type=type(exc).__name__)
                 continue
             try:
-                await _run_until_stop(pool, job_id, stop_event, journal)
+                await run(job_id)
             except Exception as exc:
                 log.exception("worker.run_job.crash", job_id=job_id, err=str(exc))
     finally:
+        await status.stop()
         await client.aclose()
 
 

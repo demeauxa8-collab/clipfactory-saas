@@ -742,7 +742,8 @@ async def _guard_black_open(
 # =============================================================
 
 
-async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> None:
+async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> str | None:
+    """Run one queued video to its end; returns its error code, None when delivered."""
     settings = get_settings()
     log_ctx = log.bind(job_id=job_id)
     log_ctx.info("pipeline.start")
@@ -757,7 +758,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         job_row = await claim_job(conn, job_id, token=token)
     if job_row is None:
         log_ctx.info("pipeline.delivery_skipped", reason="not_queued")
-        return
+        return None
     user_id = str(job_row["user_id"])
     token = job_row["worker_id"]
     workdir = os.path.join(settings.worker_tmp_dir, job_id, token)
@@ -1274,6 +1275,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 },
             )
         )
+        return None
 
     except asyncio.CancelledError:
         await asyncio.shield(
@@ -1311,6 +1313,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
                 properties={"job_id": job_id, "code": code, "step": step},
             )
         )
+        return code
     finally:
         lease.cancel()
         await checkpoint_job(ctx, "model_trace", {})
