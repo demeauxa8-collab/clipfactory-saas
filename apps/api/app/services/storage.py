@@ -4,10 +4,12 @@ import hashlib
 import hmac
 import time
 from functools import lru_cache
+from pathlib import Path
 from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 
 from ..settings import get_settings
 
@@ -52,6 +54,20 @@ def presigned_get_url(key: str, expires_in: int = 600, *, download_filename: str
     if download_filename:
         params["ResponseContentDisposition"] = f'attachment; filename="{download_filename}"'
     return client.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)
+
+
+def object_exists(key: str) -> bool:
+    """Whether a file is stored. Raises when the storage itself cannot answer."""
+    settings = get_settings()
+    if settings.storage_backend == "local":
+        return (Path(settings.storage_local_dir) / key).is_file()
+    try:
+        _s3_client().head_object(Bucket=settings.r2_bucket_clips, Key=key)
+    except ClientError as exc:
+        if exc.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
+            return False
+        raise
+    return True
 
 
 def upload_file(local_path: str, key: str, content_type: str = "video/mp4") -> None:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -180,6 +181,17 @@ class ClipDownloadUrl(BaseModel):
 
 class ClipPreviewUrl(BaseModel):
     url: str
+    expires_in_seconds: int
+
+
+class ClipPoster(BaseModel):
+    clip_id: UUID
+    # null: the clip was made before posters existed, or its poster failed.
+    poster_url: str | None
+
+
+class ClipPosters(BaseModel):
+    posters: list[ClipPoster]
     expires_in_seconds: int
 
 
