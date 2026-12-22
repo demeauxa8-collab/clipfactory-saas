@@ -259,7 +259,7 @@ async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
     for _ in range(2):
         await conn.execute(MIGRATION.read_text())
         await conn.execute(
-            (ROOT / "db/migrations/20261222100000_niche_discovery_sources.sql").read_text()
+            (ROOT / "db/migrations/20261222110000_niche_discovery_sources.sql").read_text()
         )
     assert old == await conn.fetch(
         "select tablename, policyname, qual, with_check from pg_policies "

@@ -15,7 +15,7 @@ owner-only read policies, service-role write grants, citation/decision validatio
 and `public.purge_expired_niche_data()`. It does not change signup, billing,
 existing policies, or the campaigns table. The new migration can be reapplied.
 
-Then apply `db/migrations/20261222100000_niche_discovery_sources.sql`. It adds
+Then apply `db/migrations/20261222110000_niche_discovery_sources.sql`. It adds
 the run's `inspiration_urls` snapshot and evidence `source`, `provider`, `analysis`,
 extends evidence kinds, and purges expired input URLs. Both research migrations
 are idempotent and preserve the original tables' policies and signup function.
