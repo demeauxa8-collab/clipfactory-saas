@@ -7,21 +7,24 @@ mode (the mode is the one of STRIPE_SECRET_KEY) and never prints a secret.
 
     STRIPE_SECRET_KEY=sk_test_... \\
     API_BASE_URL=https://api.example.com WEB_BASE_URL=https://www.example.com \\
-    apps/api/.venv/bin/python ops/stripe/bootstrap.py [--dry-run] [--webhook-secret-file PATH]
+    apps/api/.venv/bin/python ops/stripe/bootstrap.py [--dry-run] [--sell-pro] [--live] \\
+      [--webhook-secret-file PATH]
 
 1. Products clipfactory_starter and clipfactory_pro, with monthly EUR prices
    (29 EUR and 79 EUR, VAT included) found again by lookup key.
-2. A customer portal configuration: switch between Starter and Pro (an upgrade
-   applies at once with a prorated invoice, a downgrade at the end of the
-   period), cancellation at the end of the period, invoice history, payment
-   method and billing details.
+2. A customer portal configuration: cancellation at the end of the period,
+   invoice history, payment method and billing details. With --sell-pro only,
+   switching between Starter and Pro (an upgrade applies at once with a
+   prorated invoice, a downgrade at the end of the period): Pro is never sold
+   through the portal while it is closed in the app.
 3. The webhook endpoint ${API_BASE_URL}/stripe/webhook, subscribed to exactly
    the events the API handles, on the Stripe API version the API pins.
 4. The identifiers to report into the API environment and plan_definitions.
 
 Stripe shows a webhook signing secret once, when the endpoint is created. The
 script writes it only to --webhook-secret-file (created with mode 0600, never
-overwritten); otherwise reveal it in the Dashboard.
+overwritten, never inside this repository); otherwise reveal it in the Dashboard.
+A live key also needs --live, so a test run can never write to live by mistake.
 """
 
 from __future__ import annotations
@@ -61,6 +64,8 @@ PLANS = (
 )
 PORTAL_MARKER = ("clipfactory_portal", "v1")
 WEBHOOK_PATH = "/stripe/webhook"
+WEBHOOK_DESCRIPTION = "ClipFactory API (ops/stripe/bootstrap.py)"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class BootstrapError(RuntimeError):
@@ -85,12 +90,13 @@ def _get(obj: Any, key: str, default: Any = None) -> Any:
 
 class Bootstrap:
     def __init__(self, client: Any, *, api_base_url: str, web_base_url: str,
-                 dry_run: bool, out: TextIO) -> None:
+                 dry_run: bool, out: TextIO, sell_pro: bool = False) -> None:
         self.stripe = client.v1
         self.api_base_url = api_base_url
         self.web_base_url = web_base_url
         self.dry_run = dry_run
         self.out = out
+        self.sell_pro = sell_pro
 
     def say(self, line: str) -> None:
         print(line, file=self.out)
@@ -182,22 +188,29 @@ class Bootstrap:
                 "subscription_cancel": {
                     "enabled": True, "mode": "at_period_end", "proration_behavior": "none",
                 },
-                "subscription_update": {
-                    "enabled": True,
-                    "default_allowed_updates": ["price"],
-                    "products": [
-                        {"product": product_id, "prices": [price_id]}
-                        for product_id, price_id in catalog.values()
-                    ],
-                    # Upgrades are charged now (and credited now by the webhook);
-                    # downgrades wait for the end of the paid period.
-                    "proration_behavior": "always_invoice",
-                    "schedule_at_period_end": {
-                        "conditions": [{"type": "decreasing_item_amount"}],
-                    },
-                },
+                "subscription_update": self.plan_switch_params(catalog),
             },
             "metadata": {key: value},
+        }
+
+    def plan_switch_params(self, catalog: Mapping[str, tuple[str, str | None]]) -> dict[str, Any]:
+        if not self.sell_pro:
+            # One plan on sale: nothing to switch to. Pro stays out of the portal
+            # until it opens in the app (plan_definitions.is_active).
+            return {"enabled": False}
+        return {
+            "enabled": True,
+            "default_allowed_updates": ["price"],
+            "products": [
+                {"product": product_id, "prices": [price_id]}
+                for product_id, price_id in catalog.values()
+            ],
+            # Upgrades are charged now with a prorated invoice, credited when it is
+            # paid; downgrades wait for the end of the paid period.
+            "proration_behavior": "always_invoice",
+            "schedule_at_period_end": {
+                "conditions": [{"type": "decreasing_item_amount"}],
+            },
         }
 
     def ensure_portal(self, catalog: Mapping[str, tuple[str, str | None]]) -> str | None:
@@ -227,13 +240,20 @@ class Bootstrap:
         events = sorted(HANDLED_EVENT_TYPES)
         listed = _get(self.stripe.webhook_endpoints.list(params={"limit": 100}), "data") or []
         existing = next((e for e in listed if _get(e, "url") == url), None)
+        for other in listed:
+            if _get(other, "description") == WEBHOOK_DESCRIPTION and _get(other, "url") != url:
+                self.say(
+                    f"  warning: endpoint {_get(other, 'id')} ({_get(other, 'url')}) was set up "
+                    "by this script for another API address and still receives events: "
+                    "disable it in the Dashboard if that address is gone"
+                )
         if existing is None:
             created = self.act(f"create webhook endpoint {url}", lambda: (
                 self.stripe.webhook_endpoints.create(params={
                     "url": url,
                     "enabled_events": events,
                     "api_version": STRIPE_API_VERSION,
-                    "description": "ClipFactory API (ops/stripe/bootstrap.py)",
+                    "description": WEBHOOK_DESCRIPTION,
                 })
             ))
             return _get(created, "id"), _get(created, "secret")
@@ -285,6 +305,10 @@ def main(
     parser.add_argument("--web-base-url", default=environ.get("WEB_BASE_URL", ""))
     parser.add_argument("--webhook-secret-file", type=Path,
                         help="where to write a new endpoint's signing secret (mode 0600)")
+    parser.add_argument("--sell-pro", action="store_true",
+                        help="let customers switch between Starter and Pro in the portal")
+    parser.add_argument("--live", action="store_true",
+                        help="confirm that a live key is meant to write to live mode")
     args = parser.parse_args(argv)
 
     secret_key = environ.get("STRIPE_SECRET_KEY", "")
@@ -295,13 +319,23 @@ def main(
         mode = stripe_mode(secret_key)
         api_base_url = _https_base(args.api_base_url, "API_BASE_URL")
         web_base_url = _https_base(args.web_base_url, "WEB_BASE_URL")
-        if args.webhook_secret_file is not None and args.webhook_secret_file.exists():
-            raise BootstrapError(f"{args.webhook_secret_file} exists; it is never overwritten.")
+        if mode == "live" and not args.dry_run and not args.live:
+            raise BootstrapError("STRIPE_SECRET_KEY is a live key: add --live to write to live.")
+        if args.webhook_secret_file is not None:
+            target = args.webhook_secret_file.expanduser().resolve()
+            if target.is_relative_to(REPO_ROOT):
+                raise BootstrapError(
+                    f"{args.webhook_secret_file} is inside the repository, which is public: "
+                    "write the signing secret elsewhere."
+                )
+            if target.exists():
+                raise BootstrapError(f"{args.webhook_secret_file} exists; it is never overwritten.")
         factory = client_factory or (
             lambda key: stripe.StripeClient(key, stripe_version=STRIPE_API_VERSION)
         )
         run = Bootstrap(factory(secret_key), api_base_url=api_base_url,
-                        web_base_url=web_base_url, dry_run=args.dry_run, out=out)
+                        web_base_url=web_base_url, dry_run=args.dry_run, out=out,
+                        sell_pro=args.sell_pro)
         run.say(f"Stripe {mode} mode, API version {STRIPE_API_VERSION}"
                 + (" - dry run, nothing is written" if args.dry_run else ""))
 
@@ -340,8 +374,12 @@ def main(
             " where code = 'starter';")
     run.say(f"    update public.plan_definitions set stripe_price_id = '{pro_price}'"
             " where code = 'pro';")
-    run.say("    -- then, to open Pro for sale:")
-    run.say("    update public.plan_definitions set is_active = true where code = 'pro';")
+    if args.sell_pro:
+        run.say("    -- Pro is in the portal now: open it in the app as well.")
+        run.say("    update public.plan_definitions set is_active = true where code = 'pro';")
+    else:
+        run.say("    -- Pro stays closed (not in the portal). To open it, set is_active = true")
+        run.say("    -- for 'pro' and run this script again with --sell-pro.")
     run.say("  Stripe Dashboard, once per mode:")
     run.say(f"    Settings > Public details > Terms of service: {web_base_url}/cgv"
             " (Checkout refuses consent collection without it)")

@@ -154,11 +154,8 @@ def test_fresh_account_gets_plans_portal_and_webhook():
 
     [portal] = fake.configurations
     features = portal["features"]
-    assert features["subscription_update"]["products"] == [
-        {"product": "clipfactory_starter", "prices": ["price_1"]},
-        {"product": "clipfactory_pro", "prices": ["price_2"]},
-    ]
-    assert features["subscription_update"]["proration_behavior"] == "always_invoice"
+    # Pro is closed by default: no plan switch in the portal (review F6).
+    assert features["subscription_update"] == {"enabled": False}
     assert features["subscription_cancel"]["mode"] == "at_period_end"
     assert features["invoice_history"] == {"enabled": True}
     assert portal["default_return_url"] == "https://www.example.com/app/billing"
@@ -172,8 +169,25 @@ def test_fresh_account_gets_plans_portal_and_webhook():
     assert "STRIPE_STARTER_PRICE_ID=price_1" in out
     assert "STRIPE_PORTAL_CONFIGURATION_ID=bpc_1" in out
     assert "stripe_price_id = 'price_2' where code = 'pro'" in out
+    assert "is_active = true" not in out.replace("set is_active = true\n", "")
+    assert "Pro stays closed" in out
     assert "Developers > Webhooks > we_1" in out
     assert SECRET_KEY not in out and SIGNING_SECRET not in out
+
+
+def test_sell_pro_puts_both_plans_in_the_portal():
+    fake = FakeStripe()
+    code, out, _ = run(fake, "--sell-pro")
+    assert code == 0
+    switch = fake.configurations[0]["features"]["subscription_update"]
+    assert switch["enabled"] is True
+    assert switch["products"] == [
+        {"product": "clipfactory_starter", "prices": ["price_1"]},
+        {"product": "clipfactory_pro", "prices": ["price_2"]},
+    ]
+    assert switch["proration_behavior"] == "always_invoice"
+    assert switch["schedule_at_period_end"] == {"conditions": [{"type": "decreasing_item_amount"}]}
+    assert "update public.plan_definitions set is_active = true where code = 'pro';" in out
 
 
 def test_second_run_writes_nothing_but_the_portal_sync():
@@ -196,11 +210,15 @@ def test_dry_run_reads_only():
     assert "would create webhook endpoint https://api.example.com/stripe/webhook" in out
 
 
-def test_live_key_runs_the_same_steps():
+def test_live_key_runs_the_same_steps_once_confirmed(capsys):
     test_fake, live_fake = FakeStripe(), FakeStripe()
     run(test_fake)
     live_key = "sk_live_" + "fixture-not-a-key"
-    code, out, _ = run(live_fake, environ={**ENV, "STRIPE_SECRET_KEY": live_key})
+    live_env = {**ENV, "STRIPE_SECRET_KEY": live_key}
+    assert run(live_fake, environ=live_env)[0] == 1  # no --live: nothing written
+    assert live_fake.writes == [] and "--live" in capsys.readouterr().err
+    assert run(live_fake, "--dry-run", environ=live_env)[0] == 0  # reading is fine
+    code, out, _ = run(live_fake, "--live", environ=live_env)
     assert code == 0 and out.startswith("Stripe live mode")
     assert live_fake.writes == test_fake.writes
     assert live_key not in out
@@ -251,6 +269,27 @@ def test_signing_secret_goes_to_a_private_file_only(tmp_path):
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
     # Never overwritten.
     assert run(FakeStripe(), "--webhook-secret-file", str(target))[0] == 1
+
+
+def test_signing_secret_is_never_written_inside_the_repository(capsys):
+    inside = bootstrap.REPO_ROOT / "apps" / "api" / ".whsec-should-not-exist"
+    fake = FakeStripe()
+    assert run(fake, "--webhook-secret-file", str(inside))[0] == 1
+    assert "inside the repository" in capsys.readouterr().err
+    assert fake.writes == [] and not inside.exists()
+
+
+def test_an_endpoint_left_on_an_old_address_is_reported():
+    fake = FakeStripe()
+    fake.endpoints.append({
+        "id": "we_old", "url": "https://old-api.example.com/stripe/webhook", "status": "enabled",
+        "api_version": billing.STRIPE_API_VERSION, "enabled_events": ["*"],
+        "description": bootstrap.WEBHOOK_DESCRIPTION,
+    })
+    code, out, _ = run(fake)
+    assert code == 0
+    assert "we_old" in out and "still receives events" in out
+    assert len(fake.endpoints) == 2  # reported, never touched
 
 
 @pytest.mark.parametrize(
