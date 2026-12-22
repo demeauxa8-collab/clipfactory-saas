@@ -155,7 +155,12 @@ def _best_chain(runs: list[Run], rules: AlignmentRules) -> list[Run]:
 
 
 def later_copy(
-    segment: Segment, source: list[Atom], *, min_gap_s: float = 60, share: float = 0.8
+    segment: Segment,
+    source: list[Atom],
+    *,
+    min_gap_s: float = 60,
+    share: float = 0.6,
+    min_words: int = 7,
 ) -> tuple[float, float] | None:
     """Where else, later in the episode, the same line is spoken.
 
@@ -165,16 +170,19 @@ def later_copy(
     words = [a.text for a in source[segment.first_atom : segment.last_atom + 1]]
     line = [Atom(w, float(k), k + 1.0) for k, w in enumerate(words)]
     rest = [a for a in source if a.start_s >= segment.source_end + min_gap_s]
-    hits: dict[int, int] = defaultdict(int)
+    diagonals: dict[int, list[Run]] = defaultdict(list)
     for run in exact_runs(line, rest, min(4, max(3, len(line) - 1))):
-        hits[(run.source - run.clip) // 4] += run.length
-    if not hits:
+        diagonals[(run.source - run.clip) // 4].append(run)
+    best: list[Run] = []
+    for key, runs in diagonals.items():
+        group = runs + diagonals.get(key + 1, [])
+        if sum(r.length for r in group) > sum(r.length for r in best):
+            best = group
+    matched = sum(r.length for r in best)
+    if matched < max(min_words, share * len(words)):
         return None
-    offset = max(hits, key=lambda k: hits[k] + hits.get(k + 1, 0))
-    if hits[offset] + hits.get(offset + 1, 0) < share * len(words):
-        return None
-    first = max(0, offset * 4)
-    last = min(len(rest) - 1, first + len(words) + 3)
+    first = min(r.source for r in best)
+    last = max(r.source + r.length - 1 for r in best)
     return rest[first].start_s, rest[last].end_s
 
 

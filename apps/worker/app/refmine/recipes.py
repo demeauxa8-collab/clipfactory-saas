@@ -78,7 +78,7 @@ def restore_trailer_line(alignment: Alignment, source: list[Atom]) -> tuple[Alig
     moved = []
     for segment in alignment.segments:
         place = None
-        if len(moved) < 3 and segment.source_start < 180 and len(alignment.segments) > 1:
+        if len(moved) < 3 and segment.source_start < 90 and len(alignment.segments) > 1:
             place = later_copy(segment, source)
         if place is None:
             break

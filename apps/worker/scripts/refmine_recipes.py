@@ -247,7 +247,10 @@ def cmd_export(args: argparse.Namespace) -> int:
     rows = []
     for recipe in store.recipes(VERSION, accepted_only=not args.all):
         short, episode = shorts[recipe["short_id"]], videos[recipe["episode_id"]]
-        link = links[(recipe["short_id"], recipe["episode_id"])]
+        link = links.get(
+            (recipe["short_id"], recipe["episode_id"]),
+            {"method": "words", "strength": 0.0, "days_apart": 0.0},
+        )
         rows.append(
             {
                 **recipe,

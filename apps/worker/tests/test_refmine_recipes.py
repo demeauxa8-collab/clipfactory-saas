@@ -10,7 +10,7 @@ from app.refmine.caption_fetch import CaptionReader, CaptionStop, Pace, pick_tra
 from app.refmine.episodes import EpisodeLink, candidate_links, linked_ids
 from app.refmine.pairing import PairQueue
 from app.refmine.ranking import with_terciles
-from app.refmine.recipe_stats import compare_recipes, same_episode
+from app.refmine.recipe_stats import compare_recipes, distinct, same_episode
 from app.refmine.recipes import (
     ReplayCurve,
     ReplayPoint,
@@ -395,3 +395,10 @@ def test_same_episode_shapes_and_shared_moments():
         "episodes": 1,
     }
     assert result["same_channel_other_episode"] == {"pairs": 2, "different_shape": 1}
+
+
+def test_the_same_edit_posted_twice_counts_once():
+    a = {**_row("A", "top", ranges=((0, 30), (50, 60))), "views": 10}
+    b = {**_row("A", "bottom", ranges=((0.4, 30), (50, 60.3))), "views": 90}
+    c = {**_row("A", "bottom", ranges=((50, 60), (0, 30))), "views": 5}
+    assert distinct([a, b, c]) == [b, c]

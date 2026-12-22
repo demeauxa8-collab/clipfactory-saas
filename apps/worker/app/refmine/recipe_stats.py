@@ -19,6 +19,7 @@ from .synthesis import fisher_p, mann_whitney_p, summarize
 BINARY: dict[str, Callable[[dict[str, Any]], bool]] = {
     "opens_with_a_later_line": lambda r: r["features"]["end_first"],
     "teaser_replayed_in_full": lambda r: r["features"]["teaser_outcome"] == "replayed",
+    "order_changed": lambda r: r["features"]["end_first"] or r["features"]["backward_jumps"] > 0,
     "no_real_jump": lambda r: r["features"]["jumps"] == 0,
     "several_moments": lambda r: r["features"]["moments"] > 1,
     "loops_to_start": lambda r: r["features"]["loops_to_start"],
@@ -134,6 +135,28 @@ def compare_recipes(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "p_sign_test_vs_half": sign_test_p(replay, 0.5),
     }
     return result
+
+
+def distinct(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per edit: the same clip posted twice counts once (the most viewed stays)."""
+
+    def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
+        x, y = a["segments"], b["segments"]
+        return (
+            a["episode_id"] == b["episode_id"]
+            and len(x) == len(y)
+            and all(
+                abs(p["source_start"] - q["source_start"]) < 1
+                and abs(p["source_end"] - q["source_end"]) < 1
+                for p, q in zip(x, y, strict=True)
+            )
+        )
+
+    kept: list[dict[str, Any]] = []
+    for row in sorted(rows, key=lambda r: -(r.get("views") or 0)):
+        if not any(same(row, other) for other in kept):
+            kept.append(row)
+    return kept
 
 
 def shape(row: dict[str, Any]) -> str:
