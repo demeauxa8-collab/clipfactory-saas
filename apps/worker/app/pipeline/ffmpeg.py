@@ -144,9 +144,23 @@ def _parse_ebur128_summary(stderr: str) -> tuple[float | None, float | None]:
     return last(_EBUR128_I_RE), last(_EBUR128_TP_RE)
 
 
+def time_limit(media_seconds: float, *, base: float, per_second: float) -> float:
+    """How long a command that reads this much of a video may run before it is stopped.
+
+    A small step that hangs is stopped after a time of its own size, not after the
+    longest time any command may take.
+    """
+    longest = get_settings().subprocess_timeout_seconds
+    return min(longest, base + per_second * max(0.0, media_seconds))
+
+
 async def _run(
-    cmd: list[str], *, timeout_seconds: float | None = None
+    cmd: list[str], *, timeout_seconds: float | None = None, what: str | None = None
 ) -> tuple[int, str, str]:
+    """Run a command to its end, or stop it: no command waits without end.
+
+    ``what`` names the step in the error, as an editor would ("shot measurement").
+    """
     timeout = (
         get_settings().subprocess_timeout_seconds
         if timeout_seconds is None else timeout_seconds
@@ -154,8 +168,11 @@ async def _run(
     if not math.isfinite(timeout) or timeout <= 0:
         raise FFmpegError("subprocess timeout must be finite and positive")
     try:
+        # Nothing to read: a command that asks a question gets its answer at once,
+        # and one started from a terminal is not put to sleep for touching it.
         proc = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            *cmd, stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             start_new_session=os.name == "posix",
         )
     except OSError as exc:
@@ -184,7 +201,10 @@ async def _run(
             await communication
         if isinstance(exc, asyncio.CancelledError):
             raise
-        raise FFmpegError(f"{Path(cmd[0]).name} timed out after {timeout:g}s") from exc
+        tool = Path(cmd[0]).name
+        raise FFmpegError(
+            f"{f'{what} ({tool})' if what else tool} timed out after {timeout:g}s"
+        ) from exc
     return (
         proc.returncode or 0,
         stdout.decode("utf-8", "replace"),
@@ -1699,7 +1719,7 @@ def _tool_mix_graph(
 
 
 async def _measure_dialogue_loudness(
-    plan, *, source: str, ffmpeg_bin: str
+    plan, *, source: str, ffmpeg_bin: str, seconds: float
 ) -> tuple[LoudnessMeasurement | None, str]:
     """Pass 1: decode only the edited dialogue and let loudnorm analyse it."""
     graph = (
@@ -1713,7 +1733,8 @@ async def _measure_dialogue_loudness(
     code, _, err = await _run([
         ffmpeg_bin, "-hide_banner", "-nostats", *plan.input_args(source),
         "-filter_complex", graph, "-map", "[a_loudness_probe]", "-f", "null", "-",
-    ])
+    ], what="loudness measurement",
+        timeout_seconds=time_limit(seconds, base=60.0, per_second=15.0))
     if code != 0:
         return None, f"measure_failed:{err.strip()[-200:]}"
     measured = parse_loudnorm_measurement(err)
@@ -1794,7 +1815,7 @@ async def render_compiled_edl(
     if source_probe.has_audio and (audio_plan is None or tool_sounds):
         measure_started = time.monotonic()
         measured, reason = await _measure_dialogue_loudness(
-            plan, source=source, ffmpeg_bin=ffmpeg_bin
+            plan, source=source, ffmpeg_bin=ffmpeg_bin, seconds=edl.duration_frames / edl.fps
         )
         loudness_log["measure_seconds"] = round(time.monotonic() - measure_started, 3)
         if measured is not None:
@@ -1860,7 +1881,9 @@ async def render_compiled_edl(
         str(output),
     ]
     encode_started = time.monotonic()
-    code, _, err = await _run(cmd)
+    code, _, err = await _run(
+        cmd, what="clip render",
+        timeout_seconds=time_limit(intended_seconds, base=180.0, per_second=30.0))
     if render_log is not None:
         render_log["encode_seconds"] = round(time.monotonic() - encode_started, 3)
     if code != 0 or not output.exists():

@@ -13,9 +13,14 @@ from array import array
 import pytest
 
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
-from app.pipeline.clip_render import prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.clip_render import (
+    ClipRejected,
+    prepare_candidate_edit,
+    render_prepared_candidate,
+)
 from app.pipeline.edl import CropSpan
 from app.pipeline.treatments import ShotLabel, ShotSound, ShotTreatment, ZoomKey, scale_at
+from app.settings import get_settings
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -24,6 +29,7 @@ pytestmark = pytest.mark.skipif(
 
 RATE = 48_000
 WIDTH, HEIGHT = 360, 640
+HELPER_SECONDS = 120  # a source or a measurement takes 1 to 3 s
 
 
 def grey(word_id: int) -> int:
@@ -37,9 +43,17 @@ def pitch(word_id: int) -> int:
 async def ffmpeg(*args: str) -> bytes:
     proc = await asyncio.create_subprocess_exec(
         "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args,
+        stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
-    out, err = await proc.communicate()
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), HELPER_SECONDS)
+    except BaseException as stopped:
+        proc.kill()
+        await proc.wait()
+        if isinstance(stopped, TimeoutError):
+            pytest.fail(f"ffmpeg {' '.join(args)[:400]} ran for {HELPER_SECONDS} s")
+        raise
     assert proc.returncode == 0, err.decode("utf-8", "replace")
     return out
 
@@ -115,6 +129,20 @@ def level(sound, start_ms: float, end_ms: float, hz: float | None = None) -> flo
 async def words_source(tmp_path) -> str:
     return await make_source(
         tmp_path / "words.mp4", "geq=lum='40+4*floor(T/0.5)':cb=128:cr=128")
+
+
+async def test_a_render_that_hangs_is_stopped_and_says_where(tmp_path, monkeypatch):
+    source = await words_source(tmp_path)
+    stuck = tmp_path / "ffmpeg"
+    stuck.write_text("#!/bin/sh\nexec sleep 30\n")
+    stuck.chmod(0o755)
+    monkeypatch.setattr(get_settings(), "ffmpeg_bin", str(stuck))
+    monkeypatch.setattr(get_settings(), "subprocess_timeout_seconds", 0.5)
+    with pytest.raises(
+        ClipRejected, match=r"render_failed:shot measurement \(ffmpeg\) timed out after 0\.5s"
+    ):
+        await render(source, tmp_path, ShotTreatment(look="mono"), None, spans=((4, 9), (20, 25)))
+    assert not list(tmp_path.glob("shot_*.gray"))  # and leaves nothing behind
 
 
 async def test_every_tool_at_once_keeps_every_frame(tmp_path):

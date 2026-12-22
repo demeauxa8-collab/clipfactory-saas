@@ -39,7 +39,7 @@ from typing import Literal
 
 from ..models import MontageSegment, Transcript
 from ..settings import get_settings
-from .ffmpeg import FFmpegError, _run
+from .ffmpeg import FFmpegError, _run, time_limit
 
 MIN_LEAD_MS = 80
 MAX_LEAD_MS = 250  # edl.MAX_PRE_ROLL_MS
@@ -160,7 +160,8 @@ async def _decode_pcm(source: str, *, start_s: float, duration_s: float, workdir
             "-ss", f"{max(0.0, start_s):.3f}", "-t", f"{duration_s:.3f}", "-i", source,
             "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-acodec", "pcm_s16le",
             raw_path,
-        ])
+        ], what="word onset decode",
+            timeout_seconds=time_limit(duration_s, base=60.0, per_second=15.0))
         if code != 0:
             raise FFmpegError(f"onset audio decode failed: {err.strip()[-300:]}")
         samples = array("h")

@@ -26,7 +26,7 @@ from PIL import Image, ImageChops, ImageStat
 
 from .edl import CompiledEDL, CompiledShot
 from .edl_render import COMPARED_SIDE, shot_probe_graph
-from .ffmpeg import FFmpegError, _run
+from .ffmpeg import FFmpegError, _run, time_limit
 from .treatment_graph import ShotLight, ShotPictures
 
 # How much a frame differs from the one before it, out of 100. In 200,000 frames of five
@@ -228,7 +228,8 @@ async def _look(
             "-i", source, "-filter_complex", shot_probe_graph(shot, fps=fps, origin_ms=from_ms),
             "-map", "[measured]", "-f", "null", "-",
             "-map", "[compared]", "-fps_mode", "passthrough", "-f", "rawvideo", small,
-        ])
+        ], what="shot measurement", timeout_seconds=time_limit(
+            (until_ms - from_ms) / 1000, base=60.0, per_second=30.0))
         if code != 0:
             raise FFmpegError(f"shot measurement failed (rc={code}): {errors.strip()[-300:]}")
         with open(small, "rb") as stream:
