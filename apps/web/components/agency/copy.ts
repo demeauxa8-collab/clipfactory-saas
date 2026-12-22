@@ -8,7 +8,6 @@ import type { BlockReason, Campaign, Clip } from "./types";
  */
 const many = (count: number, one: string, other: string) => `${count}\u00a0${count > 1 ? other : one}`;
 export const clips = (count: number) => many(count, "clip", "clips");
-const videos = (count: number) => many(count, "vidéo", "vidéos");
 
 /** "4 min", "50 s": how long it takes to watch. */
 export const watchTime = (list: Clip[]) => formatLength(list.reduce((sum, clip) => sum + clip.seconds, 0));
@@ -19,21 +18,28 @@ export const number = (value: number) => value.toLocaleString("fr-FR").replace(/
 export const campaignLabel = (campaign: Campaign) =>
   campaign.name ? `${campaign.client}, ${campaign.name}` : campaign.client;
 
-/** "de Nolwa", "d’Anaïs", "de Yasmine"; "que Gaspard", "qu’Itziar". */
+/** "de Nolwa", "d'Anaïs", "de Yasmine"; "que Gaspard", "qu'Itziar". */
 const elides = (name: string) => /^([aeiouàâéèêîïôû]|h[eéèou]|y[^aeiou])/i.test(name);
 const of = (name: string) => (elides(name) ? `d’${name}` : `de ${name}`);
 const that = (name: string) => (elides(name) ? `qu’${name}` : `que ${name}`);
 
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
-const REASONS: Record<BlockReason, { short: string; fix: string }> = {
-  private: {
-    short: "Elle est privée sur YouTube.",
-    fix: "Sur YouTube, passe-la en « Non répertoriée », puis réessaie. Ou colle un autre lien.",
-  },
-  deleted: { short: "Elle n’existe plus sur YouTube.", fix: "Colle un autre lien." },
-  too_long: { short: "Elle dure plus d’une heure.", fix: "Colle une vidéo de 60 min au plus." },
+const REASONS: Record<BlockReason, string> = {
+  private: "Elle est privée sur YouTube.",
+  deleted: "Elle n’existe plus sur YouTube.",
+  too_long: "Elle dure plus d’une heure.",
 };
+
+/** "À 0:12, c'est 2 300 €": the second the client is talking about, when they gave one. */
+export const momentIn = (text: string) => {
+  const found = /(\d{1,2}):(\d{2})/.exec(text);
+  return found ? Number(found[1]) * 60 + Number(found[2]) : null;
+};
+
+/** The client's ready-made answers: they say what they saw, never how to cut. */
+const OUT = "Pas ce clip";
+const WORD = "Un mot est faux";
+/** The one request there is nothing to correct for: the clip leaves. */
+export const isRefusal = (text: string) => text.startsWith(OUT);
 
 export const copy = {
   nav: {
@@ -47,34 +53,48 @@ export const copy = {
     toggle: "Afficher ou masquer la barre latérale",
     crumbs: "Fil d’Ariane",
     signOut: "Se déconnecter",
+    undo: "Annuler",
   },
   todo: {
     title: "À faire",
     meta: (count: number) =>
       count === 1 ? "Une seule chose t’attend." : `${count} choses t’attendent, la plus pressée en premier.`,
     changes: {
-      title: (c: Campaign, count: number) => `${c.contact.first} demande ${many(count, "retouche", "retouches")}`,
-      action: (count: number) => (count > 1 ? "Voir les retouches" : "Voir la retouche"),
+      title: (c: Campaign, list: Clip[]) => {
+        const refused = list.filter((clip) => isRefusal(clip.note?.text ?? "")).length;
+        const asked = list.length - refused;
+        const words = [
+          asked ? `demande ${many(asked, "retouche", "retouches")}` : null,
+          refused ? `refuse ${clips(refused)}` : null,
+        ];
+        return `${c.contact.first} ${words.filter(Boolean).join(" et ")}`;
+      },
+      action: (list: Clip[]) => {
+        const refused = list.every((clip) => isRefusal(clip.note?.text ?? ""));
+        if (refused) return list.length > 1 ? "Voir les clips refusés" : "Voir le clip refusé";
+        return list.length > 1 ? "Voir les retouches" : "Voir la retouche";
+      },
     },
     deliver: {
       title: (c: Campaign, count: number) => `${c.contact.first} a validé ${clips(count)}`,
       action: "Télécharger",
       busy: "Préparation du fichier",
-      done: (c: Campaign, count: number) => `${sentence(clips(count))} téléchargés pour ${c.contact.first}.`,
+      done: (c: Campaign, count: number) =>
+        `${clips(count)} ${count > 1 ? "téléchargés" : "téléchargé"} pour ${c.contact.first}.`,
     },
     blocked: {
       title: (c: Campaign) => `La vidéo ${of(c.contact.first)} est bloquée`,
-      detail: (reason: BlockReason) => `${REASONS[reason].short} Aucun crédit utilisé.`,
+      detail: (reason: BlockReason) => `${REASONS[reason]} Aucun crédit utilisé.`,
       action: "Débloquer",
     },
     triage: {
-      title: (count: number, started: boolean) =>
-        started ? `${clips(count)} encore à trier` : `${clips(count)} à trier`,
+      title: (c: Campaign, count: number, started: boolean) =>
+        `${clips(count)} ${started ? "encore à trier" : "à trier"} pour ${c.contact.first}`,
       detail: (time: string, done: number) => (done ? `${done} déjà triés` : `${time} à regarder`),
       action: (started: boolean) => (started ? "Reprendre" : "Trier"),
     },
     send: {
-      title: (c: Campaign, count: number) => `${sentence(clips(count))} à envoyer à ${c.contact.first}`,
+      title: (c: Campaign, count: number) => `${clips(count)} à envoyer à ${c.contact.first}`,
       action: "Envoyer",
     },
     silent: {
@@ -84,9 +104,10 @@ export const copy = {
     },
     moving: {
       title: "Ça avance sans toi",
-      running: (count: number, ready: string) => `${clips(count)} en préparation, prêts vers ${ready}`,
+      running: (count: number, ready: string) =>
+        `${clips(count)} en préparation, ${count > 1 ? "prêts" : "prêt"} vers ${ready}`,
       asked: (c: Campaign) => `${c.contact.first} doit ouvrir sa vidéo sur YouTube`,
-      waiting: (c: Campaign, count: number, when: string) => `${c.contact.first} a ${clips(count)} à valider, ${when}`,
+      waiting: (c: Campaign, count: number, when: string) => `${clips(count)} chez ${c.contact.first}, ${when}`,
     },
     empty: {
       title: "Tout est à jour",
@@ -110,7 +131,8 @@ export const copy = {
   launch: {
     title: "Clipper une vidéo",
     link: "Lien YouTube",
-    placeholder: "https://www.youtube.com/watch?v=…",
+    placeholder: "Colle ton lien ici",
+    paste: "Coller",
     hint: "Plusieurs vidéos ? Colle tous les liens d’un coup.",
     reading: "Lecture du lien",
     remove: (title: string) => `Retirer ${title}`,
@@ -119,34 +141,27 @@ export const copy = {
     who: "Pour",
     whoAsk: "C’est pour qui ?",
     known: "Même chaîne que sa dernière vidéo",
-    change: "Changer",
+    changeWho: "Changer de client",
     find: "Chercher un client",
     freshOne: (name: string) => (name ? `Nouveau client : ${name}` : "Nouveau client"),
     another: "Ajouter un autre lien",
-    changeVideo: "Changer de vidéo",
-    changeWho: "Changer de client",
-    editBrief: "Modifier le brief",
-    addBrief: "Ajouter un brief",
-    changeCount: "Changer le nombre de clips",
+    editBrief: "Modifier ton brief",
+    addBrief: "Écrire ton brief",
     freshName: "Nom du client",
-    brief: "Brief",
-    briefNew: "Pas encore de brief : ClipFactory garde les moments les plus forts.",
+    brief: "Ton brief",
+    briefNew: "Aucun : ClipFactory garde les moments les plus forts.",
     briefField: "Ce que les clips doivent faire",
     briefPlaceholder: "Ex. : parler aux gens qui veulent reprendre un commerce, sur un ton direct.",
     edit: "Modifier",
-    add: "Ajouter",
-    count: "Clips",
-    perVideo: "Clips par vidéo",
-    counted: (perVideo: number, sources: number) =>
-      sources > 1
-        ? `${perVideo} par vidéo`
-        : perVideo === 1
-          ? "1, le meilleur moment"
-          : `${perVideo}, les meilleurs moments`,
-    cost: (minutes: number, left: number) => `${number(minutes)} crédits, il t’en restera ${number(left)}.`,
+    add: "Écrire",
+    count: (sources: number) => (sources > 1 ? "Clips par vidéo" : "Clips"),
+    samePrice: "Même prix pour 1, 2 ou 3",
+    cost: (minutes: number, left: number) =>
+      `${number(minutes)} crédits pour ${number(minutes)} min de vidéo. Il t’en restera ${number(left)}.`,
     submit: (count: number) => `Créer ${clips(count)}`,
-    submitEmpty: "Créer les clips",
     launched: (name: string, count: number) => `C’est parti : ${clips(count)} pour ${name}.`,
+    /** Nothing to ask the client: only another link gets it going. */
+    replace: (reason: BlockReason) => `${REASONS[reason]} Colle un autre lien.`,
     unblock: (c: Campaign) => `La vidéo ${of(c.contact.first)} est privée`,
     ask: (c: Campaign) =>
       `${c.contact.first} doit la passer en « Non répertoriée » sur YouTube. Envoie-lui ce message :`,
@@ -158,7 +173,6 @@ export const copy = {
       empty: "Colle un lien YouTube pour commencer.",
       invalid: "Ce n’est pas un lien YouTube. Il commence par youtube.com ou youtu.be.",
       private: "Cette vidéo est privée. Sur YouTube, passe-la en « Non répertoriée », puis colle le lien à nouveau.",
-      who: "Choisis pour qui sont ces clips.",
       name: "Donne un nom à ce client.",
       credits: (missing: number) => `Il te manque ${missing} crédits. Retire une vidéo ou passe au plan supérieur.`,
     },
@@ -172,11 +186,12 @@ export const copy = {
     discard: "Écarter",
     kept: "Gardé",
     discarded: "Écarté",
-    undo: "Annuler",
+    safe: "Rien n’est supprimé : tu revois tes choix à la fin.",
+    undo: "Clip précédent",
     later: "Finir plus tard",
     saved: (left: number) => `Ton tri est enregistré. Il te reste ${clips(left)} à trier.`,
     from: (time: string) => `à ${time}`,
-    keys: { no: "écarter", yes: "garder", undo: "annuler" },
+    sound: "Activer le son",
     broken: { title: "Ce clip ne se lit pas.", action: "Réessayer" },
     nothing: { title: "Rien à trier ici", body: "Tous les clips de cette campagne sont déjà triés." },
   },
@@ -185,37 +200,58 @@ export const copy = {
       kept === 0 ? `Aucun clip gardé sur ${total}` : `${clips(kept)} ${kept > 1 ? "gardés" : "gardé"} sur ${total}`,
     partial: (left: number) => `Tu peux déjà les envoyer. Il en reste ${left} à trier.`,
     all: "Il ne reste plus qu’à les envoyer.",
-    none: "Rien à envoyer. Reprends un clip ci-dessous, ou clippe une autre vidéo.",
+    none: "Rien à envoyer. Garde un clip ci-dessous, ou clippe une autre vidéo.",
     discarded: (count: number) => `${count} ${count > 1 ? "écartés" : "écarté"}`,
-    discardedHint: "Le client ne les verra pas.",
-    takeBack: "Reprendre",
+    discardedHint: (c: Campaign) => `${c.contact.first} ne les verra pas.`,
+    keep: "Garder",
     drop: "Écarter ce clip",
     keptLabel: "Clips gardés",
   },
   send: {
     title: (c: Campaign) => `Envoyer à ${c.contact.first}`,
     nudge: (c: Campaign) => `Relancer ${c.contact.first}`,
-    how: (c: Campaign) => `${c.contact.first} regarde et répond depuis le lien, sans créer de compte.`,
+    fixed: (c: Campaign, count: number) =>
+      count > 1
+        ? `Renvoyer ${count} clips corrigés à ${c.contact.first}`
+        : `Renvoyer le clip corrigé à ${c.contact.first}`,
     message: "Ton message",
-    first: (c: Campaign, count: number, time: string) =>
-      `Salut ${c.contact.first} ! ${count > 1 ? `Tes ${clips(count)} sont prêts. Tu me dis lesquels sont bons, et ce qu’il faut changer` : "Ton clip est prêt. Tu me dis s’il est bon, ou ce qu’il faut changer"} ? Ça prend ${time} :`,
-    again: (c: Campaign, count: number, time: string) =>
-      `Salut ${c.contact.first}, tu as pu regarder ${count > 1 ? `les ${clips(count)}` : "le clip"} ? Ça prend ${time}, tu réponds directement ici :`,
-    unlock: (c: Campaign) =>
-      `Salut ${c.contact.first}, ta dernière vidéo est privée sur YouTube, je ne peux pas la clipper. Tu peux la passer en « Non répertoriée » ? Elle restera invisible sur ta chaîne.`,
-    via: (label: string) =>
-      label === "Copier" ? "Copier le message" : label === "WhatsApp" ? "Envoyer par WhatsApp" : "Envoyer par e-mail",
-    whatsapp: "WhatsApp",
-    email: "E-mail",
-    copy: "Copier",
-    by: "Envoyer par",
-    options: "Options du lien",
+    text: {
+      first: (c: Campaign, count: number, time: string) =>
+        count > 1
+          ? `Salut ${c.contact.first} ! Tes ${clips(count)} sont prêts. Tu me dis lesquels sont bons, et ce qu’il faut changer ? Ça prend ${time}.`
+          : `Salut ${c.contact.first} ! Ton clip est prêt. Tu me dis s’il est bon, ou ce qu’il faut changer ? Ça prend ${time}.`,
+      again: (c: Campaign, count: number, time: string) =>
+        `Salut ${c.contact.first}, tu as pu regarder ${count > 1 ? `les ${clips(count)}` : "le clip"} ? Ça prend ${time}, et tu réponds directement sur la page.`,
+      fixed: (c: Campaign, count: number) =>
+        `Salut ${c.contact.first}, c’est corrigé : voici ${count > 1 ? `les ${clips(count)}` : "le clip"}. Tu me dis si c’est bon ?`,
+      unlock: (c: Campaign) =>
+        `Salut ${c.contact.first}, ta dernière vidéo est privée sur YouTube, je ne peux pas la clipper. Tu peux la passer en « Non répertoriée » ? Elle restera invisible sur ta chaîne.`,
+    },
+    /** What travels with the message: the link the app adds, or the files the agency corrected. */
+    link: (count: number) => (count > 1 ? `Lien vers les ${clips(count)}` : "Lien vers le clip"),
+    linkHint: "Sans compte à créer, valable 14 jours",
+    preview: "Aperçu",
+    previewLabel: (c: Campaign) => `Voir ce ${that(c.contact.first)} va voir`,
+    files: (count: number) => (count > 1 ? `Tes ${count} fichiers corrigés` : "Ton fichier corrigé"),
+    filesHint: "À glisser toi-même dans la conversation",
     download: (c: Campaign) => `${c.contact.first} peut télécharger les clips`,
-    valid: "Lien valable 14 jours",
-    copied: "Message copié. Colle-le où tu parles avec ton client.",
-    opened: { whatsapp: "WhatsApp s’est ouvert avec ton message.", email: "Ton e-mail est prêt à partir." },
-    sent: (c: Campaign) => `La réponse ${of(c.contact.first)} arrivera dans À faire.`,
-    see: (c: Campaign) => `Voir ce ${that(c.contact.first)} va voir`,
+    by: "Envoyer par",
+    open: { whatsapp: "Ouvrir WhatsApp", email: "Ouvrir l’e-mail", copy: "Copier le message" },
+    short: { whatsapp: "WhatsApp", email: "E-mail", copy: "Copier le message" },
+    /** The app cannot know that the message is gone: it says what is left, and asks. */
+    then: {
+      whatsapp: () => "Appuie sur Envoyer dans WhatsApp",
+      email: () => "Appuie sur Envoyer dans ton e-mail",
+      copy: (c: Campaign) => `Colle le message dans ta conversation avec ${c.contact.first}`,
+    },
+    thenBody: "Confirme ici quand c’est parti. En attendant, ça reste dans À faire.",
+    sent: "C’est envoyé",
+    reopen: { whatsapp: "Rouvrir WhatsApp", email: "Rouvrir l’e-mail", copy: "Copier à nouveau" },
+    rewrite: "Modifier le message",
+    refused: "La copie est bloquée ici. Sélectionne le message et copie-le toi-même.",
+    done: (c: Campaign) => `C’est envoyé à ${c.contact.first}`,
+    doneBody: "Sa réponse arrivera dans À faire.",
+    nudged: (c: Campaign) => `Relance envoyée à ${c.contact.first}. Sa réponse arrivera dans À faire.`,
     subject: (count: number) => `${clips(count)} à valider`,
   },
   next: { label: "Ensuite", back: "Revenir à la liste", clear: "Rien d’autre ne t’attend." },
@@ -223,11 +259,25 @@ export const copy = {
     launch: "Clipper une vidéo",
     contact: (c: Campaign) => `Contact : ${c.contact.full}`,
     said: (c: Campaign, when: string) => `${c.contact.first}, ${when}`,
-    toFix: "pour corriger",
-    fetched: "Téléchargé",
+    /** ClipFactory does not edit a clip yet: said before the work starts, not after. */
+    how: (count: number, fetched: boolean) => {
+      const them = count > 1 ? "les" : "le";
+      const fix = `corrige-${them} dans ton logiciel de montage, puis renvoie-${them}.`;
+      if (!fetched) return `Télécharge-${them}, ${fix}`;
+      return `${count > 1 ? "Clips téléchargés" : "Clip téléchargé"} : ${fix}`;
+    },
+    refused: (c: Campaign) => `${c.contact.first} n’en veut pas : retire-le, il quittera sa page.`,
+    watch: (time: string | null) => (time ? `Regarder à ${time}` : "Regarder"),
     download: "Télécharger",
-    settle: "C’est réglé",
-    settled: (c: Campaign) => `C’est noté. Envoie le clip corrigé à ${c.contact.first} là où vous vous parlez.`,
+    downloadAll: (count: number) => (count > 1 ? `Télécharger les ${clips(count)}` : "Télécharger le clip"),
+    downloadAgain: "Télécharger à nouveau",
+    giveBack: (count: number) => (count > 1 ? `Renvoyer les ${clips(count)} corrigés` : "Renvoyer le clip corrigé"),
+    returned: (c: Campaign, count: number) =>
+      count > 1
+        ? `Les ${count} clips corrigés sont chez ${c.contact.first}.`
+        : `Le clip corrigé est chez ${c.contact.first}.`,
+    withdraw: "Retirer ce clip",
+    withdrawn: (c: Campaign) => `Clip retiré de la page ${of(c.contact.first)}.`,
     clips: "Clips",
     more: (count: number) => `Afficher ${count} clips de plus`,
     filters: {
@@ -237,7 +287,7 @@ export const copy = {
       sent: "Chez le client",
       changes: "À retoucher",
       approved: "Validés",
-      delivered: "Livrés",
+      delivered: "Terminés",
       discarded: "Écartés",
     },
     state: {
@@ -247,7 +297,7 @@ export const copy = {
       sent: "Chez le client",
       approved: "Validé",
       changes: "À retoucher",
-      delivered: "Livré",
+      delivered: "Terminé",
     },
     columns: { clip: "Clip", state: "Où il en est", video: "Vidéo", length: "Durée" },
     none: {
@@ -266,40 +316,46 @@ export const copy = {
   /** The client's page never says "tu" or "vous": the agency knows its client, we do not. */
   client: {
     title: (count: number) => `${clips(count)} à valider`,
-    how: (count: number) =>
-      count > 1 ? "Pour chaque clip : oui, ou ce qu’il faut changer." : "Oui, ou ce qu’il faut changer.",
+    how: (count: number) => (count > 1 ? "Pour chaque clip : oui, ou ce qui ne va pas." : "Oui, ou ce qui ne va pas."),
     name: "Prénom",
     nameHint: (agency: string) => `Pour que ${agency} sache qui répond.`,
     nameError: "Il manque un prénom.",
     start: (count: number) => (count > 1 ? "Voir les clips" : "Voir le clip"),
     resume: (index: number) => `Reprendre au clip ${index}`,
-    footnote: (time: string) => `${time}, sans créer de compte.`,
+    footnote: (time: string) => `${time} à regarder, sans créer de compte.`,
+    host: (agency: string) => `${agency} partage ses clips avec ClipFactory.`,
+    trial: "Aperçu : ici, les réponses ne comptent pas.",
     yes: "C’est bon",
     change: "À retoucher",
-    changeTitle: "Qu’est-ce qu’il faut changer ?",
-    quick: ["Commencer plus tôt", "Couper plus tard", "Corriger un mot", "Retirer ce clip"],
+    changeTitle: "Qu’est-ce qui ne va pas ?",
+    quick: ["Le début est coupé", "La fin est coupée", WORD, OUT],
     /** The one answer that says nothing on its own. */
-    word: "Corriger un mot",
+    word: WORD,
+    /** What a precision looks like, once the reason is picked. */
+    examples: { out: "Ex. : le sujet est dépassé.", cut: "Ex. : une seconde de plus suffit." },
     wordLabel: "Quel mot, et par quoi le remplacer ?",
     wordPlaceholder: "Ex. : à 0:12, 2 300 € au lieu de 3 200 €.",
     wordError: "Il manque le mot à corriger.",
-    comment: "En quelques mots",
+    comment: "Ou en quelques mots",
+    commentMore: "Une précision, si besoin",
     commentPlaceholder: "Ex. : à 0:12, le prix est faux.",
     commentError: "Il manque une raison, ou quelques mots.",
     submit: "Envoyer la demande",
-    cancel: "Retour",
+    cancel: "Annuler",
     back: "Clip précédent",
-    given: (answer: string) => `Réponse actuelle : ${answer.toLocaleLowerCase("fr")}`,
+    given: (answer: string) => `Réponse envoyée : ${answer.toLocaleLowerCase("fr")}`,
+    leave: "Ne rien changer",
     end: { thanks: "Merci", over: "c’est tout." },
-    endBody: (agency: string) => `${agency} a reçu les réponses. Cette page peut être fermée.`,
+    endBody: (agency: string, asked: number) =>
+      asked === 0
+        ? `${agency} a tout reçu. Cette page peut être fermée.`
+        : `${agency} a tout reçu et enverra ${asked > 1 ? "les clips corrigés" : "le clip corrigé"} dans un prochain message. Cette page peut être fermée.`,
     approved: (count: number) => many(count, "clip validé", "clips validés"),
     asked: (count: number) => many(count, "retouche demandée", "retouches demandées"),
-    edit: "Changer la réponse",
-    editShort: "Changer",
+    refused: (count: number) => many(count, "clip refusé", "clips refusés"),
+    edit: "Revoir",
     expired: { title: "Ce lien n’est plus valable", body: (agency: string) => `${agency} peut en envoyer un nouveau.` },
     failed: "La réponse n’est pas partie, la connexion a coupé. Un nouvel essai suffit en général.",
   },
   error: { retry: "Réessayer" },
 } as const;
-
-export { videos };

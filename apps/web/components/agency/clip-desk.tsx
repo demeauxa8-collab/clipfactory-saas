@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { LucideIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, Undo2Icon, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { cn } from "@/lib/utils";
 import { Progress, type Step } from "./progress";
@@ -55,16 +55,13 @@ type ProgressState = {
   steps: Step[];
   spoken: string;
   position: string;
-  /** Null keeps its room, so the first clip sits where the others will. */
-  back?: React.ReactNode | null;
 };
 
 /** Where one is in the batch. A single clip needs no counter. */
-export function DeskProgress({ steps, spoken, position, back, className }: ProgressState & { className?: string }) {
+export function DeskProgress({ steps, spoken, position, className }: ProgressState & { className?: string }) {
   if (steps.length < 2) return null;
   return (
-    <div className={cn("flex items-center gap-4", back !== undefined && "min-h-11", className)}>
-      {back}
+    <div className={cn("flex items-center gap-4", className)}>
       <Progress steps={steps} label={spoken} className="flex-1" />
       <p className="text-[14px] font-medium whitespace-nowrap tabular-nums">{position}</p>
     </div>
@@ -75,25 +72,75 @@ type Way = {
   label: string;
   icon: LucideIcon;
   onPress: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  keys?: string;
 };
 
-/** Yes on the right and filled, no on the left and outlined: the same place, the same weight, every time. */
-export function TwoWays({ no, yes }: { no: Way; yes: Way }) {
+/**
+ * Yes on the right and filled, no on the left and outlined: the same place, the same
+ * weight, every time. With `keys`, each button shows the arrow that presses it.
+ */
+export function TwoWays({ no, yes, keys = false }: { no: Way; yes: Way; keys?: boolean }) {
   return (
     <div className="mt-5 grid grid-cols-2 gap-3 max-md:mt-3">
-      {[no, yes].map(({ label, icon: Icon, onPress, keys }, index) => (
-        <Button
-          key={label}
-          variant={index ? "default" : "outline"}
-          className="h-14 text-[16px] max-md:h-14"
-          onClick={onPress}
-          aria-keyshortcuts={keys}
-        >
-          <Icon aria-hidden="true" className="size-5!" />
-          {label}
-        </Button>
-      ))}
+      {[no, yes].map(({ label, icon: Icon, onPress }, index) => {
+        const Arrow = index ? ArrowRightIcon : ArrowLeftIcon;
+        return (
+          <Button
+            key={label}
+            variant={index ? "default" : "outline"}
+            className="relative h-14 text-[16px] max-md:h-14"
+            onClick={onPress}
+            aria-keyshortcuts={keys ? (index ? "ArrowRight" : "ArrowLeft") : undefined}
+          >
+            <Icon aria-hidden="true" className="size-5!" />
+            {label}
+            {keys ? (
+              <kbd
+                aria-hidden="true"
+                className={cn(
+                  "absolute flex size-5 items-center justify-center rounded-sm border border-current/35 max-lg:hidden pointer-coarse:hidden",
+                  index ? "right-3" : "left-3",
+                )}
+              >
+                <Arrow className="size-3!" />
+              </kbd>
+            ) : null}
+          </Button>
+        );
+      })}
     </div>
   );
+}
+
+/** Under the two buttons: what was just answered, and the way back to it. */
+export function StepBack({
+  label,
+  said,
+  title,
+  onPress,
+  keys,
+}: {
+  label: string;
+  said: string;
+  title: string;
+  onPress: () => void;
+  keys?: string;
+}) {
+  return (
+    <>
+      <Button variant="ghost" size="sm" className="-ml-2.5 text-foreground" onClick={onPress} aria-keyshortcuts={keys}>
+        <Undo2Icon aria-hidden="true" />
+        {label}
+      </Button>
+      <span className="min-w-0 flex-1 truncate" title={title}>
+        {said}
+        {" : "}
+        {title}
+      </span>
+    </>
+  );
+}
+
+/** The line that keeps its height whatever it says, so the buttons above never move. */
+export function UnderWays({ children }: { children?: React.ReactNode }) {
+  return <div className="mt-3 flex h-11 items-center gap-2 text-[13px] text-muted-foreground md:h-8">{children}</div>;
 }

@@ -10,8 +10,10 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
+import { VolumeXIcon } from "lucide-react";
 import { VideoPlayer } from "@/components/ui/video-player";
 import { Button } from "@/components/workspace/ui/button";
+import { formatClock } from "@/lib/i18n/format";
 import { copy } from "./copy";
 import type { Clip } from "./types";
 
@@ -53,7 +55,7 @@ export function ClipStage({
 
   React.useEffect(() => setBroken(false), [clip.id]);
 
-  useAutoPlay(mediaRef, broken ? null : clip.id);
+  const { silenced, unmute } = useAutoPlay(mediaRef, broken ? null : clip.id);
 
   return (
     <>
@@ -93,6 +95,11 @@ export function ClipStage({
         }}
         onClickCapture={(event) => {
           if (dragged.current) event.stopPropagation();
+          // A clip that plays without its sound: the first tap gives the sound, it does not pause.
+          else if (silenced && event.target instanceof HTMLVideoElement) {
+            event.stopPropagation();
+            unmute();
+          }
           dragged.current = false;
           // A mouse click must not leave the focus on the player: the arrows decide, they do not seek.
           if (event.detail > 0) requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -116,6 +123,15 @@ export function ClipStage({
             className="h-full"
           />
         )}
+        {broken ? null : <Playhead mediaRef={mediaRef} seconds={clip.seconds} />}
+        {silenced && !broken ? (
+          <div className="absolute inset-x-0 top-4 z-10 flex justify-center">
+            <Button variant="outline" className="text-foreground shadow-md" onClick={unmute}>
+              <VolumeXIcon aria-hidden="true" />
+              {copy.triage.sound}
+            </Button>
+          </div>
+        ) : null}
         {onDecide ? (
           <>
             <SwipeLabel side="left-4" opacity={yes}>
@@ -146,21 +162,71 @@ function SwipeLabel({ side, opacity, children }: { side: string; opacity: Motion
   );
 }
 
-/** Plays as soon as it can, in a loop. A browser that refuses the sound gets it muted. */
-export function useAutoPlay(mediaRef: React.RefObject<HTMLVideoElement | null>, id: string | null) {
+/**
+ * How far the clip is and how long it lasts, always in view: the player hides its own
+ * bar while it plays, and a picture without one reads as a photo.
+ */
+function Playhead({ mediaRef, seconds }: { mediaRef: React.RefObject<HTMLVideoElement | null>; seconds: number }) {
+  const bar = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    let frame = 0;
+    const draw = () => {
+      const video = mediaRef.current;
+      if (bar.current && video?.duration) bar.current.style.transform = `scaleX(${video.currentTime / video.duration})`;
+      frame = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [mediaRef]);
+  return (
+    <div
+      aria-hidden="true"
+      className="ag-playhead pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2.5 rounded-b-xl bg-linear-to-t from-(--cf-canvas)/75 to-transparent px-3 pt-8 pb-2.5 text-[13px] text-(--cf-ink) tabular-nums"
+    >
+      <span className="relative h-1 flex-1 overflow-hidden rounded-sm bg-(--cf-ink)/35">
+        <span ref={bar} className="absolute inset-0 origin-left bg-(--cf-ink)" style={{ transform: "scaleX(0)" }} />
+      </span>
+      {formatClock(seconds)}
+    </div>
+  );
+}
+
+/**
+ * Plays as soon as it can, in a loop, from a given second. A browser that refuses
+ * the sound gets it muted, and `silenced` says so: a clip is not judged unheard.
+ */
+export function useAutoPlay(mediaRef: React.RefObject<HTMLVideoElement | null>, id: string | null, from = 0) {
+  const [silenced, setSilenced] = React.useState(false);
   React.useEffect(() => {
     const video = mediaRef.current;
     if (!id || !video) return;
     video.loop = true;
-    const start = () =>
-      void video.play().catch(() => {
+    const start = () => {
+      if (from) video.currentTime = from;
+      video.play().catch((reason: DOMException) => {
+        // The clip changed before it could start: the next one takes over.
+        if (reason.name !== "NotAllowedError") return;
         video.muted = true;
+        setSilenced(true);
         video.play().catch(() => undefined);
       });
+    };
+    const heard = () => setSilenced((now) => now && video.muted);
     if (video.readyState >= 2) start();
     else video.addEventListener("loadeddata", start, { once: true });
-    return () => video.removeEventListener("loadeddata", start);
-  }, [id, mediaRef]);
+    video.addEventListener("volumechange", heard);
+    return () => {
+      video.removeEventListener("loadeddata", start);
+      video.removeEventListener("volumechange", heard);
+    };
+  }, [id, from, mediaRef]);
+  const unmute = React.useCallback(() => {
+    const video = mediaRef.current;
+    if (!video) return;
+    video.muted = false;
+    void video.play().catch(() => undefined);
+  }, [mediaRef]);
+  return { silenced, unmute };
 }
 
 /** Where the finger let go, so the card leaves from there at that speed. */

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Undo2Icon, XIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { EmptyBox, PageTitle } from "@/components/workspace/parts";
 import { Button } from "@/components/workspace/ui/button";
 import { ClipDialog } from "./clip-dialog";
@@ -12,14 +12,14 @@ import { NextStep } from "./next-step";
 import { SendPanel } from "./send-panel";
 import { AgencyHeader } from "./shell";
 import { sortOf } from "./todo";
-import type { Channel, Clip } from "./types";
+import type { Clip } from "./types";
 
 const t = copy.summary;
 
 /** The end of a sort: what is kept, what is not, and the one thing left to do, send. */
 export function TriageSummary({ campaignId }: { campaignId: string }) {
   const agency = useAgency();
-  const [sent, setSent] = React.useState<Channel | null>(null);
+  const [sent, setSent] = React.useState(false);
   const [opened, setOpened] = React.useState<Clip | null>(null);
   const campaign = agency.campaigns.find((entry) => entry.id === campaignId);
   if (!campaign) return null;
@@ -33,11 +33,7 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
       <AgencyHeader crumbs={[{ label: copy.nav.todo, href: agency.base }, { label: campaign.client }]} />
       <main className="mx-auto w-full max-w-[1180px] px-8 pt-6 pb-24 max-md:px-4">
         {sent ? (
-          <NextStep
-            title={sent === "copy" ? copy.send.copied : copy.send.opened[sent]}
-            body={copy.send.sent(campaign)}
-            preview={{ href: agency.linkOf(campaign.id) ?? "", label: copy.send.see(campaign) }}
-          />
+          <NextStep title={copy.send.done(campaign)} body={copy.send.doneBody} />
         ) : batch.length === 0 ? (
           <EmptyBox title={copy.triage.nothing.title}>{copy.triage.nothing.body}</EmptyBox>
         ) : (
@@ -54,7 +50,15 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
                 <h2 id="send" className="mb-4 text-[17px] font-semibold tracking-[-0.01em]">
                   {copy.send.title(campaign)}
                 </h2>
-                <SendPanel key={kept.length} campaign={campaign} clips={kept} tone="first" onSent={setSent} />
+                <SendPanel
+                  campaign={campaign}
+                  clips={kept}
+                  tone="first"
+                  onSent={() => {
+                    agency.confirm(campaign.id);
+                    setSent(true);
+                  }}
+                />
               </section>
             ) : null}
             <div className="min-w-0 space-y-10">
@@ -81,7 +85,9 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
                 <section aria-labelledby="discarded">
                   <h2 id="discarded" className="text-[15px] font-semibold">
                     {t.discarded(discarded.length)}
-                    <span className="ml-2 text-[13px] font-normal text-muted-foreground">{t.discardedHint}</span>
+                    <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+                      {t.discardedHint(campaign)}
+                    </span>
                   </h2>
                   <ul className="mt-2 divide-y divide-border">
                     {discarded.map((clip) => (
@@ -91,8 +97,8 @@ export function TriageSummary({ campaignId }: { campaignId: string }) {
                           {clip.title}
                         </p>
                         <Button variant="ghost" size="sm" onClick={() => agency.keep(clip.id)}>
-                          <Undo2Icon aria-hidden="true" />
-                          {t.takeBack}
+                          <CheckIcon aria-hidden="true" />
+                          {t.keep}
                         </Button>
                       </li>
                     ))}

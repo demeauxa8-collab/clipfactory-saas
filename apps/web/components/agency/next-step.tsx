@@ -11,15 +11,7 @@ import { todoOf } from "./todo";
 import { TodoRow } from "./todo-row";
 
 /** The end of a path says what was done, then hands over the next thing to do. */
-export function NextStep({
-  title,
-  body,
-  preview,
-}: {
-  title: string;
-  body: string;
-  preview?: { href: string; label: string };
-}) {
+export function NextStep({ title, body }: { title: string; body: string }) {
   const agency = useAgency();
   const shell = useShell();
   const task = todoOf(agency)[0];
@@ -29,17 +21,7 @@ export function NextStep({
         <CircleCheckIcon aria-hidden="true" className="mt-1 size-6 shrink-0 text-ok" />
         <div>
           <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-          <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
-            {body}{" "}
-            {preview ? (
-              <Link
-                href={preview.href as Route}
-                className="text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {preview.label}
-              </Link>
-            ) : null}
-          </p>
+          <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{body}</p>
         </div>
       </div>
       <h2 className="mt-10 mb-2 text-[13px] font-medium text-muted-foreground">

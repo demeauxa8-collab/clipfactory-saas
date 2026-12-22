@@ -21,14 +21,21 @@ export type Agency = AgencyData & {
   discard: (clipId: string) => void;
   /** Back to "à trier": undo of the two above. */
   reset: (clipId: string) => void;
-  /** Creates the review link and gives its address. */
-  share: (campaignId: string, clipIds: string[]) => string;
+  /** Gives the address of the review link for these clips, and creates it the first time. */
+  share: (campaignId: string, clipIds: string[], download: boolean) => string;
+  /** The message is gone: from now on the clips are with the client. */
+  confirm: (campaignId: string) => void;
   linkOf: (campaignId: string) => string | null;
   nudged: (campaignId: string) => void;
-  markFetched: (clipId: string) => void;
-  /** The request is handled: approved, then delivered, in one go. */
-  settle: (clipId: string) => void;
-  unsettle: (clipId: string) => void;
+  markFetched: (clipIds: string[]) => void;
+  /** The corrected clips went back to the client: approved, then delivered, in one go. */
+  settle: (clipIds: string[]) => void;
+  /** The client does not want this one: it leaves their page. */
+  withdraw: (clipId: string) => void;
+  /** Undo of the two above. */
+  unsettle: (clipIds: string[]) => void;
+  /** Puts these clips in one file and saves it. */
+  save: (clipIds: string[]) => Promise<void>;
   deliver: (campaignId: string) => void;
   undeliver: (campaignId: string, clipIds: string[]) => void;
   launch: (input: {

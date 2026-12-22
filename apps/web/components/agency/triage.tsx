@@ -3,9 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, Undo2Icon, XIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
-import { ClipDesk, DeskProgress, TwoWays } from "./clip-desk";
+import { ClipDesk, DeskProgress, StepBack, TwoWays, UnderWays } from "./clip-desk";
 import { ClipStage, useLeaving, type Release, type Verdict } from "./clip-stage";
 import { useAgency } from "./context";
 import { copy, watchTime } from "./copy";
@@ -23,7 +23,7 @@ export function Triage({ campaignId }: { campaignId: string }) {
   const router = useRouter();
   const mediaRef = React.useRef<HTMLVideoElement>(null);
   const leaving = useLeaving(mediaRef);
-  /** Decisions of this visit, the last one at the end: what "Annuler" walks back. */
+  /** Decisions of this visit, the last one at the end: what "Clip précédent" walks back. */
   const [last, setLast] = React.useState<string[]>([]);
 
   const campaign = agency.campaigns.find((entry) => entry.id === campaignId);
@@ -135,48 +135,24 @@ export function Triage({ campaignId }: { campaignId: string }) {
         meta={`${watchTime([clip])} · ${clip.video}`}
       >
         <TwoWays
-          no={{ label: t.discard, icon: XIcon, onPress: press("no"), keys: "ArrowLeft" }}
-          yes={{ label: t.keep, icon: CheckIcon, onPress: press("yes"), keys: "ArrowRight" }}
+          no={{ label: t.discard, icon: XIcon, onPress: press("no") }}
+          yes={{ label: t.keep, icon: CheckIcon, onPress: press("yes") }}
+          keys
         />
-        <div className="mt-3 flex h-11 items-center gap-2 text-[13px] text-muted-foreground md:h-8">
+        <UnderWays>
           {previous ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="-ml-2.5 text-foreground"
-                onClick={undo}
-                aria-keyshortcuts="Z"
-              >
-                <Undo2Icon aria-hidden="true" />
-                {t.undo}
-              </Button>
-              <span className="min-w-0 flex-1 truncate" title={previous.title}>
-                {previous.state === "kept" ? t.kept : t.discarded}
-                {" : "}
-                {previous.title}
-              </span>
-            </>
+            <StepBack
+              label={t.undo}
+              said={previous.state === "kept" ? t.kept : t.discarded}
+              title={previous.title}
+              onPress={undo}
+              keys="Z"
+            />
           ) : (
-            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 max-md:hidden pointer-coarse:hidden">
-              <Key icon={ArrowLeftIcon}>{t.keys.no}</Key>
-              <Key icon={ArrowRightIcon}>{t.keys.yes}</Key>
-              <Key cap="Z">{t.keys.undo}</Key>
-            </p>
+            t.safe
           )}
-        </div>
+        </UnderWays>
       </ClipDesk>
     </div>
-  );
-}
-
-function Key({ icon: Icon, cap, children }: { icon?: typeof ArrowLeftIcon; cap?: string; children: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <kbd className="inline-flex size-5 items-center justify-center rounded-sm border border-border bg-surface text-[12px] text-foreground">
-        {Icon ? <Icon aria-hidden="true" className="size-3" /> : cap}
-      </kbd>
-      {children}
-    </span>
   );
 }

@@ -11,6 +11,7 @@ import { useAgency } from "./context";
 import { campaignLabel, copy, watchTime } from "./copy";
 import { useShell } from "./shell";
 import type { Moving, Task } from "./todo";
+import type { Clip } from "./types";
 
 export function taskWords(task: Task) {
   const c = task.campaign;
@@ -18,9 +19,9 @@ export function taskWords(task: Task) {
   switch (task.kind) {
     case "changes":
       return {
-        title: t.changes.title(c, task.clips.length),
+        title: t.changes.title(c, task.clips),
         detail: task.when,
-        action: t.changes.action(task.clips.length),
+        action: t.changes.action(task.clips),
       };
     case "deliver":
       return { title: t.deliver.title(c, task.clips.length), detail: task.when, action: t.deliver.action };
@@ -32,7 +33,7 @@ export function taskWords(task: Task) {
       };
     case "triage":
       return {
-        title: t.triage.title(task.clips.length, task.done.length > 0),
+        title: t.triage.title(c, task.clips.length, task.done.length > 0),
         detail: t.triage.detail(watchTime(task.clips), task.done.length),
         action: t.triage.action(task.done.length > 0),
       };
@@ -89,17 +90,17 @@ export function TodoRow({
         : null;
   const press = () => {
     if (task.kind === "blocked") shell.openLaunch({ blocked: task.video });
-    if (task.kind === "silent") shell.openNudge(task);
-    if (task.kind === "deliver" && !busy) {
-      setBusy(true);
-      // The export is built on the server; the row stays until the file is there.
-      window.setTimeout(() => {
-        const ids = task.clips.map((clip) => clip.id);
-        agency.deliver(task.campaign.id);
-        setBusy(false);
-        shell.say(copy.todo.deliver.done(task.campaign, ids.length), () => agency.undeliver(task.campaign.id, ids));
-      }, 1100);
-    }
+    if (task.kind === "silent") shell.openSend(task);
+    if (task.kind === "deliver" && !busy) void deliver(task);
+  };
+  // The file is built on the server: the row stays until it is there.
+  const deliver = async ({ campaign, clips }: Task & { clips: Clip[] }) => {
+    const ids = clips.map((clip) => clip.id);
+    setBusy(true);
+    await agency.save(ids);
+    setBusy(false);
+    agency.deliver(campaign.id);
+    shell.say(copy.todo.deliver.done(campaign, ids.length), () => agency.undeliver(campaign.id, ids));
   };
   const target = "after:absolute after:inset-0 after:rounded-md max-md:w-full";
 

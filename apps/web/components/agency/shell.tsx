@@ -24,12 +24,13 @@ type ShellState = {
   openMenu: () => void;
   /** Opens the launch dialog, on a campaign or on a stuck video when given. */
   openLaunch: (context?: { campaignId?: string; blocked?: Video }) => void;
-  openNudge: (task: SilentTask) => void;
+  /** A reminder, or corrected clips to give back. */
+  openSend: (task: Sending) => void;
   setFocus: (focus: boolean) => void;
   /** Says what just happened, with a way back when there is one. */
   say: (text: string, undo?: () => void) => void;
 };
-type SilentTask = Extract<Task, { kind: "silent" }>;
+type Sending = Pick<Extract<Task, { kind: "silent" | "changes" }>, "kind" | "campaign" | "clips">;
 const ShellContext = React.createContext<ShellState | null>(null);
 
 export function useShell() {
@@ -45,7 +46,7 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
   const [focus, setFocus] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [launch, setLaunch] = React.useState<{ campaignId?: string; blocked?: Video } | null>(null);
-  const [nudge, setNudge] = React.useState<SilentTask | null>(null);
+  const [sending, setSending] = React.useState<Sending | null>(null);
   const agency = useAgency();
   const { status, say, clear } = useStatus();
   const shell = React.useMemo<ShellState>(
@@ -56,7 +57,7 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
         setMenuOpen(false);
         setLaunch(context ?? {});
       },
-      openNudge: setNudge,
+      openSend: setSending,
       setFocus: (value) => {
         setFocus(value);
         if (value) clear();
@@ -66,6 +67,18 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
     [say, clear],
   );
   React.useEffect(() => setMenuOpen(false), [pathname]);
+
+  const sent = ({ kind, campaign, clips }: Sending) => {
+    const ids = clips.map((clip) => clip.id);
+    setSending(null);
+    if (kind === "silent") {
+      agency.nudged(campaign.id);
+      say(copy.send.nudged(campaign));
+    } else {
+      agency.settle(ids);
+      say(copy.campaign.returned(campaign, ids.length), () => agency.unsettle(ids));
+    }
+  };
 
   return (
     <ShellContext.Provider value={shell}>
@@ -91,22 +104,22 @@ export function AgencyShell({ themeMenu, children }: { themeMenu?: React.ReactNo
         </Dialog>
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         <LaunchDialog context={launch} onClose={() => setLaunch(null)} />
-        <Dialog open={nudge !== null} onOpenChange={(open) => (open ? null : setNudge(null))}>
+        <Dialog open={sending !== null} onOpenChange={(open) => (open ? null : setSending(null))}>
           <DialogContent closeLabel={copy.nav.close} aria-describedby={undefined}>
-            {nudge ? (
+            {sending ? (
               <>
-                <DialogTitle>{copy.send.nudge(nudge.campaign)}</DialogTitle>
+                <DialogTitle className="pr-8">
+                  {sending.kind === "silent"
+                    ? copy.send.nudge(sending.campaign)
+                    : copy.send.fixed(sending.campaign, sending.clips.length)}
+                </DialogTitle>
                 <div className="mt-4">
                   <SendPanel
-                    campaign={nudge.campaign}
-                    clips={nudge.clips}
-                    tone="again"
+                    campaign={sending.campaign}
+                    clips={sending.clips}
+                    tone={sending.kind === "silent" ? "again" : "fixed"}
                     autoFocus
-                    onSent={() => {
-                      agency.nudged(nudge.campaign.id);
-                      setNudge(null);
-                      say(copy.send.sent(nudge.campaign));
-                    }}
+                    onSent={() => sent(sending)}
                   />
                 </div>
               </>

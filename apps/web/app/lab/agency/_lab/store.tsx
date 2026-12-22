@@ -62,10 +62,10 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
 
   const agency = React.useMemo<Agency>(() => {
     const { data } = saved;
-    const clip = (id: string, patch: Partial<Clip>) =>
+    const set = (ids: string[], patch: Partial<Clip>) =>
       change((now) => ({
         ...now,
-        clips: now.clips.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
+        clips: now.clips.map((entry) => (ids.includes(entry.id) ? { ...entry, ...patch } : entry)),
       }));
     const linkFor = (campaignId: string) => `${location.origin}/lab/review/${campaignId}`;
 
@@ -80,40 +80,66 @@ export function LabAgency({ children }: { children: React.ReactNode }) {
         setFailed(false);
         change((now) => now, { scene: "matin" });
       },
-      keep: (id) => clip(id, { state: "kept", past: false }),
-      discard: (id) => clip(id, { state: "discarded" }),
-      reset: (id) => clip(id, { state: "new", past: false }),
-      settle: (id) => clip(id, { state: "delivered" }),
-      unsettle: (id) => clip(id, { state: "changes" }),
-      markFetched: (id) => clip(id, { fetched: true }),
-      share: (campaignId, clipIds) => {
+      keep: (id) => set([id], { state: "kept", past: false }),
+      discard: (id) => set([id], { state: "discarded" }),
+      reset: (id) => set([id], { state: "new", past: false }),
+      settle: (ids) => set(ids, { state: "delivered" }),
+      withdraw: (id) => set([id], { state: "discarded", past: true }),
+      unsettle: (ids) => set(ids, { state: "changes", past: false }),
+      markFetched: (ids) => set(ids, { fetched: true }),
+      share: (campaignId, clipIds, download) => {
         change((now) => ({
           ...now,
-          clips: now.clips.map((entry): Clip =>
-            clipIds.includes(entry.id)
-              ? { ...entry, state: "sent" }
-              : entry.campaignId === campaignId && entry.state === "discarded"
-                ? { ...entry, past: true }
-                : entry,
-          ),
           links: [
-            ...now.links.filter((link) => link.campaignId !== campaignId),
+            ...now.links.filter((link) => !(link.campaignId === campaignId && link.draft)),
             {
-              id: `l-${campaignId}`,
+              id: `l-${campaignId}-${now.links.length}`,
               campaignId,
+              clipIds,
+              download,
               days: 0,
               when: "envoyés à l’instant",
               answered: false,
-              clipIds: [
-                ...now.clips
-                  .filter((entry) => entry.campaignId === campaignId && entry.state === "sent")
-                  .map((entry) => entry.id),
-                ...clipIds,
-              ],
+              draft: true,
             },
           ],
         }));
         return linkFor(campaignId);
+      },
+      confirm: (campaignId) =>
+        change((now) => {
+          const own = now.clips.filter((entry) => entry.campaignId === campaignId);
+          const leaving = own.filter((entry) => entry.state === "kept").map((entry) => entry.id);
+          return {
+            ...now,
+            clips: now.clips.map((entry): Clip =>
+              leaving.includes(entry.id)
+                ? { ...entry, state: "sent" }
+                : entry.campaignId === campaignId && entry.state === "discarded"
+                  ? { ...entry, past: true }
+                  : entry,
+            ),
+            // The new link takes over the clips still waiting behind the one before.
+            links: now.links.flatMap((link) =>
+              link.campaignId !== campaignId
+                ? [link]
+                : link.draft
+                  ? [
+                      {
+                        ...link,
+                        draft: false,
+                        clipIds: [
+                          ...own.filter((entry) => entry.state === "sent").map((entry) => entry.id),
+                          ...leaving,
+                        ],
+                      },
+                    ]
+                  : [],
+            ),
+          };
+        }),
+      save: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
       },
       linkOf: (campaignId) => (data.links.some((link) => link.campaignId === campaignId) ? linkFor(campaignId) : null),
       nudged: (campaignId) =>

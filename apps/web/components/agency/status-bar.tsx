@@ -6,7 +6,10 @@ import { copy } from "./copy";
 
 export type Status = { id: number; text: string; undo?: () => void };
 
-/** What just happened, said once, with a way back. Leaves alone, waits while pointed at. */
+/**
+ * What just happened, said once, with a way back. Leaves alone, waits while pointed at.
+ * Under the top bar on a phone: the bottom is where the next button waits for the thumb.
+ */
 export function StatusBar({ status, onDone }: { status: Status | null; onDone: () => void }) {
   const [held, setHeld] = React.useState(false);
   React.useEffect(() => {
@@ -19,7 +22,7 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex justify-center"
+      className="pointer-events-none fixed inset-x-4 z-40 flex justify-center max-md:top-17 md:bottom-4"
     >
       {status ? (
         <div
@@ -28,7 +31,7 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
           onPointerLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
-          className="ag-rise pointer-events-auto flex min-h-11 max-w-[520px] items-center gap-3 rounded-lg bg-popover px-4 py-1.5 text-[14px] text-popover-foreground shadow-md ring-1 ring-foreground/10 has-[button]:pr-1.5"
+          className="ag-rise pointer-events-auto flex min-h-11 items-center justify-between gap-3 rounded-md bg-popover px-4 py-1.5 text-[14px] text-popover-foreground shadow-md ring-1 ring-foreground/10 has-[button]:pr-1.5 max-md:w-full md:max-w-[520px]"
         >
           <span>{status.text}</span>
           {status.undo ? (
@@ -40,7 +43,7 @@ export function StatusBar({ status, onDone }: { status: Status | null; onDone: (
                 onDone();
               }}
             >
-              {copy.triage.undo}
+              {copy.nav.undo}
             </Button>
           ) : null}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ClipboardPasteIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
 import { Input, Textarea } from "@/components/workspace/ui/input";
@@ -29,8 +29,11 @@ export function LaunchDialog({
   const shell = useShell();
   const [other, setOther] = React.useState(false);
   React.useEffect(() => setOther(false), [context]);
-  const blocked = other ? undefined : context?.blocked;
-  const owner = agency.campaigns.find((campaign) => campaign.id === context?.blocked?.campaignId);
+  const stuck = context?.blocked;
+  const reason = stuck?.reason ?? "private";
+  // Only the owner of a private video can open it. Deleted or too long, another link is the way out.
+  const blocked = other || reason !== "private" ? undefined : stuck;
+  const owner = agency.campaigns.find((campaign) => campaign.id === stuck?.campaignId);
 
   return (
     <Dialog open={context !== null} onOpenChange={(open) => (open ? null : onClose())}>
@@ -72,9 +75,12 @@ export function LaunchDialog({
         ) : (
           <>
             <DialogTitle>{t.title}</DialogTitle>
+            {stuck && reason !== "private" ? (
+              <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">{t.replace(reason)}</p>
+            ) : null}
             <div className="mt-4">
               <LaunchForm
-                campaignId={context?.campaignId ?? context?.blocked?.campaignId}
+                campaignId={context?.campaignId ?? stuck?.campaignId}
                 onLaunched={(text) => {
                   onClose();
                   shell.say(text);
@@ -93,8 +99,8 @@ const linksIn = (text: string) => text.split(/[\s,]+/).filter((part) => /[a-z0-9
 
 /**
  * One field. The link becomes the video, the channel gives the client, the last
- * campaign gives the brief: what is left to do is press the button. Each answer
- * found for the user can be read, and changed, on its own line.
+ * campaign gives the brief: what is left to do is press the button. A channel
+ * nobody knows asks one question, alone on the screen, before anything else.
  */
 export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; onLaunched: (text: string) => void }) {
   const agency = useAgency();
@@ -104,7 +110,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
   const [adding, setAdding] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [who, setWho] = React.useState<string | "new" | null>(campaignId ?? null);
-  const [editing, setEditing] = React.useState<"who" | "brief" | "count" | null>(null);
+  const [editing, setEditing] = React.useState<"who" | "brief" | null>(null);
   const [query, setQuery] = React.useState("");
   const [name, setName] = React.useState<string | null>(null);
   const [brief, setBrief] = React.useState<string | null>(null);
@@ -116,7 +122,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
   const known = agency.campaigns.find(
     (campaign) => ready.length > 0 && ready.every((one) => one.channel === campaign.channel),
   );
-  const chosen = who ?? known?.id ?? null;
+  const chosen = who ?? known?.id ?? (agency.campaigns.length ? null : "new");
   const campaign = agency.campaigns.find((entry) => entry.id === chosen);
   const asking = ready.length > 0 && (editing === "who" || !chosen);
   const freshName = name ?? ready[0]?.channel ?? "";
@@ -128,7 +134,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
     const links = linksIn(value).filter((link) => !sources.some((source) => source.url === link));
     setText(value);
     setError(null);
-    if (!links.length) return;
+    if (!links.length) return false;
     setText("");
     setAdding(false);
     setSources((now) => [...now, ...links.map((url) => ({ url }))]);
@@ -144,17 +150,26 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
         } else setSources((now) => now.map((source) => (source.url === url ? { url, preview: found } : source)));
       }),
     );
+    return true;
+  }
+
+  async function paste() {
+    // Refused or empty: the field is ready for the usual gesture.
+    const copied = await navigator.clipboard?.readText().catch(() => "");
+    if (!copied || !(await take(copied))) {
+      if (copied) setError(t.errors.invalid);
+      fieldRef.current?.focus();
+    }
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (reading) return;
+    if (reading || asking) return;
     if (!ready.length) {
       setError(text.trim() ? t.errors.invalid : t.errors.empty);
       fieldRef.current?.focus();
       return;
     }
-    if (!chosen) return setError(t.errors.who);
     if (chosen === "new" && !freshName.trim()) return setError(t.errors.name);
     if (cost > agency.credits) return setError(t.errors.credits(cost - agency.credits));
     agency.launch({
@@ -187,7 +202,6 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
             <SourceRow
               key={source.url}
               preview={source.preview}
-              alone={sources.length === 1}
               onRemove={() => setSources((now) => now.filter((one) => one.url !== source.url))}
             />
           ))}
@@ -199,20 +213,33 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
           <label htmlFor={id} className="text-[13px] font-medium">
             {t.link}
           </label>
-          <Input
-            ref={fieldRef}
-            id={id}
-            type="url"
-            inputMode="url"
-            autoFocus
-            autoComplete="off"
-            value={text}
-            placeholder={t.placeholder}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={`${id}-hint`}
-            onChange={(event) => void take(event.target.value)}
-            className="mt-1.5 h-11 text-[16px]"
-          />
+          <div className="relative mt-1.5">
+            <Input
+              ref={fieldRef}
+              id={id}
+              type="url"
+              inputMode="url"
+              autoFocus
+              autoComplete="off"
+              value={text}
+              placeholder={t.placeholder}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={`${id}-hint`}
+              onChange={(event) => void take(event.target.value)}
+              className={cn("h-12 text-[16px] max-md:h-13", !text && "pr-28")}
+            />
+            {text ? null : (
+              <Button
+                type="button"
+                variant={ready.length ? "outline" : "default"}
+                className="absolute inset-y-1 right-1 h-auto max-md:h-auto"
+                onClick={() => void paste()}
+              >
+                <ClipboardPasteIcon aria-hidden="true" />
+                {t.paste}
+              </Button>
+            )}
+          </div>
           <p
             id={`${id}-hint`}
             role={error ? "alert" : undefined}
@@ -221,7 +248,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
             {error ?? t.hint}
           </p>
         </div>
-      ) : (
+      ) : asking ? null : (
         <Button
           type="button"
           variant="ghost"
@@ -238,7 +265,7 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
         <div className="mt-4 border-t border-border pt-4">
           {asking ? (
             <fieldset>
-              <legend className="text-[15px] font-semibold">{t.whoAsk}</legend>
+              <legend className="text-[17px] font-semibold tracking-[-0.01em]">{t.whoAsk}</legend>
               {agency.campaigns.length >= FILTER_FROM ? (
                 <Input
                   type="search"
@@ -249,37 +276,48 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                   className="mt-2"
                 />
               ) : null}
-              <div className="mt-2 grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto max-md:grid-cols-1">
-                <Choice name={`${id}-who`} checked={chosen === "new"} onPick={() => pick("new")} fresh>
+              <div className="mt-2 grid max-h-72 grid-cols-2 gap-1.5 overflow-y-auto max-md:grid-cols-1">
+                <Choice checked={chosen === "new"} onPick={() => pick("new")} fresh>
                   {t.freshOne(freshName)}
                 </Choice>
                 {visible.map((entry) => (
-                  <Choice key={entry.id} name={`${id}-who`} checked={chosen === entry.id} onPick={() => pick(entry.id)}>
+                  <Choice key={entry.id} checked={chosen === entry.id} onPick={() => pick(entry.id)}>
                     {campaignLabel(entry)}
                   </Choice>
                 ))}
               </div>
             </fieldset>
           ) : (
-            <dl className="space-y-3 text-[14px]">
-              <Answer label={t.who} action={t.change} hint={t.changeWho} onEdit={() => setEditing("who")}>
-                {chosen === "new" ? (
-                  <Input aria-label={t.freshName} value={freshName} onChange={(event) => setName(event.target.value)} />
-                ) : (
-                  <>
-                    <span className="font-medium [overflow-wrap:anywhere]">
-                      {campaign ? campaignLabel(campaign) : null}
-                    </span>
-                    {known && !who ? <span className="block text-[13px] text-muted-foreground">{t.known}</span> : null}
-                  </>
-                )}
+            <dl className="space-y-4 text-[14px]">
+              <Answer label={t.who}>
+                <div className="flex gap-1.5">
+                  {chosen === "new" ? (
+                    <Input
+                      aria-label={t.freshName}
+                      value={freshName}
+                      onChange={(event) => setName(event.target.value)}
+                    />
+                  ) : null}
+                  {agency.campaigns.length ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={campaign ? `${t.who} ${campaignLabel(campaign)}. ${t.changeWho}` : t.changeWho}
+                      title={t.changeWho}
+                      className={cn(
+                        "h-9 max-md:h-11",
+                        campaign ? "min-w-0 flex-1 justify-between" : "w-9 px-0 max-md:w-11 max-md:px-0",
+                      )}
+                      onClick={() => setEditing("who")}
+                    >
+                      {campaign ? <span className="truncate">{campaignLabel(campaign)}</span> : null}
+                      <ChevronDownIcon aria-hidden="true" className="text-muted-foreground" />
+                    </Button>
+                  ) : null}
+                </div>
+                {known && !who ? <p className="mt-1 text-[13px] text-muted-foreground">{t.known}</p> : null}
               </Answer>
-              <Answer
-                label={t.brief}
-                action={currentBrief ? t.edit : t.add}
-                hint={currentBrief ? t.editBrief : t.addBrief}
-                onEdit={editing === "brief" ? undefined : () => setEditing("brief")}
-              >
+              <Answer label={t.brief}>
                 {editing === "brief" ? (
                   <Textarea
                     autoFocus
@@ -292,26 +330,32 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                     onChange={(event) => setBrief(event.target.value)}
                   />
                 ) : (
-                  currentBrief || t.briefNew
+                  <p className="leading-relaxed">
+                    {currentBrief || t.briefNew}{" "}
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="relative h-auto align-baseline text-[14px] after:absolute after:-inset-x-2 after:-inset-y-3 max-md:h-auto"
+                      onClick={() => setEditing("brief")}
+                      aria-label={currentBrief ? t.editBrief : t.addBrief}
+                    >
+                      {currentBrief ? t.edit : t.add}
+                    </Button>
+                  </p>
                 )}
               </Answer>
-              <Answer
-                label={t.count}
-                action={t.change}
-                hint={t.changeCount}
-                onEdit={editing === "count" ? undefined : () => setEditing("count")}
-              >
-                {editing === "count" ? (
-                  <span role="radiogroup" aria-label={t.perVideo} className="flex gap-1.5">
+              <Answer label={t.count(ready.length)}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span role="radiogroup" aria-label={t.count(ready.length)} className="flex gap-1.5">
                     {PER_VIDEO.map((count) => (
                       <label
                         key={count}
-                        className="relative flex size-8 items-center justify-center rounded-md border border-border tabular-nums has-checked:border-foreground has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:size-11"
+                        className="relative flex h-9 w-11 items-center justify-center rounded-md border border-border tabular-nums transition-colors duration-150 hover:bg-muted has-checked:border-foreground has-checked:font-semibold has-focus-visible:ring-2 has-focus-visible:ring-ring max-md:h-11"
                       >
                         <input
                           type="radio"
                           name={`${id}-count`}
-                          autoFocus={perVideo === count}
                           className="absolute inset-0 cursor-pointer opacity-0"
                           checked={perVideo === count}
                           onChange={() => setPerVideo(count)}
@@ -320,35 +364,34 @@ export function LaunchForm({ campaignId, onLaunched }: { campaignId?: string; on
                       </label>
                     ))}
                   </span>
-                ) : (
-                  t.counted(perVideo, ready.length)
-                )}
+                  <span className="text-[13px] text-muted-foreground">{t.samePrice}</span>
+                </div>
               </Answer>
             </dl>
           )}
         </div>
       ) : null}
 
-      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="submit" size="lg" className="max-md:w-full">
-          {ready.length ? t.submit(total) : t.submitEmpty}
-        </Button>
-        {ready.length ? (
-          <p className="text-[13px] text-muted-foreground max-md:order-first max-md:w-full">
+      {ready.length && !asking ? (
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button type="submit" size="lg" className="max-md:w-full">
+            {t.submit(total)}
+          </Button>
+          <p className="min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground max-md:order-first max-md:basis-full">
             {t.cost(cost, agency.credits - cost)}
           </p>
-        ) : null}
-        {error && !typing ? (
-          <p role="alert" className="w-full text-[13px] text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </div>
+          {error && !typing ? (
+            <p role="alert" className="w-full text-[13px] text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </form>
   );
 }
 
-function SourceRow({ preview, alone, onRemove }: { preview?: SourcePreview; alone: boolean; onRemove: () => void }) {
+function SourceRow({ preview, onRemove }: { preview?: SourcePreview; onRemove: () => void }) {
   const picture = "aspect-video w-28 shrink-0 rounded-sm max-md:w-20";
   if (!preview)
     return (
@@ -383,61 +426,32 @@ function SourceRow({ preview, alone, onRemove }: { preview?: SourcePreview; alon
         variant="link"
         size="sm"
         className="h-auto max-md:h-11"
-        aria-label={alone ? t.changeVideo : t.remove(preview.title)}
+        aria-label={t.remove(preview.title)}
         onClick={onRemove}
       >
-        {alone ? t.change : t.drop}
+        {t.drop}
       </Button>
     </li>
   );
 }
 
-/** One answer already filled in: what, its value, and the way to change it. */
-function Answer({
-  label,
-  action,
-  hint,
-  onEdit,
-  children,
-}: {
-  label: string;
-  action: string;
-  hint: string;
-  onEdit?: () => void;
-  children: React.ReactNode;
-}) {
+/** One answer already filled in: what it is about, and the thing itself to change it. */
+function Answer({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[3.5rem_1fr_auto] items-baseline gap-x-3 max-md:grid-cols-[1fr_auto]">
-      <dt className="text-muted-foreground max-md:text-[13px]">{label}</dt>
-      <dd className={cn("min-w-0 leading-relaxed max-md:order-last max-md:col-span-2", !onEdit && "md:col-span-2")}>
-        {children}
-      </dd>
-      {onEdit ? (
-        <dd>
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="h-auto max-md:h-8"
-            onClick={onEdit}
-            aria-label={hint}
-          >
-            {action}
-          </Button>
-        </dd>
-      ) : null}
+    <div className="grid grid-cols-[4.75rem_1fr] items-baseline gap-x-3 gap-y-1 max-md:grid-cols-1">
+      <dt className="text-[13px] leading-snug text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
     </div>
   );
 }
 
+/** Pressing a name answers the question: nothing to confirm after it. */
 function Choice({
-  name,
   checked,
   onPick,
   fresh = false,
   children,
 }: {
-  name: string;
   checked: boolean;
   onPick: () => void;
   /** Not one of the clients of the list: it gets a line of its own. */
@@ -445,23 +459,18 @@ function Choice({
   children: React.ReactNode;
 }) {
   return (
-    <label
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={onPick}
       className={cn(
-        "relative flex min-h-10 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[14px] leading-snug transition-colors duration-150 hover:bg-muted has-checked:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset max-md:min-h-11",
+        "flex min-h-10 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-left text-[14px] leading-snug outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:border-foreground max-md:min-h-11",
         fresh && "col-span-full",
       )}
     >
-      <input
-        type="radio"
-        name={name}
-        checked={checked}
-        onChange={onPick}
-        onClick={() => checked && onPick()}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      />
       {fresh ? <PlusIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : null}
       <span className="line-clamp-2 min-w-0 flex-1">{children}</span>
       {checked ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
-    </label>
+    </button>
   );
 }

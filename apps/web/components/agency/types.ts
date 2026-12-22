@@ -10,7 +10,7 @@ export type ClipState =
   | "sent" // shortlisted, inside an open review link
   | "approved" // approved, after the client said yes
   | "changes" // changes_requested, with the client's comment
-  | "delivered"; // delivered, after an export or once a request is settled
+  | "delivered"; // delivered: files downloaded, or corrected clip back with the client
 
 export type Clip = {
   id: string;
@@ -66,6 +66,10 @@ export type ReviewLink = {
   days: number;
   when: string;
   answered: boolean;
+  /** The client may save the clips they approved. */
+  download?: boolean;
+  /** The link works, but the agency has not said yet that its message is gone. */
+  draft?: boolean;
 };
 
 export type Channel = "whatsapp" | "email" | "copy";

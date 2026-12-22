@@ -17,10 +17,10 @@ export type Moving =
   | { kind: "waiting"; id: string; campaign: Campaign; clips: Clip[]; link: ReviewLink };
 
 /**
- * The rule behind the list, in one line: people who wait for you come first,
- * then what is stuck, then your own work, then the people you wait for.
+ * The rule behind the list, in one line: first what holds a client up (a request,
+ * a stuck video, a silence), then your own work, from the first watch to the files.
  */
-const ORDER: Task["kind"][] = ["changes", "deliver", "blocked", "triage", "send", "silent"];
+const ORDER: Task["kind"][] = ["changes", "blocked", "silent", "triage", "send", "deliver"];
 const byUrgency = (a: Task, b: Task) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind);
 
 export type AgencyData = { campaigns: Campaign[]; clips: Clip[]; videos: Video[]; links: ReviewLink[] };
@@ -46,7 +46,7 @@ export function stepsOf(campaign: Campaign, { clips, videos, links }: AgencyData
     having("kept"),
     having("sent"),
   ];
-  const link = links.find((entry) => entry.campaignId === campaign.id && !entry.answered);
+  const link = links.find((entry) => entry.campaignId === campaign.id && !entry.answered && !entry.draft);
 
   const steps: Task[] = videos
     .filter((video) => video.campaignId === campaign.id && video.status === "blocked")
@@ -75,13 +75,16 @@ export function stepsOf(campaign: Campaign, { clips, videos, links }: AgencyData
   return steps.sort(byUrgency);
 }
 
-/** The home list: one line per campaign, its next step. A stuck video is its own line. */
+/**
+ * The home list: one line per thing to do, so each one done takes a line away.
+ * Sending is the end of a sort: it waits for the last clip to be watched.
+ */
 export function todoOf(data: AgencyData): Task[] {
   return data.campaigns
     .flatMap((campaign) => {
       const steps = stepsOf(campaign, data);
-      const next = steps.find((step) => step.kind !== "blocked");
-      return [...steps.filter((step) => step.kind === "blocked"), ...(next ? [next] : [])];
+      const sorting = steps.some((step) => step.kind === "triage");
+      return steps.filter((step) => !(sorting && step.kind === "send"));
     })
     .sort(byUrgency);
 }
@@ -98,7 +101,7 @@ export function movingOf({ campaigns, clips, videos, links }: AgencyData): Movin
         video,
       })),
     ...links
-      .filter((link) => link.campaignId === campaign.id && !link.answered && link.days < SILENT_AFTER)
+      .filter((link) => link.campaignId === campaign.id && !link.answered && !link.draft && link.days < SILENT_AFTER)
       .map((link): Moving => ({
         kind: "waiting",
         id: `waiting-${link.id}`,

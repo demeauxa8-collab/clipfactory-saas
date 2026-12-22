@@ -7,7 +7,9 @@ import {
   CircleCheckIcon,
   CircleDashedIcon,
   DownloadIcon,
-  PencilIcon,
+  LoaderCircleIcon,
+  MessageSquareIcon,
+  PlayIcon,
   PlusIcon,
   SendIcon,
   XIcon,
@@ -16,11 +18,12 @@ import {
 import { EmptyBox, PageTitle } from "@/components/workspace/parts";
 import { Button } from "@/components/workspace/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
+import { formatClock } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
-import { ClipDialog } from "./clip-dialog";
+import { ClipDialog, SaveOne } from "./clip-dialog";
 import { ClipFrame } from "./clip-frame";
 import { useAgency } from "./context";
-import { campaignLabel, copy, watchTime } from "./copy";
+import { campaignLabel, copy, isRefusal, momentIn, watchTime } from "./copy";
 import { AgencyHeader, useShell } from "./shell";
 import { movingOf, stepsOf, type Moving, type Task } from "./todo";
 import { movingWords, TodoRow } from "./todo-row";
@@ -32,7 +35,7 @@ const STATES: Record<ClipState, LucideIcon> = {
   new: CircleDashedIcon,
   kept: CheckIcon,
   sent: SendIcon,
-  changes: PencilIcon,
+  changes: MessageSquareIcon,
   approved: CircleCheckIcon,
   delivered: CheckCheckIcon,
   discarded: XIcon,
@@ -105,57 +108,134 @@ export function CampaignPage({ campaignId }: { campaignId: string }) {
   );
 }
 
-/** The client's words next to the clip they are about. Fetch, fix, done: one filled button at a time. */
+/**
+ * What the client said, next to the clip it is about. One button for the lot, and
+ * it changes with the work: fetch the clips, then give them back corrected.
+ */
 function Changes({ task }: { task: Extract<Task, { kind: "changes" }> }) {
   const agency = useAgency();
   const shell = useShell();
+  const [openedId, setOpened] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
   const { campaign, clips } = task;
+  const opened = clips.find((clip) => clip.id === openedId) ?? null;
+  const said = (clip: Clip) => clip.note?.text ?? "";
+  const fix = clips.filter((clip) => !isRefusal(said(clip)));
+  const missing = fix.filter((clip) => !clip.fetched);
+
+  const save = async (list: Clip[]) => {
+    const ids = list.map((clip) => clip.id);
+    setBusy(true);
+    await agency.save(ids);
+    setBusy(false);
+    agency.markFetched(ids);
+  };
+  const giveBack = (list: Clip[]) => {
+    setOpened(null);
+    shell.openSend({ kind: "changes", campaign, clips: list });
+  };
+
   return (
     <section aria-labelledby="changes" className="overflow-hidden rounded-md border border-border bg-surface">
-      <h2
-        id="changes"
-        className="border-b border-border px-5 py-4 text-[20px] leading-snug font-semibold tracking-[-0.015em] max-md:px-4"
-      >
-        {copy.todo.changes.title(campaign, clips.length)}
-      </h2>
+      <div className="flex items-center gap-x-6 gap-y-4 border-b border-border px-5 py-4 max-md:flex-wrap max-md:px-4">
+        <div className="min-w-0 flex-1 max-md:basis-full">
+          <h2 id="changes" className="text-[20px] leading-snug font-semibold tracking-[-0.015em]">
+            {copy.todo.changes.title(campaign, clips)}
+          </h2>
+          {fix.length ? (
+            <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+              {t.how(fix.length, missing.length === 0)}
+            </p>
+          ) : null}
+        </div>
+        {missing.length ? (
+          <Button
+            size="lg"
+            className="max-md:w-full"
+            aria-busy={busy || undefined}
+            onClick={() => (busy ? undefined : void save(missing))}
+          >
+            {busy ? (
+              <LoaderCircleIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
+            ) : (
+              <DownloadIcon aria-hidden="true" />
+            )}
+            {busy ? copy.todo.deliver.busy : t.downloadAll(missing.length)}
+          </Button>
+        ) : fix.length ? (
+          <div className="flex items-center gap-2 max-md:w-full max-md:flex-col-reverse max-md:items-stretch">
+            <Button variant="ghost" onClick={() => (busy ? undefined : void save(fix))}>
+              {t.downloadAgain}
+            </Button>
+            <Button size="lg" onClick={() => giveBack(fix)}>
+              <SendIcon aria-hidden="true" />
+              {t.giveBack(fix.length)}
+            </Button>
+          </div>
+        ) : null}
+      </div>
       <ul>
         {clips.map((clip, index) => {
-          const lead = index === 0;
+          const refused = isRefusal(said(clip));
+          const moment = momentIn(said(clip));
           return (
             <li
               key={clip.id}
               className="flex items-center gap-5 border-b border-border px-5 py-4 last:border-0 max-md:flex-wrap max-md:gap-4 max-md:px-4"
             >
-              <ClipFrame clip={clip} className="w-18 shrink-0" />
-              <div className="min-w-0 flex-1 max-md:basis-[calc(100%-6rem)]">
-                <p className="text-[16px] leading-relaxed [overflow-wrap:anywhere]">«&nbsp;{clip.note?.text}&nbsp;»</p>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-                  {t.said(campaign, clip.note?.when ?? "")} · {clip.title}
-                </p>
+              <div className="relative flex min-w-0 flex-1 items-center gap-5 max-md:basis-full max-md:gap-4">
+                <ClipFrame clip={clip} className="w-18 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[16px] leading-relaxed [overflow-wrap:anywhere]">«&nbsp;{said(clip)}&nbsp;»</p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                    {refused ? t.refused(campaign) : `${t.said(campaign, clip.note?.when ?? "")} · ${clip.title}`}
+                  </p>
+                  {/* The whole line opens the clip, at the second the client talks about. */}
+                  <button
+                    type="button"
+                    onClick={() => setOpened(clip.id)}
+                    className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-medium underline underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-sm hover:no-underline focus-visible:after:ring-2 focus-visible:after:ring-ring max-md:py-1"
+                  >
+                    <PlayIcon aria-hidden="true" className="size-3 fill-current" />
+                    {t.watch(moment === null ? null : formatClock(moment))}
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-                <Button asChild variant={lead && !clip.fetched ? "default" : "outline"}>
-                  <a href={clip.src} download={`${clip.title}.mp4`} onClick={() => agency.markFetched(clip.id)}>
-                    <DownloadIcon aria-hidden="true" />
-                    {clip.fetched ? t.fetched : t.download}
-                    {clip.fetched ? null : <span className="max-md:hidden">{t.toFix}</span>}
-                  </a>
-                </Button>
+              {refused ? (
                 <Button
-                  variant={lead && clip.fetched ? "default" : "outline"}
+                  variant={fix.length || index ? "outline" : "default"}
+                  className="max-md:w-full"
                   onClick={() => {
-                    agency.settle(clip.id);
-                    shell.say(t.settled(campaign), () => agency.unsettle(clip.id));
+                    agency.withdraw(clip.id);
+                    shell.say(t.withdrawn(campaign), () => agency.unsettle([clip.id]));
                   }}
                 >
-                  <CheckIcon aria-hidden="true" />
-                  {t.settle}
+                  <XIcon aria-hidden="true" />
+                  {t.withdraw}
                 </Button>
-              </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
+      <ClipDialog
+        clip={opened}
+        // Two seconds early: the ear needs the words before the mistake.
+        from={opened ? Math.max(0, (momentIn(said(opened)) ?? 0) - 2) : 0}
+        onClose={() => setOpened(null)}
+        action={
+          opened && !isRefusal(said(opened)) ? (
+            <div className="flex flex-wrap gap-2">
+              <SaveOne clip={opened} />
+              {opened.fetched || missing.length === 0 ? (
+                <Button variant="outline" onClick={() => giveBack([opened])}>
+                  {t.giveBack(1)}
+                </Button>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      />
     </section>
   );
 }

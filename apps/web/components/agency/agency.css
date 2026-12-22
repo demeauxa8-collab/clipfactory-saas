@@ -1,18 +1,38 @@
 /* What the agency screens add to workspace.css. */
 
-/* The status line rises from the edge it sits on. */
+/* The status line comes from the edge it sits on: the top bar on a phone, the bottom elsewhere. */
 @keyframes ag-rise {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(var(--ag-from));
   }
 }
 .ag-rise {
+  --ag-from: -12px;
   animation: ag-rise 220ms var(--ease-out);
+}
+@media (min-width: 48rem) {
+  .ag-rise {
+    --ag-from: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ag-rise {
     animation-name: ws-fade;
+  }
+}
+
+/* The thin bar of a clip that plays, until the player shows its own. */
+.ag-playhead {
+  transition: opacity 140ms var(--ease-out);
+}
+[data-stage]:has([data-playing="false"]) .ag-playhead,
+[data-stage]:has(:focus-visible) .ag-playhead {
+  opacity: 0;
+}
+@media (hover: hover) {
+  [data-stage]:hover .ag-playhead {
+    opacity: 0;
   }
 }
 
@@ -34,9 +54,9 @@
 }
 @media (min-width: 48rem) {
   .ag-stage {
-    --height: min(760px, 100dvh - 6rem);
+    aspect-ratio: 9 / 16;
     flex: none;
-    height: var(--height);
-    width: calc(var(--height) * 9 / 16);
+    height: min(760px, 100%);
+    width: auto;
   }
 }
