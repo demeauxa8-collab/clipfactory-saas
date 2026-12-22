@@ -11,11 +11,25 @@ from app.services import billing
 
 
 class Connection:
+    """Answers fetchrow with the next scripted row; transactions and locks are no-ops."""
+
     def __init__(self, rows: list[dict[str, Any] | None]) -> None:
         self.rows = rows
 
     async def fetchrow(self, *_args: object) -> dict[str, Any] | None:
         return self.rows.pop(0)
+
+    async def execute(self, *_args: object) -> None:
+        return None
+
+    def transaction(self) -> Connection:
+        return self
+
+    async def __aenter__(self) -> Connection:
+        return self
+
+    async def __aexit__(self, *_args: object) -> None:
+        return None
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +59,10 @@ async def test_pro_checkout_requires_its_own_active_price() -> None:
 
 @pytest.mark.asyncio
 async def test_existing_subscription_cannot_open_a_second_checkout() -> None:
-    conn = Connection([{"stripe_price_id": "price_pro"}, {"plan_code": "starter"}])
+    # Plan price, then the saved customer, then the live subscription found.
+    conn = Connection(
+        [{"stripe_price_id": "price_pro"}, {"stripe_customer_id": "cus_1"}, {"status": "active"}]
+    )
     with pytest.raises(billing.BillingError) as exc:
         await billing.create_checkout_url(
             conn, user_id="user", email="person@example.com", plan_code="pro"  # type: ignore[arg-type]
@@ -64,8 +81,7 @@ async def test_webhook_uses_billed_price_even_if_metadata_is_stale() -> None:
 
 
 class CheckoutConnection(Connection):
-    async def execute(self, *_args: object) -> None:
-        return None
+    pass
 
 
 @pytest.fixture
@@ -77,6 +93,9 @@ def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
         return SimpleNamespace(url="https://checkout.stripe.test/session")
 
     monkeypatch.setattr(billing.stripe.checkout.Session, "create", create)
+    monkeypatch.setattr(
+        billing.stripe.checkout.Session, "list", lambda **_kwargs: SimpleNamespace(data=[])
+    )
     return sessions
 
 
@@ -94,8 +113,9 @@ def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 async def test_checkout_collects_consent_and_invoice_details(
     created_sessions: list[dict[str, Any]], locale: str, sentence: str
 ) -> None:
+    # Plan price, then the saved customer, then no blocking subscription.
     conn = CheckoutConnection(
-        [{"stripe_price_id": "price_starter"}, None, {"stripe_customer_id": "cus_existing"}]
+        [{"stripe_price_id": "price_starter"}, {"stripe_customer_id": "cus_existing"}, None]
     )
     url = await billing.create_checkout_url(
         conn, user_id="user", email="person@example.com", plan_code="starter",  # type: ignore[arg-type]

@@ -72,6 +72,17 @@ TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     TimeoutError,
 )
 
+# Statuses that already hold a subscription: a second checkout is refused. A
+# subscription stuck in 'incomplete' blocks for a day, while its payment may
+# still be confirmed.
+_CHECKOUT_BLOCKING_SQL = """
+    select status::text from subscriptions
+     where user_id = $1
+       and (status in ('trialing', 'active', 'past_due', 'unpaid', 'paused')
+            or (status = 'incomplete' and created_at > now() - interval '1 day'))
+     limit 1
+"""
+
 _LIVE_STATUSES = ("trialing", "active", "past_due")
 
 
@@ -110,6 +121,30 @@ async def _get_or_create_customer(
     return str(customer.id)
 
 
+def _subscription_exists() -> BillingError:
+    return BillingError(
+        "subscription_exists", "Manage or change your current subscription in the billing portal."
+    )
+
+
+async def _expire_open_checkout_sessions(customer_id: str) -> None:
+    """Close the customer's open Checkout sessions: each could become a paid subscription."""
+    sessions = await _stripe(
+        stripe.checkout.Session.list, customer=customer_id, status="open", limit=20
+    )
+    for session in sessions.data:
+        try:
+            await _stripe(stripe.checkout.Session.expire, session.id)
+        except stripe.InvalidRequestError:
+            # Only an open session can be expired: this one closed meanwhile.
+            current = await _stripe(stripe.checkout.Session.retrieve, session.id)
+            if current.status == "complete":
+                raise _subscription_exists() from None  # paid in another tab just now
+            if current.status != "expired":
+                raise
+        log.info("billing.checkout.expired_open_session", session=session.id)
+
+
 async def create_checkout_url(
     conn: asyncpg.Connection,
     *,
@@ -132,43 +167,42 @@ async def create_checkout_url(
     if not price_id:
         raise BillingError("plan_unavailable", "This plan is not available for checkout yet.")
 
-    # Only a live Stripe subscription blocks a second checkout. The free trial
-    # is not one (it has no subscription row), so trial accounts can buy.
-    existing = await conn.fetchrow(
-        """
-        select plan_code from subscriptions
-         where user_id = $1 and status in ('trialing', 'active', 'past_due')
-         order by current_period_end desc nulls last limit 1
-        """,
-        user_id,
-    )
-    if existing:
-        raise BillingError(
-            "subscription_exists",
-            "Manage or change your current subscription in the billing portal.",
+    # One checkout at a time per account: two clicks, two tabs or two devices
+    # wait for each other on this lock, and the second sees what the first did.
+    lock = "select pg_advisory_xact_lock(hashtext($1))"
+    async with conn.transaction():
+        # Committed on its own: a Stripe failure later must not orphan the customer.
+        await conn.execute(lock, f"checkout:{user_id}")
+        customer_id = await _get_or_create_customer(conn, user_id=user_id, email=email)
+    async with conn.transaction():
+        await conn.execute(lock, f"checkout:{user_id}")
+        # The free trial has no subscription row, so trial accounts can buy.
+        if await conn.fetchrow(_CHECKOUT_BLOCKING_SQL, user_id):
+            raise _subscription_exists()
+        # Only the newest session can be paid: an older one left open in another tab
+        # would otherwise become a second subscription.
+        await _expire_open_checkout_sessions(customer_id)
+        session = await _stripe(
+            stripe.checkout.Session.create,
+            mode="subscription",
+            customer=customer_id,
+            line_items=[{"price": price_id, "quantity": 1}],
+            success_url=f"{settings.web_base_url}/app/billing?status=success",
+            cancel_url=f"{settings.web_base_url}/app/billing?status=cancel",
+            allow_promotion_codes=True,
+            client_reference_id=user_id,
+            metadata={"user_id": user_id, "plan_code": plan_code},
+            subscription_data={"metadata": {"user_id": user_id, "plan_code": plan_code}},
+            locale="auto",
+            # Invoices in the buyer's name: an agency needs its address and VAT number.
+            # customer_update saves what Checkout collects onto the existing customer,
+            # which is where subscription invoices read them.
+            billing_address_collection="required",
+            tax_id_collection={"enabled": True},
+            customer_update={"name": "auto", "address": "auto"},
+            consent_collection={"terms_of_service": "required"},
+            custom_text={"terms_of_service_acceptance": {"message": _terms_acceptance(locale)}},
         )
-
-    customer_id = await _get_or_create_customer(conn, user_id=user_id, email=email)
-
-    session = stripe.checkout.Session.create(
-        mode="subscription",
-        customer=customer_id,
-        line_items=[{"price": price_id, "quantity": 1}],
-        success_url=f"{settings.web_base_url}/app/billing?status=success",
-        cancel_url=f"{settings.web_base_url}/app/billing?status=cancel",
-        allow_promotion_codes=True,
-        client_reference_id=user_id,
-        subscription_data={"metadata": {"user_id": user_id, "plan_code": plan_code}},
-        locale="auto",
-        # Invoices in the buyer's name: an agency needs its address and VAT number.
-        # customer_update saves what Checkout collects onto the existing customer,
-        # which is where subscription invoices read them.
-        billing_address_collection="required",
-        tax_id_collection={"enabled": True},
-        customer_update={"name": "auto", "address": "auto"},
-        consent_collection={"terms_of_service": "required"},
-        custom_text={"terms_of_service_acceptance": {"message": _terms_acceptance(locale)}},
-    )
     return str(session.url)
 
 
