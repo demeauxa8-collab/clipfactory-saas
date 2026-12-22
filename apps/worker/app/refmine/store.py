@@ -59,6 +59,18 @@ CREATE TABLE IF NOT EXISTS caption_checks (
   analysis_id INTEGER PRIMARY KEY REFERENCES analyses(analysis_id), video_id TEXT NOT NULL,
   created_at TEXT NOT NULL, precision REAL, recall REAL, f1 REAL, sequence_ratio REAL,
   reference_text TEXT, model_text TEXT);
+CREATE TABLE IF NOT EXISTS episode_links (
+  short_id TEXT NOT NULL, episode_id TEXT NOT NULL, method TEXT NOT NULL,
+  strength REAL NOT NULL, days_apart REAL NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (short_id, episode_id));
+CREATE TABLE IF NOT EXISTS replay_curves (
+  video_id TEXT PRIMARY KEY, read_at TEXT NOT NULL, points TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS edit_recipes (
+  short_id TEXT NOT NULL, episode_id TEXT NOT NULL, version TEXT NOT NULL,
+  created_at TEXT NOT NULL, accepted INTEGER NOT NULL, coverage REAL NOT NULL,
+  niche TEXT NOT NULL, tier TEXT NOT NULL, score REAL NOT NULL, score_quantile REAL NOT NULL,
+  features TEXT, segments TEXT, boundaries TEXT, replay_percentile REAL,
+  PRIMARY KEY (short_id, episode_id, version));
 CREATE INDEX IF NOT EXISTS video_snapshots_by_time ON video_snapshots(taken_at);
 CREATE INDEX IF NOT EXISTS discoveries_by_niche ON discoveries(niche);
 CREATE INDEX IF NOT EXISTS analyses_by_video ON analyses(video_id);
@@ -250,6 +262,48 @@ class ResearchStore:
         )
         self.db.commit()
 
+    def save_episode_links(self, links: Iterable[Any]) -> None:
+        self.db.executemany(
+            "INSERT OR REPLACE INTO episode_links VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (k.short_id, k.episode_id, k.method, k.strength, k.days_apart, utc_now())
+                for k in links
+            ],
+        )
+        self.db.commit()
+
+    def save_replay_curve(self, video_id: str, points: Iterable[Any]) -> None:
+        self.db.execute(
+            "INSERT OR REPLACE INTO replay_curves VALUES (?, ?, ?)",
+            (video_id, utc_now(), json.dumps([list(p) for p in points])),
+        )
+        self.db.commit()
+
+    def save_recipe(self, row: dict[str, Any]) -> None:
+        def packed(key: str) -> str | None:
+            return json.dumps(row[key], ensure_ascii=False) if row.get(key) is not None else None
+
+        self.db.execute(
+            "INSERT OR REPLACE INTO edit_recipes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                row["short_id"],
+                row["episode_id"],
+                row["version"],
+                utc_now(),
+                int(row["accepted"]),
+                row["coverage"],
+                row["niche"],
+                row["tier"],
+                row["score"],
+                row["score_quantile"],
+                packed("features"),
+                packed("segments"),
+                packed("boundaries"),
+                row.get("replay_percentile"),
+            ),
+        )
+        self.db.commit()
+
     # -- reads -------------------------------------------------------------
     def tracked_video_ids(self) -> list[str]:
         return [r["video_id"] for r in self.db.execute("SELECT video_id FROM videos")]
@@ -337,6 +391,19 @@ class ResearchStore:
                 (selection_id,),
             )
         ]
+
+    def recipes(self, version: str, accepted_only: bool = True) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM edit_recipes WHERE version=? AND accepted>=? ORDER BY short_id",
+            (version, int(accepted_only)),
+        )
+        result = []
+        for row in rows:
+            item = dict(row)
+            for key in ("features", "segments", "boundaries"):
+                item[key] = json.loads(item[key]) if item[key] else None
+            result.append(item)
+        return result
 
     def as_dict(self, record: Any) -> dict[str, Any]:
         return asdict(record)

@@ -14,6 +14,10 @@ the database, the readings and the reports live in a private folder chosen at ru
 | `store.py` | SQLite base: `videos`, `video_snapshots` (dated views/likes/comments), `channels`, `channel_snapshots`, `discoveries` (niche, query, origin), `selections`, `analyses` (model, analyzer version, cost, tokens), `caption_checks`, `runs` (quota units). |
 | `ranking.py` | Eligibility (vertical, 15-90 s, 14-548 days old, French) and a score per niche: mean percentile of log views/day since publication, log views per subscriber, log views/day relative to the median of the same channel's shorts. Top N and a contrast sample (channels with 1,000+ subscribers, videos 21+ days old), two videos per channel at most. |
 | `openrouter.py`, `analyzer.py`, `schema.py` | Native video reading (YouTube URL pinned to Google AI Studio, or a local MP4 sent as base64) into a strict JSON schema: on-screen hook, first 3 s of speech, every cut timestamp, zooms, captions, B-roll, structure, ending. |
+| `episodes.py`, `pairing.py` | Candidate source episodes of a Short (description link, or rare title words on the same channel within 45 days) and the reading order of a bounded study. |
+| `caption_fetch.py` | Public automatic captions and replay curve, no media: one request every 4 to 8 s, each video asked once, a hard allowance, and a full stop at the first refusal (the `STOPPED` file must be removed by hand). |
+| `alignment.py`, `recipes.py` | Words of the Short on the words of the episode: ordered source ranges, jumps, teaser taken from later, moments, compression, replay percentile. |
+| `recipe_stats.py` | Top vs bottom third, with a permutation test inside each channel; Shorts of one episode against each other. |
 | `budget.py` | JSONL cost ledger shared by every paid call, with a hard cap checked before each call. |
 | `subtitles.py` | YouTube `json3` captions and a token agreement score for the first 3 seconds. |
 | `synthesis.py` | Top vs contrast: medians and quartiles, frequencies, Mann-Whitney and Fisher p-values (small samples: correlation only). |
@@ -33,6 +37,21 @@ PYTHONPATH=apps/worker python apps/worker/scripts/refmine.py read --db "$R/refmi
 
 `queries.json` is a list of `{"text": "...", "niche": "..."}`. `verify`, `synthesize` and
 `export` take the same `--db` and `--selection-id`.
+
+## How Shorts were cut from their episode (one-off study)
+
+```sh
+python apps/worker/scripts/refmine_recipes.py episodes --db ... --env-file ... # long uploads
+python apps/worker/scripts/refmine_recipes.py collect  --db ... --captions-dir ... --target 60
+python apps/worker/scripts/refmine_recipes.py realign  --db ... --captions-dir ...
+python apps/worker/scripts/refmine_recipes.py export   --db ... --output recipes.json --csv recipes.csv
+```
+
+All four take `--as-of`, `--niches` and `--keywords`, as `rank` does, so the score is the same.
+A pair is accepted when at least 70 % of the Short's words lie in runs of four words or more
+found in the episode. Bounds are caption times of matched words (about 0.3 s): fine for
+order and jumps, not for frame-accurate cuts. Captions are private analysis material and
+are never republished.
 
 ## Daily snapshot (prepared, not enabled)
 

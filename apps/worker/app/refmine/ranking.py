@@ -201,3 +201,16 @@ def select_niche(
         bottom.append(row)
         seen_bottom[row["channel_id"]] += 1
     return top, bottom
+
+
+def with_terciles(scored: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each row with its score's place in the niche: top, middle or bottom third."""
+    by_niche: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in scored:
+        by_niche[row["niche"]].append(row)
+    result = []
+    for members in by_niche.values():
+        for row, place in zip(members, _percentiles([r["score"] for r in members]), strict=True):
+            tier = "top" if place >= 2 / 3 else "bottom" if place <= 1 / 3 else "middle"
+            result.append({**row, "score_quantile": place, "tier": tier})
+    return result
