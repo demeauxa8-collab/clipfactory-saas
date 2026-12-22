@@ -92,6 +92,7 @@ from .editorial import (
     round_feedback,
     word_overlap,
 )
+from .face_map import map_faces
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
@@ -512,6 +513,27 @@ def _face_time_ratio(ctx: JobContext, start: float, end: float) -> float | None:
     return non_desktop / covered
 
 
+async def _measure_faces(
+    ctx: JobContext, cand: MontageCandidate, *, source_duration: float
+) -> None:
+    """Complete ``ctx.face_map`` with the shots of this candidate it does not cover."""
+    if not get_settings().face_map_enabled or ctx.face_map_failed or ctx.transcript is None:
+        return
+    unseen = [
+        (seg.start, seg.end) for seg in cand.segments
+        if ctx.face_map is None or not ctx.face_map.covers(seg.start, seg.end)
+    ]
+    if not unseen:
+        return
+    found = await map_faces(
+        ctx.source_path or "", unseen, words=ctx.transcript.words, duration=source_duration
+    )
+    if found is None:
+        ctx.face_map_failed = True
+    else:
+        ctx.face_map = found if ctx.face_map is None else ctx.face_map.joined(found)
+
+
 def _framing_for_candidate(
     ctx: JobContext,
     cand: MontageCandidate,
@@ -522,6 +544,11 @@ def _framing_for_candidate(
     """Pick the vertical framing PER SEGMENT from each segment's own deep vision,
     backed by the cheap video map when the deep vision is screen-flagged or
     missing. Returns one ('face_crop', center_x) / ('fit_blur', 0.5) per segment.
+
+    The model says what the picture is; where the face is, it only guesses from a
+    few frames. When faces were measured (face_map.py) the crop is centred on the
+    one who speaks (and follows them, see FaceMap.track), and a clear face makes up
+    for a missing vision.
 
     Talking heads read best face-cropped edge-to-edge; screen-dominant segments
     keep the fit+blur letterbox so dashboards stay readable. A brief screen
@@ -551,6 +578,14 @@ def _framing_for_candidate(
         elif ratio is not None and ratio >= 0.75:
             # Deep vision missing/unparsed but the map is confident it's a person.
             mode, center = "face_crop", 0.5
+        measured = None
+        if ctx.face_map is not None and not source_captioned[seg_idx]:
+            measured = ctx.face_map.framing(seg.start, seg.end)
+        if measured is not None:
+            if vision is None and measured.is_portrait:
+                mode = "face_crop"
+            if mode == "face_crop":
+                center = measured.center_x
         framings.append((mode, center))
         log_ctx.info(
             "pipeline.framing",
@@ -559,6 +594,7 @@ def _framing_for_candidate(
             mode=mode,
             center_x=center,
             source_captions=source_captioned[seg_idx],
+            faces=asdict(measured) if measured is not None else None,
         )
     return framings
 
@@ -1273,7 +1309,13 @@ async def _render_candidate(
         ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx, guarded=guarded,
     ):
         raise ClipRejected("unsafe_black_opening")
+    await _measure_faces(ctx, cand, source_duration=source_duration)
     framings = _framing_for_candidate(ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx)
+    tracks = [
+        ctx.face_map.track(seg.start, seg.end)
+        if ctx.face_map is not None and mode == "face_crop" else ()
+        for seg, (mode, _center) in zip(cand.segments, framings, strict=True)
+    ]
     source_captioned = _source_captioned_segments(cand)
     transitions = joints if joints is not None else _transitions_for_candidate(
         cand, candidate_idx=candidate_idx, log_ctx=log_ctx
@@ -1302,6 +1344,7 @@ async def _render_candidate(
                 leads=leads,
                 transitions=transitions,
                 source_captioned=source_captioned,
+                tracks=tracks,
                 min_segment_seconds=min_segment_seconds,
                 min_clip_seconds=min_clip_seconds,
                 treatments=treatments,

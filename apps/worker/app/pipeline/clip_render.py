@@ -22,7 +22,14 @@ from .audio_render_plan import AudioRenderPlanError, resolve_tool_sounds
 from .boundaries import MAX_CLIP_SECONDS, MIN_CLIP_SECONDS, MIN_SEGMENT_SECONDS
 from .editor_v2 import EditorV2Error, PreparedV2Edit, prepare_v2_edit
 from .editorial_qc import EditorialQCPolicy
-from .edl import EditIntentPlan, EditScope, EditShotIntent, FramingIntent, InclusiveWordRange
+from .edl import (
+    CropSpan,
+    EditIntentPlan,
+    EditScope,
+    EditShotIntent,
+    FramingIntent,
+    InclusiveWordRange,
+)
 from .edl_captions import EDLCaptionError, write_ass_for_edl
 from .edl_render import joint_fades
 from .ffmpeg import FFmpegError, RenderQualityReport, render_compiled_edl, validate_rendered_clip
@@ -82,6 +89,7 @@ def prepare_candidate_edit(
     leads: list[LeadDecision] | None = None,
     transitions: list[str] | None = None,
     source_captioned: list[bool] | None = None,
+    tracks: Sequence[tuple[CropSpan, ...]] | None = None,
     min_clip_seconds: float = MIN_CLIP_SECONDS,
     max_clip_seconds: float = MAX_CLIP_SECONDS,
     min_segment_seconds: float = MIN_SEGMENT_SECONDS,
@@ -102,6 +110,8 @@ def prepare_candidate_edit(
     runner's scene-change rule; without it every joint is a hard cut.
     ``source_captioned`` marks segments whose source already carries burned-in
     captions: those shots get no caption layer of ours (theme "none").
+    ``tracks`` (one per segment, see FaceMap.track) moves the crop of a ``face_crop``
+    with the measured face; an empty one leaves it still, on the centre of its framing.
     ``treatments`` (one per segment, see treatments.py) adds the editing tools.
     One that cannot be honoured as asked rejects the clip with
     ``segment_<index>:<code>``, the code taken from ``treatments.REJECTIONS``.
@@ -127,6 +137,8 @@ def prepare_candidate_edit(
         joint not in {"cut", "white_dip"} for joint in joints
     ):
         raise ClipRejected("invalid_transitions")
+    if tracks is not None and len(tracks) != len(candidate.segments):
+        raise ClipRejected("track_count_mismatch")
     if treatments is not None and len(treatments) != len(candidate.segments):
         raise ClipRejected("treatment_count_mismatch")
     sound_seconds = None
@@ -165,6 +177,13 @@ def prepare_candidate_edit(
         mode, center = framing
         if mode not in {"face_crop", "fit_blur"}:
             raise ClipRejected(f"segment_{index}:unknown_framing")
+        track = tracks[index] if tracks is not None and mode == "face_crop" else ()
+        treatment = treatments[index] if treatments is not None else None
+        if treatment is not None and treatment.picture_from_ms is not None:
+            track = ()  # measured where the voice is, not on the pictures shown
+        framing_mode = "fit_blur" if mode == "fit_blur" else (
+            "follow_primary_face" if track else "locked_face"
+        )
         role = "hook" if index == 0 else (
             "payoff" if index == len(candidate.segments) - 1 else "bridge"
         )
@@ -176,7 +195,7 @@ def prepare_candidate_edit(
         shots.append(EditShotIntent(
             shot_id=f"segment_{index:02d}", role=role,
             from_word_id=first, to_word_id=last,
-            framing=FramingIntent("locked_face" if mode == "face_crop" else "fit_blur", center),
+            framing=FramingIntent(framing_mode, center, track=track),
             # Joints never overlap or trim dialogue: a scene change gets the
             # frame-exact white dip, a continuous scene a hard cut.
             transition_out=(
@@ -187,7 +206,7 @@ def prepare_candidate_edit(
             post_roll_ms=min(400, max(0, round((segment.end - last_word.end) * 1000))),
             onset_ms=lead.onset_ms if lead is not None else None,
             caption_theme="none" if captioned[index] else "standard_karaoke",
-            treatment=treatments[index] if treatments is not None else None,
+            treatment=treatment,
         ))
         required.append(InclusiveWordRange(first, last))
     scope = EditScope(
