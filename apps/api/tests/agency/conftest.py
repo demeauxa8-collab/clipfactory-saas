@@ -31,6 +31,7 @@ AGENCY_MIGRATIONS = [
         "20261222120300_clip_library.sql",
         "20261222120400_review_links.sql",
         "20261222120500_campaign_briefs.sql",
+        "20261222120600_agency_handover.sql",
     )
 ]
 
