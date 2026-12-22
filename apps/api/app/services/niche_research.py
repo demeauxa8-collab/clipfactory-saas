@@ -172,7 +172,7 @@ async def create_research(
               join niche_profiles p on p.run_id = r.id
              where r.niche_key = $1 and r.lang = $2 and r.status = 'completed'
                and cardinality(r.inspiration_urls) = 0 and not $3::boolean
-               and p.profile->>'schema_version' = '2'
+               and p.profile->>'schema_version' = '3'
                and r.expires_at > now() and p.expires_at > now()
                and exists (select 1 from niche_evidence e where e.run_id = r.id)
                and not exists (select 1 from niche_evidence e

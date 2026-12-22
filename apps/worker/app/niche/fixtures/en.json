@@ -29,16 +29,22 @@
     "items": [
       {
         "category": "pains",
-        "text": "The audience wants accessible advice",
-        "evidence_ids": [
-          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        "text": "The content asks for accessible advice",
+        "citations": [
+          {
+            "evidence": "E2",
+            "quote": "concrete stories and accessible advice"
+          }
         ]
       },
       {
         "category": "hook_patterns",
-        "text": "Open with a concrete difficulty",
-        "evidence_ids": [
-          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        "text": "Promise a method in the title",
+        "citations": [
+          {
+            "evidence": "E1",
+            "quote": "explain your work clearly"
+          }
         ]
       }
     ]

@@ -29,16 +29,22 @@
     "items": [
       {
         "category": "pains",
-        "text": "Le public cherche des conseils accessibles",
-        "evidence_ids": [
-          "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        "text": "Le contenu demande des conseils accessibles",
+        "citations": [
+          {
+            "evidence": "E2",
+            "quote": "des conseils accessibles"
+          }
         ]
       },
       {
         "category": "hook_patterns",
-        "text": "Ouvrir sur une difficulté concrète",
-        "evidence_ids": [
-          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        "text": "Promettre une méthode dès le titre",
+        "citations": [
+          {
+            "evidence": "E1",
+            "quote": "raconter son travail avec clarté"
+          }
         ]
       }
     ]

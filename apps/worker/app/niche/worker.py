@@ -45,7 +45,7 @@ async def process_run(
         await repository.checkpoint(run["id"], cost, quota)
 
     budget = Budget(min(run["max_cost_usd"], settings.niche_max_cost_usd), checkpoint=checkpoint)
-    evidence, items, gaps, hashes = [], [], [], []
+    evidence, items, gaps, rejected = [], [], [], {}
     client_urls: set[str] = set()
     error_code = None
     youtube = YouTubeProvider(settings, budget)
@@ -125,7 +125,7 @@ async def process_run(
             else:
                 client_urls.add(result.url)
         await repository.step(run["id"], "synthesis")
-        items, synthesis_gaps, hashes = await synthesize(
+        items, rejected, synthesis_gaps = await synthesize(
             evidence, run["niche_key"], run["lang"], settings, budget
         )
         gaps.extend(synthesis_gaps)
@@ -152,6 +152,7 @@ async def process_run(
         client_urls=client_urls,
         web_search=bool(settings.exa_api_key),
         youtube_search=youtube.report,
+        rejected_claims=rejected,
         third_party_status=(
             "disabled_no_approved_provider"
             if not settings.niche_third_party_discovery_enabled
@@ -178,7 +179,6 @@ async def process_run(
         error_code=error_code,
         audit={
             "request_hash": request_hash,
-            "synthesis_response_hashes": hashes,
             "http_response_hashes": budget.response_hashes,
             "cost_kind": "reserved_upper_estimate_usd",
             "openrouter_billed_usd": str(budget.billed),
@@ -190,6 +190,7 @@ async def process_run(
         status=status,
         evidence_count=len(evidence),
         item_count=len(items),
+        rejected_claims=rejected,
         cost_upper_usd=str(budget.spent),
         billed_usd=str(budget.billed),
     )

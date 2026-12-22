@@ -129,7 +129,7 @@ language. A cache hit copies public evidence with new IDs into the owner's run,
 resets decisions and preserves the original freshness deadline. Campaign
 audience, goal and user decisions never enter the shared synthesis or cache.
 Runs containing client inspiration links bypass the shared cache entirely, even
-when another customer supplies the same URLs. Old schema-version-one profiles
+when another customer supplies the same URLs. Profiles of an older schema version
 cannot satisfy the new collection contract. Repeated active requests compare
 the canonical inspiration set as well as niche/language.
 
@@ -152,7 +152,11 @@ Provider assumptions were checked against the official
 The current quota documentation gives search its own daily bucket and one unit
 per call. Legacy accounting can be configured at 100 units. Do not compare the
 combined run counter to a project's daily quota without separating its buckets.
-No live paid call has been used to validate billing or editorial usefulness.
+The request shape, the answer schema and the reported cost were checked against the real
+OpenRouter endpoint on 2026-12-22. Two things only show there: the provider refuses size
+limits in the schema, and unrestrained reasoning fills the whole output, so the answer
+comes back cut and charged. Both are covered by a test that imitates the endpoint. The
+editorial usefulness of the claims still needs a human reader.
 
 ## API and review contract
 
@@ -217,23 +221,43 @@ which texts/subtitles were available and is not representative of a whole niche.
 `max_cost_usd` are decimal strings in the HTTP response;
 `cost_kind = "reserved_upper_estimate_usd"` identifies their interpretation.
 
-Profile `schema_version = 2` uses a flat `items` array. Every item has a UUID,
-`category`, `text`, `evidence_ids`, and `sources` joined by code. Supported
-categories: `pains`, `desires`, `objections`, `terms`, `slang`, `avoid_terms`,
-`working`, `hook_patterns`, `structures`, `calls_to_action`, `norms`, `sensitive`.
-A hook's `example_text` comes from observed opening subtitle cues, or an actual
-title with `example_basis = "title"`; the title is never presented as spoken
-opening text. Generated `text` describes a formula. Structures require available
-timed subtitles; CTA claims require observed CTA text. Metrics, dates and URLs
-are copied from evidence, never LLM output.
-Free text containing digits, numeric Unicode symbols or recognized French/
-English number words is rejected even when a citation exists.
+Profile `schema_version = 3` uses a flat `items` array. Supported categories: `pains`,
+`desires`, `objections`, `terms`, `slang`, `avoid_terms`, `working`, `hook_patterns`,
+`structures`, `calls_to_action`, `norms`, `sensitive`. Each item holds:
 
-`formats` contains duration percentiles computed by code and evidence IDs. Its
-`sample_label` explicitly says “sur N vidéos échantillonnées” or “across N
-sampled videos”. Missing durations remain null. No trend, saturation or
-subscriber-normalized performance claim is produced from this small snapshot.
-Existing citations establish traceability; semantic truth still needs review.
+| Field | Origin |
+| --- | --- |
+| `text` | The only words written by the model: its reading of the quotes |
+| `quotes` | `{evidence_id, field, text}`: collected words, in the source's own spelling. `field` is `title`, `description`, `opening`, `call_to_action`, `captions` or `page` |
+| `support` | Counted by code: `videos`, `sampled_videos`, `channels`, `web_pages`, `min_views`, `max_views` and a ready `label` ("observé dans 2 vidéos sur 15, 2 chaînes") |
+| `evidence_ids`, `sources` | Joined by code: URL, metrics, dates, observations |
+
+### What the code refuses
+
+The model must quote its evidence. A claim is dropped, alone, unless the code finds those
+consecutive words (3 to 40, one for vocabulary) in the cited evidence:
+
+- `quote_not_found`, `unknown_evidence`, `quote_length`, `no_citation`: no proof. A false
+  quote next to a real one counts for nothing.
+- `number`: digits and number words. All figures come from the evidence.
+- `unprovable_wording`: trend, virality, frequency, effectiveness, effect on viewers. A
+  small sample of videos that already succeeded cannot show any of it.
+- `contact_or_link`, `text_length`, `duplicate`, `too_many`.
+- `word_not_in_quote`: `terms` and `slang` must be words of the quote. They are then
+  counted in the whole sample, not only where the model cited them.
+- `order_not_shown`: `structures` need two passages or more of one video, in that order.
+- `too_few_videos`: `working` means shared by three videos of two channels or more.
+- Hooks are quoted from the spoken opening, or from the title, and the `field` says which.
+  Calls to action are quoted from the observed request.
+
+`coverage.rejected_claims` counts the refusals by reason. If every claim is refused, one
+repair is attempted. The quotes are exact; whether `text` reads them well still needs a
+human, hence the explicit accept/reject decisions. Always show the quotes and
+`support.label` next to `text`.
+
+`formats` contains duration percentiles of the videos found by the search, without the
+customer's own examples, from five videos on; below, they are null. Its `sample_label`
+says "sur N vidéos échantillonnées" or "across N sampled videos".
 
 Evidence and item sources expose `kind`, `platform`, `source`, and `provider`.
 Kinds are `youtube_short` (candidate), `tiktok_video`, `instagram_reel`, `web_page`
@@ -241,6 +265,8 @@ and the legacy `youtube_video`. Origins are `youtube_api`, `exa`,
 `client_inspiration`, `third_party`. `coverage.by_source`, `by_platform`, and
 `client_inspiration_evidence_ids` identify the observed sample and caption
 availability. The profile explicitly identifies the disabled third-party path.
+`coverage.youtube_formats` counts confirmed Shorts, ordinary short videos and unverified
+ones.
 
 ## Shorts and metadata collection
 

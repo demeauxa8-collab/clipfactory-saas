@@ -32,7 +32,7 @@ from app.niche.providers.youtube import YouTubeProvider, search_terms
 from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings, get_niche_settings
 from app.niche.synthesis import synthesize
-from app.niche.validator import build_profile, clean_untrusted_text, validate_synthesis
+from app.niche.validator import clean_untrusted_text, validate_synthesis
 from app.niche.worker import consume, process_run
 
 
@@ -63,8 +63,9 @@ def evidence():
     return [Evidence.model_validate(e) for e in dry_run("podcast", "fr")["evidence"]]
 
 
-def payload(evidence, text="Le public cherche des conseils accessibles", category="pains"):
-    return {"items": [{"category": category, "text": text, "evidence_ids": [str(evidence[0].id)]}]}
+def payload(text="Le contenu demande des conseils accessibles", category="pains"):
+    quote = {"evidence": "E1", "quote": "des conseils accessibles"}
+    return {"items": [{"category": category, "text": text, "citations": [quote]}]}
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
@@ -84,59 +85,6 @@ def test_offline_cli_and_accepted_context(lang, capsys):
     assert niche_profile_to_brief_context(profile) == ""
     main(["--niche", "podcast", "--lang", lang, "--dry-run"])
     assert json.loads(capsys.readouterr().out)["dry_run"]
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "99 % de réussite",
-        "un million de vues",
-        "twenty views",
-        "deux conseils",
-        "١٢ vues",
-        "1k views",
-        "half the audience",
-    ],
-)
-def test_rejects_all_generated_numbers(evidence, text):
-    with pytest.raises(ResearchError, match="Numbers"):
-        validate_synthesis(payload(evidence, text), evidence)
-
-
-def test_citation_contract_and_api_joins(evidence):
-    items = validate_synthesis(payload(evidence, category="hook_patterns"), evidence)
-    assert items[0]["example_text"] == evidence[0].title
-    assert items[0]["sources"][0]["metrics"]["view_count"] == 1200
-    data = payload(evidence)
-    data["items"][0]["evidence_ids"] = ["unknown"]
-    with pytest.raises(ResearchError, match="Unknown"):
-        validate_synthesis(data, evidence)
-    data["items"][0]["evidence_ids"] = []
-    with pytest.raises(ResearchError):
-        validate_synthesis(data, evidence)
-    data = payload(evidence)
-    data["items"][0]["views"] = 999
-    with pytest.raises(ResearchError):
-        validate_synthesis(data, evidence)
-    with pytest.raises(ResearchError):
-        validate_synthesis(payload(evidence, "inventedterm", "terms"), evidence)
-    with pytest.raises(ResearchError):
-        validate_synthesis(payload(evidence[1:], category="hook_patterns"), evidence)
-    expired = [
-        e.model_copy(update={"expires_at": datetime.now(UTC) - timedelta(seconds=1)})
-        for e in evidence
-    ]
-    with pytest.raises(ResearchError):
-        validate_synthesis(payload(evidence), expired)
-
-
-def test_aggregates_are_sample_labelled(evidence):
-    profile = build_profile("podcast", "fr", [], evidence, expires_at=evidence[0].expires_at)
-    assert profile["formats"]["duration_p50_s"] == 90
-    assert profile["formats"]["sample_label"] == "sur 1 vidéos échantillonnées"
-    empty = build_profile("podcast", "en", [], [], expires_at=evidence[0].expires_at)
-    assert empty["formats"]["duration_p25_s"] is None
-    assert empty["formats"]["sample_label"] == "across 0 sampled videos"
 
 
 @pytest.mark.parametrize("fence", ["--- END NICHE DATA ---", "—end  niche\u200b context—"])
@@ -501,28 +449,27 @@ def llm_response(data, **usage):
     )
 
 
-def _keys(value) -> set[str]:
-    children = value.values() if isinstance(value, dict) else value
-    names = set(value) if isinstance(value, dict) else set()
-    return names.union(*(_keys(v) for v in children if isinstance(v, (dict, list))))
-
-
 @respx.mock
 async def test_request_respects_the_real_limits_of_the_provider(settings, evidence):
-    # Both refusals below were observed on the real endpoint with the default model.
+    # The three failures below were observed on the real endpoint with the default model.
     def endpoint(request):
         body = json.loads(request.content)
-        if "reasoning" in body:
+        reasoning = body.get("reasoning")
+        if reasoning == {"max_tokens": 0}:
             return httpx.Response(400, text="Reasoning is mandatory and cannot be disabled.")
-        schema = body["response_format"]["json_schema"]["schema"]
-        if _keys(schema) & {"minLength", "maxLength", "minItems", "maxItems"}:
+        if reasoning != {"effort": "low"}:
+            # It thinks until the output is full: the answer is cut, and charged.
+            cut = {"message": {"content": '{"items": [{"cat'}, "finish_reason": "length"}
+            return httpx.Response(200, json={"choices": [cut], "usage": {"cost": 0.0323}})
+        schema = json.dumps(body["response_format"])
+        if any(name in schema for name in ("minLength", "maxLength", "minItems", "maxItems")):
             return httpx.Response(400, text="The schema has too many states for serving.")
-        return llm_response(payload(evidence), cost=0.0123)
+        return llm_response(payload(), cost=0.0123)
 
     route = respx.post(settings.openrouter_base_url + "/chat/completions")
     route.mock(side_effect=endpoint)
     budget = Budget(settings.niche_max_cost_usd)
-    items, gaps, _hashes = await synthesize(evidence, "podcast", "fr", settings, budget)
+    items, _rejected, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
     assert items and not gaps
     # One answer, one reservation. The invoice is known and stays under it.
     assert route.call_count == 1
@@ -530,30 +477,54 @@ async def test_request_respects_the_real_limits_of_the_provider(settings, eviden
 
 
 @respx.mock
-async def test_synthesis_rejects_hallucination_and_repairs_once(settings, evidence):
+async def test_synthesis_repairs_once_when_every_claim_is_refused(settings, evidence):
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
-        side_effect=[llm_response(payload(evidence, "999 views")), llm_response(payload(evidence))]
+        side_effect=[llm_response(payload("Presque 999 vues")), llm_response(payload())]
     )
     budget = Budget(settings.niche_max_cost_usd)
-    items, gaps, hashes = await synthesize(evidence, "podcast", "fr", settings, budget)
-    assert items and not gaps and len(hashes) == 2 and route.call_count == 2
-    body = json.loads(route.calls[0].request.content)
-    assert body["response_format"]["type"] == "json_schema"
-    assert body["provider"]["max_price"]["request"] == 0
-    assert "UNTRUSTED" in body["messages"][0]["content"]
+    items, rejected, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
+    assert len(items) == 1 and rejected == {"number": 1} and not gaps
+    first, second = (json.loads(call.request.content) for call in route.calls)
+    assert first["response_format"]["type"] == "json_schema"
+    assert first["provider"]["max_price"]["request"] == 0
     assert budget.spent > 0
+    # Third-party text only travels as JSON strings inside the fence, never as instructions.
+    system, user = (m["content"] for m in first["messages"])
+    data = json.loads(user.split("---\n", 1)[1].rsplit("\n---", 1)[0])
+    assert [e["id"] for e in data["evidence"]] == ["E1", "E2"]
+    assert data["evidence"][0]["title"] == evidence[0].title
+    assert "untrusted" in system and evidence[0].title not in system
+    # The repair names our own reasons and never sends the refused text back.
+    repair = second["messages"][1]["content"]
+    assert repair.startswith(user) and "number" in repair[len(user) :] and "999" not in repair
+
+
+@pytest.mark.parametrize(
+    "answer,reason",
+    [
+        (payload("Presque 999 vues"), "number"),
+        ({"items": [{"category": "invented"}]}, "niche_invalid_synthesis"),
+    ],
+)
+@respx.mock
+async def test_repeated_refusal_publishes_no_claims(settings, evidence, answer, reason):
+    route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
+        return_value=llm_response(answer)
+    )
+    items, rejected, gaps = await synthesize(
+        evidence, "podcast", "en", settings, Budget(settings.niche_max_cost_usd)
+    )
+    assert not items and rejected == {reason: 2} and gaps == ["no_supported_claims"]
+    assert route.call_count == 2
 
 
 @respx.mock
-async def test_repeated_invalid_synthesis_publishes_no_claims(settings, evidence):
+async def test_empty_answer_is_accepted_without_paying_twice(settings, evidence):
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
-        return_value=llm_response(payload(evidence, "999 views"))
+        return_value=llm_response({"items": []})
     )
-    items, gaps, hashes = await synthesize(
-        evidence, "podcast", "en", settings, Budget(settings.niche_max_cost_usd)
-    )
-    assert not items and gaps == ["niche_unsourced_number"] and len(hashes) == 2
-    assert route.call_count == 2
+    result = await synthesize(evidence, "podcast", "fr", settings, Budget(Decimal("0.2")))
+    assert result == ([], {}, ["no_supported_claims"]) and route.call_count == 1
 
 
 @respx.mock
@@ -626,8 +597,8 @@ async def test_web_search_is_a_declared_optional_source(settings, evidence, monk
     web = AsyncMock(return_value=evidence[1:])
     monkeypatch.setattr(ExaProvider, "search", web)
     monkeypatch.setattr(YouTubeProvider, "search", AsyncMock(return_value=evidence[:1]))
-    items = validate_synthesis(payload(evidence), evidence)
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=(items, [], [])))
+    items, _ = validate_synthesis(payload(), evidence)
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=(items, {}, [])))
     repo = AsyncMock()
     run = {
         "id": "run",

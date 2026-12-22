@@ -186,7 +186,7 @@ def mock_sources(mock, *, empty=False, quota=False, invalid_number=False):
         )
         user = body["messages"][1]["content"]
         data = json.loads(user.split("\n", 1)[1].split("\n--- END NICHE DATA", 1)[0])
-        eid = data["evidence"][0]["evidence_id"]
+        assert data["evidence"][0]["id"] == "E1"
         output = {
             "items": [
                 {
@@ -194,7 +194,7 @@ def mock_sources(mock, *, empty=False, quota=False, invalid_number=False):
                     "text": "999 views"
                     if invalid_number
                     else "The audience wants accessible advice",
-                    "evidence_ids": [eid],
+                    "citations": [{"evidence": "E1", "quote": "audience wants accessible advice"}],
                 }
             ]
         }
@@ -286,8 +286,14 @@ async def test_http_to_worker_to_review_and_private_cache(db, web, settings, wor
     result = response.json()
     assert result["status"] == "completed" and len(result["evidence"]) == 2
     assert 0 < Decimal(str(result["cost_usd"])) < Decimal("0.50")
-    assert result["profile"]["formats"]["duration_p50_s"] == 120
+    # One video is a sample too small to summarise durations, and the label says so.
+    assert result["profile"]["formats"]["duration_p50_s"] is None
+    assert result["profile"]["formats"]["sample_label"] == (
+        "sur 1 vidéo échantillonnée" if lang == "fr" else "across 1 sampled video"
+    )
     item = result["profile"]["items"][0]
+    assert item["quotes"][0]["text"] == "audience wants accessible advice"
+    assert item["support"]["sampled_videos"] == 1 and item["support"]["max_views"] == 1500
     assert niche_profile_to_brief_context(result["profile"]) == ""
     response = await client.post(
         f"/niche-research/{run_id}/decisions",

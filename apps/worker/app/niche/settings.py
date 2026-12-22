@@ -47,7 +47,7 @@ class NicheOptions(BaseSettings):
     niche_third_party_request_cost_usd: Decimal | None = Field(default=None, gt=0)
     niche_web_results: int = Field(default=5, ge=1, le=10)
     niche_excerpt_chars: int = Field(default=500, ge=50, le=500)
-    niche_max_items: int = Field(default=60, ge=1, le=100)
+    niche_max_items: int = Field(default=24, ge=1, le=100)
     niche_item_chars: int = Field(default=240, ge=40, le=400)
     niche_llm_timeout_seconds: float = Field(default=90, gt=0)
     # Includes the reasoning of the model, which some models do not allow to turn off.

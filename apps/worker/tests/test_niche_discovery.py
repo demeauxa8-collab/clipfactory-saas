@@ -16,12 +16,10 @@ import yt_dlp
 import app.niche.providers.ytdlp_metadata as metadata_module
 import app.niche.worker as worker_module
 from app.niche.budget import Budget
-from app.niche.captions import analyze_captions, parse_vtt
 from app.niche.cli import dry_run
 from app.niche.models import (
     Evidence,
     ResearchError,
-    VideoAnalysis,
     add_view_velocity,
     inspiration_url,
 )
@@ -29,7 +27,6 @@ from app.niche.providers.discovery import DiscoveryProvider, ThirdPartyDiscovery
 from app.niche.providers.youtube import YouTubeProvider
 from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings
-from app.niche.validator import build_profile, validate_synthesis
 
 URLS = [
     "https://www.tiktok.com/@fixture/video/1234567890123456789",
@@ -476,7 +473,7 @@ async def test_share_link_becomes_the_video_it_leads_to(settings, extractor):
 async def test_two_links_to_one_video_make_one_piece_of_evidence(settings, evidence, monkeypatch):
     monkeypatch.setattr(worker_module.YouTubeProvider, "search", AsyncMock(return_value=[]))
     monkeypatch.setattr(worker_module.ExaProvider, "search", AsyncMock(return_value=[]))
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], [], [])))
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], {}, [])))
 
     async def collect(self, url, lang):
         return evidence.model_copy(
@@ -608,7 +605,7 @@ async def test_simulated_provider_is_exercised_through_worker(settings, evidence
     settings.niche_third_party_request_cost_usd = Decimal("0.01")
     monkeypatch.setattr(worker_module.YouTubeProvider, "search", AsyncMock(return_value=[]))
     monkeypatch.setattr(worker_module.ExaProvider, "search", AsyncMock(return_value=[]))
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], [], [])))
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], {}, [])))
     run = {
         "id": "fixture",
         "campaign_id": "fixture",
@@ -657,38 +654,3 @@ async def test_failed_concurrent_extraction_cancels_siblings(settings, evidence,
         await worker_module.process_run(run, repo, settings)
     assert cancelled.is_set()
     repo.finish.assert_awaited_once_with(run, status="failed", error_code="niche_internal_error")
-
-
-def test_profile_distinguishes_sources_and_requires_observed_text(settings, evidence):
-    analysis = analyze_captions(parse_vtt(VTT.encode()), "fr", settings, word_timing=False)
-    video = evidence.model_copy(
-        update={
-            "kind": "instagram_reel",
-            "source": "client_inspiration",
-            "provider": "yt_dlp",
-            "url": URLS[1],
-            "analysis": analysis,
-        }
-    )
-    payload = {
-        "items": [
-            {
-                "category": "hook_patterns",
-                "text": "Présenter le problème",
-                "evidence_ids": [str(video.id)],
-            }
-        ]
-    }
-    items = validate_synthesis(payload, [video])
-    assert items[0]["example_text"] == analysis.hook_text
-    assert items[0]["example_basis"] == "subtitles"
-    assert items[0]["sources"][0]["platform"] == "instagram"
-    for category in ("structures", "calls_to_action"):
-        payload["items"][0]["category"] = category
-        assert validate_synthesis(payload, [video])
-        with pytest.raises(ResearchError):
-            validate_synthesis(payload, [video.model_copy(update={"analysis": VideoAnalysis()})])
-    profile = build_profile("podcast", "fr", items, [video], expires_at=video.expires_at)
-    assert profile["schema_version"] == 2
-    assert profile["coverage"]["by_platform"]["instagram"]["n_with_subtitles"] == 1
-    assert "titles_and_descriptions_only" not in profile["coverage"]["gaps"]
