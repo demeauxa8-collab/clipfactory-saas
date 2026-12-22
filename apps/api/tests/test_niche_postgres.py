@@ -189,6 +189,7 @@ def mock_sources(mock, *, empty=False, quota=False, invalid_number=False):
         data = json.loads(user.split("\n", 1)[1].split("\n--- END NICHE DATA", 1)[0])
         assert data["evidence"][0]["id"] == "E1"
         output = {
+            "off_topic": [],
             "items": [
                 {
                     "category": "pains",
@@ -197,7 +198,7 @@ def mock_sources(mock, *, empty=False, quota=False, invalid_number=False):
                     else "The audience wants accessible advice",
                     "citations": [{"evidence": "E1", "quote": "audience wants accessible advice"}],
                 }
-            ]
+            ],
         }
         return httpx.Response(
             200,

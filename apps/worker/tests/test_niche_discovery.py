@@ -27,6 +27,7 @@ from app.niche.providers.discovery import DiscoveryProvider, ThirdPartyDiscovery
 from app.niche.providers.youtube import YouTubeProvider
 from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings
+from app.niche.validator import Synthesis
 
 URLS = [
     "https://www.tiktok.com/@fixture/video/1234567890123456789",
@@ -481,7 +482,9 @@ async def test_share_link_becomes_the_video_it_leads_to(settings, extractor):
 async def test_two_links_to_one_video_make_one_piece_of_evidence(settings, evidence, monkeypatch):
     monkeypatch.setattr(worker_module.YouTubeProvider, "search", AsyncMock(return_value=[]))
     monkeypatch.setattr(worker_module.ExaProvider, "search", AsyncMock(return_value=[]))
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], {}, [])))
+    monkeypatch.setattr(
+        worker_module, "synthesize", AsyncMock(return_value=(Synthesis([], {}, []), []))
+    )
 
     async def collect(self, url, lang):
         return evidence.model_copy(
@@ -613,7 +616,9 @@ async def test_simulated_provider_is_exercised_through_worker(settings, evidence
     settings.niche_third_party_request_cost_usd = Decimal("0.01")
     monkeypatch.setattr(worker_module.YouTubeProvider, "search", AsyncMock(return_value=[]))
     monkeypatch.setattr(worker_module.ExaProvider, "search", AsyncMock(return_value=[]))
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=([], {}, [])))
+    monkeypatch.setattr(
+        worker_module, "synthesize", AsyncMock(return_value=(Synthesis([], {}, []), []))
+    )
     run = {
         "id": "fixture",
         "campaign_id": "fixture",

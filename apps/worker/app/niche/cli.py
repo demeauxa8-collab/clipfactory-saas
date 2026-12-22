@@ -23,18 +23,17 @@ def dry_run(niche: str, lang: str) -> dict:
         Evidence(**{**e, "fetched_at": now, "expires_at": now + EVIDENCE_TTL})
         for e in fixture["evidence"]
     ]
-    items, rejected = validate_synthesis(fixture["synthesis"], evidence, lang)
+    synthesis = validate_synthesis(fixture["synthesis"], evidence, lang)
     return {
         "dry_run": True,
         "cost_usd": 0,
         "profile": build_profile(
             niche,
             lang,
-            items,
+            synthesis,
             evidence,
             expires_at=now + timedelta(days=options.niche_cache_days),
             gaps=["offline_fixture_not_live_research"],
-            rejected_claims=rejected,
         ),
         "evidence": [e.model_dump(mode="json") for e in evidence],
     }

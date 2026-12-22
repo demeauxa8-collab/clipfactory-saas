@@ -26,6 +26,7 @@
     }
   ],
   "synthesis": {
+    "off_topic": [],
     "items": [
       {
         "category": "pains",

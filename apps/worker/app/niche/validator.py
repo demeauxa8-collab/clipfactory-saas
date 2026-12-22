@@ -135,7 +135,16 @@ class SynthesisOutput(BaseModel):
     states"): validate_synthesis enforces them."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
+    off_topic: list[str]
     items: list[Claim]
+
+
+class Synthesis(NamedTuple):
+    items: list[dict]
+    # Claims written by the model and refused by the code, by reason.
+    rejected: dict[str, int]
+    # Evidence ids: what the search engines returned and the model finds foreign to the niche.
+    off_topic: list[str]
 
 
 class Passage(NamedTuple):
@@ -268,8 +277,8 @@ def validate_synthesis(
     max_items: int = 24,
     max_chars: int = 240,
     now: datetime | None = None,
-) -> tuple[list[dict], Counter[str]]:
-    """Keep the claims proven word for word. Returns them with the reasons of the others.
+) -> Synthesis:
+    """Keep the claims proven word for word.
 
     Evidence is cited as E1, E2… in the order given. A wrong claim is dropped alone: it does
     not cost the ones that hold.
@@ -282,7 +291,13 @@ def validate_synthesis(
         ) from exc
     now = now or datetime.now(UTC)
     sources = {f"E{i}": e for i, e in enumerate(evidence, 1) if e.fetched_at <= now < e.expires_at}
-    sample = sum(e.kind != "web_page" for e in evidence)
+    # The customer chose their own examples: they cannot be off topic.
+    off_topic = [
+        str(sources.pop(alias).id)
+        for alias in dict.fromkeys(output.off_topic)
+        if alias in sources and sources[alias].source != "client_inspiration"
+    ]
+    sample = sum(e.kind != "web_page" for e in sources.values())
     items, rejected, seen = [], Counter(), set()
     for claim in output.items:
         text = clean_untrusted_text(claim.text, max_chars + 1)
@@ -328,7 +343,7 @@ def validate_synthesis(
                 ]
             seen.add(key)
             items.append(_item(claim.category, text, passages, sample, lang))
-    return items, rejected
+    return Synthesis(items, dict(rejected), off_topic)
 
 
 def _item(category: str, text: str, passages: list[Passage], sample: int, lang: str) -> dict:
@@ -374,7 +389,7 @@ def _item(category: str, text: str, passages: list[Passage], sample: int, lang: 
 def build_profile(
     niche: str,
     lang: str,
-    items: list[dict],
+    synthesis: Synthesis,
     evidence: list[Evidence],
     *,
     expires_at: datetime,
@@ -382,10 +397,9 @@ def build_profile(
     client_urls: Collection[str] = (),
     web_search: bool = True,
     youtube_search: dict | None = None,
-    rejected_claims: dict[str, int] | None = None,
     third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
-    videos = [e for e in evidence if e.kind != "web_page"]
+    videos = [e for e in evidence if e.kind != "web_page" and str(e.id) not in synthesis.off_topic]
     # The customer's own examples say what they like, not what the niche does.
     found = [e for e in videos if e.source != "client_inspiration"]
     durations = sorted(
@@ -413,7 +427,7 @@ def build_profile(
         "lang": lang,
         "generated_at": datetime.now(UTC).isoformat(),
         "expires_at": expires_at.isoformat(),
-        "items": items,
+        "items": synthesis.items,
         "decisions": {},
         "formats": {
             "sample_label": sample_label(len(durations)),
@@ -458,8 +472,9 @@ def build_profile(
                 ),
                 "other_videos": sum(e.kind == "youtube_video" for e in videos),
             },
-            # Claims the model wrote and the code refused, by reason.
-            "rejected_claims": dict(rejected_claims or {}),
+            # Judged by the model, so kept in evidence, but out of every count above.
+            "off_topic_evidence_ids": synthesis.off_topic,
+            "rejected_claims": synthesis.rejected,
             "youtube_search": youtube_search,
             "velocity_definition": (
                 "view_count / max(1, days_between_publication_and_fetch); "

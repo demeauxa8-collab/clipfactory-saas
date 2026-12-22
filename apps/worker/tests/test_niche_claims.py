@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.niche.models import Evidence, ResearchError, TranscriptWindow, VideoAnalysis
-from app.niche.validator import build_profile, validate_synthesis
+from app.niche.validator import Synthesis, build_profile, validate_synthesis
 
 NOW = datetime.now(UTC)
 
@@ -56,8 +56,10 @@ def claim(category, text, *citations) -> dict:
     }
 
 
-def check(evidence, *claims, **options):
-    return validate_synthesis({"items": list(claims)}, evidence, **options)
+def check(evidence, *claims, off_topic=(), **options):
+    """Claims kept, then refused ones by reason."""
+    payload = {"off_topic": list(off_topic), "items": list(claims)}
+    return validate_synthesis(payload, evidence, **options)[:2]
 
 
 def test_claim_carries_the_collected_words_and_counted_support():
@@ -270,8 +272,8 @@ def test_contract_violations_expiry_and_volume():
     good = claim("pains", "Un titre", ("E1", "un vrai titre"))
     for payload in (
         {},
-        {"items": [{**good, "views": 999}]},
-        {"items": [{**good, "category": "emerging"}]},
+        {"off_topic": [], "items": [{**good, "views": 999}]},
+        {"off_topic": [], "items": [{**good, "category": "emerging"}]},
     ):
         with pytest.raises(ResearchError) as error:
             validate_synthesis(payload, evidence)
@@ -300,11 +302,12 @@ def test_durations_are_summarised_only_from_enough_found_videos(lang, one, five)
         provider="yt_dlp",
         url="https://www.tiktok.com/@a/video/6",
     )
-    few = build_profile("podcast", lang, [], [found[0], own], expires_at=NOW)
+    nothing = Synthesis([], {}, [])
+    few = build_profile("podcast", lang, nothing, [found[0], own], expires_at=NOW)
     assert few["formats"]["sample_label"] == one
     assert few["formats"]["duration_p50_s"] is None
     assert few["coverage"]["n_videos_analyzed"] == 2
-    enough = build_profile("podcast", lang, [], [*found, own], expires_at=NOW)["formats"]
+    enough = build_profile("podcast", lang, nothing, [*found, own], expires_at=NOW)["formats"]
     assert enough["sample_label"] == five and len(enough["evidence_ids"]) == 5
     assert (enough["duration_p25_s"], enough["duration_p50_s"], enough["duration_p75_s"]) == (
         20,
@@ -316,9 +319,8 @@ def test_durations_are_summarised_only_from_enough_found_videos(lang, one, five)
 def test_profile_states_what_was_refused_and_what_was_not_checked():
     unverified = VideoAnalysis(limitations=["short_format_unverified"])
     evidence = [video(1), video(2, analysis=unverified), video(3, kind="youtube_video")]
-    profile = build_profile(
-        "podcast", "fr", [], evidence, expires_at=NOW, rejected_claims={"number": 2}
-    )
+    synthesis = Synthesis([], {"number": 2}, [])
+    profile = build_profile("podcast", "fr", synthesis, evidence, expires_at=NOW)
     assert profile["schema_version"] == 3
     assert profile["coverage"]["rejected_claims"] == {"number": 2}
     assert profile["coverage"]["youtube_formats"] == {
@@ -342,3 +344,29 @@ def test_descriptions_are_not_mistaken_for_performance(text):
     evidence = [video(1, title="Un vrai titre complet")]
     items, rejected = check(evidence, claim("pains", text, ("E1", "un vrai titre")))
     assert [i["text"] for i in items] == [text] and not rejected
+
+
+def test_off_topic_videos_stay_visible_but_count_for_nothing():
+    evidence = [video(i, title="Il raconte son échec") for i in range(1, 7)]
+    own = evidence[5].model_copy(update={"source": "client_inspiration"})
+    evidence[5] = own
+    synthesis = validate_synthesis(
+        {
+            # The customer's own example and an unknown id cannot be set aside.
+            "off_topic": ["E1", "E1", "E6", "E9"],
+            "items": [
+                claim("pains", "Un échec raconté", ("E1", "raconte son échec")),
+                claim("pains", "Un récit d'échec", ("E2", "raconte son échec")),
+            ],
+        },
+        evidence,
+    )
+    assert synthesis.off_topic == [str(evidence[0].id)]
+    assert synthesis.rejected == {"unknown_evidence": 1}
+    assert synthesis.items[0]["support"]["label"] == "observé dans 1 vidéo sur 5"
+    profile = build_profile("podcast", "fr", synthesis, evidence, expires_at=NOW)
+    assert profile["coverage"]["off_topic_evidence_ids"] == [str(evidence[0].id)]
+    assert profile["coverage"]["n_videos_analyzed"] == 5
+    assert str(evidence[0].id) not in profile["formats"]["evidence_ids"]
+    # Four videos found and on topic are left: too few to summarise durations.
+    assert profile["formats"]["duration_p50_s"] is None

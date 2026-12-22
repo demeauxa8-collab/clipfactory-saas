@@ -33,7 +33,7 @@ from app.niche.providers.youtube import YouTubeProvider, search_terms
 from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings, get_niche_settings
 from app.niche.synthesis import synthesize
-from app.niche.validator import clean_untrusted_text, validate_synthesis
+from app.niche.validator import Synthesis, clean_untrusted_text, validate_synthesis
 from app.niche.worker import consume, process_run
 
 
@@ -66,7 +66,8 @@ def evidence():
 
 def payload(text="Le contenu demande des conseils accessibles", category="pains"):
     quote = {"evidence": "E1", "quote": "des conseils accessibles"}
-    return {"items": [{"category": category, "text": text, "citations": [quote]}]}
+    claim = {"category": category, "text": text, "citations": [quote]}
+    return {"off_topic": [], "items": [claim]}
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
@@ -521,8 +522,8 @@ async def test_request_respects_the_real_limits_of_the_provider(settings, eviden
     route = respx.post(settings.openrouter_base_url + "/chat/completions")
     route.mock(side_effect=endpoint)
     budget = Budget(settings.niche_max_cost_usd)
-    items, _rejected, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
-    assert items and not gaps
+    synthesis, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
+    assert synthesis.items and not gaps
     # One answer, one reservation. The invoice is known and stays under it.
     assert route.call_count == 1
     assert budget.billed == Decimal("0.0123") < budget.spent
@@ -534,8 +535,8 @@ async def test_synthesis_repairs_once_when_every_claim_is_refused(settings, evid
         side_effect=[llm_response(payload("Presque 999 vues")), llm_response(payload())]
     )
     budget = Budget(settings.niche_max_cost_usd)
-    items, rejected, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
-    assert len(items) == 1 and rejected == {"number": 1} and not gaps
+    synthesis, gaps = await synthesize(evidence, "podcast", "fr", settings, budget)
+    assert len(synthesis.items) == 1 and synthesis.rejected == {"number": 1} and not gaps
     first, second = (json.loads(call.request.content) for call in route.calls)
     assert first["response_format"]["type"] == "json_schema"
     assert first["provider"]["max_price"]["request"] == 0
@@ -555,7 +556,7 @@ async def test_synthesis_repairs_once_when_every_claim_is_refused(settings, evid
     "answer,reason",
     [
         (payload("Presque 999 vues"), "number"),
-        ({"items": [{"category": "invented"}]}, "niche_invalid_synthesis"),
+        ({"off_topic": [], "items": [{"category": "invented"}]}, "niche_invalid_synthesis"),
     ],
 )
 @respx.mock
@@ -563,20 +564,21 @@ async def test_repeated_refusal_publishes_no_claims(settings, evidence, answer, 
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
         return_value=llm_response(answer)
     )
-    items, rejected, gaps = await synthesize(
+    result = await synthesize(
         evidence, "podcast", "en", settings, Budget(settings.niche_max_cost_usd)
     )
-    assert not items and rejected == {reason: 2} and gaps == ["no_supported_claims"]
+    assert result == (Synthesis([], {reason: 2}, []), ["no_supported_claims"])
     assert route.call_count == 2
 
 
 @respx.mock
 async def test_empty_answer_is_accepted_without_paying_twice(settings, evidence):
     route = respx.post(settings.openrouter_base_url + "/chat/completions").mock(
-        return_value=llm_response({"items": []})
+        return_value=llm_response({"off_topic": [], "items": []})
     )
     result = await synthesize(evidence, "podcast", "fr", settings, Budget(Decimal("0.2")))
-    assert result == ([], {}, ["no_supported_claims"]) and route.call_count == 1
+    assert result == (Synthesis([], {}, []), ["no_supported_claims"])
+    assert route.call_count == 1
 
 
 @respx.mock
@@ -649,8 +651,8 @@ async def test_web_search_is_a_declared_optional_source(settings, evidence, monk
     web = AsyncMock(return_value=evidence[1:])
     monkeypatch.setattr(ExaProvider, "search", web)
     monkeypatch.setattr(YouTubeProvider, "search", AsyncMock(return_value=evidence[:1]))
-    items, _ = validate_synthesis(payload(), evidence)
-    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=(items, {}, [])))
+    synthesis = validate_synthesis(payload(), evidence)
+    monkeypatch.setattr(worker_module, "synthesize", AsyncMock(return_value=(synthesis, [])))
     repo = AsyncMock()
     run = {
         "id": "run",

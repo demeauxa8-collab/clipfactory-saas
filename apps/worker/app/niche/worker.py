@@ -29,7 +29,7 @@ from .providers.ytdlp_metadata import YtDlpMetadataProvider
 from .repository import ResearchRepository
 from .settings import NicheSettings, get_niche_settings
 from .synthesis import synthesize
-from .validator import build_profile
+from .validator import Synthesis, build_profile
 
 QUEUE_KEY = "clipfactory:niche:queue"
 log = structlog.get_logger()
@@ -64,7 +64,7 @@ async def _research(
         await repository.checkpoint(run["id"], cost, quota)
 
     budget = Budget(min(run["max_cost_usd"], settings.niche_max_cost_usd), checkpoint=checkpoint)
-    evidence, items, gaps, rejected = [], [], [], {}
+    evidence, gaps, synthesis = [], [], Synthesis([], {}, [])
     client_urls: set[str] = set()
     error_code = None
     youtube = YouTubeProvider(settings, budget)
@@ -144,7 +144,7 @@ async def _research(
             else:
                 client_urls.add(result.url)
         await repository.step(run["id"], "synthesis")
-        items, rejected, synthesis_gaps = await synthesize(
+        synthesis, synthesis_gaps = await synthesize(
             evidence, run["niche_key"], run["lang"], settings, budget
         )
         gaps.extend(synthesis_gaps)
@@ -157,14 +157,13 @@ async def _research(
     profile = build_profile(
         run["niche_key"],
         run["lang"],
-        items,
+        synthesis,
         evidence,
         expires_at=run["expires_at"],
         gaps=gaps,
         client_urls=client_urls,
         web_search=bool(settings.exa_api_key),
         youtube_search=youtube.report,
-        rejected_claims=rejected,
         third_party_status=(
             "disabled_no_approved_provider"
             if not settings.niche_third_party_discovery_enabled
@@ -173,7 +172,7 @@ async def _research(
             else "unavailable_no_approved_provider"
         ),
     )
-    status = "completed" if items and not gaps else "partial"
+    status = "completed" if synthesis.items and not gaps else "partial"
     request_hash = hashlib.sha256(
         json.dumps(
             {
@@ -201,8 +200,9 @@ async def _research(
         run_id=str(run["id"]),
         status=status,
         evidence_count=len(evidence),
-        item_count=len(items),
-        rejected_claims=rejected,
+        item_count=len(synthesis.items),
+        off_topic_count=len(synthesis.off_topic),
+        rejected_claims=synthesis.rejected,
         cost_upper_usd=str(budget.spent),
         billed_usd=str(budget.billed),
     )

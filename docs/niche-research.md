@@ -234,6 +234,11 @@ Profile `schema_version = 3` uses a flat `items` array. Supported categories: `p
 | `support` | Counted by code: `videos`, `sampled_videos`, `channels`, `web_pages`, `min_views`, `max_views` and a ready `label` ("observé dans 2 vidéos sur 15, 2 chaînes") |
 | `evidence_ids`, `sources` | Joined by code: URL, metrics, dates, observations |
 
+A keyword search also returns videos that have nothing to do with the niche. The model lists
+them first; the code takes them out of every count, percentile and claim and reports them in
+`coverage.off_topic_evidence_ids`. They stay in `evidence`: leave them out of a list of the
+niche's videos, or show them as set aside. The customer's own links are never concerned.
+
 ### What the code refuses
 
 The model must quote its evidence. A claim is dropped, alone, unless the code finds those
