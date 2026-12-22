@@ -13,6 +13,14 @@ permissions:
   contents: read
 
 jobs:
+  # Temporary: what FFmpeg 8.0.1 waits for when two graphs read the same openings.
+  autopsy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg gdb > /dev/null
+      - run: python3 -u .github/ffmpeg_autopsy.py
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
