@@ -10,13 +10,19 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from .. import db
-from .access import OrganizationAccess, active_organization, fail, require_role
+from ..services.storage import presigned_get_url
+from .access import OrganizationAccess, active_organization, allows, fail, require_role
 from .catalog import document, owned_row
 from .schemas import Payload
+from .settings import get_agency_settings
+from .trial import trial_locked
 from .workflow import WorkflowStatus, can_transition
 
 router = APIRouter(prefix="/library", tags=["clip library"])
 Tag = Annotated[str, Field(min_length=1, max_length=40)]
+
+LAUNCHED_BY = """(select jsonb_build_object('user_id',u.user_id,'full_name',u.full_name)
+    from public.profiles u where u.user_id=j.user_id) as launched_by"""
 
 
 class LibraryFilters(Payload):
@@ -142,7 +148,7 @@ async def list_library_clips(
             c.duration_seconds,c.rendered_duration_seconds,c.score_total,c.score_breakdown,
             c.workflow_status,
             c.assignee_user_id,c.tags,c.internal_note,c.created_at,p.id as campaign_id,p.name as
-            campaign_name,p.client_id
+            campaign_name,p.client_id,{LAUNCHED_BY}
             from public.clips c join public.jobs j on j.id=c.job_id join public.campaigns p on
             p.id=j.campaign_id
             where {' and '.join(predicates)} order by {ordering} limit ${len(args)}
@@ -165,6 +171,96 @@ async def list_library_clips(
             base64.urlsafe_b64encode(value.model_dump_json().encode()).decode().rstrip("=")
         )
     return {"items": [document(r) for r in rows], "next_cursor": next_cursor}
+
+
+@router.get("/videos")
+async def list_library_videos(
+    campaign_id: UUID | None = None,
+    after: UUID | None = None,
+    limit: int = Query(default=50, ge=1, le=50),
+    org: OrganizationAccess = Depends(active_organization),
+):
+    """The videos of the whole team, newest first, running and failed ones included."""
+    position = "j.created_at,coalesce(j.series_position,0),j.id"
+    async with db.get_pool().acquire() as conn:
+        if campaign_id:
+            await owned_row(conn, "campaigns", campaign_id, org.org_id)
+        rows = await conn.fetch(
+            f"""
+            select j.id,j.campaign_id,p.name as campaign_name,p.client_id,j.series_id,
+            j.series_position,j.source_url,j.target_clip_count,j.status,j.current_step,
+            j.duration_seconds,j.credits_charged,j.error_code,j.error_message,j.queued_at,
+            j.started_at,j.finished_at,{LAUNCHED_BY},
+            (select count(*) from public.clips c where c.job_id=j.id and
+            j.status='completed')::integer as clip_count
+            from public.jobs j join public.campaigns p on p.id=j.campaign_id
+            where p.org_id=$1 and ($2::uuid is null or p.id=$2) and ($3::uuid is null or
+            ({position})<(select {position} from public.jobs j join public.campaigns p on
+            p.id=j.campaign_id where j.id=$3 and p.org_id=$1))
+            order by j.created_at desc,coalesce(j.series_position,0) desc,j.id desc limit $4
+            """,
+            org.org_id,
+            campaign_id,
+            after,
+            limit + 1,
+        )
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return {
+        "items": [document(r) for r in rows],
+        "next_after": rows[-1]["id"] if more else None,
+    }
+
+
+@router.get("/clips/{clip_id}")
+async def get_library_clip(clip_id: UUID, org: OrganizationAccess = Depends(active_organization)):
+    """One clip: how to watch it, who made it, and what the team and the client think of it."""
+    async with db.get_pool().acquire() as conn:
+        row = await conn.fetchrow(
+            f"""
+            select c.id,c.job_id,c.idx,c.title,c.hook_text,c.rationale,c.transcript_excerpt,
+            c.segments,c.start_seconds,c.end_seconds,c.duration_seconds,
+            c.rendered_duration_seconds,c.width,c.height,c.score_total,c.score_breakdown,
+            c.workflow_status,c.assignee_user_id,c.tags,c.internal_note,c.created_at,c.r2_key,
+            p.id as campaign_id,p.name as campaign_name,p.client_id,j.source_url,{LAUNCHED_BY}
+            from public.clips c join public.jobs j on j.id=c.job_id join public.campaigns p on
+            p.id=j.campaign_id
+            where c.id=$1 and p.org_id=$2 and j.status='completed'
+            """,
+            clip_id,
+            org.org_id,
+        )
+        if row is None:
+            fail("clip_not_found", "Clip not found.")
+        feedback = await conn.fetch(
+            """
+            select f.user_id,u.full_name,f.kind,f.note,f.created_at
+            from public.campaign_feedback f join public.profiles u on u.user_id=f.user_id
+            where f.clip_id=$1 order by f.created_at,f.id
+            """,
+            clip_id,
+        )
+        reviews = await conn.fetch(
+            """
+            select r.id,r.reviewer_name,r.status,r.comment,r.created_at
+            from public.clip_reviews r join public.review_links l on l.id=r.review_link_id
+            where r.clip_id=$1 and l.org_id=$2 order by r.created_at,r.id
+            """,
+            clip_id,
+            org.org_id,
+        )
+        locked = await trial_locked(conn, [clip_id])
+    clip = document(row)
+    key = clip.pop("r2_key")
+    ttl = get_agency_settings().preview_ttl_seconds
+    return {
+        **clip,
+        "preview_url": presigned_get_url(key, expires_in=ttl),
+        "preview_expires_in_seconds": ttl,
+        "downloadable": allows(org.role, "editor") and not locked,
+        "feedback": [dict(r) for r in feedback],
+        "reviews": [dict(r) for r in reviews],
+    }
 
 
 class BulkUpdate(Payload):

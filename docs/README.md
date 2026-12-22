@@ -21,6 +21,7 @@
 | [`deploy.md`](deploy.md) | Comptes, Stripe, R2, Vercel, Supabase auth, VPS (futur) |
 | [`pipeline.md`](pipeline.md) | Séquencement du worker (chemins simple / story), scoring, continuité |
 | [`api-contract.md`](api-contract.md) | Endpoints et payloads |
+| [`agency-rights.md`](agency-rights.md) | Qui peut faire quoi dans une agence, case par case (testé) |
 | [`db-schema.md`](db-schema.md) | Invariants et migrations |
 | [`multi-source-series-rollout.md`](multi-source-series-rollout.md) | Séries multi-sources (plan Pro) |
 | [`global-video-understanding.md`](global-video-understanding.md) | Compréhension vidéo globale |

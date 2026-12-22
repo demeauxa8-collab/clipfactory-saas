@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import asyncpg
 import pytest
+from fastapi import HTTPException
 
 from app.services import campaigns
 
@@ -52,6 +53,18 @@ async def campaign_of(conn, org_id, user_id, client_id=None):
         campaign,
     )
     return campaign, clip
+
+
+async def launchable(conn, user_id, campaign_id):
+    """POST /jobs and POST /series admit whoever this function returns a campaign to."""
+    try:
+        found = await campaigns.get_campaign(
+            conn, user_id=str(user_id), campaign_id=str(campaign_id)
+        )
+    except HTTPException as refused:
+        assert refused.detail["code"] == "role_required"
+        return False
+    return found is not None
 
 
 async def kept(conn, org_id):
@@ -167,11 +180,7 @@ async def test_only_working_members_keep_control_of_their_agency_campaigns(
 
     keeps = change == "editor"
     async with pool.acquire() as conn:
-        # POST /jobs and POST /series admit whoever this function returns a campaign to.
-        reachable = await campaigns.get_campaign(
-            conn, user_id=str(member), campaign_id=str(campaign)
-        )
-        assert (reachable is not None) == keeps
+        assert await launchable(conn, member, campaign) == keeps
         assert await conn.fetchval("select user_id from campaigns where id=$1", campaign) == (
             member if keeps else accounts["owner"]
         )

@@ -273,7 +273,14 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
 `X-Org-Id` names the organization a request works in. Without it, that is the caller's personal
 workspace. An organization the caller does not belong to, or an id from another organization,
 answers 404. Roles: `viewer` < `editor` < `admin` < `owner`; a role that is too low answers 403
-`role_required`.
+`role_required`. Who can do what, cell by cell: [`agency-rights.md`](agency-rights.md).
+
+Colleagues share the work of their agency. The routes that take a video or a clip by its id
+follow the caller's role in the agency it belongs to, without any header: `GET /jobs/{id}`,
+`GET /series/{id}` and `POST /clips/{id}/feedback` from `viewer`, `GET /clips/{id}/download`,
+`POST /jobs` and `POST /series` from `editor`. `GET /jobs` and `GET /campaigns` stay personal:
+what the caller launched or created. The lists of the team are `/library/videos`,
+`/library/clips` and `/org-campaigns`.
 
 | Method | Path | Role | Body or query | Returns |
 | --- | --- | --- | --- | --- |
@@ -285,11 +292,13 @@ answers 404. Roles: `viewer` < `editor` < `admin` < `owner`; a role that is too 
 | GET, POST, PATCH, DELETE | `/clients`, `/clients/{id}` | viewer to read, editor to write | `{ name, notes, archived_at }` | DELETE archives |
 | GET, POST, PUT, DELETE | `/brand-kits`, `/brand-kits/{id}` | viewer, editor | `{ name, client_id, colors, caption_theme, font, logo_key, logo_position, safe_zone }` | 409 `brand_in_use` |
 | GET, POST, PATCH | `/org-campaigns`, `/org-campaigns/{id}` | viewer, editor | campaign fields, `client_id`, `brand_kit_id` | PATCH changes the client and the kit only |
+| GET | `/library/videos` | viewer | `campaign_id`, `limit` (50 max), `after` | `{ items, next_after }`, newest first: status, error, `clip_count`, `launched_by` |
 | GET | `/library/clips` | viewer | filters, `sort`, `limit` (50 max), `cursor` | `{ items, next_cursor }` |
+| GET | `/library/clips/{id}` | viewer | — | the clip, `launched_by`, `preview_url` (5 min), `downloadable`, `feedback` of the team, `reviews` of the client |
 | POST | `/library/clips/bulk` | editor | up to 200 `clip_ids`; status, assignee, tags, note | all or nothing; 409 `invalid_transition` |
 | GET | `/library/clips/{id}/history` | viewer | — | status changes |
 | POST | `/library/exports` | editor | `{ clip_ids }` | 202, then poll the export |
-| GET | `/library/exports/{id}` | viewer | — | `{ status, bytes, error_code, url, expires_in_seconds }` |
+| GET | `/library/exports/{id}` | editor | — | `{ status, bytes, error_code, url, expires_in_seconds }` |
 | GET, POST | `/review-links` | viewer, editor | `{ scope, campaign_id, job_id, expires_at, allow_download }` | links and client decisions; `token` and `review_url` shown once |
 | DELETE | `/review-links/{id}` | editor | — | revokes the link, its videos included |
 | GET, PUT | `/campaigns/{id}/brief` | viewer, editor | `{ rules, expected_version }` | a new version; 409 `brief_version_conflict` |
@@ -305,7 +314,8 @@ The client of an agency has no account, only the link:
 | POST | `/public/review/{token}/clips/{id}` | `{ reviewer_name, status: approved or changes, comment }` | 201; `changes` needs a comment | 60/min |
 
 - An unknown, expired or revoked link answers the same 404. Clips the agency rejected are not shown.
-- Clips made on the free trial can be watched, not taken away: `download_url` is null for the client and an export answers 402 `upgrade_required`.
+- Clips made on the free trial can be watched, not taken away: `download_url` is null for the client, a download or an export answers 402 `upgrade_required`. The paid plan of an owner of the agency opens them.
+- `launched_by` is `{ user_id, full_name }`; `full_name` can be null. `feedback` holds one opinion per person: `{ user_id, full_name, kind, note, created_at }`.
 - Tokens are stored as SHA-256 digests and never written to analytics or access logs.
 - Exports (`AGENCY_EXPORT_*`): 1,000 clips and 2 GB each (422 `export_too_large`), three waiting or running per organization (429 `export_queue_full`), the five latest kept for 24 hours. An export fails with `export_storage_full` rather than leave less than 20 GB free, and with `media_missing` if one file is gone.
 

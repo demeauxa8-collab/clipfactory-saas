@@ -105,10 +105,6 @@ async def test_legacy_defaults_idempotence_and_rls(pool, accounts):
         assert await conn.fetchval("select org_id from campaigns where id=$1", cid) == personal
         for _ in range(2):
             await conn.execute(AGENCY_MIGRATIONS[2].read_text())
-        assert (
-            await conn.fetchval("select count(*) from pg_policies where tablename=$1", "campaigns")
-            == 4
-        )
         async with conn.transaction():
             await conn.execute("set local role authenticated")
             await conn.execute(

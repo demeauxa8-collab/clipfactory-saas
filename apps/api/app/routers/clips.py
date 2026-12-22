@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from ..agency.access import check_role
+from ..agency.trial import require_download
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
 from ..schemas import ClipDownloadUrl
@@ -18,13 +20,16 @@ async def download_clip(
     pool = get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
-            """select c.r2_key from clips c join jobs j on j.id = c.job_id
-               where c.id = $1 and c.user_id = $2 and j.status = 'completed'""",
+            """select c.r2_key, public.work_role($2, c.user_id, j.campaign_id) as role
+               from clips c join jobs j on j.id = c.job_id
+               where c.id = $1 and j.status = 'completed'""",
             clip_id,
             user.user_id,
         )
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
+        if row is None or row["role"] is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
+        check_role(row["role"], "editor")
+        await require_download(conn, [clip_id])
 
     url = presigned_get_url(row["r2_key"], expires_in=DOWNLOAD_TTL_SECONDS)
     analytics.fire_and_forget(

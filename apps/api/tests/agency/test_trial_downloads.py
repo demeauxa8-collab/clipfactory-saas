@@ -5,7 +5,7 @@ import pytest_asyncio
 
 from app.agency import exports
 
-from .helpers import headers
+from .helpers import headers, produce
 from .test_reviews import link, store_videos
 
 pytestmark = pytest.mark.asyncio
@@ -13,7 +13,7 @@ pytestmark = pytest.mark.asyncio
 
 @pytest_asyncio.fixture
 async def set_trial(pool, accounts):
-    """Put the clips' owner on the free trial, or end it.
+    """Put an account on the free trial, or end it: by default the maker of the clips.
 
     The billing branch ships trial_entitlements. Until it is merged, this stands in for it.
     """
@@ -25,11 +25,11 @@ async def set_trial(pool, accounts):
                 "select user_id from profiles where trial_granted_at is not null"
             )
 
-    async def change(active: bool):
+    async def change(active: bool, role: str = "owner"):
         async with pool.acquire() as conn:
             await conn.execute(
                 "update profiles set trial_granted_at=case when $2 then now() end where user_id=$1",
-                accounts["owner"],
+                accounts[role],
                 active,
             )
 
@@ -69,3 +69,72 @@ async def test_a_trial_clip_can_be_reviewed_but_not_saved(
     await set_trial(False)
     clip = (await api.get(path)).json()["clips"][0]
     assert (await api.get(clip["download_url"])).status_code == 200
+
+
+async def subscribe(pool, user_id, status):
+    async with pool.acquire() as conn:
+        await conn.execute("delete from subscriptions where user_id=$1", user_id)
+        await conn.execute(
+            "insert into subscriptions(user_id,plan_code,status) values($1,'starter',$2)",
+            user_id,
+            status,
+        )
+
+
+async def test_the_plan_of_the_agency_opens_what_its_members_made_on_a_trial(
+    api, accounts, library_data, pool, tmp_path, set_trial
+):
+    await store_videos(pool, library_data, tmp_path)
+    await set_trial(False)
+    await set_trial(True, "editor")
+    async with pool.acquire() as conn:
+        for table, key in (("jobs", "id"), ("clips", "job_id")):
+            await conn.execute(
+                f"update {table} set user_id=$1 where {key}=$2",
+                accounts["editor"],
+                library_data["job"],
+            )
+    review = (
+        "/public/review/" + (await link(api, accounts, library_data, allow_download=True))["token"]
+    )
+    clip = str(library_data["clips"][0])
+
+    async def ways_out():
+        """By a colleague of the maker, then by the client of the agency."""
+        colleague = headers(accounts, "admin")
+        shown = {c["id"]: c for c in (await api.get(review)).json()["clips"]}[clip]
+        return [
+            (await api.get(f"/clips/{clip}/download", headers=colleague)).status_code,
+            (await api.get(f"/library/clips/{clip}", headers=colleague)).json()["downloadable"],
+            (
+                await api.post("/library/exports", headers=colleague, json={"clip_ids": [clip]})
+            ).status_code,
+            shown["download_url"] is not None,
+        ]
+
+    locked, opened = [402, False, 402, False], [200, True, 202, True]
+    assert await ways_out() == locked
+    # The plan of the agency is the plan of its owners, not of anyone in it.
+    await subscribe(pool, accounts["admin"], "active")
+    assert await ways_out() == locked
+    await subscribe(pool, accounts["owner"], "canceled")
+    assert await ways_out() == locked
+    await subscribe(pool, accounts["owner"], "active")
+    assert await ways_out() == opened
+
+
+async def test_the_plan_of_the_agency_does_not_open_personal_clips(
+    api, accounts, pool, tmp_path, set_trial
+):
+    await set_trial(False)
+    await set_trial(True, "editor")
+    await subscribe(pool, accounts["owner"], "active")
+    async with pool.acquire() as conn:
+        own = await produce(conn, tmp_path, creator=accounts["editor"], author=accounts["editor"])
+    session = {"X-Test-Role": "editor"}
+    refused = await api.get(f"/clips/{own.clip}/download", headers=session)
+    assert refused.status_code == 402, refused.text
+    assert refused.json()["detail"]["code"] == "upgrade_required"
+    detail = (await api.get(f"/library/clips/{own.clip}", headers=session)).json()
+    assert detail["downloadable"] is False
+    assert (await api.get(detail["preview_url"])).status_code == 200

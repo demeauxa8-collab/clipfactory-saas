@@ -122,12 +122,11 @@ async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> Job
                    rendered_duration_seconds, segments,
                    score_total, score_breakdown, width, height
               from clips
-             where job_id = $1 and user_id = $2
+             where job_id = $1
                and exists (select 1 from jobs where jobs.id = clips.job_id and status = 'completed')
              order by idx asc
             """,
             job_id,
-            user.user_id,
         )
 
     clips = [

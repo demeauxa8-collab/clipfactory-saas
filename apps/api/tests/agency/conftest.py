@@ -32,6 +32,7 @@ AGENCY_MIGRATIONS = [
         "20261222130400_review_links.sql",
         "20261222130500_campaign_briefs.sql",
         "20261222130600_agency_handover.sql",
+        "20261222130700_agency_sharing.sql",
     )
 ]
 
@@ -96,8 +97,8 @@ async def api(pool, accounts, monkeypatch, tmp_path):
     from app import auth, db, settings
     from app.agency import organizations, reviews
     from app.agency.settings import get_agency_settings
-    from app.routers import media
-    from app.services import storage
+    from app.routers import campaigns, clips, feedback, jobs, media, series
+    from app.services import analytics, storage
 
     config = settings.Settings(
         _env_file=None,
@@ -124,6 +125,11 @@ async def api(pool, accounts, monkeypatch, tmp_path):
     monkeypatch.setattr(organizations, "get_settings", lambda: config)
     monkeypatch.setattr(reviews, "get_settings", lambda: config)
     monkeypatch.setattr(db, "get_pool", lambda: pool)
+    # The routes that predate organizations hold their own reference to the pool.
+    for module in (campaigns, clips, feedback, jobs, series):
+        monkeypatch.setattr(module, "get_pool", lambda: pool)
+    # No background task may outlive the test's database.
+    monkeypatch.setattr(analytics, "fire_and_forget", lambda event: event.close())
     from app import main
 
     monkeypatch.setattr(main, "get_settings", lambda: config)

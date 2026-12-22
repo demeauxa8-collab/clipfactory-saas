@@ -20,7 +20,7 @@ from .briefs import campaign_context, evaluate_row
 from .export_files import ExportSizeError, build_archive
 from .schemas import Payload
 from .settings import get_agency_settings
-from .trial import trial_locked
+from .trial import require_download
 
 log = structlog.get_logger()
 
@@ -107,12 +107,7 @@ async def create_export(
         if selection["clips"] != len(payload.clip_ids):
             fail("clip_not_found", "One or more clips were not found.")
         require_role(org, "editor")
-        if await trial_locked(conn, payload.clip_ids):
-            fail(
-                "upgrade_required",
-                "Downloads come with a paid plan. The preview stays free.",
-                402,
-            )
+        await require_download(conn, payload.clip_ids)
         if selection["bytes"] > settings.export_max_bytes:
             fail("export_too_large", "The selection exceeds the export size limit.", 422)
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", f"exports:{org.org_id}")
@@ -155,6 +150,7 @@ async def get_export(export_id: UUID, org: OrganizationAccess = Depends(active_o
         )
         if row is None:
             fail("export_not_found", "Export not found.")
+        require_role(org, "editor")
         expired = row["expires_at"] <= datetime.now(UTC)
         result = {
             key: row[key]

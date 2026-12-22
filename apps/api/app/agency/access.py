@@ -26,9 +26,17 @@ class OrganizationAccess:
     kind: str
 
 
-def require_role(access: OrganizationAccess, minimum: Role) -> None:
-    if ROLE_RANK[access.role] < ROLE_RANK[minimum]:
+def allows(role: Role, minimum: Role) -> bool:
+    return ROLE_RANK[role] >= ROLE_RANK[minimum]
+
+
+def check_role(role: Role, minimum: Role) -> None:
+    if not allows(role, minimum):
         fail("role_required", f"The {minimum} role is required.", 403)
+
+
+def require_role(access: OrganizationAccess, minimum: Role) -> None:
+    check_role(access.role, minimum)
 
 
 async def organization_access(

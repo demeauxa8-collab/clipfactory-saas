@@ -170,8 +170,8 @@ async def _change_member(conn, org_id: UUID, member_id: UUID, user: CurrentUser,
             role,
         )
     if role in {None, "viewer"}:
-        # campaigns.user_id still opens the routes that predate organizations: POST /jobs,
-        # POST /series and direct table access. Another owner takes over that key.
+        # The creator of a campaign can still edit it by direct table access (RLS).
+        # Another owner takes over that key.
         await conn.execute(
             """
             update public.campaigns set user_id=(

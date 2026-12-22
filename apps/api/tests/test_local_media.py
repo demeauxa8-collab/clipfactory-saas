@@ -100,12 +100,17 @@ def test_local_storage_configuration_validation(tmp_path: Path, monkeypatch: pyt
 async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, monkeypatch):
     class FakeConnection:
         def __init__(self):
-            self.row = {"r2_key": "clips/owned.mp4"}
+            self.row = {"r2_key": "clips/owned.mp4", "role": "owner"}
 
         async def fetchrow(self, sql, clip_id, user_id):
-            assert "c.user_id = $2" in sql and "j.status = 'completed'" in sql
+            assert "public.work_role($2, c.user_id, j.campaign_id) as role" in sql
+            assert "j.status = 'completed'" in sql
             assert (clip_id, user_id) == ("clip-1", "user-1")
             return self.row
+
+        async def fetchval(self, sql):
+            assert "trial_entitlements" in sql  # This database has no free trial.
+            return None
 
     connection = FakeConnection()
 
@@ -137,7 +142,7 @@ async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, m
     remote = await clips.download_clip("clip-1", user)
     assert remote.url == "https://r2.example/owned.mp4"
 
-    connection.row = None
-    with pytest.raises(HTTPException) as exc:
-        await clips.download_clip("clip-1", user)
-    assert exc.value.status_code == 404
+    for connection.row in (None, {"r2_key": "clips/owned.mp4", "role": None}):
+        with pytest.raises(HTTPException) as exc:
+            await clips.download_clip("clip-1", user)
+        assert exc.value.status_code == 404

@@ -241,16 +241,7 @@ async def test_concurrent_last_owner_changes(api, pool, accounts):
     assert sorted(r.status_code for r in responses) == [200, 409]
 
 
-async def test_solo_api_keeps_original_shape_and_defaults(api, pool, accounts, monkeypatch):
-    from app.routers import campaigns
-
-    monkeypatch.setattr(campaigns, "get_pool", lambda: pool)
-
-    # Avoid a background analytics task extending beyond this test's database lifetime.
-    async def tracked(*_args, **_kwargs):
-        return None
-
-    monkeypatch.setattr(campaigns.analytics, "track_with_pool", tracked)
+async def test_solo_api_keeps_original_shape_and_defaults(api, pool, accounts):
     r = await api.post("/campaigns", json={"name": "Solo"})
     assert r.status_code == 201, r.text
     assert set(r.json()) == {

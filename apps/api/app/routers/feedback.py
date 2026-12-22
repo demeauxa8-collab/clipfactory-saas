@@ -25,14 +25,15 @@ async def post_clip_feedback(
     async with pool.acquire() as conn:
         clip_row = await conn.fetchrow(
             """
-            select c.id, c.user_id, j.campaign_id
+            select j.campaign_id, public.work_role($2, c.user_id, j.campaign_id) as role
               from clips c
               join jobs j on j.id = c.job_id
              where c.id = $1
             """,
             clip_id,
+            user.user_id,
         )
-        if clip_row is None or str(clip_row["user_id"]) != user.user_id:
+        if clip_row is None or clip_row["role"] is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
 
         row = await conn.fetchrow(

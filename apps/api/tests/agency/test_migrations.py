@@ -12,6 +12,18 @@ from .conftest import AGENCY_MIGRATIONS, ROOT, schema
 
 pytestmark = pytest.mark.asyncio
 
+# What the agency adds to the tables of solo accounts. A restrictive policy only narrows.
+AGENCY_POLICIES = {
+    "campaigns_select_agency",
+    "campaigns_delete_personal",
+    "campaign_feedback_visible_clip",
+    "clip_series_select_agency",
+    "clip_series_hide_left_agency",
+    "clips_select_agency",
+    "jobs_select_agency",
+    "jobs_hide_left_agency",
+}
+
 
 async def test_real_legacy_data_backfill_and_schema_replay(empty_pool, tmp_path, monkeypatch):
     legacy = tmp_path / "db" / "migrations"
@@ -61,7 +73,10 @@ async def test_real_legacy_data_backfill_and_schema_replay(empty_pool, tmp_path,
             for path in AGENCY_MIGRATIONS:
                 await conn.execute(path.read_text())
             after = await original_contract()
-            assert before[0] == [r for r in after[0] if r["tablename"] in original_tables]
+            kept = [r for r in after[0] if r["tablename"] in original_tables]
+            added = {r["policyname"] for r in kept if r not in before[0]}
+            assert before[0] == [r for r in kept if r["policyname"] not in added]
+            assert added == AGENCY_POLICIES
             assert before[1:] == after[1:]
         assert await conn.fetchval("select count(*) from organizations") == 1
         assert await conn.fetchval("select role from organization_members") == "owner"
@@ -103,3 +118,17 @@ async def test_new_tables_are_read_only_or_private_for_client_roles(pool):
                     assert not await conn.fetchval(
                         "select has_table_privilege($1,$2,$3)", role, table, privilege
                     )
+
+
+async def test_a_client_only_learns_about_itself(pool):
+    """work_role answers about any account: calling it would reveal who works where."""
+    async with pool.acquire() as conn:
+        for role in ("anon", "authenticated"):
+            for function, about_the_caller in (
+                ("work_role(uuid,uuid,uuid)", False),
+                ("agency_campaign_ids()", True),
+                ("left_campaign_ids()", True),
+            ):
+                assert await conn.fetchval(
+                    "select has_function_privilege($1,'public.'||$2,'EXECUTE')", role, function
+                ) == (role == "authenticated" and about_the_caller), (role, function)

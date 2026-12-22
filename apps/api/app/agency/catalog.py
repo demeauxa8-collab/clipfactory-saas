@@ -18,7 +18,7 @@ router = APIRouter(tags=["agency catalog"])
 
 def document(row):
     value = dict(row)
-    for key in ("colors", "safe_zone", "segments", "score_breakdown"):
+    for key in ("colors", "safe_zone", "segments", "score_breakdown", "launched_by"):
         if isinstance(value.get(key), str):
             value[key] = json.loads(value[key])
     return value
