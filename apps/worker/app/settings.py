@@ -19,6 +19,10 @@ def _bundled_tool(name: str) -> str:
     return str(candidate) if candidate.is_file() else name
 
 
+# apps/worker/native/bin: compiled on each Mac by scripts/build_native.sh.
+_NATIVE_BIN = Path(__file__).resolve().parents[1] / "native" / "bin"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -96,6 +100,11 @@ class Settings(BaseSettings):
     # an unset YT_DLP_BIN runs the reviewed version rather than whatever the
     # system PATH happens to carry. YT_DLP_BIN still overrides it.
     yt_dlp_bin: str = Field(default_factory=lambda: _bundled_tool("yt-dlp"))
+    # Faces are measured on the chosen shots to centre the 9:16 crop on who speaks
+    # (pipeline/face_map.py). Off, or without the tool, the crop is centred where the
+    # vision model says.
+    face_map_enabled: bool = True
+    facemap_bin: str = str(_NATIVE_BIN / "facemap")
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge
