@@ -41,7 +41,7 @@ def offline_pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "yt_dlp_download", download)
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
     monkeypatch.setattr(
-        runner, "probe_duration_seconds", AsyncMock(return_value=120.01)
+        runner, "probe_duration_seconds", AsyncMock(return_value=121.0)
     )
     words = [TranscriptWord(f"word{i}", i * 0.5, i * 0.5 + 0.45) for i in range(180)]
     transcript = Transcript(" ".join(word.word for word in words), words)

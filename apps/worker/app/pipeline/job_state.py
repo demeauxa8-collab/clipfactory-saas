@@ -37,17 +37,19 @@ class JobStateError(RuntimeError):
 
 
 def billable_minutes(duration: float, max_minutes: int) -> int:
+    """Minutes started, on the length the customer reads: "30:00" often lasts 1800.04 s."""
     if not math.isfinite(duration) or duration <= 0:
         raise JobStateError(
             "probe_failed", "Source duration must be finite and positive.", step="probe"
         )
-    if duration > max_minutes * 60:
+    shown = math.floor(duration)
+    if shown > max_minutes * 60:
         raise JobStateError(
             "video_too_long",
             f"Video exceeds the {max_minutes} minute plan limit.",
             step="check_plan_max",
         )
-    return max(1, math.ceil(duration / 60))
+    return max(1, math.ceil(shown / 60))
 
 
 async def trial_plan_limits(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
