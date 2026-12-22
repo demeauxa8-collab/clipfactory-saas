@@ -1,0 +1,121 @@
+/* Signed-in app: tokens and base rules, scoped to pages that render
+   [data-app="workspace"]. The public site, /login and /admin keep globals.css.
+   :has() on the root (not a class on the shell) lets dialogs portalled into
+   <body> read the same tokens. */
+
+/* Names Tailwind needs to generate bg-primary, bg-card… The site uses none of
+   them, so these values only matter inside the scope below. */
+@theme {
+  --color-primary: #7a2c5e;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #f6eef3;
+  --color-secondary: #f1f1f3;
+  --color-secondary-foreground: #0c0d0f;
+  --color-surface: #ffffff;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0c0d0f;
+  --color-destructive: #b42318;
+  --color-destructive-soft: #fdecea;
+  --color-ok: #126b41;
+  --color-ok-soft: #e8f5ee;
+  --color-wait: #8a5300;
+  --color-wait-soft: #fff3d6;
+  --color-input: #868b94; /* 3.4:1 on white: a field must be identifiable */
+  --color-track: #eceef1;
+  --color-tick: #8b8f97;
+  --color-rail: #fbfbfc;
+}
+
+:root:has([data-app="workspace"]) {
+  --color-background: #f7f7f8;
+  --color-foreground: #0c0d0f;
+  --color-muted: #f1f1f3;
+  --color-muted-foreground: #5e626a;
+  --color-border: #e2e3e7;
+  --color-accent: #7a2c5e;
+  --color-accent-foreground: #ffffff;
+  --color-ring: #7a2c5e;
+  --color-danger: #b42318;
+  --color-success: #126b41;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --font-sans: var(--font-workspace), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --shadow-md: 0 1px 2px rgb(12 13 15 / 0.06), 0 8px 24px -8px rgb(12 13 15 / 0.18);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: light;
+  scroll-behavior: auto;
+}
+
+:root:has([data-app="workspace"]) body {
+  letter-spacing: normal;
+  font-synthesis: none;
+}
+:root:has([data-app="workspace"]) body::before {
+  content: none;
+}
+:root:has([data-app="workspace"]) ::selection {
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
+  color: var(--color-foreground);
+}
+
+@layer base {
+  [data-app="workspace"] :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+  [data-app="workspace"] p {
+    text-wrap: pretty;
+  }
+}
+
+/* Dialogs: opacity and a short rise; the drawer slides from its edge. */
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ws-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes ws-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.ws-overlay[data-state="open"] {
+  animation: ws-fade 200ms ease-out;
+}
+.ws-overlay[data-state="closed"] {
+  animation: ws-fade 140ms ease-out reverse forwards;
+}
+.ws-dialog[data-state="open"] {
+  animation: ws-rise 220ms var(--ease-out);
+}
+.ws-dialog[data-state="closed"] {
+  animation: ws-fade 140ms ease-out reverse forwards;
+}
+.ws-drawer[data-state="open"] {
+  animation: ws-slide 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ws-drawer[data-state="closed"] {
+  animation: ws-slide 180ms ease-out reverse forwards;
+}
+
+/* Most pages arrive before this: no skeleton flash on a fast one. */
+.ws-late {
+  animation: ws-fade 150ms ease-out 300ms backwards;
+}
+
+/* The shared video player reads these names. A film keeps a dark ground. */
+[data-player] {
+  --cf-canvas: #0c0d0f;
+  --cf-ink: #ffffff;
+  --cf-action: #7a2c5e;
+  --cf-signal: #ffffff;
+}

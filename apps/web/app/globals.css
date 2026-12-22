@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./workspace.css";
 
 @theme {
   /* San Francisco first (renders natively on Apple devices — the real Apple
@@ -60,8 +61,15 @@
    product pages. Many product-mockup components are tuned for a dark canvas
    (white text, white/10 fills), so the page locks to dark for correctness. */
 
-* {
+/* The signed-in app sets its own border and heading rules (workspace.css);
+   :where() keeps these at the specificity they always had elsewhere. */
+:where(:root:not(:has([data-app="workspace"]))) * {
   border-color: var(--color-border);
+}
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
 }
 
 html {
@@ -73,9 +81,7 @@ html {
 }
 
 /* Apple display type: tight tracking, never the airy default. */
-h1,
-h2,
-h3 {
+:where(:root:not(:has([data-app="workspace"]))) :is(h1, h2, h3) {
   letter-spacing: -0.022em;
 }
 
