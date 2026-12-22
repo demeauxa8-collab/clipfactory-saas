@@ -1832,11 +1832,16 @@ async def render_compiled_edl(
     if render_log is not None:
         render_log["loudnorm"] = loudness_log
 
-    graph_parts = [plan.filter_complex]
+    # Loudnorm reads seconds ahead of what it lets out. In one graph with the pictures,
+    # every 1080x1920 frame of the clip ends up waiting for it: 6 to 10 GB measured on
+    # 45 s, against 1 to 3 GB for the same file when the sound has a graph of its own.
+    apart = tool_sounds or any(shot.treatment is not None for shot in edl.shots)
+    picture_graph = [plan.video_filter_complex if apart else plan.filter_complex]
+    sound_graph = [plan.audio_filter_complex] if apart else []
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
         escaped = _escape_subtitles_filter_path(subtitles_path)
-        graph_parts.append(f"[{plan.video_label}]subtitles='{escaped}'[v_edl_out]")
+        picture_graph.append(f"[{plan.video_label}]subtitles='{escaped}'[v_edl_out]")
         video_map = "[v_edl_out]"
 
     mix_graph = _tool_mix_graph if tool_sounds else _resolved_audio_mix_graph
@@ -1848,7 +1853,8 @@ async def render_compiled_edl(
         source_has_audio=source_probe.has_audio,
         loudnorm_filter=loudnorm_filter,
     )
-    graph_parts.extend(audio_graph)
+    sound_graph.extend(audio_graph)
+    graphs = [picture_graph, sound_graph] if apart else [picture_graph + sound_graph]
     intended_seconds = edl.duration_frames / edl.fps
 
     output = Path(out_path)
@@ -1861,8 +1867,7 @@ async def render_compiled_edl(
         "-y",
         *plan.input_args(source),
         *asset_input_args,
-        "-filter_complex",
-        ";".join(graph_parts),
+        *(arg for graph in graphs for arg in ("-filter_complex", ";".join(graph))),
         "-map",
         video_map,
         "-map",

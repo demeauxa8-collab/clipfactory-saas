@@ -213,6 +213,8 @@ class FFmpegRenderPlan:
     # The same dialogue chain without any video, ending on [audio_label]: lets
     # the renderer measure loudness before the real encode.
     audio_filter_complex: str = ""
+    # And the pictures without any sound, ending on [video_label].
+    video_filter_complex: str = ""
     deferred_music_asset_ids: tuple[str, ...] = ()
     deferred_sfx_asset_ids: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
@@ -1311,6 +1313,7 @@ def compile_ffmpeg_render_plan(
         transitions=tuple(transitions),
         filter_complex=";".join(lines),
         audio_filter_complex=";".join(audio_lines),
+        video_filter_complex=";".join(line for line in lines if line not in audio_lines),
         video_label="v_dialogue",
         audio_label="a_dialogue",
         duration_ms=edl.duration_ms,
