@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Literal
@@ -75,6 +75,11 @@ _FALLBACK_POSITION_BY_FRAMING: dict[str, CaptionPosition] = {
 }
 _MARGIN_V_BY_POSITION: dict[CaptionPosition, int] = {"upper": 1_050, "lower": 400}
 _PAUSE_CUT_MS = 300
+# A bleeped word is a censor bar about as wide as the word: enough to be missed,
+# never enough to be read.
+_MASK_CHARS = (3, 8)
+_MASK_CHAR_EMS = 0.5
+_MASK_HEIGHT_EMS = 0.66
 _SENTENCE_WORD_END_TOLERANCE_SECONDS = 0.025
 
 
@@ -193,7 +198,11 @@ class CaptionSafeZone:
 
 @dataclass(frozen=True)
 class CaptionWord:
-    """Exact transcript word at a resolved occurrence on the output timeline."""
+    """Exact transcript word at a resolved occurrence on the output timeline.
+
+    A bleeped word keeps its place but not its text: ``masked`` draws a bar, and
+    the word itself never reaches the caption plan.
+    """
 
     occurrence_id: str
     shot_id: str
@@ -201,6 +210,7 @@ class CaptionWord:
     text: str
     timeline_in_ms: int
     timeline_out_ms: int
+    masked: bool = False
 
 
 @dataclass(frozen=True)
@@ -336,6 +346,7 @@ def _caption_words_for_shot(
 ) -> tuple[CaptionWord, ...]:
     words: list[CaptionWord] = []
     seen_occurrences: set[str] = set()
+    muted = shot.treatment.muted_word_ids if shot.treatment else frozenset()
     for occurrence in sorted(
         shot.word_occurrences,
         key=lambda item: (item.timeline_in_ms, item.timeline_out_ms, item.occurrence_id),
@@ -364,16 +375,21 @@ def _caption_words_for_shot(
             )
         if words and occurrence.timeline_in_ms < words[-1].timeline_in_ms:
             raise EDLCaptionError(f"word occurrence {occurrence.occurrence_id!r} is not monotonic")
-        if not transcript.words[occurrence.word_id].word.strip():
+        text = transcript.words[occurrence.word_id].word
+        if not text.strip():
             continue
+        masked = occurrence.word_id in muted
+        if masked:
+            text = "\u2588" * min(max(len(text.strip()), _MASK_CHARS[0]), _MASK_CHARS[1])
         words.append(
             CaptionWord(
                 occurrence_id=occurrence.occurrence_id,
                 shot_id=shot.shot_id,
                 word_id=occurrence.word_id,
-                text=transcript.words[occurrence.word_id].word,
+                text=text,
                 timeline_in_ms=occurrence.timeline_in_ms,
                 timeline_out_ms=occurrence.timeline_out_ms,
+                masked=masked,
             )
         )
     return tuple(words)
@@ -462,6 +478,12 @@ def build_caption_plan(
         style = THEME_STYLES[shot.caption_theme]
         zone = _safe_zone_for_shot(shot, safe_zones)
         words = _caption_words_for_shot(shot, transcript)
+        if words and shot.treatment and shot.treatment.hold_frames:
+            # The picture stops and dims, the last words stay lit.
+            held = shot.spoken_out_frame + shot.treatment.hold_frames
+            words = (*words[:-1], replace(
+                words[-1], timeline_out_ms=round(held * 1000 / edl.fps)
+            ))
         for group_index, group in enumerate(
             _groups(
                 words,
@@ -487,12 +509,26 @@ def build_caption_plan(
     return CaptionPlan(duration_ms=edl.duration_ms, cues=tuple(cues))
 
 
+def _mask_bar(characters: int, *, font_size: int) -> str:
+    """A censor bar on the baseline, as tall as a capital, as an ASS drawing."""
+    width = round(characters * _MASK_CHAR_EMS * font_size)
+    height = round(_MASK_HEIGHT_EMS * font_size)
+    r = round(0.08 * font_size)
+    return (
+        f"{{\\p1}}m {r} 0 l {width - r} 0 b {width} 0 {width} 0 {width} {r} "
+        f"l {width} {height - r} b {width} {height} {width} {height} {width - r} {height} "
+        f"l {r} {height} b 0 {height} 0 {height} 0 {height - r} l 0 {r} b 0 0 0 0 {r} 0{{\\p0}}"
+    )
+
+
 def _cue_text(cue: CaptionCue, *, active_index: int) -> str:
     style = THEME_STYLES[cue.theme]
     pieces: list[str] = []
     for index, word in enumerate(cue.words):
         text = _ass_text(word.text)
-        if index == active_index and _is_highlightable(word.text):
+        if word.masked:
+            text = _mask_bar(len(word.text), font_size=style.font_size)
+        if index == active_index and (word.masked or _is_highlightable(word.text)):
             pieces.append(
                 f"{{\\c&H{HIGHLIGHT_BGR}&\\fscx{style.active_scale}\\fscy{style.active_scale}}}"
                 f"{text}{{\\c&HFFFFFF&\\fscx100\\fscy100}}"

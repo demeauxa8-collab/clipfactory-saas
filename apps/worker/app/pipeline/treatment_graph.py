@@ -1,0 +1,268 @@
+"""FFmpeg text for the editing tools of ``treatments.py``.
+
+Pure lowering, like ``edl_render.py``: compiled numbers in, closed filter syntax
+out. Every filter works on the frames of one shot, so no tool can move a cut.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+
+from .treatments import (
+    WHIP_FRAMES,
+    CompiledTreatment,
+    CompiledZoom,
+    MuteWindow,
+    punch_frames,
+    push_ramp,
+)
+
+# The point that stays put while the camera moves: the face, never the centre of
+# the frame. In a vertical crop it sits at about 40 % of the height; a wide shot
+# starts lower in the frame.
+ANCHOR_Y_FACE = 0.40
+ANCHOR_Y_WIDE = 0.45
+
+# Voice off and on around a bleeped word: long enough not to click, too short to
+# hear a consonant go by.
+MUTE_FADE_SECONDS = 0.006
+
+# The light goes down while a held picture waits for its answer.
+HOLD_DIM = 0.30
+
+# A camera thrown sideways: share of the width covered at each frame before the
+# cut, and the same landing after it. The blur is what the shutter would record.
+WHIP_TRAVEL = (0.04, 0.16, 0.40, 0.78)
+# A camera flash: white at once on both sides of the cut, then the picture comes back.
+FLASH_DECAY = (1.0, 0.55, 0.20)
+
+_BLUR = "avgblur=sizeX={radius}:sizeY=1"
+
+
+def number(value: float) -> str:
+    if not math.isfinite(value):
+        raise ValueError("filter numbers must be finite")
+    return f"{value:.6f}".rstrip("0").rstrip(".")
+
+
+def _retime(fps: int) -> str:
+    return f"setpts=N/({fps}*TB)"
+
+
+# --- camera ---------------------------------------------------------------------
+
+
+def _zoom_segment(zoom: CompiledZoom, *, fps: int) -> str:
+    """The scale while ``zoom`` leads; ``on`` is 1 on the first frame of the shot."""
+    if zoom.ease_frames == 0:
+        return number(zoom.target)
+    done = f"min(1,(on-{zoom.at_frame})/{zoom.ease_frames})"
+    if zoom.ease_frames <= punch_frames(fps):
+        progress = f"1-pow(1-{done},3)"
+    else:
+        ramp = push_ramp(zoom.ease_frames, punch_frames=punch_frames(fps))
+        curve = number(2 * ramp * (1 - ramp))
+        progress = (
+            f"st(0,{done});if(lt(ld(0),{number(ramp)}),ld(0)*ld(0)/{curve},"
+            f"if(lte(ld(0),{number(1 - ramp)}),(ld(0)-{number(ramp / 2)})/{number(1 - ramp)},"
+            f"1-(1-ld(0))*(1-ld(0))/{curve}))"
+        )
+    return f"{number(zoom.start)}+({number(zoom.target - zoom.start)})*({progress})"
+
+
+def zoom_expression(zooms: Sequence[CompiledZoom], *, fps: int) -> str:
+    """``treatments.scale_at`` written for FFmpeg."""
+    expression = "1"
+    for zoom in zooms:
+        segment = _zoom_segment(zoom, fps=fps)
+        expression = (
+            segment if zoom.at_frame == 0
+            else f"if(lte(on,{zoom.at_frame}),{expression},{segment})"
+        )
+    return expression
+
+
+def zoom_filter(
+    zooms: Sequence[CompiledZoom], *, fps: int, width: int, height: int,
+    anchor_x: float, anchor_y: float,
+) -> str:
+    """A camera move by sub-pixel resampling around a fixed point.
+
+    ``zoompan`` rounds its window to whole pixels and shakes on slow moves;
+    ``perspective`` samples at 1/256 of a pixel.
+    """
+    scale = zoom_expression(zooms, fps=fps)
+    x, y = anchor_x * width, anchor_y * height
+
+    def edge(anchor: float, reach: float) -> str:
+        return f"'st(1,{scale});{number(anchor)}+({number(reach)})/ld(1)'"
+
+    left, right = edge(x, -x), edge(x, width - x)
+    top, bottom = edge(y, -y), edge(y, height - y)
+    return (
+        f"perspective=x0={left}:y0={top}:x1={right}:y1={top}:"
+        f"x2={left}:y2={bottom}:x3={right}:y3={bottom}:"
+        "sense=source:interpolation=cubic:eval=frame"
+    )
+
+
+# --- transitions ----------------------------------------------------------------
+
+
+def _white(amount: float, first: int, last: int) -> str:
+    if amount >= 1:
+        luma, chroma = "maxval", "128"
+    else:
+        luma, chroma = f"val+(maxval-val)*{amount}", f"val+(128-val)*{amount}"
+    return f"lutyuv=y='{luma}':u='{chroma}':v='{chroma}':enable='between(n,{first},{last})'"
+
+
+def _flash_filters(*, entering: bool, leaving: bool, frames: int) -> list[str]:
+    filters = []
+    if entering:
+        filters += [_white(amount, i, i) for i, amount in enumerate(FLASH_DECAY) if i < frames]
+    if leaving:
+        filters.append(_white(1, frames - 1, frames - 1))
+    return filters
+
+
+def _append_whip(
+    lines: list[str], *, source: str, target: str, frames: int, leaving: bool,
+    fps: int, width: int, height: int,
+) -> None:
+    """Slide the last (or first) frames sideways, over their own mirrored edges."""
+    cut = frames - WHIP_FRAMES if leaving else WHIP_FRAMES
+    moving, still = f"{target}_moving", f"{target}_still"
+    head, tail = (still, moving) if leaving else (moving, still)
+    travel = WHIP_TRAVEL if leaving else tuple(reversed(WHIP_TRAVEL))
+    speeds = [
+        round((far - near) * width / 2)
+        for near, far in zip((0.0, *WHIP_TRAVEL), WHIP_TRAVEL, strict=False)
+    ]
+    if not leaving:
+        speeds.reverse()
+    offset = "+".join(f"eq(n,{i})*{number(share)}" for i, share in enumerate(travel))
+    blur = ",".join(
+        f"{_BLUR.format(radius=radius)}:enable='eq(n,{i})'" for i, radius in enumerate(speeds)
+    )
+    lines += [
+        f"[{source}]split=2[{head}_in][{tail}_in]",
+        f"[{head}_in]trim=end_frame={cut},{_retime(fps)}[{head}]",
+        f"[{tail}_in]trim=start_frame={cut},{_retime(fps)}[{tail}]",
+        f"[{moving}]split=3[{target}_m][{target}_l][{target}_r]",
+        f"[{target}_l]hflip[{target}_lf]",
+        f"[{target}_r]hflip[{target}_rf]",
+        f"[{target}_lf][{target}_m][{target}_rf]hstack=inputs=3,{blur},"
+        f"crop=w={width}:h={height}:x='{width}{'+' if leaving else '-'}{width}*({offset})':y=0"
+        f"[{target}_slid]",
+    ]
+    order = (f"[{still}][{target}_slid]" if leaving else f"[{target}_slid][{still}]")
+    lines.append(f"{order}concat=n=2:v=1:a=0[{target}]")
+
+
+def _append_rewind(
+    lines: list[str], *, source: str, target: str, frames: int, rewind_frames: int,
+    spoken_frames: int, fps: int, width: int, height: int,
+) -> None:
+    """The shot run backwards on tape: colours washed out, a band of static rolling
+    down the picture. It replays what the viewer just saw, looks and zooms included."""
+    # Fast at first, then slowing to a stop on the opening frame of the shot.
+    sampled = sorted({
+        round((spoken_frames - 1) * (index / (rewind_frames - 1)) ** 1.5)
+        for index in range(rewind_frames)
+    })
+    picks = "+".join(f"eq(n,{frame})" for frame in sampled)
+    band, snow = round(height * 0.135), round(height * 0.115)
+    # The band rolls down fast enough to cross the picture more than once.
+    roll = f"mod({round(height * 3.8)}-n*{round(height * 0.137)},{round(height * 1.125)})-{snow}"
+    strip_y = f"clip({roll}-{round(height * 0.01)},0,{height - band})"
+    lines += [
+        f"[{source}]split=2[{target}_seen][{target}_tape]",
+        f"[{target}_tape]trim=end_frame={frames},select='{picks}',{_retime(fps)},reverse,"
+        f"{_retime(fps)},tpad=stop_mode=clone:stop={rewind_frames},"
+        f"trim=end_frame={rewind_frames},{_retime(fps)},"
+        "eq=saturation=0.5:contrast=1.08:brightness=0.03,"
+        "chromashift=cbh=-14:crh=14:edge=smear,avgblur=sizeX=4:sizeY=2,"
+        f"split=2[{target}_base][{target}_strip]",
+        f"[{target}_strip]scale={round(width * 0.6) * 2}:{height}:flags=fast_bilinear,"
+        f"crop=w={width}:h={band}:x='{number(width * 0.1)}+{number(width * 0.065)}*sin(n*2.1)':"
+        f"y='{strip_y}',{_BLUR.format(radius=18)},format=yuva420p,"
+        "geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='255*min(1,min(Y,H-Y)/50)'"
+        f"[{target}_torn]",
+        f"[{target}_base][{target}_torn]overlay=x=0:y='{strip_y}'[{target}_rolled]",
+        f"color=c=gray:s={width}x{snow}:r={fps}:d={number(rewind_frames / fps)},format=gray,"
+        f"noise=all_seed=7:alls=100:allf=t+u,{_BLUR.format(radius=9)},"
+        "lut=y='clip((val-128)*9+90,0,255)',format=yuva420p,"
+        "geq=lum=225:cb=128:cr=128:a='0.9*lum(X,Y)*pow(max(0,1-abs(2*Y/H-1)),1.4)'"
+        f"[{target}_snow]",
+        f"[{target}_rolled][{target}_snow]overlay=x=0:y='{roll}':eof_action=pass,"
+        f"noise=all_seed=3:alls=18:allf=t,format=yuv420p,trim=end_frame={rewind_frames},"
+        f"{_retime(fps)}[{target}_played]",
+        f"[{target}_seen][{target}_played]concat=n=2:v=1:a=0[{target}]",
+    ]
+
+
+# --- one shot -------------------------------------------------------------------
+
+
+def append_treated_pictures(
+    lines: list[str],
+    *,
+    source_label: str,
+    shot_index: int,
+    treatment: CompiledTreatment | None,
+    shot_frames: int,
+    entering: str,
+    leaving: str,
+    fps: int,
+    width: int,
+    height: int,
+    anchor: tuple[float, float],
+) -> str:
+    """Every picture tool of one shot, in the order a compositor stacks them."""
+    t = treatment or CompiledTreatment()
+    spoken = shot_frames - t.tail_frames
+    visible = spoken + t.hold_frames
+    # Exactly the spoken frames first: a held picture is the last of them.
+    chain = ["tpad=stop_mode=clone:stop=3", f"trim=end_frame={spoken}", _retime(fps)]
+    if t.hold_frames:
+        chain += [f"tpad=stop_mode=clone:stop={t.hold_frames}", _retime(fps)]
+    chain.append("format=yuv420p")
+    if t.zooms:
+        chain.append(zoom_filter(
+            t.zooms, fps=fps, width=width, height=height, anchor_x=anchor[0], anchor_y=anchor[1]
+        ))
+    if t.hold_frames:
+        # A fade that would need far longer than the hold: only its start is seen.
+        chain.append(f"fade=t=out:s={spoken}:n={round(t.hold_frames / HOLD_DIM)}")
+    chain += _flash_filters(entering=entering == "flash", leaving=leaving == "flash",
+                            frames=visible)
+    label = f"v_tool_{shot_index}"
+    lines.append(f"[{source_label}]{','.join(chain)},setsar=1[{label}]")
+    for active, is_leaving in ((entering == "whip", False), (leaving == "whip", True)):
+        if active:
+            target = f"v_whip_{shot_index}_{'out' if is_leaving else 'in'}"
+            _append_whip(lines, source=label, target=target, frames=visible, leaving=is_leaving,
+                         fps=fps, width=width, height=height)
+            label = target
+    if t.rewind_frames:
+        target = f"v_rewind_{shot_index}"
+        _append_rewind(lines, source=label, target=target, frames=visible,
+                       rewind_frames=t.rewind_frames, spoken_frames=spoken,
+                       fps=fps, width=width, height=height)
+        label = target
+    return label
+
+
+def mute_filter(windows: Sequence[MuteWindow]) -> str:
+    """The voice off inside each window, to the sample."""
+    gate = "*".join(
+        f"(1-clip(min(t-{number(window.in_ms / 1000)},{number(window.out_ms / 1000)}-t)"
+        f"/{number(MUTE_FADE_SECONDS)},0,1))"
+        for window in windows
+    )
+    return (
+        f"aeval=exprs='val(0)*{gate}|val(1)*{gate}':c=same,"
+        "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
+    )

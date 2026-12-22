@@ -33,6 +33,12 @@ from .edl import (
     EffectIntent,
     FramingRegion,
 )
+from .treatment_graph import (
+    ANCHOR_Y_FACE,
+    ANCHOR_Y_WIDE,
+    append_treated_pictures,
+    mute_filter,
+)
 
 # Audio at a joint between two shots: each side fades over the silence it owns
 # (the outgoing post-roll, the incoming pre-roll), JOINT_FADE_MS when that much
@@ -146,8 +152,8 @@ def joint_fades(edl: CompiledEDL, transcript: Transcript) -> tuple[JointFade, ..
     """Deterministic fade lengths for every joint of the EDL."""
     fades = []
     for outgoing, incoming in zip(edl.shots, edl.shots[1:], strict=False):
-        out_frames = outgoing.timeline_out_frame - outgoing.timeline_in_frame
-        in_frames = incoming.timeline_out_frame - incoming.timeline_in_frame
+        out_frames = outgoing.spoken_out_frame - outgoing.timeline_in_frame
+        in_frames = incoming.spoken_out_frame - incoming.timeline_in_frame
         # Never longer than half a shot, whatever its silence.
         out_cap = out_frames * 1000 // (2 * edl.fps)
         in_cap = in_frames * 1000 // (2 * edl.fps)
@@ -481,7 +487,7 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
                 shot.timeline_in_frame
                 <= occurrence.timeline_in_frame
                 < occurrence.timeline_out_frame
-                <= shot.timeline_out_frame
+                <= shot.spoken_out_frame
             ):
                 raise EDLRenderError(
                     f"word occurrence {occurrence.occurrence_id!r} has invalid frame timing"
@@ -909,8 +915,8 @@ def _apply_transitions(
         if kind in {"hard_cut", "time_jump"}:
             # Concat already implements a frame-accurate butt cut.
             continue
-        if kind == "white_dip":
-            # Baked into both shots before concat (see compile_ffmpeg_render_plan).
+        if kind in {"white_dip", "flash", "whip", "rewind"}:
+            # Baked into the shots before concat (see compile_ffmpeg_render_plan).
             continue
         if kind == "reveal":
             cut_frame = outgoing.timeline_out_frame
@@ -956,17 +962,33 @@ def _apply_transitions(
     return current, rendered
 
 
+def _zoom_anchor(
+    shot: CompiledShot, *, source_aspect: float | None, canvas: float
+) -> tuple[float, float]:
+    """The point of the output frame a camera move turns around: the face."""
+    if shot.framing.mode not in {"locked_face", "follow_primary_face"}:
+        return shot.framing.center_x, ANCHOR_Y_WIDE
+    if source_aspect is None or source_aspect <= canvas:
+        return 0.5, ANCHOR_Y_FACE
+    # The crop follows the face until it meets the edge of the source.
+    seen = canvas / (source_aspect * shot.framing.base_scale)
+    left = min(max(0.0, shot.framing.center_x - seen / 2), 1 - seen)
+    return min(1.0, max(0.0, (shot.framing.center_x - left) / seen)), ANCHOR_Y_FACE
+
+
 def compile_ffmpeg_render_plan(
     edl: CompiledEDL,
     transcript: Transcript,
     *,
     source_has_audio: bool = True,
+    source_aspect: float | None = None,
 ) -> FFmpegRenderPlan:
     """Lower a validated EDL into an island-aware, source-audio FFmpeg graph.
 
     This function is deterministic: the same EDL/transcript returns byte-for-
     byte identical graph text.  It does not call FFmpeg and never resolves an
-    external asset ID to a filesystem path.
+    external asset ID to a filesystem path. ``source_aspect`` (width / height)
+    tells a zoom where the face of a crop held at the frame edge really is.
     """
     if not transcript.words:
         raise EDLRenderError("a transcript is required for word-timed effects")
@@ -1062,10 +1084,13 @@ def compile_ffmpeg_render_plan(
                 )
             if shot_index < len(edl.shots) - 1:
                 fade_out = fades[shot_index].out_ms / 1000
-                fade_start = max(0.0, shot_frames / edl.fps - fade_out)
+                spoken_frames = shot.spoken_out_frame - shot.timeline_in_frame
+                fade_start = max(0.0, spoken_frames / edl.fps - fade_out)
                 joint_audio += (
                     f",afade=t=out:st={_number(fade_start)}:d={_number(fade_out)}"
                 )
+            if shot.treatment is not None and shot.treatment.mutes:
+                joint_audio += f",{mute_filter(shot.treatment.mutes)}"
             audio_line = (
                 f"[{audio_source_by_shot[shot.shot_id]}]"
                 f"atrim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
@@ -1092,6 +1117,22 @@ def compile_ffmpeg_render_plan(
             fps=edl.fps,
         )
         rendered_effects.extend(effect_records)
+        entering = edl.shots[shot_index - 1].transition_out if shot_index else "hard_cut"
+        if shot.treatment is not None or {entering, shot.transition_out} & {"flash", "whip"}:
+            video_label = append_treated_pictures(
+                lines,
+                source_label=video_label,
+                shot_index=shot_index,
+                treatment=shot.treatment,
+                shot_frames=shot_frames,
+                entering=entering,
+                leaving=shot.transition_out,
+                fps=edl.fps,
+                width=edl.width,
+                height=edl.height,
+                anchor=_zoom_anchor(shot, source_aspect=source_aspect, canvas=(
+                    edl.width / edl.height)),
+            )
         normalized_video = f"v_shot_{shot_index}"
         dips = ""
         if shot_index > 0 and edl.shots[shot_index - 1].transition_out == "white_dip":
