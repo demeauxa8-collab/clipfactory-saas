@@ -46,8 +46,12 @@ async def empty_pool():
     admin = await asyncpg.connect(dsn)
     name = "clipfactory_test_agency_" + uuid4().hex
     await admin.execute(f'create database "{name}"')
+    # No statement cache, as in app.db: production goes through a transaction pooler.
     test_pool = await asyncpg.create_pool(
-        urlunparse(parsed._replace(path="/" + name)), min_size=1, max_size=5
+        urlunparse(parsed._replace(path="/" + name)),
+        min_size=1,
+        max_size=5,
+        statement_cache_size=0,
     )
     try:
         yield test_pool
