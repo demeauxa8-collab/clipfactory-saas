@@ -129,9 +129,10 @@ async def get_export(export_id: UUID, org: OrganizationAccess = Depends(active_o
 async def get_export_file(key: str, exp: str = "", sig: str = ""):
     if not key.startswith("exports/") or not key.endswith(".zip"):
         fail("export_not_found", "Export not found.")
-    # Reuse the established signed media verifier; only the attachment MIME differs.
-    response = await media.get_media(key, exp, sig, download="1")
+    # Reuse the signed media verifier, and nothing else of that route: it serves videos.
+    response = await media.get_media(key, exp, sig)
     response.headers["content-type"] = "application/zip"
+    response.headers["content-disposition"] = 'attachment; filename="clips.zip"'
     return response
 
 

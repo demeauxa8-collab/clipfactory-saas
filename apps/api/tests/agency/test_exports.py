@@ -59,6 +59,7 @@ async def test_archive_roundtrip_signed_link_and_cleanup(
     assert data["status"] == "ready" and data["expires_in_seconds"] <= 300
     response = await api.get(data["url"])
     assert response.status_code == 200 and response.headers["content-type"] == "application/zip"
+    assert response.headers["content-disposition"] == 'attachment; filename="clips.zip"'
     with ZipFile(io.BytesIO(response.content)) as zipped:
         assert len([n for n in zipped.namelist() if n.endswith(".mp4")]) == 3
         assert len([n for n in zipped.namelist() if n.endswith(".srt")]) == 3
