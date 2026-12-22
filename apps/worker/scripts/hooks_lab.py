@@ -192,8 +192,8 @@ def refine_clock(
     ]
     refined, changes = refine_word_clock(list(words), first, last, silences, rules)
     # A gap is tightened only if the audio proves it silent. ASR clocks can be late or
-    # early: a local re-transcription found whole words ("positivement", "donc tu mets
-    # un fil") inside gaps that the word clock alone called pauses.
+    # early: a local re-transcription found whole words inside gaps that the word clock
+    # alone called pauses.
     pause = {
         "natural": settings.pause_natural_s,
         "tight": settings.pause_tight_s,

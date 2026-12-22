@@ -105,9 +105,9 @@ def test_layout_lines_balances_and_refuses_overflow():
     lines = layout_lines("Il dormait dans les bus, puis un appel a tout changé")
     assert lines == ("Il dormait dans les bus,", "puis un appel a tout changé")
     assert all(len(line) <= 38 for line in lines)
-    assert layout_lines("Plus jeune, il tapait dans les murs tellement il avait la haine") == (
-        "Plus jeune, il tapait dans les murs",
-        "tellement il avait la haine",
+    assert layout_lines("Au lycée, il revendait des baskets tellement il voulait partir") == (
+        "Au lycée, il revendait des baskets",
+        "tellement il voulait partir",
     )
     assert layout_lines("x" * 39) is None
     assert layout_lines(" ".join(["mot"] * 30)) is None
@@ -459,8 +459,8 @@ def test_hook_title_band_stays_inside_the_safe_zone(tmp_path):
 
     settings = HooksLabSettings()
     for text in (
-        "Pourquoi attendre un texto était sa pire épreuve",
-        "Plus jeune, il tapait dans les murs tellement il avait la haine",
+        "Pourquoi attendre une réponse devenait un enfer",
+        "Au lycée, il revendait des baskets tellement il voulait partir",
     ):
         asset = make_hook_title(
             layout_lines(text),

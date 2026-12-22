@@ -192,7 +192,7 @@ Règles, toutes obligatoires :
 2. Une formule par accroche, cinq accroches différentes : erreur (« L'erreur qui... »), contre_intuitif
    (« Pourquoi... »), transformation (avant/après, « De ... à ... »), avertissement (« Ne fais jamais... »),
    secret (« Ce que personne ne dit sur... »), ou histoire (le début d'une scène racontée comme à un ami,
-   ex. « Il a dit à son pote qu'il serait riche, ils ont rigolé »).
+   ex. « Il a dit à ses parents qu'il quitterait son CDI, ils ont ri »).
 3. Des enjeux et du concret : un chiffre, un lieu, une situation, une conséquence, mais SEULEMENT s'ils
    sont dans les paroles. N'invente rien. Chaque accroche cite dans "support" un passage EXACT du
    transcript (au moins 4 mots consécutifs, copiés tels quels) qui la justifie.
