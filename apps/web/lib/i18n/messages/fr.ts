@@ -411,7 +411,7 @@ export const fr = {
       activeTrialClips: "Tes clips d'essai sont téléchargeables.",
       timeoutTitle: "L'activation prend plus de temps que prévu.",
       timeoutBody:
-        "Ton paiement est enregistré chez Stripe. Recharge cette page dans une minute ; si rien ne change, écris-nous.",
+        "Ton paiement est enregistré chez Stripe : ne paie pas une deuxième fois. Recharge cette page dans une minute ; si rien ne change, écris-nous.",
       contact: "Écrire à {email}",
       reload: "Recharger la page",
       cancelTitle: "Paiement annulé.",

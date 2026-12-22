@@ -46,7 +46,11 @@ export function BillingContent(props: BillingContentProps) {
   const planCredits = Object.fromEntries(
     props.plans.map((plan) => [plan.code, plan.credits_per_period]),
   );
-  const showsOffers = state.kind === "trial" || state.kind === "none";
+  // Just back from a payment, its webhook still on the way: offering the plans
+  // again would invite a second payment.
+  const activating =
+    checkoutStatus === "success" && (state.kind === "trial" || state.kind === "none");
+  const showsOffers = !activating && (state.kind === "trial" || state.kind === "none");
   // Without a plan to use (trial spent, no plan, plan ended), buying is the
   // page's job: plans come first.
   const plansFirst = state.kind === "none" || (state.kind === "trial" && state.used);
@@ -74,18 +78,22 @@ export function BillingContent(props: BillingContentProps) {
       <ProductPageIntro
         eyebrow={t("billing.eyebrow")}
         title={
-          state.kind === "trial"
-            ? t("billing.titleTrial")
-            : state.kind === "none"
-              ? t("billing.titleNone")
-              : t("billing.titleActive")
+          activating
+            ? t("billing.titleActive")
+            : state.kind === "trial"
+              ? t("billing.titleTrial")
+              : state.kind === "none"
+                ? t("billing.titleNone")
+                : t("billing.titleActive")
         }
         description={
-          state.kind === "trial"
-            ? t("billing.descriptionTrial")
-            : state.kind === "none"
-              ? t("billing.descriptionNone")
-              : t("billing.descriptionActive")
+          activating
+            ? t("billing.descriptionActive")
+            : state.kind === "trial"
+              ? t("billing.descriptionTrial")
+              : state.kind === "none"
+                ? t("billing.descriptionNone")
+                : t("billing.descriptionActive")
         }
         actions={<StateStatus state={state} t={t} locale={locale} />}
       />

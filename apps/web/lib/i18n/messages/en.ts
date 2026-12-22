@@ -411,7 +411,7 @@ export const en: Messages = {
       activeTrialClips: "Your trial clips can be downloaded.",
       timeoutTitle: "Activation is taking longer than expected.",
       timeoutBody:
-        "Your payment is recorded at Stripe. Reload this page in a minute; if nothing changes, write to us.",
+        "Your payment is recorded at Stripe: do not pay a second time. Reload this page in a minute; if nothing changes, write to us.",
       contact: "Write to {email}",
       reload: "Reload the page",
       cancelTitle: "Payment canceled.",
