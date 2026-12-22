@@ -261,14 +261,17 @@ def drop_hallucinated_head(
 AUDIO_BYTES_PER_SECOND = 8_000
 # Waits before the second and third try of one request, transient failures only.
 RETRY_WAITS_SECONDS = (2.0, 10.0)
-# Three providers serve whisper-large-v3 behind OpenRouter, which picks one per
-# request, and they do not hear the same thing. One noisy 18-minute vlog
-# (2026-12-22): 2,767 to 2,771 words in every pass by DeepInfra; 2,270 by
-# Together, with words lasting up to 13 s over passages it had lost. On clean
-# speech they are equal. Groq returned words that start before the previous one
-# or run over the next, and onsets 60-100 ms late after a pause. So each try
-# names the one provider allowed to answer, the cheapest first: another one is
-# never used without a line in the log. Inside running speech Together's words
+# Three providers serve whisper-large-v3 behind OpenRouter, and they do not hear
+# the same thing. One noisy 18-minute vlog (2026-12-22): 2,767 to 2,771 words in
+# every pass by DeepInfra; 2,270 by Together, with words lasting up to 13 s over
+# passages it had lost. On clean speech they are equal. Groq returned words that
+# start before the previous one or run over the next, and onsets 60-100 ms late
+# after a pause. Left free, OpenRouter asks DeepInfra and, when it answers 429
+# (busy), hands the request to Together without a word: in its own record of
+# 249 lab requests, 85 were answered by Together right after such a 429. So
+# each try names the one provider allowed to answer, the cheapest first, and a
+# busy provider is asked again before another one is: the last resort is never
+# used without a warning in the log. Inside running speech Together's words
 # start about 150 ms after DeepInfra's.
 STT_PROVIDER_TRIES = ("deepinfra", "deepinfra", "together")
 
@@ -501,10 +504,15 @@ async def _transcribe_openrouter(
     # A provider stops at 60 s: a reply still missing after 120 s will not come.
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=20.0)) as client:
         with open(audio_path, "rb") as fh:
-            resp = await client.post(
-                url, headers=headers, data=data,
-                files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
-            )
+            try:
+                resp = await client.post(
+                    url, headers=headers, data=data,
+                    files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
+                )
+            except httpx.TransportError as exc:
+                log.warning("transcribe.unreachable", provider=provider,
+                            error_type=type(exc).__name__)
+                raise
     if resp.status_code != 200:
         log.warning("transcribe.refused", provider=provider, status=resp.status_code,
                     reply=resp.text[:300])
@@ -522,6 +530,9 @@ async def _transcribe_openrouter(
     usage = payload.get("usage") or {}
     log.info("transcribe.request", provider=provider, seconds=usage.get("seconds"),
              cost_usd=usage.get("cost"), generation_id=resp.headers.get("x-generation-id"))
+    if provider != STT_PROVIDER_TRIES[0]:
+        log.warning("transcribe.last_resort_provider", provider=provider,
+                    first_choice=STT_PROVIDER_TRIES[0])
     returned = whisper_language(payload.get("language"))
     if language and returned and returned != language:
         log.warning("transcribe.language_mismatch", requested=language, returned=returned)
