@@ -1,10 +1,12 @@
+import base64
 import json
+import struct
 from decimal import Decimal
 
 import httpx
 import pytest
 
-from app.golden.budget import Budget, BudgetExceeded, duration_context
+from app.golden.budget import Budget, BudgetExceeded, duration_context, inline_video_seconds
 from app.golden.harness import PreloadJournal
 from app.golden.judge import parse_verdict
 from app.golden.metrics import audience_overlap, clip_metrics, normalize, union
@@ -136,6 +138,26 @@ async def test_budget_counts_discarded_answers_and_blocks_before_http(tmp_path):
     assert [e["accounting"] for e in budget.entries] == ["provider_reported"] * 2 + [
         "blocked_before_send"
     ]
+
+
+@pytest.mark.parametrize(("version", "box"), [
+    (0, struct.pack(">IIII", 0, 0, 1000, 20_500)),
+    (1, struct.pack(">QQIQ", 0, 0, 90_000, 1_845_000)),
+])
+def test_a_clip_is_reserved_at_its_own_length_not_its_episode_s(tmp_path, version, box):
+    mp4 = b"\0\0\0\x18ftypmp42mvhd" + bytes([version, 0, 0, 0]) + box + b"\0" * 80
+    part = {"type": "video_url", "video_url": {
+        "url": "data:video/mp4;base64," + base64.b64encode(mp4).decode()}}
+    assert inline_video_seconds(part) == 20.5
+    budget = Budget("1", tmp_path / "ledger.json", {"viewer": {"input": "0.000001", "output": "0"}})
+    body = {"model": "viewer", "max_tokens": 10, "messages": [{"role": "user", "content": [part]}]}
+    token = duration_context.set(3600)
+    try:
+        assert budget.quote(body)[2] < Decimal("0.03")
+        part["video_url"]["url"] = "https://example.com/clip.mp4"  # unknown length: the episode's
+        assert budget.quote(body)[2] > Decimal("3")
+    finally:
+        duration_context.reset(token)
 
 
 async def test_ambiguous_transport_keeps_asr_reservation(tmp_path):

@@ -82,6 +82,27 @@ def test_a_label_nobody_vouches_for_leaves_the_clip():
     assert "label_dropped:not_true" in doubtful.notes
 
 
+def test_a_join_that_breaks_a_sentence_goes_back_to_the_editor():
+    clean, broken = edit("Un client change tout"), edit("Un client change tout")
+    check.apply_checks([clean, broken], {"reviews": [
+        {**review(1, "faithful", score=80), "clean_joins": True},
+        {**review(2, "faithful", score=80), "clean_joins": False,
+         "broken_join": "« seuls / Le premier mois »", "reason": "On perd le fil."}]})
+    assert check.correction(clean) is None
+    assert broken.approved and broken.audit_score == 80 - check.BROKEN_JOIN_COST
+    assert "« seuls / Le premier mois »" in check.correction(broken)
+    assert "On perd le fil." in check.correction(broken)
+
+
+def test_the_editor_hears_why_its_clip_was_refused_unless_nobody_read_it():
+    lies, lost, unread = edit("a"), edit("a"), edit("a")
+    check.apply_checks([lies, lost, unread], {"reviews": [
+        review(1, "faithful", meaning=False), review(2, "faithful", alone=False)]})
+    assert "autre chose que ce qui a été dit" in check.correction(lies)
+    assert "n'a pas vu l'épisode" in check.correction(lost)
+    assert not unread.approved and check.correction(unread) is None
+
+
 def test_the_judge_reads_what_was_said_then_what_was_made_of_it():
     text = check.check_text([edit("Un client change tout\nIl commande encore")], SHOP)
     said, montage = text.split("  montage :")

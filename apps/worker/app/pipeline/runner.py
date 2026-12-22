@@ -111,7 +111,7 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
-from .montage_check import apply_checks, call_check
+from .montage_check import apply_checks, call_check, correction
 from .onset import HOLE_GAP_SECONDS, decide_leads, pause_after_word, speech_continues_after
 from .phrases import build_phrases, phrase_lines, phrase_stats, punctuation_marks
 from .retention import finalize_attempt_files, kept_sources_root
@@ -1510,6 +1510,25 @@ def _editorial_record(candidate) -> dict:
     }
 
 
+async def _transcript_holes(
+    ctx: JobContext, ranges: list[tuple[int, int]], known: dict[int, bool]
+) -> frozenset[int]:
+    """The words of ``ranges`` after which people go on talking without a
+    transcript. ``known`` keeps each answer: extracts overlap."""
+    words = ctx.transcript.words
+    for index in {i for first, last in ranges for i in range(first, last + 1)} - known.keys():
+        if index + 1 >= len(words) or (
+            words[index + 1].start - words[index].end <= HOLE_GAP_SECONDS
+        ):
+            continue
+        speaking, _ = await speech_continues_after(
+            ctx.source_path or "", last_word_start=words[index].start,
+            last_word_end=words[index].end, workdir=ctx.workdir,
+        )
+        known[index] = bool(speaking)
+    return frozenset(index for index, speaking in known.items() if speaking)
+
+
 async def _speech_after_a_cut(
     ctx: JobContext, bounds: list[tuple[int, int]], *, log_ctx
 ) -> int | None:
@@ -2008,16 +2027,21 @@ async def _run_montage(
         return None
 
     slots = asyncio.Semaphore(MONTAGE_EDIT_CONCURRENCY)
+    known_holes: dict[int, bool] = {}
 
     async def edit_moment(
         moment: moment_scout.Moment, structure: str, taken: list[str], candidate_id: int,
-        *, previous: list[dict] | None = None, viewer: str | None = None,
+        *, previous: list[dict] | None = None, refusal: str | None = None,
+        viewer: str | None = None,
     ) -> montage_editor.Edit | None:
         ranges = montage_editor.extract_ranges(moment, units, transcript)
-        extract = montage_editor.extract_text(ranges, units, transcript, marks)
-        refusal = None
+        holes = await _transcript_holes(ctx, ranges, known_holes)
+        extract = montage_editor.extract_text(ranges, units, transcript, marks, holes)
+        kind, model = "correction" if refusal else "edit", settings.montage_editor_model
+        if viewer:
+            kind, model = "retouch", settings.montage_retouch_model or model
         reason = "no_answer"
-        for _attempt in range(MONTAGE_EDIT_ATTEMPTS):
+        for attempt in range(1, MONTAGE_EDIT_ATTEMPTS + 1):
             request = montage_editor.editor_request(
                 moment, structure=structure, taken=taken, brief=brief, extract=extract,
                 previous=previous, refusal=refusal, viewer=viewer,
@@ -2025,9 +2049,10 @@ async def _run_montage(
             try:
                 async with slots:
                     payload = await ask(
-                        "montage_edit", settings.montage_editor_model,
+                        "montage_edit", model,
                         lambda p, m, request=request: montage_editor.call_editor(
-                            p, m, request=request, language=language),
+                            p, m, request=request, language=language,
+                            effort=settings.montage_editor_effort),
                     )
             except ProviderError as exc:
                 reason = f"model:{exc.kind}"
@@ -2035,12 +2060,13 @@ async def _run_montage(
             try:
                 return montage_editor.parse_edit(
                     payload, moment=moment, structure=structure, allowed=ranges,
-                    transcript=transcript, marks=marks, candidate_id=candidate_id,
+                    transcript=transcript, marks=marks, candidate_id=candidate_id, holes=holes,
+                    last_try=attempt == MONTAGE_EDIT_ATTEMPTS,
                 )
             except montage_editor.EditRejection as exc:
                 reason, refusal = exc.reason, exc.detail
                 previous = montage_editor.compact_plans(payload)
-        reject(moment.question, f"edit:{reason}")
+        reject(moment.question, f"{kind}:{reason}")
         return None
 
     async def check(edits: list[montage_editor.Edit]) -> None:
@@ -2050,14 +2076,39 @@ async def _run_montage(
                 p, m, brief=brief, edits=edits, transcript=transcript),
         ))
 
+    async def correct(edits: list[montage_editor.Edit]) -> list[montage_editor.Edit]:
+        """Send back, once, the edits the check is not happy with. Each keeps
+        the better of its two versions."""
+        again = [(position, edit, what) for position, edit in enumerate(edits)
+                 if (what := correction(edit))]
+        if not again:
+            return edits
+        redone = await asyncio.gather(*(
+            edit_moment(edit.moment, edit.structure,
+                        [e.structure for e in edits if e is not edit], edit.candidate_id,
+                        previous=edit.source_plans, refusal=what)
+            for _position, edit, what in again
+        ))
+        fresh = [(position, new) for (position, _, _), new in zip(again, redone, strict=True)
+                 if new is not None]
+        if not fresh:
+            return edits
+        try:
+            await check([new for _position, new in fresh])
+        except ProviderError:
+            return edits  # the first check still stands
+        for position, new in fresh:
+            old = edits[position]
+            if (new.approved, new.audit_score) > (old.approved, old.audit_score):
+                edits[position] = new
+        report["corrected"] = report.get("corrected", 0) + len(fresh)
+        return edits
+
     renders = 0
 
     async def render(edit: montage_editor.Edit) -> _Montage | None:
         """Every gate, the render, then a first viewing."""
         nonlocal renders
-        if await _speech_after_a_cut(ctx, edit.bounds, log_ctx=log_ctx) is not None:
-            reject(edit.title, "untranscribed_speech_after_a_cut")
-            return None
         last = transcript.words[edit.bounds[-1][1]]
         edit.end_pause_ms, _ = await pause_after_word(
             ctx.source_path or "", word_start=last.start, word_end=last.end,
@@ -2115,6 +2166,7 @@ async def _run_montage(
         await step("analyzing", "montage_check")
         try:
             await check(edits)
+            edits = await correct(edits)
         except ProviderError as exc:
             if not ready and (batch_no == MONTAGE_MAX_BATCHES or not queue):
                 raise PipelineFailure(

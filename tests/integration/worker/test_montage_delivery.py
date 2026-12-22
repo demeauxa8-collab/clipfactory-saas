@@ -48,15 +48,16 @@ def _edit(title, start, *, hook="Il a tout perdu", gives_it_away=False):
     }
 
 
-def _verdict(clip, *, verdict="faithful", meaning=True, alone=True, score=80):
+def _verdict(clip, *, verdict="faithful", meaning=True, alone=True, score=80, broken_join=""):
     return {"clip": clip, "hooks": [{"n": 1, "verdict": verdict}], "best_hook": 1,
-            "labels_true": True, "keeps_meaning": meaning, "standalone": alone, "score": score,
+            "labels_true": True, "keeps_meaning": meaning, "standalone": alone,
+            "clean_joins": not broken_join, "broken_join": broken_join, "score": score,
             "reason": "x"}
 
 
 class FakeModels:
-    """Answers by prompt. The editor answers by moment, in the order given; the
-    check approves unless ``verdicts`` says otherwise for a clip with that word."""
+    """Answers by prompt. The editor answers by moment, in the order given, and
+    repeats its last answer; the check approves unless ``verdicts`` says otherwise for a clip with that word."""
 
     name = "openrouter"
 
@@ -72,7 +73,8 @@ class FakeModels:
             payload = {"moments": self.moments}
         elif system.startswith("Tu es un monteur de clips courts"):
             self.edit_requests.append(request)
-            payload = self.edits[request["moment"]["question"]].pop(0)
+            answers = self.edits[request["moment"]["question"]]
+            payload = answers.pop(0) if len(answers) > 1 else answers[0]
         elif system.startswith("Tu es directeur éditorial"):
             self.checked.append(request["clips"])
             # What each clip says, without the extract around it.
@@ -202,6 +204,33 @@ async def test_a_worse_second_edit_never_replaces_the_first(db_pool, account, mo
     assert job["status"] == "completed", job["error_message"]
     assert clips[0]["hook_text"] == "Il a tout perdu" and len(montage_pipeline.renders) == 2
     assert json.loads(clips[0]["segments"])[0]["montage"]["review"]["score"] == 6
+
+
+async def test_a_clip_the_check_dislikes_goes_back_to_the_editor_before_any_render(
+    db_pool, account, montage_pipeline
+):
+    fixed = _edit("Alpha", 1)
+    fixed["plans"][1] = _plan(5, 6)
+    models = FakeModels(
+        moments=[_moment("Alpha", 1, 10, stop=9), _moment("Beta", 13, 22)],
+        edits={"Alpha": [_edit("Alpha", 1), fixed],
+               "Beta": [_edit("Beta", 13), _edit("Beta", 13, hook="Rien de mieux")]},
+        verdicts={
+            # Only the first version of Alpha says "mot0x0".
+            "mot0x0": {"broken_join": "« mot1x5 / mot3x0 »"},
+            "mot12x0": {"alone": False},
+        },
+    )
+    job, clips = await _run(db_pool, account, montage_pipeline, models, target=1)
+    assert job["status"] == "completed", job["error_message"]
+    assert "« mot1x5 / mot3x0 »" in models.requests_for("Alpha")[1]["refuse_parce_que"]
+    assert "ne comprend pas" in models.requests_for("Beta")[1]["refuse_parce_que"]
+    assert len(models.checked) == 2                       # the batch, then what came back
+    assert [c["title"] for c in clips] == ["Alpha"]
+    assert _shots(montage_pipeline.renders[0]) == [(54, 57), (24, 35), (18, 23), (54, 59)]
+    report = montage_pipeline.checkpoints["editorial"]["report"]
+    assert report["corrected"] == 2 and report["renders"] == 1
+    assert [r["reason"] for r in report["rejected"]] == ["not_standalone"]
 
 
 async def test_an_invented_hook_is_never_burned(db_pool, account, montage_pipeline):

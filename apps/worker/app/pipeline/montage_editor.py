@@ -29,6 +29,7 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from typing import Any
 
 from ..models import Transcript
@@ -113,6 +114,8 @@ _KIND_STRUCTURES: dict[str, tuple[str, ...]] = {
 }
 # Structures whose opening promises an answer that must arrive later.
 SUSPENSE = frozenset({"fin_au_debut", "mot_cache", "question_suspendue"})
+# Structures that do not end on an answer.
+OPEN_ENDED = frozenset({"aveu_direct", "boucle"})
 # Structures that may replay the opening's words.
 REPLAYING = frozenset({"fin_au_debut", "mot_cache", "boucle"})
 
@@ -171,10 +174,12 @@ def extract_ranges(
 
 def extract_text(
     ranges: list[tuple[int, int]], units: list[Clause], transcript: Transcript,
-    marks: dict[int, str],
+    marks: dict[int, str], holes: frozenset[int] = frozenset(),
 ) -> str:
     """The numbered extract: one clause per line, ``/`` for a breath and
-    ``//`` for a real pause, so that the editor sees where the voice stops."""
+    ``//`` for a real pause, so that the editor sees where the voice stops.
+    ``holes`` are the words after which people go on talking without a
+    transcript: nothing may end there."""
     words = transcript.words
     blocks = []
     for first, last in ranges:
@@ -187,7 +192,9 @@ def extract_text(
                 text, mark = words[i].word.strip(), marks.get(i, "")
                 tokens.append(f"{i}·{text}{'' if text.endswith(mark) else mark}")
                 gap = pause_after(i, transcript)
-                if gap >= BREATH_SECONDS:
+                if i in holes:
+                    tokens.append("[inaudible]")
+                elif gap >= BREATH_SECONDS:
                     tokens.append("//" if gap >= PAUSE_SECONDS else "/")
             lines.append(f"[{unit.start:.1f}] " + " ".join(tokens))
         blocks.append("\n".join(lines))
@@ -255,17 +262,21 @@ OUTILS, par plan. Tous facultatifs. Un outil sans raison fait amateur ; un bon c
 - "look" : "none" | "mono" (noir et blanc) | "memory" (souvenir). Pour un plan qui vient d'un autre temps que le reste.
 - "out" : passage au plan suivant. "cut" (le plus souvent) | "flash" | "whip" (saut vers un autre moment) | "rewind" (retour au début après un teaser).
 - "label" : {{"at": mot, "text": 28 caractères au plus}}. Un repère à l'écran quand l'inconnu serait perdu : qui parle, où, quand.
-- "sound" : {{"at": mot, "kind": "impact" | "riser" | "shutter"}}. "impact" sur le mot qui claque. "riser" : une montée qui s'arrête net sur ce mot. Trois au plus dans le clip.
-- "big" : le ou les mots à grossir dans les sous-titres. Un par plan au plus.
+- "sound" : {{"at": mot, "kind": "impact" | "riser" | "shutter"}}. "impact" : un seul dans le clip, sur le mot de la réponse. "riser" : une montée qui s'arrête net sur ce mot. Trois sons au plus.
+- "big" : le mot à grossir dans les sous-titres. Un par plan au plus.
 - "speed" : 1.0 à 1.2, pour passer vite sur une mise en place.
 
 RÈGLES :
-1. Durée totale : 15 à 35 s. De 3 à 10 plans, de 0,6 à 8 s chacun. Coupe tout ce qui n'avance pas l'histoire : hésitations, répétitions, politesses, digressions.
+1. Durée totale : 15 à 35 s. De 3 à 10 plans, de 0,6 à 8 s chacun. Coupe tout ce qui n'avance pas l'histoire : hésitations, répétitions, politesses, digressions. Un long passage se resserre en deux ou trois plans.
 2. Le premier plan arrête le pouce en moins de 2 s, sans salutation ni contexte. Il ne donne JAMAIS la réponse.
-3. La réponse est dans le clip, le plus tard possible. Le clip finit dans la seconde qui suit, sur une phrase terminée : ne laisse pas retomber.
-4. Tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit. Garde les négations, les réserves, et le contexte des montants.
-5. Quelqu'un qui n'a pas vu l'épisode comprend tout.
-6. Une phrase ne se répète que si le premier plan l'annonçait.
+3. Une chaîne : chaque plan répond à la question que le précédent a laissée, et en laisse une autre. Un plan qu'on peut enlever sans rien perdre s'enlève.
+4. La réponse est dans le clip, le plus tard possible. Le clip finit dans la seconde qui suit, sur une phrase terminée : rien après, ni morale, ni résumé.
+5. Lis les plans à la suite, à voix haute : chaque raccord doit donner une phrase correcte et claire. Ne coupe jamais entre un article, une préposition ou un verbe et le mot qu'il appelle, sauf à la fin d'un teaser, juste avant la réponse. Si « il », « les deux » ou « là-bas » ouvre un plan, on doit savoir de qui et d'où on parle.
+6. Tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit. Garde les négations, les réserves, et le contexte des montants. Une étiquette ne dit que ce que l'extrait dit.
+7. Quelqu'un qui n'a pas vu l'épisode comprend tout.
+8. Une phrase ne se répète que si le premier plan l'annonçait.
+9. « [inaudible] » : la voix continue mais on ne sait pas ce qu'elle dit. Ne finis jamais le clip juste avant.
+10. Un zoom, un son ou un mot grossi tombe sur un mot qui porte du sens (un nom, un verbe, un chiffre), jamais sur « un », « les » ou « de ».
 
 ACCROCHE ÉCRITE, en haut dès la première image, puis elle disparaît ("hooks", {variants} variantes en {language}, de formes différentes) :
 - {lines} lignes au plus, {chars} caractères par ligne au plus, séparées par un saut de ligne, jamais coupées après un article ou une préposition.
@@ -336,6 +347,10 @@ MAX_PLANS = 14
 MIN_PLAN_SECONDS = 0.5
 MIN_TOTAL_SECONDS = 9.0
 MAX_TOTAL_SECONDS = 45.0
+MAX_PLAN_SECONDS = 9.0          # longer, nobody cut anything
+MAX_LIVING_PLAN_SECONDS = 15.0  # a confession is left to live, a second try too
+MAX_AFTER_ANSWER_SECONDS = 4.0  # the answer lands, the clip stops
+MAX_STUMBLE_WORDS = 5           # skipped inside one sentence: an "euh", a false start
 MAX_OPENING_SECONDS = 6.0       # an opening taken from later stays a teaser
 MAX_REPEATED_SECONDS = 9.0
 ANSWER_PART = 0.6               # of its words: enough to have said it
@@ -471,6 +486,47 @@ def said(first: int, last: int, transcript: Transcript, hidden: list[int] | None
     )
 
 
+# Words that call for the next one: a cut right after them breaks the sentence,
+# and a zoom or a hit on them points at nothing. By language: "car", "on" and
+# "son" are not the same words in French and in English.
+_WEAK_WORDS: dict[str, frozenset[str]] = {
+    "fr": frozenset(
+        "le la les l un une des du de d à au aux en dans sur pour par avec sans chez vers entre "
+        "ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs "
+        "je j tu t il elle on nous vous ils elles m s n ne se me te y qui que qu c dont où quand "
+        "si comme et ou mais donc ni car très trop plus".split()
+    ),
+    "en": frozenset(
+        "the a an of to in on at for with from by into my your his her its our their this these "
+        "that which who when if as very i you he she it we they and or but so".split()
+    ),
+}
+# The weak words a clause may start from anywhere: "et", "que", "quand"...
+_JOINING_WORDS = frozenset(
+    "et ou mais donc ni si comme que qu quand où car and or but so that when if as".split()
+)
+
+
+def _bare(word: str) -> str:
+    return word.strip(" ,.;:!?…«»\"'\u2019()-").casefold()
+
+
+def is_weak(index: int, transcript: Transcript) -> bool:
+    """An article, a preposition, a pronoun: nothing on its own. An elided
+    word carries its noun ("l'argent") and is judged on it."""
+    weak = _WEAK_WORDS.get((transcript.language or "")[:2].casefold(), frozenset())
+    bare = _bare(transcript.words[index].word)
+    return (re.split(r"['\u2019]", bare)[-1] or bare) in weak
+
+
+def _strong_word(index: int, last: int, transcript: Transcript) -> int:
+    """The word itself, or the one it introduces ("les" -> "millions")."""
+    for candidate in range(index, min(last, index + 3) + 1):
+        if not is_weak(candidate, transcript):
+            return candidate
+    return index
+
+
 # A word that opens a new clause: a speaker in full flow ("a sale at 69 euros
 # and we even...") can still be cut right before it.
 _CLAUSE_OPENERS = frozenset(
@@ -479,8 +535,13 @@ _CLAUSE_OPENERS = frozenset(
 )
 
 
-def ending_quality(index: int, transcript: Transcript, marks: dict[int, str]) -> float:
+def ending_quality(
+    index: int, transcript: Transcript, marks: dict[int, str],
+    holes: frozenset[int] = frozenset(),
+) -> float:
     """How finished the voice sounds after this word, 0 (cut off) to 1."""
+    if index in holes:
+        return 0.0
     pause = pause_after(index, transcript)
     if TERMINAL_RE.search(marks.get(index, "")) or pause >= PAUSE_SECONDS:
         return 1.0
@@ -488,12 +549,12 @@ def ending_quality(index: int, transcript: Transcript, marks: dict[int, str]) ->
         return 0.85 if marks.get(index) else 0.7
     if marks.get(index):
         return 0.5
-    following = transcript.words[index + 1].word.strip(" ,.;:!?…«»\"'\u2019").casefold()
-    return 0.45 if following in _CLAUSE_OPENERS else 0.0
+    return 0.45 if _bare(transcript.words[index + 1].word) in _CLAUSE_OPENERS else 0.0
 
 
 def _clean_ending(
-    plan: Plan, transcript: Transcript, marks: dict[int, str], reveal: tuple[int, int] | None
+    plan: Plan, transcript: Transcript, marks: dict[int, str], reveal: tuple[int, int] | None,
+    holes: frozenset[int],
 ) -> str | None:
     """Put the last word where the voice really stops, as close as possible to
     the end the model chose, and never long after the answer. Returns a note
@@ -503,7 +564,7 @@ def _clean_ending(
     wanted = plan.last
     if answer is not None and words[plan.last].end - words[answer].end > MAX_TAIL_SECONDS:
         wanted = answer  # the answer lands, the clip stops: a tail lets people leave
-    elif ending_quality(plan.last, transcript, marks) >= GOOD_ENDING:
+    elif ending_quality(plan.last, transcript, marks, holes) >= GOOD_ENDING:
         return None
     lowest = answer if answer is not None else plan.first
     best: tuple[float, int] | None = None
@@ -515,7 +576,7 @@ def _clean_ending(
             or words[index].end - words[wanted].end > MAX_ENDING_SECONDS
         ):
             break  # past a silence, or too far: another sentence, maybe another voice
-        quality = ending_quality(index, transcript, marks)
+        quality = ending_quality(index, transcript, marks, holes)
         if quality < MIN_ENDING:
             continue
         away = words[index].end - words[wanted].end
@@ -602,15 +663,20 @@ def _parse_plan(
     hidden = raw.get("hide") if isinstance(raw.get("hide"), list) else []
     plan.hidden = sorted({i for i in map(inside, hidden) if i is not None})
     big = raw.get("big") if isinstance(raw.get("big"), list) else [raw.get("big")]
-    plan.big = [i for i in map(inside, big) if i is not None and i not in plan.hidden][:1]
+    big = [_strong_word(i, last, transcript) for i in map(inside, big) if i is not None]
+    plan.big = [i for i in big if i not in plan.hidden and not is_weak(i, transcript)][:1]
 
     # Zooms: known words, spaced, in order. A slow one lasts until the next.
-    keys = sorted(
-        (at, min(MAX_SCALE, max(1.0, scale)), str(item.get("how") or "cut").strip().casefold())
-        for item in _dicts(raw.get("zoom"))
-        if (at := inside(item.get("at"))) is not None
-        and (scale := _number(item.get("to"))) is not None
-    )
+    keys = []
+    for item in _dicts(raw.get("zoom")):
+        at, scale = inside(item.get("at")), _number(item.get("to"))
+        if at is None or scale is None:
+            continue
+        how = str(item.get("how") or "cut").strip().casefold()
+        if how == "punch":
+            at = _strong_word(at, last, transcript)  # a hit is seen on a word
+        keys.append((at, min(MAX_SCALE, max(1.0, scale)), how))
+    keys.sort()
     spaced: list[tuple[int, float, str]] = []
     for key in keys:
         if spaced and words[key[0]].start - words[spaced[-1][0]].start < MIN_ZOOM_GAP_SECONDS:
@@ -629,7 +695,7 @@ def _parse_plan(
     for item in _dicts(raw.get("sound")):
         at, kind = inside(item.get("at")), str(item.get("kind") or "").strip().casefold()
         if at is not None and kind in SOUNDS:
-            plan.sounds.append(ShotSound(kind, at))
+            plan.sounds.append(ShotSound(kind, _strong_word(at, last, transcript)))
     for item in _dicts(raw.get("label"))[:1]:
         at, text = inside(item.get("at")), label_text(str(item.get("text") or ""))
         if at is None or text is None or len(text) < 2:
@@ -715,6 +781,50 @@ def _check_story(
             f"La réponse (mots {reveal[0]} à {reveal[1]}) n'est pas entendue en entier après le "
             "premier plan.",
         )
+
+
+def _check_cuts(
+    structure: str, plans: list[Plan], transcript: Transcript, marks: dict[int, str],
+    longest: float,
+) -> None:
+    """What a clipper hears when playing the edit back: nobody cut this part,
+    or this cut breaks the sentence."""
+    for plan in plans:
+        seconds = _seconds(plan, transcript)
+        if seconds > longest:
+            raise EditRejection(
+                "plan_too_long",
+                f"Les mots {plan.first} à {plan.last} font {seconds:.0f} s d'une traite. Resserre "
+                "ce passage en deux ou trois plans de 8 s au plus : saute les hésitations, les "
+                "répétitions et ce qui n'avance pas l'histoire.",
+            )
+    for number, (plan, following) in enumerate(pairwise(plans)):
+        teaser = number == 0 and structure in SUSPENSE  # stops right before the answer
+        skip = following.first - plan.last
+        if teaser or 0 < skip <= MAX_STUMBLE_WORDS or marks.get(plan.last):
+            continue
+        word = transcript.words[plan.last].word.strip()
+        if is_weak(plan.last, transcript) and _bare(word) not in _JOINING_WORDS:
+            raise EditRejection(
+                "cut_breaks_the_sentence",
+                f"Tu coupes juste après « {word} » (mot {plan.last}) : lue à voix haute, la "
+                "phrase est cassée. Finis ce plan sur un mot plein, ou coupe avant.",
+            )
+
+
+def _after_answer(
+    plans: list[Plan], reveal: tuple[int, int], transcript: Transcript
+) -> tuple[int, float] | None:
+    """The shot where the answer is last heard, and how long the clip goes on
+    after it. None when only the opening says it: that is another refusal."""
+    after = 0.0
+    for number in range(len(plans) - 1, 0, -1):
+        plan = plans[number]
+        if plan.first <= reveal[1] <= plan.last and reveal[1] not in plan.hidden:
+            after += transcript.words[plan.last].end - transcript.words[reveal[1]].end
+            return number, after
+        after += _seconds(plan, transcript)
+    return None
 
 
 def _repeated_seconds(plans: list[Plan], transcript: Transcript) -> float:
@@ -818,8 +928,12 @@ def _clean_label(plan: Plan, spoken: str, notes: list[str]) -> None:
 def parse_edit(
     payload: Any, *, moment: Moment, structure: str, allowed: list[tuple[int, int]],
     transcript: Transcript, marks: dict[int, str], candidate_id: int = 0,
+    holes: frozenset[int] = frozenset(), last_try: bool = False,
 ) -> Edit:
-    """Turn a model's answer into a renderable edit, or raise EditRejection."""
+    """Turn a model's answer into a renderable edit, or raise EditRejection.
+
+    ``last_try``: no more model call will follow. What only makes the clip less
+    good is then accepted or trimmed; what makes it false is still refused."""
     if isinstance(payload, list) and len(payload) == 1:
         payload = payload[0]
     raw_plans = _dicts(payload.get("plans")) if isinstance(payload, dict) else []
@@ -845,11 +959,26 @@ def parse_edit(
     reveal = (first, last) if known else None
 
     plans = _merge_touching(plans)
+    heard = _after_answer(plans, reveal, transcript) if reveal else None
+    if heard and structure not in OPEN_ENDED and heard[1] > MAX_AFTER_ANSWER_SECONDS:
+        number, after = heard
+        if number < len(plans) - 1:
+            if not last_try:
+                raise EditRejection(
+                    "goes_on_after_the_answer",
+                    f"Le clip continue {after:.0f} s après la réponse (mots {reveal[0]} à "
+                    f"{reveal[1]}). Mets la réponse à la fin, ou coupe ce qui la suit.",
+                )
+            del plans[number + 1:]
+            notes.append("ending_trimmed")
     if structure != "boucle":
-        note = _clean_ending(plans[-1], transcript, marks, reveal)
+        note = _clean_ending(plans[-1], transcript, marks, reveal, holes)
         if note:
             notes.append(note)
     _check_story(structure, plans, reveal, transcript)
+    living = last_try or structure == "aveu_direct"
+    _check_cuts(structure, plans, transcript, marks,
+                MAX_LIVING_PLAN_SECONDS if living else MAX_PLAN_SECONDS)
     repeated = _repeated_seconds(plans, transcript)
     if repeated > (MAX_REPEATED_SECONDS if structure in REPLAYING else 1.0):
         raise EditRejection(
@@ -906,6 +1035,7 @@ def parse_edit(
 
 async def call_editor(
     provider: LLMProvider, model: str, *, request: str, language: str | None,
+    effort: str = EDITOR_REASONING_EFFORT,
 ):
     return await provider.chat_json(
         model=model,
@@ -913,7 +1043,7 @@ async def call_editor(
         user=request,
         max_tokens=EDITOR_MAX_TOKENS,
         temperature=EDITOR_TEMPERATURE,
-        reasoning_effort=EDITOR_REASONING_EFFORT,
+        reasoning_effort=effort,
     )
 
 

@@ -127,6 +127,8 @@ class Settings(BaseSettings):
     # judge's native-video model).
     montage_scout_model: str = ""
     montage_editor_model: str = ""
+    montage_editor_effort: Literal["low", "medium", "high"] = "medium"
+    montage_retouch_model: str = ""  # second edits; empty = the editor's
     montage_judge_model: str = ""
     montage_viewer_model: str = ""
     # Second edits after watching, per clip asked for (0 = deliver the first).

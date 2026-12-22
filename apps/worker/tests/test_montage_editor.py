@@ -16,6 +16,7 @@ from app.pipeline.treatments import REJECTIONS, ShotTreatment, ZoomKey, check_tr
 from app.providers.base import LLMCallResult
 
 SHOP = talk(EPISODE)
+MARKS = punctuation_marks(SHOP)
 MOMENT = Moment(rank=0, first=0, last=9, kind="argent", question="Que veut ce client ?",
                 why="Une commande énorme.", screen="Une boutique", stop=8)
 # "Il a commandé deux cents boîtes.": the answer is "deux cents boîtes".
@@ -39,11 +40,12 @@ def answer(plans, *, structure="fin_au_debut", reveal=ANSWER, **more):
             "reveal": {"from": reveal[0], "to": reveal[1]} if reveal else None, **more}
 
 
-def parse(payload, *, transcript=SHOP, moment=MOMENT, structure="fin_au_debut", allowed=None):
+def parse(payload, *, transcript=SHOP, moment=MOMENT, structure="fin_au_debut", allowed=None,
+          **options):
     return me.parse_edit(
         payload, moment=moment, structure=structure, transcript=transcript,
         allowed=allowed or [(0, len(transcript.words) - 1)],
-        marks=punctuation_marks(transcript),
+        marks=punctuation_marks(transcript), **options,
     )
 
 
@@ -196,8 +198,54 @@ def test_tools_leave_with_the_words_that_were_trimmed():
 
 
 def test_a_loop_ends_where_it_leads_back_to_its_opening():
-    edit = parse(answer([plan(24, 41), plan(0, 21)], structure="boucle", reveal=None))
-    assert edit.bounds[-1] == (0, 21) and "ending_extended" not in edit.notes
+    edit = parse(answer([plan(24, 35), plan(0, 15)], structure="boucle", reveal=None))
+    assert edit.bounds[-1] == (0, 15) and "ending_extended" not in edit.notes
+
+
+def test_the_clip_stops_once_the_answer_has_landed():
+    """A moral or a summary after the answer is where people leave."""
+    preaching = answer([*STORY, plan(42, 53)])
+    assert refusal(preaching) == "goes_on_after_the_answer"
+    trimmed = parse(preaching, last_try=True)  # no other try: code stops the clip itself
+    assert trimmed.bounds == parse(answer(STORY)).bounds and "ending_trimmed" in trimmed.notes
+    # A confession does not wait for an answer: it may go on.
+    confession = answer([plan(24, 35), plan(42, 53)], structure="aveu_direct")
+    assert parse(confession).bounds == [(24, 35), (42, 53)]
+
+
+# --- the cuts, read aloud -----------------------------------------------------
+
+
+def dive(*plans):
+    return answer(list(plans), structure="plongee", reveal=None)
+
+
+def test_a_long_block_nobody_cut_is_sent_back():
+    block = plan(0, 23)                                           # 12 s in one go
+    assert refusal(dive(block, plan(30, 35))) == "plan_too_long"
+    # Plans that touch are one block, whatever the model calls them.
+    assert refusal(dive(plan(0, 11), plan(12, 23), plan(30, 35))) == "plan_too_long"
+    # A confession is left to live, and a second try is better than no clip.
+    assert parse(direct(block, plan(30, 35))).bounds[0] == (0, 23)
+    assert parse(dive(block, plan(30, 35)), last_try=True).bounds[0] == (0, 23)
+    assert refusal(dive(plan(0, 35), plan(42, 47)), last_try=True) == "plan_too_long"
+
+
+def test_a_cut_never_leaves_a_word_waiting_for_the_next_one():
+    # "On a ouvert la" / "Il a commandé...": the first speaker never said that.
+    assert refusal(dive(plan(0, 3), plan(30, 41))) == "cut_breaks_the_sentence"
+    # The same word is fine when the cut only skips a stumble in the sentence...
+    assert parse(dive(plan(0, 3), plan(5, 11), plan(18, 23), plan(30, 35)))
+    # ...and right before the answer, where the sentence is cut on purpose.
+    assert parse(answer([plan(42, 52, hold=400, out="rewind"), plan(12, 17), plan(18, 23),
+                         plan(42, 53)], reveal=(53, 53)))
+
+
+def test_the_editor_is_told_where_the_transcript_is_deaf_and_never_ends_there():
+    holes = frozenset({35})
+    text = me.extract_text([(24, 41)], build_clauses(SHOP, MARKS), SHOP, MARKS, holes)
+    assert "35·boîtes. [inaudible]" in text
+    assert parse(answer(STORY), holes=holes).bounds[-1] == (24, 41)  # the next clean ending
 
 
 # --- plans and tools ----------------------------------------------------------
@@ -214,17 +262,30 @@ def test_plans_that_follow_each_other_are_one_shot_unless_the_picture_stops():
 
 def test_zooms_keep_their_kind_and_stay_inside_what_the_renderer_accepts():
     edit = parse(direct(
-        plan(0, 11, zoom=[{"at": 0, "to": 9, "how": "punch"}, {"at": 1, "to": 1.1, "how": "cut"},
+        plan(0, 11, zoom=[{"at": 2, "to": 9, "how": "punch"}, {"at": 3, "to": 1.1, "how": "cut"},
                           {"at": 6, "to": 1.12, "how": "slow"}, {"at": 99, "to": 1.2}], speed=3),
         plan(18, 29, zoom=[{"at": 29, "to": 1.2, "how": "slow"}], speed=1.2),
     ))
     first, last = edit.plans
     assert [(k.at_word_id, k.scale, k.ease_ms) for k in first.zooms][:2] == [
-        (0, me.MAX_SCALE, me.PUNCH_MS), (6, 1.12, round(2900 / me.MAX_SPEED))]
+        (2, me.MAX_SCALE, me.PUNCH_MS), (6, 1.12, round(2900 / me.MAX_SPEED))]
     assert first.speed == me.MAX_SPEED and "zoom_dropped:too_close" in edit.notes
     # A slow push asked on the very last word is as short as the renderer allows.
     assert last.zooms[-1].ease_ms == 600
     assert_renderable(edit)
+
+
+def test_a_hit_lands_on_the_word_that_carries_the_meaning():
+    """« la boutique »: a zoom on « la » points at nothing."""
+    shot = parse(direct(plan(0, 11, zoom={"at": 3, "to": 1.2, "how": "punch"}, big=[3],
+                             sound={"at": 3, "kind": "impact"}), plan(18, 29))).plans[0]
+    assert (shot.zooms[0].at_word_id, shot.big, shot.sounds[0].at_word_id) == (4, [4], 4)
+    # Weak words are not the same in every language.
+    words = [TranscriptWord(w, i * 0.5, i * 0.5 + 0.4) for i, w in enumerate(("car", "l'or"))]
+    assert me.is_weak(0, Transcript("", words, language="fr"))
+    assert not me.is_weak(0, Transcript("", words, language="en"))
+    assert not me.is_weak(1, Transcript("", words, language="fr"))
+    assert not me.is_weak(0, Transcript("", words, language=None))
 
 
 def test_tools_beyond_the_budget_are_dropped_not_refused():
