@@ -118,9 +118,13 @@ class Settings(BaseSettings):
     story_pipeline_threshold_seconds: int = 300
     # Moment selection. "legacy" = the story-arc / simple selectors above.
     # "editorial" = method B1 (punctuated phrase IDs, separate audit,
-    # re-selection rounds; pipeline/editorial.py). Stays "legacy" until the
-    # golden bench has decided.
-    selection_method: Literal["legacy", "editorial"] = "legacy"
+    # re-selection rounds; pipeline/editorial.py). "montage" = whole edits
+    # planned from clauses, with a written hook (pipeline/montage_planner.py).
+    # Stays "legacy" until the golden bench has decided.
+    selection_method: Literal["legacy", "editorial", "montage"] = "legacy"
+    # Montage method only; empty = the primary text model.
+    montage_planner_model: str = ""
+    montage_judge_model: str = ""
 
     # ---------------- App ----------------
 

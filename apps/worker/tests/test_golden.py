@@ -420,8 +420,8 @@ def test_selection_methods_are_validated():
 
     from app.golden.harness import selection_methods
 
-    assert selection_methods(SimpleNamespace(selection_methods="legacy,editorial")) == [
-        "legacy", "editorial",
+    assert selection_methods(SimpleNamespace(selection_methods="legacy,editorial,montage")) == [
+        "legacy", "editorial", "montage",
     ]
     assert selection_methods(SimpleNamespace(selection_methods=None)) == ["legacy"]
     for bad in ("legacy,legacy", "magic", "legacy,"):

@@ -20,6 +20,8 @@ ArcType = Literal[
     "question_revelation",
     "decision_consequence",
     "continuous",
+    # Planned edit of several distant beats (pipeline/montage_planner.py)
+    "montage",
 ]
 
 
