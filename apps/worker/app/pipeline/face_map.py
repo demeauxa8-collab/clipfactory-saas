@@ -387,6 +387,7 @@ class FaceMap:
                 # Two instants less than a millisecond apart are the same one.
                 tuple({round(ms): round(center, 5) for ms, center in keys}.items()),
                 self._eyes(ticks[index:stop], faces[index:stop], keys),
+                _height(faces[index:stop]),
             )
             for (index, keys), stop in zip(stretches, ends, strict=True)
         )
@@ -514,6 +515,12 @@ class FaceMap:
     def _spoken(self, ms: float) -> bool:
         index = bisect_right(self.words, (ms, math.inf)) - 1
         return index >= 0 and ms <= self.words[index][1]
+
+
+def _height(faces: Sequence[Face | None]) -> float:
+    """How tall the followed face is, 0 when nobody is seen."""
+    heights = [face.height for face in faces if face is not None]
+    return round(min(1.0, median(heights)), 4) if heights else 0.0
 
 
 def _most_held(ranges: Sequence[tuple[float, float]], middle: float) -> float:

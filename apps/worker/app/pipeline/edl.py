@@ -173,11 +173,13 @@ class CropSpan:
     a single one when the crop stands still. It jumps to the first one (or waits there,
     in the first span of a shot), glides from key to key, and stays on the last one.
     ``eyes`` is where the eyes are in the cropped picture, as shares of it: a zoom
-    turns around them.
+    turns around them. ``face_height`` is the height of the face, a share of the
+    picture too, 0 when nobody is seen: no text may cover it.
     """
 
     keys: tuple[tuple[int, float], ...]
     eyes: tuple[float, float]
+    face_height: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -498,7 +500,8 @@ def crop_track_problem(framing: FramingIntent) -> str | None:
     keys = [key for span in track for key in span.keys]
     if len(keys) > MAX_CROP_KEYS or not all(span.keys for span in track):
         return "track has too many or missing keys"
-    numbers = [*(center for _, center in keys), *(eye for span in track for eye in span.eyes)]
+    numbers = [*(center for _, center in keys),
+               *(share for span in track for share in (*span.eyes, span.face_height))]
     if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in numbers):
         return "track leaves the picture"
     clocks = [[ms for ms, _ in span.keys] for span in track]

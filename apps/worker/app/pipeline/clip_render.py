@@ -23,6 +23,7 @@ from .boundaries import MAX_CLIP_SECONDS, MIN_CLIP_SECONDS, MIN_SEGMENT_SECONDS
 from .editor_v2 import EditorV2Error, PreparedV2Edit, prepare_v2_edit
 from .editorial_qc import EditorialQCPolicy
 from .edl import (
+    CompiledEDL,
     CropSpan,
     EditIntentPlan,
     EditScope,
@@ -62,8 +63,36 @@ def transcript_sha256(transcript: Transcript) -> str:
     return hashlib.sha256(encoded.encode()).hexdigest()
 
 
+# Measured on real faces: the eyes are 30 % down the box of the face, which goes from
+# the middle of the forehead to the chin.
+_EYES_IN_FACE = 0.3
+_HEAD_MOVES = 0.02  # of the frame, around the middle of what was measured
+
+
+def _face_shown(edl: CompiledEDL, *, until_seconds: float) -> tuple[int, int] | None:
+    """The band of the frame where faces are before ``until_seconds``, in pixels, from
+    the forehead to the chin, in every camera and at the closest zoom."""
+    bands = []
+    for shot in edl.shots:
+        if shot.timeline_in_ms / 1000 >= until_seconds:
+            break
+        zoom = max((z.target for z in shot.treatment.zooms), default=1.0) if shot.treatment else 1.0
+        for span in shot.framing.track:
+            begins = shot.timeline_in_ms + (span.keys[0][0] - shot.source_in_ms) / shot.speed
+            if span.face_height and begins / 1000 < until_seconds:
+                height, eyes = zoom * span.face_height, span.eyes[1]
+                bands.append((eyes - _EYES_IN_FACE * height, eyes + (1 - _EYES_IN_FACE) * height))
+    if not bands:
+        return None
+    return (
+        round(edl.height * (min(top for top, _ in bands) - _HEAD_MOVES)),
+        round(edl.height * (max(bottom for _, bottom in bands) + _HEAD_MOVES)),
+    )
+
+
 def _hook_overlay(prepared: PreparedV2Edit, hook_text: str | None) -> dict | None:
-    """The written hook and how long it stays, or None when there is none to show.
+    """The written hook, how long it stays and the face it must not cover, or None
+    when there is none to show.
 
     A label never shares the screen with it: two texts at once are read by nobody.
     """
@@ -77,7 +106,8 @@ def _hook_overlay(prepared: PreparedV2Edit, hook_text: str | None) -> dict | Non
         for label in shot.treatment.labels if shot.treatment else ():
             if (shot.timeline_in_frame + label.in_frame) / prepared.edl.fps < seconds:
                 raise ClipRejected(f"segment_{index}:label_under_hook")
-    return {"text": hook_text, "seconds": seconds}
+    return {"text": hook_text, "seconds": seconds,
+            "face": _face_shown(prepared.edl, until_seconds=seconds)}
 
 
 def prepare_candidate_edit(
@@ -300,7 +330,7 @@ async def render_prepared_candidate(
     source_captions_only = all(shot.caption_theme == "none" for shot in prepared.edl.shots)
     subtitles: str | None = None
     hook = _hook_overlay(prepared, hook_text)
-    overlay = {"hook_text": hook["text"], "hook_seconds": hook["seconds"]} if hook else {}
+    overlay = {f"hook_{key}": value for key, value in hook.items()} if hook else {}
     try:
         if source_captions_only:
             if prepared.captions.cues:

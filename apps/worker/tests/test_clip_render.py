@@ -8,7 +8,9 @@ import pytest
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
 from app.pipeline import clip_render
 from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.edl import CropSpan
 from app.pipeline.ffmpeg import FFmpegError, RenderQualityReport
+from app.pipeline.treatments import ShotTreatment, ZoomKey
 
 
 def transcript() -> Transcript:
@@ -108,7 +110,34 @@ async def test_a_written_hook_is_burned_and_recorded(monkeypatch, tmp_path):
         "Ils ont tout perdu", "Puis un client revient"]
     manifest = json.loads(Path(result.manifest_path).read_text())
     assert manifest["hook_overlay"] == {
-        "text": "Ils ont tout perdu\nPuis un client revient", "seconds": 2.5}
+        "text": "Ils ont tout perdu\nPuis un client revient", "seconds": 2.5, "face": None}
+
+
+def test_the_hook_knows_which_faces_it_is_shown_over():
+    # Two cameras while it is up, a third one long after: only the first two count, at
+    # the closest zoom of the shot.
+    cameras = (
+        CropSpan(((1000, 0.5),), (0.5, 0.40), 0.20),
+        CropSpan(((2000, 0.5),), (0.5, 0.30), 0.20),
+        CropSpan(((9000, 0.5),), (0.5, 0.10), 0.20),
+    )
+    edit = prepare_candidate_edit(
+        candidate(), transcript(), source_duration_seconds=20, framings=[("face_crop", 0.5)],
+        tracks=[cameras], treatments=[ShotTreatment(zooms=(ZoomKey(20, 1.25, 0),))],
+    )
+    hook = clip_render._hook_overlay(edit, "Il a tout perdu")
+    # A face of 0.25 once zoomed: 0.075 of it above the highest eyes, 0.175 under the
+    # lowest ones, and 0.02 of margin.
+    assert hook["face"] == (round(1920 * 0.205), round(1920 * 0.595))
+
+
+def test_nobody_on_screen_leaves_the_hook_where_it_is():
+    empty = (CropSpan(((1000, 0.5),), (0.5, 0.4)),)
+    edit = prepare_candidate_edit(
+        candidate(), transcript(), source_duration_seconds=20, framings=[("face_crop", 0.5)],
+        tracks=[empty],
+    )
+    assert clip_render._hook_overlay(edit, "Il a tout perdu")["face"] is None
 
 
 async def test_renderer_failure_never_retries_without_required_captions(monkeypatch, tmp_path):

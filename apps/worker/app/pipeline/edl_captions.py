@@ -751,17 +751,20 @@ def render_ass(
     *,
     hook_text: str | None = None,
     hook_seconds: float = DEFAULT_HOOK_SECONDS,
+    hook_face: tuple[int, int] | None = None,
 ) -> str:
     """Render a fixed-style ASS document from a previously validated plan.
 
     ``hook_text`` (optional, absent by default) prints the clip's promise as a
-    static title over the first ``hook_seconds`` of the timeline. It occupies
-    the reserved top band, so it cannot collide with either caption position.
+    static title over the first ``hook_seconds`` of the timeline. It stays above
+    the captions, and out of ``hook_face`` (see opening.hook_layout).
     """
 
     hook: list[str] = []
     if hook_text:
-        hook = hook_events(hook_text, end_seconds=min(hook_seconds, plan.duration_ms / 1000.0))
+        hook = hook_events(
+            hook_text, end_seconds=min(hook_seconds, plan.duration_ms / 1000.0), face=hook_face,
+        )
     lines = [*hook]
     held_until = 0
     for cue_index, cue in enumerate(plan.cues):
@@ -816,6 +819,7 @@ def write_ass_for_edl(
     out_path: str,
     hook_text: str | None = None,
     hook_seconds: float = DEFAULT_HOOK_SECONDS,
+    hook_face: tuple[int, int] | None = None,
 ) -> bool:
     """Write the ASS file when there is anything to burn in.
 
@@ -823,7 +827,9 @@ def write_ass_for_edl(
     alone is still worth burning — the promise is what holds the viewer.
     """
 
-    document = render_ass(plan, hook_text=hook_text, hook_seconds=hook_seconds)
+    document = render_ass(
+        plan, hook_text=hook_text, hook_seconds=hook_seconds, hook_face=hook_face
+    )
     if "Dialogue:" not in document:
         return False
     Path(out_path).write_text(document, encoding="utf-8")

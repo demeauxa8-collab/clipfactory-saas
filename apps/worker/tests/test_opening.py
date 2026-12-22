@@ -16,8 +16,12 @@ from app.pipeline.edl_captions import (
 )
 from app.pipeline.opening import (
     DEFAULT_HOOK_SECONDS,
+    HOOK_HIGHEST,
+    HOOK_LOWEST,
     HOOK_MAX_FONT_SIZE,
+    HOOK_MIN_FONT_SIZE,
     HOOK_STYLE_NAME,
+    HOOK_TOP,
     SEARCH_RADIUS_SECONDS,
     FrameCandidate,
     choose_opening_frame,
@@ -278,6 +282,25 @@ def test_a_hook_too_long_for_three_lines_is_not_shown_rather_than_cut() -> None:
     assert hook_layout("anticonstitutionnellement-parlant") is None  # one word, too wide
     assert hook_layout("") is None and hook_layout("   ") is None
     assert hook_events("promesse", end_seconds=0.0) == []
+
+
+def test_the_hook_stays_out_of_the_face_under_it() -> None:
+    text = "Il part de rien\nIl finit ici\nEt après ?"
+    usual = hook_layout(text)
+    assert (usual.top, usual.font_size, usual.bottom_y) == (HOOK_TOP, 104, 544)
+    # Low enough, the face changes nothing.
+    assert hook_layout(text, (544, 1100)) == usual
+    # Then the hook goes up, gets smaller, and ends under the chin.
+    higher = hook_layout(text, (480, 1100))
+    assert (higher.font_size, higher.bottom_y) == (104, 480) and higher.top >= HOOK_HIGHEST
+    smaller = hook_layout(text, (400, 1100))
+    assert HOOK_MIN_FONT_SIZE <= smaller.font_size < 104 and smaller.bottom_y <= 400
+    under = hook_layout(text, (300, 900))
+    assert under.top == 900 and under.bottom_y <= HOOK_LOWEST
+    # A face that fills the frame leaves no good place: the least bad one.
+    assert hook_layout(text, (100, 1500)).top == HOOK_HIGHEST
+    first, *_ = hook_events(text, face=(300, 900))
+    assert "\\pos(540,900)" in first
 
 
 def test_every_hook_fits_the_frame() -> None:

@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from operator import mul
 
-from ..models import Transcript
+from ..models import Transcript, TranscriptWord
 from ..settings import get_settings
 from .ffmpeg import FFmpegError, _run
 
@@ -43,6 +43,9 @@ _CLICK_FRAMES = 2  # a click this short does not end a silence
 MIN_QUIET_SECONDS = 0.2
 MIN_GLUED_SECONDS = 0.15
 MIN_WORD_SECONDS = 0.08
+_NO_TIME_SECONDS = 0.04  # what a word timed at zero is given, one video frame
+# Longer than this, a word was stretched over speech the ASR did not hear.
+_LONG_WORD_SECONDS, _LONG_LETTER_SECONDS, MAX_WORD_SECONDS = 1.0, 0.1, 2.5
 
 # What is left of a pause once it is cut: enough for the last consonant to die
 # out and for the next attack to be heard.
@@ -134,11 +137,54 @@ def quiet_runs(levels: Sequence[float]) -> list[tuple[float, float]]:
     return runs
 
 
+def _time_every_word(words: list[TranscriptWord]) -> None:
+    """An ASR can time a word at zero, on the instant its neighbour starts: no cut
+    can then tell the two apart. It takes one frame of the longer one."""
+    for index, word in enumerate(words):
+        if word.end - word.start > 0.002:
+            continue
+        previous = words[index - 1] if index else None
+        following = words[index + 1] if index + 1 < len(words) else None
+        room = following.start - word.start if following else _NO_TIME_SECONDS
+        if room >= _NO_TIME_SECONDS:
+            words[index] = replace(word, end=word.start + _NO_TIME_SECONDS)
+        elif following.end - following.start >= (previous.end - previous.start if previous else 0):
+            words[index] = replace(word, end=word.start + _NO_TIME_SECONDS)
+            words[index + 1] = replace(
+                following, start=min(following.end, word.start + _NO_TIME_SECONDS)
+            )
+        else:
+            start = max(previous.start, word.end - _NO_TIME_SECONDS)
+            words[index] = replace(word, start=start)
+            words[index - 1] = replace(previous, end=min(previous.end, start))
+
+
+def _shorten_stretched_words(words: list[TranscriptWord]) -> None:
+    """Where the ASR loses people it can stretch the last word it heard until the
+    next one: "revenus." stayed 13 s on screen while others talked. What is taken
+    back shows as what it is, speech without words. Measured on 16,000 words, one in
+    a thousand really lasts more than 1.2 to 1.5 s."""
+    for index, word in enumerate(words):
+        text = word.word.strip()
+        longest = min(MAX_WORD_SECONDS, _LONG_WORD_SECONDS + _LONG_LETTER_SECONDS * len(text))
+        if word.end - word.start <= longest:
+            continue
+        before = word.start - words[index - 1].end if index else math.inf
+        after = words[index + 1].start - word.end if index + 1 < len(words) else math.inf
+        # It goes with the sentence it closes, or with the closer of its neighbours.
+        if after < before and text[-1:] not in ".,!?…:;":
+            words[index] = replace(word, start=word.end - longest)
+        else:
+            words[index] = replace(word, end=word.start + longest)
+
+
 def settle_words(transcript: Transcript, quiet: Sequence[tuple[float, float]]) -> Transcript:
     """The same words without the silence their clock swallowed: "dans" lasting
     1.7 s is 1.3 s of silence, then "dans". A word is never lengthened, moved
-    past its neighbours, nor cut to nothing."""
+    past its neighbours, nor cut to nothing; one timed at zero gets a frame, one
+    that lasts longer than anybody speaks is cut short."""
     words = list(transcript.words)
+    _time_every_word(words)
     starts = [word.start for word in words]
     for silence_start, silence_end in quiet:
         index = bisect_right(starts, silence_end) - 1
@@ -154,6 +200,7 @@ def settle_words(transcript: Transcript, quiet: Sequence[tuple[float, float]]) -
                     else replace(word, end=inside[0])
                 )
             index -= 1
+    _shorten_stretched_words(words)
     return replace(transcript, words=words)
 
 

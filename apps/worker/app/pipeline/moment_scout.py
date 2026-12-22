@@ -42,7 +42,6 @@ SCOUT_MAX_TOKENS = 16_000
 SCOUT_TEMPERATURE = 0.3
 SCOUT_REASONING_EFFORT = "medium"
 SCOUT_MOMENTS = 12
-MAX_LINKS = 2
 
 # What a moment is made of. "promo" exists so that the model can say it, and code
 # can leave it out.
@@ -76,7 +75,6 @@ Un moment se raconte en 20 à 40 secondes : une scène, pas un chapitre. À forc
 Pour chaque moment :
 - "from" et "to" : les propositions (U0012) qui vont de la mise en place à la fin de la révélation. Uniquement des identifiants du transcript. Prends assez large pour que le monteur ait le début ET la fin de l'histoire.
 - "reveal" : la proposition où tombe la réponse, la chute ou l'image forte.
-- "links" : au plus deux autres plages de l'épisode ({{"from","to"}}) qui répondent à ce moment, le prouvent ou le contredisent, dites ailleurs. Liste vide s'il n'y en a pas.
 - "type" : celebrite | argent | interdit | danger | conflit | confession | humour | choc | histoire | jamais_vu | conseil | promo
 - "question" : la question exacte que l'inconnu se pose et qui le fait rester, en une phrase.
 - "why" : pourquoi il s'arrête, avec le détail concret (pas « c'est intéressant »).
@@ -86,7 +84,7 @@ Pour chaque moment :
 La transcription automatique est parfois fausse : si un passage est confus mais que le sujet est fort, garde-le et dis-le dans "why".
 Parcours tout l'épisode, du début à la fin, avant de classer. Donne {count} moments DIFFÉRENTS (sujets différents, endroits différents), du plus fort au plus faible. "question" et "why" sont écrits en {language}.
 
-Réponds en JSON strict : {{"moments":[{{"from":str,"to":str,"reveal":str,"links":[{{"from":str,"to":str}}],"type":str,"question":str,"why":str,"screen":str,"stop":int}}]}}"""  # noqa: E501
+Réponds en JSON strict : {{"moments":[{{"from":str,"to":str,"reveal":str,"type":str,"question":str,"why":str,"screen":str,"stop":int}}]}}"""  # noqa: E501
 
 _REPLAY_NOTE = """
 Le signe ▲ marque un passage que le public de la vidéo rejoue beaucoup, ▲▲ un des plus rejoués (mesuré par la plateforme). C'est un indice fort sur une histoire ou une interview. Sur un tutoriel, les gens rejouent aussi les étapes pour les recopier : ce n'est alors pas une raison de choisir ce passage.
@@ -141,7 +139,6 @@ class Moment:
     screen: str
     stop: int
     reveal: int | None = None
-    links: tuple[tuple[int, int], ...] = ()
     replayed: float | None = None   # percentile on the audience curve
 
     @property
@@ -156,7 +153,6 @@ class Moment:
         return {
             "from": clause_label(self.first), "to": clause_label(self.last),
             "reveal": clause_label(self.reveal) if self.reveal is not None else None,
-            "links": [[clause_label(a), clause_label(b)] for a, b in self.links],
             "type": self.kind, "question": self.question, "why": self.why,
             "screen": self.screen, "stop": self.stop,
             "replayed": None if self.replayed is None else round(self.replayed),
@@ -200,20 +196,12 @@ def parse_moments(
             continue
         kind = str(raw.get("type") or "").strip().casefold()
         reveal = parse_label(raw.get("reveal"), len(units))
-        links = []
-        for item in raw.get("links") if isinstance(raw.get("links"), list) else []:
-            link = _range(item, len(units))
-            if link is not None and _seconds(units, *link) <= MAX_MOMENT_SECONDS and (
-                link[1] < span[0] or link[0] > span[1]
-            ):
-                links.append(link)
         moments.append(Moment(
             rank=len(moments), first=span[0], last=span[1],
             kind=kind if kind in KINDS else "histoire",
             question=_text(raw.get("question"), 200), why=_text(raw.get("why"), 400),
             screen=_text(raw.get("screen"), 200), stop=max(0, min(10, stop)),
             reveal=reveal if reveal is not None and span[0] <= reveal <= span[1] else None,
-            links=tuple(links[:MAX_LINKS]),
             replayed=replay_percentile(units, *span, heatmap),
         ))
     return moments

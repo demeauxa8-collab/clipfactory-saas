@@ -40,14 +40,42 @@ def said(*times):
 
 
 def test_a_word_gives_back_the_silence_it_swallowed():
-    glued = said((0.0, 0.5), (0.5, 2.0), (2.0, 2.4))
-    before = vc.settle_words(glued, [(0.5, 1.7)])
-    assert [(w.start, w.end) for w in before.words] == [(0.0, 0.5), (1.7, 2.0), (2.0, 2.4)]
-    after = vc.settle_words(glued, [(0.8, 2.0)])
+    glued = said((0.0, 0.5), (0.5, 1.6), (1.6, 2.0))
+    before = vc.settle_words(glued, [(0.5, 1.3)])
+    assert [(w.start, w.end) for w in before.words] == [(0.0, 0.5), (1.3, 1.6), (1.6, 2.0)]
+    after = vc.settle_words(glued, [(0.8, 1.6)])
     assert (after.words[1].start, after.words[1].end) == (0.5, 0.8)
     # A word that is all silence, or barely touched by one, stays as it was.
-    for quiet in ([(0.45, 2.05)], [(1.9, 2.0)]):
+    for quiet in ([(0.45, 1.65)], [(1.5, 1.6)]):
         assert vc.settle_words(glued, quiet).words == glued.words
+
+
+def test_a_word_timed_at_zero_can_be_told_from_its_neighbours():
+    def spans(*times):
+        words = vc.settle_words(said(*times), []).words
+        return [(round(w.start, 3), round(w.end, 3)) for w in words]
+
+    # The next word is the longer one, then the previous one, then there is a gap.
+    assert spans((0.0, 0.1), (0.1, 0.1), (0.1, 0.5)) == [(0.0, 0.1), (0.1, 0.14), (0.14, 0.5)]
+    assert spans((0.0, 0.4), (0.4, 0.4), (0.4, 0.5)) == [(0.0, 0.36), (0.36, 0.4), (0.4, 0.5)]
+    assert spans((0.0, 0.4), (0.6, 0.6), (0.9, 1.0)) == [(0.0, 0.4), (0.6, 0.64), (0.9, 1.0)]
+    assert spans((0.0, 0.0),) == [(0.0, 0.04)]
+
+
+def test_a_word_stretched_over_speech_nobody_transcribed_is_cut_short():
+    def spans(*words):
+        transcript = Transcript("x", [TranscriptWord(*word) for word in words])
+        return [(round(w.start, 2), round(w.end, 2))
+                for w in vc.settle_words(transcript, []).words]
+
+    # It closes a sentence: what follows is the hole.
+    assert spans(("de", 0.0, 0.2), ("revenus.", 0.3, 13.0), ("C'est", 13.0, 13.4)) == [
+        (0.0, 0.2), (0.3, 2.1), (13.0, 13.4)]
+    # It opens one: the hole is before it.
+    assert spans(("oui.", 0.0, 0.2), ("Mais", 2.0, 12.0), ("alors", 12.1, 12.5)) == [
+        (0.0, 0.2), (10.6, 12.0), (12.1, 12.5)]
+    # A long word said slowly stays whole.
+    assert spans(("complètement.", 0.0, 1.9)) == [(0.0, 1.9)]
 
 
 def test_a_pause_leaves_room_for_the_voice_to_die_out():

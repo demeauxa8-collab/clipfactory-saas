@@ -40,8 +40,7 @@ def check_text(edits: list[Edit], transcript: Transcript) -> str:
     blocks = []
     for number, edit in enumerate(edits, 1):
         lines = [f"Clip {number} | {edit.structure} | {edit.duration_seconds:.0f} s",
-                 "  extrait : " + " (…) ".join(
-                     said(range(a, b + 1), transcript) for a, b in edit.ranges),
+                 "  extrait : " + said(range(edit.span[0], edit.span[1] + 1), transcript),
                  "  montage :"]
         lines += [f"    {line}" for line in edit_lines(edit, transcript)]
         lines += [f"  accroche {n} : {hook.replace(chr(10), ' / ')}"

@@ -9,10 +9,12 @@ hold the suspense [...] the model needs what a clipper has in CapCut, and the
 thinking too", then "clips that break through as much as possible".
 
 What the first real runs and a few thousand real Shorts taught, 22 December:
-- a story told in scraps touches nobody. Real Shorts are one moment, with one
-  jump in its words (median of 77 matched to their episode); our first edits
+- a story told in scraps touches nobody. Real Shorts are one moment (67 of 77
+  matched to their episode), with one jump in its words (median). Our first edits
   glued bits of 0.6 to 8 s into 12 to 20 s, and a stranger marked them 2 to 5
-  out of 10. So the model keeps the story whole, and code moves the picture;
+  out of 10. Given two other passages on the same subject, the best model still
+  glued a car ride, a hotel room and a stage into one clip nobody could follow.
+  So it reads one passage, keeps the story whole, and code moves the picture;
 - the line people repeat often comes after the first answer: read to the end;
 - under 40 s beats longer in 66 % of 824 pairs of Shorts of one same channel.
 
@@ -159,42 +161,29 @@ def assign_structures(moments: list[Moment], used: Sequence[str] = ()) -> list[s
 # --- the extract the editor reads ---------------------------------------------
 
 CONTEXT_SECONDS = 40.0
-LINK_CONTEXT_SECONDS = 6.0
 MAX_EXTRACT_WORDS = 650
 PAUSE_SECONDS = 0.7
 
 
-def extract_ranges(
-    moment: Moment, units: list[Clause], transcript: Transcript
-) -> list[tuple[int, int]]:
-    """Word ranges the editor may use: the moment with its surroundings, and
-    the linked passages. Whole clauses, merged when they touch."""
-
-    def around(first: int, last: int, context: float) -> tuple[int, int]:
+def extract_span(moment: Moment, units: list[Clause]) -> tuple[int, int]:
+    """The words the editor may use: the moment with its surroundings, in whole
+    clauses."""
+    context = CONTEXT_SECONDS
+    while True:
+        first, last = moment.first, moment.last
         start, end = units[first].start - context, units[last].end + context
         while first > 0 and units[first - 1].start >= start:
             first -= 1
         while last + 1 < len(units) and units[last + 1].end <= end:
             last += 1
-        return units[first].from_word, units[last].to_word
-
-    context = CONTEXT_SECONDS
-    main = around(moment.first, moment.last, context)
-    while main[1] - main[0] + 1 > MAX_EXTRACT_WORDS and context > 0:
+        span = units[first].from_word, units[last].to_word
+        if span[1] - span[0] < MAX_EXTRACT_WORDS or context <= 0:
+            return span
         context -= 10.0
-        main = around(moment.first, moment.last, max(0.0, context))
-    ranges = [main, *(around(a, b, LINK_CONTEXT_SECONDS) for a, b in moment.links)]
-    merged: list[tuple[int, int]] = []
-    for first, last in sorted(ranges):
-        if merged and first <= merged[-1][1] + 1:
-            merged[-1] = (merged[-1][0], max(last, merged[-1][1]))
-        else:
-            merged.append((first, last))
-    return merged
 
 
 def extract_text(
-    ranges: list[tuple[int, int]], units: list[Clause], transcript: Transcript,
+    span: tuple[int, int], units: list[Clause], transcript: Transcript,
     marks: dict[int, str], holes: frozenset[int] = frozenset(),
 ) -> str:
     """The numbered extract: one clause per line, ``/`` for a breath and
@@ -202,24 +191,21 @@ def extract_text(
     ``holes`` are the words after which people go on talking without a
     transcript: nothing may end there."""
     words = transcript.words
-    blocks = []
-    for first, last in ranges:
-        lines = []
-        for unit in units:
-            if unit.to_word < first or unit.from_word > last:
-                continue
-            tokens = []
-            for i in range(unit.from_word, unit.to_word + 1):
-                text, mark = words[i].word.strip(), marks.get(i, "")
-                tokens.append(f"{i}·{text}{'' if text.endswith(mark) else mark}")
-                gap = pause_after(i, transcript)
-                if i in holes:
-                    tokens.append("[inaudible]")
-                elif gap >= BREATH_SECONDS:
-                    tokens.append("//" if gap >= PAUSE_SECONDS else "/")
-            lines.append(f"[{unit.start:.1f}] " + " ".join(tokens))
-        blocks.append("\n".join(lines))
-    return "\n(...)\n".join(blocks)
+    lines = []
+    for unit in units:
+        if unit.to_word < span[0] or unit.from_word > span[1]:
+            continue
+        tokens = []
+        for i in range(unit.from_word, unit.to_word + 1):
+            text, mark = words[i].word.strip(), marks.get(i, "")
+            tokens.append(f"{i}·{text}{'' if text.endswith(mark) else mark}")
+            gap = pause_after(i, transcript)
+            if i in holes:
+                tokens.append("[inaudible]")
+            elif gap >= BREATH_SECONDS:
+                tokens.append("//" if gap >= PAUSE_SECONDS else "/")
+        lines.append(f"[{unit.start:.1f}] " + " ".join(tokens))
+    return "\n".join(lines)
 
 
 # --- prompt -------------------------------------------------------------------
@@ -439,7 +425,7 @@ class Edit:
     reveal: tuple[int, int] | None
     duration_seconds: float
     excerpt: str
-    ranges: list[tuple[int, int]] = field(default_factory=list)  # words it could use
+    span: tuple[int, int] = (0, 0)  # the words it could use
     source_plans: list[dict[str, Any]] = field(default_factory=list)  # as the model wrote them
     notes: list[str] = field(default_factory=list)  # what code changed or dropped
     retouched: bool = False
@@ -660,17 +646,14 @@ def _skips(
 
 
 def _parse_plan(
-    raw: dict[str, Any], number: int, allowed: list[tuple[int, int]], transcript: Transcript,
+    raw: dict[str, Any], number: int, span: tuple[int, int], transcript: Transcript,
     notes: list[str],
 ) -> Plan:
     first, last = _word(raw.get("from")), _word(raw.get("to"))
-    if first is None or last is None or not any(
-        a <= first <= b and a <= last <= b for a, b in allowed
-    ):
+    if first is None or last is None or min(first, last) < span[0] or max(first, last) > span[1]:
         raise EditRejection(
             "unknown_word",
-            f"Plan {number} : \"from\" et \"to\" doivent être deux numéros de mots de l'extrait, "
-            "dans le même passage.",
+            f"Plan {number} : \"from\" et \"to\" doivent être deux numéros de mots de l'extrait.",
         )
     if first > last:
         raise EditRejection("reversed_range", f"Plan {number} : \"from\" vient après \"to\".")
@@ -905,7 +888,7 @@ def _clean_label(plan: Plan, spoken: str, notes: list[str]) -> None:
 
 
 def parse_edit(
-    payload: Any, *, moment: Moment, structure: str, allowed: list[tuple[int, int]],
+    payload: Any, *, moment: Moment, structure: str, span: tuple[int, int],
     transcript: Transcript, marks: dict[int, str], candidate_id: int = 0,
     holes: frozenset[int] = frozenset(), pauses: Pauses | None = None, last_try: bool = False,
 ) -> Edit:
@@ -927,15 +910,13 @@ def parse_edit(
     asked = str(payload.get("structure") or "").strip().casefold()
     structure = asked if asked in STRUCTURES else structure
     plans = [
-        _parse_plan(raw, number, allowed, transcript, notes)
+        _parse_plan(raw, number, span, transcript, notes)
         for number, raw in enumerate(raw_plans, 1)
     ]
     raw_reveal = payload.get("reveal")
     raw_reveal = raw_reveal if isinstance(raw_reveal, dict) else {}
     first, last = _word(raw_reveal.get("from")), _word(raw_reveal.get("to"))
-    known = first is not None and last is not None and first <= last and any(
-        a <= first and last <= b for a, b in allowed
-    )
+    known = first is not None and last is not None and span[0] <= first <= last <= span[1]
     reveal = (first, last) if known else None
 
     plans = _merge_touching(plans)
@@ -1008,7 +989,7 @@ def parse_edit(
         } if isinstance(reflection, dict) else {},
         story=plans, plans=shots, hooks=hooks, reveal=reveal, duration_seconds=round(total, 2),
         excerpt=" … ".join(heard_text(plan, transcript) for plan in plans),
-        ranges=list(allowed), source_plans=compact_plans(payload), notes=notes,
+        span=span, source_plans=compact_plans(payload), notes=notes,
     )
 
 
