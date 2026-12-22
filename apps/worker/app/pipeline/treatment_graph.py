@@ -44,12 +44,14 @@ _BLUR = "avgblur=sizeX={radius}:sizeY=1"
 @dataclass(frozen=True)
 class ShotLight:
     """How bright a framed shot is: 10th percentile, mean and 90th percentile of
-    its luma. A look starts from there: one fixed curve would crush a face filmed
-    at dusk and wash out a face filmed at noon."""
+    its luma, and the mean around the eyes when they were found. A look starts from
+    there: one fixed curve would crush a face filmed at dusk and wash out a face
+    filmed at noon."""
 
     low: int
     mean: int
     high: int
+    face: int | None = None
 
 
 NEUTRAL_LIGHT = ShotLight(40, 95, 180)
@@ -205,19 +207,39 @@ def zoom_filter(
 # --- looks ----------------------------------------------------------------------
 
 
+# How far the light of a face goes above and below its mean. A curve that ends inside
+# those bounds burns the forehead, or drowns the eyes.
+_FACE_HIGHLIGHTS, _FACE_SHADOWS = 60, 45
+
+
 def _graded_luma(
     light: ShotLight, *, black: float, headroom: int, middle: float,
-    gamma: tuple[float, float], contrast: float, floor: int, reach: int,
+    gamma: tuple[float, float], face: tuple[float, float], contrast: float,
+    floor: int, reach: int,
 ) -> str:
     """A tone curve placed on the light of the shot, as an FFmpeg expression.
 
     The shadows of the shot go to ``floor``, its mean to ``middle`` of the range,
-    then a sine S-curve of strength ``contrast`` spreads what is around it.
+    then a sine S-curve of strength ``contrast`` spreads what is around it. The face
+    comes first: whatever is behind it, it stays between the two places of ``face``.
+    Never one place for all: a dark skin stays dark, with all its detail.
     """
     dark = min(48.0, 16 + black * (light.low - 16))
-    bright = min(235.0, max(light.high + headroom, dark + 60))
-    mean = min(0.95, max(0.05, (light.mean - dark) / (bright - dark)))
-    power = min(gamma[1], max(gamma[0], math.log(middle) / math.log(mean)))
+    bright = max(light.high + headroom, dark + 60)
+    if light.face is not None:
+        dark = max(16.0, min(dark, light.face - _FACE_SHADOWS))
+        bright = max(bright, light.face + _FACE_HIGHLIGHTS)
+    bright = min(235.0, bright)
+
+    def power_to(place: float, value: float) -> float:
+        return math.log(place) / math.log(
+            min(0.95, max(0.05, (value - dark) / (bright - dark))))
+
+    power = min(gamma[1], max(gamma[0], power_to(middle, light.mean)))
+    if light.face is not None:
+        lowest, highest = face
+        power = min(max(power, power_to(highest, light.face)), power_to(lowest, light.face))
+        power = min(1.6, max(0.5, power))
     x = f"pow(clip((val-{number(dark)})/{number(bright - dark)},0,1),{power:.3f})"
     return f"{floor}+{reach}*({x}-{contrast}*sin(2*PI*{x})/(2*PI))"
 
@@ -230,7 +252,7 @@ def _append_look(
         # Silver print: a red filter lights the skin and darkens the sky, then deep
         # blacks, bright highlights, a little grain.
         luma = _graded_luma(light, black=0.75, headroom=16, middle=0.50, gamma=(0.6, 1.3),
-                            contrast=0.8, floor=16, reach=219)
+                            face=(0.42, 0.62), contrast=0.8, floor=16, reach=219)
         red_filter = ":".join(["0.5:0.42:0.08:0"] * 3)
         lines.append(
             f"[{source}]format=gbrp,colorchannelmixer={red_filter},format=yuv420p,"
@@ -241,7 +263,7 @@ def _append_look(
     # A memory: faded blacks, washed warm colours, light spilling over its edges.
     # The whites stay white: dimmed, a sunny place turns to mud.
     luma = _graded_luma(light, black=0.35, headroom=14, middle=0.44, gamma=(0.8, 1.3),
-                        contrast=0.35, floor=34, reach=198)
+                        face=(0.38, 0.52), contrast=0.35, floor=34, reach=198)
     lines += [
         f"[{source}]lutyuv=y='{luma}':u='122+(val-128)*0.5':v='132+(val-128)*0.55',"
         f"split=2[{target}_sharp][{target}_wide]",

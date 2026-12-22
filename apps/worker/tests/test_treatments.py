@@ -12,6 +12,7 @@ import pytest
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
 from app.pipeline import audio_assets, edl_render
 from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.edl import CropSpan
 from app.pipeline.edl_captions import render_ass
 from app.pipeline.edl_render import EDLRenderError, compile_ffmpeg_render_plan, joint_fades
 from app.pipeline.onset import LeadDecision
@@ -553,6 +554,16 @@ def test_a_look_starts_from_the_light_of_its_shot():
     lift = {name: float(re.search(r",0,1\),([\d.]+)\)", graph)[1])
             for name, graph in graphs.items()}
     assert lift["dusk"] < 1 < lift["noon"]
+
+
+def test_only_a_look_on_a_measured_face_reads_its_light():
+    seen = [(CropSpan(((0, 0.5),), (0.4, 0.35)),)] * 3
+    shots = [edit(ShotTreatment(look="mono"), ShotTreatment(zooms=(ZoomKey(20, 1.1),)), None,
+                  tracks=tracks).edl.shots[0:2] for tracks in (seen, [()] * 3)]
+    (measured, plain), (unseen, _) = shots
+    assert "part:value=face" in edl_render.shot_probe_filter(measured, fps=30)
+    for shot in (plain, unseen):
+        assert "part:value=face" not in edl_render.shot_probe_filter(shot, fps=30)
 
 
 @pytest.mark.parametrize("cuts,own", [

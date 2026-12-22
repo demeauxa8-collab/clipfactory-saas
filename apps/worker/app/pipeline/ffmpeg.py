@@ -6,6 +6,7 @@ import math
 import os
 import re
 import signal
+import statistics
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -1646,16 +1647,22 @@ async def _measure_pictures(
             ])
         if rc != 0:
             raise FFmpegError(f"shot measurement failed (rc={rc}): {stderr.strip()[-300:]}")
-        printed = {
-            name: [float(v) for v in re.findall(rf"\.{name}=([\d.]+)", stdout)]
-            for name in ("score", "YLOW", "YAVG", "YHIGH")
-        }
-        first, end = own_frames(printed["score"], fps=edl.fps)
-        levels = [printed[name][first:end] for name in ("YLOW", "YAVG", "YHIGH")]
-        if not all(levels):
+        frames, faces = [], []
+        for printed in stdout.split("frame:")[1:]:
+            values = {name: float(value) for name, value in
+                      re.findall(r"\.(score|YLOW|YAVG|YHIGH)=([\d.]+)", printed)}
+            (faces if "part=face" in printed else frames).append(values)
+        first, end = own_frames([values["score"] for values in frames], fps=edl.fps)
+        if not frames[first:end]:
             raise FFmpegError("shot measurement returned nothing")
-        light = ShotLight(*(round(sum(values) / len(values)) for values in levels))
-        return ShotPictures(light, first, end)
+
+        def mean(name: str, measured: list[dict[str, float]]) -> int:
+            return round(statistics.fmean(values[name] for values in measured[first:end]))
+
+        return ShotPictures(ShotLight(
+            mean("YLOW", frames), mean("YAVG", frames), mean("YHIGH", frames),
+            mean("YAVG", faces) if faces else None,
+        ), first, end)
 
     measured = await asyncio.gather(*(measure(shot) for shot in edl.shots))
     return {shot.shot_id: item for shot, item in zip(edl.shots, measured, strict=True)}

@@ -1125,18 +1125,34 @@ def _shot_timing(shot: CompiledShot, fps: int) -> str:
     return f"setpts={clock},fps={fps}"
 
 
+# Where the light of a face is read: its width and height, and how far under the eyes,
+# as shares of the picture. The nose and the cheeks, of a close-up as of a wide shot.
+_FACE_LIGHT = (0.16, 0.09, 0.03)
+
+
 def shot_probe_filter(shot: CompiledShot, *, fps: int) -> str:
     """The frames of a shot as the render times and frames them, small, printing for
-    each one how much it differs from the one before it and how bright it is."""
+    each one how much it differs from the one before it and how bright it is. A look
+    also needs the light of the face, printed apart, where the eyes were measured."""
     steps = [_shot_timing(shot, fps), "scale=320:-2"]
     if shot.framing.mode in {"locked_face", "follow_primary_face"}:
         shown = (shot.treatment.picture if shot.treatment else None) or shot
         steps[1] = _simple_frame_filter(shot, width=180, height=320, origin_ms=shown.source_in_ms)
         if _crop_moves(shot):  # it reads the time of the frames of the source
             steps.reverse()
-    return ",".join((
-        *steps, "scdet=threshold=100", "signalstats", "metadata=mode=print:file=-"
-    ))
+    printed = "metadata=mode=print:file=-:direct=1"
+    steps += ["scdet=threshold=100", "signalstats", printed]
+    if shot.framing.track and shot.treatment is not None and shot.treatment.look != "none":
+        eyes = _zoom_anchors(shot, source_aspect=None, canvas=1, fps=fps)
+        before = [f"lt(n,{place.from_frame})" for place in eyes[1:]]
+        width, height, under = _FACE_LIGHT
+        left = piecewise([_number(place.x - width / 2) for place in eyes], before)
+        top = piecewise([_number(place.y + under - height / 2) for place in eyes], before)
+        steps += [
+            f"crop=iw*{width}:ih*{height}:'iw*({left})':'ih*({top})'",
+            "signalstats", "metadata=mode=add:key=part:value=face", printed,
+        ]
+    return ",".join(steps)
 
 
 def _zoom_anchors(

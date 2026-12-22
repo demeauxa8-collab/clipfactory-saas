@@ -14,6 +14,7 @@ import pytest
 
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
 from app.pipeline.clip_render import prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.edl import CropSpan
 from app.pipeline.treatments import ShotLabel, ShotSound, ShotTreatment, ZoomKey, scale_at
 
 pytestmark = pytest.mark.skipif(
@@ -335,6 +336,32 @@ async def test_a_look_grades_its_shot_and_no_other(tmp_path):
     # A memory fades: lifted blacks, half the colour, and whites that stay white.
     assert seen["black"][memory][0] > 30 and seen["white"][memory][0] > 205
     assert 6 < seen["skin"][memory][2] - seen["wall"][memory][2] < 0.65 * 36
+
+
+@pytest.mark.parametrize("look", ["mono", "memory"])
+async def test_a_look_keeps_a_face_readable_whatever_is_behind_it(tmp_path, look):
+    # A dark face before a white wall, then a bright one in a black studio. The chin is
+    # in the shade: if one cannot tell it from the cheeks, the face is crushed or burnt.
+    face = "lt(hypot(X-0.5*W,Y-0.4*H),0.2*H)"
+    cheeks = "lt(Y,0.42*H)"
+    source = await make_source(
+        tmp_path / "faces.mp4",
+        f"geq=lum='if(lt(T,10),if({face},if({cheeks},72,52),225),"
+        f"if({face},if({cheeks},182,150),17))':cb=128:cr=128",
+    )
+    seen = (CropSpan(((0, 0.5),), (0.5, 0.36)),)
+    edl, delivered = await render(
+        source, tmp_path, *[ShotTreatment(look=look)] * 2, spans=((4, 7), (24, 27)),
+        tracks=[seen, seen])
+    places = {"cheek": (0.5, 0.36), "chin": (0.5, 0.48), "behind": (0.5, 0.66)}
+    dark, bright = [{
+        name: (await patch(delivered.output_path, shot.timeline_in_frame + 20, x, y))[0]
+        for name, (x, y) in places.items()
+    } for shot in edl.shots]
+    for seen_face in (dark, bright):
+        assert 85 < seen_face["cheek"] < 205
+        assert seen_face["cheek"] - seen_face["chin"] > 20
+    assert dark["behind"] > 190 and bright["behind"] < 60
 
 
 async def test_a_cutaway_changes_the_picture_and_not_the_voice(tmp_path):
