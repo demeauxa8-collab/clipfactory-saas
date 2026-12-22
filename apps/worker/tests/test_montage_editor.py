@@ -40,11 +40,11 @@ def answer(plans, *, structure="fin_au_debut", reveal=ANSWER, **more):
             "reveal": {"from": reveal[0], "to": reveal[1]} if reveal else None, **more}
 
 
-def parse(payload, *, transcript=SHOP, moment=MOMENT, structure="fin_au_debut", allowed=None,
+def parse(payload, *, transcript=SHOP, moment=MOMENT, structure="fin_au_debut", span=None,
           **options):
     return me.parse_edit(
         payload, moment=moment, structure=structure, transcript=transcript,
-        allowed=allowed or [(0, len(transcript.words) - 1)],
+        span=span or (0, len(transcript.words) - 1),
         marks=punctuation_marks(transcript), **options,
     )
 
@@ -72,7 +72,7 @@ def assert_renderable(edit, *, wide=False, source_captioned=False):
 
 def test_the_example_given_to_the_model_passes_every_rule():
     transcript = example_transcript()
-    edit = parse(me.EXAMPLE_EDIT, transcript=transcript, allowed=[(100, 207)],
+    edit = parse(me.EXAMPLE_EDIT, transcript=transcript, span=(100, 207),
                  pauses=silences(transcript))
     assert edit.structure == "fin_au_debut" and edit.reveal == (204, 207)
     assert [(p.first, p.last) for p in edit.story] == [(166, 173), (100, 139), (140, 162),
@@ -281,7 +281,7 @@ def test_a_cut_never_leaves_a_word_waiting_for_the_next_one():
 
 def test_the_editor_is_told_where_the_transcript_is_deaf_and_never_ends_there():
     holes = frozenset({35})
-    text = me.extract_text([(24, 41)], build_clauses(SHOP, MARKS), SHOP, MARKS, holes)
+    text = me.extract_text((24, 41), build_clauses(SHOP, MARKS), SHOP, MARKS, holes)
     assert "35·boîtes. [inaudible]" in text
     assert parse(answer(STORY), holes=holes).bounds[-1] == (24, 41)  # the next clean ending
 
@@ -397,18 +397,15 @@ def test_clips_of_one_episode_do_not_share_their_structure():
 # --- what the editor reads ------------------------------------------------------
 
 
-def test_the_extract_is_whole_clauses_around_the_moment_and_its_links():
+def test_the_extract_is_whole_clauses_around_the_moment():
     long = talk(EPISODE * 6)                                    # 72 clauses, 3 s each
     units = build_clauses(long)
-    moment = replace(MOMENT, first=20, last=22, links=((60, 60),))
-    ranges = me.extract_ranges(moment, units, long)
-    starts = {unit.from_word for unit in units}
-    ends = {unit.to_word for unit in units}
-    assert len(ranges) == 2 and all(a in starts and b in ends for a, b in ranges)
+    first, last = me.extract_span(replace(MOMENT, first=20, last=22), units)
+    assert first in {unit.from_word for unit in units}
+    assert last in {unit.to_word for unit in units}
     words = long.words
-    assert 30 <= words[20 * 6].start - words[ranges[0][0]].start <= me.CONTEXT_SECONDS
-    near = me.extract_ranges(replace(moment, links=((23, 24),)), units, long)
-    assert len(near) == 1                                       # touching passages are one
+    assert 30 <= words[20 * 6].start - words[first].start <= me.CONTEXT_SECONDS
+    assert 30 <= words[last].end - units[22].end <= me.CONTEXT_SECONDS
 
 
 def test_a_very_long_moment_gets_less_context_not_a_longer_prompt():
@@ -416,7 +413,7 @@ def test_a_very_long_moment_gets_less_context_not_a_longer_prompt():
                             for i in range(3000)], language="fr")
     units = build_clauses(fast, {i: "." for i in range(9, 3000, 10)})
     moment = replace(MOMENT, first=100, last=140)
-    (first, last), = me.extract_ranges(moment, units, fast)
+    first, last = me.extract_span(moment, units)
     assert last - first + 1 <= me.MAX_EXTRACT_WORDS
 
 
@@ -424,7 +421,7 @@ def test_the_editor_sees_word_numbers_and_where_the_voice_stops():
     transcript = example_transcript()
     marks = punctuation_marks(transcript)
     units = build_clauses(transcript, marks)
-    text = me.extract_text([(100, 162)], units, transcript, marks)
+    text = me.extract_text((100, 162), units, transcript, marks)
     assert "107·ans, /" in text and "139·mois. //" in text
     assert "100·Quand 101·j'ai" in text and "99·" not in text
 
