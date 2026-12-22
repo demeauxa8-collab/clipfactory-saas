@@ -243,8 +243,7 @@ async def process_next_export(pool) -> bool:
         async with pool.acquire() as conn:
             contexts = await campaign_context(conn, {r["campaign_id"] for r in rows}, row["org_id"])
         rows = [
-            {**dict(r), "compliance": evaluate_row(r, contexts[r["campaign_id"]]).status}
-            for r in rows
+            {**dict(r), "compliance": evaluate_row(r, contexts[r["campaign_id"]])} for r in rows
         ]
         if len(rows) != len(row["clip_ids"]):
             raise FileNotFoundError("A selected clip is no longer available")

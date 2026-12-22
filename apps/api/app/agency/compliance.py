@@ -1,12 +1,15 @@
-"""Deterministic compliance checks. No HTTP, database, storage or FastAPI dependency."""
+"""What a brief asks of a clip and what is left to do. No HTTP, database or storage here."""
 
 from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
+from functools import lru_cache
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -14,6 +17,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .contracts import CaptionTheme
 
 Text = Annotated[str, Field(min_length=1, max_length=200)]
+Status = Literal["compliant", "to_complete", "non_compliant"]
+Action = Literal["add_to_publication_text", "check"]
+
+# The worker has stored every word of each passage since the release of 4 October 2026.
+# An older clip may only have the beginning of them.
+ALL_WORDS_SINCE = datetime(2026, 10, 5, tzinfo=UTC)
 
 
 class BriefRules(BaseModel):
@@ -50,15 +59,25 @@ class BriefRules(BaseModel):
 
 @dataclass(frozen=True)
 class RuleResult:
-    status: Literal["ok", "ko", "not_verifiable"]
+    status: Status
     reason: str
-    applies: bool = True
+    # What a person has left to do, and the words, tags or topics it is about.
+    action: Action | None = None
+    items: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class ComplianceReport:
-    status: Literal["ok", "ko", "not_verifiable"]
+    status: Status | None  # None: the brief asks nothing of a clip.
     rules: dict[str, RuleResult]
+
+
+def _measured(respected: bool, reason: str) -> RuleResult:
+    return RuleResult("compliant" if respected else "non_compliant", reason)
+
+
+def _check(reason: str, *items: str) -> RuleResult:
+    return RuleResult("to_complete", reason, "check", items)
 
 
 def _number(value):
@@ -68,153 +87,160 @@ def _number(value):
     return value if math.isfinite(value) and value >= 0 else None
 
 
-def _contains(text: str, token: str) -> bool:
+def _normal(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).replace("\u2019", "'")
+    return " ".join(text.casefold().split())
+
+
+def _plain(text: str) -> str:
+    """Without accents: "Téléphone" and "telephone" are the same."""
+    letters = unicodedata.normalize("NFKD", _normal(text))
+    return "".join(letter for letter in letters if not unicodedata.combining(letter))
+
+
+def _contains(text: str, phrase: str) -> bool:
+    pattern = r"(?<!\w)" + re.escape(_normal(phrase)) + r"(?!\w)"
+    return re.search(pattern, _normal(text)) is not None
+
+
+@lru_cache(maxsize=64)
+def _patterns(words: tuple[str, ...]) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """The forbidden words as written, and their plurals, feminines or missing accents.
+
+    One expression for all of them: a dashboard reads thousands of clips at once.
+    """
+    exact = "|".join(re.escape(_normal(word)) for word in sorted(words, key=len, reverse=True))
+    stems = {re.sub(r"(?<=\w{3})[sx]$", "", _plain(word)) for word in words}
+    close = "|".join(re.escape(stem) for stem in sorted(stems, key=len, reverse=True))
     return (
-        re.search(r"(?<!\w)" + re.escape(token.casefold()) + r"(?!\w)", text.casefold()) is not None
+        re.compile(rf"(?<!\w)(?:{exact})(?!\w)"),
+        re.compile(rf"(?<!\w)(?:{close})(?:es?|s|x)?(?!\w)"),
     )
 
 
-def _result(condition: bool, reason: str) -> RuleResult:
-    return RuleResult("ok" if condition else "ko", reason)
+def _found(pattern: re.Pattern[str], text: str) -> tuple[str, ...]:
+    return tuple(sorted(set(pattern.findall(text))))
+
+
+def _duration(clip: Mapping[str, Any]) -> float | None:
+    measured = _number(clip.get("rendered_duration_seconds"))
+    segments = clip.get("segments")
+    if measured is None and (not isinstance(segments, list) or len(segments) <= 1):
+        # With several passages this column is their span in the source, not the length.
+        measured = _number(clip.get("duration_seconds"))
+    return measured
+
+
+def _speech(clip: Mapping[str, Any]) -> tuple[str, bool]:
+    """What is said in the clip, and whether that is every word of it."""
+    segments = clip.get("segments")
+    passages = [
+        passage.get("transcript_excerpt") if isinstance(passage, dict) else None
+        for passage in (segments if isinstance(segments, list) else [])
+    ]
+    made = clip.get("created_at")
+    if not passages or not all(passages):
+        passages.append(clip.get("transcript_excerpt"))
+        made = None
+    return " ".join(filter(None, passages)), made is not None and made >= ALL_WORDS_SINCE
+
+
+def _forbidden_words(clip: Mapping[str, Any], words: list[str]) -> RuleResult:
+    exact, close = _patterns(tuple(words))
+    speech, complete = _speech(clip)
+    if said := _found(exact, _normal(speech)):
+        reason = f"Forbidden words said in the clip: {', '.join(said)}."
+        return RuleResult("non_compliant", reason, items=said)
+    # The suggested hook can end up on screen.
+    if suspects := _found(close, _plain(f"{speech} | {clip.get('hook_text') or ''}")):
+        return _check(f"Close to a forbidden word: {', '.join(suspects)}.", *suspects)
+    if not complete:
+        return _check("Listen for forbidden words: part of what is said is not stored.")
+    return RuleResult("compliant", "No forbidden word is said in the clip.")
 
 
 def check_clip_compliance(clip: Mapping[str, Any], rules: BriefRules) -> ComplianceReport:
-    """Evaluate stored evidence without treating missing metadata as a passed check.
+    """Only the video can breach a brief, and only on evidence.
 
-    ``hook_text`` is the current draft publication text. ``transcript_excerpt``
-    can prove a forbidden-word hit, but only ``transcript_complete`` can prove
-    absence. Topics, actual caption theme and detected language need explicit
-    evidence; a requested brand-kit style is never evidence of the final render.
+    What a brief wants in the publication text is not missing from the clip: it is added
+    when the clip is published, publication_text() writes it. What nothing stored can
+    prove is left to a person. clip_count is asked of the campaign, not of each clip.
     """
-    results = {
-        name: RuleResult("not_verifiable", "Rule not configured.", False)
-        for name in BriefRules.model_fields
-    }
-    unknown = RuleResult("not_verifiable", "Required evidence is unavailable.")
-    duration = _number(clip.get("rendered_duration_seconds"))
-    if duration is None:
-        segments = clip.get("segments")
-        if not isinstance(segments, list) or len(segments) <= 1:
-            duration = _number(clip.get("duration_seconds"))
-    for key, threshold, minimum in (
-        ("min_duration_seconds", rules.min_duration_seconds, True),
-        ("max_duration_seconds", rules.max_duration_seconds, False),
+    results: dict[str, RuleResult] = {}
+    duration = _duration(clip)
+    for name, limit, sign in (
+        ("min_duration_seconds", rules.min_duration_seconds, ">="),
+        ("max_duration_seconds", rules.max_duration_seconds, "<="),
     ):
-        if threshold is not None:
-            results[key] = (
-                unknown
-                if duration is None
-                else _result(
-                    duration >= threshold if minimum else duration <= threshold,
-                    f"Measured duration: {duration:g}s; "
-                    f'required {">=" if minimum else "<="} {threshold:g}s.',
-                )
+        if limit is not None and duration is None:
+            results[name] = _check("Check the length: it was not measured.")
+        elif limit is not None:
+            respected = duration >= limit if sign == ">=" else duration <= limit
+            results[name] = _measured(
+                respected, f"Measured duration: {duration:g}s; required {sign} {limit:g}s."
             )
     if rules.formats:
         width, height = _number(clip.get("width")), _number(clip.get("height"))
         if not width or not height:
-            results["formats"] = unknown
+            results["formats"] = _check("Check the format: it was not measured.")
         else:
-            matches = any(
-                abs(width / height - int(fmt.split(":")[0]) / int(fmt.split(":")[1])) < 0.001
-                for fmt in rules.formats
-            )
-            results["formats"] = _result(matches, f"Measured frame: {width:g}x{height:g}.")
-    publication = clip.get("publication_text", clip.get("hook_text"))
-    for key, required in (
-        ("required_hashtags", rules.required_hashtags),
-        ("required_mentions", rules.required_mentions),
-    ):
-        if required:
-            if not isinstance(publication, str):
-                results[key] = unknown
-            else:
-                missing = [token for token in required if not _contains(publication, token)]
-                results[key] = _result(
-                    not missing,
-                    (
-                        "Missing: " + ", ".join(missing)
-                        if missing
-                        else "All required tokens occur in the draft publication text."
-                    ),
-                )
-    for key, value in (
-        ("call_to_action", rules.call_to_action),
-        ("partnership_mention", rules.partnership_mention),
-    ):
-        if value is not None:
-            results[key] = (
-                unknown
-                if not isinstance(publication, str)
-                else _result(
-                    " ".join(value.casefold().split()) in " ".join(publication.casefold().split()),
-                    "Exact required phrase checked in the draft publication text.",
-                )
+            ratios = [int(w) / int(h) for w, h in (name.split(":") for name in rules.formats)]
+            results["formats"] = _measured(
+                any(abs(width / height - ratio) < 0.001 for ratio in ratios),
+                f"Measured frame: {width:g}x{height:g}; required {' or '.join(rules.formats)}.",
             )
     if rules.forbidden_words:
-        speech = clip.get("transcript_text", clip.get("transcript_excerpt"))
-        evidence = " ".join(value for value in (publication, speech) if isinstance(value, str))
-        hits = [word for word in rules.forbidden_words if _contains(evidence, word)]
-        if hits:
-            results["forbidden_words"] = RuleResult(
-                "ko", "Forbidden words found: " + ", ".join(hits)
+        results["forbidden_words"] = _forbidden_words(clip, rules.forbidden_words)
+    for name, wanted in (
+        ("required_hashtags", rules.required_hashtags),
+        ("required_mentions", rules.required_mentions),
+        ("call_to_action", [rules.call_to_action] if rules.call_to_action else []),
+        ("partnership_mention", [rules.partnership_mention] if rules.partnership_mention else []),
+    ):
+        if wanted:
+            results[name] = RuleResult(
+                "to_complete",
+                f"Add to the publication text: {', '.join(wanted)}.",
+                "add_to_publication_text",
+                tuple(wanted),
             )
-        elif isinstance(speech, str) and clip.get("transcript_complete") is True:
-            results["forbidden_words"] = RuleResult(
-                "ok", "No forbidden words in the complete stored transcript and draft text."
-            )
-        else:
-            results["forbidden_words"] = RuleResult(
-                "not_verifiable", "An excerpt cannot prove absence from the complete clip."
-            )
-    if rules.forbidden_topics:
-        topics = clip.get("topics")
-        if not isinstance(topics, list) or any(not isinstance(topic, str) for topic in topics):
-            results["forbidden_topics"] = unknown
-        else:
-            hits = set(t.casefold() for t in topics) & set(
-                t.casefold() for t in rules.forbidden_topics
-            )
-            results["forbidden_topics"] = _result(
-                not hits,
-                (
-                    "Forbidden topics: " + ", ".join(sorted(hits))
-                    if hits
-                    else "No forbidden topics in the supplied classification."
-                ),
-            )
-    if rules.clip_count is not None:
-        count = clip.get("campaign_clip_count")
-        results["clip_count"] = (
-            unknown
-            if type(count) is not int
-            else _result(
-                count == rules.clip_count, f"{count} completed clips; expected {rules.clip_count}."
-            )
-        )
-    if rules.caption_style is not None:
-        style = clip.get("caption_theme")
-        results["caption_style"] = (
-            unknown
-            if style is None
-            else _result(
-                style == rules.caption_style, "Stored rendered caption theme compared to the brief."
-            )
-        )
-    if rules.language is not None:
-        language = clip.get("language")
-        if not isinstance(language, str):
-            results["language"] = unknown
-        else:
-            actual = language if "-" in rules.language else language.split("-")[0]
-            results["language"] = _result(
-                actual.casefold() == rules.language.casefold(),
-                "Detected language compared to the brief.",
-            )
-    applicable = [value.status for value in results.values() if value.applies]
-    status = (
-        "ko"
-        if "ko" in applicable
-        else "not_verifiable" if not applicable or "not_verifiable" in applicable else "ok"
+    for name, label, expected in (
+        ("forbidden_topics", "Check that these topics are absent", rules.forbidden_topics),
+        ("caption_style", "Check the subtitle style", [rules.caption_style]),
+        ("language", "Check the language", [rules.language]),
+    ):
+        if any(expected):
+            results[name] = _check(f"{label}: {', '.join(expected)}.", *expected)
+    states = {result.status for result in results.values()}
+    worst = next((s for s in ("non_compliant", "to_complete", "compliant") if s in states), None)
+    return ComplianceReport(worst, results)
+
+
+def publication_text(clip: Mapping[str, Any], rules: BriefRules) -> str:
+    """The text to publish with the clip, ready to copy, with all the brief wants in it.
+
+    The partnership mention comes first: applications cut a text after a line or two.
+    """
+    close = _patterns(tuple(rules.forbidden_words))[1] if rules.forbidden_words else None
+    opening = next(
+        (
+            " ".join(line.split())
+            for line in (clip.get("title"), clip.get("hook_text"))
+            if line and not (close and close.search(_plain(line)))
+        ),
+        None,
     )
-    return ComplianceReport(status, results)
+    text = ""
+    for group in (
+        [rules.partnership_mention],
+        [opening],
+        [rules.call_to_action],
+        rules.required_mentions,
+        rules.required_hashtags,
+    ):
+        line = ""
+        for phrase in group:
+            if phrase and not _contains(f"{text} {line}", phrase):
+                line = f"{line} {phrase}".strip()
+        text = "\n".join(filter(None, (text, line)))
+    return text

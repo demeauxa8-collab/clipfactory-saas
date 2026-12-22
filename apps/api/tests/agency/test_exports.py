@@ -47,6 +47,14 @@ async def test_archive_roundtrip_signed_link_and_cleanup(
 ):
     await seed_files(pool, library_data, tmp_path)
     h = headers(accounts)
+    rules = {
+        "max_duration_seconds": 60,
+        "required_mentions": ["@marque"],
+        "required_hashtags": ["#été"],
+    }
+    await api.put(f"/campaigns/{library_data['campaign']}/brief", headers=h, json={"rules": rules})
+    async with pool.acquire() as conn:
+        await conn.execute("update clips set title=null,hook_text=null where idx=2")
     r = await api.post(
         "/library/exports", headers=h, json={"clip_ids": [str(x) for x in library_data["clips"]]}
     )
@@ -71,6 +79,24 @@ async def test_archive_roundtrip_signed_link_and_cleanup(
             and rows[0]["srt_status"] == "available"
             and "t=10" in rows[0]["source_url"]
         )
+        # One text to copy next to each video, exactly as it must be published.
+        texts = {
+            row["file"]: zipped.read(row["file"].removesuffix(".mp4") + ".txt").decode("utf-8-sig")
+            for row in rows
+        }
+        assert sorted(texts.values()) == [
+            "@marque\n#été",
+            "Clip 0\n@marque\n#été",
+            "Clip 1\n@marque\n#été",
+        ]
+        for row in rows:
+            assert row["compliance"] == "to_complete"
+            assert row["compliance_notes"] == (
+                "Add to the publication text: #été. Add to the publication text: @marque."
+            )
+            # A spreadsheet takes a cell that starts with @ for a formula.
+            text = texts[row["file"]]
+            assert row["publication_text"] == ("'" + text if text.startswith("@") else text)
     assert (await api.get(data["url"] + "0")).status_code == 403
     async with pool.acquire() as conn:
         await conn.execute(

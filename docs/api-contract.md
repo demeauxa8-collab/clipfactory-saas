@@ -302,8 +302,23 @@ what the caller launched or created. The lists of the team are `/library/videos`
 | GET, POST | `/review-links` | viewer, editor | `{ scope, campaign_id, job_id, expires_at, allow_download }` | links and client decisions; `token` and `review_url` shown once |
 | DELETE | `/review-links/{id}` | editor | — | revokes the link, its videos included |
 | GET, PUT | `/campaigns/{id}/brief` | viewer, editor | `{ rules, expected_version }` | a new version; 409 `brief_version_conflict` |
-| GET | `/clips/{id}/compliance` | viewer | — | each rule `ok`, `ko` or `not_verifiable`, with a reason |
+| GET | `/clips/{id}/compliance` | viewer | — | `{ brief_version, status, rules, publication_text }`, see below |
 | GET | `/campaigns/{id}/report`, `/campaigns/{id}/dashboard` | viewer | `after`, `limit` | figures for the client; figures for the team |
+
+Compliance with the brief has three states, for a clip and for each rule: `compliant`,
+`to_complete`, `non_compliant`. The worst rule gives the state of the clip, `null` when the
+brief asks nothing of it. A rule is `{ status, reason, action, items }`.
+
+| State | When | `action` |
+| --- | --- | --- |
+| `non_compliant` | the video itself breaks the brief: length, format, a forbidden word that is said | — |
+| `to_complete` | hashtags, mentions, call to action, partnership mention: they go in the publication text, `items` lists them | `add_to_publication_text` |
+| `to_complete` | nothing stored can prove it: forbidden topics, subtitle style, language, a word close to a forbidden one, a clip without all its words | `check` |
+| `compliant` | measured and respected | — |
+
+- `publication_text` is ready to copy: partnership mention, title, call to action, mentions, hashtags. It is written on each read and not stored, so the clip stays `to_complete`. Platforms also have their own paid partnership label, which nothing here sets.
+- The number of clips is asked of the campaign: `clips_expected` next to `clips_kept` in the report and the dashboard. Rejected clips are not kept, and the dashboard no longer counts their breaches.
+- An export holds, for each clip, the video, its subtitles (`.srt`) and its publication text (`.txt`), and one `clips.csv` with the state and what is left to do.
 
 The client of an agency has no account, only the link:
 

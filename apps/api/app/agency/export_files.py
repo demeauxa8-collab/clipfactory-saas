@@ -95,6 +95,8 @@ def build_archive(rows: list[dict], folder: Path, max_bytes: int, metadata_max_b
         "score_reason",
         "workflow_status",
         "compliance",
+        "compliance_notes",
+        "publication_text",
         "source_url",
         "srt_status",
     ]
@@ -137,6 +139,9 @@ def build_archive(rows: list[dict], folder: Path, max_bytes: int, metadata_max_b
                     srt, reason = caption_srt(manifest)
             if srt:
                 zipped.writestr(name + ".srt", srt)
+            compliance = row["compliance"]
+            if compliance["publication_text"]:
+                zipped.writestr(name + ".txt", compliance["publication_text"].encode("utf-8-sig"))
             entry = {
                 "clip_id": row["id"],
                 "file": name + ".mp4",
@@ -156,7 +161,13 @@ def build_archive(rows: list[dict], folder: Path, max_bytes: int, metadata_max_b
                 "score": row["score_total"],
                 "score_reason": row["rationale"],
                 "workflow_status": row["workflow_status"],
-                "compliance": row.get("compliance", "not_verifiable: no executable brief"),
+                "compliance": compliance["status"],
+                "compliance_notes": " ".join(
+                    rule["reason"]
+                    for rule in compliance["rules"].values()
+                    if rule["status"] != "compliant"
+                ),
+                "publication_text": compliance["publication_text"],
                 "source_url": source_timestamp(row["source_url"], row["start_seconds"]),
                 "srt_status": reason,
             }

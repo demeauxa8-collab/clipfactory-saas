@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-from dataclasses import asdict
 from time import perf_counter
 from uuid import UUID
 
@@ -12,7 +10,7 @@ from .. import db
 from .access import OrganizationAccess, active_organization
 from .briefs import campaign_context, evaluate_row
 from .catalog import document, owned_row
-from .compliance import BriefRules, check_clip_compliance
+from .compliance import check_clip_compliance
 from .workflow import TRANSITIONS
 
 router = APIRouter(tags=["campaign reporting"])
@@ -65,21 +63,13 @@ ASSIGNEES_SQL = """
     group by c.assignee_user_id order by c.assignee_user_id nulls first
 """
 
+# A clip that was set aside no longer breaches anything.
 COMPLIANCE_SQL = """
-    select b.rules,b.version,count(c.id)::integer as clip_count,
-    coalesce(jsonb_agg(jsonb_build_object(
-    'rendered_duration_seconds',c.rendered_duration_seconds,'duration_seconds',
-    c.duration_seconds,
-    'width',c.width,'height',c.height,'hook_text',c.hook_text,
-    'transcript_excerpt',c.transcript_excerpt,'segments',c.segments
-    )) filter(where c.id is not null),'[]'::jsonb) as clips
-    from public.campaigns p
-    left join lateral(select rules,version from public.campaign_briefs where campaign_id=p.id
-    and org_id=p.org_id
-    order by version desc limit 1) b on true
-    left join public.jobs j on j.campaign_id=p.id and j.status='completed'
-    left join public.clips c on c.job_id=j.id
-    where p.id=$1 and p.org_id=$2 group by b.rules,b.version
+    select c.rendered_duration_seconds,c.duration_seconds,c.width,c.height,c.hook_text,
+    c.transcript_excerpt,c.segments,c.created_at
+    from public.clips c join public.jobs j on j.id=c.job_id
+    join public.campaigns p on p.id=j.campaign_id
+    where p.id=$1 and p.org_id=$2 and j.status='completed' and c.workflow_status<>'rejected'
 """
 
 APPROVAL_SQL = """
@@ -95,22 +85,25 @@ APPROVAL_SQL = """
 """
 
 
-def _compliance_totals(row):
-    rules = BriefRules.model_validate_json(row["rules"]) if row["rules"] else BriefRules()
-    totals = {"ok": 0, "ko": 0, "not_verifiable": 0}
-    for clip in json.loads(row["clips"]):
-        clip["campaign_clip_count"] = row["clip_count"]
-        totals[check_clip_compliance(clip, rules).status] += 1
+def _compliance_totals(rows, context):
+    totals = {"compliant": 0, "to_complete": 0, "non_compliant": 0}
+    for row in rows:
+        status = check_clip_compliance(document(row), context["rules"]).status
+        if status:
+            totals[status] += 1
     denominator = sum(totals.values())
     return {
-        "brief_version": row["version"] or 0,
+        "brief_version": context["version"],
         "counts": totals,
         "rates": {k: v / denominator if denominator else None for k, v in totals.items()},
+        "clips_kept": context["clips_kept"],
+        "clips_expected": context["rules"].clip_count,
     }
 
 
 async def build_dashboard(conn, campaign_id: UUID, org_id: UUID):
-    """One aggregate query per block, timing includes decoding and rule evaluation."""
+    """One query per block, timing includes decoding and rule evaluation."""
+    context = (await campaign_context(conn, [campaign_id], org_id))[campaign_id]
     result = {}
     timings = {}
     for name, sql in (
@@ -128,7 +121,7 @@ async def build_dashboard(conn, campaign_id: UUID, org_id: UUID):
             value = dict.fromkeys(TRANSITIONS, 0)
             value.update({r["workflow_status"]: r["count"] for r in rows})
         elif name == "compliance":
-            value = _compliance_totals(rows[0])
+            value = _compliance_totals(rows, context)
         elif name in {"credits", "approval_time"}:
             value = dict(rows[0])
         else:
@@ -204,7 +197,7 @@ async def campaign_report(
     clips = []
     for row in rows:
         value = document(row)
-        value["compliance"] = asdict(evaluate_row(row, context))
+        value["compliance"] = evaluate_row(row, context)
         value["reviews"] = by_clip.get(row["id"], [])
         clips.append(value)
     return {
@@ -215,6 +208,8 @@ async def campaign_report(
         },
         "brief_version": context["version"],
         "clips_total": context["clip_count"],
+        "clips_kept": context["clips_kept"],
+        "clips_expected": context["rules"].clip_count,
         "credits_consumed": credits,
         "clips": clips,
         "next_after": rows[-1]["id"] if more else None,

@@ -10,7 +10,7 @@ from pydantic import Field
 from .. import db
 from .access import OrganizationAccess, active_organization, fail, require_role
 from .catalog import document, owned_row
-from .compliance import BriefRules, check_clip_compliance
+from .compliance import BriefRules, check_clip_compliance, publication_text
 from .schemas import Payload
 
 router = APIRouter(tags=["campaign briefs"])
@@ -25,14 +25,16 @@ async def campaign_context(conn, campaign_ids, org_id):
     rows = await conn.fetch(
         """
         with counts as (
-        select j.campaign_id,count(*)::integer as clip_count from public.clips c
+        select j.campaign_id,count(*)::integer as clip_count,
+        count(*) filter(where c.workflow_status<>'rejected')::integer as clips_kept
+        from public.clips c
         join public.jobs j on j.id=c.job_id where j.campaign_id=any($1::uuid[]) and
         j.status='completed' group by j.campaign_id
         ), latest as (
         select distinct on (campaign_id) campaign_id,rules,version from public.campaign_briefs
         where campaign_id=any($1::uuid[]) and org_id=$2 order by campaign_id,version desc
-        ) select p.id,coalesce(c.clip_count,0) as clip_count,b.rules,b.version from
-        public.campaigns p
+        ) select p.id,coalesce(c.clip_count,0) as clip_count,coalesce(c.clips_kept,0) as
+        clips_kept,b.rules,b.version from public.campaigns p
         left join counts c on c.campaign_id=p.id left join latest b on b.campaign_id=p.id
         where p.id=any($1::uuid[]) and p.org_id=$2
         """,
@@ -42,6 +44,7 @@ async def campaign_context(conn, campaign_ids, org_id):
     return {
         r["id"]: {
             "clip_count": r["clip_count"],
+            "clips_kept": r["clips_kept"],
             "version": r["version"] or 0,
             "rules": BriefRules.model_validate_json(r["rules"]) if r["rules"] else BriefRules(),
         }
@@ -51,8 +54,10 @@ async def campaign_context(conn, campaign_ids, org_id):
 
 def evaluate_row(row, context):
     clip = document(row)
-    clip["campaign_clip_count"] = context["clip_count"]
-    return check_clip_compliance(clip, context["rules"])
+    return {
+        **asdict(check_clip_compliance(clip, context["rules"])),
+        "publication_text": publication_text(clip, context["rules"]),
+    }
 
 
 @router.get("/campaigns/{campaign_id}/brief")
@@ -131,5 +136,5 @@ async def get_clip_compliance(
         return {
             "clip_id": clip_id,
             "brief_version": context["version"],
-            **asdict(evaluate_row(row, context)),
+            **evaluate_row(row, context),
         }

@@ -20,10 +20,7 @@ async def test_report_and_dashboard_roles(api, accounts, library_data, role):
         if role != "foreign" and name == "report":
             data = r.json()
             assert data["clips_total"] == 3 and len(data["clips"]) == 3
-            assert all(
-                c["rationale"] and c["compliance"]["status"] == "not_verifiable"
-                for c in data["clips"]
-            )
+            assert all(c["rationale"] and c["compliance"]["status"] is None for c in data["clips"])
 
 
 async def test_report_totals_refunds_decisions_and_dashboard(api, accounts, library_data, pool):
@@ -65,7 +62,7 @@ async def test_report_totals_refunds_decisions_and_dashboard(api, accounts, libr
     report = (await api.get("/campaigns/" + cid + "/report", headers=h)).json()
     assert report["credits_consumed"] == 7
     assert sum(len(c["reviews"]) for c in report["clips"]) == 1
-    assert all(c["compliance"]["status"] == "ok" for c in report["clips"])
+    assert all(c["compliance"]["status"] == "compliant" for c in report["clips"])
     response = await api.get("/campaigns/" + cid + "/dashboard", headers=h)
     assert response.status_code == 200, response.text
     dashboard = response.json()
@@ -78,12 +75,55 @@ async def test_report_totals_refunds_decisions_and_dashboard(api, accounts, libr
     )
     assert dashboard["credits"]["credits_consumed"] == 7
     assert dashboard["sources"][0]["produced"] == 3 and dashboard["sources"][0]["approved"] == 1
-    assert dashboard["compliance"]["counts"] == {"ok": 3, "ko": 0, "not_verifiable": 0}
+    assert dashboard["compliance"]["counts"] == {
+        "compliant": 3,
+        "to_complete": 0,
+        "non_compliant": 0,
+    }
     assert (
         dashboard["approval_time"]["sample_count"] == 1
         and dashboard["approval_time"]["mean_seconds"] >= 0
     )
     assert (await api.get("/campaigns/" + cid + "/report?limit=1", headers=h)).json()["next_after"]
+
+
+async def test_a_brief_does_not_condemn_the_campaign(api, accounts, library_data, pool):
+    """A hashtag goes in the publication text, a number of clips is a matter of time."""
+    h = headers(accounts)
+    base = f"/campaigns/{library_data['campaign']}"
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "update clips set rendered_duration_seconds=90 where id=$1", library_data["clips"][2]
+        )
+    rules = {"required_hashtags": ["#sample"], "clip_count": 20, "max_duration_seconds": 60}
+    await api.put(base + "/brief", headers=h, json={"rules": rules})
+
+    async def compliance():
+        return (await api.get(base + "/dashboard", headers=h)).json()["compliance"]
+
+    assert await compliance() == {
+        "brief_version": 1,
+        "counts": {"compliant": 0, "to_complete": 2, "non_compliant": 1},
+        "rates": {"compliant": 0, "to_complete": 2 / 3, "non_compliant": 1 / 3},
+        "clips_kept": 3,
+        "clips_expected": 20,
+    }
+    report = (await api.get(base + "/report", headers=h)).json()
+    assert [report[key] for key in ("clips_total", "clips_kept", "clips_expected")] == [3, 3, 20]
+    texts = {c["title"]: c["compliance"]["publication_text"] for c in report["clips"]}
+    assert texts == {f"Clip {n}": f"Clip {n}\n#sample" for n in range(3)}
+
+    # Setting a clip aside settles its breach.
+    await api.post(
+        "/library/clips/bulk",
+        headers=h,
+        json={"clip_ids": [str(library_data["clips"][2])], "workflow_status": "rejected"},
+    )
+    after = await compliance()
+    assert after["counts"] == {"compliant": 0, "to_complete": 2, "non_compliant": 0}
+    assert after["clips_kept"] == 2
+    report = (await api.get(base + "/report", headers=h)).json()
+    assert (report["clips_total"], report["clips_kept"]) == (3, 2)
 
 
 async def test_empty_campaign_dashboard(api, accounts, pool):

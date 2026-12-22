@@ -27,9 +27,24 @@ async def test_brief_roles_and_clip_compliance(api, accounts, library_data, role
     clip = await api.get(f"/clips/{library_data['clips'][0]}/compliance", headers=h)
     assert clip.status_code == (404 if role == "foreign" else 200)
     if r.status_code == 200:
-        assert clip.json()["brief_version"] == 1
-        assert clip.json()["rules"]["max_duration_seconds"]["status"] == "ok"
-        assert clip.json()["rules"]["required_hashtags"]["status"] == "ko"
+        body = clip.json()
+        assert (body["brief_version"], body["status"]) == (1, "to_complete")
+        assert body["rules"]["max_duration_seconds"]["status"] == "compliant"
+        assert body["rules"]["required_hashtags"] == {
+            "status": "to_complete",
+            "reason": "Add to the publication text: #sample.",
+            "action": "add_to_publication_text",
+            "items": ["#sample"],
+        }
+        assert body["publication_text"] == "Clip 0\n#sample"
+    elif role == "viewer":
+        assert clip.json() == {
+            "clip_id": str(library_data["clips"][0]),
+            "brief_version": 0,
+            "status": None,
+            "rules": {},
+            "publication_text": "Clip 0",
+        }
 
 
 async def test_versions_preserved_and_concurrent_compare_swap(api, accounts, library_data, pool):
