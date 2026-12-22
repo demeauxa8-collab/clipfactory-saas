@@ -10,7 +10,8 @@ from ..settings import Settings
 
 
 class NicheOptions(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Without the last option, a missing setting prints its neighbours, the keys, in the log.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
     # Off: the process only applies the retention rules. It claims no run, so it can
     # neither spend money nor contact a provider.
     niche_research_enabled: bool = False

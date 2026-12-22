@@ -15,6 +15,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import respx
+from pydantic import ValidationError
 
 import app.niche.worker as worker_module
 import app.providers.openrouter as openrouter
@@ -59,6 +60,14 @@ def settings(monkeypatch):
 
     monkeypatch.setattr(YtDlpMetadataProvider, "enrich", keep_api_evidence)
     return result
+
+
+def test_a_missing_setting_does_not_print_the_keys(monkeypatch):
+    # The error stops the process at startup, so its text goes to the log.
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError) as error:
+        NicheSettings(_env_file=None, youtube_api_key="private-fixture-key")
+    assert "database_url" in str(error.value) and "fixture" not in str(error.value)
 
 
 @pytest.fixture
