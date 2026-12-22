@@ -174,8 +174,16 @@ def test_a_hook_never_states_a_number_the_clip_does_not_say(hook, kept):
 
 def test_long_hooks_are_rewrapped_to_two_lines():
     assert planner.clean_hook("Ils ont ouvert seuls et tout\nperdu\nen un mois", SPOKEN) == (
-        "Ils ont ouvert seuls et tout perdu en\nun mois"
+        "Ils ont ouvert seuls\net tout perdu en un mois"
     )
+
+
+@pytest.mark.parametrize("hook", [
+    "Salut, voici l'histoire de la boutique", "Aujourd'hui on parle de boutique",
+    "ILS ONT TOUT PERDU EN UN MOIS", "Ils ont tout perdu #business", "Le compte @boutique ferme",
+])
+def test_greetings_shouting_and_hashtags_are_refused(hook):
+    assert planner.clean_hook(hook, SPOKEN) is None
 
 
 @pytest.mark.parametrize("text,value", [
@@ -206,9 +214,10 @@ def test_a_number_must_be_said_whether_written_in_digits_or_words(hook, spoken, 
 # --- judge --------------------------------------------------------------------
 
 
-def review(clip, verdicts, *, meaning=True, alone=True, score=70):
+def review(clip, verdicts, *, best=None, meaning=True, alone=True, score=70):
     return {"clip": clip, "hooks": [{"n": n, "verdict": v} for n, v in verdicts],
-            "keeps_meaning": meaning, "standalone": alone, "score": score, "reason": "ok"}
+            "best_hook": best, "keeps_meaning": meaning, "standalone": alone, "score": score,
+            "reason": "ok"}
 
 
 def test_reviews_are_strict_and_a_missing_one_rejects():
@@ -225,16 +234,23 @@ def test_reviews_are_strict_and_a_missing_one_rejects():
     assert [reviews[i]["reason"] for i in (2, 3)] == ["missing_review", "missing_review"]
 
 
-def test_the_first_faithful_hook_is_used_and_an_unfaithful_one_never_is():
-    plan = planner.validate_storyboard(
-        board(*STORY, hooks=("Il devient riche", "Un client change tout")), UNITS
-    )
-    planner.apply_review(plan, planner.parse_reviews(
-        {"reviews": [review(1, [(1, "invented"), (2, "faithful")], score=81)]}, [0])[0])
-    assert (plan.hook, plan.audit_score, plan.approved) == ("Un client change tout", 81, True)
-    planner.apply_review(plan, planner.parse_reviews(
-        {"reviews": [review(1, [(1, "invented"), (2, "exaggerated")])]}, [0])[0])
-    assert plan.hook is None and plan.approved  # still delivered, without a written hook
+def test_the_best_faithful_hook_is_used_and_an_unfaithful_one_never_is():
+    plan = planner.validate_storyboard(board(*STORY, hooks=(
+        "Il devient riche", "Un client change tout", "Ils ont failli fermer")), UNITS)
+
+    def judged(*verdicts, best=None):
+        planner.apply_review(plan, planner.parse_reviews({"reviews": [
+            review(1, list(enumerate(verdicts, 1)), best=best, score=81)]}, [0])[0])
+        return plan.hook
+
+    assert judged("invented", "faithful", "faithful", best=3) == "Ils ont failli fermer"
+    assert (plan.audit_score, plan.approved) == (81, True)
+    # No pick, or a pick the judge itself calls unfaithful: the first faithful one.
+    assert judged("invented", "faithful", "faithful") == "Un client change tout"
+    assert judged("invented", "faithful", "faithful", best=1) == "Un client change tout"
+    # A hook that gives the ending away is not used either.
+    assert judged("invented", "reveals", "exaggerated", best=2) is None
+    assert plan.approved  # still delivered, without a written hook
 
 
 def test_the_judge_reads_the_episode_around_every_cut():
