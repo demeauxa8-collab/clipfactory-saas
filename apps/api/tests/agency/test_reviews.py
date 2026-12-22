@@ -294,3 +294,31 @@ async def test_a_missing_file_is_a_404_for_the_client(api, accounts, library_dat
     created = await link(api, accounts, library_data)
     data = (await api.get("/public/review/" + created["token"])).json()
     assert (await api.get(data["clips"][0]["preview_url"])).status_code == 404
+
+
+async def test_a_clip_the_agency_rejected_is_not_shown_to_the_client(
+    api, accounts, library_data, pool, tmp_path
+):
+    await store_videos(pool, library_data, tmp_path)
+    rejected = str(library_data["clips"][0])
+    created = await link(api, accounts, library_data)
+    path = "/public/review/" + created["token"]
+    updated = await api.post(
+        "/library/clips/bulk",
+        headers=headers(accounts),
+        json={"clip_ids": [rejected], "workflow_status": "rejected"},
+    )
+    assert updated.status_code == 200, updated.text
+
+    shown = [clip["id"] for clip in (await api.get(path)).json()["clips"]]
+    assert sorted(shown) == sorted(str(clip) for clip in library_data["clips"][1:])
+    assert (await api.get(f"{path}/clips/{rejected}/video")).status_code == 404
+    decision = {"reviewer_name": "Reviewer", "status": "approved"}
+    assert (await api.post(f"{path}/clips/{rejected}", json=decision)).status_code == 404
+
+    await api.post(
+        "/library/clips/bulk",
+        headers=headers(accounts),
+        json={"clip_ids": [rejected], "workflow_status": "shortlisted"},
+    )
+    assert len((await api.get(path)).json()["clips"]) == 3

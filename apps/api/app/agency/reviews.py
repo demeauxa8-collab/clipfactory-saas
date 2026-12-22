@@ -25,7 +25,8 @@ router = APIRouter(tags=["client review"])
 
 # What a link gives access to. Listing, playing and deciding must agree on it.
 LINK_CLIPS = """public.clips c join public.jobs j on j.id=c.job_id
-    where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'"""
+    where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'
+    and c.workflow_status<>'rejected'"""
 
 
 def link_key(request: Request) -> str:
