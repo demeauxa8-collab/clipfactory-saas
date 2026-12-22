@@ -1,0 +1,234 @@
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
+
+import pytest
+
+from app.agency import reviews
+from app.agency.settings import AgencySettings
+
+from .helpers import headers
+
+pytestmark = pytest.mark.asyncio
+
+
+async def link(api, accounts, data, **extra):
+    response = await api.post(
+        "/review-links",
+        headers=headers(accounts),
+        json={"campaign_id": str(data["campaign"]), **extra},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize("role", ["viewer", "editor", "admin", "owner", "foreign"])
+async def test_review_roles(api, accounts, library_data, role):
+    r = await api.post(
+        "/review-links",
+        headers=headers(accounts, role),
+        json={"campaign_id": str(library_data["campaign"])},
+    )
+    assert r.status_code == (404 if role == "foreign" else 403 if role == "viewer" else 201), r.text
+    r = await api.get(
+        "/review-links",
+        headers=headers(accounts, role),
+        params={"campaign_id": str(library_data["campaign"])},
+    )
+    assert r.status_code == (404 if role == "foreign" else 200)
+
+
+async def test_public_review_decision_privacy_and_owner_visibility(
+    api, accounts, library_data, pool, monkeypatch
+):
+    from app import main
+
+    created = await link(api, accounts, library_data)
+    token = created["token"]
+    captured = []
+    monkeypatch.setattr(
+        main, "_record_api_request", lambda request, _: captured.append(request.url.path)
+    )
+    r = await api.get("/public/review/" + token)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert len(data["clips"]) == 3 and data["campaign_name"] == "Launch"
+    assert all(c["download_url"] is None for c in data["clips"])
+    assert "r2_key" not in r.text and "internal_note" not in r.text
+    assert token not in captured[-1] and "{token}" in captured[-1]
+    cid = str(library_data["clips"][0])
+    r = await api.post(
+        f"/public/review/{token}/clips/{cid}",
+        json={"reviewer_name": "Reviewer", "status": "changes", "comment": "Shorten the opening"},
+    )
+    assert r.status_code == 201
+    listed = (
+        await api.get(
+            "/review-links",
+            headers=headers(accounts),
+            params={"campaign_id": str(library_data["campaign"])},
+        )
+    ).json()
+    assert listed["decisions"][0]["status"] == "changes"
+    assert token not in str(listed)
+    async with pool.acquire() as conn:
+        stored = await conn.fetchval("select token_hash from review_links")
+        assert len(stored) == 64 and token not in stored
+        for role in ("anon", "authenticated"):
+            assert not await conn.fetchval(
+                "select has_table_privilege($1,$2,$3)", role, "review_links", "SELECT"
+            )
+            assert not await conn.fetchval(
+                "select has_table_privilege($1,$2,$3)", role, "clip_reviews", "SELECT"
+            )
+
+
+async def test_revoked_expired_false_tokens_and_scope(api, accounts, library_data, pool):
+    created = await link(api, accounts, library_data)
+    path = "/public/review/" + created["token"]
+    assert (
+        await api.delete("/review-links/" + created["id"], headers=headers(accounts, "viewer"))
+    ).status_code == 403
+    assert (
+        await api.delete("/review-links/" + created["id"], headers=headers(accounts, "foreign"))
+    ).status_code == 404
+    assert (
+        await api.delete("/review-links/" + created["id"], headers=headers(accounts))
+    ).status_code == 204
+    assert (await api.get(path)).status_code == 404
+    assert (
+        await api.post(
+            path + "/clips/" + str(library_data["clips"][0]),
+            json={"reviewer_name": "Reviewer", "status": "approved"},
+        )
+    ).status_code == 404
+    created = await link(
+        api,
+        accounts,
+        library_data,
+        scope="job",
+        job_id=str(library_data["job"]),
+        allow_download=True,
+    )
+    path = "/public/review/" + created["token"]
+    assert all(c["download_url"] for c in (await api.get(path)).json()["clips"])
+    assert (
+        await api.post(
+            path + "/clips/" + str(library_data["foreign_clip"]),
+            json={"reviewer_name": "Reviewer", "status": "approved"},
+        )
+    ).status_code == 404
+    async with pool.acquire() as conn:
+        await conn.execute("update review_links set expires_at=now()-interval '1 second'")
+    for p in (path, "/public/review/false-token"):
+        assert (await api.get(p)).status_code == 404
+        assert (
+            await api.post(
+                p + "/clips/" + str(library_data["clips"][0]),
+                json={"reviewer_name": "Reviewer", "status": "approved"},
+            )
+        ).status_code == 404
+    assert (
+        await api.post(
+            "/review-links",
+            headers=headers(accounts),
+            json={"scope": "job", "job_id": str(uuid4())},
+        )
+    ).status_code == 404
+
+
+async def test_review_validation_and_rate_limits(api, accounts, library_data, monkeypatch):
+    created = await link(api, accounts, library_data)
+    path = f"/public/review/{created['token']}/clips/{library_data['clips'][0]}"
+    for data in (
+        {"reviewer_name": " ", "status": "approved"},
+        {"reviewer_name": "Reviewer", "status": "changes"},
+        {"reviewer_name": "Reviewer", "status": "approved", "comment": "x" * 2001},
+        {"reviewer_name": "Reviewer", "status": "other"},
+    ):
+        assert (await api.post(path, json=data)).status_code == 422
+    monkeypatch.setattr(
+        reviews,
+        "get_agency_settings",
+        lambda: AgencySettings(
+            _env_file=None, public_write_limit="2/minute", public_read_limit="2/minute"
+        ),
+    )
+    for _ in range(2):
+        assert (
+            await api.post(path, json={"reviewer_name": "Reviewer", "status": "approved"})
+        ).status_code == 201
+    assert (
+        await api.post(path, json={"reviewer_name": "Reviewer", "status": "approved"})
+    ).status_code == 429
+    for _ in range(2):
+        assert (await api.get("/public/review/" + created["token"])).status_code == 200
+    assert (await api.get("/public/review/" + created["token"])).status_code == 429
+    for body in (
+        {
+            "campaign_id": str(library_data["campaign"]),
+            "expires_at": (datetime.now(UTC) - timedelta(seconds=1)).isoformat(),
+        },
+        {"scope": "job"},
+    ):
+        assert (
+            await api.post("/review-links", headers=headers(accounts), json=body)
+        ).status_code == 422
+
+
+async def test_job_link_excludes_other_completed_sources_in_same_campaign(
+    api, pool, accounts, library_data
+):
+    async with pool.acquire() as conn:
+        job = await conn.fetchval(
+            """insert into jobs(user_id,campaign_id,source_url,target_clip_count,
+            credits_estimated,status) values($1,$2,'https://youtu.be/source00005',1,1,
+            'completed') returning id""",
+            accounts["owner"],
+            library_data["campaign"],
+        )
+        clip = await conn.fetchval(
+            """insert into clips(user_id,job_id,idx,start_seconds,end_seconds,r2_key)
+            values($1,$2,0,0,20,'clips/second-source.mp4') returning id""",
+            accounts["owner"],
+            job,
+        )
+    campaign_link = await link(api, accounts, library_data)
+    job_link = await link(api, accounts, library_data, scope="job", job_id=str(library_data["job"]))
+    assert len((await api.get(f"/public/review/{campaign_link['token']}")).json()["clips"]) == 4
+    assert len((await api.get(f"/public/review/{job_link['token']}")).json()["clips"]) == 3
+    assert (
+        await api.post(
+            f"/public/review/{job_link['token']}/clips/{clip}",
+            json={"reviewer_name": "Reviewer", "status": "approved"},
+        )
+    ).status_code == 404
+
+
+async def test_public_limits_share_ip_budget_across_tokens_and_clips(
+    api, monkeypatch, accounts, library_data
+):
+    from app import main
+
+    captured = []
+    monkeypatch.setattr(
+        main, "_record_api_request", lambda request, _: captured.append(request.url.path)
+    )
+    monkeypatch.setattr(
+        reviews,
+        "get_agency_settings",
+        lambda: AgencySettings(
+            _env_file=None, public_read_limit="2/minute", public_write_limit="2/minute"
+        ),
+    )
+    for n, expected in enumerate((404, 404, 429)):
+        token = f"unavailable-token-{n}"
+        response = await api.get(f"/public/review/{token}")
+        assert response.status_code == expected
+        assert token not in captured[-1]
+    for n, expected in enumerate((404, 404, 429)):
+        response = await api.post(
+            f"/public/review/unavailable-{n}/clips/{library_data['clips'][n]}",
+            json={"reviewer_name": "Reviewer", "status": "approved"},
+        )
+        assert response.status_code == expected
+        assert "unavailable-" not in captured[-1]
