@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
+    face_map_state,
     pinned_yt_dlp_version,
     web_origin,
     yt_dlp_freshness,
@@ -312,6 +313,7 @@ if __name__ == "__main__":
                                                worker_env.get("OPENROUTER_API_KEY", "")))
     check("OpenAI", openai_check)
     check("Local ASR", asr_check)
+    check("Face map", lambda: face_map_state(WORKER_DIR / "native/bin/facemap", run))
     check("yt-dlp", yt_dlp_freshness_check)
     check("YouTube", youtube_check)
     check("Services", services_check)
