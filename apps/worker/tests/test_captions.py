@@ -1,8 +1,21 @@
 from pathlib import Path
 
+import pytest
+
 from app.models import MontageSegment, Transcript, TranscriptWord
-from app.pipeline.captions import HIGHLIGHT_BGR, write_ass_for_montage
-from app.pipeline.transcribe import merge_french_elisions
+from app.pipeline.captions import (
+    BASE_FONT_SIZE,
+    HIGHLIGHT_BGR,
+    MAX_LINE_CHARS,
+    MIN_FONT_SIZE,
+    write_ass_for_montage,
+)
+from app.pipeline.transcribe import (
+    MAX_JOINED_CHARS,
+    attach_lone_signs,
+    build_transcript,
+    merge_french_elisions,
+)
 
 APOS = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
 
@@ -109,6 +122,103 @@ def test_english_clitics_are_joined_but_quotes_are_not() -> None:
     assert [w.word for w in merged] == [
         f"It{APOS}s", f"don{APOS}t", "said", "'hello", "parti.", "'est",
     ]
+
+
+def _merged(*tokens: str) -> list[str]:
+    """Tokens as whisper-large-v3 returns them: a space opens every real word."""
+    return [w.word for w in merge_french_elisions(
+        [TranscriptWord(t, i * 0.2, i * 0.2 + 0.2) for i, t in enumerate(tokens)])]
+
+
+@pytest.mark.parametrize(("tokens", "words"), [
+    ((" peut", "-être"), ["peut-être"]),
+    ((" là", "-bas."), ["là-bas."]),
+    ((" est", "-ce"), ["est-ce"]),
+    ((" rendez", "-vous"), ["rendez-vous"]),
+    ((" C", "'est", "-à", "-dire"), [f"C{APOS}est-à-dire"]),
+    ((" qu", "'est", "-ce", " qu", "'il"), [f"qu{APOS}est-ce", f"qu{APOS}il"]),
+    ((" a", "-t", "-il"), ["a-t-il"]),
+    ((" d", "'e", "-commerce"), [f"d{APOS}e-commerce"]),
+    ((" qu", "'aujourd", "'hui"), [f"qu{APOS}aujourd{APOS}hui"]),
+    ((" - C", "'est"), [f"- C{APOS}est"]),
+    ((" t", "-shirt"), ["t-shirt"]),
+    ((" long", "-form"), ["long-form"]),
+    ((" 20", "-something"), ["20-something"]),
+    ((" Covid", "-19"), ["Covid-19"]),
+    ((" that", "'s."), [f"that{APOS}s."]),
+    ((" 70", "%"), ["70%"]),
+    ((" 4", ",9"), ["4,9"]),
+    ((" $20", ",000,"), ["$20,000,"]),
+])
+def test_a_word_split_by_the_asr_is_one_word_again(tokens, words) -> None:
+    assert _merged(*tokens) == words
+
+
+@pytest.mark.parametrize("tokens", [
+    (" 10", "-12"), (" 20", "-30"), (" 2", "-3h."), (" 3h", "-4h"),  # number ranges
+    (" viens", " -Oui"), (" bien", " -"), (" bien", " –"),  # a dash, not a hyphen  # noqa: RUF001
+    (" 70", " %"), (" oui", " ?"),
+    (" 日本", "語", "です"),  # no spaces between words in this script
+    ("viens", "-Oui"),  # a reply that does not mark word starts: could be a dash
+])
+def test_what_is_not_one_word_stays_apart(tokens) -> None:
+    assert _merged(*tokens) == [token.strip() for token in tokens]
+
+
+def test_a_joined_word_spans_its_tokens_and_fits_a_caption() -> None:
+    raw = [{"word": w, "start": a, "end": b} for w, a, b in (
+        (" On", 0.0, 0.2), (" est", 0.2, 0.3), (" là", 0.4, 0.5), ("-bas.", 0.5, 0.9))]
+    words = build_transcript(text="", raw_words=raw, raw_segments=None,
+                             language="fr", backend="openrouter").words
+    assert [(w.word, w.start, w.end) for w in words] == [
+        ("On", 0.0, 0.2), ("est", 0.2, 0.3), ("là-bas.", 0.4, 0.9)]
+    # A longer token would get its whole clip rejected by the caption renderer.
+    assert MAX_JOINED_CHARS == MAX_LINE_CHARS * BASE_FONT_SIZE // MIN_FONT_SIZE
+    assert _merged(" anticonstitutionnelle", "-ment") == ["anticonstitutionnelle", "-ment"]
+
+
+@pytest.mark.parametrize(("tokens", "words"), [
+    ("où ? Viens", ["où ?", "Viens"]),
+    ("dire : « Viens », et", ["dire :", "« Viens »,", "et"]),
+    ("parti. » Alors", ["parti.»", "Alors"]),  # still reads as a sentence end
+    ("vrai ? » Alors", ["vrai ?»", "Alors"]),
+    ("fini ... Bon", ["fini...", "Bon"]),
+    ("bien – oui", ["bien –", "oui"]),  # noqa: RUF001
+    ("- Bonjour", ["Bonjour"]),
+    ("80 % des", ["80 %", "des"]),
+    ("10 000 euros", ["10 000", "euros"]),
+    ("1 000 000. Tu", ["1 000 000.", "Tu"]),
+    ("« 50 000, 100 000 €", ["« 50 000,", "100 000 €"]),
+    ("en 2010 500 euros", ["en", "2010", "500", "euros"]),
+    ("anticonstitutionnellement ?", ["anticonstitutionnellement", "?"]),  # 27 characters
+    ("« anticonstitutionnellement", ["anticonstitutionnellement"]),
+    ("...", ["..."]),
+])
+def test_a_lone_sign_goes_with_its_word(tokens, words) -> None:
+    raw = [TranscriptWord(t, i * 0.2, i * 0.2 + 0.2) for i, t in enumerate(tokens.split())]
+    assert [w.word for w in attach_lone_signs(raw)] == words
+    assert [w.word for w in raw] == tokens.split()
+
+
+def test_the_time_of_a_sign_stays_speech() -> None:
+    def spans(*tokens):
+        return [(w.word, w.start, w.end)
+                for w in attach_lone_signs([TranscriptWord(*t) for t in tokens])]
+
+    assert spans(("dit", 1.0, 1.2), (":", 1.2, 1.3), ("«", 1.3, 1.5), ("Viens", 1.5, 1.8)) == [
+        ("dit :", 1.0, 1.5), ("« Viens", 1.5, 1.8)]
+    # A sign timed far away from its word does not stretch it over the pause.
+    assert spans(("fin", 1.0, 1.2), ("...", 9.0, 9.5), ("Bon", 9.6, 9.9)) == [
+        ("fin...", 1.0, 1.2), ("Bon", 9.6, 9.9)]
+    assert spans(("10", 1.0, 1.2), ("000", 3.0, 3.4)) == [("10", 1.0, 1.2), ("000", 3.0, 3.4)]
+
+
+def test_every_asr_reply_goes_through_it() -> None:
+    raw = [{"word": w, "start": i * 0.3, "end": i * 0.3 + 0.3}
+           for i, w in enumerate((" On", " mange", " où", " ?", " Ici"))]
+    words = build_transcript(text="", raw_words=raw, raw_segments=None,
+                             language="fr", backend="openrouter").words
+    assert [w.word for w in words] == ["On", "mange", "où ?", "Ici"]
 
 
 def test_merge_input_not_mutated() -> None:
