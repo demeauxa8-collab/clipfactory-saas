@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from ..log_sanitize import EMAIL_RE
 from ..safety import sanitize_text
 from .models import Evidence, ResearchError
 
@@ -29,6 +30,18 @@ _NUMBERS = re.compile(
 )
 
 
+# This module's own prompt fences; sanitize_text already defuses the dash runs.
+_FENCE = re.compile(r"\b(?:BEGIN|END)\s+NICHE\s+(?:DATA|CONTEXT)\b", re.IGNORECASE)
+# Creators publish contact details for sponsors, not for this product to store.
+_CONTACT_DETAILS = re.compile(
+    rf"{EMAIL_RE.pattern}"
+    r"|\b(?:https?://|www\.)\S+"
+    r"|(?<![\d+])0[1-9](?:[ .-]?\d{2}){4}(?!\d)"
+    r"|\+\d{1,3}(?:[ .()-]*\d){7,12}(?!\d)",
+    re.IGNORECASE,
+)
+
+
 class _TextParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -36,10 +49,12 @@ class _TextParser(HTMLParser):
         self.hidden = 0
 
     def handle_starttag(self, tag, attrs):
+        self.parts.append(" ")
         if tag in ("script", "style"):
             self.hidden += 1
 
     def handle_endtag(self, tag):
+        self.parts.append(" ")
         if tag in ("script", "style"):
             self.hidden = max(0, self.hidden - 1)
 
@@ -49,11 +64,15 @@ class _TextParser(HTMLParser):
 
 
 def clean_untrusted_text(value: str, max_chars: int = 500) -> str:
+    """Third-party text, safe to store, show and put in a prompt. Titles stay readable."""
     parser = _TextParser()
     parser.feed(str(value)[:10000])
-    text = " ".join(parser.parts)
-    text = re.sub(r"\b(?:BEGIN|END)\b", "[marker]", text, flags=re.IGNORECASE)
-    return " ".join(sanitize_text(text, max_len=max_chars).split())[:max_chars]
+    # Without close(), the parser keeps back a text ending in "R&B" as a cut entity.
+    parser.close()
+    # Before the length limit, which could cut an address into an unrecognizable half.
+    text = _CONTACT_DETAILS.sub("…", "".join(parser.parts))
+    text = _FENCE.sub("[marker]", sanitize_text(text, max_len=10000))
+    return " ".join(text.split())[:max_chars].rstrip()
 
 
 class Claim(BaseModel):

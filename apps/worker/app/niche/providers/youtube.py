@@ -16,6 +16,7 @@ from ..models import (
     parse_date,
 )
 from ..settings import NicheSettings
+from ..validator import clean_untrusted_text
 
 
 class YouTubeProvider:
@@ -129,13 +130,15 @@ class YouTubeProvider:
                 if published and published > now:
                     continue
                 metrics = add_view_velocity(metrics, published, now)
-                excerpt = snippet.get("description", "")[: self.settings.niche_excerpt_chars]
+                excerpt = clean_untrusted_text(
+                    snippet.get("description", ""), self.settings.niche_excerpt_chars
+                )
                 evidence.append(
                     Evidence(
                         kind="youtube_short",
                         url=f"https://www.youtube.com/shorts/{item['id']}",
-                        title=snippet["title"][:500],
-                        channel=snippet.get("channelTitle", "")[:200],
+                        title=clean_untrusted_text(snippet["title"], 500),
+                        channel=clean_untrusted_text(snippet.get("channelTitle", ""), 200),
                         published_at=published,
                         metrics=metrics,
                         fetched_at=now,

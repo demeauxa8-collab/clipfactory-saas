@@ -124,6 +124,10 @@ when another customer supplies the same URLs. Old schema-version-one profiles
 cannot satisfy the new collection contract. Repeated active requests compare
 the canonical inspiration set as well as niche/language.
 
+Contact details are removed from every collected title, description and caption before
+storage: creators publish e-mail addresses, phone numbers and links for their sponsors,
+and this feature has no use for them.
+
 Evidence expires at 30 days from retrieval. API reads hide expired evidence and
 dependent profiles immediately. The worker physically purges expired evidence
 and profiles, including copies of titles/metrics inside profile JSON. Operators
