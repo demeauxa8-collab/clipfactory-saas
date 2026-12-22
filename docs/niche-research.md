@@ -1,9 +1,11 @@
 # Niche research MVP
 
 This feature runs separately from video processing. It collects public YouTube
-metadata and Exa excerpts, then produces a versioned profile with clickable
-evidence. It does not update a campaign, select clips, score virality, download
-media, or scrape pages. Titles and descriptions are the only video text used.
+Shorts candidates and Exa excerpts, plus metadata from client-supplied TikTok,
+Instagram Reel and Shorts inspiration links. Available subtitles supply observed
+opening text and structure/CTA evidence. It produces a versioned profile with
+clickable evidence; campaign edits and clip selection remain explicit later steps.
+Video/audio downloads and automatic TikTok/Instagram discovery are disabled.
 
 ## Configuration and process
 
@@ -12,6 +14,11 @@ It adds `niche_research_runs`, `niche_evidence`, `niche_profiles`, their indexes
 owner-only read policies, service-role write grants, citation/decision validation,
 and `public.purge_expired_niche_data()`. It does not change signup, billing,
 existing policies, or the campaigns table. The new migration can be reapplied.
+
+Then apply `db/migrations/20261222100000_niche_discovery_sources.sql`. It adds
+the run's `inspiration_urls` snapshot and evidence `source`, `provider`, `analysis`,
+extends evidence kinds, and purges expired input URLs. Both research migrations
+are idempotent and preserve the original tables' policies and signup function.
 
 The API reads `app.niche_settings.NicheSettings`. The research worker extends the
 existing worker settings through `app.niche.settings.NicheSettings`. Set the same
@@ -25,7 +32,19 @@ research options on both processes; existing settings files remain unchanged.
 | `NICHE_MAX_COST_USD` | `0.50` | Maximum reservation per run |
 | `NICHE_CACHE_DAYS` | `14` | Cache lifetime, bounded to 30 days |
 | `NICHE_RATE_LIMIT` | `5/hour` | API creation limit per authenticated user |
-| `NICHE_MAX_VIDEOS` | `15` | YouTube result cap, maximum 50 |
+| `NICHE_MAX_VIDEOS` | `15` | Selected Shorts candidate cap, maximum 20 |
+| `NICHE_YOUTUBE_CANDIDATES` | `50` | Official search candidate pool, maximum 50 |
+| `NICHE_SHORT_MAX_DURATION_SECONDS` | `180` | Duration filter after official metadata |
+| `NICHE_YTDLP_TIMEOUT_SECONDS` | `20` | Hard timeout for each metadata subprocess |
+| `NICHE_YTDLP_SOCKET_TIMEOUT_SECONDS` | `10` | Extractor socket timeout |
+| `NICHE_METADATA_CONCURRENCY` | `3` | Concurrent metadata/subtitle extractions, maximum 4 |
+| `NICHE_YTDLP_MAX_OUTPUT_BYTES` | `8388608` | Maximum stdout/stderr per subprocess |
+| `NICHE_SUBTITLE_MAX_BYTES` | `262144` | Maximum bytes read per subtitle file |
+| `NICHE_SUBTITLE_MAX_CUES` | `60` | Evenly sampled timed cues per evidence |
+| `NICHE_SUBTITLE_MAX_CHARS` | `4000` | Total sampled subtitle text per evidence |
+| `NICHE_HOOK_SECONDS` | `3` | Opening subtitle window, maximum 3 seconds |
+| `NICHE_THIRD_PARTY_DISCOVERY_ENABLED` | `false` | Fail-closed gate; no live adapter is wired |
+| `NICHE_THIRD_PARTY_REQUEST_COST_USD` | unset | Required before a test-injected adapter can run |
 | `NICHE_WEB_RESULTS` | `5` | Exa result cap, maximum 10 |
 | `NICHE_RUN_TIMEOUT_SECONDS` | `240` | Maximum processing time per run |
 | `NICHE_MAINTENANCE_SECONDS` | `60` | Maintenance interval between runs |
@@ -68,6 +87,10 @@ Only successful, unexpired generic profiles are cached by normalized niche and
 language. A cache hit copies public evidence with new IDs into the owner's run,
 resets decisions and preserves the original freshness deadline. Campaign
 audience, goal and user decisions never enter the shared synthesis or cache.
+Runs containing client inspiration links bypass the shared cache entirely, even
+when another customer supplies the same URLs. Old schema-version-one profiles
+cannot satisfy the new collection contract. Repeated active requests compare
+the canonical inspiration set as well as niche/language.
 
 Evidence expires at 30 days from retrieval. API reads hide expired evidence and
 dependent profiles immediately. The worker physically purges expired evidence
@@ -95,7 +118,7 @@ with `detail.code = "niche_research_unavailable"` before inserting a run.
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |
-| POST | `/campaigns/{id}/niche-research` | `{"lang":"fr"}` or `{"lang":"en"}` | 202, run; may already be completed on cache hit |
+| POST | `/campaigns/{id}/niche-research` | `{"lang":"fr","inspiration_urls":[]}` | 202, run; may already be completed on generic cache hit |
 | GET | `/niche-research/{run_id}` | none | 200, run plus `profile` and `evidence` |
 | POST | `/niche-research/{run_id}/decisions` | `{"decisions":[{"item_id":"<uuid>","decision":"accepted"}]}` | 200, updated detail |
 
@@ -105,21 +128,51 @@ Language defaults to French. Repeating creation while an identical research
 request is active returns that run. Changing its language or niche returns 409
 `niche_research_in_progress`.
 
-Poll `current_step` (`queued`, `youtube`, `exa`, `synthesis`, then terminal status).
+`inspiration_urls` is optional: supply none or **3–10 distinct full public video
+URLs**. TikTok `/@handle/video/id`, Instagram `/reel/id/` or `/reels/id/`, and
+YouTube `/shorts/id`, `/watch?v=id`, `youtu.be/id` are accepted over HTTPS only.
+YouTube aliases become canonical Shorts candidate URLs and are duration-checked
+after extraction. Tracking parameters/fragments are discarded; normalized
+duplicates, profiles, playlists, foreign hosts and shortened TikTok redirects
+are rejected with 422. Expand a shortened TikTok share URL to its full video URL
+before submission. The response includes the normalized `inspiration_urls`.
+An active request with a different set of links returns 409.
+
+```json
+{
+  "lang": "fr",
+  "inspiration_urls": [
+    "https://www.tiktok.com/@fixture/video/1234567890123456789",
+    "https://www.instagram.com/reel/FixtureAbcd/",
+    "https://www.youtube.com/shorts/fixture0002"
+  ]
+}
+```
+
+These are synthetic contract examples, not real customer data. A failed link
+adds a per-input coverage gap; successful proofs remain available. A client link
+that matches an official result is fetched once, keeps its official metrics, and
+appears in `coverage.client_inspiration_evidence_ids`.
+
+Poll `current_step` (`queued`, `youtube`, `exa`, `third_party`, `inspirations`,
+`synthesis`, then terminal status).
 Terminal statuses are `completed`, `partial`, `failed`, `interrupted`, `expired`.
 Inspect `error_code` and `profile.coverage.gaps` for partial results. The base
 coverage gaps also describe known limitations; a completed result still declares
-that it only inspected titles/descriptions and is not representative of a whole
-niche. `profile` is null until available and after expiry. `cost_usd` and
+which texts/subtitles were available and is not representative of a whole niche.
+`profile` is null until available and after expiry. `cost_usd` and
 `max_cost_usd` are decimal strings in the HTTP response;
 `cost_kind = "reserved_upper_estimate_usd"` identifies their interpretation.
 
-Profile `schema_version = 1` uses a flat `items` array. Every item has a UUID,
+Profile `schema_version = 2` uses a flat `items` array. Every item has a UUID,
 `category`, `text`, `evidence_ids`, and `sources` joined by code. Supported
 categories: `pains`, `desires`, `objections`, `terms`, `slang`, `avoid_terms`,
-`working`, `hook_patterns`, `structures`, `norms`, `sensitive`. A hook's
-`example_text` is an actual source title; its generated `text` describes a
-formula. Metrics, dates and URLs are copied from evidence, never LLM output.
+`working`, `hook_patterns`, `structures`, `calls_to_action`, `norms`, `sensitive`.
+A hook's `example_text` comes from observed opening subtitle cues, or an actual
+title with `example_basis = "title"`; the title is never presented as spoken
+opening text. Generated `text` describes a formula. Structures require available
+timed subtitles; CTA claims require observed CTA text. Metrics, dates and URLs
+are copied from evidence, never LLM output.
 Free text containing digits, numeric Unicode symbols or recognized French/
 English number words is rejected even when a citation exists.
 
@@ -128,6 +181,52 @@ English number words is rejected even when a citation exists.
 sampled videos”. Missing durations remain null. No trend, saturation or
 subscriber-normalized performance claim is produced from this small snapshot.
 Existing citations establish traceability; semantic truth still needs review.
+
+Evidence and item sources expose `kind`, `platform`, `source`, and `provider`.
+Kinds are `youtube_short` (candidate), `tiktok_video`, `instagram_reel`, `web_page`
+and the legacy `youtube_video`. Origins are `youtube_api`, `exa`,
+`client_inspiration`, `third_party`. `coverage.by_source`, `by_platform`, and
+`client_inspiration_evidence_ids` identify the observed sample and caption
+availability. The profile explicitly identifies the disabled third-party path.
+
+## Shorts and metadata collection
+
+Official discovery calls `search.list` with `videoDuration=short`, `type=video`,
+`q="<niche> #shorts"`, and `order=viewCount`, then batches `videos.list` statistics
+and durations. The code filters durations and ranks by `views_per_day`, a lifetime
+average calculated as `view_count / age_days_at_fetch`, without a one-day floor.
+No rate is supplied for missing/future/zero-age publication dates. This is not a
+recent growth measurement. The official search has no definitive Shorts flag;
+the profile labels results as **candidates**, since duration and a hashtag do not
+prove vertical/square format. See the [official search parameters](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
+and [Shorts eligibility](https://support.google.com/youtube/answer/15424877).
+
+yt-dlp runs in a bounded subprocess with `--skip-download --write-auto-subs
+--write-subs --dump-single-json --no-simulate`, no playlist, config, plugins,
+cookies, browser credentials or persistent cache. Its installed CLI parser is
+tested to ensure video download remains disabled despite `--no-simulate`.
+Only temporary text subtitle files are written; they are deleted on success,
+failure, timeout and cancellation. VTT and SRT captions are supported in French
+and English, including common regional tags. A bounded timed sample is passed as
+untrusted data into the existing synthesis client, alongside titles/descriptions.
+No visual editing or audio analysis is inferred.
+
+The opening quote uses cues whose start is inside the first three seconds; cue
+boundaries may overlap that window and are not word-level ASR timing. CTA text is
+the last observed cue matching a conservative French/English action vocabulary,
+not proof of the creator's intent. Missing captions leave hook/CTA values null
+and expose limitations. yt-dlp metrics never replace official YouTube metrics;
+their separate retrieval time remains in `analysis.fetched_at`. Client metrics
+come from public extraction, with day precision explicitly flagged when only an
+upload date exists. Extractor failures become sanitized codes, never raw stderr.
+
+`DiscoveryProvider` is the structural async `search(niche, lang)` boundary used
+by collection. `ThirdPartyDiscoveryProvider` gates an injected adapter and its
+budget; runtime wires **no** live endpoint or credentials. The simulated Apify
+adapter lives only in tests and is exercised through the worker. Setting the
+enabled flag alone returns `third_party_discovery_unavailable` and makes no
+third-party call. Approval, an actual adapter and pricing validation are separate
+future work; the founder comparison is in the private mission report.
 
 The `profile.decisions` map contains only explicitly accepted/rejected item IDs.
 Absent entries mean pending. Send `decision = "rejected"` to reverse an

@@ -10,7 +10,7 @@ import redis.asyncio as redis_async
 import structlog
 from redis.exceptions import RedisError
 
-from ..niche_schemas import ResearchDecisions
+from ..niche_schemas import ResearchCreate, ResearchDecisions
 from ..niche_settings import NicheSettings
 
 log = structlog.get_logger()
@@ -49,6 +49,7 @@ def _run(row) -> dict:
         "error_code",
         "error_message",
         "cache_hit",
+        "inspiration_urls",
         "created_at",
         "started_at",
         "finished_at",
@@ -72,10 +73,19 @@ async def enqueue_research(run_id: UUID, redis_url: str) -> None:
 
 
 async def create_research(
-    conn: asyncpg.Connection, *, user_id: str, campaign_id: UUID, lang: str, settings: NicheSettings
+    conn: asyncpg.Connection,
+    *,
+    user_id: str,
+    campaign_id: UUID,
+    lang: str,
+    settings: NicheSettings,
+    inspiration_urls: list[str] | None = None,
 ) -> dict:
     if lang not in ("fr", "en"):
         raise NicheError("niche_invalid_language", "Langue non prise en charge.")
+    inspiration_urls = ResearchCreate(
+        lang=lang, inspiration_urls=inspiration_urls or []
+    ).inspiration_urls
     async with conn.transaction():
         campaign = await conn.fetchrow(
             "select id, niche from campaigns where id = $1 and user_id = $2 for update",
@@ -97,7 +107,11 @@ async def create_research(
             campaign_id,
         )
         if active:
-            if active["niche_key"] != niche or active["lang"] != lang:
+            if (
+                active["niche_key"] != niche
+                or active["lang"] != lang
+                or active["inspiration_urls"] != inspiration_urls
+            ):
                 raise NicheError(
                     "niche_research_in_progress",
                     "Une recherche est déjà en cours pour cette campagne.",
@@ -111,6 +125,8 @@ async def create_research(
             select r.*, p.profile from niche_research_runs r
               join niche_profiles p on p.run_id = r.id
              where r.niche_key = $1 and r.lang = $2 and r.status = 'completed'
+               and cardinality(r.inspiration_urls) = 0 and not $3::boolean
+               and p.profile->>'schema_version' = '2'
                and r.expires_at > now() and p.expires_at > now()
                and exists (select 1 from niche_evidence e where e.run_id = r.id)
                and not exists (select 1 from niche_evidence e
@@ -119,6 +135,7 @@ async def create_research(
         """,
             niche,
             lang,
+            bool(inspiration_urls),
         )
         run_id = uuid4()
         expiry = (
@@ -130,8 +147,8 @@ async def create_research(
             """
             insert into niche_research_runs
               (id,campaign_id,niche_key,lang,max_cost_usd,expires_at,
-               status,current_step,cache_hit,finished_at)
-            values ($1,$2,$3,$4,$5,$6,$7,$7,$8,case when $8 then now() else null end) returning *
+               status,current_step,cache_hit,finished_at,inspiration_urls)
+            values ($1,$2,$3,$4,$5,$6,$7,$7,$8,case when $8 then now() else null end,$9) returning *
         """,
             run_id,
             campaign_id,
@@ -141,6 +158,7 @@ async def create_research(
             expiry,
             "completed" if cached else "queued",
             bool(cached),
+            inspiration_urls,
         )
         if cached:
             evidence = await conn.fetch(
@@ -163,8 +181,8 @@ async def create_research(
                     """
                     insert into niche_evidence
                       (id,run_id,kind,url,title,channel,published_at,
-                       metrics,fetched_at,expires_at,excerpt,content_hash)
-                    values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12)
+                       metrics,fetched_at,expires_at,excerpt,content_hash,source,provider,analysis)
+                    values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15::jsonb)
                 """,
                     UUID(remap[str(e["id"])]),
                     run_id,
@@ -178,6 +196,9 @@ async def create_research(
                     e["expires_at"],
                     e["excerpt"],
                     e["content_hash"],
+                    e["source"],
+                    e["provider"],
+                    e["analysis"],
                 )
             profile = rebind(profile)
             profile["decisions"] = {}
@@ -220,6 +241,7 @@ async def get_research(conn: asyncpg.Connection, *, user_id: str, run_id: UUID) 
         dict(e)
         for e in await conn.fetch(
             "select id, kind, url, title, channel, published_at, metrics, "
+            "source, provider, analysis, "
             "fetched_at, expires_at, excerpt from niche_evidence "
             "where run_id = $1 and expires_at > now() order by id",
             run_id,
@@ -227,6 +249,14 @@ async def get_research(conn: asyncpg.Connection, *, user_id: str, run_id: UUID) 
     ]
     for item in result["evidence"]:
         item["metrics"] = _json(item["metrics"])
+        item["analysis"] = _json(item["analysis"])
+        item["platform"] = {
+            "youtube_video": "youtube",
+            "youtube_short": "youtube",
+            "tiktok_video": "tiktok",
+            "instagram_reel": "instagram",
+            "web_page": "web",
+        }[item["kind"]]
     result["cost_kind"] = "reserved_upper_estimate_usd"
     return result
 

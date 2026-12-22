@@ -29,6 +29,7 @@ async def create_research(
                 user_id=user.user_id,
                 campaign_id=id,
                 lang=payload.lang,
+                inspiration_urls=payload.inspiration_urls,
                 settings=get_niche_settings(),
             )
         if run["status"] == "queued":

@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import asyncpg
@@ -28,7 +29,7 @@ from fastapi import FastAPI
 from niche_support import MIGRATION, ROOT, reset_scratch, scratch_dsn
 
 from app.auth import CurrentUser, current_user
-from app.niche_schemas import ResearchDecisions
+from app.niche_schemas import ResearchCreate, ResearchDecisions, canonical_inspiration_url
 from app.niche_settings import NicheSettings
 from app.routers import niche_research as router
 from app.services import niche_research as service
@@ -48,6 +49,12 @@ worker_app = importlib.util.module_from_spec(spec)
 sys.modules["niche_worker_app"] = worker_app
 spec.loader.exec_module(worker_app)
 from niche_worker_app.niche.brief_context import niche_profile_to_brief_context  # noqa: E402
+from niche_worker_app.niche.models import inspiration_url as worker_inspiration_url  # noqa: E402
+from niche_worker_app.niche.providers.ytdlp_metadata import (  # noqa: E402
+    YtDlpMetadataProvider,
+    analyze_subtitles,
+    parse_vtt,
+)
 from niche_worker_app.niche.repository import ResearchRepository  # noqa: E402
 from niche_worker_app.niche.settings import NicheSettings as WorkerSettings  # noqa: E402
 from niche_worker_app.niche.worker import process_run  # noqa: E402
@@ -116,6 +123,11 @@ def worker_settings(monkeypatch):
         openrouter_api_key="fixture",
     )
     monkeypatch.setattr(openrouter, "get_settings", lambda: settings)
+
+    async def keep_api_evidence(self, evidence, lang):
+        return evidence
+
+    monkeypatch.setattr(YtDlpMetadataProvider, "enrich", keep_api_evidence)
     return settings
 
 
@@ -244,8 +256,11 @@ async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
     trigger = await conn.fetchval(
         "select pg_get_functiondef('public.handle_new_user()'::regprocedure)"
     )
-    await conn.execute(MIGRATION.read_text())
-    await conn.execute(MIGRATION.read_text())
+    for _ in range(2):
+        await conn.execute(MIGRATION.read_text())
+        await conn.execute(
+            (ROOT / "db/migrations/20261222100000_niche_discovery_sources.sql").read_text()
+        )
     assert old == await conn.fetch(
         "select tablename, policyname, qual, with_check from pg_policies "
         "where tablename not like 'niche_%' order by tablename,policyname"
@@ -567,6 +582,213 @@ async def test_failed_redis_notification_is_recoverable_from_db(db, settings, mo
     await service.enqueue_research(run["id"], "redis://localhost:16384/0")
     claimed = await ResearchRepository(OneConnectionPool(db[0])).claim()
     assert claimed["id"] == run["id"]
+
+
+INSPIRATIONS = [
+    "https://www.tiktok.com/@fixture/video/1234567890123456789",
+    "https://www.instagram.com/reel/FixtureAbcd/",
+    "https://www.youtube.com/shorts/fixture0002",
+]
+
+
+@pytest.mark.parametrize(
+    "urls",
+    [
+        [INSPIRATIONS[0]],
+        INSPIRATIONS[:2],
+        INSPIRATIONS * 4,
+        [INSPIRATIONS[0], INSPIRATIONS[0] + "?track=private", INSPIRATIONS[2]],
+        ["https://127.0.0.1/a", *INSPIRATIONS[1:]],
+        ["https://www.tiktok.com.evil.example/@fixture/video/123", *INSPIRATIONS[1:]],
+        ["https://www.instagram.com/fixture/", *INSPIRATIONS[1:]],
+        ["https://vm.tiktok.com/short/", *INSPIRATIONS[1:]],
+    ],
+)
+async def test_invalid_inspirations_rejected_before_enqueue(db, web, urls):
+    response = await web[1].post(
+        f"/campaigns/{db[3]}/niche-research", json={"lang": "fr", "inspiration_urls": urls}
+    )
+    assert response.status_code == 422
+    assert await db[0].fetchval("select count(*) from niche_research_runs") == 0
+    assert await web[2].llen("clipfactory:niche:queue") == 0
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        *INSPIRATIONS,
+        "https://youtu.be/fixture0002?si=private",
+        "https://www.youtube.com/watch?v=fixture0002&list=private",
+        "https://instagram.com/reels/FixtureAbcd/?igsh=private#fragment",
+        "https://m.tiktok.com/@fixture/video/1234567890123456789?tracking=private",
+    ],
+)
+def test_api_worker_url_contracts_match(url):
+    assert canonical_inspiration_url(url) == worker_inspiration_url(url)
+
+
+async def test_inspiration_request_snapshot_and_active_run_conflicts(db, web):
+    conn, _, _, campaign, _ = db
+    path = f"/campaigns/{campaign}/niche-research"
+    first = await web[1].post(path, json={"inspiration_urls": INSPIRATIONS})
+    assert first.status_code == 202
+    normalized = sorted(INSPIRATIONS)
+    assert first.json()["inspiration_urls"] == normalized
+    again = await web[1].post(path, json={"inspiration_urls": list(reversed(INSPIRATIONS))})
+    assert again.status_code == 202 and again.json()["id"] == first.json()["id"]
+    assert (await web[1].post(path, json={})).status_code == 409
+    assert await conn.fetchval("select inspiration_urls from niche_research_runs") == normalized
+    assert ResearchCreate().inspiration_urls == []
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+async def test_inspirations_end_to_end_and_never_shared(
+    db, web, settings, worker_settings, monkeypatch, lang
+):
+    conn, _user, other, campaign, other_campaign = db
+    before = dict(await conn.fetchrow("select * from campaigns where id=$1", campaign))
+    vtt = (
+        "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n\n"
+        "00:00:02.000 --> 00:00:04.000\nExplain the method\n\n"
+        "00:00:20.000 --> 00:00:23.000\nSubscribe for more\n"
+    )
+
+    async def extract(self, url, language):
+        return (
+            {
+                "title": "Concrete advice",
+                "duration": 23.5,
+                "view_count": 2400,
+                "upload_date": "20261201",
+            },
+            analyze_subtitles(parse_vtt(vtt), language, worker_settings),
+        )
+
+    monkeypatch.setattr(YtDlpMetadataProvider, "_extract", extract)
+    response = await web[1].post(
+        f"/campaigns/{campaign}/niche-research",
+        json={"lang": lang, "inspiration_urls": INSPIRATIONS},
+    )
+    run_id = UUID(response.json()["id"])
+    repository = ResearchRepository(OneConnectionPool(conn))
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        await process_run(await repository.claim(run_id), repository, worker_settings)
+        # Private input URLs are only fetched by yt-dlp, never sent to discovery services.
+        for call in mock.calls:
+            if call.request.url.host in ("www.googleapis.com", "api.exa.ai"):
+                assert not any(url in call.request.content.decode() for url in INSPIRATIONS)
+    detail = await web[1].get(f"/niche-research/{run_id}")
+    assert detail.status_code == 200 and detail.json()["status"] == "completed"
+    data = detail.json()
+    assert len(data["evidence"]) == 5
+    client_evidence = [e for e in data["evidence"] if e["source"] == "client_inspiration"]
+    assert {e["platform"] for e in client_evidence} == {"youtube", "tiktok", "instagram"}
+    assert all(
+        e["analysis"]["hook_text"] == "Concrete advice Explain the method" for e in client_evidence
+    )
+    assert all(e["metrics"]["duration_seconds"] == 23.5 for e in client_evidence)
+    assert all(e["fetched_at"] and e["url"] for e in client_evidence)
+    assert len(data["profile"]["coverage"]["client_inspiration_evidence_ids"]) == 3
+    assert data["profile"]["coverage"]["third_party_discovery"].startswith("disabled")
+    assert dict(await conn.fetchrow("select * from campaigns where id=$1", campaign)) == before
+    # A generic request from another customer cannot reuse personalized research.
+    generic = await service.create_research(
+        conn, user_id=str(other), campaign_id=other_campaign, lang=lang, settings=settings
+    )
+    assert not generic["cache_hit"] and generic["inspiration_urls"] == []
+    # Even identical inspiration URLs cannot reuse another customer's personalized run.
+    await conn.execute("update niche_research_runs set status='failed' where id=$1", generic["id"])
+    personal = await service.create_research(
+        conn,
+        user_id=str(other),
+        campaign_id=other_campaign,
+        lang=lang,
+        settings=settings,
+        inspiration_urls=INSPIRATIONS,
+    )
+    assert not personal["cache_hit"] and personal["id"] != run_id
+    # RLS applies unchanged to the added columns and the new evidence kinds.
+    await conn.execute("set local role authenticated")
+    await conn.execute("select set_config('request.jwt.claim.sub',$1,true)", str(other))
+    assert await conn.fetchval("select count(*) from niche_evidence where run_id=$1", run_id) == 0
+    assert await conn.fetchval("select count(*) from niche_research_runs where id=$1", run_id) == 0
+    await conn.execute("reset role")
+    # The input snapshot is purged together with the observations when it expires.
+    await conn.execute(
+        "update niche_research_runs set expires_at=now()-interval '1 second' where id=$1", run_id
+    )
+    await repository.maintenance(worker_settings.niche_run_timeout_seconds)
+    assert (
+        await conn.fetchval("select inspiration_urls from niche_research_runs where id=$1", run_id)
+        == []
+    )
+
+
+async def test_missing_inspiration_does_not_discard_other_sources(
+    db, settings, worker_settings, monkeypatch
+):
+    conn, user, _, campaign, _ = db
+    from niche_worker_app.niche.models import ResearchError
+
+    collect = AsyncMock(side_effect=ResearchError("metadata_unavailable", "Not public"))
+    monkeypatch.setattr(YtDlpMetadataProvider, "collect", collect)
+    # Official result overlaps with one inspiration, so it must not be fetched twice.
+    urls = [*INSPIRATIONS[:2], "https://www.youtube.com/shorts/fixture0001"]
+    run = await service.create_research(
+        conn,
+        user_id=str(user),
+        campaign_id=campaign,
+        lang="fr",
+        settings=settings,
+        inspiration_urls=urls,
+    )
+    repository = ResearchRepository(OneConnectionPool(conn))
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        await process_run(await repository.claim(run["id"]), repository, worker_settings)
+    detail = await service.get_research(conn, user_id=str(user), run_id=run["id"])
+    assert detail["status"] == "partial" and len(detail["evidence"]) == 2
+    assert collect.await_count == 2
+    assert len(detail["profile"]["coverage"]["client_inspiration_evidence_ids"]) == 1
+    assert any("metadata_unavailable" in gap for gap in detail["profile"]["coverage"]["gaps"])
+
+
+async def test_generic_cache_copies_source_analysis_and_excludes_legacy(
+    db, settings, worker_settings, monkeypatch
+):
+    conn = db[0]
+
+    async def enrich(self, evidence, lang):
+        return evidence.model_copy(
+            update={
+                "analysis": analyze_subtitles(
+                    parse_vtt("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nConcrete advice\n"),
+                    lang,
+                    worker_settings,
+                )
+            }
+        )
+
+    monkeypatch.setattr(YtDlpMetadataProvider, "enrich", enrich)
+    run = await make_run(db, settings)
+    repository = ResearchRepository(OneConnectionPool(conn))
+    with respx.mock(assert_all_called=False) as mock:
+        mock_sources(mock)
+        await process_run(await repository.claim(run["id"]), repository, worker_settings)
+    cached = await make_run(db, settings, other=True)
+    assert cached["cache_hit"]
+    detail = await service.get_research(conn, user_id=str(db[2]), run_id=cached["id"])
+    video = next(e for e in detail["evidence"] if e["kind"] == "youtube_short")
+    assert video["analysis"]["hook_text"] == "Concrete advice" and video["source"] == "youtube_api"
+    assert detail["profile"]["coverage"]["by_source"]["youtube_api"]["evidence_ids"] == [
+        str(video["id"])
+    ]
+    await conn.execute(
+        "update niche_profiles set profile=jsonb_set(profile,'{schema_version}','1')"
+    )
+    fresh = await make_run(db, settings)
+    assert not fresh["cache_hit"] and fresh["status"] == "queued"
 
 
 def test_standalone_worker_sigterm_closes_cleanly(tmp_path):
