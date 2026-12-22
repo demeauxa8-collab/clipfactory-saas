@@ -175,7 +175,7 @@ Lue sans auth via `GET /public/stats`, alimente les compteurs live sur la landin
 | `20261222130600_agency_handover` | ce que devient le travail d'un membre qui supprime son compte |
 
 - Les comptes connectés lisent ces tables par RLS (`is_org_member`) et n'y écrivent jamais. `organization_invites`, `review_links`, `clip_reviews` et `library_exports` ne sont lisibles que par l'API.
-- `campaigns.user_id` ouvre encore les routes d'avant les organisations (`POST /jobs`, `POST /series`, RLS). Quand un membre est retiré ou devient `viewer`, un autre propriétaire reprend ses campagnes.
+- `campaigns.user_id` ouvre encore les routes d'avant les organisations (`POST /jobs`, `POST /series`, RLS). Quand un membre est retiré ou devient `viewer`, un autre propriétaire reprend ses campagnes : c'est l'API qui le fait, donc ne pas retirer un membre à la main en SQL.
 - **Supprimer un compte** : ses campagnes, ses vidéos terminées et ses clips produits dans une agence passent à un autre propriétaire, sinon à l'administrateur le plus ancien, qui devient propriétaire. S'il ne reste que des `editor` ou des `viewer`, la suppression s'arrête avec « Name another owner… » : nommer d'abord un propriétaire. L'espace personnel et une agence sans autre membre partent avec le compte.
 
 ---
