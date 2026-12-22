@@ -105,8 +105,10 @@ async def call_native_video_judge(
     max_video_mb: float = 18.0,
     system_prompt: str = JUDGE_SYSTEM_PROMPT,
     user_prompt: str = JUDGE_USER_PROMPT,
+    max_tokens: int = 1024,
 ) -> LLMCallResult:
-    """Shared native-video IO for the production and B0 observation rubrics."""
+    """Shared native-video IO for the production, B0 observation and montage
+    viewer rubrics."""
     data = Path(clip_path).read_bytes()
     if not data:
         raise ClipJudgeError("clip file is empty")
@@ -117,7 +119,7 @@ async def call_native_video_judge(
         system=system_prompt,
         user_text=user_prompt,
         video_mp4=data,
-        max_tokens=1024,
+        max_tokens=max_tokens,
         temperature=0.0,
     )
 

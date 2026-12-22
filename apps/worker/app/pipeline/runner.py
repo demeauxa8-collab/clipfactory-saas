@@ -18,7 +18,7 @@ import math
 import os
 import socket
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -47,7 +47,7 @@ from ..providers import (
 )
 from ..settings import get_settings
 from ..storage import upload_file
-from . import montage_planner
+from . import moment_scout, montage_editor
 from .analyze import (
     MAX_SIMPLE_SEGMENT_SECONDS,
     MIN_SIMPLE_SEGMENT_SECONDS,
@@ -71,13 +71,16 @@ from .boundary_repair import (
     total_seconds,
     word_bounds,
 )
+from .clauses import MIN_CLAUSES, build_clauses
 from .clip_judge import judge_clip, prepare_judge_input
 from .clip_render import (
     ClipRejected,
+    DeliveredClip,
     file_sha256,
     prepare_candidate_edit,
     render_prepared_candidate,
 )
+from .clip_review import ClipReview, review_clip
 from .editorial import (
     EditorialCandidate,
     call_audit,
@@ -108,6 +111,7 @@ from .job_state import (
     reserve_credits,
 )
 from .model_trace import TracedProvider, initialize_trace
+from .montage_check import apply_checks, call_check, correction
 from .onset import HOLE_GAP_SECONDS, decide_leads, pause_after_word, speech_continues_after
 from .phrases import build_phrases, phrase_lines, phrase_stats, punctuation_marks
 from .retention import finalize_attempt_files, kept_sources_root
@@ -1224,93 +1228,124 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
         )
 
 
-async def _render_and_save(
+async def _render_candidate(
+    *,
+    ctx: JobContext,
+    cand: MontageCandidate,
+    candidate_idx: int,
+    source_duration: float,
+    source_digest: str,
+    log_ctx,
+    extra_manifest: dict | None = None,
+    expected_bounds: list[tuple[int, int]] | None = None,
+    hook_overlay: str | None = None,
+    joints: list[str] | None = None,
+    min_segment_seconds: float = MIN_SEGMENT_SECONDS,
+    min_clip_seconds: float = MIN_CLIP_SECONDS,
+    edit: montage_editor.Edit | None = None,
+) -> tuple[str, DeliveredClip]:
+    """Render one candidate through every gate and return its local file.
+    Raises ClipRejected or FFmpegError when it cannot be delivered.
+
+    Shared by every selection method: framing, leads, joints, captions, render
+    and QC are the same for all.
+    ``expected_bounds`` (editorial, montage) are the inclusive word ranges the
+    compiled edit must keep exactly; any drift rejects the candidate.
+    ``hook_overlay``, ``joints`` and the minimum lengths (montage) burn a
+    written hook, fix the joint of every cut and allow short beats.
+    ``edit`` (montage) carries the tools asked for on each segment. They are
+    fitted to the framing; one the renderer refuses is dropped and noted.
+    """
+    workdir = ctx.workdir
+    out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
+    guarded: set[int] = set()
+    if not await _guard_black_open(
+        ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx, guarded=guarded,
+    ):
+        raise ClipRejected("unsafe_black_opening")
+    framings = _framing_for_candidate(ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx)
+    source_captioned = _source_captioned_segments(cand)
+    transitions = joints if joints is not None else _transitions_for_candidate(
+        cand, candidate_idx=candidate_idx, log_ctx=log_ctx
+    )
+    leads = await decide_leads(
+        source=ctx.source_path or "",
+        transcript=ctx.transcript,
+        segments=cand.segments,
+        guarded_segments=frozenset(guarded),
+        workdir=workdir,
+    )
+    for seg_idx, lead in enumerate(leads):
+        log_ctx.info(
+            "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx, **asdict(lead),
+        )
+    treatments = None if edit is None else montage_editor.fit_treatments(
+        edit, framings=framings, source_captioned=source_captioned
+    )
+    while True:
+        try:
+            prepared = prepare_candidate_edit(
+                cand,
+                ctx.transcript,
+                source_duration_seconds=source_duration,
+                framings=framings,
+                leads=leads,
+                transitions=transitions,
+                source_captioned=source_captioned,
+                min_segment_seconds=min_segment_seconds,
+                min_clip_seconds=min_clip_seconds,
+                treatments=treatments,
+                hook_text=hook_overlay,
+            )
+            break
+        except ClipRejected as exc:
+            # Each pass removes one tool, so this ends.
+            treatments = montage_editor.relax_treatments(treatments or [], str(exc))
+            if treatments is None:
+                raise
+            edit.notes.append(f"tool_dropped:{exc}")
+            log_ctx.info("montage.tool_dropped", candidate_idx=candidate_idx, refusal=str(exc))
+    if expected_bounds is not None and [
+        (shot.from_word_id, shot.to_word_id) for shot in prepared.edl.shots
+    ] != expected_bounds:
+        raise ClipRejected("editorial_bounds_mismatch")
+    delivered = await render_prepared_candidate(
+        prepared=prepared,
+        source=ctx.source_path or "",
+        transcript=ctx.transcript,
+        out_path=out_clip,
+        source_sha256=source_digest,
+        extra_manifest={"leads": [asdict(lead) for lead in leads], **(extra_manifest or {})},
+        hook_text=hook_overlay,
+    )
+    return out_clip, delivered
+
+
+def _render_rejected(
+    cand: MontageCandidate, candidate_idx: int, exc: Exception, *, log_ctx
+) -> dict:
+    log_ctx.warning("pipeline.candidate_rejected", candidate_idx=candidate_idx, reason=str(exc))
+    return {
+        "candidate_index": candidate_idx,
+        "status": "rejected",
+        "reason": str(exc),
+        "title": cand.title,
+    }
+
+
+async def _save_clip(
     *,
     pool: asyncpg.Pool,
     ctx: JobContext,
     cand: MontageCandidate,
     candidate_idx: int,
     clip_idx: int,
-    source_duration: float,
-    source_digest: str,
+    out_clip: str,
+    delivered: DeliveredClip,
     log_ctx,
-    extra_manifest: dict | None = None,
     clip_fields: dict | None = None,
-    expected_bounds: list[tuple[int, int]] | None = None,
-    hook_overlay: str | None = None,
-    joints: list[str] | None = None,
-    min_segment_seconds: float = MIN_SEGMENT_SECONDS,
 ) -> dict:
-    """Render one candidate and, if it passes every gate, save it as clip
-    ``clip_idx``. Returns the render outcome ("delivered" or "rejected").
-
-    Shared by every selection method: framing, leads, joints, captions, render,
-    QC, judge and persistence are the same for all.
-    ``expected_bounds`` (editorial, montage) are the inclusive word ranges the
-    compiled edit must keep exactly; any drift rejects the candidate.
-    ``hook_overlay``, ``joints`` and ``min_segment_seconds`` (montage) burn a
-    written hook, fix the joint of every cut and allow short beats.
-    """
-    workdir = ctx.workdir
-    out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
-    try:
-        guarded: set[int] = set()
-        if not await _guard_black_open(
-            ctx=ctx, cand=cand, candidate_idx=candidate_idx, log_ctx=log_ctx,
-            guarded=guarded,
-        ):
-            raise ClipRejected("unsafe_black_opening")
-        framings = _framing_for_candidate(
-            ctx, cand, candidate_idx=candidate_idx, log_ctx=log_ctx
-        )
-        transitions = joints if joints is not None else _transitions_for_candidate(
-            cand, candidate_idx=candidate_idx, log_ctx=log_ctx
-        )
-        leads = await decide_leads(
-            source=ctx.source_path or "",
-            transcript=ctx.transcript,
-            segments=cand.segments,
-            guarded_segments=frozenset(guarded),
-            workdir=workdir,
-        )
-        for seg_idx, lead in enumerate(leads):
-            log_ctx.info(
-                "pipeline.lead", candidate_idx=candidate_idx, seg_idx=seg_idx,
-                **asdict(lead),
-            )
-        prepared = prepare_candidate_edit(
-            cand,
-            ctx.transcript,
-            source_duration_seconds=source_duration,
-            framings=framings,
-            leads=leads,
-            transitions=transitions,
-            source_captioned=_source_captioned_segments(cand),
-            min_segment_seconds=min_segment_seconds,
-        )
-        if expected_bounds is not None and [
-            (shot.from_word_id, shot.to_word_id) for shot in prepared.edl.shots
-        ] != expected_bounds:
-            raise ClipRejected("editorial_bounds_mismatch")
-        delivered = await render_prepared_candidate(
-            prepared=prepared,
-            source=ctx.source_path or "",
-            transcript=ctx.transcript,
-            out_path=out_clip,
-            source_sha256=source_digest,
-            extra_manifest={"leads": [asdict(lead) for lead in leads], **(extra_manifest or {})},
-            hook_text=hook_overlay,
-        )
-    except (ClipRejected, FFmpegError) as exc:
-        log_ctx.warning(
-            "pipeline.candidate_rejected", candidate_idx=candidate_idx, reason=str(exc)
-        )
-        return {
-            "candidate_index": candidate_idx,
-            "status": "rejected",
-            "reason": str(exc),
-            "title": cand.title,
-        }
+    """Upload a rendered clip and save it as clip ``clip_idx``."""
     rendered_dur = delivered.rendered_duration_seconds
     verdict = await _advisory_clip_verdict(out_clip, log_ctx=log_ctx, ctx=ctx)
     if verdict is not None:
@@ -1384,6 +1419,36 @@ async def _render_and_save(
     }
 
 
+async def _render_and_save(
+    *,
+    pool: asyncpg.Pool,
+    ctx: JobContext,
+    cand: MontageCandidate,
+    candidate_idx: int,
+    clip_idx: int,
+    source_duration: float,
+    source_digest: str,
+    log_ctx,
+    extra_manifest: dict | None = None,
+    clip_fields: dict | None = None,
+    expected_bounds: list[tuple[int, int]] | None = None,
+) -> dict:
+    """Render one candidate and, if it passes every gate, save it as clip
+    ``clip_idx``. Returns the render outcome ("delivered" or "rejected")."""
+    try:
+        out_clip, delivered = await _render_candidate(
+            ctx=ctx, cand=cand, candidate_idx=candidate_idx, source_duration=source_duration,
+            source_digest=source_digest, log_ctx=log_ctx, extra_manifest=extra_manifest,
+            expected_bounds=expected_bounds,
+        )
+    except (ClipRejected, FFmpegError) as exc:
+        return _render_rejected(cand, candidate_idx, exc, log_ctx=log_ctx)
+    return await _save_clip(
+        pool=pool, ctx=ctx, cand=cand, candidate_idx=candidate_idx, clip_idx=clip_idx,
+        out_clip=out_clip, delivered=delivered, log_ctx=log_ctx, clip_fields=clip_fields,
+    )
+
+
 # =============================================================
 # Editorial selection (SELECTION_METHOD=editorial, method B1)
 # =============================================================
@@ -1444,6 +1509,25 @@ def _editorial_record(candidate) -> dict:
         "opening_complete": candidate.opening_complete,
         "payoff_complete": candidate.payoff_complete,
     }
+
+
+async def _transcript_holes(
+    ctx: JobContext, ranges: list[tuple[int, int]], known: dict[int, bool]
+) -> frozenset[int]:
+    """The words of ``ranges`` after which people go on talking without a
+    transcript. ``known`` keeps each answer: extracts overlap."""
+    words = ctx.transcript.words
+    for index in {i for first, last in ranges for i in range(first, last + 1)} - known.keys():
+        if index + 1 >= len(words) or (
+            words[index + 1].start - words[index].end <= HOLE_GAP_SECONDS
+        ):
+            continue
+        speaking, _ = await speech_continues_after(
+            ctx.source_path or "", last_word_start=words[index].start,
+            last_word_end=words[index].end, workdir=ctx.workdir,
+        )
+        known[index] = bool(speaking)
+    return frozenset(index for index, speaking in known.items() if speaking)
 
 
 async def _speech_after_a_cut(
@@ -1810,32 +1894,64 @@ async def _run_editorial(
 # Montage selection (SELECTION_METHOD=montage)
 # =============================================================
 
-MONTAGE_MAX_ROUNDS = 2
-MONTAGE_SPARE_STORYBOARDS = 3  # planned beyond the clips asked for, then ranked
-MONTAGE_MAX_STORYBOARDS = 10
-MONTAGE_MAX_RENDERS_PER_CLIP = 2
+MONTAGE_MAX_BATCHES = 3
+MONTAGE_SPARE_CLIPS = 2         # edited and rendered beyond the clips asked for
+MONTAGE_EDIT_ATTEMPTS = 2       # the edit, then one repair with the reason
+MONTAGE_EDIT_CONCURRENCY = 6
+# A rendered clip a stranger marks at least this high (0..10) is left alone.
+MONTAGE_RETOUCH_BELOW = 8.0
 # Two montages may share a setup line; more than this and they are one clip.
 MONTAGE_MAX_OVERLAP = 0.35
 # Compiled windows can lose a few frames to the lead rules, never a word.
-MONTAGE_MIN_WINDOW_SECONDS = 1.0
+MONTAGE_MIN_WINDOW_SECONDS = 0.4
 
 
-def _montage_record(board: montage_planner.Storyboard) -> dict:
-    """What is kept with each clip (segments jsonb and manifest)."""
-    return {
-        "method": montage_planner.METHOD,
-        "round": board.round,
-        "pattern": board.pattern,
-        "beats": [
-            {"role": role, "from": montage_planner.unit_label(first),
-             "to": montage_planner.unit_label(last)}
-            for role, (first, last) in zip(board.roles, board.spans, strict=True)
-        ],
-        "hook": board.hook,
-        "hook_variants": board.hooks,
-        "repairs": board.repairs,
-        "audit": board.audit,
-    }
+@dataclass
+class _Montage:
+    """One rendered montage waiting to be compared with the others."""
+
+    edit: montage_editor.Edit
+    cand: MontageCandidate
+    candidate_idx: int
+    out_clip: str
+    delivered: DeliveredClip
+    review: ClipReview | None = None
+
+    @property
+    def rank(self) -> tuple[float, int]:
+        """What a stranger thought of the clip, then what the editorial check
+        thought of the edit. An unwatched clip ranks between good and weak."""
+        return (self.review.score if self.review else 5.0, self.edit.audit_score)
+
+
+async def _review_montage(
+    ctx: JobContext, out_clip: str, *, seconds: float, language: str | None, log_ctx
+) -> ClipReview | None:
+    """What a stranger says after watching the file. None when it cannot be
+    watched: the clip is then ranked on its editorial check alone."""
+    settings = get_settings()
+    if not settings.openrouter_api_key:
+        return None
+    proxy = str(Path(out_clip).with_suffix(".review-input.mp4"))
+    try:
+        watched, _ = await prepare_judge_input(
+            out_clip, max_video_mb=settings.clip_judge_max_video_mb, proxy_path=proxy
+        )
+        review = await review_clip(
+            watched,
+            provider=TracedProvider(OpenRouterProvider(), ctx, "judge", "montage_review"),
+            model=settings.montage_viewer_model or settings.clip_judge_model,
+            language=language, seconds=seconds, max_video_mb=settings.clip_judge_max_video_mb,
+        )
+    except Exception as exc:  # taste, never a gate
+        log_ctx.warning("montage.review_failed", error_type=type(exc).__name__)
+        return None
+    finally:
+        Path(proxy).unlink(missing_ok=True)
+    ctx.analysis_tokens += review.tokens_in + review.tokens_out
+    log_ctx.info("montage.review", score=review.score, stop=review.stop, stay=review.stay,
+                 end=review.end, edit=review.edit, swipe_at=review.swipe_at)
+    return review
 
 
 async def _run_montage(
@@ -1848,7 +1964,8 @@ async def _run_montage(
     source_digest: str,
     log_ctx,
 ) -> tuple[int, list[dict]] | None:
-    """Plan, judge, render and save montages (pipeline/montage_planner.py).
+    """Work like a clipper: note the moments, edit each one, watch the result
+    as a stranger would, retouch, deliver the best.
 
     Returns (clips_saved, render_outcomes), or None when the transcript is too
     short to assemble anything (the caller then runs the legacy selection and
@@ -1857,150 +1974,277 @@ async def _run_montage(
     """
     settings = get_settings()
     transcript = ctx.transcript
-    units = montage_planner.build_units(transcript)
-    report: dict = {"method": montage_planner.METHOD, "units": len(units), "rounds": []}
+    marks = punctuation_marks(transcript)
+    units = build_clauses(transcript, marks)
+    report: dict = {"method": montage_editor.METHOD, "units": len(units), "batches": [],
+                    "rejected": []}
     ctx.editorial_report = report
     log_ctx.info("montage.units", units=len(units), words=len(transcript.words))
-    if len(units) < montage_planner.MIN_UNITS:
+    if len(units) < MIN_CLAUSES:
         report["fallback"] = "legacy:too_few_units"
         return None
     brief = campaign_brief(ctx.campaign)
     language = transcript.language or ctx.source_language
-    planner_model = settings.montage_planner_model or settings.primary_text_model
-    judge_model = settings.montage_judge_model or settings.primary_text_model
-    kept: list[montage_planner.Storyboard] = []
-    rejected: list[dict] = []
-    outcomes: list[dict] = []
-    clips_saved = renders = 0
-    max_renders = ctx.target_clip_count * MONTAGE_MAX_RENDERS_PER_CLIP
+    heatmap = ctx.audience_heatmap
+    text_model = settings.primary_text_model
+
+    async def step(status: str, name: str) -> None:
+        async with pool.acquire() as conn:
+            await _set_status(conn, ctx.job_id, token=ctx.run_token, status=status,
+                              current_step=name)
+
+    async def ask(label: str, model: str, call):
+        """One traced model call with the usual fallback; counts its tokens."""
+        used, answer = await _call_with_fallback(
+            primary, fallback, model or text_model, settings.fallback_text_model, call,
+            label=label, ctx=ctx, stage="text",
+        )
+        ctx.fallback_used = ctx.fallback_used or used.name != primary.name
+        ctx.analysis_tokens += answer.tokens_total
+        return answer.payload
 
     def reject(title: str, reason: str) -> None:
-        round_report["rejected"][reason] = round_report["rejected"].get(reason, 0) + 1
-        rejected.append({"title": title[:80], "reason": reason})
+        report["rejected"].append({"title": title[:80], "reason": reason})
+        log_ctx.info("montage.rejected", title=title[:80], reason=reason)
 
-    for round_no in range(1, MONTAGE_MAX_ROUNDS + 1):
-        round_report: dict = {"round": round_no, "proposed": 0, "rejected": {},
-                              "rendered": 0, "delivered": 0}
-        wanted = min(MONTAGE_MAX_STORYBOARDS,
-                     ctx.target_clip_count - clips_saved + MONTAGE_SPARE_STORYBOARDS)
-        feedback = montage_planner.round_feedback(kept, rejected) if round_no > 1 else ""
-        async with pool.acquire() as conn:
-            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
-                              current_step="montage_plan")
-        try:
-            used, plan = await _call_with_fallback(
-                primary, fallback, planner_model, settings.fallback_text_model,
-                lambda p, m, wanted=wanted, feedback=feedback: montage_planner.call_planner(
-                    p, m, brief=brief, wanted=wanted, feedback=feedback, units=units,
-                    language=language,
-                ),
-                label="montage_plan", ctx=ctx, stage="text",
+    # 1. Scout the whole episode.
+    await step("analyzing", "montage_scout")
+    try:
+        payload = await ask("montage_scout", settings.montage_scout_model,
+                            lambda p, m: moment_scout.call_scout(
+                                p, m, brief=brief, units=units, language=language,
+                                heatmap=heatmap))
+    except ProviderError as exc:
+        raise PipelineFailure(
+            "montage_scout_failed", "montage_scout", f"{exc.kind}: {exc}"[:300]
+        ) from exc
+    moments = moment_scout.parse_moments(payload, units, heatmap=heatmap)
+    queue = moment_scout.pick_moments(moments, units, wanted=len(moments))
+    report["moments"] = [moment.record() for moment in moments]
+    log_ctx.info("montage.scout", found=len(moments), usable=len(queue),
+                 replay_curve=heatmap is not None)
+    if not queue:
+        report["fallback"] = "legacy:no_moment"
+        return None
+
+    slots = asyncio.Semaphore(MONTAGE_EDIT_CONCURRENCY)
+    known_holes: dict[int, bool] = {}
+
+    async def edit_moment(
+        moment: moment_scout.Moment, structure: str, taken: list[str], candidate_id: int,
+        *, previous: list[dict] | None = None, refusal: str | None = None,
+        viewer: str | None = None,
+    ) -> montage_editor.Edit | None:
+        ranges = montage_editor.extract_ranges(moment, units, transcript)
+        holes = await _transcript_holes(ctx, ranges, known_holes)
+        extract = montage_editor.extract_text(ranges, units, transcript, marks, holes)
+        kind, model = "correction" if refusal else "edit", settings.montage_editor_model
+        if viewer:
+            kind, model = "retouch", settings.montage_retouch_model or model
+        reason = "no_answer"
+        for attempt in range(1, MONTAGE_EDIT_ATTEMPTS + 1):
+            request = montage_editor.editor_request(
+                moment, structure=structure, taken=taken, brief=brief, extract=extract,
+                previous=previous, refusal=refusal, viewer=viewer,
             )
-        except ProviderError as exc:
-            if not _editorial_round_failed(report, round_no, "plan", exc, log_ctx=log_ctx):
-                raise PipelineFailure(
-                    "montage_plan_failed", "montage_plan", f"{exc.kind}: {exc}"[:300]
-                ) from exc
-            break
-        ctx.fallback_used = ctx.fallback_used or used.name != primary.name
-        ctx.analysis_tokens += plan.tokens_total
-        proposals = montage_planner.parse_storyboards(plan.payload)
-        round_report["proposed"] = len(proposals)
-        if not proposals and round_no > 1:
-            # Nothing left as strong as what is kept: do not pay to ask again.
-            report["rounds"].append(round_report)
-            log_ctx.info("montage.round", **round_report)
-            break
-        boards: list[montage_planner.Storyboard] = []
-        for raw in proposals:
             try:
-                boards.append(montage_planner.validate_storyboard(
-                    raw, units, round_no=round_no, candidate_id=len(boards)
-                ))
-            except montage_planner.StoryboardRejection as exc:
-                reject(str(raw.get("title") or ""), exc.reason)
-        if boards:
-            async with pool.acquire() as conn:
-                await _set_status(conn, ctx.job_id, token=ctx.run_token, status="analyzing",
-                                  current_step="montage_judge")
-            try:
-                used, verdicts = await _call_with_fallback(
-                    primary, fallback, judge_model, settings.fallback_text_model,
-                    lambda p, m, boards=boards: montage_planner.call_judge(
-                        p, m, brief=brief, boards=boards, units=units
-                    ),
-                    label="montage_judge", ctx=ctx, stage="text",
-                )
+                async with slots:
+                    payload = await ask(
+                        "montage_edit", model,
+                        lambda p, m, request=request: montage_editor.call_editor(
+                            p, m, request=request, language=language,
+                            effort=settings.montage_editor_effort),
+                    )
             except ProviderError as exc:
-                if not _editorial_round_failed(report, round_no, "judge", exc, log_ctx=log_ctx):
-                    raise PipelineFailure(
-                        "montage_judge_failed", "montage_judge", f"{exc.kind}: {exc}"[:300]
-                    ) from exc
+                reason = f"model:{exc.kind}"
                 break
-            ctx.analysis_tokens += verdicts.tokens_total
-            reviews = montage_planner.parse_reviews(
-                verdicts.payload, [b.candidate_id for b in boards]
+            try:
+                return montage_editor.parse_edit(
+                    payload, moment=moment, structure=structure, allowed=ranges,
+                    transcript=transcript, marks=marks, candidate_id=candidate_id, holes=holes,
+                    last_try=attempt == MONTAGE_EDIT_ATTEMPTS,
+                )
+            except montage_editor.EditRejection as exc:
+                reason, refusal = exc.reason, exc.detail
+                previous = montage_editor.compact_plans(payload)
+        reject(moment.question, f"{kind}:{reason}")
+        return None
+
+    async def check(edits: list[montage_editor.Edit]) -> None:
+        apply_checks(edits, await ask(
+            "montage_check", settings.montage_judge_model,
+            lambda p, m: call_check(
+                p, m, brief=brief, edits=edits, transcript=transcript),
+        ))
+
+    async def correct(edits: list[montage_editor.Edit]) -> list[montage_editor.Edit]:
+        """Send back, once, the edits the check is not happy with. Each keeps
+        the better of its two versions."""
+        again = [(position, edit, what) for position, edit in enumerate(edits)
+                 if (what := correction(edit))]
+        if not again:
+            return edits
+        redone = await asyncio.gather(*(
+            edit_moment(edit.moment, edit.structure,
+                        [e.structure for e in edits if e is not edit], edit.candidate_id,
+                        previous=edit.source_plans, refusal=what)
+            for _position, edit, what in again
+        ))
+        fresh = [(position, new) for (position, _, _), new in zip(again, redone, strict=True)
+                 if new is not None]
+        if not fresh:
+            return edits
+        try:
+            await check([new for _position, new in fresh])
+        except ProviderError:
+            return edits  # the first check still stands
+        for position, new in fresh:
+            old = edits[position]
+            if (new.approved, new.audit_score) > (old.approved, old.audit_score):
+                edits[position] = new
+        report["corrected"] = report.get("corrected", 0) + len(fresh)
+        return edits
+
+    renders = 0
+
+    async def render(edit: montage_editor.Edit) -> _Montage | None:
+        """Every gate, the render, then a first viewing."""
+        nonlocal renders
+        last = transcript.words[edit.bounds[-1][1]]
+        edit.end_pause_ms, _ = await pause_after_word(
+            ctx.source_path or "", word_start=last.start, word_end=last.end,
+            workdir=ctx.workdir,
+        )
+        index = renders
+        renders += 1
+        cand = await _editorial_montage_candidate(
+            ctx, edit, primary=primary, fallback=fallback, arc_idx=renders, arc_type="montage",
+        )
+        try:
+            out_clip, delivered = await _render_candidate(
+                ctx=ctx, cand=cand, candidate_idx=index, source_duration=source_duration,
+                source_digest=source_digest, log_ctx=log_ctx, expected_bounds=edit.bounds,
+                hook_overlay=edit.hook,
+                # Cuts inside one story are plain unless the editor says otherwise.
+                joints=["cut"] * (len(edit.bounds) - 1),
+                min_segment_seconds=MONTAGE_MIN_WINDOW_SECONDS,
+                min_clip_seconds=montage_editor.MIN_TOTAL_SECONDS, edit=edit,
             )
-            for board in boards:
-                montage_planner.apply_review(board, reviews[board.candidate_id])
-        async with pool.acquire() as conn:
-            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="rendering",
-                              current_step="render")
-        for board in sorted(boards, key=lambda b: (b.approved, b.audit_score), reverse=True):
-            if clips_saved >= ctx.target_clip_count or renders >= max_renders:
-                break
-            if not board.approved:
-                reject(board.title, "meaning_changed" if not board.audit["keeps_meaning"]
+        except (ClipRejected, FFmpegError) as exc:
+            outcomes.append(_render_rejected(cand, index, exc, log_ctx=log_ctx))
+            reject(edit.title, f"render:{str(exc).split(':', 1)[0]}")
+            return None
+        montage = _Montage(edit, cand, index, out_clip, delivered)
+        montage.review = await _review_montage(
+            ctx, out_clip, seconds=delivered.rendered_duration_seconds, language=language,
+            log_ctx=log_ctx,
+        )
+        return montage
+
+    ready: list[_Montage] = []
+    outcomes: list[dict] = []
+    structures: list[str] = []
+    target = ctx.target_clip_count
+    for batch_no in range(1, MONTAGE_MAX_BATCHES + 1):
+        missing = target - len(ready)
+        if missing <= 0 or not queue:
+            break
+        size = missing + (MONTAGE_SPARE_CLIPS if batch_no == 1 else 1)
+        batch, queue = queue[:size], queue[size:]
+        # 2. Edit every moment, each with its own structure.
+        await step("analyzing", "montage_edit")
+        chosen = montage_editor.assign_structures(batch, used=structures)
+        edits = [edit for edit in await asyncio.gather(*(
+            edit_moment(moment, structure, [*structures, *chosen[:i], *chosen[i + 1:]], i)
+            for i, (moment, structure) in enumerate(zip(batch, chosen, strict=True))
+        )) if edit is not None]
+        batch_report = {"batch": batch_no, "moments": len(batch), "edits": len(edits),
+                        "rendered": 0}
+        report["batches"].append(batch_report)
+        if not edits:
+            continue
+        # 3. Check them against what was really said.
+        await step("analyzing", "montage_check")
+        try:
+            await check(edits)
+            edits = await correct(edits)
+        except ProviderError as exc:
+            if not ready and (batch_no == MONTAGE_MAX_BATCHES or not queue):
+                raise PipelineFailure(
+                    "montage_check_failed", "montage_check", f"{exc.kind}: {exc}"[:300]
+                ) from exc
+            reject("", f"check:{exc.kind}")
+            continue
+        # 4. Render the faithful ones and watch them.
+        await step("rendering", "render")
+        for edit in sorted(edits, key=lambda e: e.audit_score, reverse=True):
+            if not edit.approved:
+                reject(edit.title, "meaning_changed" if not edit.audit["keeps_meaning"]
                        else "not_standalone")
                 continue
-            if any(word_overlap(board.bounds, k.bounds) > MONTAGE_MAX_OVERLAP for k in kept):
-                reject(board.title, "repeats_a_kept_clip")
+            if any(word_overlap(edit.bounds, k.edit.bounds) > MONTAGE_MAX_OVERLAP for k in ready):
+                reject(edit.title, "repeats_a_kept_clip")
                 continue
-            if await _speech_after_a_cut(ctx, board.bounds, log_ctx=log_ctx) is not None:
-                reject(board.title, "untranscribed_speech_after_a_cut")
-                continue
-            last = transcript.words[board.bounds[-1][1]]
-            board.end_pause_ms, _ = await pause_after_word(
-                ctx.source_path or "", word_start=last.start, word_end=last.end,
-                workdir=ctx.workdir,
-            )
-            renders += 1
-            round_report["rendered"] += 1
-            candidate = await _editorial_montage_candidate(
-                ctx, board, primary=primary, fallback=fallback, arc_idx=renders,
-                arc_type="montage",
-            )
-            record = _montage_record(board)
-            outcome = await _render_and_save(
-                pool=pool, ctx=ctx, cand=candidate, candidate_idx=renders - 1,
-                clip_idx=clips_saved, source_duration=source_duration,
-                source_digest=source_digest, log_ctx=log_ctx,
-                extra_manifest={"montage": record}, clip_fields={"montage": record},
-                expected_bounds=board.bounds, hook_overlay=board.hook,
-                # Beats of one story: a plain cut keeps the pace; a white dip
-                # between every sentence would read as a slideshow.
-                joints=["cut"] * (len(board.bounds) - 1),
-                min_segment_seconds=MONTAGE_MIN_WINDOW_SECONDS,
-            )
-            outcome["montage"] = {"round": round_no, "pattern": board.pattern}
-            outcomes.append(outcome)
-            if outcome["status"] == "delivered":
-                clips_saved += 1
-                round_report["delivered"] += 1
-                kept.append(board)
-            else:
-                reject(board.title, f"render:{outcome['reason'].split(':', 1)[0]}")
-        report["rounds"].append(round_report)
-        log_ctx.info("montage.round", **round_report)
-        if clips_saved >= ctx.target_clip_count or renders >= max_renders:
-            break
-    if clips_saved:
-        # As for the editorial rounds: a round that failed after setting
-        # "analyzing" must not keep the final update from completing the job.
-        async with pool.acquire() as conn:
-            await _set_status(conn, ctx.job_id, token=ctx.run_token, status="rendering",
-                              current_step="render")
-    report.update(clips=clips_saved, renders=renders, rejections=rejected[-60:])
+            montage = await render(edit)
+            if montage is not None:
+                ready.append(montage)
+                structures.append(edit.structure)
+                batch_report["rendered"] += 1
+
+    # 5. Retouch the clips about to be delivered that a stranger did not love.
+    ready.sort(key=lambda m: m.rank, reverse=True)
+    retouches = []
+    for position, montage in enumerate(ready[:target]):
+        if len(retouches) >= settings.montage_retouches * target or montage.review is None or (
+            montage.review.score >= MONTAGE_RETOUCH_BELOW
+        ):
+            continue
+        await step("rendering", "montage_retouch")
+        first = montage.edit
+        others = [m.edit.structure for m in ready if m is not montage]
+        better = await edit_moment(
+            first.moment, first.structure, others, first.candidate_id,
+            previous=first.source_plans, viewer=montage.review.notes(),
+        )
+        note = {"title": first.title[:80], "before": montage.review.score, "after": None}
+        retouches.append(note)
+        if better is None:
+            continue
+        try:
+            await check([better])
+        except ProviderError:
+            continue
+        if not better.approved:
+            continue
+        better.retouched = True
+        second = await render(better)
+        if second is None or second.review is None:
+            continue
+        note["after"] = second.review.score
+        if second.review.score > montage.review.score:
+            ready[position] = second
+    report["retouches"] = retouches
+
+    # 6. Deliver the best, best first.
+    clips_saved = 0
+    if ready:
+        await step("rendering", "render")
+    for montage in sorted(ready, key=lambda m: m.rank, reverse=True)[:target]:
+        record = montage_editor.edit_record(montage.edit)
+        record["review"] = montage.review.as_dict() if montage.review else None
+        _amend_manifest(montage.delivered.manifest_path, {"montage": record})
+        outcome = await _save_clip(
+            pool=pool, ctx=ctx, cand=montage.cand, candidate_idx=montage.candidate_idx,
+            clip_idx=clips_saved, out_clip=montage.out_clip, delivered=montage.delivered,
+            log_ctx=log_ctx, clip_fields={"montage": record},
+        )
+        outcome["montage"] = {"structure": montage.edit.structure,
+                              "score": montage.review.score if montage.review else None}
+        outcomes.append(outcome)
+        clips_saved += 1
+    report.update(clips=clips_saved, renders=renders, rejected=report["rejected"][-60:],
+                  structures=[m.edit.structure for m in ready])
+    log_ctx.info("montage.done", clips=clips_saved, renders=renders, retouches=len(retouches))
     await checkpoint_job(ctx, "editorial", {"source_sha256": source_digest, "report": report})
     return clips_saved, outcomes
 

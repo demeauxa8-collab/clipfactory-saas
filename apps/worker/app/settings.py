@@ -118,13 +118,21 @@ class Settings(BaseSettings):
     story_pipeline_threshold_seconds: int = 300
     # Moment selection. "legacy" = the story-arc / simple selectors above.
     # "editorial" = method B1 (punctuated phrase IDs, separate audit,
-    # re-selection rounds; pipeline/editorial.py). "montage" = whole edits
-    # planned from clauses, with a written hook (pipeline/montage_planner.py).
+    # re-selection rounds; pipeline/editorial.py). "montage" = scout the
+    # moments, edit each one with a clipper's tools, watch the result, retouch
+    # (pipeline/moment_scout.py, montage_editor.py, clip_review.py).
     # Stays "legacy" until the golden bench has decided.
     selection_method: Literal["legacy", "editorial", "montage"] = "legacy"
-    # Montage method only; empty = the primary text model.
-    montage_planner_model: str = ""
+    # Montage method only; empty = the primary text model (viewer: the clip
+    # judge's native-video model).
+    montage_scout_model: str = ""
+    montage_editor_model: str = ""
+    montage_editor_effort: Literal["low", "medium", "high"] = "medium"
+    montage_retouch_model: str = ""  # second edits; empty = the editor's
     montage_judge_model: str = ""
+    montage_viewer_model: str = ""
+    # Second edits after watching, per clip asked for (0 = deliver the first).
+    montage_retouches: int = Field(default=1, ge=0, le=2)
 
     # ---------------- App ----------------
 

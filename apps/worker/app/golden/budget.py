@@ -7,10 +7,13 @@ No provider key settings or production provider code are changed.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextvars
 import importlib
 import json
 import math
+import struct
 import time
 from contextlib import contextmanager
 from decimal import Decimal
@@ -27,6 +30,27 @@ variant_context = contextvars.ContextVar("golden_variant", default="")
 
 class BudgetExceeded(RuntimeError):
     pass
+
+
+def inline_video_seconds(part: dict) -> float | None:
+    """The duration written in an inline mp4 (its ``mvhd`` box): a clip of 20 s
+    is not reserved at the price of the hour it was cut from. None when the
+    part is not an inline mp4 we can read."""
+    url = str((part.get("video_url") or {}).get("url") or "")
+    if not url.startswith("data:video/mp4;base64,"):
+        return None
+    try:
+        data = base64.b64decode(url.split(",", 1)[1], validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    at = data.find(b"mvhd")
+    if at < 0 or at + 36 > len(data):
+        return None
+    if data[at + 4] == 1:  # 64-bit times
+        timescale, duration = struct.unpack(">IQ", data[at + 24:at + 36])
+    else:
+        timescale, duration = struct.unpack(">II", data[at + 16:at + 24])
+    return duration / timescale if timescale else None
 
 
 class Budget:
@@ -126,10 +150,11 @@ class Budget:
                 if value.get("type") in {"image_url", "image"}:
                     return 4096
                 if value.get("type") == "video_url":
-                    if duration_context.get() <= 0:
+                    seconds = inline_video_seconds(value) or duration_context.get()
+                    if seconds <= 0:
                         raise ValueError("video cost requires known duration")
-                    # >10x documented default 1 fps video+audio tokenization.
-                    return math.ceil(duration_context.get() + 1) * 4096
+                    # >3x documented default 1 fps video+audio tokenization.
+                    return math.ceil(seconds + 1) * 1024
                 return sum(tokens(v) for v in value.values())
             return 0
 
