@@ -261,14 +261,16 @@ def drop_hallucinated_head(
 AUDIO_BYTES_PER_SECOND = 8_000
 # Waits before the second and third try of one request, transient failures only.
 RETRY_WAITS_SECONDS = (2.0, 10.0)
-# Three providers serve whisper-large-v3 behind OpenRouter, and it picks one per
-# request. Measured on the same audio (2026-12-22, 3 min of French, 3 of
-# English): Groq returned 43 words starting before the previous one, 38 running
-# over the next, and onsets 60-100 ms late after a pause; DeepInfra and Together
-# had none of either and were 10-40 ms late. Inside running speech Together's
-# words start about 150 ms after DeepInfra's. DeepInfra is also the cheapest. The
-# others stay as OpenRouter's own fallbacks.
-STT_PROVIDER_ORDER = ("deepinfra", "together")
+# Three providers serve whisper-large-v3 behind OpenRouter, which picks one per
+# request, and they do not hear the same thing. One noisy 18-minute vlog
+# (2026-12-22): 2,767 to 2,771 words in every pass by DeepInfra; 2,270 by
+# Together, with words lasting up to 13 s over passages it had lost. On clean
+# speech they are equal. Groq returned words that start before the previous one
+# or run over the next, and onsets 60-100 ms late after a pause. So each try
+# names the one provider allowed to answer, the cheapest first: another one is
+# never used without a line in the log. Inside running speech Together's words
+# start about 150 ms after DeepInfra's.
+STT_PROVIDER_TRIES = ("deepinfra", "deepinfra", "together")
 
 
 async def _extract_audio(src_path: str, ffmpeg_bin: str) -> str:
@@ -479,7 +481,7 @@ class TranscriptionHTTPError(RuntimeError):
 
 async def _transcribe_openrouter(
     audio_path: str, settings: object, language: str | None = None,
-    opening: bool = True,
+    opening: bool = True, provider: str = STT_PROVIDER_TRIES[0],
 ) -> Transcript:
     """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply.
 
@@ -492,20 +494,20 @@ async def _transcribe_openrouter(
         "model": settings.openrouter_transcribe_model,
         "response_format": "verbose_json",
         "timestamp_granularities[]": ["word", "segment"],
-        "provider": json.dumps({"order": STT_PROVIDER_ORDER}),
+        "provider": json.dumps({"only": [provider], "allow_fallbacks": False}),
     }
     if language:
         data["language"] = language
-    # Upstream providers stop at 60 s each: a reply still missing after 240 s,
-    # their fallbacks included, will not come.
-    async with httpx.AsyncClient(timeout=httpx.Timeout(240.0, connect=20.0)) as client:
+    # A provider stops at 60 s: a reply still missing after 120 s will not come.
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=20.0)) as client:
         with open(audio_path, "rb") as fh:
             resp = await client.post(
                 url, headers=headers, data=data,
                 files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
             )
     if resp.status_code != 200:
-        log.warning("transcribe.refused", status=resp.status_code, reply=resp.text[:300])
+        log.warning("transcribe.refused", provider=provider, status=resp.status_code,
+                    reply=resp.text[:300])
         raise TranscriptionHTTPError(resp.status_code)
     try:
         payload = resp.json()
@@ -513,12 +515,13 @@ async def _transcribe_openrouter(
         raise TranscriptionHTTPError(502) from exc
     if error := payload.get("error"):
         # OpenRouter reports an upstream failure inside a 200 reply as well.
-        log.warning("transcribe.refused", status=200, reply=str(error)[:300])
+        log.warning("transcribe.refused", provider=provider, status=200,
+                    reply=str(error)[:300])
         code = error.get("code") if isinstance(error, dict) else None
         raise TranscriptionHTTPError(code if isinstance(code, int) else 502)
     usage = payload.get("usage") or {}
-    log.info("transcribe.request", seconds=usage.get("seconds"), cost_usd=usage.get("cost"),
-             generation_id=resp.headers.get("x-generation-id"))
+    log.info("transcribe.request", provider=provider, seconds=usage.get("seconds"),
+             cost_usd=usage.get("cost"), generation_id=resp.headers.get("x-generation-id"))
     returned = whisper_language(payload.get("language"))
     if language and returned and returned != language:
         log.warning("transcribe.language_mismatch", requested=language, returned=returned)
@@ -539,8 +542,9 @@ def _is_transient(exc: Exception) -> bool:
     if isinstance(exc, TranscriptionHTTPError):
         # 400 too: on the first full run of an 83-minute source (2026-12-22) one
         # chunk was refused with a 400 after 13 s, and the identical request
-        # went through a minute later.
-        return exc.status_code in {400, 408, 429} or exc.status_code >= 500
+        # went through a minute later. 404: the provider asked no longer serves
+        # the model, the last try asks another one.
+        return exc.status_code in {400, 404, 408, 429} or exc.status_code >= 500
     return isinstance(exc, httpx.TransportError)
 
 
@@ -598,24 +602,25 @@ async def _transcribe_long(
 
 async def _transcribe_hosted(
     audio_path: str, language: str | None,
-    request: Callable[[str, str | None, bool], Awaitable[Transcript]],
+    request: Callable[[str, str | None, bool, int], Awaitable[Transcript]],
 ) -> Transcript:
     """One request up to 30 minutes, chunks above (hosted ASRs cap uploads).
 
     Every request survives two transient failures: one 503 must neither fail a
-    client's job nor throw away the chunks already paid for.
+    client's job nor throw away the chunks already paid for. ``request`` gets the
+    number of the try last (0, 1, 2).
     """
     async def patient(path: str, lang: str | None, opening: bool) -> Transcript:
-        for wait in RETRY_WAITS_SECONDS:
+        for attempt, wait in enumerate(RETRY_WAITS_SECONDS):
             try:
-                return await request(path, lang, opening)
+                return await request(path, lang, opening, attempt)
             except Exception as exc:
                 if not _is_transient(exc):
                     raise
                 log.warning("transcribe.retry", wait_seconds=wait, err=str(exc)[:200],
                             error_type=type(exc).__name__)
             await asyncio.sleep(wait)
-        return await request(path, lang, opening)
+        return await request(path, lang, opening, len(RETRY_WAITS_SECONDS))
 
     hint, language = language, whisper_language(language)
     if hint and not language:
@@ -675,8 +680,8 @@ async def transcribe(
                     "openrouter", settings.openrouter_transcribe_model,
                     lambda: _transcribe_hosted(
                         audio_path, language,
-                        lambda path, lang, opening: _transcribe_openrouter(
-                            path, settings, lang, opening),
+                        lambda path, lang, opening, attempt: _transcribe_openrouter(
+                            path, settings, lang, opening, STT_PROVIDER_TRIES[attempt]),
                     ),
                 )
             except Exception as exc:
@@ -698,7 +703,7 @@ async def transcribe(
             "openai", settings.openai_transcribe_model,
             lambda: _transcribe_hosted(
                 audio_path, language,
-                lambda path, lang, opening: _transcribe_openai(
+                lambda path, lang, opening, _attempt: _transcribe_openai(
                     path, settings, lang, opening),
             ), fallback=fallback,
         )

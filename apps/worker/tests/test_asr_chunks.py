@@ -376,11 +376,24 @@ async def test_a_language_returned_by_name_is_pinned_by_its_code(monkeypatch, tm
 
 
 @pytest.mark.asyncio
-async def test_providers_with_a_clean_word_clock_are_asked_first(monkeypatch, tmp_path):
-    named = _reply(["On", "commence."], 3.0, language="French")
-    calls = _long_source(monkeypatch, tmp_path, lambda *_: named, seconds=600.0)
+@pytest.mark.parametrize("failures", [
+    [], [BUSY], [BUSY, UPSTREAM],
+    [httpx.Response(404), httpx.Response(404)],  # it no longer serves the model
+])
+async def test_each_try_names_the_only_provider_allowed_to_answer(
+    monkeypatch, tmp_path, failures
+):
+    """Never a provider OpenRouter picked by itself, and the log says which one."""
+    said = []
+    monkeypatch.setattr(transcribe.log, "info", lambda event, **k: said.append((event, k)))
+    replies = [*failures, _reply(["On", "commence."], 3.0, language="French")]
+    calls = _long_source(monkeypatch, tmp_path, lambda i, _: replies[i], seconds=600.0)
     assert (await transcribe.transcribe("unused")).language == "fr"
-    assert b'{"order": ["deepinfra", "together"]}' in calls[0].content
+    expected = ["deepinfra", "deepinfra", "together"][:len(replies)]
+    for call, provider in zip(calls, expected, strict=True):
+        assert f'{{"only": ["{provider}"], "allow_fallbacks": false}}'.encode() in call.content
+    assert [k["provider"] for event, k in said if event == "transcribe.request"] == expected[-1:]
+    assert len(transcribe.STT_PROVIDER_TRIES) == len(transcribe.RETRY_WAITS_SECONDS) + 1
 
 
 @pytest.mark.asyncio
