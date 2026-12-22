@@ -464,6 +464,7 @@ async def _transcribe_openrouter(
                 files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
             )
     if resp.status_code != 200:
+        log.warning("transcribe.refused", status=resp.status_code, reply=resp.text[:300])
         raise TranscriptionHTTPError(resp.status_code)
     try:
         payload = resp.json()
@@ -471,6 +472,7 @@ async def _transcribe_openrouter(
         raise TranscriptionHTTPError(502) from exc
     if error := payload.get("error"):
         # OpenRouter reports an upstream failure inside a 200 reply as well.
+        log.warning("transcribe.refused", status=200, reply=str(error)[:300])
         code = error.get("code") if isinstance(error, dict) else None
         raise TranscriptionHTTPError(code if isinstance(code, int) else 502)
     usage = payload.get("usage") or {}
@@ -494,7 +496,10 @@ async def _transcribe_openrouter(
 
 def _is_transient(exc: Exception) -> bool:
     if isinstance(exc, TranscriptionHTTPError):
-        return exc.status_code in {408, 429} or exc.status_code >= 500
+        # 400 too: on the first full run of an 83-minute source (2026-12-22) one
+        # chunk was refused with a 400 after 13 s, and the identical request
+        # went through a minute later.
+        return exc.status_code in {400, 408, 429} or exc.status_code >= 500
     return isinstance(exc, httpx.TransportError)
 
 

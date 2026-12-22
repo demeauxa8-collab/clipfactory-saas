@@ -277,7 +277,9 @@ SILENT = httpx.Response(200, json={"text": "", "language": "fr", "words": [], "s
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failures", [[BUSY], [UPSTREAM], [BUSY, UPSTREAM]])
+@pytest.mark.parametrize("failures", [
+    [BUSY], [UPSTREAM], [httpx.Response(400), BUSY],  # a 400 can be a passing one
+])
 async def test_transient_failures_do_not_lose_the_chunks_already_paid_for(
     monkeypatch, tmp_path, failures
 ):
@@ -289,7 +291,7 @@ async def test_transient_failures_do_not_lose_the_chunks_already_paid_for(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("replies,expected_calls", [
-    ([FIRST, httpx.Response(400)], 2),
+    ([FIRST, httpx.Response(413)], 2),
     ([FIRST, httpx.Response(200, json={"error": {"code": 402}})], 2),
     ([FIRST, BUSY, BUSY, BUSY], 4),
 ])
