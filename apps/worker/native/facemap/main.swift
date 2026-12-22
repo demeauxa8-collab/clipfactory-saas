@@ -1,8 +1,14 @@
 // facemap: where the faces are in chosen windows of a video, as one JSON object.
 //
 //   facemap [--fps 6] [--ffmpeg PATH] [--decoder auto|avfoundation|ffmpeg]
+//           [--width 1280] [--hands] [--text SECONDS] [--tones SECONDS]
 //           --window START_MS:END_MS [--window START_MS:END_MS ...] VIDEO
 //   facemap --check        is Vision usable on this machine, in this session?
+//
+// --width    pictures are looked at this wide at most: more for faces far from the camera
+// --hands    also where the hands are (a gesture, a hand on a face)
+// --text     also the writing in the picture, after each change and every SECONDS
+// --tones    also the colours of the whole picture, as often: which camera this is
 //
 // It only measures. Which face matters, what counts as a cut and where the crop
 // goes are decided in app/pipeline/face_map.py, where they are tested without a Mac.
@@ -19,7 +25,8 @@ import Vision
 
 // Detection runs on pictures of at most this width: Vision scales them down anyway,
 // and a 1080p or 4K source would only cost more to move around.
-let maxPictureWidth = 1280
+// Set once by --width, before any picture is read.
+nonisolated(unsafe) var maxPictureWidth = 1280
 // Pictures waiting for Vision. More only holds memory: the neural engine takes them in turn.
 let detectionsInFlight = 4
 // Between two pictures looked at, the ones kept to see what moves in a face, and the
@@ -48,11 +55,52 @@ struct Face: Encodable {
     // change from one frame to the next, out of 255. Small or turned lips are not
     // measured well; that they move still shows.
     var stir: [Double]?
+    let roll: Double?        // radians: the head leans to a shoulder
+    let pitch: Double?       // radians: the head nods
+    let marks: Marks?
+    // How fine the detail of the face is: mean change of brightness (0 to 255) from a
+    // pixel to its neighbours, then to pixels twice as far. A soft face loses the first.
+    var detail: [Double]?
+    var light: Double?       // mean brightness of the face, 0 to 255
+}
+
+/// The points of a face that an expression moves. Places like everything else; pairs
+/// have the left one of the picture first.
+struct Marks: Encodable {
+    let brows: [[Double]]    // the middle of each eyebrow
+    let lids: [Double]       // how open each eye is, as a share of the height of the face
+    let pupils: [[Double]]
+    let lips: [[Double]]     // both corners of the mouth, then its top and its bottom
+    let chin: [Double]       // the lowest point of the contour of the face
+    let nose: [Double]
+}
+
+struct Hand: Encodable {
+    let box: [Double]        // around the joints that are seen
+    let confidence: Double
+}
+
+struct Writing: Encodable {
+    let box: [Double]
+    let string: String
+    let confidence: Double
 }
 
 struct Sample: Encodable {
     let ms: Double
     let faces: [Face]
+    var hands: [Hand]?       // only with --hands
+    var text: [Writing]?     // only on the pictures --text chose
+    var tones: [Double]?     // only on the pictures --tones chose
+    var light: Double?       // mean brightness of the picture, 0 to 255
+    var detail: [Double]?    // as for a face, on the whole picture
+}
+
+/// What else to look for in a picture, next to its faces.
+struct Wanted {
+    var hands = false
+    var text = false
+    var tones = false
 }
 
 /// A frame that does not look like the one before it.
@@ -72,7 +120,7 @@ struct WindowReport: Encodable {
 }
 
 struct Report: Encodable {
-    let version = 2
+    let version = 3
     let voice_step_ms = VoiceMeter.stepSeconds * 1000
     let decoder: String
     let width: Int
@@ -371,6 +419,85 @@ struct Thumbprint {
         for (a, b) in zip(cells, other.cells) { sum += abs(a - b) }
         return Double(sum) / Double(cells.count)
     }
+
+    var light: Double { rounded(Double(cells.reduce(0, +)) / Double(cells.count), 10) }
+
+    /// The picture as a few numbers that two shots of the same camera share: its
+    /// brightness on a grid of 16 x 9, then its two colour signals on a grid of 4 x 3.
+    func tones(_ pixels: CVPixelBuffer) -> [Double] {
+        var tones: [Double] = []
+        for row in stride(from: 0, to: Self.rows, by: 2) {
+            for column in stride(from: 0, to: Self.columns, by: 2) {
+                let at = row * Self.columns + column
+                let sum = cells[at] + cells[at + 1] + cells[at + Self.columns] + cells[at + Self.columns + 1]
+                tones.append(Double((sum / 4).rounded()))
+            }
+        }
+        CVPixelBufferLockBaseAddress(pixels, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+        guard CVPixelBufferGetPlaneCount(pixels) > 1,
+              let base = CVPixelBufferGetBaseAddressOfPlane(pixels, 1)
+        else { return tones }
+        let chroma = base.assumingMemoryBound(to: UInt8.self)
+        let rowBytes = CVPixelBufferGetBytesPerRowOfPlane(pixels, 1)
+        let width = CVPixelBufferGetWidthOfPlane(pixels, 1), height = CVPixelBufferGetHeightOfPlane(pixels, 1)
+        for signal in 0..<2 {
+            for row in 0..<3 {
+                for column in 0..<4 {
+                    var sum = 0, count = 0
+                    var y = row * height / 3
+                    while y < (row + 1) * height / 3 {
+                        var x = column * width / 4
+                        while x < (column + 1) * width / 4 {
+                            sum += Int(chroma[y * rowBytes + 2 * x + signal])
+                            count += 1
+                            x += 4
+                        }
+                        y += 4
+                    }
+                    tones.append((Double(sum) / Double(max(1, count))).rounded())
+                }
+            }
+        }
+        return tones
+    }
+}
+
+/// How fine the detail is inside a box of the picture (see ``Face.detail``), and how
+/// bright it is. Nil when the box holds no pixel.
+func detail(of pixels: CVPixelBuffer, in box: [Double]) -> (detail: [Double], light: Double)? {
+    CVPixelBufferLockBaseAddress(pixels, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddressOfPlane(pixels, 0) else { return nil }
+    let luma = base.assumingMemoryBound(to: UInt8.self)
+    let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
+    let width = CVPixelBufferGetWidth(pixels), height = CVPixelBufferGetHeight(pixels)
+    let left = max(2, Int(box[0] * Double(width)))
+    let right = min(width - 3, Int((box[0] + box[2]) * Double(width)))
+    let top = max(2, Int(box[1] * Double(height)))
+    let bottom = min(height - 3, Int((box[1] + box[3]) * Double(height)))
+    guard right > left, bottom > top else { return nil }
+    let step = max(1, min(right - left, bottom - top) / 96)
+    var near = 0, far = 0, sum = 0, count = 0
+    var y = top
+    while y <= bottom {
+        let row = luma + y * stride
+        var x = left
+        while x <= right {
+            let here = Int(row[x])
+            near += abs(4 * here - Int(row[x - 1]) - Int(row[x + 1])
+                - Int(row[x - stride]) - Int(row[x + stride]))
+            far += abs(4 * here - Int(row[x - 2]) - Int(row[x + 2])
+                - Int(row[x - 2 * stride]) - Int(row[x + 2 * stride]))
+            sum += here
+            count += 1
+            x += step
+        }
+        y += step
+    }
+    let pixelsSeen = Double(count)
+    return ([rounded(Double(near) / pixelsSeen / 4, 100), rounded(Double(far) / pixelsSeen / 4, 100)],
+            rounded(Double(sum) / pixelsSeen, 10))
 }
 
 /// Spots the frames that break with the ones around them.
@@ -429,18 +556,27 @@ final class FaceFinder: @unchecked Sendable {
     init(orientation: CGImagePropertyOrientation) { self.orientation = orientation }
 
     /// ``trail`` holds the few pictures before this one, in the same shot.
-    func find(in picture: Picture, after trail: [Picture] = []) {
+    func find(
+        in picture: Picture, after trail: [Picture] = [], _ wanted: Wanted = Wanted(),
+        _ thumbprint: Thumbprint? = nil
+    ) {
         slots.wait()
         queue.async(group: group) { [self] in
             defer { slots.signal() }
             let result = Result {
-                try autoreleasepool { try faces(in: picture.pixels, after: trail.map(\.pixels)) }
+                try autoreleasepool { () -> Sample in
+                    var sample = try look(at: picture, after: trail.map(\.pixels), wanted)
+                    if let thumbprint {
+                        sample.light = thumbprint.light
+                        if wanted.tones { sample.tones = thumbprint.tones(picture.pixels) }
+                    }
+                    return sample
+                }
             }
             lock.lock()
             defer { lock.unlock() }
             switch result {
-            case .success(let faces):
-                samples.append(Sample(ms: milliseconds(picture.time), faces: faces))
+            case .success(let sample): samples.append(sample)
             case .failure(let error): failure = error
             }
         }
@@ -453,22 +589,63 @@ final class FaceFinder: @unchecked Sendable {
         return samples.sorted { $0.ms < $1.ms }
     }
 
-    private func faces(in pixels: CVPixelBuffer, after trail: [CVPixelBuffer]) throws -> [Face] {
+    private func look(
+        at picture: Picture, after trail: [CVPixelBuffer], _ wanted: Wanted
+    ) throws -> Sample {
+        let pixels = picture.pixels
         let request = VNDetectFaceLandmarksRequest()
         request.revision = VNDetectFaceLandmarksRequestRevision3
         request.constellation = .constellation76Points
-        try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
+        let hands = VNDetectHumanHandPoseRequest()
+        hands.maximumHandCount = 4
+        let text = VNRecognizeTextRequest()
+        text.recognitionLevel = .accurate
+        text.usesLanguageCorrection = false
+        var requests: [VNRequest] = [request]
+        if wanted.hands { requests.append(hands) }
+        if wanted.text { requests.append(text) }
+        try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
         var size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
         if [.left, .right].contains(orientation) { size = CGSize(width: size.height, height: size.width) }
         let found = request.results ?? []
         // The pixels of a turned picture are not where its faces are said to be.
-        let compared = found.count > 1 && orientation == .up ? trail + [pixels] : []
-        return found.map { observation in
+        let upright = orientation == .up
+        let compared = found.count > 1 && upright ? trail + [pixels] : []
+        let faces = found.map { observation -> Face in
             var face = measure(observation, in: size)
             let lips = observation.landmarks?.outerLips.flatMap { center($0, size) }
             face.stir = Patch.stir(of: face.box, lips: lips, in: compared)
+            if upright, let seen = detail(of: pixels, in: face.box) {
+                face.detail = seen.detail
+                face.light = seen.light
+            }
             return face
         }.sorted { $0.box[2] * $0.box[3] > $1.box[2] * $1.box[3] }
+        var sample = Sample(ms: milliseconds(picture.time), faces: faces)
+        if upright { sample.detail = detail(of: pixels, in: [0, 0, 1, 1])?.detail }
+        if wanted.hands { sample.hands = (hands.results ?? []).compactMap(hand) }
+        if wanted.text {
+            sample.text = (text.results ?? []).compactMap { line in
+                guard let read = line.topCandidates(1).first else { return nil }
+                let box = line.boundingBox
+                return Writing(
+                    box: [box.minX, 1 - box.maxY, box.width, box.height].map { rounded($0) },
+                    string: read.string, confidence: rounded(Double(read.confidence), 100))
+            }
+        }
+        return sample
+    }
+
+    /// The box around the joints of a hand that are really seen.
+    private func hand(_ observation: VNHumanHandPoseObservation) -> Hand? {
+        guard let joints = try? observation.recognizedPoints(.all) else { return nil }
+        let seen = joints.values.filter { $0.confidence > 0.3 }
+        guard seen.count >= 6 else { return nil }
+        let xs = seen.map(\.location.x), ys = seen.map(\.location.y)
+        return Hand(
+            box: [xs.min()!, 1 - ys.max()!, xs.max()! - xs.min()!, ys.max()! - ys.min()!]
+                .map { rounded($0) },
+            confidence: rounded(Double(seen.reduce(0) { $0 + $1.confidence }) / Double(seen.count), 100))
     }
 
     private func measure(_ face: VNFaceObservation, in size: CGSize) -> Face {
@@ -481,7 +658,50 @@ final class FaceFinder: @unchecked Sendable {
             mouth: marks?.innerLips.flatMap { opening($0, size) }
                 .map { rounded($0 / (box.height * size.height)) },
             yaw: face.yaw.map { rounded($0.doubleValue, 100) },
-            confidence: rounded(Double(face.confidence), 100)
+            confidence: rounded(Double(face.confidence), 100),
+            roll: face.roll.map { rounded($0.doubleValue, 100) },
+            pitch: face.pitch.map { rounded($0.doubleValue, 100) },
+            marks: marks.flatMap { self.marks($0, of: box.height * size.height, in: size) }
+        )
+    }
+
+    private func marks(
+        _ all: VNFaceLandmarks2D, of faceHeight: Double, in size: CGSize
+    ) -> Marks? {
+        func place(_ point: CGPoint) -> [Double] {
+            [rounded(point.x / size.width), rounded(1 - point.y / size.height)]
+        }
+        func pair(_ a: VNFaceLandmarkRegion2D?, _ b: VNFaceLandmarkRegion2D?)
+            -> [(place: [Double], opening: Double)] {
+            [a, b].compactMap { region -> (place: [Double], opening: Double)? in
+                guard let region, let middle = center(region, size) else { return nil }
+                return (middle, rounded((opening(region, size) ?? 0) / faceHeight))
+            }.sorted { $0.place[0] < $1.place[0] }
+        }
+        guard let lips = all.outerLips?.pointsInImage(imageSize: size), lips.count > 3,
+              let contour = all.faceContour?.pointsInImage(imageSize: size),
+              let chin = contour.min(by: { $0.y < $1.y }),
+              let nose = all.nose.flatMap({ center($0, size) })
+        else { return nil }
+        var corners = (lips[0], lips[1]), widest = 0.0
+        for (index, a) in lips.enumerated() {
+            for b in lips[(index + 1)...] where hypot(a.x - b.x, a.y - b.y) > widest {
+                widest = hypot(a.x - b.x, a.y - b.y)
+                corners = a.x <= b.x ? (a, b) : (b, a)
+            }
+        }
+        let (a, b) = corners
+        // Above the line that joins the corners, as the picture is seen: the top lip.
+        func above(_ p: CGPoint) -> Double { (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) }
+        let top = lips.max { above($0) < above($1) }!, bottom = lips.min { above($0) < above($1) }!
+        let eyes = pair(all.leftEye, all.rightEye)
+        return Marks(
+            brows: pair(all.leftEyebrow, all.rightEyebrow).map(\.place),
+            lids: eyes.map(\.opening),
+            pupils: pair(all.leftPupil, all.rightPupil).map(\.place),
+            lips: [a, b, top, bottom].map(place),
+            chin: place(chin),
+            nose: nose
         )
     }
 
@@ -700,25 +920,38 @@ func reason(_ error: Error?) -> String {
 }
 
 func survey(
-    _ windows: [Window], of source: PictureSource, fps: Double, voice: (Window) -> [[Double]]
+    _ windows: [Window], of source: PictureSource, options: Options, voice: (Window) -> [[Double]]
 ) throws -> ([WindowReport], CGSize) {
     var size = CGSize.zero
+    let fps = options.fps
     let reports = try windows.map { window -> WindowReport in
         let finder = FaceFinder(orientation: source.orientation)
         var series = ChangeSeries()
         var previous: (picture: Picture, print: Thumbprint, looked: Bool)?
         var tick = 0
         var trail: [Picture] = []
+        var lastText = -Double.infinity, lastTones = -Double.infinity
         try source.read(window) { picture in
             autoreleasepool {
                 let thumbprint = Thumbprint(picture.pixels)
                 series.append(time: picture.time, amount: previous?.print.distance(to: thumbprint) ?? 0)
                 let due = picture.time >= window.start + Double(tick) / fps - 0.0005
                 let broken = series.lastStandsOut
-                if let previous, broken, !previous.looked { finder.find(in: previous.picture) }
+                if let previous, broken, !previous.looked {
+                    finder.find(in: previous.picture, Wanted(hands: options.hands), previous.print)
+                }
                 if broken { trail = [] }
                 if due || broken {
-                    finder.find(in: picture, after: trail)
+                    var wanted = Wanted(hands: options.hands)
+                    if options.text > 0, broken || picture.time - lastText >= options.text {
+                        wanted.text = true
+                        lastText = picture.time
+                    }
+                    if options.tones > 0, broken || picture.time - lastTones >= options.tones {
+                        wanted.tones = true
+                        lastTones = picture.time
+                    }
+                    finder.find(in: picture, after: trail, wanted, thumbprint)
                     trail = []
                 }
                 if picture.time - (trail.last?.time ?? -1) >= trailStep {
@@ -729,7 +962,9 @@ func survey(
             }
         }
         if let previous {
-            if !previous.looked { finder.find(in: previous.picture) }
+            if !previous.looked {
+                finder.find(in: previous.picture, Wanted(hands: options.hands), previous.print)
+            }
             size = CGSize(width: CVPixelBufferGetWidth(previous.picture.pixels),
                           height: CVPixelBufferGetHeight(previous.picture.pixels))
         }
@@ -761,6 +996,9 @@ struct Options {
     var fps = 6.0
     var ffmpeg = "ffmpeg"
     var decoder = "auto"
+    var hands = false
+    var text = 0.0   // seconds between two pictures read for their writing, 0: never
+    var tones = 0.0  // the same for the colours of the picture
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -776,6 +1014,17 @@ struct Options {
                 }
                 self.fps = fps
             case "--ffmpeg": ffmpeg = try value(argument)
+            case "--hands": hands = true
+            case "--text", "--tones":
+                guard let seconds = Double(try value(argument)), seconds >= 0 else {
+                    throw Failure("\(argument) needs a number of seconds")
+                }
+                if argument == "--text" { text = seconds } else { tones = seconds }
+            case "--width":
+                guard let width = Int(try value(argument)), (320...3840).contains(width) else {
+                    throw Failure("--width must be between 320 and 3840")
+                }
+                maxPictureWidth = width
             case "--decoder":
                 decoder = try value(argument)
                 guard ["auto", "avfoundation", "ffmpeg"].contains(decoder) else {
@@ -795,7 +1044,8 @@ struct Options {
             }
         }
         guard !video.isEmpty, !windows.isEmpty else {
-            throw Failure("usage: facemap [--fps N] [--ffmpeg PATH] [--decoder NAME] "
+            throw Failure("usage: facemap [--fps N] [--ffmpeg PATH] [--decoder NAME] [--width N] "
+                + "[--hands] [--text SECONDS] [--tones SECONDS] "
                 + "--window START_MS:END_MS [...] VIDEO")
         }
         guard FileManager.default.isReadableFile(atPath: video) else {
@@ -818,7 +1068,7 @@ do {
         do {
             let source = try await AssetSource(path: options.video)
             let (windows, size) = try survey(
-                options.windows, of: source, fps: options.fps, voice: voice)
+                options.windows, of: source, options: options, voice: voice)
             report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
                             windows: windows)
         } catch where options.decoder == "auto" {
@@ -828,7 +1078,7 @@ do {
     if report == nil {
         let source = PipedSource(path: options.video, ffmpeg: options.ffmpeg)
         let (windows, size) = try survey(
-                options.windows, of: source, fps: options.fps, voice: voice)
+                options.windows, of: source, options: options, voice: voice)
         report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
                         windows: windows)
     }
