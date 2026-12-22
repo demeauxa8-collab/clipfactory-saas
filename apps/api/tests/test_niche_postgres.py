@@ -228,6 +228,13 @@ async def make_run(db, settings, lang="fr", other=False):
     )
 
 
+def test_research_migrations_follow_the_billing_and_agency_chains():
+    # Production already holds those versions when this feature ships, and
+    # `supabase migration up` refuses a file older than the last applied one.
+    assert len(MIGRATIONS) >= 2
+    assert all(path.name > "20261222100200" for path in MIGRATIONS)
+
+
 async def test_new_migration_twice_preserves_existing_policies_and_trigger(db):
     conn, *_ = db
     old = await conn.fetch(
