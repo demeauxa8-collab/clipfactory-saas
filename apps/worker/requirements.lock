@@ -49,4 +49,4 @@ tqdm==4.67.3
 typing-extensions==4.15.0
 typing-inspection==0.4.2
 urllib3==2.7.0
-yt-dlp==2026.6.9
+yt-dlp==2026.12.12

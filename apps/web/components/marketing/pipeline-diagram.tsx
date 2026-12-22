@@ -4,7 +4,7 @@
  */
 export function PipelineDiagram() {
   const nodes = [
-    { label: "Long video", sub: "YouTube / Vimeo" },
+    { label: "Long video", sub: "YouTube" },
     { label: "Transcript", sub: "What people say" },
     { label: "Best moments", sub: "Hook + visuals" },
     { label: "Check", sub: "Real moment" },

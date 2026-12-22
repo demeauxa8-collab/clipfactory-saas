@@ -31,18 +31,52 @@ export function SoftwareApplicationJsonLd({
   /** Localized description; defaults to the site-wide English one. */
   description?: string;
 } = {}) {
+  // The real plans, in euros per month. Pro is listed on the pricing page; its
+  // opening is announced there, so no availability is claimed for it here.
+  const offer = (name: string, price: number, extra: object = {}) => ({
+    "@type": "Offer",
+    name,
+    price: price.toString(),
+    priceCurrency: "EUR",
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: price.toString(),
+      priceCurrency: "EUR",
+      billingDuration: "P1M",
+      unitCode: "MON",
+    },
+    ...extra,
+  });
   const data = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE.name,
     applicationCategory: "MultimediaApplication",
     operatingSystem: "Web",
+    inLanguage: ["fr", "en"],
     description,
-    offers: {
-      "@type": "Offer",
-      price: SITE.pricingFromEur.toString(),
-      priceCurrency: "EUR",
-    },
+    url: SITE.url,
+    offers: [
+      offer("Starter", 29, { availability: "https://schema.org/InStock" }),
+      offer("Pro", 79),
+    ],
+  };
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+    />
+  );
+}
+
+export function WebSiteJsonLd() {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE.name,
+    url: SITE.url,
+    inLanguage: ["fr", "en"],
+    publisher: { "@type": "Organization", name: SITE.name, url: SITE.url },
   };
   return (
     <script

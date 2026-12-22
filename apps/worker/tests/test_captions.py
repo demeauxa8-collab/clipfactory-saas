@@ -70,6 +70,47 @@ def test_merge_does_not_touch_non_elided_or_consonant() -> None:
     assert [w.word for w in merged] == ["le", "monde", "d", "bien"]
 
 
+def test_merge_quelqu_un_in_every_asr_spelling() -> None:
+    for left, right in (("quelqu", "un"), ("quelqu'", "un"), ("quelqu", "'un"),
+                        ("Quelqu", APOS + "une"), ("presqu", "île")):
+        merged = merge_french_elisions(
+            [TranscriptWord(left, 0.0, 0.3), TranscriptWord(right, 0.3, 0.5)]
+        )
+        assert len(merged) == 1, (left, right)
+        expected = left.rstrip("'") + APOS + right.lstrip("'" + APOS)
+        assert merged[0].word == expected
+
+
+def test_whisper_large_v3_apostrophe_on_the_second_token() -> None:
+    # Real whisper-large-v3 (OpenRouter) output: "C" + "'est", "d" + "'arriver".
+    merged = merge_french_elisions([
+        TranscriptWord("officiellement.", 47.77, 47.97),
+        TranscriptWord("C", 47.97, 48.17),
+        TranscriptWord("'est", 48.17, 48.37),
+        TranscriptWord("parti.", 48.37, 48.57),
+        TranscriptWord("d", 50.0, 50.1),
+        TranscriptWord("'arriver", 50.1, 50.5),
+        TranscriptWord("aujourd", 51.0, 51.2),
+        TranscriptWord("'hui", 51.2, 51.4),
+    ])
+    assert [w.word for w in merged] == [
+        "officiellement.", f"C{APOS}est", "parti.", f"d{APOS}arriver", f"aujourd{APOS}hui",
+    ]
+    assert (merged[1].start, merged[1].end) == (47.97, 48.37)
+
+
+def test_english_clitics_are_joined_but_quotes_are_not() -> None:
+    merged = merge_french_elisions([
+        TranscriptWord("It", 0.0, 0.1), TranscriptWord("'s", 0.1, 0.2),
+        TranscriptWord("don", 0.3, 0.4), TranscriptWord("'t", 0.4, 0.5),
+        TranscriptWord("said", 0.6, 0.8), TranscriptWord("'hello", 0.8, 1.0),
+        TranscriptWord("parti.", 1.1, 1.2), TranscriptWord("'est", 1.2, 1.3),
+    ])
+    assert [w.word for w in merged] == [
+        f"It{APOS}s", f"don{APOS}t", "said", "'hello", "parti.", "'est",
+    ]
+
+
 def test_merge_input_not_mutated() -> None:
     original = [TranscriptWord("J", 0.0, 0.2), TranscriptWord("ai", 0.25, 0.5)]
     merge_french_elisions(original)

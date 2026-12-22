@@ -1,0 +1,636 @@
+{
+  "notice": {
+    "meta": {
+      "title": "Mentions légales",
+      "description": "Éditeur, directeur de la publication, hébergeurs et contact de ClipFactory (www.clipsfactory.app)."
+    },
+    "eyebrow": "Légal",
+    "titleA": "Mentions légales",
+    "titleB": "",
+    "updated": "Dernière mise à jour : 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Sommaire",
+    "sections": [
+      {
+        "id": "editeur",
+        "title": "Éditeur du site",
+        "blocks": [
+          "Le site www.clipsfactory.app et le service ClipFactory sont édités par :",
+          {
+            "kv": [
+              [
+                "Nom ou raison sociale",
+                "{{publisherName}}"
+              ],
+              [
+                "Forme juridique",
+                "{{legalForm}}"
+              ],
+              [
+                "Capital social",
+                "{{shareCapital}}"
+              ],
+              [
+                "Adresse",
+                "{{address}}"
+              ],
+              [
+                "Immatriculation",
+                "{{registration}}"
+              ],
+              [
+                "TVA",
+                "{{vatNumber}}"
+              ],
+              [
+                "E-mail",
+                "{{email}}"
+              ],
+              [
+                "Téléphone",
+                "{{phone}}"
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "directeur",
+        "title": "Directeur de la publication",
+        "blocks": [
+          "Le directeur de la publication est {{publicationDirector}}."
+        ]
+      },
+      {
+        "id": "hebergement",
+        "title": "Hébergement",
+        "blocks": [
+          {
+            "kv": [
+              [
+                "Site web et interface (Vercel Inc.)",
+                "vercel.com — {{vercelAddress}}. Les fonctions du site s’exécutent dans la région de Dublin (Irlande)."
+              ],
+              [
+                "Base de données et comptes (Supabase)",
+                "supabase.com — {{supabaseAddress}}. Projet hébergé dans l’Union européenne."
+              ],
+              [
+                "Traitement des vidéos",
+                "Serveur exploité par l’éditeur, situé : {{processingLocation}}. C’est là que les vidéos sont téléchargées, analysées et montées, et que les clips sont stockés."
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "id": "propriete",
+        "title": "Propriété intellectuelle",
+        "blocks": [
+          "La marque ClipFactory, le logo, le site, le logiciel et ses textes appartiennent à l’éditeur. Toute reproduction non autorisée est interdite.",
+          "Les vidéos que tu envoies et les clips qui en sont tirés ne nous appartiennent pas : voir les [CGU](/cgu), article « Propriété des clips ». Photos d’illustration : Cody Board (Unsplash), cottonbro studio (Pexels)."
+        ]
+      },
+      {
+        "id": "signalement",
+        "title": "Signaler un contenu",
+        "blocks": [
+          "Pour signaler un contenu que tu estimes illicite ou qui porte atteinte à tes droits, écris à {{email}} en indiquant l’adresse concernée, la nature de l’atteinte et, si possible, la preuve de tes droits. Nous répondons dans les meilleurs délais."
+        ]
+      },
+      {
+        "id": "donnees",
+        "title": "Données personnelles et litiges",
+        "blocks": [
+          "Le traitement de tes données personnelles est décrit dans la [politique de confidentialité](/confidentialite). Les conditions de vente, le droit de rétractation et la médiation de la consommation sont dans les [CGV](/cgv)."
+        ]
+      }
+    ]
+  },
+  "terms": {
+    "meta": {
+      "title": "Conditions générales d’utilisation",
+      "description": "Les règles d’utilisation de ClipFactory : compte, droits sur les vidéos, contenus générés par IA, disponibilité, responsabilité."
+    },
+    "eyebrow": "Légal",
+    "titleA": "Conditions générales",
+    "titleB": "d’utilisation",
+    "updated": "Dernière mise à jour : 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Sommaire",
+    "sections": [
+      {
+        "id": "objet",
+        "title": "1. Objet",
+        "blocks": [
+          "Les présentes conditions générales d’utilisation (CGU) encadrent l’accès et l’usage de ClipFactory, un service en ligne édité par {{publisherName}} (l’« Éditeur », voir les [mentions légales](/mentions-legales)) qui transforme des vidéos YouTube publiques en clips verticaux courts, sous-titrés, choisis pour une campagne.",
+          "En créant un compte ou en utilisant le service, tu acceptes les CGU. Les conditions financières sont dans les [CGV](/cgv), les données personnelles dans la [politique de confidentialité](/confidentialite)."
+        ]
+      },
+      {
+        "id": "compte",
+        "title": "2. Compte",
+        "blocks": [
+          "Un compte est nécessaire pour lancer une analyse. Tu t’y connectes par un lien envoyé par e-mail ou avec ton compte Google. Une vérification anti-robot (Cloudflare Turnstile) peut être demandée.",
+          {
+            "ul": [
+              "Tu dois être majeur, ou avoir la capacité juridique de t’engager.",
+              "Les informations que tu donnes doivent être exactes. Un compte est personnel : ne le partage pas.",
+              "Tu es responsable de ce qui se passe depuis ton compte. Préviens-nous sans délai en cas d’accès non autorisé.",
+              "Tu peux fermer ton compte à tout moment en nous écrivant à {{email}}."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "title": "3. Le service",
+        "blocks": [
+          "Tu écris un brief de campagne (public, objectif, ton, sujets à éviter), tu colles le lien d’une vidéo YouTube publique, et ClipFactory la transcrit, l’analyse, puis te livre jusqu’à trois clips verticaux sous-titrés, chacun avec un score et sa raison. Chaque analyse consomme des crédits, selon les règles des [CGV](/cgv).",
+          "Le service a des limites que nous affichons : liens YouTube publics uniquement (pas d’envoi de fichiers), durée maximale par vidéo selon ton offre, une analyse à la fois sur certaines offres, pas d’éditeur intégré, pas de publication automatique. Tu télécharges tes clips et tu les publies toi-même."
+        ]
+      },
+      {
+        "id": "droits",
+        "title": "4. Les vidéos que tu soumets",
+        "blocks": [
+          "**Tu garantis que tu détiens les droits nécessaires sur chaque vidéo que tu soumets**, ou que tu as obtenu l’autorisation de ses titulaires, pour la faire analyser, la découper, la sous-titrer, en faire des clips et les publier. Cela couvre la vidéo, sa musique, ses images, et les personnes qui y apparaissent ou y parlent (droit à l’image, voix, données personnelles).",
+          "Le fait qu’un lien YouTube soit public ne t’autorise pas à réutiliser son contenu. Tu respectes aussi les conditions d’utilisation de YouTube et des plateformes où tu publies tes clips.",
+          "N’envoie pas de vidéo contenant des données sensibles ou des informations confidentielles de tiers si tu n’as pas leur accord.",
+          "Tu nous garantis contre toute réclamation de tiers liée à une vidéo que tu as soumise sans en avoir les droits, dans la mesure permise par la loi. Nous pouvons retirer un contenu ou refuser une analyse si nous avons un doute sérieux sur tes droits."
+        ]
+      },
+      {
+        "id": "interdits",
+        "title": "5. Usages interdits",
+        "blocks": [
+          "Tu t’engages à ne pas :",
+          {
+            "ul": [
+              "soumettre un contenu illicite : atteinte aux droits d’auteur, contrefaçon, diffamation, haine ou discrimination, incitation à la violence, contenu sexuel impliquant des mineurs, atteinte à la vie privée ;",
+              "utiliser le service pour tromper (faux témoignages, extraits coupés pour faire dire à quelqu’un le contraire de ce qu’il a dit, usurpation d’identité) ;",
+              "contourner les limites techniques, les crédits, la vérification anti-robot ou les mesures de sécurité ;",
+              "lancer des requêtes automatisées en masse, tenter d’accéder aux comptes ou aux données d’autrui, ou perturber le service ;",
+              "revendre ou sous-licencier l’accès au service sans accord écrit de l’Éditeur."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ia",
+        "title": "6. Contenus générés par IA",
+        "blocks": [
+          "Les clips, les sélections de passages, les scores, les raisons et les sous-titres sont produits avec l’aide de modèles d’intelligence artificielle. Ils peuvent contenir des erreurs : un mot mal transcrit, un cadrage qui coupe un visage, un passage qui perd son sens une fois isolé.",
+          {
+            "ul": [
+              "**Relis avant de publier.** Tu es responsable de ce que tu publies : vérifie le sens, les sous-titres et le respect de ce que dit la personne.",
+              "**Le score n’est pas une promesse.** C’est un classement pour t’aider à choisir. Nous ne garantissons ni nombre de vues, ni viralité, ni nombre de clips : une analyse peut livrer moins de trois clips, voire aucun, quand la vidéo n’en contient pas de bons.",
+              "**Signale l’IA quand c’est exigé.** Certaines plateformes ou règles (dont le règlement européen sur l’IA) imposent d’indiquer qu’un contenu a été généré ou modifié par une IA. C’est à toi d’appliquer ces règles pour tes publications."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "propriete",
+        "title": "7. Propriété des clips",
+        "blocks": [
+          "Nous ne revendiquons aucun droit de propriété sur tes vidéos sources ni sur les clips qui en sont tirés. Tu conserves les droits que tu détiens sur la source ; les clips sont des adaptations de celle-ci et ne t’en donnent pas d’autres que ceux que tu avais déjà.",
+          "Tu nous accordes une licence limitée, non exclusive et gratuite, pour la durée nécessaire au service, afin d’héberger, télécharger, analyser, transformer et afficher ta vidéo et tes clips, uniquement pour te fournir le service. Nous n’utilisons pas tes contenus pour entraîner un modèle d’IA qui nous appartiendrait.",
+          "Le logiciel, la marque ClipFactory, l’interface et les textes du site restent la propriété de l’Éditeur."
+        ]
+      },
+      {
+        "id": "disponibilite",
+        "title": "8. Disponibilité et évolution",
+        "blocks": [
+          "Nous faisons de notre mieux pour que le service soit disponible, mais nous ne garantissons pas un fonctionnement ininterrompu : maintenance, panne d’un prestataire, indisponibilité de YouTube ou d’un modèle d’IA peuvent retarder ou empêcher une analyse. Le temps de traitement dépend de la durée de la vidéo et de la charge. Si une analyse échoue, les crédits correspondants sont rendus (voir les [CGV](/cgv)).",
+          "Le service évolue : nous pouvons modifier, ajouter ou retirer une fonctionnalité. Si une évolution dégrade de façon importante ce que tu as payé, nous te le dirons à l’avance et tu pourras résilier."
+        ]
+      },
+      {
+        "id": "suspension",
+        "title": "9. Suspension et fermeture",
+        "blocks": [
+          "Si tu enfreins les CGU, nous pouvons suspendre ou fermer ton compte, après t’avoir prévenu par e-mail et laissé un délai pour te mettre en règle, sauf urgence (contenu manifestement illicite, atteinte à la sécurité, fraude), où la suspension peut être immédiate. En cas de fermeture pour manquement, les sommes déjà payées ne sont pas remboursées, sous réserve de tes droits légaux.",
+          "Tu peux fermer ton compte à tout moment. La résiliation de l’abonnement est décrite dans les [CGV](/cgv)."
+        ]
+      },
+      {
+        "id": "responsabilite",
+        "title": "10. Responsabilité",
+        "blocks": [
+          "L’Éditeur est responsable des dommages directs qui résultent de ses manquements. Il n’est pas responsable : des contenus que tu soumets et publies ; des conséquences d’une publication sur une plateforme (retrait, avertissement, blocage de compte, réclamation de droits) ; de l’indisponibilité de services tiers (YouTube, Stripe, fournisseurs d’IA) ; ni des pertes indirectes comme la perte de revenus ou d’audience.",
+          "Si l’Éditeur est condamné à indemniser un client professionnel, sa responsabilité est limitée aux sommes payées par ce client sur les douze mois précédant le fait générateur. Aucune clause des CGU ne limite les droits que la loi te reconnaît en tant que consommateur, ni la responsabilité de l’Éditeur en cas de faute lourde, de dol ou de dommage corporel."
+        ]
+      },
+      {
+        "id": "droit",
+        "title": "11. Droit applicable",
+        "blocks": [
+          "Les CGU sont soumises au droit français. Les règles de compétence et de médiation sont celles de l’article « Droit applicable et litiges » des [CGV](/cgv). Si une clause des CGU est invalide, les autres restent applicables.",
+          "Nous pouvons modifier les CGU ; la version en vigueur est celle publiée sur cette page, avec sa date de mise à jour. Pour les modifications importantes, nous te préviendrons par e-mail. Contact : {{email}}."
+        ]
+      }
+    ]
+  },
+  "sales": {
+    "meta": {
+      "title": "Conditions générales de vente",
+      "description": "Offres, prix TTC, crédits, essai, abonnement mensuel, annulation, remboursements, droit de rétractation et médiation de ClipFactory."
+    },
+    "eyebrow": "Légal",
+    "titleA": "Conditions générales",
+    "titleB": "de vente",
+    "updated": "Dernière mise à jour : 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Sommaire",
+    "sections": [
+      {
+        "id": "objet",
+        "title": "1. Objet et vendeur",
+        "blocks": [
+          "Les présentes conditions générales de vente (CGV) régissent la vente des abonnements au service ClipFactory, proposé par {{publisherName}} (le « Vendeur », voir les [mentions légales](/mentions-legales)), à toute personne qui s’abonne : consommateur ou professionnel (le « Client »).",
+          "Elles s’appliquent à toute commande passée sur www.clipsfactory.app et s’ajoutent aux [CGU](/cgu). Passer une commande vaut acceptation des CGV. Le Client est majeur ou a la capacité de contracter."
+        ]
+      },
+      {
+        "id": "service",
+        "title": "2. Le service vendu",
+        "blocks": [
+          "ClipFactory transforme une vidéo YouTube publique en jusqu’à trois clips verticaux sous-titrés, choisis pour une campagne, chacun avec un score et sa raison. Le service est fourni en ligne, sans support matériel. Il ne comprend pas d’éditeur vidéo intégré ni de publication automatique."
+        ]
+      },
+      {
+        "id": "offres",
+        "title": "3. Offres et prix",
+        "blocks": [
+          "Les prix sont indiqués en euros, toutes taxes comprises (TTC). Mention de TVA : {{vatNumber}}.",
+          {
+            "table": {
+              "head": [
+                "Offre",
+                "Prix",
+                "Contenu"
+              ],
+              "rows": [
+                [
+                  "Essai (lorsqu’il est proposé)",
+                  "Gratuit",
+                  "15 crédits, une vidéo de 15 minutes au plus, aperçu des clips. Le téléchargement des fichiers est réservé aux offres payantes."
+                ],
+                [
+                  "Starter",
+                  "29 € TTC par mois",
+                  "300 crédits par mois, vidéos jusqu’à 30 minutes, jusqu’à 3 clips par vidéo, téléchargement sans filigrane."
+                ],
+                [
+                  "Pro (dès son ouverture)",
+                  "79 € TTC par mois",
+                  "1 000 crédits par mois, vidéos jusqu’à 60 minutes, téléchargement sans filigrane."
+                ],
+                [
+                  "Agence",
+                  "Sur devis",
+                  "Volume et conditions convenus par écrit avec le Vendeur ; ces CGV s’appliquent pour le reste."
+                ]
+              ]
+            }
+          },
+          "Les offres, leurs limites et leur disponibilité sont décrites sur la page [Tarifs](/tarifs). Le Vendeur peut modifier ses prix ; le nouveau prix s’applique au renouvellement suivant, après un préavis de 30 jours donné par e-mail, et jamais à une période déjà payée."
+        ]
+      },
+      {
+        "id": "credits",
+        "title": "4. Crédits",
+        "blocks": [
+          "**Un crédit correspond à une minute commencée de vidéo source.** Une vidéo de 12 min 20 s coûte 13 crédits. Les crédits sont débités une fois la durée réelle de la vidéo connue. Le nombre de clips livrés (jusqu’à trois) ne change pas le débit.",
+          {
+            "ul": [
+              "Les crédits d’un abonnement sont attribués à chaque période mensuelle. Les crédits non utilisés à la fin de la période ne sont pas reportés.",
+              "Si une analyse échoue, les crédits de cette vidéo sont rendus automatiquement.",
+              "Si le solde est insuffisant, l’analyse ne démarre pas : le Client attend la période suivante ou change d’offre."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "essai",
+        "title": "5. Essai gratuit",
+        "blocks": [
+          "Lorsque l’essai est proposé, il permet d’analyser une vidéo de 15 minutes au plus avec 15 crédits et de voir l’aperçu des clips. Le téléchargement des clips est réservé aux offres payantes. L’essai ne se transforme jamais en abonnement payant sans action du Client. Le Vendeur peut refuser un essai en cas d’abus."
+        ]
+      },
+      {
+        "id": "commande",
+        "title": "6. Commande, paiement et renouvellement",
+        "blocks": [
+          "L’abonnement se souscrit en ligne depuis la page de paiement sécurisée de Stripe, par carte bancaire. Le Client reçoit une confirmation par e-mail et une facture. Le contrat est conclu à la validation du paiement.",
+          "**L’abonnement est mensuel et se renouvelle automatiquement** chaque mois à la même date, au prix en vigueur, jusqu’à résiliation. Si un paiement échoue, Stripe peut le représenter ; en l’absence de paiement, le Vendeur peut suspendre l’accès aux crédits de la période concernée jusqu’à régularisation."
+        ]
+      },
+      {
+        "id": "resiliation",
+        "title": "7. Durée et résiliation",
+        "blocks": [
+          "L’abonnement est sans engagement de durée. **Le Client peut l’annuler à tout moment** depuis la page Facturation de son compte, qui ouvre le portail client Stripe. L’annulation prend effet à la fin de la période mensuelle en cours : le Client garde l’accès et ses crédits jusqu’à cette date, puis n’est plus débité.",
+          "Aucun remboursement au prorata n’est fait pour la période entamée, sous réserve des droits légaux du Client. Le Vendeur peut résilier l’abonnement en cas de manquement grave aux [CGU](/cgu)."
+        ]
+      },
+      {
+        "id": "retractation",
+        "title": "8. Droit de rétractation (consommateurs)",
+        "blocks": [
+          "Le consommateur dispose en principe de 14 jours pour se rétracter d’un achat à distance. **Ce droit ne s’applique pas à la fourniture d’un contenu numérique non fourni sur un support matériel dont l’exécution a commencé après l’accord préalable exprès du consommateur et son renoncement exprès à son droit de rétractation** (article L. 221-28, 13° du Code de la consommation).",
+          "Ce service est fourni immédiatement. Au moment du paiement, le consommateur est invité à : (1) demander expressément que le service soit fourni immédiatement ; (2) reconnaître qu’il perd son droit de rétractation dès le début de l’exécution, c’est-à-dire dès que le service est accessible. **La souscription n’est possible qu’après ces deux confirmations.**",
+          "Les professionnels n’ont pas de droit de rétractation."
+        ]
+      },
+      {
+        "id": "remboursements",
+        "title": "9. Remboursements",
+        "blocks": [
+          {
+            "ul": [
+              "Les crédits d’une analyse qui échoue sont rendus automatiquement.",
+              "Un paiement en double ou une erreur de facturation est remboursé sur demande à {{email}}.",
+              "En dehors de ces cas et des droits légaux du Client (garantie légale de conformité notamment), les crédits non utilisés et la période en cours ne sont pas remboursés. Le Vendeur peut accorder un geste commercial, sans que cela crée un droit."
+            ]
+          },
+          "Les remboursements se font sur le moyen de paiement utilisé, dans un délai de 14 jours."
+        ]
+      },
+      {
+        "id": "garanties",
+        "title": "10. Garanties légales et responsabilité",
+        "blocks": [
+          "Le consommateur bénéficie de la garantie légale de conformité applicable aux contenus et services numériques (articles L. 224-25-1 et suivants du Code de la consommation). Il peut en demander le bénéfice en écrivant à {{email}}.",
+          "Le Vendeur s’engage sur les moyens, pas sur le résultat : le choix des clips, les scores et leur effet sur l’audience ne sont pas garantis (voir les [CGU](/cgu)). Les limites de responsabilité des CGU s’appliquent."
+        ]
+      },
+      {
+        "id": "donnees",
+        "title": "11. Données personnelles",
+        "blocks": [
+          "Le Vendeur traite les données nécessaires à la vente et à l’exécution du service, comme expliqué dans la [politique de confidentialité](/confidentialite). Les données de carte bancaire sont traitées par Stripe ; le Vendeur n’y a pas accès."
+        ]
+      },
+      {
+        "id": "mediation",
+        "title": "12. Réclamations et médiation de la consommation",
+        "blocks": [
+          "Pour toute réclamation, écris d’abord à {{email}} : nous répondons dans les meilleurs délais.",
+          "Conformément aux articles L. 611-1 et suivants du Code de la consommation, le consommateur peut, si le litige n’est pas réglé, recourir gratuitement au médiateur de la consommation : {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}."
+        ]
+      },
+      {
+        "id": "droit",
+        "title": "13. Droit applicable et litiges",
+        "blocks": [
+          "Les CGV sont soumises au droit français. Le consommateur conserve le bénéfice des dispositions impératives de protection du pays où il réside. Le consommateur peut saisir le tribunal de son domicile ou celui du lieu du fait dommageable. Pour un client professionnel, à défaut d’accord amiable, les tribunaux compétents sont ceux du ressort du siège du Vendeur.",
+          "Les CGV sont rédigées en français ; la version anglaise est une traduction de courtoisie, le français fait foi."
+        ]
+      },
+      {
+        "id": "modification",
+        "title": "14. Modification des CGV",
+        "blocks": [
+          "Les CGV applicables sont celles en vigueur à la date de la commande. Une modification s’applique aux commandes et renouvellements suivants, après un préavis de 30 jours par e-mail pour les abonnés. Contact : {{email}}."
+        ]
+      }
+    ]
+  },
+  "privacy": {
+    "meta": {
+      "title": "Politique de confidentialité",
+      "description": "Quelles données ClipFactory traite, pourquoi, chez qui, pendant combien de temps, et comment exercer tes droits RGPD."
+    },
+    "eyebrow": "Légal",
+    "titleA": "Politique de",
+    "titleB": "confidentialité",
+    "updated": "Dernière mise à jour : 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Sommaire",
+    "sections": [
+      {
+        "id": "responsable",
+        "title": "1. Qui est responsable de tes données",
+        "blocks": [
+          "Le responsable du traitement est {{publisherName}}, {{address}} (voir les [mentions légales](/mentions-legales)). Pour toute question ou pour exercer tes droits : {{email}}.",
+          "Cette politique explique ce que nous faisons de tes données dans le cadre du règlement général sur la protection des données (RGPD) et de la loi Informatique et Libertés."
+        ]
+      },
+      {
+        "id": "donnees",
+        "title": "2. Les données que nous traitons",
+        "blocks": [
+          {
+            "ul": [
+              "**Ton compte** : adresse e-mail, identifiant de compte, et, si tu te connectes avec Google, l’identifiant que Google nous transmet.",
+              "**Ton usage du service** : briefs de campagne, liens YouTube soumis, état et résultat des analyses, crédits, notes que tu donnes aux clips.",
+              "**Tes vidéos et ce qui en est tiré** : la vidéo téléchargée depuis le lien YouTube, sa transcription, des images extraites, les clips produits. Ces contenus peuvent contenir des données personnelles de tiers (voix, visages) ; c’est ta responsabilité d’avoir le droit de les soumettre (voir les [CGU](/cgu)).",
+              "**Ton abonnement** : offre, statut, dates de renouvellement, identifiant client Stripe. Les données de carte bancaire sont collectées par Stripe, pas par nous.",
+              "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté.",
+              "**Tes messages** : ce que tu nous écris."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "finalites",
+        "title": "3. Pourquoi, et sur quelle base légale",
+        "blocks": [
+          {
+            "table": {
+              "head": [
+                "Finalité",
+                "Base légale",
+                "Données"
+              ],
+              "rows": [
+                [
+                  "Créer et sécuriser ton compte, te connecter",
+                  "Exécution du contrat",
+                  "E-mail, identifiant, vérification anti-robot"
+                ],
+                [
+                  "Fournir le service : transcrire, analyser, monter et livrer tes clips",
+                  "Exécution du contrat",
+                  "Briefs, liens, vidéos, transcriptions, images, clips"
+                ],
+                [
+                  "Gérer l’abonnement, les crédits, la facturation",
+                  "Exécution du contrat ; obligation légale (comptabilité)",
+                  "Données d’abonnement, factures"
+                ],
+                [
+                  "Prévenir les abus et la fraude, assurer la sécurité",
+                  "Intérêt légitime",
+                  "IP, journaux, événements"
+                ],
+                [
+                  "Mesurer l’usage du produit connecté et l’améliorer",
+                  "Intérêt légitime",
+                  "Événements d’usage liés à ton compte"
+                ],
+                [
+                  "Répondre à tes demandes, assistance",
+                  "Exécution du contrat ; intérêt légitime",
+                  "E-mail, messages"
+                ]
+              ]
+            }
+          },
+          "Nous n’utilisons pas tes données pour de la publicité, nous ne les vendons pas, et nous n’utilisons pas tes vidéos ni tes clips pour entraîner un modèle d’IA qui nous appartiendrait."
+        ]
+      },
+      {
+        "id": "destinataires",
+        "title": "4. Qui reçoit tes données",
+        "blocks": [
+          "Nous faisons appel à des prestataires (sous-traitants) pour faire fonctionner le service. Les contenus sont envoyés aux fournisseurs d’IA par leur interface de programmation (API), uniquement pour exécuter ton analyse.",
+          {
+            "table": {
+              "head": [
+                "Prestataire",
+                "Rôle",
+                "Localisation et garanties"
+              ],
+              "rows": [
+                [
+                  "Supabase",
+                  "Base de données et authentification",
+                  "Projet hébergé dans l’Union européenne"
+                ],
+                [
+                  "Vercel",
+                  "Hébergement du site et de l’interface",
+                  "Fonctions en Irlande ; société américaine (garanties de transfert ci-dessous)"
+                ],
+                [
+                  "Stripe",
+                  "Paiement des abonnements, portail de facturation",
+                  "Stripe Payments Europe (Irlande) ; peut traiter certaines données comme responsable distinct (fraude, obligations légales)"
+                ],
+                [
+                  "OpenRouter et les fournisseurs de modèles d’IA accessibles par OpenRouter",
+                  "Analyse de la transcription et d’images extraites de la vidéo, sélection des moments, notation",
+                  "États-Unis et autres pays selon le modèle utilisé ; garanties de transfert ci-dessous"
+                ],
+                [
+                  "Anthropic, OpenAI",
+                  "Modèles d’IA de secours et transcription, appelés directement lorsque nécessaire",
+                  "États-Unis ; garanties de transfert ci-dessous"
+                ],
+                [
+                  "Cloudflare (Turnstile)",
+                  "Vérification anti-robot sur la page de connexion",
+                  "Société américaine ; garanties de transfert ci-dessous"
+                ],
+                [
+                  "Google",
+                  "Connexion avec un compte Google, si tu choisis cette option",
+                  "Politique de confidentialité de Google applicable à ton compte Google"
+                ]
+              ]
+            }
+          },
+          "Les vidéos sont téléchargées, traitées et les clips stockés sur un serveur exploité par l’Éditeur ({{processingLocation}}). Seuls l’Éditeur et ses prestataires techniques ont accès aux données, dans la limite de leurs missions."
+        ]
+      },
+      {
+        "id": "transferts",
+        "title": "5. Transferts hors de l’Union européenne",
+        "blocks": [
+          "Certains prestataires sont établis aux États-Unis ou y traitent des données. Ces transferts reposent sur une décision d’adéquation (le cadre de protection des données UE–États-Unis, lorsque le prestataire y est certifié) ou sur les clauses contractuelles types de la Commission européenne. Tu peux obtenir des informations sur ces garanties en écrivant à {{email}}."
+        ]
+      },
+      {
+        "id": "conservation",
+        "title": "6. Combien de temps nous les gardons",
+        "blocks": [
+          {
+            "kv": [
+              [
+                "Compte et données d’usage",
+                "Tant que ton compte est ouvert, puis {{retentionAccount}} après sa clôture."
+              ],
+              [
+                "Vidéos sources et fichiers intermédiaires",
+                "{{retentionSources}}."
+              ],
+              [
+                "Clips produits",
+                "{{retentionClips}}."
+              ],
+              [
+                "Factures et pièces comptables",
+                "10 ans, comme la loi l’impose."
+              ],
+              [
+                "Journaux techniques de sécurité",
+                "Le temps strictement nécessaire à la sécurité et à la lutte contre les abus."
+              ]
+            ]
+          },
+          "Tu peux demander la suppression de ton compte et de tes contenus à tout moment : nous y répondons dans un délai d’un mois."
+        ]
+      },
+      {
+        "id": "droits",
+        "title": "7. Tes droits",
+        "blocks": [
+          "Tu peux à tout moment demander l’accès à tes données, leur rectification, leur effacement, la limitation du traitement, leur portabilité, et t’opposer au traitement fondé sur notre intérêt légitime. Tu peux aussi définir des directives sur le sort de tes données après ton décès.",
+          "Pour exercer ces droits, écris à {{email}} ; nous pouvons te demander de justifier de ton identité. Nous répondons dans un délai d’un mois. Si tu estimes que tes droits ne sont pas respectés, tu peux introduire une réclamation auprès de la CNIL : [cnil.fr](https://www.cnil.fr/fr/plaintes), 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07."
+        ]
+      },
+      {
+        "id": "cookies",
+        "title": "8. Cookies et traceurs",
+        "blocks": [
+          "Les pages publiques du site ne déposent aucun cookie publicitaire et aucun traceur de mesure d’audience tiers. Ce que nous utilisons, et pourquoi :",
+          {
+            "table": {
+              "head": [
+                "Traceur",
+                "Pourquoi",
+                "Durée"
+              ],
+              "rows": [
+                [
+                  "Cookies de session Supabase (« sb-… »)",
+                  "Te garder connecté. Posés uniquement lorsque tu te connectes ; indispensables au service, donc sans consentement.",
+                  "Durée de ta session"
+                ],
+                [
+                  "Cloudflare Turnstile",
+                  "Vérification anti-robot sur la page de connexion ; indispensable à la sécurité du service.",
+                  "Le temps de la vérification"
+                ],
+                [
+                  "Identifiant d’usage dans le stockage local de ton navigateur (« cf_anon_id »)",
+                  "Relier les événements d’usage du produit à ta session, uniquement dans l’espace connecté.",
+                  "Jusqu’à ce que tu l’effaces"
+                ]
+              ]
+            }
+          },
+          "Si nous ajoutons un jour un outil de mesure d’audience ou de publicité soumis à consentement, nous afficherons d’abord un bandeau te permettant d’accepter ou de refuser. Tu peux aussi effacer les données de ton navigateur à tout moment."
+        ]
+      },
+      {
+        "id": "securite",
+        "title": "9. Sécurité",
+        "blocks": [
+          "Les échanges avec le site sont chiffrés (HTTPS). L’accès aux données est restreint, les clips sont servis par des liens temporaires et ne sont accessibles qu’à leur propriétaire. Aucun système n’est infaillible : en cas de violation de données susceptible de te porter préjudice, nous te préviendrons ainsi que la CNIL, comme la loi l’exige."
+        ]
+      },
+      {
+        "id": "modification",
+        "title": "10. Modifications",
+        "blocks": [
+          "Nous mettons à jour cette politique quand nos traitements évoluent. La date de dernière mise à jour est en haut de la page ; pour un changement important, nous te prévenons par e-mail."
+        ]
+      }
+    ]
+  }
+}

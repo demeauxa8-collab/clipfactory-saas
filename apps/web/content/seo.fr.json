@@ -1,0 +1,270 @@
+{
+  "clippingIa": {
+    "meta": {
+      "title": "Outil de clipping IA : clips 9:16 sous-titrés",
+      "description": "ClipFactory, outil de clipping IA pour clippeurs et créateurs : un lien YouTube, ton brief, jusqu’à 3 clips 9:16 sous-titrés. Coupes propres, 29 €/mois."
+    },
+    "eyebrow": "Outil de clipping IA",
+    "titleA": "Outil de clipping IA :",
+    "titleB": "des clips qui gardent le sens.",
+    "lead": "Tu colles un lien YouTube, tu dis pour qui tu clippes, et tu reçois des clips verticaux sous-titrés, coupés sur des phrases terminées. Voici comment ça marche, pour qui c’est fait, ce que ça coûte, et ce qu’il faut vérifier avant de poster.",
+    "updated": "Mis à jour le 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Dans cette page",
+    "sections": [
+      {
+        "id": "definition",
+        "title": "Qu’est-ce que le clipping IA ?",
+        "blocks": [
+          "Le clipping vidéo consiste à extraire des passages d’une vidéo longue (podcast, interview, webinaire) pour en faire des contenus courts : Shorts, Reels, TikToks. Le clipping IA ajoute une aide à la sélection et au montage : repérer les bons passages, proposer une coupe, recadrer l’image en vertical et préparer les sous-titres.",
+          "Un bon extrait reste compréhensible pour quelqu’un qui découvre la vidéo sans avoir vu le reste. Une phrase marquante perd toute sa valeur si on ne sait pas de quoi elle parle. Le vrai travail, c’est de garder assez de contexte pour que le début, l’idée et la conclusion tiennent ensemble.",
+          "ClipFactory organise ce travail autour d’un **brief de campagne** : pour qui tu clippes, ce que les clips doivent provoquer, le ton, ce qu’il faut éviter. Chaque clip arrive avec un score sur 100 et sa raison. Ce score aide à choisir quoi poster en premier ; ce n’est pas une prédiction de vues."
+        ]
+      },
+      {
+        "id": "workflow",
+        "title": "De ta vidéo au clip vertical",
+        "blocks": [
+          {
+            "ol": [
+              "**Écris le brief.** Quatre lignes suffisent : le public, l’objectif, le ton, les sujets à éviter. Une campagne de démonstration produit ne cherche pas les mêmes moments qu’un récit de fondateur.",
+              "**Colle un lien YouTube public.** Utilise une vidéo que tu as le droit d’exploiter. Les vidéos acceptées durent jusqu’à 30 minutes avec le plan Starter. L’envoi de fichiers n’est pas encore disponible.",
+              "**Laisse l’analyse tourner.** ClipFactory transcrit la vidéo mot à mot, regarde l’image, puis choisit et coupe les passages qui servent ton brief. Tu peux fermer la page pendant ce temps.",
+              "**Regarde, note, télécharge.** Tu reçois jusqu’à trois clips en MP4 vertical, sous-titrés et sans filigrane. Relis les sous-titres et regarde chaque clip jusqu’au bout avant de le poster."
+            ]
+          },
+          "Ce parcours convient aux interviews, aux démonstrations et aux podcasts en vidéo. Si ton épisode dépasse 30 minutes, prépare un segment cohérent plutôt que d’envoyer tout l’enregistrement. Tu trouveras le détail des étapes sur la page [Fonctionnement](/fonctionnement)."
+        ]
+      },
+      {
+        "id": "clippeurs",
+        "title": "Pour les clippeurs : choisir un moment, garder la rétention",
+        "blocks": [
+          "Si tu clippes pour une campagne payée aux vues (Content Rewards, CPM, programmes de clipping d’un créateur), ton temps se joue dans le tri : des heures de vidéo pour quelques secondes qui valent la peine d’être postées. Un outil de clipping ne remplace pas ton œil, il réduit la partie où tu cherches.",
+          {
+            "h3": "Comment on choisit un bon moment"
+          },
+          "Un bon moment a une accroche (le hook) dans les premières secondes, une idée qui se suffit à elle-même et une chute. ClipFactory classe les passages sur six critères, toujours les mêmes : ce qu’on voit à l’image, le lien avec ton brief, l’accroche, la chute, la continuité du montage et l’envie de rester. Chaque clip arrive avec son score sur 100 et une raison écrite, pour décider vite quoi poster en premier.",
+          {
+            "h3": "Pourquoi une fin coupée fait perdre des spectateurs"
+          },
+          "Un clip qui s’arrête au milieu d’une phrase ressemble à une erreur de montage : le spectateur n’a pas sa chute, il swipe, et la rétention en pâtit. C’est pourquoi ClipFactory ne se fie jamais à une durée devinée. Chaque début et chaque fin sont recalés sur les mots réellement prononcés : le clip commence sur un mot et finit sur une phrase terminée. Les clips durent de 12 à 60 secondes.",
+          {
+            "h3": "Combien de clips, et pour quel prix"
+          },
+          "Un traitement livre jusqu’à trois clips. Avec le plan Starter (300 crédits, soit 300 minutes de vidéo source), tu peux traiter par exemple douze podcasts de 25 minutes dans le mois, donc jusqu’à 36 clips. Une minute de source revient à un peu moins de 10 centimes (29 € pour 300 minutes) ; un podcast de 25 minutes coûte 25 crédits, soit environ 2,42 €, pour au plus trois clips. Ces chiffres sont des maximums : si la vidéo n’a pas trois bons moments, tu en reçois moins.",
+          "Les clips sortent en MP4 vertical 1080 × 1920 (9:16), prêts pour TikTok, Reels et Shorts, avec les sous-titres incrustés et sans filigrane. ClipFactory ne publie pas à ta place : tu télécharges, tu postes où et quand tu veux."
+        ]
+      },
+      {
+        "id": "example",
+        "title": "Un brief précis change ce qu’on cherche",
+        "blocks": [
+          "« Fais des clips viraux » donne très peu de critères pour choisir. Un brief concret dit ce que le spectateur doit comprendre et ce que la vidéo doit montrer. Voici un exemple, à adapter à ta propre source :",
+          {
+            "kv": [
+              [
+                "Public",
+                "Les responsables de petites équipes de création"
+              ],
+              [
+                "Objectif",
+                "Montrer comment un brief évite les allers-retours de montage"
+              ],
+              [
+                "À chercher",
+                "Une difficulté précise, une démonstration à l’écran, une conclusion compréhensible seule"
+              ],
+              [
+                "À éviter",
+                "La présentation générale de l’entreprise et les promesses sans preuve dans la vidéo"
+              ]
+            ]
+          },
+          "Avec ce brief, on peut écarter un passage spectaculaire qui ne répond pas au besoin. Le bon extrait porte le message avec assez de contexte et une image qui le soutient, même si ce n’est pas le moment le plus bruyant de la source."
+        ]
+      },
+      {
+        "id": "review",
+        "title": "Avant de publier, vérifie le sens",
+        "blocks": [
+          {
+            "ul": [
+              "**Le début.** Comprend-on le sujet dès les premières phrases, sans un « ça » ou un « ils » qui renvoie à une scène absente ?",
+              "**La coupe.** Les conditions, les réserves et les négations du locuteur sont-elles conservées ?",
+              "**Le cadrage.** Le visage, le produit ou la preuve restent-ils visibles en vertical ?",
+              "**Les sous-titres.** Les noms propres, les chiffres et les termes métier correspondent-ils à ce qui est dit ?",
+              "**La fin.** L’idée se termine-t-elle vraiment, sans phrase interrompue ?"
+            ]
+          },
+          "Pour comparer deux clips, regarde-les sans le reste de la vidéo. Si l’un demande une longue explication avant d’être compris, choisis un autre moment."
+        ]
+      },
+      {
+        "id": "pricing",
+        "title": "Tarifs et limites",
+        "blocks": [
+          "Le plan **Starter** coûte **29 € par mois** et donne **300 crédits**. Un crédit correspond à une minute de vidéo source, toute minute commencée comptant : une vidéo de 20 minutes coûte 20 crédits, une vidéo de 12 min 20 s en coûte 13. Si une analyse échoue, les crédits de cette vidéo te sont rendus automatiquement.",
+          "Un traitement livre jusqu’à trois clips, jamais plus, et parfois moins : si la vidéo ne contient pas trois bons moments distincts, ClipFactory n’en ajoute pas pour faire le compte. L’abonnement est mensuel, payé par carte via Stripe, et tu peux l’arrêter depuis la page Facturation de ton compte.",
+          "Toutes les conditions sont sur la page [Tarifs](/tarifs)."
+        ]
+      },
+      {
+        "id": "questions",
+        "title": "Questions sur le clipping IA",
+        "blocks": [
+          {
+            "h3": "Quelle différence avec un logiciel de montage ?"
+          },
+          "Un éditeur classique te donne une timeline pour construire le montage à la main. Un outil de clipping IA t’aide à trouver et préparer des extraits à partir d’une source longue. ClipFactory n’a pas d’éditeur intégré : tu télécharges le clip et tu le retouches ailleurs si besoin.",
+          {
+            "h3": "Le clipping IA garantit-il des vues ?"
+          },
+          "Non. Le sujet, le public, le compte qui publie et l’accueil réel du contenu jouent beaucoup. Le score sert à comparer des propositions, pas à garantir la viralité.",
+          {
+            "h3": "Puis-je utiliser n’importe quelle vidéo YouTube ?"
+          },
+          "Un lien accessible ne t’autorise pas à exploiter le contenu. Utilise tes propres vidéos, ou celles pour lesquelles tu as les autorisations nécessaires. Les [CGU](/cgu) précisent ta responsabilité sur ce point. Une vidéo privée ou inaccessible ne peut pas être traitée.",
+          {
+            "h3": "ClipFactory est-il fait pour les clippeurs ?"
+          },
+          "Oui, c’est même l’un des publics visés : le brief reprend les règles d’une campagne (sujet, ton, interdits) et sert de critère de tri. Il ne te garantit ni vues ni paiement : ce sont ta campagne et ton audience qui décident.",
+          {
+            "h3": "Combien de clips puis-je faire avec un abonnement ?"
+          },
+          "Chaque vidéo coûte une minute de crédit par minute commencée, et donne jusqu’à trois clips. Avec 300 crédits par mois, tu peux traiter 300 minutes de source : par exemple douze podcasts de 25 minutes.",
+          {
+            "h3": "Comment choisir un outil de clipping ?"
+          },
+          "Compare les outils sur la même vidéo, avec le même objectif, puis mesure les corrections à faire, la qualité des sous-titres et le coût réel. Notre page [outils de clipping IA](/clipping-tools) propose une méthode et une grille de comparaison.",
+          {
+            "h3": "Dans quelles langues ça fonctionne ?"
+          },
+          "En français et en anglais, pour la transcription comme pour les sous-titres."
+        ]
+      }
+    ]
+  },
+  "clippingTools": {
+    "meta": {
+      "title": "Outils de clipping IA : comparer et choisir",
+      "description": "Compare les logiciels et outils pro de clipping sur ta propre vidéo : sélection des moments, sous-titres, format 9:16, temps de relecture, coût par clip."
+    },
+    "eyebrow": "Outils de clipping IA",
+    "titleA": "Outils de clipping IA :",
+    "titleB": "choisis le bon workflow.",
+    "lead": "Compare les outils de clipping par ce qu’ils t’aident à trouver, à vérifier et à livrer. Un bon extrait garde son contexte ; un bon outil rend ce contrôle plus simple.",
+    "updated": "Par ClipFactory · Mis à jour le 21 décembre 2026",
+    "updatedIso": "2026-12-21",
+    "tocLabel": "Dans ce guide",
+    "sections": [
+      {
+        "id": "workflow",
+        "title": "Que doit faire un outil de clipping pour toi ?",
+        "blocks": [
+          "Les outils de clipping transforment des passages d’un enregistrement long en montages courts. Ceux qui utilisent l’IA peuvent repérer les moments, choisir les limites d’un extrait, préparer les sous-titres et recadrer l’image. Commence par identifier l’étape qui te prend le plus de temps aujourd’hui.",
+          "Si trouver les bons passages est le frein principal, regarde la qualité de la sélection. Si tu as déjà tes extraits, la correction des sous-titres et le contrôle du montage comptent davantage. Si plusieurs personnes valident des contenus pour des clients, regarde comment les aperçus et les décisions circulent.",
+          "Ne confonds pas le clipping pour les réseaux sociaux et la capture de moments de jeu vidéo. Ce guide porte sur la réutilisation de vidéos déjà enregistrées (podcasts, interviews, webinaires) en Shorts, Reels et TikToks."
+        ]
+      },
+      {
+        "id": "compare",
+        "title": "Quatre outils, quatre points de départ",
+        "blocks": [
+          "Ce guide est publié par ClipFactory. Les descriptions ci-dessous résument les informations publiques de chaque éditeur, relevées le 7 septembre 2026. Ce ne sont pas les résultats d’un test comparatif, et le tableau ne classe pas la qualité des sorties.",
+          {
+            "table": {
+              "head": [
+                "Outil",
+                "Workflow présenté publiquement",
+                "À tester sur ta source"
+              ],
+              "rows": [
+                [
+                  "[ClipFactory](/fonctionnement)",
+                  "Brief de campagne, lien YouTube, puis jusqu’à trois clips avec un score et sa raison.",
+                  "Le brief rend-il les clips plus utiles à ton audience ? Vérifie les limites : YouTube seulement, trois clips au maximum, pas d’éditeur intégré."
+                ],
+                [
+                  "[OpusClip](https://www.opus.pro/clipanything)",
+                  "ClipAnything propose une sélection automatique et des instructions personnalisées pour trouver des passages dans une vidéo.",
+                  "Ton instruction retrouve-t-elle la scène ou l’idée visée, avec assez de contexte autour ?"
+                ],
+                [
+                  "[Vizard](https://vizard.ai/)",
+                  "Temps forts assistés par IA, recadrage vertical, montage à partir du texte et partage d’aperçus en équipe.",
+                  "Quel niveau de recadrage et de correction de transcription ta vidéo demande-t-elle ? Essaie aussi la validation avec un collègue."
+                ],
+                [
+                  "[Descript](https://www.descript.com/clips)",
+                  "Create Clips suggère des moments depuis un enregistrement, puis permet de les affiner dans son éditeur vidéo.",
+                  "Éditer l’enregistrement complet et ses formats courts au même endroit convient-il à ta façon de travailler ?"
+                ]
+              ]
+            }
+          },
+          "Les fonctionnalités, les crédits et les disponibilités évoluent : consulte les sites des éditeurs pour les détails à jour. Pour regarder deux approches de plus près, lis le [comparatif](/comparatif)."
+        ]
+      },
+      {
+        "id": "test",
+        "title": "Même vidéo, même brief",
+        "blocks": [
+          "Choisis un enregistrement que tu connais bien et que tu as le droit d’utiliser dans chaque service. Note ton audience, le message à retenir et quelques passages que tu publierais. Garde cette référence à part pour repérer autant les bonnes surprises que les moments manqués.",
+          {
+            "ol": [
+              "**Garde les mêmes conditions.** Même segment source, même langue, même objectif, même format. Note les différences imposées par chaque outil.",
+              "**Regarde chaque candidat sans son contexte.** Le sujet est-il posé, le sens du locuteur respecté, la fin complète ?",
+              "**Inspecte le cadre vertical.** Vérifie le visage, le produit, la diapositive ou la démonstration qui porte le sens.",
+              "**Corrige les sous-titres.** Compte les erreurs sur les noms, les chiffres et les termes spécialisés, puis contrôle la synchronisation sur téléphone.",
+              "**Chronomètre la relecture et les retouches.** Inclus tout le travail nécessaire pour arriver à une version que tu publierais.",
+              "**Garde ta décision.** Marque chaque clip : accepté, à retoucher ou refusé, avec une raison courte."
+            ]
+          },
+          "Tu peux noter tout cela dans [une grille à télécharger](/resources/clipping-tools-worksheet.csv) : elle ne contient que les en-têtes de colonnes, tes résultats viennent de ta propre évaluation.",
+          "Une seule vidéo de test ne désigne pas un gagnant universel. Recommence avec les formats que tu publies vraiment : une interview, une démonstration à l’écran, un épisode à plusieurs voix."
+        ]
+      },
+      {
+        "id": "pricing",
+        "title": "Mesure le coût d’un clip accepté",
+        "blocks": [
+          "Les minutes de source, les crédits, les limites de sortie et les places d’équipe décrivent des choses différentes. Vérifie ce qui consomme ton allocation, et si les relances ou les exports changent la facture. Une longue liste de clips ne sert à rien si la plupart sont à refaire.",
+          "Un calcul pratique : **(part du coût de l’outil attribuée au projet + coût de ton temps de relecture et de montage) ÷ nombre de clips acceptés**. Utilise ton propre coût horaire et note la durée de la source à côté du résultat. Si aucun clip n’est acceptable, note-le tel quel au lieu de diviser par zéro.",
+          "Chez ClipFactory, le plan Starter coûte 29 € par mois pour 300 crédits, soit 300 minutes de vidéo source. Les vidéos vont jusqu’à 30 minutes, avec jusqu’à trois clips par vidéo. Le détail est sur la page [Tarifs](/tarifs)."
+        ]
+      },
+      {
+        "id": "fit",
+        "title": "Quand ClipFactory est le bon choix",
+        "blocks": [
+          "ClipFactory part d’une campagne : qui doit regarder, ce que cette personne doit comprendre, ce que le montage doit éviter. Il est fait pour les clippeurs, les créateurs et les agences qui veulent relier le choix des extraits à un brief, et pouvoir expliquer ce choix.",
+          "C’est un outil jeune, qui fait peu de choses : pas d’éditeur intégré, pas de publication automatique, des liens YouTube seulement. Teste-le sur une de tes vidéos, puis juge les clips toi-même. Le score aide à choisir ; il ne prouve pas qu’un clip marchera.",
+          "Pour préparer un test équitable, lis le [guide du brief de campagne](/guides/video-clipping-campaign-brief) (en anglais). Selon ta source, commence par [passer d’une vidéo YouTube aux Shorts](/guides/youtube-video-to-shorts) ou par [choisir des extraits de podcast](/guides/podcast-clips-for-social-media)."
+        ]
+      },
+      {
+        "id": "questions",
+        "title": "Questions à poser avant de choisir",
+        "blocks": [
+          {
+            "h3": "Quel est le meilleur outil de clipping IA ?"
+          },
+          "Ça dépend de tes sources et de ta façon de relire. Compare des montages complets, vraiment publiables, tirés du même enregistrement, puis regarde l’effort de retouche, les limites et le coût. Une liste de produits ne peut pas trancher à ta place.",
+          {
+            "h3": "Faut-il toujours vérifier les clips créés par une IA ?"
+          },
+          "Oui. Vérifie le sens dans la source, les points de coupe, le cadrage et les sous-titres. Un titre accrocheur ou un score ne prouvent pas que le montage représente fidèlement l’enregistrement.",
+          {
+            "h3": "Faut-il choisir un outil gratuit ?"
+          },
+          "Une offre gratuite aide à tester un workflow. Avant de t’y fier pour publier, vérifie les limites de source, la qualité d’export, les filigranes et les conditions une fois l’allocation consommée.",
+          {
+            "h3": "Où en savoir plus sur le clipping IA avec ClipFactory ?"
+          },
+          "La page [clipping IA](/clipping-ia) explique le fonctionnement, un exemple de brief et les limites actuelles de ClipFactory."
+        ]
+      }
+    ]
+  }
+}

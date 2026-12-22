@@ -27,14 +27,30 @@ export const SITE_ROUTES = {
   compare: { fr: "/comparatif", en: "/en/compare" },
   faq: { fr: "/faq", en: "/en/faq" },
   about: { fr: "/a-propos", en: "/en/about" },
+  // Legal pages: French is the master text, the English one is a translation.
+  notice: { fr: "/mentions-legales", en: "/en/legal/notice" },
+  terms: { fr: "/cgu", en: "/en/legal/terms" },
+  sales: { fr: "/cgv", en: "/en/legal/sales" },
+  privacy: { fr: "/confidentialite", en: "/en/legal/privacy" },
+} as const;
+
+/** Legal pages, in the order the footer lists them. */
+export const LEGAL_ROUTE_KEYS = ["notice", "terms", "sales", "privacy"] as const;
+
+/**
+ * SEO pages that have no exact twin in the other language (the French articles
+ * and the English guides cover the same topics, they are not translations).
+ */
+export const SEO_ROUTES = {
+  clippingIa: "/clipping-ia",
+  clippingTools: "/clipping-tools",
+  guides: "/guides",
 } as const;
 
 export type SiteRouteKey = keyof typeof SITE_ROUTES;
 
 export const LOGIN_URL = "/login";
 export const START_URL = "/login?next=/app/campaigns/new";
-export const TERMS_URL = "/legal/terms";
-export const PRIVACY_URL = "/legal/privacy";
 
 export function otherSiteLocale(locale: SiteLocale): SiteLocale {
   return locale === "fr" ? "en" : "fr";

@@ -1,0 +1,34 @@
+name: uptime
+
+# Every 15 minutes, check that the site answers and that the API answers
+# through the site's proxy. A failed scheduled run emails the repository owner.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site answers
+        run: |
+          curl --fail --silent --show-error --output /dev/null \
+            --max-time 20 --retry 2 --retry-delay 15 --retry-all-errors \
+            https://www.clipsfactory.app/
+
+      - name: API answers through the site proxy
+        run: |
+          body="$(curl --fail --silent --show-error --max-time 20 \
+            --retry 2 --retry-delay 15 --retry-all-errors \
+            https://www.clipsfactory.app/api/backend/health)"
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"'

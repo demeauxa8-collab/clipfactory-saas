@@ -34,7 +34,18 @@ from .edl import (
     FramingRegion,
 )
 
-DIALOGUE_JOIN_FADE_SECONDS = 0.008
+# Audio at a joint between two shots: each side fades over the silence it owns
+# (the outgoing post-roll, the incoming pre-roll), JOINT_FADE_MS when that much
+# silence exists. Where a shot starts or ends right on speech (no ASR gap, or an
+# acoustic onset), the fade shrinks to a MIN_JOINT_FADE_MS declick ramp so the
+# selected word is never attenuated. Fades never shift the timeline.
+JOINT_FADE_MS = 40
+MIN_JOINT_FADE_MS = 8
+# Intentional dip-to-white at a scene change: the outgoing shot fades to white
+# over its last WHITE_DIP_SECONDS and the incoming one fades in from white over
+# its first WHITE_DIP_SECONDS (the pre-EDL renderer's look). Frames are never
+# trimmed, so the EDL duration is preserved.
+WHITE_DIP_SECONDS = 0.10
 MAX_RENDER_DECODE_ISLANDS = 16
 MAX_RENDER_DURATION_SECONDS = 180
 MAX_RENDER_COMPLEXITY = 120
@@ -110,6 +121,53 @@ class RenderedTransition:
 
 
 @dataclass(frozen=True)
+class JointFade:
+    """Audio fades applied on each side of one joint (outgoing, incoming)."""
+
+    from_shot_id: str
+    to_shot_id: str
+    out_ms: int
+    in_ms: int
+
+
+def _head_silence_ms(shot: CompiledShot, transcript: Transcript) -> int:
+    if shot.onset_ms is not None:
+        return 0  # the shot opens on the measured attack: no silence to fade over
+    first = transcript.words[shot.from_word_id]
+    return max(0, round(first.start * 1000) - shot.source_in_ms)
+
+
+def _tail_silence_ms(shot: CompiledShot, transcript: Transcript) -> int:
+    last = transcript.words[shot.to_word_id]
+    return max(0, shot.source_out_ms - round(last.end * 1000))
+
+
+def joint_fades(edl: CompiledEDL, transcript: Transcript) -> tuple[JointFade, ...]:
+    """Deterministic fade lengths for every joint of the EDL."""
+    fades = []
+    for outgoing, incoming in zip(edl.shots, edl.shots[1:], strict=False):
+        out_frames = outgoing.timeline_out_frame - outgoing.timeline_in_frame
+        in_frames = incoming.timeline_out_frame - incoming.timeline_in_frame
+        # Never longer than half a shot, whatever its silence.
+        out_cap = out_frames * 1000 // (2 * edl.fps)
+        in_cap = in_frames * 1000 // (2 * edl.fps)
+        fades.append(JointFade(
+            from_shot_id=outgoing.shot_id,
+            to_shot_id=incoming.shot_id,
+            out_ms=min(out_cap, JOINT_FADE_MS,
+                       max(MIN_JOINT_FADE_MS, _tail_silence_ms(outgoing, transcript))),
+            in_ms=min(in_cap, JOINT_FADE_MS,
+                      max(MIN_JOINT_FADE_MS, _head_silence_ms(incoming, transcript))),
+        ))
+    return tuple(fades)
+
+
+def _white_dip_frames(edl: CompiledEDL, shot: CompiledShot) -> int:
+    frames = shot.timeline_out_frame - shot.timeline_in_frame
+    return max(1, min(round(WHITE_DIP_SECONDS * edl.fps), frames // 2))
+
+
+@dataclass(frozen=True)
 class FFmpegRenderPlan:
     """A deterministic graph plus separately auditable input/output metadata.
 
@@ -131,6 +189,10 @@ class FFmpegRenderPlan:
     width: int
     height: int
     requires_source_audio: bool = True
+    joint_fades: tuple[JointFade, ...] = ()
+    # The same dialogue chain without any video, ending on [audio_label]: lets
+    # the renderer measure loudness before the real encode.
+    audio_filter_complex: str = ""
     deferred_music_asset_ids: tuple[str, ...] = ()
     deferred_sfx_asset_ids: tuple[str, ...] = ()
     limitations: tuple[str, ...] = ()
@@ -337,6 +399,8 @@ def _validate_edl(edl: CompiledEDL, transcript: Transcript) -> dict[str, DecodeI
             )
         if shot.source_in_ms < 0 or shot.source_out_ms <= shot.source_in_ms:
             raise EDLRenderError(f"shot {shot.shot_id} has invalid source timing")
+        if shot.onset_ms is not None and shot.onset_ms != shot.source_in_ms:
+            raise EDLRenderError(f"shot {shot.shot_id} does not start at its acoustic onset")
         if not math.isfinite(shot.speed) or not 0.5 <= shot.speed <= 2.0:
             raise EDLRenderError(f"shot {shot.shot_id} has an unsupported speed")
         if shot.timeline_in_ms != expected_in or shot.timeline_out_ms <= expected_in:
@@ -845,6 +909,9 @@ def _apply_transitions(
         if kind in {"hard_cut", "time_jump"}:
             # Concat already implements a frame-accurate butt cut.
             continue
+        if kind == "white_dip":
+            # Baked into both shots before concat (see compile_ffmpeg_render_plan).
+            continue
         if kind == "reveal":
             cut_frame = outgoing.timeline_out_frame
             fade_frames = min(
@@ -920,6 +987,8 @@ def compile_ffmpeg_render_plan(
     }
 
     lines: list[str] = []
+    # The dialogue chain alone, for the loudness measurement pass.
+    audio_lines: list[str] = []
     video_source_by_shot: dict[str, str] = {}
     audio_source_by_shot: dict[str, str] = {}
     # Each accurately sought island is decoded exactly once.  Split that
@@ -947,16 +1016,19 @@ def compile_ffmpeg_render_plan(
                 for index in range(len(ordered_shot_ids))
             )
             if len(audio_labels) == 1:
-                lines.append(f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]")
+                audio_line = f"[{input_spec.input_index}:a]anull[{audio_labels[0]}]"
             else:
                 labels = "".join(f"[{label}]" for label in audio_labels)
-                lines.append(f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}")
+                audio_line = f"[{input_spec.input_index}:a]asplit={len(audio_labels)}{labels}"
+            lines.append(audio_line)
+            audio_lines.append(audio_line)
             audio_source_by_shot.update(dict(zip(ordered_shot_ids, audio_labels, strict=True)))
 
     rendered_shots: list[RenderedShot] = []
     rendered_effects: list[RenderedEffect] = []
     video_concat_inputs: list[str] = []
     audio_concat_inputs: list[str] = []
+    fades = joint_fades(edl, transcript)
     for shot_index, shot in enumerate(edl.shots):
         island = islands[shot_to_island[shot.shot_id]]
         input_spec = input_by_island[island.island_id]
@@ -983,19 +1055,32 @@ def compile_ffmpeg_render_plan(
             height=edl.height,
         )
         if source_has_audio:
-            lines.append(
+            joint_audio = ""
+            if shot_index > 0:
+                joint_audio += (
+                    f",afade=t=in:st=0:d={_number(fades[shot_index - 1].in_ms / 1000)}"
+                )
+            if shot_index < len(edl.shots) - 1:
+                fade_out = fades[shot_index].out_ms / 1000
+                fade_start = max(0.0, shot_frames / edl.fps - fade_out)
+                joint_audio += (
+                    f",afade=t=out:st={_number(fade_start)}:d={_number(fade_out)}"
+                )
+            audio_line = (
                 f"[{audio_source_by_shot[shot.shot_id]}]"
                 f"atrim=start={_seconds(offset_in)}:end={_seconds(offset_out)},"
                 f"asetpts=PTS-STARTPTS,atempo={speed},aresample=48000,"
                 f"aformat=sample_rates=48000:channel_layouts=stereo,"
                 f"apad=pad_dur={shot_duration},atrim=duration={shot_duration},"
-                f"asetpts=PTS-STARTPTS[{base_audio}]"
+                f"asetpts=PTS-STARTPTS{joint_audio}[{base_audio}]"
             )
         else:
-            lines.append(
+            audio_line = (
                 "anullsrc=r=48000:cl=stereo,"
                 f"atrim=duration={shot_duration},asetpts=PTS-STARTPTS[{base_audio}]"
             )
+        lines.append(audio_line)
+        audio_lines.append(audio_line)
         video_label, effect_records = _apply_effects(
             lines,
             shot=shot,
@@ -1008,9 +1093,15 @@ def compile_ffmpeg_render_plan(
         )
         rendered_effects.extend(effect_records)
         normalized_video = f"v_shot_{shot_index}"
+        dips = ""
+        if shot_index > 0 and edl.shots[shot_index - 1].transition_out == "white_dip":
+            dips += f",fade=t=in:s=0:n={_white_dip_frames(edl, shot)}:color=white"
+        if shot.transition_out == "white_dip" and shot_index < len(edl.shots) - 1:
+            dip = _white_dip_frames(edl, shot)
+            dips += f",fade=t=out:s={shot_frames - dip}:n={dip}:color=white"
         lines.append(
             f"[{video_label}]tpad=stop_mode=clone:stop_duration=0.100,"
-            f"trim=end_frame={shot_frames},setpts=N/({edl.fps}*TB),setsar=1"
+            f"trim=end_frame={shot_frames},setpts=N/({edl.fps}*TB),setsar=1{dips}"
             f"[{normalized_video}]"
         )
         video_concat_inputs.append(f"[{normalized_video}]")
@@ -1032,19 +1123,16 @@ def compile_ffmpeg_render_plan(
         + f"concat=n={len(edl.shots)}:v=1:a=0[v_concat]"
     )
     if len(audio_concat_inputs) == 1:
-        lines.append(f"{audio_concat_inputs[0]}anull[a_concat]")
+        audio_line = f"{audio_concat_inputs[0]}anull[a_concat]"
     else:
-        previous_audio = audio_concat_inputs[0]
-        for join_index, next_audio in enumerate(audio_concat_inputs[1:], start=1):
-            output_label = "a_concat" if join_index == len(audio_concat_inputs) - 1 else (
-                f"a_join_{join_index}"
-            )
-            lines.append(
-                f"{previous_audio}{next_audio}"
-                f"acrossfade=d={DIALOGUE_JOIN_FADE_SECONDS:.3f}:o=0:"
-                f"c1=tri:c2=tri[{output_label}]"
-            )
-            previous_audio = f"[{output_label}]"
+        # Joint fades are already applied per shot: a plain butt join keeps
+        # every shot at its exact EDL length.
+        audio_line = (
+            "".join(audio_concat_inputs)
+            + f"concat=n={len(audio_concat_inputs)}:v=0:a=1[a_concat]"
+        )
+    lines.append(audio_line)
+    audio_lines.append(audio_line)
     transitioned_video, transitions = _apply_transitions(
         lines, edl=edl, source_label="v_concat"
     )
@@ -1055,10 +1143,12 @@ def compile_ffmpeg_render_plan(
         f"[{transitioned_video}]tpad=stop_mode=clone:stop_duration=0.100,"
         f"trim=end_frame={edl.duration_frames},setpts=N/({edl.fps}*TB)[v_dialogue]"
     )
-    lines.append(
+    audio_line = (
         f"[a_concat]apad=pad_dur={duration},atrim=duration={duration},"
         "asetpts=PTS-STARTPTS[a_dialogue]"
     )
+    lines.append(audio_line)
+    audio_lines.append(audio_line)
     limitations = (
         "Music and SFX catalogue IDs are deferred until a trusted asset resolver provides paths.",
         "pip_proof is rejected until the EDL carries an authorised visual insert asset.",
@@ -1071,6 +1161,7 @@ def compile_ffmpeg_render_plan(
         effects=tuple(rendered_effects),
         transitions=tuple(transitions),
         filter_complex=";".join(lines),
+        audio_filter_complex=";".join(audio_lines),
         video_label="v_dialogue",
         audio_label="a_dialogue",
         duration_ms=edl.duration_ms,
@@ -1078,6 +1169,7 @@ def compile_ffmpeg_render_plan(
         width=edl.width,
         height=edl.height,
         requires_source_audio=source_has_audio,
+        joint_fades=fades if source_has_audio else (),
         deferred_music_asset_ids=tuple(track.asset_id for track in edl.music),
         deferred_sfx_asset_ids=tuple(cue.asset_id for cue in edl.sfx),
         limitations=limitations,

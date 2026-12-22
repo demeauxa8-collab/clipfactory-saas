@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import os
+import re
 import tempfile
 
 import httpx
@@ -16,13 +18,21 @@ log = structlog.get_logger()
 
 
 # --- French elision repair -------------------------------------------------
-# whisper-1 returns French elisions as separate, apostrophe-less tokens
-# ("J", "ai" for "j'ai"). We stitch them back together with the typographic
-# apostrophe so both the LLM prompt text and the burned-in captions read right.
+# ASRs split elisions in two ways, and both reached the captions:
+# - whisper-1 drops the apostrophe: "J", "ai" for "j'ai", "quelqu", "un";
+# - whisper-large-v3 (OpenRouter) keeps it on the second token: "C", "'est",
+#   "d", "'arriver" (251 such tokens on the October reference source), or on
+#   the first one: "quelqu'", "un".
+# We stitch them back with the typographic apostrophe so the LLM prompt text
+# and the burned-in captions read "C'est", not "C 'EST" or "QUELQU UN".
 _APOSTROPHE = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
+_APOSTROPHES = "'’"  # noqa: RUF001
 _ELIDED_TOKENS = frozenset(
-    {"j", "l", "d", "c", "s", "n", "m", "t", "qu", "jusqu", "puisqu", "lorsqu"}
+    {"j", "l", "d", "c", "s", "n", "m", "t", "qu", "jusqu", "puisqu", "lorsqu",
+     "quelqu", "presqu"}
 )
+# English clitics large-v3 also detaches ("it" + "'s", "don" + "'t").
+_ENGLISH_CLITICS = frozenset({"s", "t", "re", "ve", "ll", "d", "m"})
 # Vowels (+ h muet) that trigger elision when they open the following word.
 _ELISION_VOWELS = "aeiouyéèêëàâîïôûùh"
 
@@ -33,8 +43,10 @@ def _elision_starts_with_vowel(word: str) -> bool:
 
 
 def _merge_two(a: TranscriptWord, b: TranscriptWord) -> TranscriptWord:
+    left = a.word.strip().rstrip(_APOSTROPHES)
+    right = b.word.strip().lstrip(_APOSTROPHES)
     return TranscriptWord(
-        word=f"{a.word.strip()}{_APOSTROPHE}{b.word.strip()}",
+        word=f"{left}{_APOSTROPHE}{right}",
         start=a.start,
         end=b.end,
         probability=min(p for p in (a.probability, b.probability) if p is not None)
@@ -42,49 +54,161 @@ def _merge_two(a: TranscriptWord, b: TranscriptWord) -> TranscriptWord:
     )
 
 
+def _joins_elision(cur: str, nxt: str) -> bool:
+    """Do these two ASR tokens spell one elided word?"""
+    left, right = cur.strip(), nxt.strip()
+    if not left or not right:
+        return False
+    bare_left = left.rstrip(_APOSTROPHES).lower()
+    if right[0] in _APOSTROPHES:
+        clitic = right.lstrip(_APOSTROPHES)
+        if not clitic or not clitic[0].isalpha():
+            return False
+        # "C" + "'est", "d" + "'arriver", "aujourd" + "'hui", "it" + "'s".
+        return (
+            bare_left in _ELIDED_TOKENS
+            or bare_left == "aujourd"
+            or (clitic.lower() in _ENGLISH_CLITICS and left[-1].isalpha())
+        )
+    if left[-1] in _APOSTROPHES:
+        # "quelqu'" + "un", "l'" + "homme".
+        return bare_left in _ELIDED_TOKENS or bare_left == "aujourd"
+    # "J" + "ai", "quelqu" + "un", "aujourd" + "hui" (no apostrophe at all).
+    if bare_left == "aujourd":
+        return right.lower() == "hui"
+    return bare_left in _ELIDED_TOKENS and _elision_starts_with_vowel(right)
+
+
+def repair_word_clock(
+    words: list[TranscriptWord],
+) -> tuple[list[TranscriptWord], dict[str, float | int]]:
+    """Make the word clock monotonic before anything cuts on it.
+
+    Words must never overlap or run backwards: the EDL compiler rejects such a
+    shot ("invalid source word timestamps") and the boundary check calls the
+    neighbour a cut word. Some upstream providers behind OpenRouter's
+    whisper-large-v3 return both errors routinely. Measured on TTDtkgCpyUk
+    (2026-12-21, 2,876 words): 75 word ends running 50 ms to 0.96 s over the
+    next word and 81 starts earlier than the previous word's; another
+    provider's pass on the same audio, the same day, had none. The patterns:
+
+    1. a word, mostly sentence-final, whose end runs over the next word's
+       start: the end is trimmed to that start (the next start is trusted);
+    2. a word whose start jumps back before the previous word's start (about
+       0.5 s, a few words into a sentence): it starts where the previous word
+       ends (the running order is trusted, the word's own end is kept).
+
+    A word squeezed to zero length is given a real span afterwards by
+    repair_zero_duration_words. A clean clock comes back unchanged. Returns
+    new objects and counts for the log.
+    """
+    out = [
+        TranscriptWord(word=w.word, start=w.start, end=max(w.end, w.start),
+                       probability=w.probability)
+        for w in words
+    ]
+    trimmed = moved = 0
+    max_shift = 0.0
+    for prev, cur in itertools.pairwise(out):
+        if cur.start < prev.start:
+            max_shift = max(max_shift, prev.end - cur.start)
+            cur.start = prev.end
+            cur.end = max(cur.end, cur.start)
+            moved += 1
+        elif cur.start < prev.end:
+            max_shift = max(max_shift, prev.end - cur.start)
+            prev.end = cur.start
+            trimmed += 1
+    return out, {"trimmed_ends": trimmed, "moved_starts": moved,
+                 "max_shift_s": round(max_shift, 3)}
+
+
 def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
-    """Rebuild French elisions that whisper-1 splits and strips of apostrophes.
+    """Rebuild the elisions (and English clitics) that ASRs split.
 
     Pure function: returns a new list; the input words are never mutated. An
-    elidable token ("j", "l", "qu", …) is fused with the following vowel-initial
-    word using U+2019 ("J" + "ai" -> "J'ai"), and the fixed "aujourd" + "hui"
-    contraction becomes "aujourd'hui". The merged word spans [start_a, end_b].
+    elidable token ("j", "l", "qu", "quelqu", …) is fused with the next token
+    when it continues the same word — vowel-initial without apostrophe
+    ("J" + "ai"), or carrying the apostrophe on either side ("C" + "'est",
+    "quelqu'" + "un") — always with U+2019. "aujourd" + "hui" becomes
+    "aujourd'hui". The merged word spans [start_a, end_b].
     """
-    if not words:
-        return []
-
-    # Pass 1 — the fixed "aujourd'hui" (aujourd is not otherwise elidable).
-    stage: list[TranscriptWord] = []
+    out: list[TranscriptWord] = []
     i, n = 0, len(words)
     while i < n:
         cur = words[i]
-        if (
-            i + 1 < n
-            and cur.word.strip().lower() == "aujourd"
-            and words[i + 1].word.strip().lower() == "hui"
-        ):
-            stage.append(_merge_two(cur, words[i + 1]))
-            i += 2
-            continue
-        stage.append(cur)
-        i += 1
-
-    # Pass 2 — elidable token + vowel-initial next word.
-    out: list[TranscriptWord] = []
-    i, m = 0, len(stage)
-    while i < m:
-        cur = stage[i]
-        if (
-            i + 1 < m
-            and cur.word.strip().lower() in _ELIDED_TOKENS
-            and _elision_starts_with_vowel(stage[i + 1].word)
-        ):
-            out.append(_merge_two(cur, stage[i + 1]))
+        if i + 1 < n and _joins_elision(cur.word, words[i + 1].word):
+            out.append(_merge_two(cur, words[i + 1]))
             i += 2
             continue
         out.append(cur)
         i += 1
     return out
+
+
+# --- Hallucinated opening ------------------------------------------------------
+# Whisper invents captions over music or silence at the start of a video. Real
+# whisper-large-v3 output of the October reference source opened on "...",
+# "Sous-titrage ST' 501" and "Merci." (24 s of junk before the first real word).
+# Only the LEADING run of such segments is removed: the same "Merci." later in
+# the video is speech.
+_HALLUCINATED_SEGMENT_RES = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"^sous[- ]?titr(age|es?|és?)\b",
+        r"amara\.org",
+        r"^merci( beaucoup)?( à tous)?[.!…]*$",
+        r"^merci d'avoir regard",
+        r"^(thank you|thanks)( (so much|very much|for watching))?[.!…]*$",
+        r"^subtitles? (by|from)\b",
+        r"^transcri(bed|ption) by\b",
+        r"^\[?(musique|music|applaudissements|applause)\]?$",
+    )
+)
+_HEAD_WINDOW_SECONDS = 90.0
+
+
+def _normalized_chars(text: str) -> str:
+    return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+
+def _is_hallucinated_head(text: str) -> bool:
+    stripped = text.strip()
+    if not _normalized_chars(stripped):
+        return True  # "...", "♪", "-"
+    return any(pattern.search(stripped) for pattern in _HALLUCINATED_SEGMENT_RES)
+
+
+def drop_hallucinated_head(
+    words: list[TranscriptWord], sentences: list[TranscriptSentence]
+) -> tuple[list[TranscriptWord], list[TranscriptSentence], list[str]]:
+    """Remove the leading run of known Whisper hallucinations (words + segments).
+
+    Words are matched to the junk by TEXT, not time: large-v3's word clocks can
+    lie outside their own segment ("Sous" at 18.32 s in a segment ending at
+    18.46 s that started at 3.18 s). Returns (words, sentences, removed_texts).
+    """
+    head: list[TranscriptSentence] = []
+    for sentence in sentences:
+        if sentence.start > _HEAD_WINDOW_SECONDS or not _is_hallucinated_head(sentence.text):
+            break
+        head.append(sentence)
+    if not head:
+        return words, sentences, []
+    target = "".join(_normalized_chars(sentence.text) for sentence in head)
+    consumed, matched = 0, ""
+    for word in words:
+        piece = _normalized_chars(word.word)
+        if piece and not target.startswith(matched + piece):
+            break
+        matched += piece
+        consumed += 1
+        if matched == target:
+            break
+    if matched != target:
+        # The words do not spell the junk: keep everything rather than guess.
+        return words, sentences, []
+    return words[consumed:], sentences[len(head):], [sentence.text for sentence in head]
 
 
 async def _extract_audio(src_path: str, ffmpeg_bin: str) -> str:
@@ -233,8 +357,16 @@ def build_transcript(
             ))
         except (TypeError, ValueError):
             continue
-    words = repair_zero_duration_words(merge_french_elisions([w for w in words if w.word]))
+    words, clock = repair_word_clock([w for w in words if w.word])
+    if clock["trimmed_ends"] or clock["moved_starts"]:
+        log.warning("transcribe.word_clock_repaired", backend=backend, words=len(words),
+                    **clock)
+    words = repair_zero_duration_words(merge_french_elisions(words))
     sentences = parse_sentences(raw_segments)
+    words, sentences, removed = drop_hallucinated_head(words, sentences)
+    if removed:
+        log.warning("transcribe.hallucinated_head_removed", backend=backend,
+                    segments=len(removed), texts=[text[:60] for text in removed])
     log.info("transcribe.done", backend=backend, words=len(words),
              sentences=len(sentences), language=language)
     if not sentences:
@@ -259,8 +391,14 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
                             language=getattr(resp, "language", None), backend="openai")
 
 
-async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcript:
-    """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply."""
+async def _transcribe_openrouter(
+    audio_path: str, settings: object, language: str | None = None
+) -> Transcript:
+    """OpenRouter STT: OpenAI-compatible multipart request and verbose_json reply.
+
+    ``language`` (ISO 639-1) pins the spoken language: without it large-v3
+    translated a French source into English on the October experiment.
+    """
     url = settings.openrouter_base_url.rstrip("/") + "/audio/transcriptions"
     headers = {"Authorization": f"Bearer {settings.openrouter_api_key}"}
     data = {
@@ -268,6 +406,8 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
         "response_format": "verbose_json",
         "timestamp_granularities[]": ["word", "segment"],
     }
+    if language:
+        data["language"] = language
     async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=20.0)) as client:
         with open(audio_path, "rb") as fh:
             resp = await client.post(
@@ -277,6 +417,9 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
     if resp.status_code != 200:
         raise RuntimeError(f"openrouter_transcription_http_{resp.status_code}")
     payload = resp.json()
+    returned = payload.get("language")
+    if language and returned and str(returned).lower()[:2] != language[:2]:
+        log.warning("transcribe.language_mismatch", requested=language, returned=returned)
     raw_words = payload.get("words")
     if not raw_words and isinstance(payload.get("segments"), list):
         raw_words = [w for s in payload["segments"] for w in (s.get("words") or [])]
@@ -289,9 +432,12 @@ async def _transcribe_openrouter(audio_path: str, settings: object) -> Transcrip
 
 async def transcribe(
     audio_or_video_path: str, *, trace_ctx: JobContext | None = None,
+    language: str | None = None,
 ) -> Transcript:
     settings = get_settings()
     audio_path = await _extract_audio(audio_or_video_path, settings.ffmpeg_bin)
+    if trace_ctx is not None or language:
+        log.info("transcribe.language_hint", language=language)
 
     async def observed(backend, model, call, *, fallback=False):
         metadata = {
@@ -312,18 +458,28 @@ async def transcribe(
                         model=model, model_source="request")
         return result
 
+    def can_fall_back(backend: str, exc: Exception) -> bool:
+        """The whisper-1 fallback needs both the switch and an OpenAI key."""
+        if not settings.asr_fallback_to_openai:
+            return False
+        if not getattr(settings, "openai_api_key", ""):
+            log.warning("transcribe.fallback_unavailable", backend=backend,
+                        error_type=type(exc).__name__, reason="no_openai_api_key")
+            return False
+        log.warning(f"transcribe.{backend}_failed", error_type=type(exc).__name__)
+        return True
+
     fallback = False
     try:
         if settings.asr_backend == "openrouter":
             try:
                 return await observed(
                     "openrouter", settings.openrouter_transcribe_model,
-                    lambda: _transcribe_openrouter(audio_path, settings),
+                    lambda: _transcribe_openrouter(audio_path, settings, language),
                 )
             except Exception as exc:
-                if not settings.asr_fallback_to_openai:
+                if not can_fall_back("openrouter", exc):
                     raise
-                log.warning("transcribe.openrouter_failed", error_type=type(exc).__name__)
                 fallback = True
         if settings.asr_backend == "mlx_whisper":
             try:
@@ -333,9 +489,8 @@ async def transcribe(
                     lambda: transcribe_mlx(audio_path, settings.mlx_whisper_model),
                 )
             except Exception as exc:
-                if not settings.asr_fallback_to_openai:
+                if not can_fall_back("mlx", exc):
                     raise
-                log.warning("transcribe.mlx_failed", error_type=type(exc).__name__)
                 fallback = True
         return await observed(
             "openai", settings.openai_transcribe_model,

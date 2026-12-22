@@ -16,6 +16,7 @@ def _settings(**overrides):
         openrouter_api_key="test-key",
         openrouter_transcribe_model="openai/whisper-large-v3",
         openai_transcribe_model="whisper-1",
+        openai_api_key="sk-test",
         asr_fallback_to_openai=True,
     )
     base.update(overrides)
@@ -139,3 +140,27 @@ async def test_openrouter_failure_falls_back_or_raises(monkeypatch, tmp_path):
                 await transcribe.transcribe("unused")
         else:
             assert await transcribe.transcribe("unused") == expected
+
+
+@pytest.mark.asyncio
+async def test_no_openai_key_means_no_fallback_and_a_logged_reason(monkeypatch, tmp_path, capsys):
+    audio = tmp_path / "audio.mp3"
+    audio.write_bytes(b"test")
+
+    async def extract(*_):
+        return str(audio)
+
+    async def openrouter(*_):
+        raise RuntimeError("openrouter down")
+
+    async def openai(*_):
+        raise AssertionError("whisper-1 must not be called without a key")
+
+    monkeypatch.setattr(transcribe, "get_settings",
+                        lambda: _settings(openai_api_key="", asr_fallback_to_openai=True))
+    monkeypatch.setattr(transcribe, "_extract_audio", extract)
+    monkeypatch.setattr(transcribe, "_transcribe_openrouter", openrouter)
+    monkeypatch.setattr(transcribe, "_transcribe_openai", openai)
+    with pytest.raises(RuntimeError, match="openrouter down"):
+        await transcribe.transcribe("unused")
+    assert "transcribe.fallback_unavailable" in capsys.readouterr().out

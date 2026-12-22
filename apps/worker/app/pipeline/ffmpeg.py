@@ -6,8 +6,9 @@ import math
 import os
 import re
 import signal
+import time
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,9 +25,22 @@ class FFmpegError(RuntimeError):
     pass
 
 
-LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1.5:LRA=11"
+# Delivery loudness: -14 LUFS integrated, -1 dBTP. The EDL renderer measures
+# the edited dialogue first and normalises in a second, linear pass; this
+# single-pass dynamic filter is only the fallback (and the legacy renderers').
+LOUDNORM_TARGET_I = -14.0
+LOUDNORM_TARGET_TP = -1.0
+LOUDNORM_TARGET_LRA = 11.0
+LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
+# Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
+# the master keeps headroom: High profile, CRF 18, 192 kb/s AAC.
+DELIVERY_X264_ARGS = (
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+    "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.1",
+)
+DELIVERY_AAC_ARGS = ("-c:a", "aac", "-b:a", "192k")
 
 # Intentional dip-to-white at a montage joint: the outgoing segment fades to
 # white over its last WHITE_DIP_SECONDS and the incoming one fades in from white
@@ -61,6 +75,69 @@ class RenderQualityReport:
     black_intervals: tuple[tuple[float, float], ...] = ()
     silence_intervals: tuple[tuple[float, float], ...] = ()
     max_volume_db: float | None = None
+    # EBU R128 measurements of the delivered file (reported, not gated).
+    integrated_lufs: float | None = None
+    true_peak_dbfs: float | None = None
+
+
+@dataclass(frozen=True)
+class LoudnessMeasurement:
+    """First-pass loudnorm analysis of the edited dialogue."""
+
+    input_i: float
+    input_tp: float
+    input_lra: float
+    input_thresh: float
+    target_offset: float
+
+
+_LOUDNORM_JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
+_EBUR128_I_RE = re.compile(r"Integrated loudness:\s*I:\s*(-?\d+(?:\.\d+)?|-inf)\s*LUFS")
+_EBUR128_TP_RE = re.compile(r"True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?|-inf)\s*dBFS")
+
+
+def parse_loudnorm_measurement(stderr: str) -> LoudnessMeasurement | None:
+    """The last loudnorm JSON block, or None when absent or not finite (silence)."""
+    blocks = _LOUDNORM_JSON_RE.findall(stderr or "")
+    if not blocks:
+        return None
+    try:
+        data = json.loads(blocks[-1])
+        values = {
+            name: float(data[name])
+            for name in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+        }
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not all(math.isfinite(value) for value in values.values()):
+        return None
+    return LoudnessMeasurement(**values)
+
+
+def two_pass_loudnorm_filter(measured: LoudnessMeasurement) -> str:
+    """Second pass: linear gain from the measurement (loudnorm itself falls back
+    to dynamic mode if a linear gain would break the true-peak ceiling)."""
+    return (
+        f"loudnorm=I={_ffmpeg_number(LOUDNORM_TARGET_I, label='target')}"
+        f":TP={_ffmpeg_number(LOUDNORM_TARGET_TP, label='true peak')}"
+        f":LRA={_ffmpeg_number(LOUDNORM_TARGET_LRA, label='range')}"
+        f":measured_I={_ffmpeg_number(measured.input_i, label='measured I')}"
+        f":measured_TP={_ffmpeg_number(measured.input_tp, label='measured TP')}"
+        f":measured_LRA={_ffmpeg_number(measured.input_lra, label='measured LRA')}"
+        f":measured_thresh={_ffmpeg_number(measured.input_thresh, label='measured threshold')}"
+        f":offset={_ffmpeg_number(measured.target_offset, label='offset')}"
+        ":linear=true"
+    )
+
+
+def _parse_ebur128_summary(stderr: str) -> tuple[float | None, float | None]:
+    def last(pattern: re.Pattern[str]) -> float | None:
+        found = pattern.findall(stderr or "")
+        if not found or found[-1] == "-inf":
+            return None
+        return float(found[-1])
+
+    return last(_EBUR128_I_RE), last(_EBUR128_TP_RE)
 
 
 async def _run(
@@ -521,6 +598,7 @@ async def validate_rendered_clip(
 
     mean_volume = None
     max_volume = None
+    integrated_lufs = true_peak = None
     black: tuple[tuple[float, float], ...] = ()
     silences: tuple[tuple[float, float], ...] = ()
     if probe.has_audio and probe.has_video:
@@ -528,7 +606,7 @@ async def validate_rendered_clip(
             code, _, diagnostic = await _run([
                 get_settings().ffmpeg_bin, "-hide_banner", "-nostats", "-i", path,
                 "-vf", "scale=320:-2,blackdetect=d=0.1:pix_th=0.10",
-                "-af", "silencedetect=noise=-50dB:d=0.2,volumedetect",
+                "-af", "silencedetect=noise=-50dB:d=0.2,volumedetect,ebur128=peak=true",
                 "-f", "null", "-",
             ])
             if code != 0:
@@ -537,6 +615,7 @@ async def validate_rendered_clip(
             peak_match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", diagnostic)
             mean_volume = float(mean_match.group(1)) if mean_match else None
             max_volume = float(peak_match.group(1)) if peak_match else None
+            integrated_lufs, true_peak = _parse_ebur128_summary(diagnostic)
             black = tuple((float(m[1]), float(m[2])) for m in _BLACK_RE.finditer(diagnostic))
             silences = tuple(
                 (s.start, s.end)
@@ -580,10 +659,110 @@ async def validate_rendered_clip(
         black_intervals=black,
         silence_intervals=silences,
         max_volume_db=max_volume,
+        integrated_lufs=integrated_lufs,
+        true_peak_dbfs=true_peak,
     )
 
 
 # ---------------- download ----------------
+
+# The vertical crop keeps 9/16 of the source height, i.e. ~31% of a 16:9 frame.
+# From 720p that slice is 405 px wide and must be upscaled x2.67 to 1080 px;
+# from 1080p it is 607 px (x1.78). The cap stays configurable for slow links.
+DEFAULT_SOURCE_MAX_HEIGHT = 1080
+SOURCE_MEDIA_EXTENSIONS = frozenset({".mp4", ".mkv", ".webm", ".mov"})
+
+
+class YtDlpError(FFmpegError):
+    """yt-dlp could not fetch the source; ``category`` says why, in closed terms."""
+
+    def __init__(self, message: str, *, category: str, stderr_tail: str = "") -> None:
+        super().__init__(message)
+        self.category = category
+        self.stderr_tail = stderr_tail
+
+
+# Ordered: the first matching rule wins, so specific causes (geo, login) beat the
+# generic HTTP 403 that YouTube attaches to several of them. Patterns are
+# lower-case substrings of yt-dlp's English error lines.
+_YT_DLP_ERROR_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("geo_restricted", (
+        "not available in your country", "geo restriction", "geo-restricted",
+        "blocked it in your country", "not made this video available in your country",
+    )),
+    ("login_required", (
+        "sign in to confirm", "confirm you’re not a bot", "confirm you're not a bot",  # noqa: RUF001
+        "login required", "requires login", "use --cookies", "private video",
+        "members-only", "join this channel", "this video is only available for registered",
+        "age-restricted", "confirm your age", "inappropriate for some users",
+    )),
+    ("live_or_premiere", (
+        "live event will begin", "this live event", "premieres in",
+        "live stream recording is not available",
+    )),
+    ("format_unavailable", ("requested format is not available", "no video formats found")),
+    ("unavailable", (
+        "video unavailable", "this video is unavailable", "has been removed",
+        "no longer available", "account associated with this video has been terminated",
+        "this video does not exist", "http error 404", "404: not found",
+        "is not available",
+    )),
+    ("rate_limited", ("http error 429", "too many requests", "rate-limit", "rate limit")),
+    ("http_403", ("http error 403", "403: forbidden")),
+    ("unsupported_url", ("unsupported url",)),
+    ("network", (
+        "unable to download webpage", "connection reset", "connection refused",
+        "timed out", "temporary failure in name resolution", "nodename nor servname",
+        "network is unreachable", "ssl:", "unable to connect",
+    )),
+)
+_YT_DLP_ERROR_LINE_RE = re.compile(r"^ERROR:\s*(.+)$", re.MULTILINE)
+
+
+def classify_yt_dlp_error(stderr: str) -> str:
+    """Map yt-dlp stderr to one closed category (``unknown`` when nothing fits).
+
+    The category is what an operator needs first ("cookies expired" and "video
+    deleted" call for opposite actions); the raw stderr still goes to the logs.
+    """
+    text = (stderr or "").lower()
+    if not text.strip():
+        return "unknown"
+    for category, needles in _YT_DLP_ERROR_RULES:
+        if any(needle in text for needle in needles):
+            return category
+    return "unknown"
+
+
+def summarize_yt_dlp_error(stderr: str, *, max_chars: int = 300) -> str:
+    """The last ``ERROR:`` line yt-dlp printed (or the last non-empty line)."""
+    errors = _YT_DLP_ERROR_LINE_RE.findall(stderr or "")
+    if errors:
+        line = errors[-1]
+    else:
+        lines = [item.strip() for item in (stderr or "").splitlines() if item.strip()]
+        line = lines[-1] if lines else "no output"
+    return line.strip()[:max_chars]
+
+
+def yt_dlp_format_selectors(max_height: int) -> tuple[str, str]:
+    """H.264 first (cheap to decode, universally playable), then any MP4 codec."""
+    if not 240 <= int(max_height) <= 2160:
+        raise ValueError("source max height must be within [240, 2160]")
+    height = int(max_height)
+    return (
+        f"bv*[height<={height}][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/"
+        f"b[height<={height}]/best[ext=mp4]/best",
+        f"bv*[height<={height}][ext=mp4]+ba[ext=m4a]/b[height<={height}]/best[ext=mp4]/best",
+    )
+
+
+def find_source_media(out_dir: str) -> list[Path]:
+    return [
+        p for p in Path(out_dir).glob("source.*")
+        if p.stem == "source" and p.suffix in SOURCE_MEDIA_EXTENSIONS
+        and p.is_file() and p.stat().st_size > 0
+    ]
 
 
 async def yt_dlp_download(url: str, out_dir: str) -> str:
@@ -592,19 +771,16 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
 
     # Idempotent re-runs: reuse a source already sitting in the workdir instead
     # of re-hitting YouTube (repeated downloads of the same video get 403'd).
-    media_extensions = {".mp4", ".mkv", ".webm", ".mov"}
-    cached = [
-        p for p in Path(out_dir).glob("source.*")
-        if p.stem == "source" and p.suffix in media_extensions and p.stat().st_size > 0
-    ]
+    cached = find_source_media(out_dir)
     if cached:
         return str(cached[0].resolve())
 
     out_template = os.path.join(out_dir, "source.%(ext)s")
-    formats = (
-        "bv*[height<=720][vcodec^=avc1][ext=mp4]+ba[ext=m4a]/b[height<=720]/best[ext=mp4]/best",
-        "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/best[ext=mp4]/best",
+    formats = yt_dlp_format_selectors(
+        getattr(settings, "source_max_height", DEFAULT_SOURCE_MAX_HEIGHT)
     )
+    err = ""
+    categories: list[str] = []
     for format_selection in formats:
         cmd = [
             settings.yt_dlp_bin,
@@ -629,19 +805,29 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
         if settings.yt_dlp_cookies_from_browser:
             cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
         cmd.append(url)
-        code, _, err = await _run(cmd)
+        try:
+            code, _, err = await _run(cmd)
+        except FFmpegError as exc:
+            # Our own subprocess guard: a stalled download or a missing binary.
+            category = "timeout" if "timed out" in str(exc) else "tool_unavailable"
+            raise YtDlpError(f"[{category}] {exc}", category=category) from exc
         if code == 0:
-            candidates = [
-                p for p in Path(out_dir).glob("source.*")
-                if p.stem == "source" and p.suffix in media_extensions and p.stat().st_size > 0
-            ]
+            candidates = find_source_media(out_dir)
             if not candidates:
-                raise FFmpegError("yt-dlp produced no output file")
+                raise YtDlpError("yt-dlp produced no output file", category="no_output")
             return str(candidates[0].resolve())
+        categories.append(classify_yt_dlp_error(err))
         for partial in Path(out_dir).glob("source.*"):
             if partial.is_file():
                 partial.unlink()
-    raise FFmpegError(f"yt-dlp failed: {err.strip()[-2000:]}")
+    # The last attempt is the most permissive selector; if its stderr names no
+    # known cause, the first attempt's diagnosis is still better than nothing.
+    category = next((c for c in reversed(categories) if c != "unknown"), "unknown")
+    raise YtDlpError(
+        f"[{category}] yt-dlp: {summarize_yt_dlp_error(err)}",
+        category=category,
+        stderr_tail=err.strip()[-2000:],
+    )
 
 
 # ---------------- download: audience heatmap (bonus) ----------------
@@ -725,6 +911,58 @@ async def fetch_audience_heatmap(url: str, out_dir: str) -> list[dict[str, float
     except OSError:
         pass
     return points
+
+
+# ---------------- download: spoken language (ASR hint) ----------------
+
+LANGUAGE_CACHE_FILENAME = "language.json"
+_LANGUAGE_RE = re.compile(r"^([A-Za-z]{2,3})(?:[-_][A-Za-z0-9]{2,8})*$")
+
+
+_NO_LANGUAGE = frozenset({"na", "none", "null", "und", "zxx", "mul"})
+
+
+def normalize_language_code(raw: object) -> str | None:
+    """"fr", "fr-FR", "en-US" -> "fr", "en"; anything else (NA, empty) -> None."""
+    match = _LANGUAGE_RE.match(str(raw or "").strip())
+    if match is None or match.group(1).lower() in _NO_LANGUAGE:
+        return None
+    return match.group(1).lower()
+
+
+async def fetch_source_language(url: str, out_dir: str) -> str | None:
+    """The language YouTube declares for the video, as an ISO 639-1 code.
+
+    whisper-large-v3 without a language parameter translated a French source
+    into English (October experiment). The ASR gets this hint when it exists;
+    like the heatmap it is best effort: None on any failure, cached in the
+    workdir (the golden harness preloads it from the frozen source's metadata).
+    """
+    cache = Path(out_dir) / LANGUAGE_CACHE_FILENAME
+    try:
+        payload = json.loads(cache.read_text(encoding="utf-8"))
+        if isinstance(payload, dict) and "language" in payload:
+            return normalize_language_code(payload["language"])
+    except (OSError, ValueError):
+        pass
+    settings = get_settings()
+    cmd = [settings.yt_dlp_bin, "--skip-download", "--no-playlist", "--quiet",
+           "--no-warnings", "--print", "%(language)s"]
+    if settings.yt_dlp_cookies_from_browser:
+        cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
+    cmd.append(url)
+    try:
+        code, stdout, _ = await _run(cmd, timeout_seconds=HEATMAP_TIMEOUT_SECONDS)
+    except Exception:
+        return None
+    if code != 0:
+        return None
+    language = normalize_language_code(stdout.strip().splitlines()[-1] if stdout.strip() else "")
+    try:
+        cache.write_text(json.dumps({"language": language}), encoding="utf-8")
+    except OSError:
+        pass
+    return language
 
 
 # ---------------- render: single-window ----------------
@@ -1229,6 +1467,7 @@ def _resolved_audio_mix_graph(
     first_input_index: int,
     dialogue_label: str,
     source_has_audio: bool,
+    loudnorm_filter: str | None = None,
 ) -> tuple[list[str], list[str]]:
     """Build trusted asset inputs and the final dialogue/music/SFX master.
 
@@ -1365,7 +1604,7 @@ def _resolved_audio_mix_graph(
         )
         loudnorm = f"loudnorm=I={target_lufs}:TP={true_peak}:LRA=11"
     else:
-        loudnorm = LOUDNORM_FILTER
+        loudnorm = loudnorm_filter or LOUDNORM_FILTER
     audio_finish = (
         f"{loudnorm},aresample={OUTPUT_AUDIO_SAMPLE_RATE},"
         "aformat=sample_rates=48000:channel_layouts=stereo"
@@ -1382,6 +1621,30 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
+async def _measure_dialogue_loudness(
+    plan, *, source: str, ffmpeg_bin: str
+) -> tuple[LoudnessMeasurement | None, str]:
+    """Pass 1: decode only the edited dialogue and let loudnorm analyse it."""
+    graph = (
+        f"{plan.audio_filter_complex};[{plan.audio_label}]"
+        f"loudnorm=I={_ffmpeg_number(LOUDNORM_TARGET_I, label='target')}"
+        f":TP={_ffmpeg_number(LOUDNORM_TARGET_TP, label='true peak')}"
+        f":LRA={_ffmpeg_number(LOUDNORM_TARGET_LRA, label='range')}"
+        ":print_format=json[a_loudness_probe]"
+    )
+    # loudnorm prints its analysis at the info level: no "-loglevel error".
+    code, _, err = await _run([
+        ffmpeg_bin, "-hide_banner", "-nostats", *plan.input_args(source),
+        "-filter_complex", graph, "-map", "[a_loudness_probe]", "-f", "null", "-",
+    ])
+    if code != 0:
+        return None, f"measure_failed:{err.strip()[-200:]}"
+    measured = parse_loudnorm_measurement(err)
+    if measured is None:
+        return None, "measurement_missing_or_not_finite"
+    return measured, ""
+
+
 async def render_compiled_edl(
     *,
     source: str,
@@ -1392,6 +1655,7 @@ async def render_compiled_edl(
     audio_plan: AudioRenderPlan | None = None,
     ffmpeg_bin: str | None = None,
     ffprobe_bin: str | None = None,
+    render_log: dict | None = None,
 ) -> float:
     """Execute a validated V2 EDL as one island-aware FFmpeg render.
 
@@ -1400,6 +1664,11 @@ async def render_compiled_edl(
     vocabularies.  External music/SFX IDs are deliberately rejected here until
     a trusted asset resolver supplies concrete inputs; they are never ignored
     and an LLM-provided path can never reach this command.
+
+    Dialogue loudness is normalised in two passes: the edited dialogue chain is
+    measured alone first (audio decode only), then the encode applies a linear
+    gain to -14 LUFS / -1 dBTP. ``render_log`` (optional) receives the mode,
+    the measurement and the elapsed time of each pass.
     """
     from .edl_render import EDLRenderError, compile_ffmpeg_render_plan
 
@@ -1426,6 +1695,24 @@ async def render_compiled_edl(
             "EDL contains unresolved audio catalogue assets; resolve them before rendering"
         )
 
+    loudnorm_filter = None
+    loudness_log: dict = {"mode": "none" if not source_probe.has_audio else "single_pass"}
+    if source_probe.has_audio and audio_plan is None:
+        measure_started = time.monotonic()
+        measured, reason = await _measure_dialogue_loudness(
+            plan, source=source, ffmpeg_bin=ffmpeg_bin
+        )
+        loudness_log["measure_seconds"] = round(time.monotonic() - measure_started, 3)
+        if measured is not None:
+            loudnorm_filter = two_pass_loudnorm_filter(measured)
+            loudness_log.update(mode="two_pass", measurement=asdict(measured))
+        else:
+            # Explicit, recorded degradation: the clip keeps the dynamic
+            # single-pass normalisation rather than being lost.
+            loudness_log.update(mode="single_pass_fallback", reason=reason)
+    if render_log is not None:
+        render_log["loudnorm"] = loudness_log
+
     graph_parts = [plan.filter_complex]
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
@@ -1439,6 +1726,7 @@ async def render_compiled_edl(
         first_input_index=len(plan.inputs),
         dialogue_label=plan.audio_label,
         source_has_audio=source_probe.has_audio,
+        loudnorm_filter=loudnorm_filter,
     )
     graph_parts.extend(audio_graph)
     intended_seconds = edl.duration_frames / edl.fps
@@ -1459,26 +1747,12 @@ async def render_compiled_edl(
         video_map,
         "-map",
         "[a_edl_out]",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "20",
-        "-pix_fmt",
-        "yuv420p",
-        "-profile:v",
-        "main",
-        "-level",
-        "4.1",
+        *DELIVERY_X264_ARGS,
         "-r",
         str(edl.fps),
         "-frames:v",
         str(edl.duration_frames),
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
+        *DELIVERY_AAC_ARGS,
         "-ar",
         str(OUTPUT_AUDIO_SAMPLE_RATE),
         "-ac",
@@ -1487,7 +1761,10 @@ async def render_compiled_edl(
         "+faststart",
         str(output),
     ]
+    encode_started = time.monotonic()
     code, _, err = await _run(cmd)
+    if render_log is not None:
+        render_log["encode_seconds"] = round(time.monotonic() - encode_started, 3)
     if code != 0 or not output.exists():
         raise FFmpegError(f"EDL render failed: {err.strip()[-1200:]}")
 

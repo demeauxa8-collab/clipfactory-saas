@@ -1,8 +1,8 @@
 {
   "locale": "fr",
   "meta": {
-    "title": "ClipFactory — Un lien. Le montage d’un pro.",
-    "description": "ClipFactory est un monteur IA pour vidéos longues. Colle un lien YouTube, décris ta campagne : il regarde toute la vidéo, choisit les moments qui la servent et te rend des clips verticaux sous-titrés, avec la raison de chaque choix."
+    "title": "ClipFactory — Outil de clipping IA pour clippeurs",
+    "description": "Outil de clipping IA : colle un lien YouTube, décris ta campagne et reçois des clips verticaux sous-titrés, avec la raison de chaque choix."
   },
   "nav": {
     "aria": "Navigation principale",
@@ -449,10 +449,14 @@
     "legal": "Légal",
     "faq": "Questions",
     "about": "À propos",
-    "terms": "Conditions",
+    "terms": "CGU",
     "privacy": "Confidentialité",
     "tagline": "Toute l’histoire, au mot près.",
     "photos": "Photos d’illustration : Cody Board (Unsplash), cottonbro studio (Pexels).",
-    "contact": "Nous écrire"
+    "contact": "Nous écrire",
+    "sales": "CGV",
+    "notice": "Mentions légales",
+    "guides": "Guides",
+    "clippingIa": "Clipping IA"
   }
 }

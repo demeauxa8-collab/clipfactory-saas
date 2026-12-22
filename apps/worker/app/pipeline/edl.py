@@ -47,6 +47,7 @@ TransitionKind = Literal[
     "reveal",
     "contrast",
     "hard_impact",
+    "white_dip",
 ]
 CaptionTheme = Literal[
     "hook_bold",
@@ -82,7 +83,7 @@ SUPPORTED_EFFECTS = frozenset(
     }
 )
 SUPPORTED_TRANSITIONS = frozenset(
-    {"hard_cut", "time_jump", "reveal", "contrast", "hard_impact"}
+    {"hard_cut", "time_jump", "reveal", "contrast", "hard_impact", "white_dip"}
 )
 SUPPORTED_CAPTION_THEMES = frozenset(
     {"hook_bold", "standard_karaoke", "proof_clean", "reaction_pop", "none"}
@@ -96,6 +97,9 @@ MIN_SPEED = 0.5
 MAX_SPEED = 2.0
 MAX_PRE_ROLL_MS = 250
 MAX_POST_ROLL_MS = 400
+# An acoustic onset may sit at most this far before the ASR start of the first
+# word, and never inside the first half of the previous word (see onset.py).
+MAX_ONSET_ADVANCE_MS = 150
 MAX_EFFECT_DURATION_MS = 1_500
 MAX_MUSIC_TRACKS = 2
 MAX_SFX_CUES = 12
@@ -164,6 +168,10 @@ class EditShotIntent:
     speed: float = 1.0
     pre_roll_ms: int = 0
     post_roll_ms: int = 120
+    # Absolute source millisecond where the first word's attack was measured on
+    # the audio, when the ASR start is late. It replaces the pre-roll: the shot
+    # starts exactly there (code-measured, never model-provided).
+    onset_ms: int | None = None
 
 
 @dataclass(frozen=True)
@@ -259,6 +267,7 @@ class CompiledShot:
     transition_out: TransitionKind
     caption_theme: CaptionTheme
     word_occurrences: tuple[CompiledWordOccurrence, ...]
+    onset_ms: int | None = None
 
     @property
     def source_duration_ms(self) -> int:
@@ -453,6 +462,8 @@ def _validate_shot_intent(
         raise EDLValidationError(
             f"shot {shot.shot_id}: post_roll_ms must be in [0, {MAX_POST_ROLL_MS}]"
         )
+    if shot.onset_ms is not None:
+        _validate_onset(shot, transcript=transcript)
     if len(shot.effects) > MAX_EFFECTS_PER_SHOT:
         raise EDLValidationError(
             f"shot {shot.shot_id}: at most {MAX_EFFECTS_PER_SHOT} effects are allowed"
@@ -503,6 +514,28 @@ def _validate_shot_intent(
         edge="end",
         shot_id=shot.shot_id,
     )
+
+
+def _validate_onset(shot: EditShotIntent, *, transcript: Transcript) -> None:
+    """An onset only moves the start earlier, a little, and never into the body
+    of the previous word: the audio may correct the ASR clock, not the edit."""
+    onset = shot.onset_ms
+    if not isinstance(onset, int) or isinstance(onset, bool):
+        raise EDLValidationError(f"shot {shot.shot_id}: onset_ms must be an integer")
+    if shot.pre_roll_ms:
+        raise EDLValidationError(f"shot {shot.shot_id}: onset_ms replaces pre_roll_ms")
+    first_start = round(transcript.words[shot.from_word_id].start * 1000)
+    if not 0 <= first_start - onset <= MAX_ONSET_ADVANCE_MS:
+        raise EDLValidationError(
+            f"shot {shot.shot_id}: onset_ms must lie within {MAX_ONSET_ADVANCE_MS}ms "
+            "before the first word"
+        )
+    if shot.from_word_id > 0:
+        previous = transcript.words[shot.from_word_id - 1]
+        if onset < round((previous.start + previous.end) / 2 * 1000):
+            raise EDLValidationError(
+                f"shot {shot.shot_id}: onset_ms reaches into the previous word"
+            )
 
 
 def _validate_range(
@@ -613,7 +646,10 @@ def _scoped_source_bounds(
     scope_end = round(transcript.words[allowed_range.to_word_id].end * 1000)
 
     source_in = first_start
-    if intent.pre_roll_ms and intent.from_word_id > 0:
+    if intent.onset_ms is not None:
+        # Validated against the previous word in _validate_onset.
+        source_in = intent.onset_ms
+    elif intent.pre_roll_ms and intent.from_word_id > 0:
         previous_end = round(transcript.words[intent.from_word_id - 1].end * 1000)
         # An overlap means any positive lower boundary would cut the selected
         # first word; do not trade it away for an artificial roll.
@@ -830,7 +866,10 @@ def compile_edit_intent(
         if edit_scope is None:
             # Preserve the original V2 behaviour outside a scoped edit: rolls
             # are a creative timing choice and may include neighbouring audio.
-            source_in = max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
+            source_in = (
+                intent.onset_ms if intent.onset_ms is not None
+                else max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
+            )
             source_out = min(
                 source_duration_ms,
                 round(last_word.end * 1000) + intent.post_roll_ms,
@@ -914,6 +953,7 @@ def compile_edit_intent(
                 transition_out=intent.transition_out,
                 caption_theme=intent.caption_theme,
                 word_occurrences=tuple(occurrences),
+                onset_ms=intent.onset_ms,
             )
         )
         timeline_cursor_frames = timeline_out_frame

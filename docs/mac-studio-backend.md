@@ -183,6 +183,8 @@ Valeurs à **ajuster pour le Mac Studio** (édite les fichiers sans les afficher
 
 ## 6. Développement n°1 : la transcription locale (MLX)
 
+> **État au 21/12/2026** : la prod transcrit avec `ASR_BACKEND=openrouter` (`openai/whisper-large-v3`, défaut du code et `[stages.transcription]` du lock) ; whisper-1 est le repli (`[stages.transcription_fallback]`, `OPENAI_API_KEY` facultative, arrêt le 26/02/2027) ; MLX reste enfichable (`mlx_whisper`). La spec ci-dessous est l'historique de la construction du backend MLX.
+
 ### Ce qui existe
 `apps/worker/app/pipeline/transcribe.py` → `async def transcribe(path) -> Transcript` : extrait l'audio en mp3 mono 16 kHz, appelle OpenAI `whisper-1` avec `response_format="verbose_json"` et `timestamp_granularities=["word", "segment"]`, construit `Transcript` (mots + phrases), fusionne les élisions françaises (`merge_french_elisions`). La branche de consolidation (PR #8) ajoute une correction des mots de durée nulle. **Tout le reste du pipeline suppose des timestamps au mot fiables : c'est l'horloge des coupes.**
 

@@ -74,7 +74,7 @@ UI V1 doit juste permettre de tester le produit :
 | Plan unique | Starter 29€ / 300 credits / 30 min / 3 clips / 1 concurrent |
 | Billing | Stripe Checkout + webhook + credit grant idempotent |
 | Campagnes | Tables + form simple, attachée à chaque job |
-| Pipeline | Story-first (≥ 5 min) + simple (< 5 min), **montage multi-segments 1-3 moments** (`link_reason` obligatoire), transitions par joint (cut sec / dip-to-white 0,10 s selon continuité), crossfade audio 150 ms, cadrage face-crop par segment, captions FR karaoké, anti-hallucination verify |
+| Pipeline | Story-first (≥ 5 min) + simple (< 5 min), **montage multi-segments 1-3 moments** (`link_reason` obligatoire), transitions par joint (cut sec / dip-to-white 0,10 s selon continuité), fondus audio de joint 40 ms dans le silence (8 ms sur la parole), cadrage face-crop par segment, captions FR karaoké, anti-hallucination verify |
 | Vision | Vision cheap globale + vision deep top 5 arcs (gemini-2.5-flash via OpenRouter, `reasoning` désactivé), renvoie `face_center_x` + `burned_captions` par segment |
 | Score expliqué | Story (montage-v2) : visual 28 / hook 20 / payoff 18 / fit 12 / continuity 12 / retention 10 ; campaign_fit = 0.5 auto-éval LLM + 0.5 mots-clés flous ; simple : hook 35 / emotion 20 / visual 25 / fit 15 / editing 5 |
 | Mémoire campagne | Feedback good/bad stocké, pas encore d'apprentissage auto |
@@ -111,13 +111,13 @@ UI V1 doit juste permettre de tester le produit :
 ## Décisions techniques (statut au 2026-07-08)
 
 Tranchées :
-- ~~Choix providers LLM~~ → OpenRouter primary. **Config validée en réel (2026-07)** : `google/gemini-2.5-flash` sur les 3 rôles (texte, vision cheap, vision deep) avec `reasoning:{max_tokens:0}`. Le mix économique DeepSeek texte + Qwen vision cheap reste une optimisation à re-benchmarker. Fallback Anthropic Haiku 4.5 configuré mais désactivé (pas de clé). Transcription : OpenAI `whisper-1` (word timestamps obligatoires).
+- ~~Choix providers LLM~~ → OpenRouter primary. **Config validée en réel (2026-07)** : `google/gemini-2.5-flash` sur les 3 rôles (texte, vision cheap, vision deep) avec `reasoning:{max_tokens:0}`. Le mix économique DeepSeek texte + Qwen vision cheap reste une optimisation à re-benchmarker. Fallback Anthropic Haiku 4.5 configuré mais désactivé (pas de clé). Transcription : OpenAI `whisper-1` (word timestamps obligatoires) — *depuis octobre 2026 la prod transcrit avec `openai/whisper-large-v3` via OpenRouter ; whisper-1 reste le repli documenté jusqu'à son arrêt le 26/02/2027 ; les modèles de prod sont dans `apps/worker/models.lock.toml`.*
 - ~~Stratégie fallback~~ → switch automatique sur parse error / timeout / 5xx quand activé. Défaut code `ENABLE_FALLBACK=true`, mais **`false` en local actuellement** (pas de clé Anthropic).
 - ~~Seuil routing pipeline simple vs story~~ → 5 min (`STORY_PIPELINE_THRESHOLD_SECONDS=300`).
 - ~~Politique montage~~ → montage-v2 (2026-07-08) : 1-3 segments, `link_reason` obligatoire en multi, transitions par joint (cut sec / dip-to-white selon continuité vision), cadrage par segment. L'interdiction single-segment du 2026-07-06 est annulée.
 - ~~Format clips~~ → `segments jsonb` (liste ordonnée). Migration 0003.
 - ~~Anti-hallucination~~ → string match transcript_excerpt vs transcript réel, SequenceMatcher ratio ≥ 0.65 → drop arc complet.
-- ~~Crossfade entre segments~~ → audio 150 ms (`acrossfade`) ; image : cut sec si même scène, dip-to-white 0,10 s si changement de scène (montage-v2).
+- ~~Crossfade entre segments~~ → audio : fondus de part et d'autre du joint, 40 ms dans le silence, 8 ms anti-clic sur la parole, sans raccourcir la timeline (21/12/2026 ; l'ancien `acrossfade` de 150 ms décalait l'audio) ; image : cut sec si même scène, dip-to-white 0,10 s si changement de scène (montage-v2).
 
 À mesurer V1 (post-déploiement) :
 - Marge réelle LLM par job (estimée ~12 EUR/mois pour 7 users, à vérifier sur vrais coûts).

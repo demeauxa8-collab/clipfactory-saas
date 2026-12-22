@@ -455,7 +455,9 @@ def execute(args):
         os.environ.pop(name, None)
     for name in ("OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
         os.environ[name] = credentials.get(name) or ""
-    if not os.environ["OPENAI_API_KEY"] or not os.environ["OPENROUTER_API_KEY"]:
+    # Production defaults: OpenRouter for ASR and models. The OpenAI key only
+    # enables the whisper-1 fallback, so it is optional here as in production.
+    if not os.environ["OPENROUTER_API_KEY"]:
         raise ValueError("benchmark provider credentials missing")
     git_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()
