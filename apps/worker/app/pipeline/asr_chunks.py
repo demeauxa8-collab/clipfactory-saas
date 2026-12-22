@@ -77,7 +77,7 @@ def frame_levels(samples: Sequence[int]) -> list[float]:
     levels = []
     for start in range(0, len(samples) - size + 1, size):
         frame = samples[start:start + size]
-        power = math.sumprod(frame, frame) / size
+        power = sum(sample * sample for sample in frame) / size
         levels.append(max(FLOOR_DB, 10 * math.log10(power / 32768**2)) if power else FLOOR_DB)
     return levels
 
