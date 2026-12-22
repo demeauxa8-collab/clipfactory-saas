@@ -32,7 +32,7 @@ PYTHONPATH=apps/worker python apps/worker/scripts/golden_review.py \
 ```
 
 `--sources` accepts comma-separated IDs from the private config; `--no-judge`
-disables the separate observation pass. `--selection-methods legacy,editorial`
+disables the separate observation pass. `--selection-methods legacy,editorial,montage`
 runs every source once per method (`SELECTION_METHOD`), in that order, with ONE
 shared paid ASR pass per source so the variants read the same transcript;
 results go to `run/<source>/<method>/` and the report adds a per-variant table
