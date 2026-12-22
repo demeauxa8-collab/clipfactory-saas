@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class NicheSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
     # Off until the worker process and its keys are in place. Same flag on both sides.
     niche_research_enabled: bool = False
     niche_max_cost_usd: Decimal = Field(default=Decimal("0.20"), gt=0, le=10)

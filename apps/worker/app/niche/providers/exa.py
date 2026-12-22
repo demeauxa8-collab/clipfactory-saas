@@ -76,4 +76,7 @@ class ExaProvider:
                 )
             return evidence
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
-            raise ResearchError("exa_unavailable", "Exa returned an invalid response.") from exc
+            # Not chained: httpx quotes a header it refuses to send, with the key.
+            raise ResearchError(
+                "exa_unavailable", f"Exa gave no valid response ({type(exc).__name__})."
+            ) from None

@@ -413,6 +413,19 @@ async def test_youtube_errors_count_attempts(settings, status, body, code):
     assert budget.quota_units == settings.niche_youtube_search_units
 
 
+@respx.mock
+async def test_a_transport_error_never_quotes_a_key(settings):
+    # What httpx really says of a key saved with a line break.
+    settings.youtube_api_key = settings.exa_api_key = "private-fixture-key\n"
+    refusal = httpx.LocalProtocolError("Illegal header value b'private-fixture-key\\n'")
+    respx.route().mock(side_effect=refusal)
+    for provider in (YouTubeProvider, ExaProvider):
+        with pytest.raises(ResearchError) as error:
+            await provider(settings, Budget(Decimal("1"))).search("podcast", "fr")
+        text = "".join(traceback.format_exception(error.value))
+        assert "LocalProtocolError" in text and "private-fixture-key" not in text
+
+
 @pytest.mark.parametrize("status", [200, 500])
 @respx.mock
 async def test_api_key_travels_in_a_header_and_never_reaches_the_logs(settings, caplog, status):

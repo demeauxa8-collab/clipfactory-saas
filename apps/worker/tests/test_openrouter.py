@@ -1,4 +1,5 @@
 import json
+import traceback
 from unittest.mock import AsyncMock
 
 import httpx
@@ -168,3 +169,39 @@ async def test_truncation_never_parses_a_complete_looking_fragment(monkeypatch):
         await call(provider)
     assert error.value.kind == "truncated"
     assert len(requests) == 3
+
+
+KEY = "sk-or-v1-private-fixture-key"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # What httpx really says of a key saved with a line break.
+        httpx.LocalProtocolError(f"Illegal header value b'Bearer {KEY}\\n'"),
+        # Cut at 300 characters: half a key must not remain either.
+        httpx.Response(401, text="x" * 285 + f" {KEY} is not valid"),
+        httpx.Response(200, json={"error": {"message": f"No credits for {KEY}", "code": 402}}),
+    ],
+)
+async def test_an_error_never_quotes_the_key(monkeypatch, reply):
+    provider, _, _ = client(monkeypatch, [])
+
+    async def handler(request):
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(
+        provider,
+        "_client",
+        lambda: httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            base_url="https://example.com",
+            headers={"Authorization": f"Bearer {KEY}"},
+        ),
+    )
+    with pytest.raises(ProviderError) as error:
+        await call(provider)
+    text = "".join(traceback.format_exception(error.value))
+    assert "***" in text and KEY[:20] not in text

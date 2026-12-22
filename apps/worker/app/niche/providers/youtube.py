@@ -83,9 +83,10 @@ class YouTubeProvider:
                 raise ValueError("missing items")
             return data
         except (httpx.HTTPError, ValueError) as exc:
+            # Not chained: httpx quotes a header it refuses to send, with the key.
             raise ResearchError(
-                "youtube_unavailable", "YouTube returned an invalid response."
-            ) from exc
+                "youtube_unavailable", f"YouTube gave no valid response ({type(exc).__name__})."
+            ) from None
 
     async def search(self, niche: str, lang: str) -> list[Evidence]:
         if not self.settings.youtube_api_key:

@@ -19,6 +19,13 @@ log = structlog.get_logger()
 MAX_OUTPUT_TOKENS = 32_000
 
 
+def _masked(text: str, client: httpx.AsyncClient) -> str:
+    """An error can quote the headers of its request: never with the key."""
+    for part in client.headers.get("Authorization", "").split()[1:]:
+        text = text.replace(part, "***")
+    return text
+
+
 def _apply_model_profile(body: dict[str, Any], model: str) -> dict[str, Any]:
     """Output floor and reasoning budget from models.lock.toml, per model.
 
@@ -66,13 +73,15 @@ class OpenRouterProvider(LLMProvider):
         )
 
     async def _post_chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        client = self._client()
         try:
-            async with self._client() as client:
+            async with client:
                 resp = await client.post("/chat/completions", json=body)
         except httpx.TimeoutException as exc:
             raise ProviderError(f"timeout: {exc}", kind="timeout") from exc
         except httpx.HTTPError as exc:
-            raise ProviderError(f"http error: {exc}", kind="http") from exc
+            # Not chained: a traceback would print the original text, key included.
+            raise ProviderError(f"http error: {_masked(str(exc), client)}", kind="http") from None
 
         if resp.status_code >= 400:
             try:
@@ -81,7 +90,7 @@ class OpenRouterProvider(LLMProvider):
             except ValueError:
                 retry_after = None
             raise ProviderError(
-                f"openrouter {resp.status_code}: {resp.text[:300]}",
+                f"openrouter {resp.status_code}: {_masked(resp.text, client)[:300]}",
                 kind="http",
                 status_code=resp.status_code,
                 retry_after=retry_after,
@@ -94,7 +103,7 @@ class OpenRouterProvider(LLMProvider):
             if isinstance(data.get("error"), dict):
                 error = data["error"]
                 raise ProviderError(
-                    str(error.get("message", "upstream error"))[:300],
+                    _masked(str(error.get("message", "upstream error")), client)[:300],
                     kind="http",
                     status_code=error.get("code"),
                 )
