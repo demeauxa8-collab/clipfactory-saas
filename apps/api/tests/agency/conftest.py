@@ -91,6 +91,7 @@ async def accounts(pool):
 async def api(pool, accounts, monkeypatch, tmp_path):
     from app import auth, db, settings
     from app.agency import organizations, reviews
+    from app.agency.settings import get_agency_settings
     from app.routers import media
     from app.services import storage
 
@@ -110,6 +111,9 @@ async def api(pool, accounts, monkeypatch, tmp_path):
         media_signing_secret="x" * 32,
         api_base_url="http://testserver",
     )
+    # A test runner may have less free disk than production has to keep.
+    monkeypatch.setenv("AGENCY_EXPORT_MIN_FREE_BYTES", "0")
+    get_agency_settings.cache_clear()
     monkeypatch.setattr(settings, "get_settings", lambda: config)
     monkeypatch.setattr(storage, "get_settings", lambda: config)
     monkeypatch.setattr(media, "get_settings", lambda: config)
@@ -136,6 +140,7 @@ async def api(pool, accounts, monkeypatch, tmp_path):
     ) as client:
         yield client
     limiter.reset()
+    get_agency_settings.cache_clear()
 
 
 @pytest_asyncio.fixture

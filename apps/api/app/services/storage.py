@@ -5,7 +5,7 @@ import hmac
 import time
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
-from shutil import copyfile
+from shutil import copyfile, disk_usage
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
@@ -113,3 +113,25 @@ def delete_file(key: str) -> None:
         local_file(key).unlink(missing_ok=True)
     else:
         _s3_client().delete_object(Bucket=settings.r2_bucket_clips, Key=key)
+
+
+def free_bytes() -> int | None:
+    """Room left on the disk that holds the clips. None when they are in the object store."""
+    settings = get_settings()
+    if settings.storage_backend != "local":
+        return None
+    return disk_usage(settings.storage_local_dir).free
+
+
+def delete_older_than(prefix: str, seconds: float) -> None:
+    """Remove old local files under a prefix, whatever left them there, and emptied folders."""
+    if get_settings().storage_backend != "local":
+        return
+    limit = time.time() - seconds
+    for path in sorted(local_file(prefix).rglob("*"), reverse=True):
+        if path.stat().st_mtime >= limit:
+            continue
+        if not path.is_dir():
+            path.unlink(missing_ok=True)
+        elif not any(path.iterdir()):
+            path.rmdir()

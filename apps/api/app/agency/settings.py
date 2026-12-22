@@ -17,8 +17,13 @@ class AgencySettings(BaseSettings):
     export_max_clips: int = Field(default=1000, ge=1, le=10000)
     export_max_bytes: int = Field(default=2_000_000_000, ge=1024)
     export_retention_hours: int = Field(default=24, ge=1, le=24)
+    # Per organization: exports waiting or running, and finished archives kept on disk.
+    export_max_pending: int = Field(default=3, ge=1, le=20)
+    export_max_kept: int = Field(default=5, ge=1, le=50)
+    # The video pipeline writes to the same disk: leave it this much room.
+    export_min_free_bytes: int = Field(default=20_000_000_000, ge=0)
     export_poll_seconds: float = Field(default=5, gt=0)
-    export_lease_seconds: int = Field(default=3600, ge=60)
+    export_lease_seconds: int = Field(default=120, ge=60)
 
     @model_validator(mode="after")
     def review_lifetime(self):

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from uuid import UUID, uuid4
 
 import structlog
@@ -23,10 +24,29 @@ from .trial import trial_locked
 
 log = structlog.get_logger()
 
+SWEEP_SECONDS = 3600
+
+
+class StorageFullError(OSError):
+    pass
+
+
+ERROR_CODES = {
+    ExportSizeError: "export_too_large",
+    FileNotFoundError: "media_missing",
+    StorageFullError: "export_storage_full",
+}
+
 
 async def _export_loop(stop):
+    next_sweep = 0.0
     while not stop.is_set():
         try:
+            if monotonic() >= next_sweep:
+                # Left by a killed process, or by an organization deleted with its exports.
+                retention = get_agency_settings().export_retention_hours * 3600
+                await asyncio.to_thread(storage.delete_older_than, "exports", retention + 3600)
+                next_sweep = monotonic() + SWEEP_SECONDS
             await cleanup_exports(db.get_pool())
             while await process_next_export(db.get_pool()):
                 await cleanup_exports(db.get_pool())
@@ -70,19 +90,21 @@ class ExportCreate(Payload):
 async def create_export(
     payload: ExportCreate, org: OrganizationAccess = Depends(active_organization)
 ):
-    if len(payload.clip_ids) > get_agency_settings().export_max_clips:
+    settings = get_agency_settings()
+    if len(payload.clip_ids) > settings.export_max_clips:
         fail("export_too_many_clips", "The selection exceeds the configured export limit.", 422)
     async with db.get_pool().acquire() as conn, conn.transaction():
-        count = await conn.fetchval(
+        selection = await conn.fetchrow(
             """
-            select count(*) from public.clips c join public.jobs j on j.id=c.job_id
+            select count(*) as clips,coalesce(sum(c.bytes),0) as bytes
+            from public.clips c join public.jobs j on j.id=c.job_id
             join public.campaigns p on p.id=j.campaign_id where p.org_id=$1 and
             c.id=any($2::uuid[]) and j.status='completed'
             """,
             org.org_id,
             payload.clip_ids,
         )
-        if count != len(payload.clip_ids):
+        if selection["clips"] != len(payload.clip_ids):
             fail("clip_not_found", "One or more clips were not found.")
         require_role(org, "editor")
         if await trial_locked(conn, payload.clip_ids):
@@ -91,13 +113,36 @@ async def create_export(
                 "Downloads come with a paid plan. The preview stays free.",
                 402,
             )
+        if selection["bytes"] > settings.export_max_bytes:
+            fail("export_too_large", "The selection exceeds the export size limit.", 422)
+        await conn.execute("select pg_advisory_xact_lock(hashtext($1))", f"exports:{org.org_id}")
+        pending = await conn.fetchval(
+            """
+            select count(*) from public.library_exports where org_id=$1 and expires_at>now()
+            and status in ('queued','processing')
+            """,
+            org.org_id,
+        )
+        if pending >= settings.export_max_pending:
+            fail("export_queue_full", "Wait for the exports in progress to finish.", 429)
+        # Each archive can weigh gigabytes: the oldest make room for this one.
+        await conn.execute(
+            """
+            update public.library_exports set expires_at=now() where id in (
+                select id from public.library_exports where org_id=$1 and status='ready'
+                and expires_at>now() order by created_at desc,id offset $2
+            )
+            """,
+            org.org_id,
+            settings.export_max_kept - 1,
+        )
         row = await conn.fetchrow(
             """insert into public.library_exports(org_id,created_by,clip_ids,expires_at)
             values($1,$2,$3,$4) returning id,status,created_at,expires_at""",
             org.org_id,
             org.user_id,
             payload.clip_ids,
-            datetime.now(UTC) + timedelta(hours=get_agency_settings().export_retention_hours),
+            datetime.now(UTC) + timedelta(hours=settings.export_retention_hours),
         )
         return dict(row)
 
@@ -207,6 +252,9 @@ async def process_next_export(pool) -> bool:
         ]
         if len(rows) != len(row["clip_ids"]):
             raise FileNotFoundError("A selected clip is no longer available")
+        free = await asyncio.to_thread(storage.free_bytes)
+        if free is not None and free < settings.export_min_free_bytes:
+            raise StorageFullError("Not enough room left for an export")
         with TemporaryDirectory(prefix="cf-export-") as folder:
             archive = await asyncio.to_thread(
                 build_archive,
@@ -244,11 +292,7 @@ async def process_next_export(pool) -> bool:
     except Exception as exc:
         if uploaded:
             await asyncio.to_thread(storage.delete_file, key)
-        code = (
-            "export_too_large"
-            if isinstance(exc, ExportSizeError)
-            else "media_missing" if isinstance(exc, FileNotFoundError) else "export_failed"
-        )
+        code = ERROR_CODES.get(type(exc), "export_failed")
         log.error(
             "library.export_failed",
             export_id=str(row["id"]),
