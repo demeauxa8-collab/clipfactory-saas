@@ -11,6 +11,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from .agency.privacy import CapabilityPathMiddleware
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .rate_limit import limiter
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["authorization", "content-type", "stripe-signature"],
     )
+    app.add_middleware(CapabilityPathMiddleware)
 
     app.include_router(health.router)
     app.include_router(public.router)

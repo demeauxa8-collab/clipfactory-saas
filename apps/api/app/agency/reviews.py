@@ -16,11 +16,10 @@ from ..settings import get_settings
 from .access import OrganizationAccess, active_organization, fail, require_role
 from .catalog import document, owned_row
 from .organizations import token_hash
-from .privacy import CapabilityRoute
 from .schemas import Payload
 from .settings import get_agency_settings
 
-router = APIRouter(tags=["client review"], route_class=CapabilityRoute)
+router = APIRouter(tags=["client review"])
 
 
 class ReviewLinkCreate(Payload):

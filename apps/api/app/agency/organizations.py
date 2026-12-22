@@ -11,11 +11,10 @@ from .. import db
 from ..auth import CurrentUser, current_user
 from ..settings import get_settings
 from .access import fail, organization_access, require_role
-from .privacy import CapabilityRoute
 from .schemas import InviteCreate, MemberUpdate, OrganizationCreate
 from .settings import get_agency_settings
 
-router = APIRouter(tags=["organizations"], route_class=CapabilityRoute)
+router = APIRouter(tags=["organizations"])
 
 
 def token_hash(token: str) -> str:
