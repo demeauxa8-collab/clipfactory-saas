@@ -126,7 +126,11 @@ function ClipStage({
         aria-label={t("clip.viewerLabel", { title: clipTitle(clip, t) })}
       >
         <div className={styles.viewerShell}>
-          <RenderedClipPlayer clipId={clip.id} title={clipTitle(clip, t)} />
+          <RenderedClipPlayer
+            clipId={clip.id}
+            title={clipTitle(clip, t)}
+            watchOnly={downloadsLocked}
+          />
         </div>
       </section>
 

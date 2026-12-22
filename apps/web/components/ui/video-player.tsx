@@ -34,6 +34,9 @@ export type VideoPlayerProps = {
   className?: string;
   poster?: string;
   onPlaybackError?: (error: MediaError | null) => void;
+  /** Watch only: no "Save video as", no download button, no picture-in-picture.
+   * Deters casual saving of a clip whose download is locked; it is not DRM. */
+  watchOnly?: boolean;
 };
 
 export function VideoPlayer({
@@ -42,6 +45,7 @@ export function VideoPlayer({
   className,
   poster,
   onPlaybackError,
+  watchOnly = false,
 }: VideoPlayerProps) {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -265,6 +269,9 @@ export function VideoPlayer({
         preload="metadata"
         playsInline
         aria-label={title}
+        controlsList={watchOnly ? "nodownload" : undefined}
+        disablePictureInPicture={watchOnly}
+        onContextMenu={watchOnly ? (event) => event.preventDefault() : undefined}
         onClick={() => void togglePlayback()}
         onLoadedMetadata={(event) => {
           const nextDuration = Number.isFinite(event.currentTarget.duration)

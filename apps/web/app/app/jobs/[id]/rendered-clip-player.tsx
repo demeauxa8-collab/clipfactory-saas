@@ -29,9 +29,12 @@ type PlayerState =
 export function RenderedClipPlayer({
   clipId,
   title,
+  watchOnly = false,
 }: {
   clipId: string;
   title: string;
+  /** The download is locked (trial): the player offers no way to save the file. */
+  watchOnly?: boolean;
 }) {
   const { t } = useI18n();
   const [state, setState] = React.useState<PlayerState>({ status: "idle" });
@@ -79,6 +82,7 @@ export function RenderedClipPlayer({
           className={styles.player}
           src={state.url}
           title={title}
+          watchOnly={watchOnly}
           onPlaybackError={() => {
             setState({
               status: "error",
