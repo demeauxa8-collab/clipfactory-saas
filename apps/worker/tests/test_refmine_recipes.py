@@ -124,6 +124,16 @@ def test_common_phrase_elsewhere_is_ignored():
     assert _ranges(result) == [(500, 600)]
 
 
+def test_words_heard_differently_at_the_end_of_a_line_stay_with_that_line():
+    ep = _episode()
+    clip = _cut(ep, (590, 606), (500, 560))
+    clip[11] = TimedToken("autre", clip[11].start_s)
+    clip[13] = TimedToken("ailleurs", clip[13].start_s)
+    result = align(clip, ep)
+    assert _ranges(result) == [(590, 606), (500, 560)]
+    assert features(result, 30, 1200)["teaser_s"] == pytest.approx(16 * STEP, abs=0.3)
+
+
 def test_a_word_doubled_at_a_join_is_not_a_cut():
     ep = _episode()
     clip = _cut(ep, (500, 550), (549, 600))

@@ -16,6 +16,7 @@ import csv
 import datetime as dt
 import json
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 from app.refmine.alignment import align, atoms
@@ -32,10 +33,10 @@ from app.refmine.recipes import (
     restore_trailer_line,
 )
 from app.refmine.store import ResearchStore
-from app.refmine.subtitles import parse_json3
+from app.refmine.subtitles import TimedToken, parse_json3
 from app.refmine.youtube_api import YouTubeApiError, YouTubeDataApi
 
-VERSION = "recipe-2"
+VERSION = "recipe-3"
 
 
 def _log(row: dict) -> None:
@@ -82,9 +83,21 @@ def cmd_episodes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _spoken(tokens: list[TimedToken], segments) -> list[str]:
+    """Everything the clip says, cut at the segment starts: unmatched words included."""
+    if not segments:
+        return []
+    starts = [0.0, *(s.clip_start for s in segments[1:]), float("inf")]
+    return [
+        " ".join(t.text for t in tokens if a - 0.01 <= t.start_s < b - 0.01)
+        for a, b in pairwise(starts)
+    ]
+
+
 def _measure(short: dict, link, short_file: Path, episode_file: Path, episode: dict, curve) -> dict:
     episode_tokens = parse_json3(episode_file)
-    result = align(parse_json3(short_file), episode_tokens)
+    short_tokens = parse_json3(short_file)
+    result = align(short_tokens, episode_tokens)
     accepted = result.coverage >= 0.7 and result.matched_words >= 20
     row = {
         "short_id": link.short_id,
@@ -96,7 +109,12 @@ def _measure(short: dict, link, short_file: Path, episode_file: Path, episode: d
         "tier": short["tier"],
         "score": short["score"],
         "score_quantile": short["score_quantile"],
-        "segments": [s.__dict__ for s in result.segments],
+        "segments": [
+            {**s.__dict__, "spoken": spoken}
+            for s, spoken in zip(
+                result.segments, _spoken(short_tokens, result.segments), strict=True
+            )
+        ],
         "boundaries": [b.__dict__ for b in result.boundaries],
     }
     if result.segments:

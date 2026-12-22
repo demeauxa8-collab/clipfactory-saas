@@ -194,6 +194,42 @@ def _speed(chain: list[Run], clip: list[Atom], source: list[Atom]) -> float:
     return value if 0.9 <= value <= 1.6 else 1.0
 
 
+def _absorb(
+    piece: list[tuple[int, int]],
+    clip: list[Atom],
+    source: list[Atom],
+    speed: float,
+    limit: int,
+    step: int,
+) -> list[tuple[int, int]]:
+    """Extend a piece over neighbouring words the two transcripts heard differently.
+
+    Words between two pieces belong to the side whose source continues with them. From
+    the edge outwards, equal words at the same time lag are taken (within 0.7 s), as long
+    as one word in three agrees; ``limit`` is the first clip word owned by the neighbour.
+    """
+    i0, j0 = piece[-1] if step > 0 else piece[0]
+    found: list[tuple[int, int]] = []
+    seen = 0
+    i = i0 + step
+    while i != limit and 0 <= i < len(clip) and seen < 25:
+        seen += 1
+        target = source[j0].start_s + (clip[i].start_s - clip[i0].start_s) * speed
+        for j in range(j0 + step, j0 + step * (seen + 8), step):
+            if not 0 <= j < len(source):
+                break
+            if found and (j - found[-1][1]) * step <= 0:
+                continue
+            if source[j].text == clip[i].text and abs(source[j].start_s - target) < 0.7:
+                found.append((i, j))
+                i0, j0 = i, j
+                break
+        if seen - 3 * len(found) > 2:
+            break
+        i += step
+    return piece + found if step > 0 else found[::-1] + piece
+
+
 def align(
     clip_tokens: list[TimedToken],
     source_tokens: list[TimedToken],
@@ -242,6 +278,12 @@ def align(
                 merged[-1].extend(piece)
                 continue
         merged.append(list(piece))
+
+    for n in range(len(merged)):
+        after = merged[n + 1][0][0] if n + 1 < len(merged) else len(clip)
+        merged[n] = _absorb(merged[n], clip, source, speed, after, 1)
+        before = merged[n - 1][-1][0] if n else -1
+        merged[n] = _absorb(merged[n], clip, source, speed, before, -1)
 
     segments: list[Segment] = []
     for piece in merged:
