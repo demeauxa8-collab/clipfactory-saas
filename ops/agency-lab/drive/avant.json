@@ -1,0 +1,80 @@
+{
+ "A.accueil": {
+  "motsEcran": 180,
+  "motsPage": 184,
+  "choixEcran": 22,
+  "choixPage": 23,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "B.formulaire": {
+  "motsEcran": 128,
+  "motsPage": 144,
+  "choixEcran": 22,
+  "choixPage": 24,
+  "champs": 7,
+  "hauteur": 1038
+ },
+ "B.campagne": {
+  "motsEcran": 331,
+  "motsPage": 687,
+  "choixEcran": 38,
+  "choixPage": 65,
+  "champs": 0,
+  "hauteur": 2207
+ },
+ "B.ajouter": {
+  "motsEcran": 58,
+  "motsPage": 58,
+  "choixEcran": 4,
+  "choixPage": 4,
+  "champs": 1,
+  "hauteur": 2207
+ },
+ "B.connu.clics": 3,
+ "C.clip": {
+  "motsEcran": 258,
+  "motsPage": 276,
+  "choixEcran": 32,
+  "choixPage": 34,
+  "champs": 0,
+  "hauteur": 1072
+ },
+ "C.total": {
+  "clics": 46,
+  "ecrans": 14,
+  "mots": 3799,
+  "choix": 480
+ },
+ "B.vide": {
+  "motsEcran": 137,
+  "motsPage": 141,
+  "choixEcran": 19,
+  "choixPage": 20,
+  "champs": 1,
+  "hauteur": 900
+ },
+ "B.nouveau.clics": 3,
+ "A.390": {
+  "motsEcran": 84,
+  "motsPage": 88,
+  "choixEcran": 10,
+  "choixPage": 11,
+  "champs": 0,
+  "hauteur": 844
+ },
+ "C.390": {
+  "motsEcran": 31,
+  "motsPage": 222,
+  "choixEcran": 12,
+  "choixPage": 22,
+  "champs": 1,
+  "hauteur": 2124
+ },
+ "A.total": {
+  "clics": 7,
+  "ecrans": 8,
+  "mots": 2143,
+  "choix": 257
+ }
+}

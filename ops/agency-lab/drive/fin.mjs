@@ -1,0 +1,21 @@
+// Final captures and measures, in the four journeys, with the current words.
+import { open, OUT, WEB } from "./cdp.mjs"; import { writeFileSync } from "node:fs";
+const O = OUT + "fin/"; const W = WEB; const out = {}; const note = (k, v) => { out[k] = v; console.log(k, JSON.stringify(v)); };
+const p = await open({ dpr: 1 }); const away = () => p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: 880 });
+let words = 0, screens = 0, choices = 0; const reset = (q = p) => { words = 0; screens = 0; choices = 0; q.clicks = 0; };
+const tally = async (q = p) => { const c = await q.count(); words += c.motsEcran; choices += c.choixEcran; screens++; return c; }; const total = (q = p) => ({ clics: q.clicks, ecrans: screens, mots: words, choix: choices });
+await p.go(W + "/lab/agency?scene=matin&theme=montage", 2500); await p.ev("window.open=()=>null"); note("A", await p.count()); await p.shot(O + "a-accueil.png");
+reset(); await tally(); await p.click("Clipper une vidéo", 600); await p.shot(O + "b-vide.png"); await p.paste("https://www.youtube.com/watch?v=ab35"); await p.sleep(1500); note("B.connu", await tally()); await p.shot(O + "b-connu.png"); await p.click("Créer 3 clips", 900); note("B.connu.total", total()); await away(); await p.shot(O + "b-lance.png"); console.log("  focus après lancement:", await p.ev("document.activeElement.innerText"));
+await p.go(W + "/lab/agency?scene=matin", 1200); await p.ev("window.open=()=>null"); reset(); await tally(); await p.click("Clipper une vidéo", 600); await p.paste("https://www.youtube.com/watch?v=marcel"); await p.sleep(1500); await tally(); await p.shot(O + "b-qui.png"); await p.click("Nouveau client : Chauffe Marcel", 500); await tally(); await p.shot(O + "b-nouveau.png"); await p.click("Créer 3 clips", 900); note("B.nouveau.total", total());
+await p.go(W + "/lab/agency?scene=matin", 1200); await p.ev("window.open=()=>null"); reset(); await tally(); await p.click("Trier", 2200); note("C.clip", await p.count());
+for (let i = 0; i < 12; i++) { await tally(); await p.click(i % 5 === 3 ? "Écarter" : "Garder", i === 0 ? 1600 : 500); if (i === 0) { await away(); await p.sleep(200); await p.shot(O + "c-tri.png"); } }
+await p.sleep(900); note("C.bilan", await tally()); await away(); await p.shot(O + "c-bilan.png"); await p.click("Ouvrir WhatsApp", 700); await tally(); await away(); await p.shot(O + "c-envoi.png"); await p.click("J’ai envoyé le message", 900); note("C.total", total()); await away(); await p.shot(O + "c-fini.png");
+await p.go(W + "/lab/agency?scene=grosse", 1200); await p.go(W + "/lab/agency/triage/arriere-boutique", 1800); await p.key("g", {}, 900); await p.key("e", {}, 900); await p.key("ArrowRight", {}, 300); console.log("  flèche → t =", await p.ev("document.querySelector('[data-stage] video').currentTime")); await p.click("Finir plus tard", 900); await p.shot(O + "c-pause.png"); await p.click("Envoyer les", 1200); await p.shot(O + "c-pause-envoi.png");
+await p.go(W + "/lab/agency?scene=matin", 1000); await p.go(W + "/lab/agency/campaigns/budget-sans-tabou", 1200); await p.shot(O + "e-retouches.png");
+console.log(p.errors); await p.close();
+const m = await open({ width: 390, height: 844, dpr: 2, touch: true });
+await m.go(W + "/lab/agency?scene=matin&theme=montage", 1500); note("A.390", await m.count()); await m.shot(O + "m-accueil.png"); await m.go(W + "/lab/agency/triage/arriere-boutique", 1800); await m.shot(O + "m-tri.png");
+await m.go(W + "/lab/agency?scene=matin", 1000); await m.go(W + "/lab/review/vandenbro", 1500); reset(m); note("D.accueil", await tally(m)); await m.shot(O + "d1.png"); await m.click("Voir les clips", 1500); await tally(m); await m.click("C’est bon", 1500); await m.shot(O + "d2.png");
+await tally(m); await m.click("À retoucher", 700); await m.click("Erreur de texte", 300); await m.type("À la fin, c’est 26 ans, pas 36."); await m.sleep(200); note("D.retouche", await tally(m)); await m.shot(O + "d3.png"); await m.click("Envoyer la demande", 900); for (let i = 0; i < 4; i++) { await tally(m); await m.click("C’est bon", 700); }
+await m.sleep(500); note("D.fin", await tally(m)); await m.shot(O + "d4.png"); note("D.total", total(m)); await m.click("Changer", 1300); await m.shot(O + "d5.png");
+console.log(m.errors); await m.close(); writeFileSync(OUT + "fin.json", JSON.stringify(out, null, 1));

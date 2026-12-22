@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tableau de bord agence, avant et après</title>
+<style>
+  @font-face { font-family: "Schibsted"; src: local("Schibsted Grotesk"); }
+  :root { --bg:#1d1f22; --surface:#26282c; --line:#3b3e44; --ink:#eceef0; --soft:#a9aeb6; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1600px; background: var(--bg); color: var(--ink); font: 400 20px/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; padding: 72px 64px 80px; }
+  h1 { font-size: 52px; line-height: 1.08; letter-spacing: -0.025em; font-weight: 650; max-width: 22ch; }
+  .lede { margin-top: 16px; font-size: 24px; color: var(--soft); max-width: 62ch; }
+  .lede b { color: var(--ink); font-weight: 600; }
+  table { width: 100%; margin-top: 40px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 14px 16px 14px 0; border-top: 1px solid var(--line); vertical-align: baseline; }
+  thead th { border: 0; font-size: 18px; font-weight: 500; color: var(--soft); padding-bottom: 8px; }
+  tbody th { font-size: 22px; font-weight: 600; width: 520px; }
+  td { font-size: 22px; white-space: nowrap; }
+  td s { text-decoration: none; color: var(--soft); }
+  td b { font-weight: 650; }
+  td i { font-style: normal; color: var(--soft); padding: 0 8px; }
+  section { margin-top: 88px; }
+  h2 { font-size: 36px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; }
+  h2 + p { margin-top: 6px; color: var(--soft); font-size: 22px; max-width: 74ch; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; }
+  .pair.uneven { grid-template-columns: 5fr 7fr; }
+  figure figcaption { font-size: 20px; margin-bottom: 10px; font-weight: 600; }
+  figure figcaption span { font-weight: 400; color: var(--soft); }
+  img { display: block; width: 100%; border-radius: 8px; outline: 1px solid var(--line); }
+  .row { display: grid; gap: 24px; margin-top: 24px; }
+  .row.three { grid-template-columns: repeat(3, 1fr); }
+  .row.five { grid-template-columns: repeat(5, 1fr); gap: 20px; }
+  .why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin-top: 28px; padding: 0; list-style: none; }
+  .why li { border-top: 1px solid var(--line); padding-top: 14px; }
+  .why b { display: block; font-weight: 600; font-size: 21px; line-height: 1.35; }
+  .why span { display: block; margin-top: 4px; color: var(--soft); font-size: 18px; line-height: 1.45; }
+  .empty { display: flex; align-items: center; justify-content: center; text-align: center; height: 100%; min-height: 240px; border: 1px dashed var(--line); border-radius: 8px; color: var(--soft); padding: 32px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 20px; }
+  .cols h3 { font-size: 24px; font-weight: 600; }
+  .cols ol, .cols ul { margin-top: 10px; padding-left: 24px; }
+  .cols li { margin-top: 10px; }
+  .cols li::marker { color: var(--soft); }
+  .note { margin-top: 24px; font-size: 18px; color: var(--soft); max-width: 110ch; }
+</style>
+</head>
+<body>
+<h1>Le tableau de bord agence, plus simple</h1>
+<p class="lede">La mise en page de la V3 reste. Ce qui change : <b>un seul bouton plein par écran, et c’est l’étape suivante.</b></p>
+
+<table>
+  <thead><tr><th>Le parcours</th><th>Décisions</th><th>Clics</th><th>Champs à remplir</th><th>Mots à l’écran</th></tr></thead>
+  <tbody>
+    <tr><th>Le matin : qu’est-ce qui m’attend ?</th><td><s>7</s><i>→</i><b>0</b></td><td><s>7</s><i>→</i><b>0</b></td><td><s>0</s><i>→</i><b>0</b></td><td><s>2 143</s><i>→</i><b>190</b></td></tr>
+    <tr><th>Lancer une vidéo, client connu</th><td><s>3</s><i>→</i><b>1</b></td><td><s>3</s><i>→</i><b>2</b></td><td><s>1</s><i>→</i><b>1</b></td><td><s>569</s><i>→</i><b>265</b></td></tr>
+    <tr><th>Lancer une vidéo, nouveau client</th><td><s>8</s><i>→</i><b>1</b></td><td><s>3</s><i>→</i><b>3</b></td><td><s>8</s><i>→</i><b>1</b></td><td><s>445</s><i>→</i><b>309</b></td></tr>
+    <tr><th>Trier 12 clips et les envoyer</th><td><s>25</s><i>→</i><b>13</b></td><td><s>46</s><i>→</i><b>15</b></td><td><s>0</s><i>→</i><b>0</b></td><td><s>3 799</s><i>→</i><b>1 126</b></td></tr>
+    <tr><th>Côté client : répondre sur 6 clips</th><td><s>impossible</s><i>→</i><b>6</b></td><td><s>impossible</s><i>→</i><b>9</b></td><td><s>impossible</s><i>→</i><b>1</b></td><td><s>impossible</s><i>→</i><b>331</b></td></tr>
+  </tbody>
+</table>
+<p class="note">Compté à l’écran sur les deux versions, mêmes parcours. Mots : ce qui se voit sans faire défiler, écran après écran. Avant, le tri s’arrêtait sans rien envoyer : l’envoi est compté en plus dans les chiffres d’après.</p>
+
+<section>
+  <h2>Le matin : qu’est-ce qui m’attend ?</h2>
+  <p>Avant, il fallait ouvrir les sept campagnes pour le savoir. Maintenant, la page le dit.</p>
+  <div class="pair">
+    <figure><figcaption>Avant <span>« À jour », alors que 12 clips n’ont jamais été regardés</span></figcaption><img src="../avant/a1-accueil.png" alt=""></figure>
+    <figure><figcaption>Après <span>une liste, une ligne par chose à faire</span></figcaption><img src="../fin/a-accueil.png" alt=""></figure>
+  </div>
+  <ul class="why">
+    <li><b>Une ligne, un verbe.</b><span>Moins il y a de choix, plus on démarre vite (Hick). Les clients qui attendent passent devant.</span></li>
+    <li><b>Un seul bouton plein.</b><span>Ce qui est différent se voit d’abord (Von Restorff) : on sait par quoi commencer sans tout lire.</span></li>
+    <li><b>« Ça avance sans toi », à part.</b><span>Une tâche en cours occupe la tête (Zeigarnik). Rangée ici, elle peut attendre.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>Lancer : j’ai un lien, je veux des clips</h2>
+  <p>On colle le lien. Le titre, la durée, le client et les consignes se remplissent.</p>
+  <div class="pair">
+    <figure><figcaption>Avant <span>huit champs pour un nouveau client</span></figcaption><img src="../avant/b1-nouvelle.png" alt=""></figure>
+    <figure><figcaption>Après <span>un champ, puis un bouton</span></figcaption><img src="../fin/b-connu.png" alt=""></figure>
+  </div>
+  <ul class="why">
+    <li><b>Le client est reconnu à sa chaîne YouTube.</b><span>Reconnaître demande moins d’effort que se rappeler. Le nom reste modifiable.</span></li>
+    <li><b>Une question seulement si la chaîne est inconnue.</b><span>« C’est pour qui ? », seule à l’écran (divulgation progressive).</span></li>
+    <li><b>Le prix et l’heure avant d’appuyer.</b><span>Combien de crédits, combien il en restera, et quand les clips seront prêts.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>Trier 12 clips, puis les envoyer</h2>
+  <p>Un clip, deux boutons. Le suivant arrive seul. À la fin, le message est déjà écrit.</p>
+  <div class="pair">
+    <figure><figcaption>Avant <span>32 choix autour de chaque clip</span></figcaption><img src="../avant/c1-clip.png" alt=""></figure>
+    <figure><figcaption>Après <span>garder ou écarter</span></figcaption><img src="../fin/c-tri.png" alt=""></figure>
+  </div>
+  <div class="row three">
+    <figure><figcaption>Le bilan <span>et le message prêt</span></figcaption><img src="../fin/c-bilan.png" alt=""></figure>
+    <figure><figcaption>L’envoi <span>rien ne part en cachette</span></figcaption><img src="../fin/c-envoi.png" alt=""></figure>
+    <figure><figcaption>75 clips <span>on s’arrête, on envoie déjà les 24 bons</span></figcaption><img src="../fin/c-pause.png" alt=""></figure>
+  </div>
+  <ul class="why">
+    <li><b>Les boutons ne bougent jamais.</b><span>Grands et toujours à la même place, ils se pressent sans viser (Fitts). Au clavier : G, E, et Z pour revenir.</span></li>
+    <li><b>On voit ce qu’on a gagné.</b><span>« 2 sur 12, 1 gardé » : plus la fin est proche, plus on avance (gradient d’objectif).</span></li>
+    <li><b>La fin fait le travail suivant.</b><span>On retient surtout la fin d’un parcours : elle dit ce qui est fait, puis propose la suite.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>Côté client : dire oui, ou demander une retouche</h2>
+  <p>La V3 n’a pas de page pour le client. En voici une : un lien, pas de compte, trois réponses.</p>
+  <div class="row five">
+    <figure><figcaption>Il ouvre le lien</figcaption><img src="../fin/d1.png" alt=""></figure>
+    <figure><figcaption>Il répond</figcaption><img src="../fin/d2.png" alt=""></figure>
+    <figure><figcaption>Il demande</figcaption><img src="../fin/d3.png" alt=""></figure>
+    <figure><figcaption>Il relit</figcaption><img src="../fin/d4.png" alt=""></figure>
+    <figure><figcaption>L’agence le voit</figcaption><img src="../fin/m-accueil.png" alt=""></figure>
+  </div>
+  <ul class="why">
+    <li><b>Trois réponses égales.</b><span>C’est une vraie question : aucune n’est mise en avant. Le bouton plein montre la réponse déjà donnée.</span></li>
+    <li><b>Quatre raisons toutes prêtes.</b><span>Choisir est plus facile qu’écrire. Pour une erreur de texte, la page demande laquelle.</span></li>
+    <li><b>Chaque réponse est confirmée.</b><span>« Clip 1 validé », et on peut y revenir. La demande remonte en tête d’À faire.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2>Ce que les essais ont montré</h2>
+  <p>Trois tours, neuf personnes jouées par une IA à partir des captures. Aucun vrai clippeur ne l’a encore essayé.</p>
+  <div class="cols">
+    <div>
+      <h3>Corrigé pendant les essais</h3>
+      <ul>
+        <li>Au dernier tour, trois personnes sur trois lisaient « Gardé » comme l’état du clip affiché. Maintenant : « Clip 1 gardé ».</li>
+        <li>Pour les deux monteurs, la flèche ← recule dans la vidéo. Ici, elle écartait le clip. Maintenant les flèches déplacent la lecture, G et E décident.</li>
+        <li>Une case « autoriser le téléchargement » bloquait juste avant l’envoi. Elle est retirée.</li>
+        <li>Au téléphone, deux personnes cherchaient la pause. La barre de lecture reste visible.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>À trancher par toi</h3>
+      <ol>
+        <li>Corriger un clip se fait encore hors de ClipFactory. C’est ce que les testeurs ont le plus cherché. Ma préférence : pouvoir y déposer le fichier corrigé.</li>
+        <li>« J’ai envoyé le message » se dit à la main. Si on oublie, la liste devient fausse. Mieux : savoir quand le client a ouvert le lien.</li>
+        <li>Le client peut-il télécharger ses clips ? À demander une fois par client, pas à chaque envoi.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+</body>
+</html>
