@@ -54,6 +54,9 @@ belong to the worker only.
 | `NICHE_CACHE_DAYS` | `14` | Cache lifetime, bounded to 30 days |
 | `NICHE_MAX_VIDEOS` | `15` | Selected Shorts candidate cap, maximum 20 |
 | `NICHE_YOUTUBE_CANDIDATES` | `50` | Official search candidate pool, maximum 50 |
+| `NICHE_SEARCH_DAYS` | `365` | Only videos published in this period |
+| `NICHE_MIN_VIEWS` | `1000` | Videos below it are left out |
+| `NICHE_VIDEOS_PER_CHANNEL` | `3` | Maximum videos of one channel in a sample |
 | `NICHE_SHORT_MAX_DURATION_SECONDS` | `180` | Duration filter after official metadata |
 | `NICHE_YTDLP_TIMEOUT_SECONDS` | `20` | Hard timeout for each metadata subprocess |
 | `NICHE_YTDLP_SOCKET_TIMEOUT_SECONDS` | `10` | Extractor socket timeout |
@@ -239,12 +242,25 @@ availability. The profile explicitly identifies the disabled third-party path.
 
 ## Shorts and metadata collection
 
-Official discovery calls `search.list` with `videoDuration=short`, `type=video`,
-`q="<niche> #shorts"`, and `order=viewCount`, then batches `videos.list` statistics
-and durations. The code filters durations and ranks by `views_per_day`, a lifetime
-average calculated as `view_count / age_days_at_fetch`, without a one-day floor.
-No rate is supplied for missing/future/zero-age publication dates. This is not a
-recent growth measurement. The official search has no definitive Shorts flag;
+Official discovery makes one `search.list` call with `videoDuration=short`,
+`type=video`, `order=relevance`, `relevanceLanguage`, `regionCode` (FR or US) and
+`publishedAfter`, then one `videos.list` call for statistics, durations and languages.
+
+- **Query**: the keywords of the niche only (`search_terms`). YouTube tries to match
+  every word, so connectors and "en français" bring other subjects, and a hashtag brings
+  tiny videos. `order=viewCount` returns the biggest videos of the world whatever the
+  language: views rank the results afterwards, they do not choose them.
+- **Filters**: declared language (`defaultAudioLanguage`, then `defaultLanguage`; an
+  undeclared one is kept), duration, minimum views, videos per channel.
+- **Rank**: `views_per_day`, a lifetime average computed by ClipFactory as
+  `view_count / max(1, age_days_at_fetch)`. The first day counts in full, so a few hours
+  of views are never extrapolated. It is not a recent growth measurement and must not be
+  shown as a YouTube metric.
+
+`coverage.youtube_search` states how the sample was built: query, region, period,
+thresholds, number of candidates, exclusions by reason, videos and channels kept.
+
+The official search has no definitive Shorts flag;
 the profile labels results as **candidates**, since duration and a hashtag do not
 prove vertical/square format. See the [official search parameters](https://developers.google.com/youtube/data/reference/rest/v3/search/list)
 and [Shorts eligibility](https://support.google.com/youtube/answer/15424877).

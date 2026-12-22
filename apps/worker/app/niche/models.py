@@ -117,12 +117,15 @@ class VideoAnalysis(BaseModel):
 
 
 def add_view_velocity(metrics: dict, published_at: datetime | None, fetched_at: datetime) -> dict:
-    """Lifetime average, calculated at collection time, with no age floor."""
+    """Average since publication, computed here at collection time, never by the platform.
+
+    The first day counts in full: extrapolating two hours of views to a day would print a
+    figure nobody ever observed.
+    """
     metrics = {k: v for k, v in metrics.items() if k != "views_per_day"}
-    if published_at is not None and "view_count" in metrics:
+    if published_at is not None and published_at < fetched_at and "view_count" in metrics:
         age_days = (fetched_at - published_at).total_seconds() / 86400
-        if age_days > 0:
-            metrics["views_per_day"] = round(metrics["view_count"] / age_days, 3)
+        metrics["views_per_day"] = round(metrics["view_count"] / max(age_days, 1), 3)
     return metrics
 
 

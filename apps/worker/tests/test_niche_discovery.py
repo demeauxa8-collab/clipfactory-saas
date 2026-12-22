@@ -426,12 +426,11 @@ async def test_two_links_to_one_video_make_one_piece_of_evidence(settings, evide
     assert coverage["client_inspiration_evidence_ids"] == [str(stored[0].id)]
 
 
-def test_average_velocity_has_no_artificial_day_floor():
+def test_average_velocity_never_extrapolates_the_first_day():
     now = datetime(2026, 12, 21, tzinfo=UTC)
-    assert (
-        add_view_velocity({"view_count": 100}, now - timedelta(hours=12), now)["views_per_day"]
-        == 200
-    )
+    for age, expected in ((timedelta(hours=2), 100), (timedelta(days=4), 25)):
+        metrics = add_view_velocity({"view_count": 100}, now - age, now)
+        assert metrics["views_per_day"] == expected
     for date in (None, now, now + timedelta(days=1)):
         assert "views_per_day" not in add_view_velocity({"view_count": 100}, date, now)
     assert add_view_velocity({}, now - timedelta(days=1), now) == {}
@@ -449,8 +448,8 @@ async def test_shorts_filter_rank_deduplicate_and_limit(settings):
     details = [
         {
             "id": i,
-            "snippet": {"title": i, "publishedAt": "2026-12-01T00:00:00Z"},
-            "statistics": {"viewCount": str(n * 100)},
+            "snippet": {"title": i, "channelId": i, "publishedAt": "2026-12-01T00:00:00Z"},
+            "statistics": {"viewCount": str(1000 + n * 100)},
             "contentDetails": {"duration": "PT45S" if n < 13 else "PT3M20S"},
         }
         for n, i in enumerate(ids)
@@ -459,7 +458,7 @@ async def test_shorts_filter_rank_deduplicate_and_limit(settings):
         return_value=httpx.Response(200, json={"items": [*details, details[0]]})
     )
     result = await YouTubeProvider(settings, Budget(Decimal("0.50"))).search("podcast", "fr")
-    assert len(result) == 10 and result[0].metrics["view_count"] == 1200
+    assert len(result) == 10 and result[0].metrics["view_count"] == 2200
     assert all(e.metrics["duration_seconds"] <= 180 for e in result)
     assert len({e.url for e in result}) == 10
 

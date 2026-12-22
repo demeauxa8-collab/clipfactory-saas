@@ -26,6 +26,11 @@ class NicheOptions(BaseSettings):
     niche_maintenance_seconds: int = Field(default=60, ge=1, le=3600)
     niche_max_videos: int = Field(default=15, ge=1, le=20)
     niche_youtube_candidates: int = Field(default=50, ge=1, le=50)
+    niche_search_days: int = Field(default=365, ge=7, le=3650)
+    # Below this, a view count says nothing about what works.
+    niche_min_views: int = Field(default=1000, ge=0)
+    # One prolific channel is not a niche.
+    niche_videos_per_channel: int = Field(default=3, ge=1, le=20)
     niche_short_max_duration_seconds: int = Field(default=180, ge=1, le=180)
     niche_ytdlp_timeout_seconds: float = Field(default=20, gt=0, le=120)
     niche_metadata_concurrency: int = Field(default=3, ge=1, le=4)

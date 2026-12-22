@@ -48,11 +48,12 @@ async def process_run(
     evidence, items, gaps, hashes = [], [], [], []
     client_urls: set[str] = set()
     error_code = None
+    youtube = YouTubeProvider(settings, budget)
     try:
         metadata = YtDlpMetadataProvider(settings, budget)
         semaphore = asyncio.Semaphore(settings.niche_metadata_concurrency)
         providers: tuple[tuple[str, DiscoveryProvider], ...] = (
-            ("youtube", YouTubeProvider(settings, budget)),
+            ("youtube", youtube),
             # Web pages are a complement: without a key, the profile says so and stands.
             *([("exa", ExaProvider(settings, budget))] if settings.exa_api_key else []),
             ("third_party", ThirdPartyDiscoveryProvider(settings, budget, discovery_adapter)),
@@ -147,6 +148,7 @@ async def process_run(
         gaps=gaps,
         client_urls=client_urls,
         web_search=bool(settings.exa_api_key),
+        youtube_search=youtube.report,
         third_party_status=(
             "disabled_no_approved_provider"
             if not settings.niche_third_party_discovery_enabled

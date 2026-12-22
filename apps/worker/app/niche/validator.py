@@ -194,6 +194,7 @@ def build_profile(
     gaps: list[str] | None = None,
     client_urls: Collection[str] = (),
     web_search: bool = True,
+    youtube_search: dict | None = None,
     third_party_status: str = "disabled_no_approved_provider",
 ) -> dict:
     videos = [e for e in evidence if e.kind != "web_page"]
@@ -257,8 +258,10 @@ def build_profile(
             ],
             "third_party_discovery": third_party_status,
             "youtube_shorts_classification": "candidates_duration_only_not_verified_shorts",
+            "youtube_search": youtube_search,
             "velocity_definition": (
-                "view_count / days_between_publication_and_fetch; lifetime_average"
+                "view_count / max(1, days_between_publication_and_fetch); "
+                "lifetime_average; computed_by_clipfactory_not_by_the_platform"
             ),
             "n_videos_analyzed": len(videos),
             "sample_label": label,

@@ -28,7 +28,7 @@ from app.niche.models import (
     public_url,
 )
 from app.niche.providers.exa import ExaProvider
-from app.niche.providers.youtube import YouTubeProvider
+from app.niche.providers.youtube import YouTubeProvider, search_terms
 from app.niche.providers.ytdlp_metadata import YtDlpMetadataProvider
 from app.niche.settings import NicheSettings, get_niche_settings
 from app.niche.synthesis import synthesize
@@ -273,7 +273,7 @@ async def test_youtube_official_metadata_and_quota(settings, lang):
                             "description": "Write to me@example.com " + "x" * 2000,
                             "publishedAt": "2026-12-01T00:00:00Z",
                         },
-                        "statistics": {"viewCount": "500", "likeCount": "10"},
+                        "statistics": {"viewCount": "5000", "likeCount": "10"},
                         "contentDetails": {"duration": "PT1M30S"},
                     }
                 ]
@@ -283,7 +283,7 @@ async def test_youtube_official_metadata_and_quota(settings, lang):
     budget = Budget(settings.niche_max_cost_usd)
     result = await YouTubeProvider(settings, budget).search("podcast", lang)
     assert {k: v for k, v in result[0].metrics.items() if k != "views_per_day"} == {
-        "view_count": 500,
+        "view_count": 5000,
         "like_count": 10,
         "duration_seconds": 90,
     }
@@ -297,6 +297,85 @@ async def test_youtube_official_metadata_and_quota(settings, lang):
         == settings.niche_youtube_search_units + settings.niche_youtube_video_units
     )
     assert search.calls[0].request.url.params["relevanceLanguage"] == lang and videos.called
+
+
+@pytest.mark.parametrize(
+    "niche,lang,expected",
+    [
+        (
+            "podcasts business et entrepreneuriat en français",
+            "fr",
+            "podcasts business entrepreneuriat",
+        ),
+        ("l\u2019actualité de la tech, aujourd'hui", "fr", "actualité tech aujourd'hui"),
+        ("e-commerce - r&b / c++", "fr", "e-commerce r&b c++"),
+        ("The art of storytelling in English", "en", "art storytelling"),
+        ("personal finance for beginners", "en", "personal finance beginners"),
+        ("en français", "fr", "en français"),
+    ],
+)
+def test_search_uses_the_keywords_of_the_niche(niche, lang, expected):
+    assert search_terms(normalize_niche(niche), lang) == normalize_niche(expected)
+
+
+def youtube_item(number, *, channel="channel", views=5000, seconds=45, days=10, **snippet):
+    published = datetime.now(UTC) - timedelta(days=days)
+    return {
+        "id": f"video{number:06d}",
+        "snippet": {
+            "title": f"Video {number}",
+            "channelId": channel,
+            "channelTitle": channel,
+            "publishedAt": published.isoformat(),
+            **snippet,
+        },
+        "statistics": {"viewCount": str(views)},
+        "contentDetails": {"duration": f"PT{seconds}S"},
+    }
+
+
+@respx.mock
+async def test_sample_keeps_the_language_real_views_and_several_channels(settings):
+    items = [
+        # The biggest videos of an unrestricted search are in another language.
+        youtube_item(1, channel="a", views=9_000_000, defaultAudioLanguage="hi"),
+        youtube_item(2, channel="b", views=8_000_000, defaultLanguage="en"),
+        youtube_item(3, channel="c", views=40, defaultAudioLanguage="fr"),
+        youtube_item(4, channel="d", views=70_000, seconds=181, defaultAudioLanguage="fr"),
+        # One prolific channel, then two others with fewer views.
+        *(
+            youtube_item(n, channel="big", views=n * 100_000, defaultAudioLanguage="fr-FR")
+            for n in range(5, 10)
+        ),
+        youtube_item(10, channel="e", views=3000, defaultLanguage="fr"),
+        youtube_item(11, channel="f", views=2000),
+    ]
+    search = respx.get(settings.niche_youtube_base_url + "/search").mock(
+        return_value=httpx.Response(
+            200, json={"items": [{"id": {"videoId": i["id"]}} for i in items]}
+        )
+    )
+    respx.get(settings.niche_youtube_base_url + "/videos").mock(
+        return_value=httpx.Response(200, json={"items": items})
+    )
+    provider = YouTubeProvider(settings, Budget(Decimal("1")))
+    result = await provider.search("podcasts business en français", "fr")
+    assert [e.title for e in result] == ["Video 9", "Video 8", "Video 7", "Video 10", "Video 11"]
+    sent = search.calls[0].request.url.params
+    assert sent["q"] == "podcasts business" and sent["order"] == "relevance"
+    assert sent["regionCode"] == "FR"
+    age = datetime.now(UTC) - datetime.fromisoformat(sent["publishedAfter"])
+    assert timedelta(days=365) <= age < timedelta(days=365, minutes=1)
+    assert {k: v for k, v in provider.report.items() if k != "published_after"} == {
+        "query": "podcasts business",
+        "region": "FR",
+        "min_views": 1000,
+        "max_per_channel": 3,
+        "candidates": 11,
+        "excluded": {"language": 2, "views": 1, "duration": 1, "same_channel": 2},
+        "selected": 5,
+        "channels": 3,
+    }
 
 
 @pytest.mark.parametrize(

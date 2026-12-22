@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import UTC, datetime
+from collections import Counter
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -18,6 +19,33 @@ from ..models import (
 from ..settings import NicheSettings
 from ..validator import clean_untrusted_text
 
+_REGIONS = {"fr": "FR", "en": "US"}
+_STOPWORDS = {
+    "fr": frozenset(
+        "a à au aux avec chez dans de des du en et la le les ou où par pour qui que sans sur "
+        "un une vers".split()
+    ),
+    "en": frozenset("a an and at by for from in of on or the to with".split()),
+}
+_LANGUAGE_NAMES = frozenset(
+    "français française francais francaise francophone french anglais anglaise anglophone "
+    "english".split()
+)
+
+
+def search_terms(niche: str, lang: str) -> str:
+    """The niche reduced to its keywords.
+
+    YouTube tries to match every word: connectors and "en français" bring other subjects,
+    and hashtags bring tiny videos. ``relevanceLanguage`` already carries the language.
+    """
+    text = niche.replace("\u2019", "'")
+    if lang == "fr":
+        text = re.sub(r"\b(?:qu|[cdjlmnst])'", " ", text)
+    words = [word.strip("-.'") for word in re.findall(r"[\w&+#.'-]+", text)]
+    dropped = {"", *_STOPWORDS[lang], *_LANGUAGE_NAMES}
+    return " ".join(word for word in words if word not in dropped) or niche
+
 
 class YouTubeProvider:
     name = "youtube"
@@ -25,6 +53,8 @@ class YouTubeProvider:
     def __init__(self, settings: NicheSettings, budget: Budget) -> None:
         self.settings = settings
         self.budget = budget
+        # How the sample was built. A reader cannot judge a finding without it.
+        self.report: dict | None = None
 
     async def _get(self, client: httpx.AsyncClient, path: str, units: int, **params) -> dict:
         if self.budget.quota_units + units > self.settings.niche_youtube_max_units:
@@ -60,6 +90,22 @@ class YouTubeProvider:
     async def search(self, niche: str, lang: str) -> list[Evidence]:
         if not self.settings.youtube_api_key:
             raise ResearchError("niche_research_unavailable", "YOUTUBE_API_KEY is required.")
+        terms = search_terms(niche, lang)
+        since = (datetime.now(UTC) - timedelta(days=self.settings.niche_search_days)).replace(
+            microsecond=0
+        )
+        excluded: Counter[str] = Counter()
+        self.report = {
+            "query": terms,
+            "region": _REGIONS[lang],
+            "published_after": since.date().isoformat(),
+            "min_views": self.settings.niche_min_views,
+            "max_per_channel": self.settings.niche_videos_per_channel,
+            "candidates": 0,
+            "excluded": excluded,
+            "selected": 0,
+            "channels": 0,
+        }
         async with httpx.AsyncClient(
             base_url=self.settings.niche_youtube_base_url + "/",
             # In a header, never in the URL: httpx logs the URL of every request, and its
@@ -72,12 +118,16 @@ class YouTubeProvider:
                 "search",
                 self.settings.niche_youtube_search_units,
                 part="snippet",
-                q=f"{niche} #shorts",
+                q=terms,
                 type="video",
                 videoDuration="short",
                 relevanceLanguage=lang,
+                regionCode=_REGIONS[lang],
+                publishedAfter=since.isoformat().replace("+00:00", "Z"),
                 maxResults=self.settings.niche_youtube_candidates,
-                order="viewCount",
+                # "viewCount" returns the biggest videos of the world, whatever the
+                # language and almost whatever the subject. Views rank the results below.
+                order="relevance",
             )
             ids = list(
                 dict.fromkeys(
@@ -97,7 +147,7 @@ class YouTubeProvider:
                 id=",".join(ids),
             )
         now = datetime.now(UTC)
-        evidence = []
+        evidence, channels = [], {}
         try:
             seen = set()
             for item in details["items"][: self.settings.niche_youtube_candidates]:
@@ -106,6 +156,7 @@ class YouTubeProvider:
                 if item["id"] in seen:
                     continue
                 seen.add(item["id"])
+                self.report["candidates"] += 1
                 snippet, stats = item["snippet"], item["statistics"]
                 if not isinstance(snippet, dict) or not isinstance(stats, dict):
                     raise ValueError("invalid video metadata")
@@ -125,13 +176,26 @@ class YouTubeProvider:
                     < metrics["duration_seconds"]
                     <= self.settings.niche_short_max_duration_seconds
                 ):
+                    excluded["duration"] += 1
+                    continue
+                # relevanceLanguage is only a preference. Creators declare the language.
+                declared = snippet.get("defaultAudioLanguage") or snippet.get("defaultLanguage")
+                if declared and declared.split("-")[0].lower() != lang:
+                    excluded["language"] += 1
+                    continue
+                if metrics.get("view_count", 0) < self.settings.niche_min_views:
+                    excluded["views"] += 1
                     continue
                 published = parse_date(snippet.get("publishedAt"))
                 if published and published > now:
+                    excluded["unpublished"] += 1
                     continue
                 metrics = add_view_velocity(metrics, published, now)
                 excerpt = clean_untrusted_text(
                     snippet.get("description", ""), self.settings.niche_excerpt_chars
+                )
+                channels[f"https://www.youtube.com/shorts/{item['id']}"] = (
+                    snippet.get("channelId") or snippet.get("channelTitle") or item["id"]
                 )
                 evidence.append(
                     Evidence(
@@ -151,8 +215,19 @@ class YouTubeProvider:
             raise ResearchError(
                 "youtube_invalid_response", "YouTube metadata is malformed."
             ) from exc
-        return sorted(
+        selected, per_channel = [], Counter()
+        for e in sorted(
             evidence,
             key=lambda e: (e.metrics.get("views_per_day", -1), e.metrics.get("view_count", -1)),
             reverse=True,
-        )[: self.settings.niche_max_videos]
+        ):
+            channel = channels[e.url]
+            if per_channel[channel] >= self.settings.niche_videos_per_channel:
+                excluded["same_channel"] += 1
+            elif len(selected) >= self.settings.niche_max_videos:
+                excluded["lower_rank"] += 1
+            else:
+                per_channel[channel] += 1
+                selected.append(e)
+        self.report.update(selected=len(selected), channels=len(per_channel))
+        return selected
