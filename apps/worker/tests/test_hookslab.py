@@ -514,3 +514,52 @@ def test_only_audio_silent_gaps_can_be_tightened(tmp_path):
     t = Transcript("", words, "fr")
     refinement = module.refine_clock({"source": str(source)}, t, 0, 2, settings)
     assert refinement["unverified_boundaries"] == [2]  # the loud 2.5-3.0 s gap is protected
+
+
+def test_a_second_transcription_vetoes_cuts_where_it_hears_words(tmp_path):
+    import importlib.util
+    import sys
+
+    from app.pipeline.effects.render import run_media
+
+    spec = importlib.util.spec_from_file_location(
+        "hooks_lab_script_v", "apps/worker/scripts/hooks_lab.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["hooks_lab_script_v"] = module
+    spec.loader.exec_module(module)
+    settings = HooksLabSettings()
+    source = tmp_path / "tone.mp4"
+    run_media(
+        [
+            settings.ffmpeg_bin,
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            # Speech-level sound only inside the two gaps, a low hum elsewhere.
+            "aevalsrc='if(between(t,1.0,1.6)+between(t,2.5,3.1),0.5,0.01)"
+            "*sin(2*PI*220*t)':s=16000:d=5",
+            "-c:a",
+            "aac",
+            str(source),
+        ],
+        settings,
+    )
+    words = [
+        TranscriptWord("a", 0.1, 1.0),
+        TranscriptWord("b", 1.6, 2.5),
+        TranscriptWord("c", 3.1, 3.6),
+    ]
+
+    class Fake:
+        def words_inside(self, source, start, end):
+            return ["euh"] if start < 1.5 else ["mets", "un", "fil"]
+
+    t = Transcript("", words, "fr")
+    refinement = module.refine_clock({"source": str(source)}, t, 0, 2, settings, Fake())
+    # Both gaps are loud; the first only holds a verbal tic, the second real words.
+    assert refinement["unverified_boundaries"] == [2]
+    assert refinement["filler_or_breath_gaps"] == [{"before_word": 1, "heard": ["euh"]}]

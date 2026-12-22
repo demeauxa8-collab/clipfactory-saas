@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import statistics
 import sys
 from dataclasses import asdict, replace
@@ -113,7 +114,68 @@ class CachedChat:
 
 
 # -- planning ---------------------------------------------------------------------------------
-def refine_clock(row: dict, transcript: Transcript, first: int, last: int, settings) -> dict:
+class WhisperGapVerifier:
+    """Second, local transcription of a span about to be cut (no model-provided seconds:
+    it only vetoes a cut). Words whose middle falls inside the span count as inside."""
+
+    def __init__(self, ffmpeg: str, model: str, language: str = "fr", context_s: float = 0.4):
+        import mlx_whisper  # Apple Silicon only; the lab runs on the studio
+
+        self._whisper = mlx_whisper
+        self._ffmpeg, self._model, self._language, self._context = (
+            ffmpeg,
+            model,
+            language,
+            context_s,
+        )
+        self.calls = 0
+
+    def words_inside(self, source: str, start_s: float, end_s: float) -> list[str]:
+        import subprocess
+        import tempfile
+
+        begin = max(0.0, start_s - self._context)
+        with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
+            subprocess.run(
+                [
+                    self._ffmpeg,
+                    "-v",
+                    "error",
+                    "-y",
+                    "-ss",
+                    f"{begin:.3f}",
+                    "-t",
+                    f"{end_s - begin + self._context:.3f}",
+                    "-i",
+                    source,
+                    "-ac",
+                    "1",
+                    "-ar",
+                    "16000",
+                    wav.name,
+                ],
+                check=True,
+            )
+            result = self._whisper.transcribe(
+                wav.name,
+                path_or_hf_repo=self._model,
+                language=self._language,
+                word_timestamps=True,
+                condition_on_previous_text=False,
+            )
+        self.calls += 1
+        inside = []
+        for segment in result.get("segments", []):
+            for word in segment.get("words", []):
+                middle = begin + (word["start"] + word["end"]) / 2
+                if start_s <= middle <= end_s:
+                    inside.append(word["word"].strip())
+        return inside
+
+
+def refine_clock(
+    row: dict, transcript: Transcript, first: int, last: int, settings, verifier=None
+) -> dict:
     rules = SilenceRules()
     words = transcript.words
     start, end = max(0.0, words[first].start - 0.3), words[last].end + 0.3
@@ -139,11 +201,25 @@ def refine_clock(row: dict, transcript: Transcript, first: int, last: int, setti
     }[settings.pace]
     keep = settings.retained_pause_s / 2
     unverified = []
+    filler_gaps = []
     for i in range(first, last):
         a, b = refined[i].end, refined[i + 1].start
-        # Exactly the span plan_timing would remove from this gap.
-        if b - a > pause and removed_energy_ok(env, [(a + keep, b - keep)], qc_limit):
+        if b - a <= pause:
+            continue
+        span = (a + keep, b - keep)  # exactly what plan_timing would remove
+        loud = bool(removed_energy_ok(env, [span], qc_limit))
+        if verifier is None:
+            if loud:
+                unverified.append(i + 1)
+            continue
+        # With a verifier, a gap is cut only if a second transcription hears no word in
+        # the span; a lone "euh" may go (a verbal tic the first ASR did not write down).
+        heard = verifier.words_inside(row["source"], *span)
+        spoken = [w for w in heard if re.sub(r"[^\w]", "", w.casefold()) not in FILLERS | {""}]
+        if spoken:
             unverified.append(i + 1)
+        elif loud:
+            filler_gaps.append({"before_word": i + 1, "heard": heard})
     return {
         "threshold_db": limit,
         "qc_limit_db": qc_limit,
@@ -157,6 +233,7 @@ def refine_clock(row: dict, transcript: Transcript, first: int, last: int, setti
             if (refined[i].start, refined[i].end) != (words[i].start, words[i].end)
         },
         "unverified_boundaries": unverified,
+        "filler_or_breath_gaps": filler_gaps,
     }
 
 
@@ -481,13 +558,23 @@ def zoom_plan(edl, transcript, selections, samples_by_segment, aspect, settings,
 
 
 def build_v2(
-    row, plan, transcript_raw, metadata, aspect, settings, sampler, output, clip_dir, teaser
+    row,
+    plan,
+    transcript_raw,
+    metadata,
+    aspect,
+    settings,
+    sampler,
+    output,
+    clip_dir,
+    teaser,
+    verifier=None,
 ):
     moment = plan["moment"]
     first_word = moment["first"]
     if teaser and plan["opening"]["teaser"]:
         first_word = min(first_word, plan["opening"]["teaser"]["first_word"])
-    refinement = refine_clock(row, transcript_raw, first_word, moment["last"], settings)
+    refinement = refine_clock(row, transcript_raw, first_word, moment["last"], settings, verifier)
     transcript = apply_refinement(transcript_raw, refinement)
     marks = punctuation_marks(transcript_raw)
     sel = row["selection"]
@@ -596,6 +683,7 @@ def build_v2(
             "removals": [asdict(r) for r in timing.removals],
             "loud_removals": removed_energy_ok(env, removed, refinement["qc_limit_db"]),
             "protected_gaps": len(refinement["unverified_boundaries"]),
+            "filler_or_breath_gaps": refinement["filler_or_breath_gaps"],
             "refined_boundaries": len(refinement["refinements"]),
             "teaser": teaser_sel is not None,
             "framing": [asdict(f) for f in framed],
@@ -615,6 +703,11 @@ def cmd_render(args: argparse.Namespace) -> int:
         LocalFaceDetector(v1_settings.fallback, v1_settings) if v1_settings.fallback else None
     )
     sampler = FaceSampler(primary, fallback, v1_settings)
+    verifier = (
+        WhisperGapVerifier(v2_settings.ffmpeg_bin, args.verify_gaps_model)
+        if args.verify_gaps_model
+        else None
+    )
     args.output.mkdir(parents=True, exist_ok=True)
     args.artifacts.mkdir(parents=True, exist_ok=True)
     if list(args.output.glob("*.mp4")):
@@ -683,6 +776,7 @@ def cmd_render(args: argparse.Namespace) -> int:
                     out,
                     clip_dir,
                     teaser,
+                    verifier,
                 )
                 words_for_qc = [asdict(w) for w in refined.words]
                 punches = [
@@ -769,6 +863,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--artifacts", type=Path, required=True)
     p.add_argument("--seed", type=int, default=20261221)
+    p.add_argument(
+        "--verify-gaps-model",
+        default="",
+        help="mlx-whisper model that vetoes any pause cut where it hears a word (studio only)",
+    )
     p.set_defaults(func=cmd_render)
     return parser
 
