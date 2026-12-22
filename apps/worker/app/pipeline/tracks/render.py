@@ -116,10 +116,21 @@ async def _together(*jobs: Awaitable[Any]) -> list[Any]:
         raise
 
 
+def light_of(line: Timeline) -> list[float]:
+    """How much of the light of the pictures is left on each frame: 0 is black."""
+    light = [1.0] * line.frames
+    for card in line.cards:
+        for n in range(card.first, card.last):
+            # Over a face the light goes down in two frames, and comes back at once.
+            level = 0.0 if card.on == "black" else 0.6 if n == card.first else 0.27
+            light[n] = min(light[n], level)
+    return light
+
+
 async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) -> list[
     tuple[str, int]
 ]:
-    turn = asyncio.Semaphore(_AT_ONCE)
+    turn, light = asyncio.Semaphore(_AT_ONCE), light_of(line)
 
     async def one(n: int) -> tuple[str, int]:
         picture = line.pictures[n]
@@ -128,7 +139,8 @@ async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) ->
         async with turn:
             await draw_picture(
                 source, picture, fps=line.fps, out=out, workdir=folder,
-                light=[1.0] * picture.frames, leaves=after is not None and after.enter == "flash",
+                light=light[picture.first:picture.last],
+                leaves=after is not None and after.enter == "flash",
                 name=f"picture {n}", **bins)
         return out, picture.frames
 

@@ -13,15 +13,19 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, Literal
 
 WIDTH, HEIGHT = 1080, 1920
 LONGEST_CLIP_MS = 180_000
 
 Look = Literal["none", "bw", "alarm"]
+Ground = Literal["black", "face"]
 Enter = Literal["cut", "flash"]
 Style = Literal["word", "big", "direction"]
 LOOKS, ENTERS, STYLES = ("none", "bw", "alarm"), ("cut", "flash"), ("word", "big", "direction")
+GROUNDS = ("black", "face")
+CARD_MS = (400, 3000)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
 
 
@@ -111,6 +115,22 @@ class Caption:
 
 
 @dataclass(frozen=True)
+class CardWord:
+    first: int
+    text: str
+
+
+@dataclass(frozen=True)
+class Card:
+    """A sentence alone on the screen. Each word lands when it is said, in its final place."""
+
+    first: int
+    last: int
+    words: tuple[CardWord, ...]
+    on: Ground = "black"
+
+
+@dataclass(frozen=True)
 class Sound:
     at_ms: int
     kind: str
@@ -126,6 +146,11 @@ class Timeline:
     bands: tuple[Band, ...] = ()
     captions: tuple[Caption, ...] = ()
     sounds: tuple[Sound, ...] = ()
+    cards: tuple[Card, ...] = ()
+
+    def covered(self, frame: int) -> bool:
+        """A sentence has the screen for itself: nothing else is written."""
+        return any(card.first <= frame < card.last for card in self.cards)
 
     @property
     def seconds(self) -> float:
@@ -150,8 +175,11 @@ class _Fields:
         if not isinstance(raw, Mapping):
             self.fail("not_an_object")
 
+    def place(self, field: str = "") -> str:
+        return ".".join(part for part in (self.where, field) if part) or "timeline"
+
     def fail(self, code: str, detail: str = "", field: str = "") -> None:
-        self.faults.append(Fault(code, f"{self.where}.{field}" if field else self.where, detail))
+        self.faults.append(Fault(code, self.place(field), detail))
 
     def take(self, field: str, default: Any = _REQUIRED) -> Any:
         value = self.left.pop(field, _REQUIRED)
@@ -208,7 +236,7 @@ class _Fields:
             return []
         out = []
         for n, raw in enumerate(value):
-            fields = _Fields(raw, f"{field}[{n}]", self.faults)
+            fields = _Fields(raw, self.place(f"{field}[{n}]"), self.faults)
             if isinstance(raw, Mapping):
                 out.append(build(fields))
                 fields.done()
@@ -243,7 +271,7 @@ def _view(fields: _Fields, *, share: bool = False) -> View:
 def read_timeline(raw: object) -> Timeline:
     """The description as checked objects, or ``TimelineRefused`` with all its faults."""
     faults: list[Fault] = []
-    top = _Fields(raw, "timeline", faults)
+    top = _Fields(raw, "", faults)
     fps = round(top.number("fps", 24, 60))
     duration_ms = round(top.number("duration", 500, LONGEST_CLIP_MS))
     frames = max(1, _frame(duration_ms, fps))
@@ -297,6 +325,26 @@ def read_timeline(raw: object) -> Timeline:
                        round(fields.number("size", 16, 400, 64)),
                        fields.choice("style", STYLES, "unknown_style", "word"))
 
+    def card(fields: _Fields) -> Card:
+        first, last = span(fields)
+        lasts = (last - first) * 1000 / fps
+        if not CARD_MS[0] <= lasts <= CARD_MS[1]:
+            fields.fail("card_too_short_or_too_long",
+                        f"{lasts:.0f} ms, between {CARD_MS[0]} and {CARD_MS[1]}")
+
+        def word(item: _Fields) -> CardWord:
+            at = _frame(item.ms("at"), fps)
+            if not first <= at < last:
+                item.fail("outside_its_card", field="at")
+            return CardWord(at, item.text("text", 40).strip())
+
+        words = tuple(fields.items("words", word, needed=True))
+        if not 1 <= len(words) <= 16:
+            fields.fail("card_needs_1_to_16_words", f"{len(words)} given", "words")
+        if any(b.first < a.first for a, b in pairwise(words)):
+            fields.fail("words_out_of_order", field="words")
+        return Card(first, last, words, fields.choice("on", GROUNDS, "unknown_ground", "black"))
+
     def sound(fields: _Fields) -> Sound:
         item = Sound(fields.ms("at"), fields.choice("kind", SOUNDS, "unknown_sound"),
                      fields.number("gain_db", -60, 6, -12.0))
@@ -311,6 +359,7 @@ def read_timeline(raw: object) -> Timeline:
         bands=tuple(top.items("bands", band)),
         captions=tuple(top.items("captions", caption)),
         sounds=tuple(top.items("sounds", sound)),
+        cards=tuple(top.items("cards", card)),
     )
     if top.take("music", None) is not None:
         top.fail("music_not_ready", field="music")

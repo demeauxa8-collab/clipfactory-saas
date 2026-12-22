@@ -56,7 +56,7 @@ def put(path: str, value):
     (put("pictures.0.look", "sepia"), "unknown_look", "pictures[0].look"),
     (put("pictures.0.enter", "spin"), "unknown_enter", "pictures[0].enter"),
     (put("pictures.0.zoomto", 1.1), "unknown_field", "pictures[0].zoomto"),
-    (put("pictures.0.stack", [picture(0, 0, 0)]), "unknown_field", "stack[0].at"),
+    (put("pictures.0.stack", [picture(0, 0, 0)]), "unknown_field", "pictures[0].stack[0].at"),
     (put("pictures", []), "no_picture", "pictures"),
     (put("voice", []), "no_voice", "voice"),
     (put("voice.0.to", 500), "ends_before_it_starts", "voice[0]"),
@@ -66,14 +66,32 @@ def put(path: str, value):
     (put("captions.0.style", "huge"), "unknown_style", "captions[0].style"),
     (put("captions.0.until", 125), "shorter_than_a_frame", "captions[0]"),
     (put("captions.0", "mot"), "not_an_object", "captions[0]"),
-    (put("captions", "mot"), "not_a_list", "timeline.captions"),
+    (put("captions", "mot"), "not_a_list", "captions"),
     (put("sounds.0.kind", "boing"), "unknown_sound", "sounds[0].kind"),
     (put("sounds.0.at", 2000), "after_the_end_of_the_clip", "sounds[0]"),
-    (put("duration", 0), "out_of_bounds", "timeline.duration"),
-    (put("subtitles", []), "unknown_field", "timeline.subtitles"),
+    (put("duration", 0), "out_of_bounds", "duration"),
+    (put("subtitles", []), "unknown_field", "subtitles"),
 ])
 def test_each_fault_has_its_code_and_its_place(change, code, where):
     assert (code, where) in refused(change)
+
+
+def test_a_card_says_what_is_wrong_with_it():
+    def card(**changes):
+        words = [{"at": 400, "text": "une"}, {"at": 700, "text": "phrase"}]
+        return lambda raw: raw.update(cards=[{"at": 400, "until": 1400, "words": words} | changes])
+
+    raw = copy.deepcopy(GOOD)
+    card()(raw)
+    [item] = read_timeline(raw).cards
+    assert (item.first, item.last, item.on) == (10, 35, "black")
+    assert [(word.first, word.text) for word in item.words] == [(10, "une"), (18, "phrase")]
+    assert refused(card(until=600)) == [
+        ("card_too_short_or_too_long", "cards[0]"), ("outside_its_card", "cards[0].words[1].at")]
+    assert refused(card(words=[])) == [("card_needs_1_to_16_words", "cards[0].words")]
+    assert refused(card(on="green")) == [("unknown_ground", "cards[0].on")]
+    assert refused(card(words=[{"at": 800, "text": "à"}, {"at": 500, "text": "rebours"}])) == [
+        ("words_out_of_order", "cards[0].words")]
 
 
 def test_two_voices_at_once_are_refused_but_not_a_rounding():

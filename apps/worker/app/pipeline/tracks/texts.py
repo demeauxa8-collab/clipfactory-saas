@@ -9,13 +9,14 @@ from __future__ import annotations
 import os
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from itertools import groupby, pairwise
 from typing import Protocol
 
 from PIL import Image
 
 from .lettering import UNDER, WHITE, YELLOW, balanced, fitted, line, width
-from .timeline import HEIGHT, WIDTH, Band, Caption, Timeline
+from .timeline import HEIGHT, WIDTH, Band, Caption, Card, Timeline
 
 # TikTok, Reels and Shorts lay their buttons over the right edge, in the lower half.
 _BUTTONS_TOP, _BUTTONS_BOTTOM = 880, 1640
@@ -119,11 +120,61 @@ class WrittenCaption:
                 canvas, WIDTH / 2, caption.y + (n - (len(rows) - 1) / 2) * leading)
 
 
+# A sentence alone on the screen: as large as it can be, clear of the buttons on the right.
+_CARD_LEFT, _CARD_WIDE, _CARD_TALL = 110, 830, 900
+_CARD_SIZES, _CARD_LEADING, _CARD_TRACKING = (64, 190), 1.06, -0.02
+
+
+@dataclass(frozen=True)
+class WrittenCard:
+    card: Card
+
+    @property
+    def first(self) -> int:
+        return self.card.first
+
+    @property
+    def last(self) -> int:
+        return self.card.last
+
+    def phase(self, frame: int) -> Hashable:
+        return sum(1 for word in self.card.words if word.first <= frame)
+
+    def paint(self, canvas: Image.Image, phase: Hashable) -> None:
+        rows, size = card_layout(tuple(word.text for word in self.card.words))
+        shadow = UNDER if self.card.on == "face" else None
+        leading, said = size * _CARD_LEADING, int(phase)  # type: ignore[call-overload]
+        for n, row in enumerate(rows):
+            # The whole row has its place from the start: nothing moves when a word lands.
+            text = " ".join(row[:max(0, said)])
+            said -= len(row)
+            if text:
+                tile = line(text, "bold", size, WHITE, shadow=shadow, tracking=_CARD_TRACKING)
+                left = _CARD_LEFT + tile.x - round(0.7 * size if shadow else 0.35 * size) - 2
+                tile.onto(canvas, left, HEIGHT / 2 + (n - (len(rows) - 1) / 2) * leading)
+
+
+@lru_cache(maxsize=32)
+def card_layout(words: tuple[str, ...]) -> tuple[list[list[str]], int]:
+    """The rows and the size that make the sentence the largest."""
+    best: tuple[list[list[str]], int] = ([list(words)], 0)
+    low, high = _CARD_SIZES
+    for lines in range(1, min(len(words), 7) + 1):
+        rows = [row.split(" ") for row in balanced(words, lines, "bold", 100)]
+        size = min(high, int(_CARD_TALL / (_CARD_LEADING * lines)),
+                   *(fitted(" ".join(row), "bold", high, _CARD_WIDE, _CARD_TRACKING)
+                     for row in rows))
+        if size > best[1]:
+            best = rows, size
+    return best[0], max(low, best[1])
+
+
 def written(timeline: Timeline) -> list[Written]:
     """From the bottom to the top."""
     return [
         *(WrittenBand(band) for band in timeline.bands),
         *(WrittenCaption(caption, timeline.fps) for caption in timeline.captions),
+        *(WrittenCard(card) for card in timeline.cards),
     ]
 
 
@@ -139,8 +190,10 @@ def text_layer(timeline: Timeline, folder: str) -> list[tuple[str, int]]:
     things = written(timeline)
 
     def state(frame: int) -> tuple[tuple[int, Hashable], ...]:
+        covered = timeline.covered(frame)
         return tuple((n, thing.phase(frame)) for n, thing in enumerate(things)
-                     if thing.first <= frame < thing.last)
+                     if thing.first <= frame < thing.last
+                     and (not covered or isinstance(thing, WrittenCard)))
 
     files: dict[tuple, str] = {}
     shown = []

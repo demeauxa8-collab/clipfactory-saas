@@ -11,8 +11,9 @@ its sizes on the line and not on the letter.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache, lru_cache
 from itertools import pairwise
 from typing import Literal
 
@@ -117,6 +118,7 @@ def _runs(text: str) -> list[tuple[bool, str]]:
     return [(n % 2 == 1, part) for n, part in enumerate(parts) if part]
 
 
+@lru_cache(maxsize=4096)
 def width(text: str, face: Face, size: int, tracking: float = 0.0) -> float:
     letters = font(face, size)
     total = 0.0
@@ -184,16 +186,20 @@ def fitted(text: str, face: Face, size: int, limit: float, tracking: float = 0.0
     return size if long <= limit else max(12, int(size * limit / long))
 
 
-def balanced(words: list[str], lines: int, face: Face, size: int) -> list[str]:
+def balanced(words: Sequence[str], lines: int, face: Face, size: int) -> list[str]:
     """Words set on so many lines, the longest one as short as it can be."""
-    if lines <= 1 or len(words) <= lines:
-        return [" ".join(words)] if lines <= 1 else list(words)
-    best: list[str] = [" ".join(words)]
-    shortest = float("inf")
-    for cut in range(1, len(words) - lines + 2):
-        rest = balanced(words[cut:], lines - 1, face, size)
-        rows = [" ".join(words[:cut]), *rest]
-        longest = max(width(row, face, size) for row in rows)
-        if longest < shortest:
-            best, shortest = rows, longest
-    return best
+    last = len(words)
+
+    @cache
+    def best(start: int, left: int) -> tuple[float, tuple[int, ...]]:
+        if left == 1:
+            return width(" ".join(words[start:]), face, size), (last,)
+        choices = []
+        for cut in range(start + 1, last - left + 2):
+            longest, cuts = best(cut, left - 1)
+            choices.append((max(width(" ".join(words[start:cut]), face, size), longest),
+                            (cut, *cuts)))
+        return min(choices)
+
+    _, cuts = best(0, max(1, min(lines, last)))
+    return [" ".join(words[a:b]) for a, b in pairwise((0, *cuts))]
