@@ -953,9 +953,17 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> N
             await _set_status(
                 conn, job_id, token=token, status="transcribing", current_step="transcribe"
             )
-        ctx.transcript = await transcribe(
-            ctx.source_path, trace_ctx=ctx, language=ctx.source_language
-        )
+        try:
+            ctx.transcript = await transcribe(
+                ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+            )
+        except Exception as exc:
+            # Its own code, so the job page can say what happened; the
+            # reservation is refunded like for every failure.
+            log_ctx.exception("pipeline.transcription_failed", error_type=type(exc).__name__)
+            raise PipelineFailure(
+                "transcription_failed", "transcribe", f"{type(exc).__name__}: {exc}"[:500]
+            ) from exc
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
             else round(minutes * settings.cost_transcribe_cents_per_min)
