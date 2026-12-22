@@ -133,7 +133,7 @@ async def test_a_black_puts_the_picture_out_and_leaves_the_voice(numbered, tmp_p
 async def test_a_message_is_typed_then_turns_white_and_rises(numbered, tmp_path):
     words = [{"at": 0, "text": "tu"}, {"at": 200, "text": "rentres"}, {"at": 480, "text": "quand"}]
     raw = clip(
-        1600, picture(0, 1600, 1000), voice=[{"at": 0, "from": 1600, "to": 1980}],
+        1600, picture(0, 1600, 1000), voice=[{"at": 0, "from": 1480, "to": 1900}],
         captions=[{"at": 0, "until": 1600, "text": "mot", "y": 700, "size": 78, "style": "word"}],
         messages=[{"at": 0, "until": 1200, "who": "elle", "words": words, "sent": 800}])
     done, frames = await drawn(raw, numbered, tmp_path)
