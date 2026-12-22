@@ -2,13 +2,17 @@
 
 The stranger is told nothing: not the idea, not the campaign. It says at which second it leaves and
 what was on screen. The editor then gets its own clip picture by picture, with that departure, and
-changes what caused it. Two rounds at most, and the best version wins, not the last one.
+changes what caused it. Two rounds at most, and the best version wins, not the last one. A clip that
+still loses its viewer is not patched again: the same scene is told by its next best script.
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
+
+from .ideas import Idea, alike
 
 ROUNDS = 2
 VOICE_PRICES = ("couper", "deplacer", "moment")  # the words are at fault, not what is shown
@@ -42,6 +46,25 @@ class Watched:
             f"{self.because} Ce qu'il propose : {self.fix} Il ne connaît pas ton idée : corrige "
             "la cause, pas forcément comme il le dit."
         )
+
+
+SAME_SCENE = 0.5  # of the shorter script
+
+
+def relief(
+    lost: str, ideas: dict[str, Idea], strength: dict[str, float], *, taken: Collection[str] = ()
+) -> str | None:
+    """The strongest other script of the same scene, never one that repeats a clip already kept."""
+    scene, kept = ideas[lost], [ideas[n] for n in taken if n != lost and n in ideas]
+    same = [
+        name
+        for name, idea in ideas.items()
+        if name != lost
+        and name in strength
+        and alike(idea, scene) >= SAME_SCENE
+        and all(alike(idea, other) < SAME_SCENE for other in kept)
+    ]
+    return max(same, key=lambda name: strength[name], default=None)
 
 
 def read(payload: Any, duration: float) -> Watched | None:

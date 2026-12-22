@@ -4,7 +4,7 @@ import pytest
 from v4_story import material
 
 from app.pipeline.v4 import cut as cutting
-from app.pipeline.v4 import ideas, straight
+from app.pipeline.v4 import ideas, review, straight
 from app.pipeline.v4.scout import Moment
 from app.pipeline.v4.voice import KEPT_PAUSE, Piece, heard, lay, pieces_from
 
@@ -137,3 +137,22 @@ def test_a_reader_who_does_not_answer_has_not_approved():
     )
     assert cutting.refusal({**fine, "clear": "oui"})
     assert cutting.refusal(None)
+
+
+def test_a_clip_that_loses_its_viewer_leaves_its_scene_to_the_next_best_script():
+    clips = {"a": idea(0, 29), "b": idea(3, 29), "c": idea(0, 17), "d": idea(36, 65)}
+    strength = {"a": 2.0, "b": 0.5, "c": 1.0, "d": 1.9}
+    assert review.relief("a", clips, strength) == "c"
+    assert review.relief("d", clips, strength) is None
+    assert review.relief("a", clips, strength, taken=["a", "c"]) is None
+
+
+def test_the_viewer_says_which_track_must_change():
+    left = {"leaves_at_s": 9.0, "because": "ça se répète", "fix": "couper", "price": "couper"}
+    watched = review.read(left, 30.0)
+    assert (watched.part, round(watched.share, 1)) == ("voice", 0.3)
+    assert "9.0 s sur 30.0 s" in watched.told()
+    assert review.read({**left, "price": "image"}, 30.0).part == "dress"
+    stayed = review.read({"leaves_at_s": None}, 30.0)
+    assert (stayed.share, stayed.part, stayed.told()) == (1.0, "", "")
+    assert review.read("rien", 30.0) is None
