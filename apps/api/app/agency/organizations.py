@@ -80,6 +80,8 @@ async def create_invite(
         require_role(access, "admin")
         if access.kind == "personal":
             fail("personal_org", "Personal workspaces have one owner.", 409)
+        if payload.role == "admin" and access.role != "owner":
+            fail("owner_required", "Only an owner can invite an administrator.", 403)
         token = secrets.token_urlsafe(32)
         row = await conn.fetchrow(
             """insert into public.organization_invites
@@ -102,9 +104,15 @@ async def create_invite(
 @router.post("/invites/{token}/accept")
 async def accept_invite(token: str, user: CurrentUser = Depends(current_user)):
     async with db.get_pool().acquire() as conn, conn.transaction():
+        # The sender must still be allowed to send it: an administrator who was removed
+        # must not come back, or bring someone in, with an invitation kept aside.
         invite = await conn.fetchrow(
-            """select * from public.organization_invites where token_hash = $1
-               and expires_at > now() and accepted_at is null for update""",
+            """select i.* from public.organization_invites i
+               join public.organization_members m
+                 on m.org_id = i.org_id and m.user_id = i.invited_by
+               where i.token_hash = $1 and i.expires_at > now() and i.accepted_at is null
+               and (m.role = 'owner' or (m.role = 'admin' and i.role <> 'admin'))
+               for update of i""",
             token_hash(token),
         )
         if invite is None or not user.email or invite["email"] != user.email.casefold():
