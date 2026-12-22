@@ -8,7 +8,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import AwareDatetime, Field, model_validator
-from slowapi.util import get_remote_address
 
 from .. import db
 from ..rate_limit import limiter
@@ -27,6 +26,16 @@ router = APIRouter(tags=["client review"])
 # What a link gives access to. Listing, playing and deciding must agree on it.
 LINK_CLIPS = """public.clips c join public.jobs j on j.id=c.job_id
     where j.campaign_id=$1 and ($2::uuid is null or j.id=$2) and j.status='completed'"""
+
+
+def link_key(request: Request) -> str:
+    """Rate limits are counted per link, not per address.
+
+    Visitors come through the site's rewrite, so the API sees the addresses of the
+    hosting provider: every client shares them and they change from call to call.
+    Tokens are 256 random bits, so guessing them is not what a limit has to stop.
+    """
+    return token_hash(request.path_params["token"])
 
 
 class ReviewLinkCreate(Payload):
@@ -170,7 +179,7 @@ async def _public_link(conn, token, lock=False):
 @limiter.shared_limit(
     lambda: get_agency_settings().public_read_limit,
     scope="agency-public-review-read",
-    key_func=get_remote_address,
+    key_func=link_key,
 )
 async def public_review(
     request: Request,
@@ -254,7 +263,7 @@ async def review_video(token: str, clip_id: UUID, download: bool = False):
 @limiter.shared_limit(
     lambda: get_agency_settings().public_write_limit,
     scope="agency-public-review-write",
-    key_func=get_remote_address,
+    key_func=link_key,
 )
 async def submit_review(request: Request, token: str, clip_id: UUID, payload: ReviewDecision):
     async with db.get_pool().acquire() as conn, conn.transaction():

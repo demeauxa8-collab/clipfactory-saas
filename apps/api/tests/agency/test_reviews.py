@@ -204,9 +204,10 @@ async def test_job_link_excludes_other_completed_sources_in_same_campaign(
     ).status_code == 404
 
 
-async def test_public_limits_share_ip_budget_across_tokens_and_clips(
+async def test_one_link_cannot_use_up_the_budget_of_another(
     api, monkeypatch, accounts, library_data
 ):
+    """Every visitor reaches the API through the site's servers, so with the same addresses."""
     from app import main
 
     captured = []
@@ -220,18 +221,20 @@ async def test_public_limits_share_ip_budget_across_tokens_and_clips(
             _env_file=None, public_read_limit="2/minute", public_write_limit="2/minute"
         ),
     )
-    for n, expected in enumerate((404, 404, 429)):
-        token = f"unavailable-token-{n}"
-        response = await api.get(f"/public/review/{token}")
-        assert response.status_code == expected
-        assert token not in captured[-1]
-    for n, expected in enumerate((404, 404, 429)):
-        response = await api.post(
-            f"/public/review/unavailable-{n}/clips/{library_data['clips'][n]}",
-            json={"reviewer_name": "Reviewer", "status": "approved"},
-        )
-        assert response.status_code == expected
-        assert "unavailable-" not in captured[-1]
+    decision = {"reviewer_name": "Reviewer", "status": "approved"}
+    busy, quiet = [(await link(api, accounts, library_data))["token"] for _ in range(2)]
+
+    def decide(token, clip):
+        return api.post(f"/public/review/{token}/clips/{clip}", json=decision)
+
+    for n in range(3):
+        assert (await api.get(f"/public/review/unknown-{n}")).status_code == 404
+    for clip, expected in zip(library_data["clips"], (200, 200, 429), strict=True):
+        assert (await api.get(f"/public/review/{busy}")).status_code == expected
+        assert (await decide(busy, clip)).status_code == (429 if expected == 429 else 201)
+    assert not any(busy in path for path in captured)
+    assert (await api.get(f"/public/review/{quiet}")).status_code == 200
+    assert (await decide(quiet, library_data["clips"][0])).status_code == 201
 
 
 async def store_videos(pool, library_data, root):
