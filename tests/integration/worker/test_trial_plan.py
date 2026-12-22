@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from app.main import NEXT_SINGLE_JOB_SQL
 from app.pipeline import runner
 from app.pipeline.job_state import trial_plan_limits
 
@@ -98,3 +99,38 @@ async def test_trial_source_within_the_limit_reserves_trial_credits(
     assert await ledger(db_pool, user_id) == [
         (15, "trial_grant"), (-15, "job_debit"), (15, "job_refund"),
     ]
+
+
+async def test_a_paid_job_goes_before_older_trial_jobs(db_pool):
+    """A burst of free trials never makes a customer wait behind it."""
+    _, first_trial = await trial_job(db_pool)
+    async with db_pool.acquire() as conn:
+        paying = uuid4()
+        await conn.execute(
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'paid.worker@tests.clipsfactory.app', now())""",
+            paying,
+        )
+        await conn.execute(
+            "insert into subscriptions (user_id, plan_code, status) values ($1, 'starter', 'active')",
+            paying,
+        )
+        campaign_id = await conn.fetchval(
+            "insert into campaigns (user_id, name) values ($1, 'Paid') returning id", paying
+        )
+        paid_job = await conn.fetchval(
+            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
+                                 credits_estimated, queued_at)
+               values ($1, $2, 'https://youtu.be/abcdefghijk', 3, 1, now() + interval '1 hour')
+               returning id""",
+            paying,
+            campaign_id,
+        )
+        assert await conn.fetchval(NEXT_SINGLE_JOB_SQL) == paid_job
+        await conn.execute("update jobs set status = 'completed' where id = $1", paid_job)
+        assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == first_trial
+
+        # A subscription that ended gives no priority: first come, first served again.
+        await conn.execute("update jobs set status = 'queued' where id = $1", paid_job)
+        await conn.execute("update subscriptions set status = 'canceled'")
+        assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == first_trial
