@@ -1,0 +1,48 @@
+/* What the agency screens add to workspace.css. */
+
+/* The status line comes down from the edge it sits on. */
+@keyframes ag-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.ag-drop {
+  animation: ag-drop 220ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-drop {
+    animation-name: ws-fade;
+  }
+}
+
+/* The largest 9:16 frame that fits: all the room left on a phone, a set height beside
+   the buttons on a wider screen. */
+.ag-stage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+}
+.ag-stage > * {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  width: min(100cqw, 100cqh * 9 / 16);
+  border-radius: var(--radius-xl);
+}
+@media (min-width: 48rem) {
+  .ag-stage {
+    aspect-ratio: 9 / 16;
+    flex: none;
+    height: min(760px, 100%);
+    width: auto;
+  }
+}
+
+/* The player's own ring sits outside the film, on the page: it takes the page's ring,
+   not the film's white, which vanishes on a light theme. Its buttons keep theirs. */
+[data-player] [role="region"]:focus-visible {
+  outline-color: var(--color-ring);
+}

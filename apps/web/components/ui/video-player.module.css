@@ -11,7 +11,7 @@
 }
 
 .root:focus-visible {
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 3px;
 }
 
@@ -65,6 +65,7 @@
 .pausedMarker svg {
   fill: currentColor;
   height: 1.25rem;
+  /* uikit-disable arbitrary-spacing: optical centring of the play triangle */
   margin-left: 0.12rem;
   stroke-width: 1.8;
   width: 1.25rem;
@@ -83,9 +84,10 @@
   );
   bottom: 0;
   display: grid;
-  gap: 0.5rem;
+  transition: opacity 140ms var(--cf-ease-out, ease-out);
+  gap: 0;
   left: 0;
-  padding: 3.5rem 0.75rem 0.75rem;
+  padding: 2rem 0.75rem 0.5rem;
   position: absolute;
   right: 0;
   z-index: 2;
@@ -104,9 +106,7 @@
     var(--cf-ink, var(--color-foreground)) 78%,
     transparent
   );
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
   line-height: 1;
   min-width: 2rem;
 }
@@ -121,7 +121,7 @@
   appearance: none;
   background: transparent;
   cursor: pointer;
-  height: 2.75rem;
+  height: 1.75rem;
   min-width: 0;
   width: 100%;
 }
@@ -133,7 +133,7 @@
 
 .range:focus-visible {
   border-radius: 999px;
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 2px;
 }
 
@@ -156,6 +156,7 @@
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   height: 0.875rem;
+  /* uikit-disable arbitrary-spacing: half the thumb minus half the track */
   margin-top: -0.3125rem;
   width: 0.875rem;
 }
@@ -194,13 +195,8 @@
 
 .iconButton {
   align-items: center;
-  background: color-mix(
-    in srgb,
-    var(--cf-ink, var(--color-foreground)) 8%,
-    transparent
-  );
-  border: 1px solid
-    color-mix(in srgb, var(--cf-ink, var(--color-foreground)) 12%, transparent);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 50%;
   color: color-mix(
     in srgb,
@@ -209,14 +205,14 @@
   );
   display: inline-flex;
   flex: 0 0 auto;
-  height: 2.75rem;
+  height: 2.25rem;
   justify-content: center;
   transition:
     background-color 140ms var(--cf-ease-out, ease-out),
     border-color 140ms var(--cf-ease-out, ease-out),
     color 140ms var(--cf-ease-out, ease-out),
     transform 140ms var(--cf-ease-out, ease-out);
-  width: 2.75rem;
+  width: 2.25rem;
 }
 
 .iconButton:hover:not(:disabled) {
@@ -237,7 +233,7 @@
 }
 
 .iconButton:focus-visible {
-  outline: 2px solid var(--cf-action, var(--color-ring));
+  outline: 2px solid var(--cf-focus, var(--cf-action, var(--color-ring)));
   outline-offset: 2px;
 }
 
@@ -280,33 +276,71 @@
   width: 1px;
 }
 
-@container (max-width: 13rem) {
-  .transportRow {
-    display: grid;
-    grid-template-columns: auto auto;
-  }
+/* Playing: the picture and its captions come first. */
+.root[data-playing="true"] .controls {
+  opacity: 0;
+}
 
-  .transportRow > .iconButton:first-child {
-    grid-column: 1;
-    grid-row: 1;
-  }
+.root[data-playing="true"]:has(:focus-visible) .controls,
+.root[data-playing="true"]:focus-visible .controls {
+  opacity: 1;
+}
 
-  .transportRow > .iconButton:last-child {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
+@media (hover: hover) {
+  .root[data-playing="true"]:hover .controls {
+    opacity: 1;
+  }
+}
+
+/* One line: play, position, sound, speed. */
+.row {
+  align-items: center;
+  display: flex;
+  gap: 0;
+  padding: 2rem 0.5rem 0.5rem;
+}
+
+.row .seekRow {
+  flex: 1 1 auto;
+}
+
+.speed {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Nobody guesses that a tap on the picture pauses it: this bar stays in view. */
+.root[data-playing="true"] .row {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .iconButton {
+    height: 2.75rem;
+    width: 2.75rem;
+  }
+}
+
+/* Too narrow for a second slider: mute stays. */
+@container (max-width: 20rem) {
+  .volumeRange {
+    display: none;
   }
 
   .volumeGroup {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    max-width: none;
-    width: 100%;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  .row .fullscreen {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pausedMarker,
+  .controls,
   .iconButton {
     transition-duration: 0.01ms;
   }

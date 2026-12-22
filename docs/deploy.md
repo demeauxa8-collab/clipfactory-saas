@@ -33,6 +33,42 @@ Verify with `select count(*) from information_schema.tables where table_schema =
 
 ## Step 2 — Stripe (≈ 15 min)
 
+Since 22/12/2026, steps 2 to 6 are done by `ops/stripe/bootstrap.py` (idempotent,
+same in test and live mode, never prints a secret; run it with `--dry-run` first):
+
+```bash
+STRIPE_SECRET_KEY=sk_... API_BASE_URL=https://<api> WEB_BASE_URL=https://<site> \
+  apps/api/.venv/bin/python ops/stripe/bootstrap.py --webhook-secret-file /path/outside/repo
+```
+
+- A live key (`sk_live_`, `rk_live_`) writes nothing without `--live`.
+- The signing secret file must be outside the repository (it is public).
+- Pro stays out of the customer portal unless `--sell-pro` is given. Open Pro in
+  the app (`plan_definitions.is_active`) and run the script with `--sell-pro` in the
+  same session, never one without the other.
+- An endpoint the script created for another API address is reported, not
+  touched: disable it in the Dashboard if that address is gone.
+
+It prints the values to report (`STRIPE_STARTER_PRICE_ID`,
+`STRIPE_PORTAL_CONFIGURATION_ID`, the `plan_definitions` updates). Then, in the
+Dashboard, in each mode:
+
+- **Settings → Public details → Terms of service**: `${WEB_BASE_URL}/cgv` (Checkout
+  refuses consent collection without it).
+- **Settings → Checkout and Payment Links → Subscriptions**
+  (`dashboard.stripe.com/settings/checkout#subscriptions`): redirect customers who
+  already have an active subscription to the customer portal. Stripe then sends a
+  returning subscriber to the portal instead of a second checkout; the API also
+  blocks it (lock, open sessions expired). It works only while the no-code
+  customer portal link is on (**Settings → Billing → Customer portal**), and that
+  link uses the Dashboard's default portal configuration, not the one this script
+  writes: keep plan switching off there while Pro is closed.
+- **Settings → Payment methods**: cards and wallets only at launch. Credits wait
+  for the paid invoice, so a SEPA debit would leave a new subscriber without
+  credits for days.
+
+The manual steps below remain as reference.
+
 1. Create an FR Stripe account at `https://dashboard.stripe.com`.
 2. **Products** → create "Starter" with a **recurring price** of 29 EUR / month (no trial in V1).
 3. Copy the `price_…` ID into `STRIPE_STARTER_PRICE_ID`.
@@ -119,6 +155,22 @@ Supabase → **Authentication → URL Configuration** → add to the redirect al
 - `https://clipfactory.app/auth/callback`
 
 Without this, the magic-link callback returns "Invalid redirect" in prod.
+
+### Step 7.c — Sign-up protection (before the trial opens)
+
+The trial is granted when an address is confirmed (`on_auth_user_email_confirmed`),
+so **Authentication → Providers → Email → Confirm email** must stay on. Then:
+
+1. Ship a sign-in form that sends its Turnstile token to Supabase
+   (`options: { captchaToken }` on `signInWithOtp`) instead of verifying it
+   through our API first: a Turnstile token is single-use.
+2. **Authentication → Attack Protection → Enable CAPTCHA protection**, provider
+   Cloudflare Turnstile, with the Turnstile secret key. Supabase then refuses
+   any sign-up or sign-in that does not carry a valid token.
+3. Check: a sign-in from the site still works; the same request without a token
+   is refused.
+
+Doing 2 before 1 breaks sign-in.
 
 ## Step 7.b — Google OAuth (sign-in with Google)
 

@@ -1,0 +1,114 @@
+{
+ "A.accueil": {
+  "motsEcran": 168,
+  "motsPage": 172,
+  "choixEcran": 22,
+  "choixPage": 23,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "B.vide": {
+  "motsEcran": 16,
+  "motsPage": 16,
+  "choixEcran": 3,
+  "choixPage": 3,
+  "champs": 1,
+  "hauteur": 900
+ },
+ "B.connu": {
+  "motsEcran": 60,
+  "motsPage": 60,
+  "choixEcran": 7,
+  "choixPage": 7,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "B.connu.total": {
+  "clics": 2,
+  "ecrans": 2,
+  "mots": 228,
+  "choix": 29
+ },
+ "B.inconnu.qui": {
+  "motsEcran": 65,
+  "motsPage": 65,
+  "choixEcran": 4,
+  "choixPage": 4,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "B.inconnu.pret": {
+  "motsEcran": 53,
+  "motsPage": 53,
+  "choixEcran": 8,
+  "choixPage": 8,
+  "champs": 1,
+  "hauteur": 900
+ },
+ "B.nouveau.total": {
+  "clics": 3,
+  "ecrans": 3,
+  "mots": 286,
+  "choix": 34
+ },
+ "C.clip": {
+  "motsEcran": 35,
+  "motsPage": 39,
+  "choixEcran": 5,
+  "choixPage": 6,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "C.bilan": {
+  "motsEcran": 192,
+  "motsPage": 203,
+  "choixEcran": 32,
+  "choixPage": 34,
+  "champs": 1,
+  "hauteur": 1087
+ },
+ "C.total": {
+  "clics": 14,
+  "ecrans": 14,
+  "mots": 845,
+  "choix": 125
+ },
+ "A.390": {
+  "motsEcran": 86,
+  "motsPage": 135,
+  "choixEcran": 6,
+  "choixPage": 10,
+  "champs": 0,
+  "hauteur": 1317
+ },
+ "D.accueil": {
+  "motsEcran": 32,
+  "motsPage": 36,
+  "choixEcran": 2,
+  "choixPage": 3,
+  "champs": 1,
+  "hauteur": 844
+ },
+ "D.clip": {
+  "motsEcran": 15,
+  "motsPage": 19,
+  "choixEcran": 2,
+  "choixPage": 3,
+  "champs": 0,
+  "hauteur": 844
+ },
+ "D.fin": {
+  "motsEcran": 72,
+  "motsPage": 76,
+  "choixEcran": 6,
+  "choixPage": 7,
+  "champs": 0,
+  "hauteur": 859
+ },
+ "D.total": {
+  "clics": 7,
+  "ecrans": 8,
+  "mots": 180,
+  "choix": 25
+ }
+}

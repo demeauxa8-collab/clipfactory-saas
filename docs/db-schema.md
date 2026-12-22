@@ -8,6 +8,9 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/0004_admin_flag.sql` — flag admin + public stats
 - `db/migrations/0005_analytics_events.sql` — `analytics_events` + vue `analytics_daily` (appliquée le 2026-06-23)
 - `db/migrations/0006_clip_series.sql` — limite de sources par forfait, séries multi-vidéos et ordre de traitement. Appliquée au projet Supabase `jsjaizcnjvghoduvyyea` le 2026-09-25 (`20260925153547 clip_series_pro_plan`). Le `0005_job_leasing.sql` d'une ancienne branche devra porter un numéro ultérieur s'il est repris.
+- `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant` et `upgrade_grant` de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
+- `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
+- `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan.
 
 ## Overview
 
@@ -82,6 +85,21 @@ the API using the service role.
 
 Everything else (updates to `subscriptions`, `credit_ledger` inserts, `clips` inserts, `stripe_events`) goes through the FastAPI backend using the service_role key, which bypasses RLS.
 
+## Essai gratuit (20261222100100)
+
+L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout.
+
+| Objet | Rôle |
+| --- | --- |
+| `plan_definitions` `trial` | Limites : 15 crédits, 15 min, 3 clips, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
+| `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
+| `trial_claims` | Un essai par adresse normalisée (minuscules, sans `+suffixe` ; Gmail sans points). Ne garde que l'empreinte SHA-256 de l'adresse, jamais l'adresse : conservée si le compte est supprimé, sans donnée personnelle. |
+| `trial_blocked_domains` | Domaines sans essai : quelques jetables + domaines réservés (`example.com`…). Les opérateurs peuvent en ajouter. |
+| `grant_trial(user_id)` | Accorde l'essai si le compte est éligible et son adresse confirmée (`auth.users.email_confirmed_at`), sinon renvoie la raison (`email_not_confirmed`, `blocked_domain`…) ; idempotente. Appelée à l'inscription si l'adresse arrive déjà confirmée (`handle_new_user`), à la confirmation (`handle_user_email_confirmed`, trigger `on_auth_user_email_confirmed`), par le rattrapage de la migration et par l'API à la première admission. Dans les triggers, un échec est un WARNING dans un savepoint : il ne bloque jamais l'inscription ni la connexion. |
+| `trial_entitlements` (vue, `security_invoker`) | Seule définition de « en essai » (essai accordé, aucun abonnement passé au-delà du premier paiement) et de « vidéo utilisée » (un job non échoué ; ou trois échecs dus à la vidéo : lien, durée, téléchargement, lecture, aucun clip, contrôle du rendu ; ou dix tentatives en tout). Nos pannes (file, worker) ne consomment pas l'essai. Lue par l'API, le worker et l'app ; un client ne voit que sa ligne. |
+
+Les fonctions et tables de l'essai sont fermées à `anon`/`authenticated` (sauf la vue, en lecture pour `authenticated`).
+
 ## Migration policy
 
 - Migrations are numbered `0001_*.sql`, `0002_*.sql`, etc.
@@ -131,6 +149,12 @@ Utilisée par les requêtes analytics (taux de feedback par campagne, par mode s
 ## Migration 0004 — admin flag + public stats
 
 Appliquée en 2026-05-22.
+
+### `profiles.app_theme` (`20261222140000_profile_app_theme.sql`)
+
+`text`, nullable, `montage | encre | bleu | petrole`. `null` : la question n'a jamais été posée.
+Lecture par le profil, écriture par `PUT /me/theme` seulement : les clients n'ont aucun droit
+d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
 
 ### `profiles` — nouvelle colonne
 

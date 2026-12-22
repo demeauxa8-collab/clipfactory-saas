@@ -1,0 +1,90 @@
+{
+ "A": {
+  "motsEcran": 190,
+  "motsPage": 194,
+  "choixEcran": 23,
+  "choixPage": 24,
+  "champs": 0,
+  "hauteur": 958
+ },
+ "B.connu": {
+  "motsEcran": 75,
+  "motsPage": 75,
+  "choixEcran": 6,
+  "choixPage": 6,
+  "champs": 0,
+  "hauteur": 958
+ },
+ "B.connu.total": {
+  "clics": 2,
+  "ecrans": 2,
+  "mots": 265,
+  "choix": 29
+ },
+ "B.nouveau.total": {
+  "clics": 3,
+  "ecrans": 3,
+  "mots": 309,
+  "choix": 40
+ },
+ "C.clip": {
+  "motsEcran": 48,
+  "motsPage": 52,
+  "choixEcran": 10,
+  "choixPage": 11,
+  "champs": 0,
+  "hauteur": 900
+ },
+ "C.bilan": {
+  "motsEcran": 189,
+  "motsPage": 203,
+  "choixEcran": 32,
+  "choixPage": 34,
+  "champs": 1,
+  "hauteur": 1074
+ },
+ "C.total": {
+  "clics": 15,
+  "ecrans": 15,
+  "mots": 1123,
+  "choix": 216
+ },
+ "A.390": {
+  "motsEcran": 98,
+  "motsPage": 157,
+  "choixEcran": 5,
+  "choixPage": 11,
+  "champs": 0,
+  "hauteur": 1493
+ },
+ "D.accueil": {
+  "motsEcran": 52,
+  "motsPage": 56,
+  "choixEcran": 2,
+  "choixPage": 3,
+  "champs": 1,
+  "hauteur": 844
+ },
+ "D.retouche": {
+  "motsEcran": 40,
+  "motsPage": 44,
+  "choixEcran": 11,
+  "choixPage": 12,
+  "champs": 1,
+  "hauteur": 844
+ },
+ "D.fin": {
+  "motsEcran": 89,
+  "motsPage": 93,
+  "choixEcran": 6,
+  "choixPage": 7,
+  "champs": 0,
+  "hauteur": 844
+ },
+ "D.total": {
+  "clics": 9,
+  "ecrans": 9,
+  "mots": 331,
+  "choix": 72
+ }
+}

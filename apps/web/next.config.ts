@@ -5,24 +5,32 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV !== "production";
 const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").origin;
 
+// Local previews and auth come over http from other ports; production has neither.
+const devOrigins = isDev
+  ? ` ${apiOrigin} ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://localhost:54321").origin}`
+  : "";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
+  `img-src 'self' data: blob: https:${devOrigins}`,
+  `media-src 'self' blob: https:${devOrigins}`,
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   `script-src 'self' 'unsafe-inline' ${isDev ? "'unsafe-eval' " : ""}https://js.stripe.com https://challenges.cloudflare.com https://*.posthog.com https://*.i.posthog.com`,
-  `connect-src 'self' ${apiOrigin} https://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://*.posthog.com https://*.i.posthog.com`,
+  `connect-src 'self' ${apiOrigin} https://*.supabase.co https://api.stripe.com https://challenges.cloudflare.com https://*.posthog.com https://*.i.posthog.com${devOrigins}`,
   "frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com",
   // upgrade-insecure-requests would rewrite http://localhost:8000 -> https and break local dev.
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
 const config: NextConfig = {
+  // Prototypes are named page.lab.tsx: only `next dev` knows that extension, so a
+  // production build has no /lab route to hide or protect.
+  pageExtensions: isDev ? ["lab.tsx", "lab.ts", "tsx", "ts"] : ["tsx", "ts"],
   // All route metadata is static and inexpensive. Keeping it in <head>
   // preserves compatibility with HTML-only auditors, link unfurlers and
   // crawlers instead of relying on streamed metadata in the document body.

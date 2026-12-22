@@ -1,0 +1,55 @@
+/* The three "judge ten clips" screens. Colours come from the theme tokens; the light
+   themes only lose their pure white here: page and raised surfaces take the tint of the theme. */
+[data-judge] {
+  --page: var(--color-background);
+  --raised: var(--color-surface);
+}
+[data-app-theme="petrole"] [data-judge],
+[data-app-theme="bleu"] [data-judge] {
+  --page: color-mix(in oklab, var(--color-background) 93%, var(--color-primary));
+  --raised: color-mix(in oklab, var(--color-background) 98%, var(--color-primary));
+}
+[data-app-theme="encre"] [data-judge] {
+  --page: color-mix(in oklab, var(--color-background) 95%, var(--color-foreground));
+  --raised: color-mix(in oklab, var(--color-background) 99%, var(--color-foreground));
+}
+[data-judge] > * {
+  --color-background: var(--page);
+  --color-surface: var(--raised);
+  --color-popover: var(--raised);
+}
+
+/* The words burned in a clip, drawn by the page: heavy, outlined, the spoken word lit.
+   They belong to the film, so they do not follow the theme. */
+.judge-film {
+  container-type: inline-size;
+}
+.judge-caption {
+  position: absolute;
+  inset-inline: 6cqw;
+  top: var(--caption-top, 60%);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 9.6cqw;
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: white;
+  -webkit-text-stroke: 1.9cqw color-mix(in srgb, black 92%, transparent);
+  paint-order: stroke fill;
+}
+.judge-caption [data-said] {
+  color: gold;
+}
+
+/* A stroke under the finger: struck from the last word back, underlined from the first
+   word on. As a sliced background it runs from line to line, like a pen. */
+.judge-stroke {
+  background-image:
+    linear-gradient(var(--color-destructive), var(--color-destructive)),
+    linear-gradient(var(--color-primary), var(--color-primary));
+  background-repeat: no-repeat;
+  background-position:
+    100% 58%,
+    0 100%;
+}

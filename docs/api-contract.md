@@ -33,8 +33,9 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (presigned R2 URL, TTL 10 min) | — |
-| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro" }` | `{ "checkout_url": str }` | 5/hour |
+| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min) | — |
+| GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
+| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 5/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 5/hour |
 
 ### Admin (Bearer + profiles.is_admin = true)
@@ -110,6 +111,22 @@ order and exposes each job's `series_id` and `series_position`. Sources run one
 after another; a failed video does not block later videos. Credits are charged
 separately from each detected source duration. The clip's `job_id` identifies its
 source. A series does not combine footage from different videos into one clip.
+
+Free trial: an account that never paid gets 15 credits once, when its email
+address is confirmed, and may run one video of 15 minutes at most, with 3 clips
+at most and one source per series (`trial_entitlements`, see `db-schema.md`). A
+video that fails because of the video itself gives the trial back, within three
+attempts; our own failures (queue, worker) never use it. Its clips play through
+`/clips/{id}/preview`; `/clips/{id}/download` answers 402 `upgrade_required`
+until a plan is paid. Only the signed `dl` name of a download URL makes the
+media an attachment: a preview URL always plays inline.
+
+A trial account can open a checkout. `/billing/checkout` answers 422
+`subscription_exists` (manage it in `/billing/portal`) while the account has a
+subscription that is trialing, active, past due, unpaid or paused, or one still
+incomplete from the last 24 hours. Checkouts of one account are serialised by a
+lock, and each new one expires the account's Checkout sessions still open, so
+two tabs can never both be paid.
 
 Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
 to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
@@ -224,16 +241,42 @@ Notes :
 
 ## Stripe webhook events handled
 
+Every handled event names a subscription. Under a per-subscription lock, the
+API reads that subscription from Stripe as it is now and writes it: plan (from
+the billed price), status and period. An event delivered late, out of order or
+replayed can therefore never bring back an older state.
+
 | Event | Effect |
 | --- | --- |
-| `checkout.session.completed` | Create / upsert subscription, grant the purchased plan's credits via `credit_ledger` (reason: `subscription_grant`). |
-| `invoice.paid` | If `billing_reason = subscription_cycle`, grant the purchased plan's credits (reason: `subscription_renewal`). |
-| `customer.subscription.updated` | Update local plan, status and period end from the billed Stripe price. |
-| `customer.subscription.deleted` | Mark subscription `canceled`. Credits already granted are not revoked. |
+| `checkout.session.completed` | Links the subscription to the account (`client_reference_id`) and writes its current state. No credits: a payment may still be pending. |
+| `customer.subscription.created`, `.updated`, `.deleted` | Writes the subscription's current state. Credits already granted are never revoked. |
+| `invoice.paid` | Writes the state, then grants credits for the period the invoice paid, from its lines: `subscription_create` -> `subscription_grant`, `subscription_cycle` -> `subscription_renewal`, `subscription_update` (prorated upgrade) -> `upgrade_grant`. A period (subscription, period end) is topped up to its plan's credits and never beyond (`subscription_period_credits`): an upgrade and the renewal of the same period, in any order, add up to the higher plan only. |
 
-Idempotency: every event and its business changes are committed in one database
-transaction. Processing failure rolls both back and returns HTTP 503 for a
-Stripe retry. Replay of a committed event is a no-op.
+Credits therefore arrive only once a payment has succeeded (a SEPA debit, for
+instance, credits when it clears). A price that is not a ClipFactory plan never
+blocks: the subscription keeps its known plan, the invoice grants nothing, and
+the event is stored with the reason in `stripe_events.error`.
+
+The endpoint subscribes to exactly `billing.HANDLED_EVENT_TYPES` on
+`billing.STRIPE_API_VERSION` (2025-04-30.basil); `ops/stripe/bootstrap.py`
+creates it that way.
+
+Checkout sessions require consent to the terms (`consent_collection.terms_of_service`,
+with a sentence in the `locale` of the app, linking to the terms of sale in that
+language (`${WEB_BASE_URL}/cgv`, or `/en/legal/sales` in English), in which the
+buyer asks for immediate access and waives the withdrawal right),
+collect the billing address and a business tax ID, save them on the Stripe
+customer (`customer_update`), and accept promotion codes.
+
+Idempotency and failures: every event and its business changes are committed in
+one database transaction; a processed event delivered again is a no-op (200).
+A transient failure (Stripe or the database unreachable, a lock conflict)
+returns 503 and Stripe retries. Any other failure is stored in `stripe_events`
+(`error` set, `processed_at` empty), logged as `stripe.webhook.failed`, and
+answered 200, so it does not loop for three days; once fixed, "Resend" in the
+Stripe Dashboard processes it again. Events that were processed but need a
+person (a second live subscription for one account, an unknown price) keep
+their reason in `error` and are logged as `stripe.webhook.needs_attention`.
 
 Signature replay window: `apps/api/app/services/billing.py::construct_event()` uses `stripe.Webhook.construct_event(...)` without overriding the SDK tolerance, so Stripe's default 5-minute timestamp tolerance applies. This is acceptable for V1 because webhook payloads are only accepted over HTTPS and duplicate events are rejected by the `stripe_events.event_id` primary key before business logic runs.
 
@@ -249,7 +292,9 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `turnstile_not_configured` | 503 | Turnstile secret missing on API |
 | `turnstile_unavailable` | 502 | Cloudflare verification endpoint unavailable |
 | `turnstile_failed` | 403 | Turnstile token invalid |
-| `no_active_subscription` | 422 | user has no active sub when creating a job |
+| `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
+| `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
+| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; the preview stays available |
 | `insufficient_credits` | 422 | balance <= 0 |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
