@@ -1,4 +1,6 @@
 begin;
+-- Give up rather than block the live tables behind a long transaction; safe to run again.
+set local lock_timeout = '5s';
 create table if not exists public.clients (
   id uuid primary key default uuid_generate_v4(),
   org_id uuid not null references public.organizations(id) on delete cascade,

@@ -1,4 +1,6 @@
 begin;
+-- Give up rather than block the live tables behind a long transaction; safe to run again.
+set local lock_timeout = '5s';
 create unique index if not exists idx_campaigns_id_org on public.campaigns(id,org_id);
 create table if not exists public.review_links (
   id uuid primary key default uuid_generate_v4(),

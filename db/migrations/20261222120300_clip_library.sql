@@ -1,4 +1,6 @@
 begin;
+-- Give up rather than block the live tables behind a long transaction; safe to run again.
+set local lock_timeout = '5s';
 alter table public.clips
   add column if not exists workflow_status text not null default 'new'
     check (workflow_status in ('new','shortlisted','approved','changes_requested','delivered','published','rejected')),

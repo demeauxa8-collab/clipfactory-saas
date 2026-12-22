@@ -1,4 +1,6 @@
 begin;
+-- Give up rather than block the live tables behind a long transaction; safe to run again.
+set local lock_timeout = '5s';
 -- An agency outlives the accounts of its members. campaigns, jobs, clips and
 -- organizations.created_by are deleted with the account they point to, so deleting
 -- an employee took their campaigns, clips and client decisions away, and deleting

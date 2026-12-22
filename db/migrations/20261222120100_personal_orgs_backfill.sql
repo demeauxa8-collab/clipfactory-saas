@@ -1,4 +1,6 @@
 begin;
+-- Give up rather than block the live tables behind a long transaction; safe to run again.
+set local lock_timeout = '5s';
 create or replace function public.create_personal_organization()
 returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$
 declare personal_id uuid;
