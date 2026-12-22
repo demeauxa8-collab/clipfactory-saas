@@ -5,8 +5,9 @@ key. It is refreshed while the loop turns or a video runs, so a stopped, stuck o
 cut-off worker lets it expire: silence is the signal.
 
 A video is only started when the model provider accepts our account. After an
-outage the next one waits a little longer each time: one customer's video tests the
-provider, the others stay queued instead of failing one after the other.
+outage (the provider, our connection, a platform that turns our machine away) the next
+one waits a little longer each time: one customer's video tests the way, the others stay
+queued instead of failing one after the other.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ ACCOUNT_CHECK_SECONDS = 300.0
 REFUSED_CHECK_SECONDS = 20.0
 LOW_CREDIT_DOLLARS = 2.0
 PAUSES_AFTER_OUTAGE_SECONDS = (60.0, 180.0, 600.0)
-OUTAGES = frozenset({"provider_unavailable", "network_unavailable"})
+OUTAGES = frozenset({"provider_unavailable", "network_unavailable", "source_blocked"})
 
 
 @dataclass(frozen=True)

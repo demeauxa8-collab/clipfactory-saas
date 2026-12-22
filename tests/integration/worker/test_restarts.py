@@ -1,6 +1,7 @@
 """A failure of ours puts the video back in the queue; a ready clip is never taken back."""
 
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -8,7 +9,7 @@ import asyncpg
 import pytest
 from app import main
 from app.pipeline import job_state, runner
-from app.pipeline.ffmpeg import YtDlpError
+from app.pipeline.ffmpeg import FFmpegError, YtDlpError
 from app.pipeline.job_state import claim_job, reserve_credits
 from app.pipeline.transcribe import TranscriptionHTTPError
 from test_runner_delivery import new_job, offline_pipeline  # noqa: F401
@@ -160,6 +161,10 @@ async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_retu
         ("transcribe", ConnectionResetError("pooler"), "internal_error"),
         ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
          "network_unavailable"),
+        ("yt_dlp_download", YtDlpError("[bot_check] sign in", category="bot_check"),
+         "source_blocked"),
+        ("yt_dlp_download", YtDlpError("[disk_full] no space", category="disk_full"),
+         "source_blocked"),
     ],
 )
 async def test_a_passing_outage_restarts_the_video_then_gives_up(
@@ -190,7 +195,10 @@ async def test_a_passing_outage_restarts_the_video_then_gives_up(
     [
         ("yt_dlp_download", YtDlpError("[unavailable] gone", category="unavailable"),
          "download_failed"),
-        ("yt_dlp_download", YtDlpError("[timeout] 900 s", category="timeout"), "download_failed"),
+        ("yt_dlp_download", YtDlpError("[login_required] private", category="login_required"),
+         "download_failed"),
+        # Ours, but trying again would hold everybody for another quarter of an hour.
+        ("yt_dlp_download", YtDlpError("[timeout] 900 s", category="timeout"), "source_blocked"),
         ("_run_simple_path", KeyError("a bug"), "internal_error"),
     ],
 )
@@ -221,3 +229,26 @@ async def test_an_empty_key_keeps_the_video_waiting_for_an_hour_then_says_so(
     assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
     job, balance, _ = await video(db_pool, job_id)
     assert (job["status"], job["error_code"], balance) == ("failed", "provider_unavailable", 10)
+
+
+@pytest.mark.parametrize("damage", ["cut off", "unreadable"])
+async def test_a_damaged_download_is_fetched_again_not_cut_into_clips(
+    db_pool, account, offline_pipeline, monkeypatch, damage  # noqa: F811
+):
+    probe = SimpleNamespace(has_audio=True, has_video=True, width=1280, height=720,
+                            video_fps=30.0, duration_seconds=121.0)
+    monkeypatch.setattr(runner, "probe_media", AsyncMock(return_value=probe))
+    if damage == "cut off":
+        monkeypatch.setattr(runner, "is_cut_off", AsyncMock(side_effect=[True, False]))
+    else:
+        monkeypatch.setattr(runner, "is_cut_off", AsyncMock(return_value=False))
+        monkeypatch.setattr(
+            runner, "probe_duration_seconds", AsyncMock(side_effect=[FFmpegError("moov"), 121.0])
+        )
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "source_blocked"
+    job, balance, _ = await video(db_pool, job_id)
+    assert (job["status"], job["current_step"], balance) == ("queued", "restarting", 10)
+    runner.transcribe.assert_not_awaited()
+    assert await runner.run_job(db_pool, job_id) is None
+    assert (await video(db_pool, job_id))[0]["status"] == "completed"

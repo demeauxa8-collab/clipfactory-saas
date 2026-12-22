@@ -13,6 +13,14 @@ from ..providers import ProviderError
 _ACCOUNT_REFUSED = frozenset({401, 402})
 _BUSY = frozenset({408, 409, 429})
 
+# What stops a download on our side: a platform that turns our machine away, a full
+# disk, a broken tool, a damaged file. The other categories come from the video itself
+# (private, removed, live...).
+_SOURCE_BLOCKED = frozenset({
+    "bot_check", "rate_limited", "http_403", "format_unavailable", "disk_full",
+    "incomplete", "no_output", "tool_unavailable", "timeout",
+})
+
 
 def _causes(exc: BaseException) -> Iterator[BaseException]:
     seen: set[int] = set()
@@ -45,9 +53,22 @@ def provider_unavailable(exc: BaseException) -> bool:
     return False
 
 
+def _download_category(exc: BaseException) -> str | None:
+    return next((c.category for c in _causes(exc) if hasattr(c, "category")), None)
+
+
 def network_down(exc: BaseException) -> bool:
     """Our own internet connection gave way during the download."""
-    return any(getattr(cause, "category", None) == "network" for cause in _causes(exc))
+    return _download_category(exc) == "network"
+
+
+def source_blocked(exc: BaseException) -> bool:
+    """The video is there and we failed to fetch it."""
+    return _download_category(exc) in _SOURCE_BLOCKED
+
+
+def download_timed_out(exc: BaseException) -> bool:
+    return _download_category(exc) == "timeout"
 
 
 def connection_lost(exc: BaseException) -> bool:

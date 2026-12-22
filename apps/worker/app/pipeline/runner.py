@@ -66,12 +66,20 @@ from .clip_render import (
     prepare_candidate_edit,
     render_prepared_candidate,
 )
-from .failures import account_refused, connection_lost, network_down, provider_unavailable
+from .failures import (
+    account_refused,
+    connection_lost,
+    download_timed_out,
+    network_down,
+    provider_unavailable,
+    source_blocked,
+)
 from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
     fetch_audience_heatmap,
     fetch_source_language,
+    is_cut_off,
     probe_duration_seconds,
     probe_media,
     yt_dlp_download,
@@ -139,6 +147,15 @@ class PipelineFailure(RuntimeError):
         self.message = message
 
 
+class DamagedDownload(PipelineFailure):
+    """The file is wrong, not the video: it is fetched again (see failures.source_blocked)."""
+
+    category = "incomplete"
+
+    def __init__(self) -> None:
+        super().__init__("download_failed", "probe", "The video did not arrive whole.")
+
+
 def _public_failure(exc: Exception) -> tuple[str, str, str]:
     """(error_code, failed_step, error_message) the customer may read; the log has the rest."""
     known = isinstance(exc, (PipelineFailure, JobStateError))
@@ -147,6 +164,8 @@ def _public_failure(exc: Exception) -> tuple[str, str, str]:
         return "provider_unavailable", step, "Our analysis service is unavailable."
     if network_down(exc):
         return "network_unavailable", step, "Our internet connection was interrupted."
+    if source_blocked(exc):
+        return "source_blocked", step, "The video could not be fetched from our side."
     if known:
         return exc.code, step, exc.message
     return "internal_error", step, "An unexpected error on our side stopped this video."
@@ -322,7 +341,13 @@ async def _end_attempt(
     patience = None
     restart = cause is None
     if cause is not None:
-        restart = provider_unavailable(cause) or network_down(cause) or connection_lost(cause)
+        restart = (
+            provider_unavailable(cause)
+            or network_down(cause)
+            or connection_lost(cause)
+            # A stalled download already took a quarter of an hour: not three times.
+            or (source_blocked(cause) and not download_timed_out(cause))
+        )
         if account_refused(cause):
             patience = _ACCOUNT_REFUSED_PATIENCE_SECONDS
     async with pool.acquire() as conn:
@@ -392,7 +417,7 @@ def _amend_manifest(manifest_path: str, fields: dict) -> None:
 
 
 async def _check_source_media(path: str, *, log_ctx) -> None:
-    """Record what was downloaded, and refuse a file without sound or picture.
+    """Record what was downloaded, and refuse a file no clip can be made from.
 
     A probe failure here is only logged: the mandatory duration probe right after it
     fails the job with its own error.
@@ -400,6 +425,7 @@ async def _check_source_media(path: str, *, log_ctx) -> None:
     try:
         probe = await probe_media(path)
         size = os.path.getsize(path)
+        cut_off = await is_cut_off(path, probe)
     except (FFmpegError, OSError) as exc:
         log_ctx.warning("pipeline.source_media_unreadable", error_type=type(exc).__name__)
         return
@@ -412,7 +438,10 @@ async def _check_source_media(path: str, *, log_ctx) -> None:
         duration_seconds=round(probe.duration_seconds, 1),
         has_audio=probe.has_audio,
         has_video=probe.has_video,
+        cut_off=cut_off,
     )
+    if cut_off:
+        raise DamagedDownload
     if not probe.has_audio:
         raise PipelineFailure("no_speech", "probe", "The video has no sound.")
     if not probe.has_video:
@@ -926,9 +955,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             dur = await probe_duration_seconds(ctx.source_path)
         except FFmpegError as exc:
             log_ctx.warning("pipeline.probe_failed", err=str(exc))
-            raise PipelineFailure(
-                "probe_failed", "probe", "The downloaded file could not be read."
-            ) from exc
+            raise DamagedDownload from exc
 
         # Reserve measured duration atomically before any paid analysis.
         minutes = billable_minutes(dur, max_minutes)

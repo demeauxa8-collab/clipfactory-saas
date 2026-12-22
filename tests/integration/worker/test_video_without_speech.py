@@ -25,7 +25,7 @@ async def ending(pool, job_id):
 
 def source(**streams):
     probe = {"has_audio": True, "has_video": True, "width": 1280, "height": 720,
-             "video_fps": 30.0, "duration_seconds": 121.0}
+             "video_fps": 30.0, "duration_seconds": 121.0, "video_duration_seconds": None}
     return AsyncMock(return_value=SimpleNamespace(**{**probe, **streams}))
 
 
