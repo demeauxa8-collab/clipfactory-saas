@@ -37,7 +37,9 @@ Since 22/12/2026, steps 2 to 6 are done by `ops/stripe/bootstrap.py` (idempotent
 same in test and live mode, never prints a secret; run it with `--dry-run` first):
 
 ```bash
-STRIPE_SECRET_KEY=sk_... API_BASE_URL=https://<api> WEB_BASE_URL=https://<site> \
+# STRIPE_SECRET_KEY, API_BASE_URL and WEB_BASE_URL come from the API's .env: a key
+# typed on the command line would stay in the shell history.
+apps/api/.venv/bin/dotenv -f apps/api/.env run -- \
   apps/api/.venv/bin/python ops/stripe/bootstrap.py --webhook-secret-file /path/outside/repo
 ```
 
@@ -48,6 +50,13 @@ STRIPE_SECRET_KEY=sk_... API_BASE_URL=https://<api> WEB_BASE_URL=https://<site> 
   same session, never one without the other.
 - An endpoint the script created for another API address is reported, not
   touched: disable it in the Dashboard if that address is gone.
+- The portal configuration is rewritten on every run, so a second `--dry-run` still
+  says `would update portal configuration`; everything else must say `ok`.
+- With a test key in production, only accounts with `profiles.is_admin` can open a
+  Checkout. Remove the test purchases from the database before switching to live.
+- To change a price, create the new one **on the same product**. Existing
+  subscribers keep the previous price, and their renewals are credited through the
+  product.
 
 It prints the values to report (`STRIPE_STARTER_PRICE_ID`,
 `STRIPE_PORTAL_CONFIGURATION_ID`, the `plan_definitions` updates). Then, in the
@@ -73,7 +82,7 @@ The manual steps below remain as reference.
 2. **Products** → create "Starter" with a **recurring price** of 29 EUR / month (no trial in V1).
 3. Copy the `price_…` ID into `STRIPE_STARTER_PRICE_ID`.
 4. Update DB: `update plan_definitions set stripe_price_id = 'price_...' where code = 'starter';`
-5. **Developers → Webhooks** → add endpoint `https://api.clipfactory.app/stripe/webhook` and select events:
+5. **Developers → Webhooks** → add endpoint `${API_BASE_URL}/stripe/webhook` (the API's own public address) and select events:
    - `checkout.session.completed`
    - `invoice.paid`
    - `customer.subscription.updated`
@@ -227,10 +236,11 @@ See `docs/handoff-codex.md` section "Smoke test". To validate the full flow befo
 
 If a deploy breaks prod:
 
-1. Cloudflare Pages: revert to the previous deployment in the **Deployments** tab — instant.
-2. API: `git checkout <previous-tag> && systemctl restart clipfactory-api clipfactory-worker`.
-3. DB: migrations are forward-only. To "undo" 0004 (`is_admin`), write `0005_revert_admin.sql` rather than editing 0004.
-4. Stripe: webhook events are idempotent thanks to `stripe_events.event_id` PK — replays are safe.
+1. Stop selling, without a deployment: `update plan_definitions set is_active = false where code = 'starter';` Renewals and existing subscribers are not affected.
+2. Web: Vercel → **Deployments** → the previous production deployment → **Instant Rollback**.
+3. API and worker, in the production clone of the Mac Studio: `git switch --detach <previous commit>`, then `ops/macos/install.sh` and `ops/macos/doctor.sh`. Back to normal: `git switch main`, then `ops/macos/update.sh`. Never go back to a version older than the free trial (#32) once a real payment exists: it cannot read current Stripe events.
+4. DB: migrations are forward-only. To "undo" 0004 (`is_admin`), write `0005_revert_admin.sql` rather than editing 0004.
+5. Stripe: events are applied once (`stripe_events.event_id`), replays are safe. Stripe retries for three days what the API could not receive.
 
 ## Cost budget at 7 Starter customers
 
