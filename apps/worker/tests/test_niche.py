@@ -491,14 +491,42 @@ async def test_empty_web_results_and_missing_youtube_key(settings):
     assert route.call_count == 1
 
 
-def llm_response(data):
+def llm_response(data, **usage):
     return httpx.Response(
         200,
         json={
             "choices": [{"message": {"content": json.dumps(data)}, "finish_reason": "stop"}],
-            "usage": {"prompt_tokens": 30, "completion_tokens": 40},
+            "usage": {"prompt_tokens": 30, "completion_tokens": 40, **usage},
         },
     )
+
+
+def _keys(value) -> set[str]:
+    children = value.values() if isinstance(value, dict) else value
+    names = set(value) if isinstance(value, dict) else set()
+    return names.union(*(_keys(v) for v in children if isinstance(v, (dict, list))))
+
+
+@respx.mock
+async def test_request_respects_the_real_limits_of_the_provider(settings, evidence):
+    # Both refusals below were observed on the real endpoint with the default model.
+    def endpoint(request):
+        body = json.loads(request.content)
+        if "reasoning" in body:
+            return httpx.Response(400, text="Reasoning is mandatory and cannot be disabled.")
+        schema = body["response_format"]["json_schema"]["schema"]
+        if _keys(schema) & {"minLength", "maxLength", "minItems", "maxItems"}:
+            return httpx.Response(400, text="The schema has too many states for serving.")
+        return llm_response(payload(evidence), cost=0.0123)
+
+    route = respx.post(settings.openrouter_base_url + "/chat/completions")
+    route.mock(side_effect=endpoint)
+    budget = Budget(settings.niche_max_cost_usd)
+    items, gaps, _hashes = await synthesize(evidence, "podcast", "fr", settings, budget)
+    assert items and not gaps
+    # One answer, one reservation. The invoice is known and stays under it.
+    assert route.call_count == 1
+    assert budget.billed == Decimal("0.0123") < budget.spent
 
 
 @respx.mock

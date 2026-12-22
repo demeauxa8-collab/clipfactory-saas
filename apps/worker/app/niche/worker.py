@@ -181,6 +181,7 @@ async def process_run(
             "synthesis_response_hashes": hashes,
             "http_response_hashes": budget.response_hashes,
             "cost_kind": "reserved_upper_estimate_usd",
+            "openrouter_billed_usd": str(budget.billed),
         },
     )
     log.info(
@@ -190,6 +191,7 @@ async def process_run(
         evidence_count=len(evidence),
         item_count=len(items),
         cost_upper_usd=str(budget.spent),
+        billed_usd=str(budget.billed),
     )
 
 

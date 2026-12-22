@@ -103,8 +103,9 @@ Cost is a **reserved upper estimate**, not measured provider billing. Each Exa
 call and each OpenRouter HTTP attempt reserves its maximum cost first; retries,
 timeouts and one semantic repair consume the same budget. OpenRouter price caps
 come from the model lock and exclude per-request fees. Its existing retry logic
-is retained. A budget rejection returns a partial profile with a coverage gap,
-without making the rejected request. HTTP response bodies are hashed for audit;
+is retained. The amount OpenRouter says it charged is kept apart, in the run's audit
+(`openrouter_billed_usd`). A budget rejection returns a partial profile with a coverage
+gap, without making the rejected request. HTTP response bodies are hashed for audit;
 the bodies and credentials are not stored in the audit.
 
 ### Daily ceilings

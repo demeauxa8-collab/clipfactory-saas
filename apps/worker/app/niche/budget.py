@@ -21,6 +21,8 @@ class Budget:
     quota_units: int = 0
     checkpoint: Callable[[Decimal, int], Awaitable[None]] | None = None
     response_hashes: list[dict[str, str]] = field(default_factory=list)
+    # What the model provider says it charged. Reported, never used as the ceiling.
+    billed: Decimal = Decimal("0")
 
     def record_response(self, provider: str, content: bytes) -> None:
         self.response_hashes.append(

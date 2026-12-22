@@ -49,7 +49,9 @@ class NicheOptions(BaseSettings):
     niche_excerpt_chars: int = Field(default=500, ge=50, le=500)
     niche_max_items: int = Field(default=60, ge=1, le=100)
     niche_item_chars: int = Field(default=240, ge=40, le=400)
-    niche_llm_max_tokens: int = Field(default=4096, ge=256, le=16000)
+    niche_llm_timeout_seconds: float = Field(default=90, gt=0)
+    # Includes the reasoning of the model, which some models do not allow to turn off.
+    niche_llm_max_tokens: int = Field(default=8000, ge=256, le=16000)
     niche_llm_overhead_tokens: int = Field(default=2048, ge=1024)
     # Current quota buckets: search has its own daily limit. Legacy projects can
     # retain 100 through configuration; unsuccessful requests count as well.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from decimal import Decimal
 
 from ..models_lock import model_profile
@@ -11,12 +12,21 @@ from .models import Evidence, ResearchError
 from .settings import NicheSettings
 from .validator import SynthesisOutput, clean_untrusted_text, validate_synthesis
 
+_BOUNDS = frozenset({"minLength", "maxLength", "minItems", "maxItems", "title"})
+
+
+def _without_bounds(schema):
+    """Providers reject size limits ("too many states"). The validator enforces them."""
+    if isinstance(schema, dict):
+        return {k: _without_bounds(v) for k, v in schema.items() if k not in _BOUNDS}
+    return [_without_bounds(v) for v in schema] if isinstance(schema, list) else schema
+
 
 class BudgetedOpenRouter(OpenRouterProvider):
     """Reuse the existing client, reserving every underlying HTTP attempt."""
 
     def __init__(self, settings: NicheSettings, budget: Budget) -> None:
-        super().__init__(timeout_seconds=settings.niche_http_timeout_seconds)
+        super().__init__(timeout_seconds=settings.niche_llm_timeout_seconds)
         self.settings = settings
         self.budget = budget
 
@@ -36,12 +46,15 @@ class BudgetedOpenRouter(OpenRouterProvider):
                 "niche_unknown_model_price", "Model pricing must be present in models.lock.toml."
             )
         body = dict(body)
+        # Current text models refuse a disabled reasoning. The shared client recovers with
+        # a second request, but here each attempt reserves the price of a full answer.
+        body.pop("reasoning", None)
         body["response_format"] = {
             "type": "json_schema",
             "json_schema": {
                 "name": "niche_profile_items",
                 "strict": True,
-                "schema": SynthesisOutput.model_json_schema(),
+                "schema": _without_bounds(SynthesisOutput.model_json_schema()),
             },
         }
         # UTF-8 bytes upper-bound text tokens; include protocol/schema overhead.
@@ -58,7 +71,11 @@ class BudgetedOpenRouter(OpenRouterProvider):
             "allow_fallbacks": False,
             "max_price": {"prompt": float(price_in), "completion": float(price_out), "request": 0},
         }
-        return await super()._post_chat(body)
+        data = await super()._post_chat(body)
+        cost = (data.get("usage") or {}).get("cost")
+        if type(cost) in (int, float) and math.isfinite(cost) and cost >= 0:
+            self.budget.billed += Decimal(str(cost))
+        return data
 
 
 async def synthesize(
