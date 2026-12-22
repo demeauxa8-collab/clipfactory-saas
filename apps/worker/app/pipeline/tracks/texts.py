@@ -122,7 +122,7 @@ class WrittenCaption:
 
 # A sentence alone on the screen: as large as it can be, clear of the buttons on the right.
 _CARD_LEFT, _CARD_WIDE, _CARD_TALL = 110, 830, 900
-_CARD_SIZES, _CARD_LEADING, _CARD_TRACKING = (64, 190), 1.06, -0.02
+_CARD_SIZES, _CARD_LEADING, _CARD_TRACKING = (40, 190), 1.06, -0.02
 
 
 @dataclass(frozen=True)

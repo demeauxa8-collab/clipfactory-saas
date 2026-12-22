@@ -105,6 +105,21 @@ def test_a_black_is_a_blink_not_a_breakdown():
     assert refused(black(1960)) == [("black_too_short_or_too_long", "blacks[0]")]
 
 
+def test_a_tape_needs_something_to_run_back_over():
+    def rewinds(*items):
+        return lambda raw: raw.update(rewinds=[*items])
+
+    raw = copy.deepcopy(GOOD)
+    rewinds({"at": 1000, "until": 1400, "to": 200})(raw)
+    assert [(item.first, item.last, item.to) for item in read_timeline(raw).rewinds] == [
+        (25, 35, 5)]
+    assert refused(rewinds({"at": 0, "until": 400})) == [("nothing_to_rewind", "rewinds[0].to")]
+    assert refused(rewinds({"at": 1000, "until": 1100})) == [
+        ("rewind_too_short_or_too_long", "rewinds[0]")]
+    assert refused(rewinds({"at": 1000, "until": 1400}, {"at": 1200, "until": 1600})) == [
+        ("two_rewinds_at_once", "rewinds[1]")]
+
+
 def test_a_tone_nobody_knows_and_a_mirror_that_is_not_a_yes_are_refused():
     raw = copy.deepcopy(GOOD)
     raw["voice"][0]["tone"], raw["pictures"][0]["mirror"] = "phone", True

@@ -59,12 +59,18 @@ async def lay_sounds(
     pack, read = shipped_sfx_pack(), {}
     shift = voice_lufs - _MIX_VOICE_LUFS if voice_lufs > _NOTHING_LUFS else 0.0
     for sound in sounds:
-        if sound.kind not in read:
+        which = sound.kind, sound.lasts_ms
+        if which not in read:
             asset = pack.resolve(sound.kind)
-            read[sound.kind] = await decode(
-                str(asset.path), start_s=0.0, seconds=asset.asset.duration_seconds,
-                workdir=workdir, ffmpeg_bin=ffmpeg_bin)
-        add(track, read[sound.kind], round(sound.at_ms * RATE / 1000), sound.gain_db + shift)
+            seconds, through = asset.asset.duration_seconds, ""
+            if sound.lasts_ms:
+                faster = seconds * 1000 / sound.lasts_ms
+                through = f"aresample={RATE},asetrate={round(RATE * faster)},aresample={RATE}"
+                seconds = max(seconds, sound.lasts_ms / 1000)
+            read[which] = await decode(
+                str(asset.path), start_s=0.0, seconds=seconds, workdir=workdir,
+                ffmpeg_bin=ffmpeg_bin, through=through)
+        add(track, read[which], round(sound.at_ms * RATE / 1000), sound.gain_db + shift)
 
 
 # --- music ----------------------------------------------------------------------

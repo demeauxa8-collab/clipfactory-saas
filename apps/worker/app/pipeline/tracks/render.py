@@ -9,6 +9,7 @@ import tempfile
 import time
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -22,14 +23,16 @@ from ..ffmpeg import (
     time_limit,
     together,
 )
-from .pictures import BT709, Source, draw_picture, last_source_second, read_source
+from .pictures import BT709, Source, draw_picture, last_source_second, read_source, run_back
 from .sound import lay_music, lay_sounds, loudness, master
 from .texts import text_layer
-from .timeline import Fault, Music, Timeline, TimelineRefused, read_timeline
+from .timeline import Fault, Music, Sound, Timeline, TimelineRefused, read_timeline
 from .voice import RATE, decode, voice_track
 
 # Pictures drawn at the same time. More does not go faster: a 4K decoder already uses four cores.
 _AT_ONCE = 5
+# Nobody speaks over a tape that runs back: it may be as loud as the voice was.
+_REWIND_GAIN_DB, _TAPE_STOPS_MS = -8.0, 40
 # A time a little past the last frame is a rounding, not a mistake.
 _END_TOLERANCE_S = 0.08
 
@@ -134,21 +137,39 @@ def light_of(line: Timeline) -> list[float]:
 async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) -> list[
     tuple[str, int]
 ]:
+    """The pieces of the picture track, in order, each with its number of frames."""
     turn, light = asyncio.Semaphore(_AT_ONCE), light_of(line)
+    # Whose frame is it: a picture's, unless a tape runs over it.
+    owner: list[tuple[str, int]] = [
+        ("picture", n) for n, picture in enumerate(line.pictures) for _ in range(picture.frames)]
+    for n, rewind in enumerate(line.rewinds):
+        owner[rewind.first:rewind.last] = [("rewind", n)] * (rewind.last - rewind.first)
+    runs = [(whose, [*frames]) for whose, frames in groupby(range(line.frames), owner.__getitem__)]
+    pieces = [(os.path.join(folder, f"{kind}-{frames[0]:05d}.mp4"), len(frames))
+              for (kind, _), frames in runs]
 
-    async def one(n: int) -> tuple[str, int]:
+    async def draw(piece: int) -> None:
+        (_, n), frames = runs[piece]
         picture = line.pictures[n]
-        out = os.path.join(folder, f"picture-{n:03d}.mp4")
         after = line.pictures[n + 1] if n + 1 < len(line.pictures) else None
         async with turn:
             await draw_picture(
-                source, picture, fps=line.fps, out=out, workdir=folder,
-                light=light[picture.first:picture.last],
+                source, picture, fps=line.fps, out=pieces[piece][0], workdir=folder,
+                light=light[frames[0]:frames[-1] + 1],
                 leaves=after is not None and after.enter == "flash",
+                skip=frames[0] - picture.first, frames=len(frames),
                 name=f"picture {n}", **bins)
-        return out, picture.frames
 
-    return await together(*map(one, range(len(line.pictures))))
+    await together(*(draw(n) for n, ((kind, _), _) in enumerate(runs) if kind == "picture"))
+    # A tape shows what is already there, another tape included: one after the other.
+    for piece, ((kind, n), frames) in enumerate(runs):
+        if kind == "rewind":
+            seen = [f for f in range(line.rewinds[n].to, frames[0]) if light[f] == 1.0]
+            await run_back(
+                _list(os.path.join(folder, "before.txt"), pieces[:piece], line.fps),
+                seen or [line.rewinds[n].to], frames=len(frames), fps=line.fps,
+                out=pieces[piece][0], name=f"rewind {n}", **bins)
+    return pieces
 
 
 async def _sound(
@@ -157,8 +178,8 @@ async def _sound(
     frames = round(line.frames * RATE / line.fps)
     track, room_db = await voice_track(
         line.voice, source=source, frames=frames, workdir=folder, **bins)
-    said = 0.0
-    if line.sounds:
+    said, sounds = 0.0, [*line.sounds, *_sounds_of_gestures(line)]
+    if sounds:
         alone = os.path.join(folder, "voice.f32")
         Path(alone).write_bytes(track.tobytes())
         said, _ = await loudness(alone, raw=True, seconds=line.seconds, **bins)
@@ -170,15 +191,28 @@ async def _sound(
         await asyncio.to_thread(
             lay_music, track, bed, room_db=room_db, gain_db=music.gain_db,
             duck_db=music.duck_db, silences=_music_silences(line, music))
-    await lay_sounds(track, line.sounds, voice_lufs=said, workdir=folder, **bins)
+    await lay_sounds(track, sounds, voice_lufs=said, workdir=folder, **bins)
     return await master(track, workdir=folder, **bins)
 
 
+def _sounds_of_gestures(line: Timeline) -> list[Sound]:
+    """The sound a gesture comes with, unless the timeline has already put one there."""
+    found = []
+    for rewind in line.rewinds:
+        at, until = (round(frame * 1000 / line.fps) for frame in (rewind.first, rewind.last))
+        if not any(sound.kind == "rewind" and at - 150 <= sound.at_ms < until
+                   for sound in line.sounds):
+            found.append(Sound(at, "rewind", _REWIND_GAIN_DB, lasts_ms=until - at + _TAPE_STOPS_MS))
+    return found
+
+
 def _music_silences(line: Timeline, music: Music) -> list[tuple[int, int]]:
-    """Where the music is off, in frames of sound: when it is asked, in the dark, after the cut."""
+    """Where the music is off, in frames of sound: when it is asked, in the dark, while the
+    tape runs back, after the cut."""
     ms, frame = RATE / 1000, RATE / line.fps
     found = [(round(a * ms), round(b * ms)) for a, b in music.silences]
-    found += [(round(black.first * frame), round(black.last * frame)) for black in line.blacks]
+    found += [(round(item.first * frame), round(item.last * frame))
+              for item in (*line.blacks, *line.rewinds)]
     if music.cut_ms is not None:
         found.append((round(music.cut_ms * ms), round(line.frames * frame)))
     return found

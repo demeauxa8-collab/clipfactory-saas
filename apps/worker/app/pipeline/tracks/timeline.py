@@ -27,7 +27,7 @@ Style = Literal["word", "big", "direction"]
 LOOKS, ENTERS, STYLES = ("none", "bw", "alarm"), ("cut", "flash"), ("word", "big", "direction")
 GROUNDS, TONES = ("black", "face"), ("phone",)
 # A black shorter than this is a glitch, and longer than that a broken video.
-CARD_MS, BLACK_MS = (400, 3000), (120, 1500)
+CARD_MS, BLACK_MS, REWIND_MS = (400, 3000), (120, 1500), (200, 1200)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
 
 
@@ -143,10 +143,20 @@ class Black:
 
 
 @dataclass(frozen=True)
+class Rewind:
+    """What was just seen runs backwards on tape, down to frame ``to`` of the clip."""
+
+    first: int
+    last: int
+    to: int = 0
+
+
+@dataclass(frozen=True)
 class Sound:
     at_ms: int
     kind: str
     gain_db: float
+    lasts_ms: int | None = None   # played faster or slower to last this long
 
 
 @dataclass(frozen=True)
@@ -172,11 +182,14 @@ class Timeline:
     sounds: tuple[Sound, ...] = ()
     cards: tuple[Card, ...] = ()
     blacks: tuple[Black, ...] = ()
+    rewinds: tuple[Rewind, ...] = ()
     music: Music | None = None
 
     def covered(self, frame: int) -> bool:
-        """A card has the screen for itself, and a black has nothing: no other text there."""
-        return any(item.first <= frame < item.last for item in (*self.cards, *self.blacks))
+        """A card has the screen for itself, a black has nothing, and a tape runs back without
+        its texts: nothing else is written there."""
+        return any(item.first <= frame < item.last
+                   for item in (*self.cards, *self.blacks, *self.rewinds))
 
     @property
     def seconds(self) -> float:
@@ -391,6 +404,13 @@ def read_timeline(raw: object) -> Timeline:
             fields.fail("words_out_of_order", field="words")
         return Card(first, last, words, fields.choice("on", GROUNDS, "unknown_ground", "black"))
 
+    def rewind(fields: _Fields) -> Rewind:
+        first, last = lasting(fields, REWIND_MS, "rewind_too_short_or_too_long")
+        item = Rewind(first, last, _frame(fields.ms("to", 0), fps))
+        if item.to >= first:
+            fields.fail("nothing_to_rewind", "it goes back from `at` to `to`", "to")
+        return item
+
     def sound(fields: _Fields) -> Sound:
         item = Sound(fields.ms("at"), fields.choice("kind", SOUNDS, "unknown_sound"),
                      fields.number("gain_db", -60, 6, -12.0))
@@ -422,11 +442,15 @@ def read_timeline(raw: object) -> Timeline:
         cards=tuple(top.items("cards", card)),
         blacks=tuple(top.items("blacks", lambda fields: Black(
             *lasting(fields, BLACK_MS, "black_too_short_or_too_long")))),
+        rewinds=tuple(top.items("rewinds", rewind)),
         music=top.one("music", music),
     )
     top.done()
     _check_voice(line, faults)
     _check_pictures(line, faults)
+    for n, (one, after) in enumerate(pairwise(line.rewinds)):
+        if after.first < one.last:
+            faults.append(Fault("two_rewinds_at_once", f"rewinds[{n + 1}]"))
     if faults:
         raise TimelineRefused(faults)
     return line

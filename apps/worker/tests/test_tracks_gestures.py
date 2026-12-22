@@ -7,8 +7,17 @@ import pytest
 from app.pipeline.tracks import render_timeline
 from app.pipeline.tracks.lettering import width
 from app.pipeline.tracks.texts import _CARD_LEFT, _CARD_WIDE, card_layout
+from app.pipeline.tracks.timeline import read_timeline
 from app.pipeline.tracks.voice import decibels, power
-from tests.tracks_source import clip, frames_of, make_source, picture, shown, sound_of
+from tests.tracks_source import (
+    clip,
+    frames_of,
+    make_source,
+    number_on,
+    picture,
+    shown,
+    sound_of,
+)
 
 pytestmark = pytest.mark.skipif(
     shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
@@ -63,8 +72,9 @@ async def test_a_card_says_its_words_on_black_then_gives_the_picture_back(number
     # One word, two words, three: each on its own frame, and none of them moves.
     written = [ink(frame) for frame in frames[5:20]]
     amounts = [count for count, *_ in written]
-    assert len({amounts[n] // 20 for n in range(5)}) <= 2
-    assert amounts[4] < amounts[5] and amounts[10] < amounts[11] == amounts[14]
+    for start, end in ((0, 5), (5, 11), (11, 15)):
+        assert max(amounts[start:end]) < 1.02 * min(amounts[start:end])
+    assert amounts[4] < 0.8 * amounts[5] and amounts[10] < 0.8 * amounts[11]
     first = [n for n in range(0, WIDTH * HEIGHT, 7) if frames[5][n] > 230]
     assert first and all(min(frames[n][spot] for spot in first) > 150 for n in range(6, 20))
     # Everything around the card is untouched.
@@ -89,7 +99,7 @@ async def test_a_card_over_a_face_leaves_it_in_the_dark(numbered, tmp_path):
 def test_a_card_is_large_and_stays_clear_of_the_buttons(words):
     rows, size = card_layout(words)
     assert [word for row in rows for word in row] == list(words)
-    assert size >= 64
+    assert size >= (64 if len(words) > 1 else 40)
     assert max(width(" ".join(row), "bold", size) for row in rows) <= _CARD_WIDE * 1.05
     assert _CARD_LEFT + _CARD_WIDE <= 960
 
@@ -115,6 +125,37 @@ async def test_a_black_puts_the_picture_out_and_leaves_the_voice(numbered, tmp_p
     samples = await sound_of(done.path)
     beep, before = (decibels(power(samples[ms * 48:(ms + 40) * 48])) for ms in (510, 400))
     assert beep > -20 > -40 > before
+
+
+# --- rewind: what was just seen runs backwards ---------------------------------
+
+
+async def test_a_tape_runs_back_over_the_clip_and_stops_on_its_first_image(numbered, tmp_path):
+    raw = clip(
+        2400, picture(0, 600, 1000), picture(600, 1200, 5000), picture(1200, 2400, 7000),
+        voice=[{"at": 0, "from": 1000, "to": 2000}],
+        captions=[{"at": 0, "until": 2400, "text": "mot", "y": 1700, "size": 78, "style": "word"}],
+        rewinds=[{"at": 1200, "until": 1600}])
+    done, frames = await drawn(raw, numbered, tmp_path)
+    shown(raw, frames, 0)
+    shown(raw, frames, 1)
+    # The third picture is under the tape at first: it comes out of it on its own time.
+    line = read_timeline(raw | {"rewinds": []})
+    view = line.pictures[0].views[0]
+    for n in range(40, 60):
+        assert number_on(frames[n], view=view)[0] == 175 + n - 30, n
+    # On the tape: fast at first, slower and slower, down to the very first image. A band of
+    # static crosses it, and hides the number now and then.
+    past = [round(29 * (1 - (n + 1) / 10) ** 1.5) for n in range(10)]
+    wanted = [25 + n if n < 15 else 125 + n - 15 for n in past]
+    seen = [number_on(frames[30 + n], view=view)[0] for n in range(10)]
+    assert past[0] > 20 and past[-1] == 0
+    assert sum(a == b for a, b in zip(seen, wanted, strict=True)) >= 6, (seen, wanted)
+    # Its texts are not on it, and it is heard where nobody speaks.
+    assert ink(frames[29], 230)[4] > 1650 and ink(frames[45], 230)[4] > 1650
+    samples = await sound_of(done.path)
+    tape, room = (decibels(power(samples[ms * 48:(ms + 150) * 48])) for ms in (1250, 1800))
+    assert tape > -30 and tape - room > 25
 
 
 # --- mirror and tone: one person who plays two ---------------------------------

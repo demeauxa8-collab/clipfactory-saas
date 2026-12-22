@@ -318,24 +318,34 @@ def _append_tape(
     lines: list[str], *, source: str, target: str, frames: int, spoken_frames: int,
     fps: int, width: int, height: int,
 ) -> None:
-    """The shot run backwards on tape in ``frames`` frames: colours washed out, a
-    band of static rolling down the picture. Looks and zooms are on the tape; the
-    flash or the slide the shot came in with is not."""
+    """The shot run backwards on tape in ``frames`` frames. Looks and zooms are on the
+    tape; the flash or the slide the shot came in with is not."""
     # Fast at first, then slowing to a stop on the opening frame of the shot.
     sampled = sorted({
         round((spoken_frames - 1) * (index / (frames - 1)) ** 1.5)
         for index in range(frames)
     })
     picks = "+".join(f"eq(n,{frame})" for frame in sampled)
+    append_tape_look(
+        lines, source=source, target=target, frames=frames, fps=fps, width=width, height=height,
+        first=f"trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
+              f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
+              f"trim=end_frame={frames},{_retime(fps)},",
+    )
+
+
+def append_tape_look(
+    lines: list[str], *, source: str, target: str, frames: int, fps: int, width: int,
+    height: int, first: str = "",
+) -> None:
+    """``frames`` frames as a tape shows them when it runs back: colours washed out, a band
+    of static rolling down the picture. ``first`` is what is done to them before."""
     band, snow = round(height * 0.135), round(height * 0.115)
     # The band rolls down fast enough to cross the picture more than once.
     roll = f"mod({round(height * 3.8)}-n*{round(height * 0.137)},{round(height * 1.125)})-{snow}"
     strip_y = f"clip({roll}-{round(height * 0.01)},0,{height - band})"
     lines += [
-        f"[{source}]trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
-        f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
-        f"trim=end_frame={frames},{_retime(fps)},"
-        "eq=saturation=0.5:contrast=1.08:brightness=0.03,"
+        f"[{source}]{first}eq=saturation=0.5:contrast=1.08:brightness=0.03,"
         "chromashift=cbh=-14:crh=14:edge=smear,avgblur=sizeX=4:sizeY=2,"
         f"split=2[{target}_base][{target}_strip]",
         f"[{target}_strip]scale={round(width * 0.6) * 2}:{height}:flags=fast_bilinear,"

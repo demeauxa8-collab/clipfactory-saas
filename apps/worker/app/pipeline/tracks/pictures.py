@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..ffmpeg import FFmpegError, _run, time_limit
+from ..treatment_graph import append_tape_look
 from . import colour
 from .timeline import HEIGHT, WIDTH, Picture, View
 
@@ -229,7 +230,47 @@ async def draw_picture(
     if code != 0:
         raise FFmpegError(f"{name} failed (rc={code}): {errors.strip()[-400:]}")
     os.unlink(clut)
-    drawn = [int(value) for value in re.findall(r"^frame=\s*(\d+)", printed, re.M)]
-    if not drawn or drawn[-1] != count:
-        raise FFmpegError(f"{name} has {drawn[-1] if drawn else 0} frames instead of {count}: "
+    _all_there(printed, count, name, errors)
+
+
+# --- a tape that runs back ------------------------------------------------------
+
+
+async def run_back(
+    before: str, seen: Sequence[int], *, frames: int, fps: int, out: str, name: str,
+    ffmpeg_bin: str,
+) -> None:
+    """The frames already shown, backwards, on a tape that starts fast and stops on the first.
+
+    ``before`` lists the finished pieces; ``seen`` the frames of the clip the tape goes over.
+    """
+    last = len(seen) - 1
+    # The first image of the tape is not the one on screen, or nothing would seem to happen.
+    wanted = [seen[round(last * (1 - (n + 1) / frames) ** 1.5)] for n in range(frames)]
+    kept = sorted(set(wanted))
+    # A tape longer than what it goes over shows some frames twice.
+    order = "+".join(f"eq(n,{frame})" for frame in kept)
+    places = [len(kept) - 1 - kept.index(frame) for frame in wanted]
+    times = "+".join(f"eq(N,{n})*{places.index(n)}" for n in range(len(kept)))
+    lines: list[str] = []
+    append_tape_look(
+        lines, source="0:v:0", target="tape", frames=frames, fps=fps, width=WIDTH, height=HEIGHT,
+        first=f"select='{order}',setpts=N/({fps}*TB),reverse,setpts='({times})/({fps}*TB)',"
+              f"fps={fps}:start_time=0,tpad=stop=-1:stop_mode=clone,trim=end_frame={frames},"
+              f"setpts=N/({fps}*TB),")
+    code, printed, errors = await _run([
+        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+        "-f", "concat", "-safe", "0", "-i", before, "-filter_complex", ";".join(lines),
+        "-map", "[tape]", "-frames:v", str(frames), "-r", str(fps), *LOSSLESS, *BT709,
+        "-progress", "pipe:1", "-nostats", out,
+    ], what=name, timeout_seconds=time_limit(seen[-1] / fps, base=90.0, per_second=10.0))
+    if code != 0:
+        raise FFmpegError(f"{name} failed (rc={code}): {errors.strip()[-400:]}")
+    _all_there(printed, frames, name, errors)
+
+
+def _all_there(printed: str, frames: int, name: str, errors: str) -> None:
+    drawn = re.findall(r"^frame=\s*(\d+)", printed, re.M)
+    if not drawn or int(drawn[-1]) != frames:
+        raise FFmpegError(f"{name} has {drawn[-1] if drawn else 0} frames instead of {frames}: "
                           f"{errors.strip()[-300:]}")
