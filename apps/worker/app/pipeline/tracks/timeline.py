@@ -19,12 +19,13 @@ from typing import Any, Literal
 WIDTH, HEIGHT = 1080, 1920
 LONGEST_CLIP_MS = 180_000
 
+Tone = Literal["phone"]
 Look = Literal["none", "bw", "alarm"]
 Ground = Literal["black", "face"]
 Enter = Literal["cut", "flash"]
 Style = Literal["word", "big", "direction"]
 LOOKS, ENTERS, STYLES = ("none", "bw", "alarm"), ("cut", "flash"), ("word", "big", "direction")
-GROUNDS = ("black", "face")
+GROUNDS, TONES = ("black", "face"), ("phone",)
 # A black shorter than this is a glitch, and longer than that a broken video.
 CARD_MS, BLACK_MS = (400, 3000), (120, 1500)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
@@ -58,6 +59,7 @@ class VoicePiece:
     from_ms: int
     to_ms: int
     gain_db: float = 0.0
+    tone: Tone | None = None
 
     @property
     def until_ms(self) -> int:
@@ -79,6 +81,7 @@ class View:
     speed: float = 1.0
     freeze: bool = False
     share: float = 1.0        # of the height of the screen
+    mirror: bool = False      # left for right, once it is framed
 
 
 @dataclass(frozen=True)
@@ -303,6 +306,7 @@ def _view(fields: _Fields, *, share: bool = False) -> View:
         speed=fields.number("speed", 0.25, 4.0, 1.0),
         freeze=fields.flag("freeze"),
         share=fields.number("share", 0.2, 0.8, 0.5) if share else 1.0,
+        mirror=fields.flag("mirror"),
     )
 
 
@@ -337,7 +341,8 @@ def read_timeline(raw: object) -> Timeline:
 
     def voice(fields: _Fields) -> VoicePiece:
         piece = VoicePiece(fields.ms("at"), fields.ms("from"), fields.ms("to"),
-                           fields.number("gain_db", -24, 24, 0.0))
+                           fields.number("gain_db", -24, 24, 0.0),
+                           fields.choice("tone", TONES, "unknown_tone", None))
         if piece.to_ms <= piece.from_ms:
             fields.fail("ends_before_it_starts", f"{piece.from_ms} to {piece.to_ms} ms")
         return piece

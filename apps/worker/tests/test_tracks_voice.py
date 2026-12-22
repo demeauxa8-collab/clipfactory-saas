@@ -2,13 +2,26 @@
 
 import math
 import random
+import shutil
+import subprocess
 from array import array
 from itertools import pairwise
 
 import pytest
 
+from app.pipeline.tracks.sound import loudness
 from app.pipeline.tracks.timeline import VoicePiece
-from app.pipeline.tracks.voice import RATE, assemble, decibels, power, quietest, room_loop
+from app.pipeline.tracks.voice import (
+    RATE,
+    assemble,
+    decibels,
+    power,
+    quietest,
+    room_loop,
+    voice_track,
+)
+
+needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
 MARGIN = 120 * RATE // 1000
 
@@ -110,3 +123,58 @@ def test_the_room_is_looked_for_where_someone_recorded_it():
     place, seconds = quietest(busy)
     assert seconds == 0.14 and place % 0.7 >= 0.49
     assert quietest(array("f", [0.0] * 16000)) is None
+
+
+# --- a voice on the phone -------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def speech(tmp_path_factory) -> str:
+    """Something like a voice: a deep tone, its harmonics, a hiss, and syllables."""
+    path = tmp_path_factory.mktemp("voice") / "speech.wav"
+    said = "+".join(f"{size}*sin(2*PI*{hz}*t)" for hz, size in (
+        (120, 0.12), (240, 0.1), (600, 0.06), (1200, 0.05), (2400, 0.03), (6000, 0.02)))
+    subprocess.run([
+        "ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+        f"aevalsrc='({said})*(0.55+0.45*sin(2*PI*4*t))+0.0004*(random(0)-0.5)':s=48000:d=6",
+        str(path)], check=True, timeout=60)
+    return str(path)
+
+
+def band(track: array, hz: float, start_ms: float, end_ms: float) -> float:
+    """How much of one pitch there is in a stretch of a track."""
+    cut = track[2 * round(start_ms * 48):2 * round(end_ms * 48):2]
+    turn, soft = 2 * math.pi * hz / RATE, 2 * math.pi / len(cut)
+    cut = [x * (1 - math.cos(soft * n)) for n, x in enumerate(cut)]
+    parts = (2 / len(cut) * math.fsum(x * wave(turn * n) for n, x in enumerate(cut))
+             for wave in (math.cos, math.sin))
+    return decibels(sum(part * part for part in parts))
+
+
+@needs_ffmpeg
+async def test_a_voice_on_the_phone_loses_its_lows_and_not_its_loudness(speech, tmp_path):
+    async def track(*tones):
+        pieces = [VoicePiece(1000 * n, 1000 + 1000 * n, 2000 + 1000 * n, tone=tone)
+                  for n, tone in enumerate(tones)]
+        sound, _ = await voice_track(pieces, source=speech, frames=len(tones) * RATE,
+                                     workdir=str(tmp_path), ffmpeg_bin="ffmpeg")
+        return sound
+
+    plain, mixed = await track(None, None, None), await track(None, "phone", None)
+    for hz, low, high in ((120, -60, -25), (240, -25, -9), (1200, -1, 9), (6000, -40, -15)):
+        change = band(mixed, hz, 1250, 1750) - band(plain, hz, 1250, 1750)
+        assert low < change < high, hz
+    # As loud to the ear, before, during and after.
+    path = tmp_path / "mixed.f32"
+    loud = []
+    for sound in (plain, mixed):
+        path.write_bytes(sound[2 * 1100 * 48:2 * 1900 * 48].tobytes())
+        loud.append((await loudness(str(path), raw=True, seconds=0.8, ffmpeg_bin="ffmpeg"))[0])
+    assert loud[0] == pytest.approx(loud[1], abs=0.7)
+    # The voices next to it have not changed, and no edge clicks.
+    assert mixed[:2 * 940 * 48] == plain[:2 * 940 * 48]
+    assert mixed[2 * 2090 * 48:] == plain[2 * 2090 * 48:]
+    steps = [abs(mixed[n + 4] - 2 * mixed[n + 2] + mixed[n]) for n in range(0, len(mixed) - 4, 2)]
+    usual = max(steps[1300 * 48:1700 * 48] + steps[300 * 48:700 * 48])
+    for edge in (1000, 2000):
+        assert max(steps[(edge - 60) * 48:(edge + 60) * 48]) < 1.5 * usual

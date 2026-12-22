@@ -105,6 +105,18 @@ def test_a_black_is_a_blink_not_a_breakdown():
     assert refused(black(1960)) == [("black_too_short_or_too_long", "blacks[0]")]
 
 
+def test_a_tone_nobody_knows_and_a_mirror_that_is_not_a_yes_are_refused():
+    raw = copy.deepcopy(GOOD)
+    raw["voice"][0]["tone"], raw["pictures"][0]["mirror"] = "phone", True
+    line = read_timeline(raw)
+    assert line.voice[0].tone == "phone" and line.pictures[0].views[0].mirror
+    assert read_timeline(GOOD).voice[0].tone is None
+    assert refused(lambda raw: raw["voice"][0].update(tone="radio")) == [
+        ("unknown_tone", "voice[0].tone")]
+    assert refused(lambda raw: raw["pictures"][0].update(mirror="yes")) == [
+        ("not_a_yes_or_no", "pictures[0].mirror")]
+
+
 def test_two_voices_at_once_are_refused_but_not_a_rounding():
     def overlap(ms):
         def change(raw):

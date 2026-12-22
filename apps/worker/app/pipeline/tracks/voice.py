@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import tempfile
 from array import array
 from collections.abc import Sequence
 from itertools import pairwise
@@ -39,6 +40,12 @@ _MARGIN_MS = 120
 _ROOM_AROUND_S, _ROOM_S, _ROOM_BLOCK_S = 20.0, (0.6, 0.3, 0.14), 0.02
 _ROOM_CLEAN_DB = 6.0
 _ROOM_RATE = 8_000
+# A phone lets nothing low through, and nothing bright. Each slope twice: once is only a voice
+# a little further away.
+_TONES = {"phone": "highpass=f=380,highpass=f=380,lowpass=f=3100,lowpass=f=3100"}
+# How loud the ear finds a sound (ITU-R BS.1770): a voice without its lows sounds louder than
+# its level says.
+_EAR = "highpass=f=38:width_type=q:width=0.5,highshelf=f=1500:gain=4:width_type=q:width=0.707"
 # Under this level a silence is digital: nobody recorded that.
 _NOBODY_THERE_DB = -84.0
 _ROOM_UNDER_VOICE_DB = 30.0
@@ -56,20 +63,22 @@ def power(samples: Sequence[float]) -> float:
 
 async def decode(
     source: str, *, start_s: float, seconds: float, workdir: str, ffmpeg_bin: str,
-    rate: int = RATE, channels: int = 2,
+    rate: int = RATE, channels: int = 2, through: str = "",
 ) -> Samples:
-    """A stretch of the sound of a file. Silence where the file has none."""
-    path = os.path.join(workdir, f"sound-{start_s:.4f}-{rate}-{channels}-{id(object())}.f32")
+    """A stretch of the sound of a file, ``through`` filters. Silence where the file has none."""
+    descriptor, path = tempfile.mkstemp(suffix=".f32", prefix="sound-", dir=workdir)
+    os.close(descriptor)
     skip, start = max(0.0, -start_s), max(0.0, start_s)
-    code, _, errors = await _run([
-        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
-        "-ss", f"{start:.6f}", "-t", f"{seconds - skip:.6f}", "-i", source,
-        "-map", "0:a:0", "-ac", str(channels), "-ar", str(rate), "-f", "f32le", path,
-    ], what="sound decode", timeout_seconds=time_limit(seconds, base=60.0, per_second=5.0))
-    if code != 0:
-        raise FFmpegError(f"sound decode failed (rc={code}): {errors.strip()[-300:]}")
     samples = array("f")
     try:
+        code, _, errors = await _run([
+            ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
+            "-ss", f"{start:.6f}", "-t", f"{seconds - skip:.6f}", "-i", source,
+            "-map", "0:a:0", *(["-af", through] if through else []),
+            "-ac", str(channels), "-ar", str(rate), "-f", "f32le", path,
+        ], what="sound decode", timeout_seconds=time_limit(seconds, base=60.0, per_second=5.0))
+        if code != 0:
+            raise FFmpegError(f"sound decode failed (rc={code}): {errors.strip()[-300:]}")
         samples.frombytes(Path(path).read_bytes())
     finally:
         os.unlink(path)
@@ -77,6 +86,19 @@ async def decode(
     samples = array("f", bytes(4 * channels * round(skip * rate))) + samples
     samples = samples[:wanted]
     return samples + array("f", bytes(4 * (wanted - len(samples))))
+
+
+def heard_as(weighted: Samples) -> float:
+    """How loud a piece already weighted like the ear is: its blocks of 0.4 s, without those
+    far under the others. One loud syllable does not speak for the sentence."""
+    margin, step = 2 * _MARGIN_MS * RATE // 1000, 2 * RATE // 10
+    said = weighted[margin:-margin] if len(weighted) >= 2 * margin + step else weighted
+    tenths = [power(said[n:n + step]) for n in range(0, len(said) - step + 1, step)] or [0.0]
+    blocks = [sum(part) / len(part) for part in (
+        tenths[n:n + 4] for n in range(max(1, len(tenths) - 3)))]
+    floor = sum(blocks) / len(blocks) / 10
+    kept = [block for block in blocks if block >= floor]
+    return decibels(sum(kept) / len(kept))
 
 
 def quiet_edge(samples: Samples, frame: int, reach: int = REACH_MS * RATE // 1000) -> int:
@@ -175,7 +197,7 @@ def _fade(sound: Samples, edge: int, shortest_ms: int, longest_ms: int) -> int:
 
 def _goes_on(piece: VoicePiece, after: VoicePiece) -> bool:
     return (abs(after.from_ms - piece.to_ms) <= 1 and abs(after.at_ms - piece.until_ms) <= 1
-            and piece.gain_db == after.gain_db)
+            and piece.gain_db == after.gain_db and piece.tone == after.tone)
 
 
 def quietest(samples: Samples, *, rate: int = _ROOM_RATE) -> tuple[float, float] | None:
@@ -207,10 +229,19 @@ async def voice_track(
     """The voice of the clip, ``frames`` long, left and right in turn, and how loud the room
     is behind it, in decibels: what is not louder than that is not a word."""
     async def one(piece: VoicePiece) -> Samples:
-        return await decode(
-            source, start_s=(piece.from_ms - _MARGIN_MS) / 1000,
-            seconds=(piece.to_ms - piece.from_ms + 2 * _MARGIN_MS) / 1000,
-            workdir=workdir, ffmpeg_bin=ffmpeg_bin)
+        async def heard(through: str = "") -> Samples:
+            return await decode(
+                source, start_s=(piece.from_ms - _MARGIN_MS) / 1000,
+                seconds=(piece.to_ms - piece.from_ms + 2 * _MARGIN_MS) / 1000,
+                workdir=workdir, ffmpeg_bin=ffmpeg_bin, through=through)
+
+        if piece.tone is None:
+            return await heard()
+        tone = _TONES[piece.tone]
+        sound, *ear = await asyncio.gather(heard(tone), heard(_EAR), heard(f"{tone},{_EAR}"))
+        plain, changed = map(heard_as, ear)
+        gain = 10 ** ((plain - changed) / 20)
+        return array("f", [x * gain for x in sound])
 
     *sounds, room = await asyncio.gather(
         *map(one, pieces), _room(pieces, source=source, workdir=workdir, ffmpeg_bin=ffmpeg_bin))

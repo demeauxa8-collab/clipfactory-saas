@@ -93,6 +93,8 @@ def number_on(frame: bytes, *, view, tall: int = HEIGHT, top: int = 0, closer: f
     value = mask = 0
     for bit in range(BITS):
         column = round((x0 + BLOCK * (bit + 0.5) - x) * WIDTH / wide)
+        if view.mirror:
+            column = WIDTH - 1 - column
         row = top + round((source.height / 2 - y) * tall / high)
         if 12 <= column < WIDTH - 12 and 12 <= row < HEIGHT - 12:
             block = [frame[(row + dy) * WIDTH + column + dx] for dy in (-8, 0, 8)

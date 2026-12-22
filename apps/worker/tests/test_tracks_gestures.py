@@ -115,3 +115,28 @@ async def test_a_black_puts_the_picture_out_and_leaves_the_voice(numbered, tmp_p
     samples = await sound_of(done.path)
     beep, before = (decibels(power(samples[ms * 48:(ms + 40) * 48])) for ms in (510, 400))
     assert beep > -20 > -40 > before
+
+
+# --- mirror and tone: one person who plays two ---------------------------------
+
+
+async def test_a_mirrored_view_is_the_same_picture_the_other_way_round(numbered, tmp_path):
+    crop = [0.45, 0.5, 1.1]    # off centre: a frame taken on the wrong side would show
+    raw = clip(
+        1600,
+        picture(0, 400, 1000, crop=crop), picture(400, 800, 1000, crop=crop, mirror=True),
+        picture(800, 1200, 1000, crop=crop, mirror=True, punch=0.1, zoom_to=1.08),
+        picture(1200, 1600, 1000, stack=[
+            {"from": 1000, "crop": crop, "share": 0.5},
+            {"from": 1000, "crop": crop, "share": 0.5, "mirror": True}]))
+    _, frames = await drawn(raw, numbered, tmp_path)
+    for n in range(4):
+        shown(raw, frames, n)
+    # Pixel for pixel, but for what the last pass loses.
+    plain, turned = frames[5], frames[15]
+    rows = range(600, 1300, 50)
+    apart = [abs(plain[y * WIDTH + x] - turned[y * WIDTH + WIDTH - 1 - x])
+             for y in rows for x in range(0, WIDTH, 5)]
+    assert sum(apart) / len(apart) < 1.5
+    assert sum(abs(plain[y * WIDTH + x] - turned[y * WIDTH + x])
+               for y in rows for x in range(0, WIDTH, 5)) / len(apart) > 10

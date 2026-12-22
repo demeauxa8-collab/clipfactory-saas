@@ -195,7 +195,7 @@ async def draw_picture(
             f"fps={fps}:start_time=0:round=up,{hold}tpad=stop=-1:stop_mode=clone,"
             f"trim=end_frame={count},"
             + framing(source, view, tall=tall, frames=whole, punch=picture.punch, skip=skip)
-            + f"[view{n}]"
+            + (",hflip" if view.mirror else "") + f"[view{n}]"
         )
     joined = "[view0]"
     if len(picture.views) == 2:
