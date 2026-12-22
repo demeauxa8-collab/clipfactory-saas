@@ -11,8 +11,9 @@ import { useI18n } from "@/lib/i18n/client";
 import { SITE } from "@/lib/site";
 import styles from "./billing.module.css";
 
-// Stripe sends the buyer back before its webhook has necessarily reached the
-// API. Ask /me until the subscription is live, for 45 seconds at most.
+// Stripe sends the buyer back before its webhooks have necessarily reached the
+// API. Ask /me until the subscription is live and its credits have arrived
+// (they come with the paid invoice, a separate webhook), for 45 seconds at most.
 const POLL_EVERY_MS = 2_500;
 const GIVE_UP_AFTER_MS = 45_000;
 
@@ -29,10 +30,12 @@ type ReturnState =
 export function CheckoutReturn({
   initiallyActive,
   planNames,
+  planCredits,
   hadTrial,
 }: {
   initiallyActive: boolean;
   planNames: Record<string, string>;
+  planCredits: Record<string, number>;
   hadTrial: boolean;
 }) {
   const { t } = useI18n();
@@ -40,19 +43,23 @@ export function CheckoutReturn({
   const [state, setState] = React.useState<ReturnState>({ kind: "pending" });
   // The server already saw the plan: no refresh needed once /me agrees.
   const refreshOnActive = React.useRef(!initiallyActive);
+  // A refresh sends a new (equal) object: depend on its content, not its identity.
+  const creditsKey = JSON.stringify(planCredits);
 
   React.useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
     const deadline = Date.now() + GIVE_UP_AFTER_MS;
+    const creditsOf = JSON.parse(creditsKey) as Record<string, number>;
     let lastError: string | null = null;
 
     async function check() {
       try {
         const me = await apiFetch<Me>("/me", { signal: controller.signal });
         const live = me.subscription;
-        if (live && (live.status === "active" || live.status === "trialing")) {
+        const credited = live ? me.credits.balance >= (creditsOf[live.plan_code] ?? 0) : false;
+        if (live && credited && (live.status === "active" || live.status === "trialing")) {
           if (cancelled) return;
           setState({ kind: "active", planCode: live.plan_code, balance: me.credits.balance });
           // Re-render the server parts (plan, credits, header chip) once.
@@ -60,6 +67,8 @@ export function CheckoutReturn({
             refreshOnActive.current = false;
             router.refresh();
           }
+          // Done: a reload must not start over. The confirmation stays on screen.
+          window.history.replaceState(null, "", window.location.pathname);
           return;
         }
         lastError = null;
@@ -83,7 +92,7 @@ export function CheckoutReturn({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [router, t]);
+  }, [creditsKey, router, t]);
 
   if (state.kind === "active") {
     return (

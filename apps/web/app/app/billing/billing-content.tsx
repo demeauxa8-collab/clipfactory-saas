@@ -43,6 +43,9 @@ export function BillingContent(props: BillingContentProps) {
   const state = billingState(props);
   const offers = purchasablePlans(props.plans);
   const planNames = Object.fromEntries(props.plans.map((plan) => [plan.code, plan.name]));
+  const planCredits = Object.fromEntries(
+    props.plans.map((plan) => [plan.code, plan.credits_per_period]),
+  );
   const showsOffers = state.kind === "trial" || state.kind === "none";
   // Without a plan to use (trial spent, no plan, plan ended), buying is the
   // page's job: plans come first.
@@ -89,8 +92,11 @@ export function BillingContent(props: BillingContentProps) {
 
       {checkoutStatus === "success" ? (
         <CheckoutReturn
-          initiallyActive={state.kind === "paid"}
+          initiallyActive={
+            state.kind === "paid" && balance >= (planCredits[state.subscription.plan_code] ?? 0)
+          }
           planNames={planNames}
+          planCredits={planCredits}
           hadTrial={props.trial !== null}
         />
       ) : null}
