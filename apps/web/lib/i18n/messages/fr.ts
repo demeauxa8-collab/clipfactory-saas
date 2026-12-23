@@ -481,7 +481,7 @@ export const fr = {
         status: "Crédits épuisés",
         title: "Il te manque des crédits pour cette vidéo.",
         description:
-          "1 crédit = 1 minute de vidéo analysée. Tes crédits reviennent à chaque renouvellement ; tu peux aussi passer à Pro depuis la facturation.",
+          "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte, ou attends ton renouvellement : sa date est sur la page Facturation.",
         action: "Voir la facturation",
         support: "Aucun crédit n'est débité avant le début de l'analyse.",
       },
@@ -578,7 +578,7 @@ export const fr = {
     },
     insufficient_credits: {
       title: "Il manquait des crédits pour cette vidéo.",
-      body: "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte ou ajoute des crédits.",
+      body: "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte, ou attends ton renouvellement : sa date est sur la page Facturation.",
     },
     no_active_subscription: {
       title: "Aucun plan actif au moment de l'analyse.",

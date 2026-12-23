@@ -481,7 +481,7 @@ export const en: Messages = {
         status: "Out of credits",
         title: "You need more credits for this video.",
         description:
-          "1 credit = 1 minute of video analysed. Your credits come back at each renewal; you can also upgrade to Pro from billing.",
+          "1 credit = 1 minute of video analysed. Choose a shorter video, or wait for your renewal: its date is on the Billing page.",
         action: "Open billing",
         support: "No credit is charged before the analysis starts.",
       },
@@ -578,7 +578,7 @@ export const en: Messages = {
     },
     insufficient_credits: {
       title: "This video needed more credits.",
-      body: "1 credit = 1 minute of video analysed. Choose a shorter video or add credits.",
+      body: "1 credit = 1 minute of video analysed. Choose a shorter video, or wait for your renewal: its date is on the Billing page.",
     },
     no_active_subscription: {
       title: "No active plan when the analysis started.",
