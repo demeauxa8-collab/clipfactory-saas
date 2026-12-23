@@ -280,7 +280,11 @@ async def test_canceled_attempt_refunds_requeues_and_propagates(
     monkeypatch.setattr(runner, "transcribe", stalled_transcription)
     job_id = await new_job(db_pool, account)
     task = asyncio.create_task(runner.run_job(db_pool, job_id))
-    await asyncio.wait_for(started.wait(), 3)
+    reached = asyncio.create_task(started.wait())
+    # No clock here: a busy machine takes more than three seconds to get this far.
+    await asyncio.wait({task, reached}, return_when=asyncio.FIRST_COMPLETED)
+    reached.cancel()
+    assert started.is_set(), "the video ended before its transcription began"
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
