@@ -538,6 +538,170 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
         assert await conn.fetchval("select count(*) from subscriptions") == 1
 
 
+# ---------------- Refunds and disputes ----------------
+
+
+@pytest.fixture
+def payment(monkeypatch, stripe_now):
+    """The card payment behind in_1, as Stripe has it right now."""
+    now = SimpleNamespace(
+        invoice={**invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900)),
+                 "status": "paid"},
+        amount=2900, refunded=0, disputes=[], canceled=[],
+    )
+
+    def invoice_payments(*, payment, expand, limit):
+        assert payment["type"] == "payment_intent" and expand == ["data.invoice"]
+        ours = payment["payment_intent"] == "pi_1"
+        return SimpleNamespace(data=[SimpleNamespace(invoice=now.invoice)] if ours else [])
+
+    def charge(charge_id):
+        assert charge_id == "ch_1"
+        return SimpleNamespace(amount=now.amount, amount_refunded=now.refunded)
+
+    def cancel(sub_id):
+        now.canceled.append(sub_id)
+        stripe_now[sub_id] = {**stripe_now[sub_id], "status": "canceled"}
+        return stripe.Subscription.construct_from(stripe_now[sub_id], "sk_test_fixture")
+
+    monkeypatch.setattr(stripe.InvoicePayment, "list", invoice_payments)
+    monkeypatch.setattr(stripe.Charge, "retrieve", charge)
+    monkeypatch.setattr(stripe.Dispute, "list", lambda *, charge: SimpleNamespace(data=[
+        SimpleNamespace(amount=amount, status=status) for amount, status in now.disputes]))
+    monkeypatch.setattr(stripe.Subscription, "cancel", cancel)
+    return now
+
+
+def refund_event(payment_intent: str = "pi_1") -> stripe.Event:
+    return signed("charge.refunded", {
+        "id": "ch_1", "object": "charge", "payment_intent": payment_intent,
+        "amount": 2900, "amount_refunded": 1})  # as of that event: never trusted
+
+
+def dispute_event(step: str) -> stripe.Event:
+    return signed(f"charge.dispute.{step}", {
+        "id": "dp_1", "object": "dispute", "charge": "ch_1", "payment_intent": "pi_1"})
+
+
+async def test_a_refund_takes_its_share_of_the_credits_back(
+    db_pool, customer, stripe_now, payment
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    payment.refunded = 1000
+    partial = refund_event()
+    assert await deliver(db_pool, partial) == "processed"
+    assert await deliver(db_pool, partial) == "duplicate"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (-103, "payment_reversed")]
+
+    # The rest, twice, and the first event again from the Dashboard: 300 in all.
+    payment.refunded = 2900
+    for _ in range(3):
+        assert await deliver(db_pool, refund_event()) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (-103, "payment_reversed"), (-197, "payment_reversed")]
+
+    # The invoice stays "paid" at Stripe: neither its webhook nor a visit credits it again.
+    stripe_now["sub_1"] = {**stripe_now["sub_1"], "latest_invoice": payment.invoice}
+    await deliver(db_pool, signed("invoice.paid", payment.invoice))
+    await billing.sync_account(db_pool, user_id=str(customer))
+    assert sum(delta for delta, _ in await ledger(db_pool, customer)) == 0
+
+
+async def test_a_refund_that_arrives_before_the_payment_leaves_nothing(
+    db_pool, customer, stripe_now, payment
+):
+    stripe_now["sub_1"] = subscription("price_starter")
+    payment.refunded = 2900
+    assert await deliver(db_pool, refund_event()) == "processed"
+    assert await deliver(db_pool, signed("invoice.paid", payment.invoice)) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (-300, "payment_reversed")]
+
+
+async def test_a_refunded_upgrade_takes_back_what_it_brought(
+    db_pool, customer, stripe_now, payment
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_pro")
+    payment.invoice = {**invoice("in_upgrade", "subscription_update",
+                                 line("price_pro", P1 + 86_400, P2, 7600),
+                                 line("price_starter", P1 + 86_400, P2, -2800)), "status": "paid"}
+    await deliver(db_pool, signed("invoice.paid", payment.invoice))
+    payment.amount = payment.refunded = 4800
+    assert await deliver(db_pool, refund_event()) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"), (-700, "payment_reversed")]
+
+
+@pytest.mark.parametrize("outcome", ["won", "lost"])
+async def test_a_dispute_holds_the_credits_until_its_outcome(
+    db_pool, customer, stripe_now, payment, outcome
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    held = [(300, "subscription_grant"), (-300, "payment_reversed")]
+    payment.disputes = [(2900, "needs_response")]
+    for step in ("created", "funds_withdrawn"):
+        assert await deliver(db_pool, dispute_event(step)) == "processed"
+        assert await ledger(db_pool, customer) == held
+    assert payment.canceled == []
+
+    payment.disputes = [(2900, outcome)]
+    for step in ("closed", "funds_reinstated") if outcome == "won" else ("closed", "closed"):
+        assert await deliver(db_pool, dispute_event(step)) == "processed"
+    async with db_pool.acquire() as conn:
+        plan = await jobs_svc._active_subscription(conn, str(customer))
+    if outcome == "won":
+        assert await ledger(db_pool, customer) == [*held, (300, "payment_reversed")]
+        assert plan is not None and payment.canceled == []
+    else:  # no further debit for someone whose bank takes them back
+        assert await ledger(db_pool, customer) == held
+        assert plan is None and payment.canceled == ["sub_1"]
+
+
+async def test_a_dispute_born_lost_stops_the_plan_at_once(db_pool, customer, stripe_now, payment):
+    """Cartes Bancaires disputes cannot be answered by a business in the SEPA area."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    payment.disputes = [(8700, "lost")]  # three months disputed on one of the payments
+    assert await deliver(db_pool, dispute_event("created")) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (-300, "payment_reversed")]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select status::text from subscriptions") == "canceled"
+
+
+async def test_an_inquiry_changes_nothing_until_the_money_leaves(
+    db_pool, customer, stripe_now, payment
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    payment.disputes = [(2900, "warning_needs_response")]
+    assert await deliver(db_pool, dispute_event("created")) == "processed"
+    payment.disputes = [(2900, "warning_closed")]
+    assert await deliver(db_pool, dispute_event("closed")) == "processed"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    payment.disputes = [(2900, "needs_response")]
+    assert await deliver(db_pool, dispute_event("funds_withdrawn")) == "processed"
+    assert sum(delta for delta, _ in await ledger(db_pool, customer)) == 0
+
+
+async def test_a_refund_we_cannot_place_is_left_to_a_person(
+    db_pool, customer, stripe_now, payment
+):
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    payment.refunded = 2900
+    # Another sale of the same Stripe account: nothing to do.
+    assert await deliver(db_pool, refund_event("pi_other")) == "processed"
+    # Credits of a version that did not record the invoice behind them.
+    async with db_pool.acquire() as conn:
+        await conn.execute("update credit_ledger set stripe_invoice_id = null")
+    event = refund_event()
+    assert await deliver(db_pool, event) == "needs_attention"
+    async with db_pool.acquire() as conn:
+        assert "in_1" in await conn.fetchval(
+            "select error from stripe_events where event_id = $1", event["id"])
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
 def paid_at_stripe(stripe_now, *, status: str = "active", invoice_status: str = "paid") -> dict:
     """A first month at Stripe, whose webhooks have not reached us. Returns its invoice."""
     first = {**invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900)),

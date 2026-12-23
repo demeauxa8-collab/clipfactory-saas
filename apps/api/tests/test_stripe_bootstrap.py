@@ -316,8 +316,19 @@ SUBSCRIBED_EVENTS = [
 ]
 
 
+# Money going back: these name a payment, and Stripe finds its invoice.
+MONEY_BACK_EVENTS = [
+    "charge.refunded",
+    "charge.dispute.created",
+    "charge.dispute.funds_withdrawn",
+    "charge.dispute.funds_reinstated",
+    "charge.dispute.closed",
+]
+
+
 def test_the_subscribed_events_are_exactly_the_handled_ones():
-    assert sorted(event for event, _ in SUBSCRIBED_EVENTS) == sorted(billing.HANDLED_EVENT_TYPES)
+    subscribed = [*(event for event, _ in SUBSCRIBED_EVENTS), *MONEY_BACK_EVENTS]
+    assert sorted(subscribed) == sorted(billing.HANDLED_EVENT_TYPES)
 
 
 @pytest.mark.parametrize(("event_type", "obj"), SUBSCRIBED_EVENTS)
@@ -331,5 +342,5 @@ async def test_other_events_are_ignored_without_calling_stripe(monkeypatch):
         raise AssertionError("an ignored event must not reach Stripe")
 
     monkeypatch.setattr(billing.stripe.Subscription, "retrieve", unexpected)
-    ignored = {"type": "charge.refunded", "data": {"object": {"id": "ch_1"}}}
+    ignored = {"type": "customer.created", "data": {"object": {"id": "cus_1"}}}
     assert await billing.handle_event(None, ignored) is None  # type: ignore[arg-type]

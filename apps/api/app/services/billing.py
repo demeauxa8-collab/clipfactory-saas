@@ -661,8 +661,91 @@ async def _apply_subscription(
     return issues
 
 
+# ---------------- Refunds and disputes ----------------
+
+# The bank has taken the money back. In an inquiry ("warning_...") it has not, and a won
+# dispute returns it.
+_MONEY_TAKEN_STATUSES = ("needs_response", "under_review", "lost")
+
+
+class ReturnedMoney(NamedTuple):
+    amount: int  # cents refunded or disputed, never more than was paid
+    paid: int
+    dispute_lost: bool
+
+
+async def _plan_invoice_of(payment: dict[str, Any]) -> dict[str, Any] | None:
+    """The subscription invoice behind a charge or a dispute, None for any other payment.
+
+    Since 2025-03-31.basil neither names its invoice: Stripe finds it by payment intent.
+    """
+    payment_intent = _ref_id(payment.get("payment_intent"))
+    if not payment_intent:
+        return None
+    found = await _stripe(
+        stripe.InvoicePayment.list,
+        payment={"type": "payment_intent", "payment_intent": payment_intent},
+        expand=["data.invoice"],
+        limit=1,
+    )
+    invoice = _as_dict(found.data[0].invoice) if found.data else {}
+    return invoice if invoice_subscription_id(invoice) and invoice["status"] == "paid" else None
+
+
+async def _returned_money(charge_id: str) -> ReturnedMoney:
+    charge = await _stripe(stripe.Charge.retrieve, charge_id)
+    disputes = (await _stripe(stripe.Dispute.list, charge=charge_id)).data
+    returned = charge.amount_refunded + sum(
+        dispute.amount for dispute in disputes if dispute.status in _MONEY_TAKEN_STATUSES
+    )
+    return ReturnedMoney(
+        amount=min(returned, charge.amount),
+        paid=charge.amount,
+        dispute_lost=any(dispute.status == "lost" for dispute in disputes),
+    )
+
+
+async def _follow_returned_money(
+    conn: asyncpg.Connection, *, user_id: str, invoice_id: str, money: ReturnedMoney
+) -> str | None:
+    """Keep the credits an invoice brought in proportion to the money kept.
+
+    The ledger says what the invoice brought and what was taken back so far, so an event
+    delivered twice or late changes nothing, and a dispute won gives the credits back.
+    Credits already spent leave a negative balance, settled by the next payment.
+    """
+    row = await conn.fetchrow(
+        """select (array_agg(subscription_id))[1] as subscription_id,
+                  coalesce(sum(delta) filter (where reason <> 'payment_reversed'), 0) as brought,
+                  coalesce(-sum(delta) filter (where reason = 'payment_reversed'), 0) as taken
+             from credit_ledger where stripe_invoice_id = $1""",
+        invoice_id,
+    )
+    if money.amount and not row["brought"]:
+        return f"invoice {invoice_id}: money returned, but it brought no credits here"
+    owed = int(row["brought"]) * money.amount // money.paid
+    if owed != row["taken"]:
+        await credits_svc.insert_ledger(
+            conn,
+            user_id=user_id,
+            delta=int(row["taken"]) - owed,
+            reason="payment_reversed",
+            subscription_id=row["subscription_id"],
+            note=f"Stripe invoice {invoice_id}: {money.amount} of {money.paid} cents returned",
+            stripe_invoice_id=invoice_id,
+        )
+    return None
+
+
 # ---------------- Webhook ----------------
 
+_MONEY_BACK_EVENT_TYPES = (
+    "charge.refunded",
+    "charge.dispute.created",
+    "charge.dispute.funds_withdrawn",
+    "charge.dispute.funds_reinstated",
+    "charge.dispute.closed",
+)
 # Exactly the events below; ops/stripe/bootstrap.py subscribes the endpoint to them.
 HANDLED_EVENT_TYPES = (
     "checkout.session.completed",
@@ -670,6 +753,7 @@ HANDLED_EVENT_TYPES = (
     "customer.subscription.created",
     "customer.subscription.updated",
     "customer.subscription.deleted",
+    *_MONEY_BACK_EVENT_TYPES,
 )
 
 
@@ -712,8 +796,18 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
     event_type = event["type"]
     if event_type not in HANDLED_EVENT_TYPES:
         return None
+    _ensure_stripe_configured()
     obj = _as_dict(event["data"]["object"])
-    subscription_ref = _subscription_id_of(event_type, obj)
+    paid_invoice = obj if event_type == "invoice.paid" else None
+    charge_id = None
+    if event_type in _MONEY_BACK_EVENT_TYPES:
+        charge_id = _ref_id(obj.get("charge")) or obj["id"]  # of the dispute, or the charge itself
+        paid_invoice = await _plan_invoice_of(obj)
+        if paid_invoice is None:
+            return None  # the payment of something else than a plan
+        subscription_ref = invoice_subscription_id(paid_invoice)
+    else:
+        subscription_ref = _subscription_id_of(event_type, obj)
     if not subscription_ref:
         return f"{event_type} {obj.get('id')}: no subscription to apply"
 
@@ -721,7 +815,6 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
     # is Stripe's current state, read inside that lock: an event delivered late,
     # out of order or replayed days later can never write an older state.
     await _lock_subscription(conn, subscription_ref)
-    _ensure_stripe_configured()
     sub = _as_dict(await _stripe(stripe.Subscription.retrieve, subscription_ref))
     user_id = await _subscription_owner(
         conn, sub=sub, event_type=event_type, event_object=obj
@@ -731,9 +824,17 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
             f"subscription {subscription_ref}: no ClipFactory account for customer "
             f"{_ref_id(sub.get('customer'))}"
         )
-    issues = await _apply_subscription(
-        conn, user_id=user_id, sub=sub, paid_invoice=obj if event_type == "invoice.paid" else None
-    )
+    money = await _returned_money(charge_id) if charge_id else None
+    if money and money.dispute_lost and sub["status"] != "canceled":
+        # The Dashboard can also do it, as soon as a payment is disputed.
+        sub = _as_dict(await _stripe(stripe.Subscription.cancel, subscription_ref))
+    issues = await _apply_subscription(conn, user_id=user_id, sub=sub, paid_invoice=paid_invoice)
+    if money:
+        issue = await _follow_returned_money(
+            conn, user_id=user_id, invoice_id=paid_invoice["id"], money=money
+        )
+        if issue:
+            issues.append(issue)
     return "; ".join(issues) or None
 
 

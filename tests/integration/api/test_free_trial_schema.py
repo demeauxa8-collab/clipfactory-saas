@@ -178,6 +178,13 @@ async def test_a_payment_ends_the_trial_and_a_status_does_not(db_pool):
             user, subscription_id,
         )
         assert not await on_trial(conn, user)  # for good: the plan above is already canceled
+        # Unless the money went back: the clips of the trial are locked again.
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, subscription_id)
+               values ($1, -300, 'payment_reversed', $2)""",
+            user, subscription_id,
+        )
+        assert await on_trial(conn, user)
         assert await conn.fetchval("select grant_trial($1)", user) == "already_granted"
 
 

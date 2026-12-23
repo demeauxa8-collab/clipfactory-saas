@@ -21,3 +21,5 @@ revoke all on table public.subscription_period_credits from anon, authenticated;
 -- record periods either. It never stored when they end, so the API counts them by date
 -- when it first meets their subscription (services/billing.py).
 alter table public.credit_ledger add column if not exists stripe_invoice_id text;
+create index if not exists idx_credit_ledger_stripe_invoice
+  on public.credit_ledger(stripe_invoice_id) where stripe_invoice_id is not null;

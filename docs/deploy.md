@@ -88,6 +88,9 @@ The manual steps below remain as reference.
    - `customer.subscription.updated`
    - `customer.subscription.created`
    - `customer.subscription.deleted`
+   - `charge.refunded`
+   - `charge.dispute.created`, `charge.dispute.funds_withdrawn`,
+     `charge.dispute.funds_reinstated`, `charge.dispute.closed`
 6. Copy the `whsec_…` signing secret into `STRIPE_WEBHOOK_SECRET`.
 7. Get publishable + secret keys from **Developers → API keys**.
 

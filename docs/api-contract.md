@@ -245,7 +245,7 @@ Notes :
 
 ## Stripe webhook events handled
 
-Every handled event names a subscription. Under a per-subscription lock, the
+Every handled event leads to a subscription. Under a per-subscription lock, the
 API reads that subscription from Stripe as it is now and writes it: plan (from
 the billed price), status and period. An event delivered late, out of order or
 replayed can therefore never bring back an older state.
@@ -253,8 +253,14 @@ replayed can therefore never bring back an older state.
 | Event | Effect |
 | --- | --- |
 | `checkout.session.completed` | Links the subscription to the account (`client_reference_id`) and writes its current state. No credits: a payment may still be pending. |
-| `customer.subscription.created`, `.updated`, `.deleted` | Writes the subscription's current state. Credits already granted are never revoked. |
+| `customer.subscription.created`, `.updated`, `.deleted` | Writes the subscription's current state. Ending a plan takes no credits back. |
 | `invoice.paid` | Writes the state, then grants credits for the period the invoice paid, from its lines: `subscription_create` -> `subscription_grant`, `subscription_cycle` -> `subscription_renewal`, `subscription_update` (prorated upgrade) -> `upgrade_grant`. A period (subscription, period end) is topped up to its plan's credits and never beyond (`subscription_period_credits`): an upgrade and the renewal of the same period, in any order, add up to the higher plan only. |
+| `charge.refunded`, `charge.dispute.created`, `.funds_withdrawn`, `.funds_reinstated`, `.closed` | Finds the invoice of the payment, reads at Stripe what has been refunded and what the bank has taken back, and keeps the credits that invoice brought in proportion to the money kept (`payment_reversed`). A dispute won gives them back, a dispute lost also cancels the subscription. An inquiry (`warning_…`) takes no money, so it changes nothing. |
+
+A refund does not cancel the plan: do that in the Dashboard at the same time, or the
+next month is charged. Credits already spent when the money goes back leave a negative
+balance, which the next payment settles; the clips lock again like those of a trial
+once every credit paid for has gone back.
 
 Credits therefore arrive only once a payment has succeeded (a SEPA debit, for
 instance, credits when it clears), and the plan opens with them: until the first
