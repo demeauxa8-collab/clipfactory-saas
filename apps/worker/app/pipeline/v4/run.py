@@ -55,7 +55,7 @@ IDEAS = Step("ideas", WRITE, max_tokens=20_000)
 OPENING = Step("opening", WRITE, max_tokens=20_000)
 CUT = Step("cut", WRITE)
 CHECK = Step("check", JUDGE, "medium", 6_000)
-TITLE = Step("title", WRITE, max_tokens=20_000)
+TITLE = Step("title", WRITE, "medium", 20_000)
 PICK = Step("pick", JUDGE, "medium", 6_000)
 DRESS = Step("dress", WRITE)
 

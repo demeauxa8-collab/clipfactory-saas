@@ -1,7 +1,6 @@
 """The text at the top of a clip: one plain sentence, true, that keeps the answer. No model call."""
 
 import json
-import re
 
 import pytest
 
