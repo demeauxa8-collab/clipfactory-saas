@@ -1,10 +1,13 @@
 """A wrong description is refused with its reason and its place, before anything is decoded."""
 
 import copy
+import random
 
 import pytest
+from PIL import Image, ImageFilter
 
 from app.pipeline.tracks import TimelineRefused, read_timeline
+from app.pipeline.tracks.lettering import widened
 from tests.tracks_source import clip, picture
 
 GOOD = clip(
@@ -187,3 +190,17 @@ def test_every_fault_is_told_at_once():
     assert {code for code, _ in told} >= {
         "unknown_look", "ends_before_it_starts", "missing_field"}
     assert read_timeline(GOOD).frames == 50  # the description itself was never touched
+
+
+# --- letters --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("size,reach", [((90, 40), 1), ((61, 33), 8), ((40, 70), 17)])
+def test_the_halo_of_a_text_is_the_one_a_filter_would_give(size, reach):
+    dots = random.Random(reach)
+    ink = Image.new("L", size, 0)
+    for _ in range(12):   # some of them on the edges
+        ink.putpixel((dots.choice((0, size[0] - 1, dots.randrange(size[0]))),
+                      dots.randrange(size[1])), dots.randrange(1, 256))
+    assert widened(ink, reach).tobytes() == ink.filter(
+        ImageFilter.MaxFilter(2 * reach + 1)).tobytes()

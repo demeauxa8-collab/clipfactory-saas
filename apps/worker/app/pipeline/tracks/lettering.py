@@ -135,6 +135,20 @@ def width(text: str, face: Face, size: int, tracking: float = 0.0) -> float:
     return total
 
 
+def widened(ink: Image.Image, reach: int) -> Image.Image:
+    """Every point spread ``reach`` pixels around, in a square. What Pillow's MaxFilter gives,
+    a hundred times faster: the widest of two shifted copies, then of two copies of that."""
+    grown = Image.new("L", (ink.width + 2 * reach, ink.height + 2 * reach), 0)
+    grown.paste(ink, (reach, reach))
+    for right, down in ((1, 0), (0, 1)):
+        span = 1
+        while span < 2 * reach + 1:
+            step = min(span, 2 * reach + 1 - span)
+            grown = ImageChops.lighter(grown, ImageChops.offset(grown, -step * right, -step * down))
+            span += step
+    return grown.crop((0, 0, *ink.size))
+
+
 def line(
     text: str, face: Face, size: int, colour: Colour = WHITE, *,
     shadow: Shadow | None = UNDER, tracking: float = 0.0,
@@ -174,7 +188,7 @@ def line(
         dragged = dragged.filter(ImageFilter.GaussianBlur(shadow.blur * size))
         shade = dragged.point(lambda v: round(v * shadow.strength))
         if shadow.halo:
-            around = under.filter(ImageFilter.MaxFilter(2 * round(0.08 * size) + 1))
+            around = widened(under, round(0.08 * size))
             around = around.filter(ImageFilter.GaussianBlur(shadow.halo_blur * size))
             shade = ImageChops.lighter(shade, around.point(lambda v: round(v * shadow.halo)))
         image.putalpha(shade)
