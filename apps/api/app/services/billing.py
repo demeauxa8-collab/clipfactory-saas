@@ -249,6 +249,8 @@ async def create_checkout_url(
         session = await _stripe(
             stripe.checkout.Session.create,
             mode="subscription",
+            # Cards, Apple Pay and Google Pay included: the plan opens with the payment.
+            payment_method_types=["card"],
             customer=customer_id,
             line_items=[{"price": price_id, "quantity": 1}],
             success_url=f"{settings.web_base_url}/app/billing?status=success",

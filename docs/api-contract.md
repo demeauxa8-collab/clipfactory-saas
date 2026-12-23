@@ -272,7 +272,8 @@ with a sentence in the `locale` of the app, linking to the terms of sale in that
 language (`${WEB_BASE_URL}/cgv`, or `/en/legal/sales` in English), in which the
 buyer asks for immediate access and waives the withdrawal right),
 collect the billing address and a business tax ID, save them on the Stripe
-customer (`customer_update`), and accept promotion codes.
+customer (`customer_update`), accept promotion codes, and take cards only
+(`payment_method_types`; Apple Pay and Google Pay are cards).
 
 Idempotency and failures: every event and its business changes are committed in
 one database transaction; a processed event delivered again is a no-op (200).

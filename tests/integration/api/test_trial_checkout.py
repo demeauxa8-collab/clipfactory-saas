@@ -110,6 +110,7 @@ async def test_trial_account_can_buy_starter(db_pool, trial_buyer, stripe_checko
     session = stripe_checkout.sessions["cs_1"]
     assert session["client_reference_id"] == str(trial_buyer)
     assert session["metadata"] == {"user_id": str(trial_buyer), "plan_code": "starter"}
+    assert session["payment_method_types"] == ["card"]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval(
             "select stripe_customer_id from profiles where user_id = $1", trial_buyer
