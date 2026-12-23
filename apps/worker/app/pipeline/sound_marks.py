@@ -16,10 +16,12 @@ import asyncio
 import json
 import math
 import os
+import shutil
 import sys
 import tempfile
 import wave
 from array import array
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import pairwise
 from operator import mul
@@ -178,7 +180,7 @@ class _Phrases:
     voiced: np.ndarray  # share of the phrase that vibrates
     letters: np.ndarray  # said in it
     opens: np.ndarray  # starts a sentence
-    closes: np.ndarray  # ends one
+    closes: np.ndarray  # 1 when it ends one, -1 on a word nobody stops on: « tu », « de », « si »
     who: np.ndarray = field(default_factory=lambda: np.zeros(0))  # 1 main voice, -1 another
     louder: np.ndarray = field(default_factory=lambda: np.zeros(0))  # than the same voice around
     higher: np.ndarray = field(default_factory=lambda: np.zeros(0))
@@ -252,18 +254,50 @@ def _measure(
     middles = np.array([(w.start + w.end) / 2 for w in words])
     stops = np.array([w.word.strip()[-1:] in tuple(".?!…") for w in words] + [True])
     said = np.cumsum([0] + [sum(map(str.isalnum, w.word)) for w in words])
-    rows = []
+    rows, lasts = [], []
     for a, b in phrases:
         pitch = voice.pitch[a // 2:max(a // 2 + 1, (b + 1) // 2)]
         heard = np.isfinite(pitch)
         first, last = np.searchsorted(middles, [a / 100 - 0.05, b / 100 + 0.05])
+        lasts.append(int(last) - 1 if last > first else -1)
         rows.append((
             a / 100, b / 100, np.percentile(level[a:b], 80),
             np.median(pitch[heard]) if heard.sum() > 3 else np.nan,
             heard.mean() if len(heard) else 0.0, said[last] - said[first],
             last > first and stops[first - 1], last > first and stops[last - 1],
         ))
-    return _Phrases(*np.array(rows, float).T)
+    out = _Phrases(*np.array(rows, float).T)
+    paused = {word for word, after in zip(lasts, out.after, strict=True) if after >= 0.3}
+    hanging = _hanging(words, paused)
+    for i, word in enumerate(lasts):
+        if word >= 0 and not out.closes[i] and _plain(words[word]) in hanging:
+            out.closes[i] = -1
+    return out
+
+
+def _plain(word: TranscriptWord) -> str:
+    return "".join(filter(str.isalnum, word.word.lower()))
+
+
+def _hanging(words: list[TranscriptWord], paused: set[int]) -> set[str]:
+    """The words of this episode people hardly ever stop on, in any language: a stop there is
+    somebody looking for what comes next."""
+    said = Counter(map(_plain, words))
+    held = Counter(_plain(words[i]) for i in paused if i >= 0)
+    usual = len(paused) / max(1, len(words))
+    return {word for word, n in said.items() if (held[word] + 6 * usual) / (n + 6) < usual / 2}
+
+
+def _timbre(voice: _Voice, first: int, last: int) -> tuple[np.ndarray | None, int]:
+    """What a stretch of voice sounds like, whatever its level; how much of it there is to hear."""
+    heard = np.isfinite(voice.pitch[first:last])
+    if heard.sum() < 8:
+        return None, 0
+    bands = voice.timbre[first:last][heard]
+    bands = bands - bands.mean(axis=1, keepdims=True)
+    pitch = [np.median(voice.pitch[first:last][heard]) * 0.35]
+    sound = np.concatenate([bands.mean(axis=0), bands.std(axis=0) / 2, pitch])
+    return sound, min(150, int(heard.sum()))
 
 
 def _tell_voices(
@@ -274,44 +308,34 @@ def _tell_voices(
     Two groups by timbre and pitch, with one shared spread: no model, no name.
     """
     alone = np.ones(len(phrases.start))
-    lines, places, weight = [], [], []
-    for first, last in breaths:
+    pieces, mass = [], []
+    for first, last in breaths:  # three seconds of a voice are enough to know it
         edges = np.linspace(first, last, max(1, round((last - first) / 300)) + 1).astype(int) // 2
-        for a, b in pairwise(edges):  # three seconds of a voice: its timbre
-            heard = np.isfinite(voice.pitch[a:b])
-            if heard.sum() < 8:
-                continue
-            bands = voice.timbre[a:b][heard]
-            bands = bands - bands.mean(axis=1, keepdims=True)  # the timbre, not the level
-            lines.append(np.concatenate([
-                bands.mean(axis=0), bands.std(axis=0) / 2,
-                [np.median(voice.pitch[a:b][heard]) * 0.35],
-            ]))
-            places.append((a, b))
-            weight.append(min(150, int(heard.sum())))
-    solid = np.array(weight) >= 30
-    if solid.sum() < 40:
+        for a, b in pairwise(edges):
+            sound, heard = _timbre(voice, a, b)
+            if heard >= 30:
+                pieces.append(sound)
+                mass.append(heard)
+    if len(pieces) < 40:
         return alone
-    x, mass = np.array(lines), np.array(weight, float)
-    _, _, axes = np.linalg.svd(x[solid] - x[solid].mean(axis=0), full_matrices=False)
-    x = (x - x[solid].mean(axis=0)) @ axes[:12].T
-    centres, shape = _two_groups(x[solid], mass[solid])
+    x = np.array(pieces)
+    usual = x.mean(axis=0)
+    axes = np.linalg.svd(x - usual, full_matrices=False)[2][:12].T
+    centres, shape = _two_groups((x - usual) @ axes, np.array(mass, float))
     if centres is None:
         return alone
     apart = centres[0] - centres[1]
     if apart @ shape @ apart < _TWO_VOICES:
         return alone
-    far = np.stack([np.einsum("ij,jk,ik->i", x - c, shape, x - c) for c in centres], axis=1)
-    lean = np.zeros(len(voice.pitch) + 1)
-    for (a, b), value in zip(places, (far[:, 1] - far[:, 0]) * mass / 150, strict=True):
-        lean[a:b] = value
-    total = np.concatenate([[0], np.cumsum(lean)])
-    if total[-1] < 0:
-        total = -total
-    first, last = (phrases.start * 50).astype(int), (phrases.end * 50).astype(int) + 1
-    last = np.minimum(last, len(lean))
-    mean = (total[last] - total[first]) / (last - first)
-    return _follow((mean * (phrases.seconds / 1.5).clip(0, 1)).clip(-24, 24), phrases.before)
+    lean = np.zeros(len(phrases.start))
+    for i, (start, end) in enumerate(zip(phrases.start, phrases.end, strict=True)):
+        sound, heard = _timbre(voice, int(start * 50), int(end * 50) + 1)
+        if heard:
+            one, two = (sound - usual) @ axes - centres
+            lean[i] = (two @ shape @ two - one @ shape @ one) * heard / 150
+    if lean @ phrases.seconds < 0:
+        lean = -lean
+    return _follow(lean.clip(-24, 24), phrases.before)
 
 
 def _two_groups(x: np.ndarray, weight: np.ndarray) -> tuple[np.ndarray | None, np.ndarray]:
@@ -402,15 +426,20 @@ class _Moment:
     start: float
     end: float
     at: float  # the instant it lands on: where a hit or a hard stop belongs
-    strength: float  # 1 is clearly heard, 3 is rare; the kinds share this scale
+    strength: float  # compares with its own kind only: see _RARE
     who: float = 0.0
     louder: float = 0.0
     higher: float = 0.0
 
 
-_SHARES = {"silence": 0.3, "monte": 0.25, "tombe": 0.3, "rire": 0.15}
-# Under this, the strength of each kind is an ordinary pause or an ordinary tone.
-_HEARD = {"silence": 0.6, "monte": 0.8, "tombe": 0.8, "rire": 0.9}
+# The strength a moment of each kind reaches 64, 32, 16, 8, 4, 2, 1 and 0.5 times an hour, counted
+# on six recordings of all sorts: decibels, seconds and probabilities do not compare, this does.
+_RARE = {
+    "silence": (0.88, 1.25, 1.59, 1.89, 2.29, 2.75, 3.40, 3.89),
+    "monte": (1.17, 1.39, 1.61, 1.82, 2.03, 2.25, 2.47, 2.68),
+    "tombe": (1.20, 1.51, 1.85, 2.10, 2.23, 2.63, 2.88, 2.93),
+    "rire": (0.85, 1.30, 1.73, 2.48, 2.83, 3.36, 3.97, 4.37),
+}
 _NEAR = 4.0  # seconds: a silence, then a voice that falls: one strong moment, they lift each other
 _STOP = 0.8  # seconds: from here on, a hole is a silence, and what follows is another moment
 _MOMENT = 6.0  # seconds: past this, a change of tone is the new tone
@@ -426,13 +455,13 @@ def _silences(
     out = []
     for i in np.flatnonzero(phrases.before[1:] >= _STOP):
         start, end = phrases.end[i], phrases.start[i + 1]
-        room = np.percentile(envelope[round(start * 100):round(end * 100)], 90)
-        clean = np.clip((threshold - room) / 30, 0, 1)  # a breath in it, and it is only a breath
+        room = np.percentile(envelope[round(start * 100):round(end * 100)], 75)
+        clean = np.clip((threshold - room) / 30, 0, 1)
         change = min(1.5, follows.get(end, 0) / 2)
-        length = np.clip(np.log2((end - start) / 0.6), 0, 2)  # the ear counts in doublings
-        strength = length * (0.5 + 0.5 * clean + 0.7 * change + 0.3 * phrases.closes[i])
+        strength = np.clip(np.log2((end - start) / 0.6), 0, 3)  # the ear counts in doublings
+        strength *= 0.7 + 0.3 * clean + 0.35 * change + 0.3 * phrases.closes[i]
         if phrases.who[i] != phrases.who[i + 1]:
-            strength *= 0.7  # the other person was only thinking of an answer
+            strength *= 0.85  # the other person was only thinking of an answer
         out.append(_Moment("silence", start, end, start, float(strength)))
     return out
 
@@ -451,8 +480,8 @@ def _attack(envelope: np.ndarray, start: float, end: float) -> float:
 
 def _turns(phrases: _Phrases, envelope: np.ndarray) -> list[_Moment]:
     """A voice that rises or falls against itself, for as long as it stays there."""
-    up = (phrases.louder / 3).clip(0, 4) + (phrases.higher / 3).clip(0, 2)
-    down = (-phrases.louder / 3).clip(0, 3.5) + (-phrases.higher / 4).clip(0, 1.5)
+    up = (phrases.louder / 3).clip(0, 5) + (phrases.higher / 3).clip(0, 2)
+    down = (-phrases.louder / 3).clip(0, 5) + (-phrases.higher / 4).clip(0, 1.5)
     way = np.where(up >= down, np.where(up >= 1, 1, 0), np.where(down >= 1, -1, 0))
     # a cry has no word, but it vibrates; a murmur needs words, or it is only a breath
     murmur = (phrases.letters > 0) & (phrases.voiced >= 0.15)
@@ -474,12 +503,15 @@ def _turns(phrases: _Phrases, envelope: np.ndarray) -> list[_Moment]:
         while j - i > 1 and phrases.end[j - 1] - phrases.start[i] > _MOMENT:
             j -= 1  # it lasts, but it is the start that is heard
         top, seconds = i + int(size[i:j].argmax()), phrases.seconds[i:j]
-        said = max(phrases.letters[i:j].sum(), 8 * (seconds * phrases.voiced[i:j]).sum())
         if seconds.sum() >= 0.35:
+            # 1 is enough to be heard: most of a second of voice, or ten letters said low
+            said = (seconds * phrases.voiced[i:j]).sum() / 0.8 if way[i] > 0 else (
+                phrases.letters[i:j].sum() / 10
+            )
             alone = (min(phrases.before[i], 1) + min(phrases.after[j - 1], 1)) / 2
             whole = (phrases.opens[i] + phrases.closes[j - 1]) / 2
             strength = size[top] + 0.5 * np.clip(way[i] * phrases.jump[i] / 4, 0, 2)
-            strength *= (1 + (alone + whole) / 2) * math.sqrt(np.clip(said / 14, 0.15, 2))
+            strength *= (1 + (alone + whole) / 4) * math.sqrt(np.clip(said, 0.4, 1.3))
             start, end = phrases.start[i], phrases.end[j - 1]
             out.append(_Moment(
                 "monte" if way[i] > 0 else "tombe", start, end,
@@ -490,58 +522,79 @@ def _turns(phrases: _Phrases, envelope: np.ndarray) -> list[_Moment]:
     return out
 
 
-async def _classify(path: str, *options: str) -> tuple[np.ndarray, np.ndarray]:
-    """Where each window starts, and how surely somebody laughs in it (native/soundmap)."""
+@dataclass
+class _Heard:
+    """What the sound classifier built into macOS knows of the episode; nothing without it."""
+
+    laughs: list[tuple[float, float, float]] = field(default_factory=list)  # start, end, strength
+    music: np.ndarray = field(default_factory=lambda: np.zeros(0))  # seconds of it, nobody talking
+
+
+async def _classify(path: str, *options: str) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """Where each window starts, and how sure each kind of sound is in it (native/soundmap)."""
     tool = get_settings().soundmap_bin
     code, answer, errors = await _run([tool, *options, path], timeout_seconds=600)
     if code:
         raise ValueError(errors.strip()[-200:] or f"exit {code}")
     heard = json.loads(answer)
-    starts, likely = np.array(heard["starts"], float), np.array(heard["values"]["laugh"], float)
-    if len(starts) != len(likely):
+    starts = np.array(heard["starts"], float)
+    likely = {kind: np.array(values, float) for kind, values in heard["values"].items()}
+    if any(len(values) != len(starts) for values in likely.values()):
         raise ValueError("as many windows as values were expected")
     return starts, likely
 
 
-async def _hear_laughs(path: str, workdir: str, most: int) -> list[tuple[float, float, float]]:
-    """(start, end, strength) of the surest laughs, by the classifier built into macOS.
-
-    Two passes: every second of the episode, then the laughs alone, every 50 ms, for the instant
-    they start. None of it where the tool is missing: the other marks do not need it.
-    """
+async def _hear(path: str, workdir: str, most: int) -> _Heard:
+    """The laughs and the music. Where the tool is missing, the other marks do without it."""
     if not os.access(get_settings().soundmap_bin, os.X_OK):
-        log.info("sound_marks.no_laughs", reason="tool_not_built")
-        return []
-    close = Path(tempfile.mkdtemp(dir=workdir)) / "laughs.wav"
+        log.info("sound_marks.not_classified", reason="tool_not_built")
+        return _Heard()
     try:
         starts, likely = await _classify(path)
-        on = likely > _LAUGH
-        on[1:-1] |= on[:-2] & on[2:]  # half a second of breath does not end a laugh
-        found = []
-        for a, b in _runs(on):
-            surely = likely[a:b].max() + 0.15 * (likely[a:b] - _LAUGH).clip(0).sum()
-            found.append((starts[a], starts[b - 1] + 1, 3.3 * surely))  # sure and long
-        found = sorted(found, key=lambda laugh: -laugh[2])[:most]
-        if not found:
-            return []
-        begins = await asyncio.to_thread(_gather, path, str(close), found)
-        starts, likely = await _classify(str(close), "--window", "0.5", "--overlap", "0.9")
-        out = []
-        for (start, end, strength), begin in zip(found, begins, strict=True):
-            here = (starts >= begin) & (starts <= begin + end - start + 2 * _AROUND - 0.5)
-            near, times = likely[here], starts[here] - begin + start - _AROUND
-            sure = near > max(_LAUGH, 0.45 * near.max(initial=0))
-            if sure.any():
-                # a window of half a second knows the laugh once two fifths of it are inside
-                start, end = times[sure][0] + 0.2, times[sure][-1] + 0.3
-            out.append((max(0.0, float(start)), float(max(end, start + 0.2)), float(strength)))
-        return out
+        music = starts[(likely["music"] >= 0.5) & (likely["speech"] < 0.3)]
+        laughs = _laughter(starts, likely["laugh"])[:most]
+        return _Heard(await _sharpen(path, workdir, laughs) if laughs else [], music)
     except (FFmpegError, OSError, ValueError, KeyError, TypeError, wave.Error) as exc:
-        log.warning("sound_marks.no_laughs", reason=str(exc)[:200])
-        return []
+        log.warning("sound_marks.not_classified", reason=str(exc)[:200])
+        return _Heard()
+
+
+def _laughter(starts: np.ndarray, likely: np.ndarray) -> list[tuple[float, float, float]]:
+    """(start, end, strength) of each laugh, to the second, the surest and longest first."""
+    spans: list[tuple[int, int]] = []
+    for a, b in _runs(likely > _LAUGH):
+        if spans and a - spans[-1][1] <= 2:  # a second of breath does not end a laugh
+            spans[-1] = (spans[-1][0], b)
+        else:
+            spans.append((a, b))
+    found = []
+    for a, b in spans:
+        surely = likely[a:b].max() + 0.15 * (likely[a:b] - _LAUGH).clip(0).sum()
+        found.append((float(starts[a]), float(starts[b - 1]) + 1, 3.3 * float(surely)))
+    return sorted(found, key=lambda laugh: -laugh[2])
+
+
+async def _sharpen(
+    path: str, workdir: str, laughs: list[tuple[float, float, float]]
+) -> list[tuple[float, float, float]]:
+    """The same laughs, listened to again every 50 ms for the instant they start and end."""
+    folder = Path(tempfile.mkdtemp(dir=workdir))
+    try:
+        close = str(folder / "laughs.wav")
+        begins = await asyncio.to_thread(_gather, path, close, laughs)
+        starts, likely = await _classify(close, "--window", "0.5", "--overlap", "0.9")
     finally:
-        close.unlink(missing_ok=True)
-        close.parent.rmdir()
+        shutil.rmtree(folder, ignore_errors=True)
+    out = []
+    for (start, end, strength), begin in zip(laughs, begins, strict=True):
+        here = (starts >= begin) & (starts <= begin + end - start + 2 * _AROUND - 0.5)
+        near, times = likely["laugh"][here], starts[here] - begin + start - _AROUND
+        sure = near > max(_LAUGH, 0.45 * near.max(initial=0))
+        if sure.any():
+            # a window of half a second knows the laugh once two fifths of it are inside
+            start, end = float(times[sure][0]) + 0.2, float(times[sure][-1]) + 0.3
+        out.append((max(0.0, start), max(end, start + 0.2), strength))
+    return out
 
 
 def _gather(path: str, target: str, spans: list[tuple[float, float, float]]) -> list[float]:
@@ -572,11 +625,34 @@ def _laughs(
     return out
 
 
-def _lifted(moments: list[_Moment]) -> np.ndarray:
-    """The strength of each moment, up to half as much again when others stand close to it."""
-    strength = np.array([m.strength for m in moments])
-    spare = (strength - 1.2).clip(0)
-    lift = np.zeros(len(moments))
+def _moments(
+    phrases: _Phrases, envelope: np.ndarray, threshold: int, heard: _Heard
+) -> list[_Moment]:
+    turns = []
+    for turn in _turns(phrases, envelope):  # a jingle is not a voice, however high it goes
+        shared = np.minimum(turn.end, heard.music + 1) - np.maximum(turn.start, heard.music)
+        if shared.max(initial=0) < min(0.5, (turn.end - turn.start) / 2):
+            turns.append(turn)
+    silences = _silences(phrases, turns, envelope, threshold)
+    return [*turns, *silences, *_laughs(heard.laughs, phrases, envelope)]
+
+
+def _weigh(moments: list[_Moment], hours: float) -> np.ndarray:
+    """How rare each moment is: 0 when an hour holds 64 like it, one more each time it holds half.
+
+    Half of it is counted on other recordings, half on this one: a laugh is worth less where people
+    laugh all along, and a flat episode has no heavy silence just because one is its longest.
+    """
+    rare = np.zeros(len(moments))
+    for kind, scale in _RARE.items():
+        group = np.array([i for i, m in enumerate(moments) if m.kind == kind], int)
+        strength = np.array([moments[i].strength for i in group], float)
+        place = np.empty(len(group))
+        place[np.argsort(-strength, kind="stable")] = np.arange(len(group)) + 1
+        elsewhere = np.interp(strength, scale, range(len(scale)))
+        elsewhere += (strength / scale[0] - 1).clip(max=0) + (strength - scale[-1]).clip(0)
+        rare[group] = (elsewhere + np.log2(64 * hours / place)) / 2
+    lift, spare = np.zeros(len(moments)), rare.clip(0)
     order = sorted(range(len(moments)), key=lambda i: moments[i].start)
     for place, i in enumerate(order):
         for j in order[place + 1:]:
@@ -585,35 +661,28 @@ def _lifted(moments: list[_Moment]) -> np.ndarray:
                 break
             lift[i] += (1 - apart / _NEAR) * spare[j]
             lift[j] += (1 - apart / _NEAR) * spare[i]
-    return strength * (1 + (lift / 6).clip(0, 0.5))
+    return rare + (lift / 4).clip(0, 1.5)
 
 
-def _choose(moments: list[_Moment], limit: int) -> list[_Moment]:
-    """The strongest of each kind, strongest first.
+def _same(m: _Moment, k: _Moment) -> bool:
+    """Two phrases of one rise are one rise; a voice that rises as it laughs is one laugh."""
+    apart = max(m.start - k.end, k.start - m.end)
+    if m.kind == k.kind and m.who == k.who:
+        return apart <= 0.25
+    if {m.kind, k.kind} == {"rire", "monte"}:
+        return apart < 0
+    return -apart > 0.5 * min(m.end - m.start, k.end - k.start)
 
-    Decibels, seconds and probabilities do not compare. The place of a moment among its own kind
-    does: it weighs 1 at the end of the share of its kind, almost 2 at the top.
-    """
-    moments = [m for m in moments if m.strength >= _HEARD[m.kind]]
-    if not moments:
-        return []
-    strength, weight = _lifted(moments), np.zeros(len(moments))
-    for kind, share in _SHARES.items():
-        group = np.flatnonzero([m.kind == kind for m in moments])
-        best, room = group[np.argsort(-strength[group], kind="stable")], share * limit
-        weight[best] = 2 * room / (np.arange(len(group)) + 1 + room)
-    kept: list[_Moment] = []
+
+def _choose(moments: list[_Moment], hours: float, limit: int) -> list[tuple[_Moment, float]]:
+    """The rarest moments and how rare they are, rarest first. A flat episode has fewer."""
+    weight = _weigh(moments, hours)
+    kept: list[tuple[_Moment, float]] = []
     for i in np.argsort(-weight, kind="stable"):
-        m = moments[i]
-        # two phrases of one same rise are one rise
-        if all(
-            m.kind != k.kind or m.who != k.who
-            or m.start - k.end > 0.25 or k.start - m.end > 0.25
-            for k in kept
-        ):
-            kept.append(m)
-            if len(kept) >= limit:
-                break
+        if weight[i] < 0 or len(kept) >= limit:
+            break
+        if not any(_same(moments[i], k) for k, _ in kept):
+            kept.append((moments[i], float(weight[i])))
     return kept
 
 
@@ -625,9 +694,7 @@ def _tell(m: _Moment, people: int) -> str:
     voice = "la voix" if people < 2 or m.who > 0 else "l'autre voix"
     if m.kind == "rire":
         laugh = "rire" if m.strength >= 1.5 else "petit rire"
-        if m.strength >= 2.4:
-            laugh = "éclat de rire"
-        return laugh if people < 2 or m.who > 0 else f"{laugh}, l'autre voix"
+        return "éclat de rire" if m.strength >= 2.4 else laugh
     if m.kind == "monte":
         if m.louder >= 8:
             return f"{voice} explose"
@@ -641,20 +708,16 @@ def _tell(m: _Moment, people: int) -> str:
     return f"{voice} se fait grave" if m.higher <= -3 else f"{voice} baisse"
 
 
-def _force(m: _Moment, share: float) -> int:
-    """1 to 5, by its place in the episode; but in a flat episode the first is not a 5."""
-    place = 5 if share <= 0.12 else 4 if share <= 0.4 else 3 if share <= 0.75 else 2
-    return min(place, 5 if m.strength >= 2 else 4 if m.strength >= 1.3 else 3)
-
-
-def _write(kept: list[_Moment], people: int) -> list[dict]:
-    """``sons.json``: in the order of the episode, the strongest marked 5."""
+def _write(kept: list[tuple[_Moment, float]], people: int) -> list[dict]:
+    """``sons.json``: in the order of the episode."""
     out = []
-    for place, m in enumerate(kept):  # strongest first
+    for place, (m, rare) in enumerate(kept):  # rarest first
         mark = {
             "from": round(m.start, 2), "to": round(m.end, 2), "what": _tell(m, people),
-            "force": _force(m, (place + 1) / len(kept)), "kind": m.kind,
-            "who": None if people < 2 or m.kind == "silence"
+            # 5 comes twice an hour at most, 4 six times, 3 thirteen times, 2 thirty times
+            "force": 1 + sum(rare >= least for least in (1, 2.25, 3.5, 5)), "kind": m.kind,
+            # a laugh changes the timbre: whose it is cannot be told by ear alone
+            "who": None if people < 2 or m.kind in ("silence", "rire")
             else "voix principale" if m.who > 0 else "autre voix",
             "at": round(m.at, 2), "rank": place + 1,
         }
@@ -667,7 +730,7 @@ def _write(kept: list[_Moment], people: int) -> list[dict]:
 
 
 def _marks(
-    path: str, transcript: Transcript, heard: list[tuple[float, float, float]], limit: int
+    path: str, transcript: Transcript, heard: _Heard, limit: int
 ) -> list[dict]:
     data = _envelope(path)
     envelope, threshold = np.frombuffer(data, np.uint8).astype(int), Loudness(data).threshold
@@ -678,11 +741,9 @@ def _marks(
     phrases = _measure(_cut(breaths, envelope, transcript.words), envelope, voice, transcript.words)
     phrases.who = _tell_voices(phrases, breaths, voice)
     _compare(phrases)
-    turns = _turns(phrases, envelope)
-    moments = [
-        *turns, *_silences(phrases, turns, envelope, threshold), *_laughs(heard, phrases, envelope)
-    ]
-    return _write(_choose(moments, limit), len(set(phrases.who.tolist())))
+    moments = _moments(phrases, envelope, threshold, heard)
+    kept = _choose(moments, len(envelope) / 360000, limit)
+    return _write(kept, len(set(phrases.who.tolist())))
 
 
 async def read_marks(
@@ -701,7 +762,7 @@ async def read_marks(
     path = None
     try:
         path = await _decode(source, workdir)
-        heard = await _hear_laughs(path, workdir, limit // 3)
+        heard = await _hear(path, workdir, limit // 3)
         return await asyncio.to_thread(_marks, path, transcript, heard, limit)
     except (FFmpegError, OSError, ValueError, ArithmeticError, wave.Error) as exc:
         log.warning("sound_marks.unavailable", reason=str(exc)[:200])

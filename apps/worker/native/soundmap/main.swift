@@ -1,4 +1,4 @@
-// soundmap: how much a sound file laughs, shouts, cries or claps, over time, as one JSON object.
+// soundmap: how much a sound file laughs, talks, plays music..., over time, as one JSON object.
 //
 //   soundmap [--window 1] [--overlap 0.5] FILE.wav
 //   soundmap --check       is the sound classifier usable on this machine, in this session?
@@ -17,6 +17,8 @@ let families: [(name: String, classes: [String])] = [
     ("shout", ["shout", "yell", "screaming"]),
     ("cry", ["crying_sobbing"]),
     ("applause", ["applause", "clapping", "cheering"]),
+    ("speech", ["speech"]),
+    ("music", ["music"]),
 ]
 
 struct Report: Encodable {
