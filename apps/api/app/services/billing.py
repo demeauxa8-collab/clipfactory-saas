@@ -544,13 +544,14 @@ _INVOICE_CREDIT_REASONS = {
     "subscription_update": "upgrade_grant",
 }
 
-# What the version before subscription_period_credits granted for the period ending at $2.
-# It granted when a period opened, 28 to 31 days before its end; the grant of the period
-# before is 56 days or more away.
+# What the version before subscription_period_credits granted for the period $2 to $3.
+# It granted once a period's invoice was paid: at its opening, or weeks into it when the
+# card had to be retried. Only the opening tells such a late grant from the next period's
+# (the hour before it: Stripe's clock and the database's are not the same).
 _UNRECORDED_GRANTS_SQL = """
     select coalesce(sum(delta), 0) from credit_ledger
      where subscription_id = $1 and stripe_invoice_id is null and delta > 0
-       and created_at between $2::timestamptz - interval '45 days' and $2
+       and created_at between $2::timestamptz - interval '1 hour' and $3
 """
 
 
@@ -572,6 +573,7 @@ async def _credit_paid_invoice(
     *,
     user_id: str,
     subscription_id: str,
+    sub: dict[str, Any],
     invoice: dict[str, Any],
 ) -> str | None:
     """Top the invoice's billing period up to the credits of the plan it paid for.
@@ -586,24 +588,28 @@ async def _credit_paid_invoice(
     reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
     if reason is None:
         return None
-    paid: tuple[int, str] | None = None  # (period end, plan)
+    paid: tuple[int, int, str] | None = None  # (period end, line start, plan)
     other_prices = []
     for line in await _invoice_lines(invoice):
         price_id = invoice_line_price_id(line)
-        end = (line.get("period") or {}).get("end")
+        period = line.get("period") or {}
+        end = period.get("end")
         if not price_id or not end or (line.get("amount") or 0) < 0:
             continue  # below zero: the unused time of the previous price, credited back
         plan = await _plan_for_price(conn, price_id, invoice_line_product_id(line))
         if plan is None:
             other_prices.append(price_id)  # sold on the same invoice, whatever its period
         elif paid is None or int(end) > paid[0]:
-            paid = (int(end), plan)
+            paid = (int(end), int(period.get("start") or end), plan)
     if paid is None:
         return (
             f"invoice {invoice.get('id')}: no line sells a ClipFactory plan "
             f"(prices: {', '.join(other_prices) or 'none'}), no credits granted"
         )
-    period_end, plan_code = _timestamp(paid[0]), paid[1]
+    period_end, plan_code = _timestamp(paid[0]), paid[2]
+    # A proration line starts at the upgrade: the period it tops up opened before it.
+    current_start, current_end = subscription_period(sub)
+    period_start = current_start if current_end == period_end else _timestamp(paid[1])
     credits = int(
         await conn.fetchval(
             "select credits_per_period from plan_definitions where code = $1", plan_code
@@ -616,7 +622,9 @@ async def _credit_paid_invoice(
             subscription_id,
             period_end,
         )
-        or await conn.fetchval(_UNRECORDED_GRANTS_SQL, subscription_id, period_end)
+        or await conn.fetchval(
+            _UNRECORDED_GRANTS_SQL, subscription_id, period_start, period_end
+        )
     )
     if credits > granted:
         await credits_svc.insert_ledger(
@@ -655,7 +663,7 @@ async def _apply_subscription(
         return issues
     if paid_invoice is not None:
         issue = await _credit_paid_invoice(
-            conn, user_id=user_id, subscription_id=subscription_id, invoice=paid_invoice
+            conn, user_id=user_id, subscription_id=subscription_id, sub=sub, invoice=paid_invoice
         )
         if issue:
             issues.append(issue)
