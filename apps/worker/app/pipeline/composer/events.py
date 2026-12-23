@@ -7,6 +7,7 @@ music has to stop dead and on which word it comes back.
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -23,7 +24,7 @@ LONGEST_STOP_MS, SHORTEST_STOP_MS = 2600, 250
 _AFTER_THE_DARK_MS = 450
 _SEAM_MS = 240
 # How far a picture may move to fall on the beat. A word never moves.
-MOST_MOVE_MS, _FRAME_MS = 80, 40
+MOST_MOVE_MS = 80
 
 
 @dataclass(frozen=True)
@@ -84,20 +85,27 @@ def _change(before: Mapping[str, Any], after: Mapping[str, Any]) -> tuple[str, f
     return "cut", 2.5 if far else 2
 
 
-def _cuts(pictures: Sequence[Mapping[str, Any]]) -> list[Event]:
+def _seen(ms: float, fps: float) -> int:
+    """When the eye sees what is written at an instant: on a frame, the one the renderer takes."""
+    return round(math.floor(ms * fps / 1000 + 0.5) * 1000 / fps)
+
+
+def _cuts(pictures: Sequence[Mapping[str, Any]], fps: float) -> list[Event]:
     found = []
+    most = math.floor(MOST_MOVE_MS * fps / 1000)
     for n, (before, after) in enumerate(pairwise(pictures), 1):
         if change := _change(before, after):
-            earlier, later = _spare(before), _spare(after)
-            moves = tuple(m for m in (0, -40, 40, -80, 80) if -earlier <= m <= later)
-            found.append(Event(after["at"], *change, picture=n, moves=moves))
+            earlier, later = _spare(before, fps), _spare(after, fps)
+            moves = tuple(round(k * 1000 / fps) for k in sorted(range(-most, most + 1), key=abs)
+                          if -earlier <= k <= later)
+            found.append(Event(_seen(after["at"], fps), *change, picture=n, moves=moves))
     return found
 
 
-def _spare(picture: Mapping[str, Any]) -> int:
-    """What a picture can lose at one end, and still be there if its other end moves too."""
-    half = (picture["until"] - picture["at"] - _FRAME_MS) // 2
-    return min(MOST_MOVE_MS, half // _FRAME_MS * _FRAME_MS)
+def _spare(picture: Mapping[str, Any], fps: float) -> int:
+    """How many frames a picture can lose at one end, and still be there if its other end moves
+    too."""
+    return max(0, math.floor(((picture["until"] - picture["at"]) * fps / 1000 - 1) / 2))
 
 
 def _counters(captions: Sequence[Mapping[str, Any]]) -> tuple[list[Event], set[int]]:
@@ -124,15 +132,16 @@ def _counters(captions: Sequence[Mapping[str, Any]]) -> tuple[list[Event], set[i
 def read_story(timeline: Mapping[str, Any]) -> Story:
     """Everything the music has to answer, in order, and where it stops."""
     duration = int(timeline["duration"])
+    fps = timeline.get("fps") or 25
     captions, cards = _items(timeline, "captions"), _items(timeline, "cards")
     blacks, sounds = _items(timeline, "blacks"), _items(timeline, "sounds")
     counts, counted = _counters(captions)
-    found = [Event(0, "start", 3), *_cuts(_items(timeline, "pictures")), *counts]
+    found = [Event(0, "start", 3), *_cuts(_items(timeline, "pictures"), fps), *counts]
     found += [Event(c["at"], "word", 3) for n, c in enumerate(captions)
               if c.get("style") == "big" and n not in counted]
     for card in cards:
-        found.append(Event(card["at"], "card", 3))
-        found.append(Event(card["until"], "cut", 2))
+        found.append(Event(_seen(card["at"], fps), "card", 3))
+        found.append(Event(_seen(card["until"], fps), "cut", 2))
     for black in blacks:              # the light comes back on the word, when one follows
         after = any(0 <= s["at"] - black["until"] <= _AFTER_THE_DARK_MS for s in sounds
                     if s["kind"] == "impact")
@@ -187,7 +196,8 @@ def _stops(
         words = [card["words"][-1]["at"] for card in cards
                  if card["words"] and card["at"] - SAME_MS <= at < card["until"]]
         near = [hit for hit in [*words, *hits] if SHORTEST_STOP_MS <= hit - at <= LONGEST_STOP_MS]
-        later = [e.at for e in events if e.kind in _GESTURES and 700 <= e.at - at <= LONGEST_STOP_MS]
+        later = [e.at for e in events
+                 if e.kind in _GESTURES and 700 <= e.at - at <= LONGEST_STOP_MS]
         back = min(near, default=min(later, default=at + 1000))
         if back < timeline["duration"]:
             stops.append(Stop(int(at), int(back), free=not near and not later))

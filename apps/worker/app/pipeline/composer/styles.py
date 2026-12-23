@@ -147,6 +147,7 @@ def _words(sheet: Sheet, desk: Desk) -> None:
     """The words that hit are heard before anything else, and the sentence that a silence answers
     is too, although the music is at its hottest."""
     for at, _, event in _seen(sheet):
+        desk.blow(at)
         if event.kind in _BLOWS or event.step is not None:
             desk.word(at)
     for stop, _ in sheet.grid.stops:
@@ -194,7 +195,7 @@ def _clock_strips() -> dict[str, Strip]:
 
 
 def _clock(sheet: Sheet, desk: Desk) -> None:
-    low, rng = sheet.tonic, sheet.rng
+    low = sheet.tonic
     middle, high = 4 * low, 8 * low
     counts = sheet.count(0) is not None
 
@@ -529,6 +530,9 @@ def _piano(sheet: Sheet, desk: Desk) -> None:
             for n, f in enumerate([low * semitones(bass), *(2 * low * semitones(v)
                                                             for v in notes[1:])]):
                 desk.play("keys", at + .002 * n, piano(round(f, 2), .88, 3.0, .8), 1, 0, pedal)
+            top = 4 * low * semitones(notes[(k // 2) % 3])  # a note that was not ringing yet
+            desk.play("song", at, piano(round(top, 2), .85, 2.4, .95), -2, .15, pedal)
+            desk.play("tops", at, shaker(1.0, k % 3, .05), 4)
             desk.play("drum", at, thump(round(sheet.tonic, 1), 1.0, .18, .6),
                       1 if event.weight > 2 else -1)
         if k is not None:

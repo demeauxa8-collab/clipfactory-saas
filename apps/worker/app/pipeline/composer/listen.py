@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .sounds import SR
+from .sounds import SR, ear
 
 HOP = SR // 100
 _LOW, _HIGH = 75.0, 420.0
@@ -20,6 +20,7 @@ class Voice:
     level: np.ndarray                 # power of each hundredth of a second
     speaks: np.ndarray                # 0 or 1, the holes inside a sentence filled
     loud: float                       # the power of its loud moments
+    heard: float                      # its power while it speaks, as an ear weighs it
     height: float                     # the pitch it comes back to, hertz
     bands: np.ndarray                 # its power in each half octave, one row per picture
 
@@ -43,7 +44,10 @@ def listen(voice: np.ndarray, frames: int) -> Voice:
     room = float(np.percentile(smooth, 3)) + 1e-12
     floor = max(loud * 10 ** -3.2, min(loud * 10 ** -1.6, room * 10 ** 0.9))
     speaks = smooth > floor
-    return Voice(level, _filled(speaks, 16, 5), loud, _height(x, speaks), halves(pictures(x)))
+    said = _filled(speaks, 16, 5)
+    heard = (ear(padded.reshape(1, -1))[0].reshape(count, HOP) ** 2).mean(1)
+    return Voice(level, said, loud, float(heard[said > 0].mean()) if said.any() else loud,
+                 _height(x, speaks), halves(pictures(x)))
 
 
 def pictures(x: np.ndarray) -> np.ndarray:

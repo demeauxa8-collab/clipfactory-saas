@@ -11,9 +11,9 @@ import numpy as np
 from .listen import EDGES, FRAME, HOP, STEP, Voice, halves, pictures, played
 from .sounds import SR, Sound, bell, db, ear, edges, highpass, in_room, lowpass, pan, through
 
-# Where the music has to end up: how far its quiet moments are under the loud ones of the voice.
-# Eight clips of an agency measured 11 to 18, 15 in the middle.
-UNDER_VOICE_DB = 13.5
+# How far the music is under the voice, as an ear weighs both. Its quiet moments then end up 12 to
+# 17 dB under the loud ones of the voice, where eight clips of an agency measured 11 to 18.
+UNDER_VOICE_DB = 8.5
 # While a word is said, how far the music keeps under it in each half octave where the word is,
 # and the most it may give up for that.
 CLEAR_DB, MOST_CUT_DB = 11.0, 12.0
@@ -56,6 +56,7 @@ class Desk:
         self.echo_s, self.colour = echo_s, colour
         self.drums: list[tuple[float, float]] = []
         self.words: list[tuple[float, float, float]] = []
+        self.blows: list[float] = []
         for strip in strips.values():
             strip.sound = np.zeros((2, frames), np.float32)
 
@@ -64,7 +65,7 @@ class Desk:
         """Lays a sound at an instant, in seconds. What goes past the end is lost. ``until`` is
         when the hand lets it go: a chord does not ring into the next one."""
         out, x = self.strips[strip].sound, pan(sound, side)
-        start = int(round(at * SR))
+        start = round(at * SR)
         if until is not None and (long := int((until - at) * SR) + _LETS_GO) < x.shape[1]:
             x = edges(x[:, :max(long, _LETS_GO)], 1 / SR, _LETS_GO / SR)
         if start < 0:
@@ -82,6 +83,11 @@ class Desk:
         that word with all its weight, and still not one letter is covered."""
         self.words.append((at, at + 0.75 if until is None else until, dear))
 
+    def blow(self, at: float) -> None:
+        """Says that something lands there with the picture: its first thirtieth of a second goes
+        through whole, even over a voice. An ear needs no more to know when it was hit."""
+        self.blows.append(at)
+
     # --- the mix -------------------------------------------------------------------------------
 
     def _pump(self) -> np.ndarray:
@@ -90,7 +96,7 @@ class Desk:
         t = np.arange(int(0.34 * SR)) / SR
         shape = (np.minimum(1, t / 0.004) * np.exp(-(t / 0.13) ** 1.6)).astype(np.float32)
         for at, strength in self.drums:
-            i = int(round(at * SR))
+            i = round(at * SR)
             n = min(len(shape), self.frames - i)
             if n > 0:
                 out[i:i + n] = np.maximum(out[i:i + n], shape[:n] * strength)
@@ -183,36 +189,49 @@ class Desk:
         wide = cut[:, low] * (1 - share) + cut[:, low + 1] * share
         wide *= np.clip(np.log2(f / 120), 0, 1)        # drums and basses are not in the way
         level = 10 ** (-wide / 20).astype(np.float32)
-        return np.stack([played(side * level, x.shape[1]) for side in sides])
+        clear = np.stack([played(side * level, x.shape[1]) for side in sides])
+        return clear + (x - clear) * self._struck()
+
+    def _struck(self) -> np.ndarray:
+        """1 when something has just landed, else 0: open at the very instant, not before, or
+        what was ringing would be heard to jump."""
+        out = np.zeros(self.frames, np.float32)
+        shape = np.interp(np.arange(int(0.056 * SR)) / SR, (0, 0.002, 0.026, 0.056), (0, 1, 1, 0))
+        for at in self.blows:
+            i = max(0, round((at - 0.002) * SR))
+            n = min(len(shape), self.frames - i)
+            if n > 0:
+                out[i:i + n] = np.maximum(out[i:i + n], 0.85 * shape[:n])
+        return out
 
     def _gate(self, stops: list[tuple[float, float]]) -> np.ndarray:
         """Dead silence in every stop."""
         gate = np.ones(self.frames, np.float32)
         close = int(0.007 * SR)
         for at, back in stops:
-            a, b = int(round(at * SR)), int(round(back * SR))
+            a, b = round(at * SR), round(back * SR)
             first = max(0, a - close)
             gate[first:a] *= np.linspace(1, 0, a - first, dtype=np.float32)
             gate[a:b] = 0
         return gate
 
     def _level(self, x: Sound, voice: Voice, stops, under_db: float) -> tuple[float, dict]:
-        """The one gain that leaves the quiet moments of the mix ``under_db`` under the voice."""
+        """The one gain that leaves the music ``under_db`` under the voice, silences left out. The
+        facts also say where its quiet moments are, next to the loud ones of the voice."""
         size = _BLOCK // HOP
         count = min(len(voice.level) // size, x.shape[1] // _BLOCK)
-        said = voice.level[:count * size].reshape(count, size).mean(1)
-        played = (x[:, :count * _BLOCK].mean(0) ** 2).reshape(count, _BLOCK).mean(1)
         at = (np.arange(count) + 0.5) * _BLOCK / SR
         live = np.ones(count, bool)
         for a, b in stops:
             live &= (at < a) | (at > b)
-        top = np.percentile(said, 95)
-        low, high = -60.0, 40.0
-        for _ in range(40):
-            gain = (low + high) / 2
-            under = np.percentile((said + played * 10 ** (gain / 10))[live], 10)
-            low, high = (gain, high) if under < top * 10 ** (-under_db / 10) else (low, gain)
-        return db(gain), {"under_voice_db": round(under_db, 1), "gain_db": round(gain, 1)}
+        plays = (ear(x)[:, :count * _BLOCK] ** 2).reshape(2, count, _BLOCK).mean((0, 2))[live]
+        # Both channels of the voice are the same sound: one of them is its power.
+        gain = (voice.heard * 10 ** (-under_db / 10) / (plays.mean() + 1e-15)) ** 0.5
+        said = voice.level[:count * size].reshape(count, size).mean(1)
+        quiet = (x[:, :count * _BLOCK].mean(0) ** 2).reshape(count, _BLOCK).mean(1) * gain ** 2
+        floor = np.percentile((said + quiet)[live], 10) / (np.percentile(said, 95) + 1e-15)
+        return float(gain), {"under_voice_db": round(under_db, 1),
+                             "floor_db": round(float(10 * np.log10(floor + 1e-15)), 1)}
 
 
 def _coloured(x: Sound, wanted: tuple[float, ...]) -> Sound:
@@ -254,7 +273,7 @@ def _glued(x: Sound) -> Sound:
     slow = np.convolve(np.pad(blocks, 4, mode="edge"), np.ones(9) / 9, "valid")
     middle = np.percentile(slow, 75) + 1e-9
     over = np.maximum(0, 20 * np.log10(slow / middle))
-    level = 10 ** (-0.35 * over / 20)
+    level = 10 ** (-(0.35 * over + 0.35 * np.maximum(0, over - 5)) / 20)
     x = x * np.interp(np.arange(x.shape[1]), (np.arange(n) + 0.5) * hop, level)
     top = np.percentile(np.abs(x), 99.95) + 1e-9
     return (np.tanh(x / top * 1.05) * top / 1.05).astype(np.float32)
