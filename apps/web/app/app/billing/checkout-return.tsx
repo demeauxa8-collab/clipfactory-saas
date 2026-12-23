@@ -14,8 +14,8 @@ import styles from "./billing.module.css";
 
 // Stripe sends the buyer back before its webhooks have necessarily reached the
 // API: ask the API to read the payment at Stripe now, then ask /me until the
-// subscription is live and its credits have arrived. After 45 seconds the page says
-// it is late, and keeps asking: a server that restarts takes a few minutes.
+// subscription is live, which it only is once paid and credited. After 45 seconds the page
+// says it is late, and keeps asking: a server that restarts takes a few minutes.
 const POLL_EVERY_MS = 2_500;
 const LATE_AFTER_MS = 45_000;
 const POLL_LATE_EVERY_MS = 10_000;
@@ -33,12 +33,10 @@ type ReturnState =
 export function CheckoutReturn({
   initiallyActive,
   planNames,
-  planCredits,
   hadTrial,
 }: {
   initiallyActive: boolean;
   planNames: Record<string, string>;
-  planCredits: Record<string, number>;
   hadTrial: boolean;
 }) {
   const { t } = useI18n();
@@ -48,15 +46,12 @@ export function CheckoutReturn({
   const [cameFromTrial] = React.useState(hadTrial);
   // The server already saw the plan: no refresh needed once /me agrees.
   const refreshOnActive = React.useRef(!initiallyActive);
-  // A refresh sends a new (equal) object: depend on its content, not its identity.
-  const creditsKey = JSON.stringify(planCredits);
 
   React.useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
     const deadline = Date.now() + LATE_AFTER_MS;
-    const creditsOf = JSON.parse(creditsKey) as Record<string, number>;
     let lastError: string | null = null;
     let synced = !refreshOnActive.current;
 
@@ -69,8 +64,7 @@ export function CheckoutReturn({
         );
         const me = await apiFetch<Me>("/me", { signal: controller.signal });
         const live = me.subscription;
-        const credited = live ? me.credits.balance >= (creditsOf[live.plan_code] ?? 0) : false;
-        if (live && credited && (live.status === "active" || live.status === "trialing")) {
+        if (live && (live.status === "active" || live.status === "trialing")) {
           if (cancelled) return;
           setState({ kind: "active", planCode: live.plan_code, balance: me.credits.balance });
           // Re-render the server parts (plan, credits, header chip) once.
@@ -99,7 +93,7 @@ export function CheckoutReturn({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [creditsKey, router, t]);
+  }, [router, t]);
 
   // Done: a reload must not start over. Only once the page shows the plan, because a new
   // address cancels the refresh still on its way. The confirmation stays on screen.

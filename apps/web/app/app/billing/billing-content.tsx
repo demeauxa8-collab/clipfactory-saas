@@ -46,9 +46,6 @@ export function BillingContent(props: BillingContentProps) {
   const state = billingState(props);
   const offers = purchasablePlans(props.plans);
   const planNames = Object.fromEntries(props.plans.map((plan) => [plan.code, plan.name]));
-  const planCredits = Object.fromEntries(
-    props.plans.map((plan) => [plan.code, plan.credits_per_period]),
-  );
   // Just back from a payment not applied here yet: offering the plans again would invite
   // a second one, and the trial's plan and credits would deny the first.
   const activating =
@@ -103,11 +100,8 @@ export function BillingContent(props: BillingContentProps) {
 
       {checkoutStatus === "success" ? (
         <CheckoutReturn
-          initiallyActive={
-            state.kind === "paid" && balance >= (planCredits[state.subscription.plan_code] ?? 0)
-          }
+          initiallyActive={state.kind === "paid"}
           planNames={planNames}
-          planCredits={planCredits}
           hadTrial={props.trial !== null}
         />
       ) : props.openedCheckout ? (
