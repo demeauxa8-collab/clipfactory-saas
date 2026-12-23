@@ -38,8 +38,8 @@ from .pictures import (
 )
 from .sound import lay_music, lay_sounds, loudness, master
 from .texts import text_layer
-from .timeline import Fault, Music, Sound, Timeline, TimelineRefused, read_timeline
-from .voice import RATE, decode, voice_track
+from .timeline import Fault, Sound, Timeline, TimelineRefused, read_timeline
+from .voice import RATE, voice_track
 
 # Pictures drawn at the same time. More does not go faster: a 4K decoder already uses four cores.
 _AT_ONCE = 5
@@ -97,7 +97,7 @@ async def render_timeline(
     with tempfile.TemporaryDirectory(prefix="clip-tracks-", dir=workdir) as folder:
         (pieces, notes), (mix, loudness), texts = await together(
             timed("pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins)),
-            timed("sound", _sound(line, voice_source or source, music, folder, **bins)),
+            timed("sound", _sound(line, voice_source or source, folder, **bins)),
             timed("texts", _texts(line, folder)),
         )
         part = f"{out_path}.part.mp4"
@@ -145,9 +145,12 @@ def _check_source(
             for where, stretches, first, last in needs
             if not any(a <= first and last <= b for a, b in stretches)
         ]
-    if line.music and line.music.from_ms / 1000 >= music_seconds:
-        faults.append(Fault("after_the_end_of_the_music", "music.from",
-                            f"the file lasts {music_seconds:.2f} s"))
+    faults += [
+        Fault("after_the_end_of_the_music", f"music.pieces[{n}]",
+              f"needs {piece.to_ms / 1000:.2f} s of {music_seconds:.2f}")
+        for n, piece in enumerate(line.music.pieces if line.music else ())
+        if piece.to_ms / 1000 > music_seconds + _HELD_S
+    ]
     if faults:
         raise TimelineRefused(faults)
 
@@ -232,24 +235,19 @@ async def _texts(line: Timeline, folder: str) -> list[tuple[str, int]]:
 
 
 async def _sound(
-    line: Timeline, source: str, music_seconds: Sequence[float], folder: str, **bins: str,
+    line: Timeline, source: str, folder: str, **bins: str,
 ) -> tuple[str, float]:
     frames = round(line.frames * RATE / line.fps)
     track, room_db = await voice_track(
         line.voice, source=source, frames=frames, workdir=folder, **bins)
     said, sounds = 0.0, [*line.sounds, *_sounds_of_gestures(line)]
-    if sounds:
+    if sounds or line.music:
         alone = os.path.join(folder, "voice.f32")
         Path(alone).write_bytes(track.tobytes())
         said, _ = await loudness(alone, raw=True, seconds=line.seconds, **bins)
-    if music := line.music:
-        start = music.from_ms / 1000
-        bed = await decode(
-            music.file, start_s=start, seconds=min(music_seconds[0] - start, line.seconds),
-            workdir=folder, **bins)
-        await asyncio.to_thread(
-            lay_music, track, bed, room_db=room_db, gain_db=music.gain_db,
-            duck_db=music.duck_db, silences=_music_silences(line, music))
+    if line.music:
+        await lay_music(track, line.music, voice_lufs=said, room_db=room_db,
+                        silences=_no_music(line), workdir=folder, **bins)
     await lay_sounds(track, sounds, voice_lufs=said, workdir=folder, **bins)
     return await master(track, workdir=folder, **bins)
 
@@ -268,16 +266,11 @@ def _sounds_of_gestures(line: Timeline) -> list[Sound]:
         for asked in line.sounds)]
 
 
-def _music_silences(line: Timeline, music: Music) -> list[tuple[int, int]]:
-    """Where the music is off, in frames of sound: when it is asked, in the dark, while the
-    tape runs back, after the cut."""
-    ms, frame = RATE / 1000, RATE / line.fps
-    found = [(round(a * ms), round(b * ms)) for a, b in music.silences]
-    found += [(round(item.first * frame), round(item.last * frame))
-              for item in (*line.blacks, *line.rewinds)]
-    if music.cut_ms is not None:
-        found.append((round(music.cut_ms * ms), round(line.frames * frame)))
-    return found
+def _no_music(line: Timeline) -> list[tuple[int, int]]:
+    """Where the music is off, in frames of sound: in the dark, and while the tape runs back."""
+    frame = RATE / line.fps
+    return [(round(item.first * frame), round(item.last * frame))
+            for item in (*line.blacks, *line.rewinds)]
 
 
 def _list(path: str, files: Sequence[tuple[str, int]], fps: int, option: str = "") -> str:
