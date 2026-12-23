@@ -487,7 +487,7 @@ def _attack(envelope: np.ndarray, start: float, end: float) -> float:
     climb = calm[6:-10] - calm[:-16]
     reach = np.lib.stride_tricks.sliding_window_view(calm[6:], 11).max(axis=1)
     climb[reach[:len(climb)] < np.percentile(calm, 90) - 8] = -1
-    return max(start, (a + int(climb.argmax()) + 3) / 100)
+    return min(end, max(start, (a + int(climb.argmax()) + 3) / 100))
 
 
 def _turns(phrases: _Phrases, envelope: np.ndarray) -> list[_Moment]:
@@ -649,6 +649,20 @@ def _moments(
     return [*turns, *silences, *_laughs(heard.laughs, phrases, envelope)]
 
 
+def _said(moments: list[_Moment], words: list[TranscriptWord]) -> list[_Moment]:
+    """Those that belong to the talk: nobody speaks after the blank that follows the goodbye."""
+    if not words:
+        return moments
+    first, last = words[0].start, words[-1].end
+
+    def told(m: _Moment) -> bool:
+        if m.kind == "silence":
+            return first < m.start and m.end < last
+        return first < m.end and m.start < last
+
+    return [m for m in moments if told(m)]
+
+
 def _weigh(moments: list[_Moment], hours: float) -> np.ndarray:
     """How rare each moment is: 0 when an hour holds 64 like it, one more each time it holds half.
 
@@ -754,7 +768,7 @@ def _marks(
     phrases = _measure(_cut(breaths, envelope, transcript.words), envelope, voice, transcript.words)
     phrases.who = _tell_voices(phrases, breaths, voice)
     _compare(phrases)
-    moments = _moments(phrases, envelope, threshold, heard)
+    moments = _said(_moments(phrases, envelope, threshold, heard), transcript.words)
     kept = _choose(moments, len(envelope) / 360000, limit)
     return _write(kept, len(set(phrases.who.tolist())))
 

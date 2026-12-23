@@ -147,6 +147,18 @@ def test_a_voice_without_a_transcript_still_has_its_silences(tmp_path):
     assert [m["kind"] for m in marks(tmp_path / "e.wav", Transcript("", []))] == ["silence"]
 
 
+def test_the_blank_after_the_goodbye_is_not_a_silence(tmp_path):
+    phrases = calm(50)
+    phrases[20] = (2.0, 1.9, -26, 120, ALTO)
+    phrases[-2] = (2.0, 4.0, -26, 120, ALTO)
+    transcript, spans = episode(phrases, tmp_path / "e.wav")
+    found = marks(tmp_path / "e.wav", transcript)
+    assert [m["seconds"] for m in found] == pytest.approx([1.9, 4.0], abs=0.05)
+    transcript.words = [w for w in transcript.words if w.start < spans[-1][0]]  # a sound, no word
+    found = marks(tmp_path / "e.wav", transcript)
+    assert [m["seconds"] for m in found] == pytest.approx([1.9], abs=0.05)
+
+
 # --- which moments are kept -------------------------------------------------------
 
 
