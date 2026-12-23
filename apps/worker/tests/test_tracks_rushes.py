@@ -243,6 +243,33 @@ async def test_a_container_takes_back_what_it_held(tmp_path):
     assert max(map(abs, late)) <= 48 and left < 0.02
 
 
+@pytest.mark.parametrize("sound", [
+    ("-c:a", "pcm_s16le"),
+    ("-c:a", "pcm_s24le", "-ar", "16000", "-ac", "1", "-output_ts_offset", "7.3"),
+], ids=["camera", "small-and-late"])
+async def test_a_sound_that_is_not_compressed_is_encoded_once(tmp_path, sound):
+    """A camera writes its sound as it is, and FFmpeg never cuts it twice into the same packets:
+    nothing could tell that one is missing. It is encoded, and stays in its place to the sample."""
+    source = str(tmp_path / "camera.mov")
+    await ffmpeg(*EPISODE, *OUT_OF_ORDER, *sound, source)
+    raw = everywhere()
+    kept, moved = await pack(raw, source, str(tmp_path))
+    *packets, (codec, *_) = await rushes._probe(
+        kept, "packet=pts_time:stream=codec_name", "ffprobe", "-select_streams", "a:0")
+    assert codec == "aac"
+    # What is read from the key frame before a passage does not fall into the passage before.
+    times = [float(row[0]) for row in packets]
+    assert min(after - time for time, after in pairwise(times)) > 1000 / 48_000
+    outs = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
+    await made(raw, source, outs[0])
+    os.unlink(source)
+    await made(moved, kept, outs[1])
+    one, other = [await ffmpeg("-i", str(out), "-map", "0:v", "-f", "md5", "-") for out in outs]
+    assert one == other
+    late, left = await voices_apart(*outs)
+    assert late == [0] * 5 and left < 0.01
+
+
 async def test_the_film_of_a_phone(tmp_path):
     """Filmed upright, written lying down, with pictures that come when they can."""
     film, turned = str(tmp_path / "film.mp4"), str(tmp_path / "phone.mp4")
@@ -257,11 +284,13 @@ async def test_the_film_of_a_phone(tmp_path):
         raw, turned, tmp_path / "a.mp4")
 
 
-@pytest.mark.parametrize("what", ["picture", "sound"])
+@pytest.mark.parametrize(("what", "sound"), [
+    ("picture", "copy"), ("sound", "copy"), ("sound", "pcm_s16le")])
 async def test_what_is_missing_is_told_while_the_episode_is_still_there(
-    episode, tmp_path, monkeypatch, what,
+    episode, tmp_path, monkeypatch, what, sound,
 ):
-    copy = rushes._copy
+    copy, source = rushes._copy, str(tmp_path / "episode.mov")
+    await ffmpeg("-i", episode, "-c", "copy", "-c:a", sound, source)
 
     async def forgets(source, out, seen, heard, *others):
         await copy(source, out, seen[:-1] if what == "picture" else seen,
@@ -269,7 +298,7 @@ async def test_what_is_missing_is_told_while_the_episode_is_still_there(
 
     monkeypatch.setattr(rushes, "_copy", forgets)
     with pytest.raises(FFmpegError, match=f"the {what} at .* is not in the rushes"):
-        await pack(everywhere(), episode, str(tmp_path))
+        await pack(everywhere(), source, str(tmp_path))
 
 
 async def test_rushes_that_do_not_begin_like_the_episode_are_told(episode, tmp_path, monkeypatch):
