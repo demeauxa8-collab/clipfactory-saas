@@ -198,6 +198,22 @@ async def test_chunks_cover_the_source_with_overlap_and_a_bounded_size(monkeypat
     assert all(cut.silence_seconds == 1.0 for cut in cuts)
 
 
+@pytest.mark.asyncio
+async def test_the_last_chunk_keeps_seconds_of_its_own(monkeypatch):
+    async def decode(_path, _start, seconds, _out):
+        return array("h", [0]) * round(seconds * 160)
+
+    monkeypatch.setattr(asr_chunks, "_decode", decode)
+    # The quietest place is the very end of the window searched.
+    monkeypatch.setattr(asr_chunks, "find_silence",
+                        lambda levels: Cut(len(levels) * 0.02 * 100, 1.0, -60.0))
+    duration = asr_chunks.CHUNK_MAX_SECONDS + 5.0
+    cuts = await asr_chunks.plan_cuts("x.mp3", duration, "/tmp")
+    last = asr_chunks.chunks_for(cuts, duration)[-1]
+    assert duration - cuts[-1].at >= 2 * OVERLAP_SECONDS
+    assert last.end - last.start >= 3 * OVERLAP_SECONDS
+
+
 def _long_source(monkeypatch, tmp_path, handler, *, seconds=3000.0, cut=1300.0):
     """A 50-minute file whose chunks are answered by ``handler(index, request)``."""
     audio = tmp_path / "audio.mp3"
