@@ -117,6 +117,31 @@ async def test_trial_account_can_buy_starter(db_pool, trial_buyer, stripe_checko
         ) == "cus_1"
 
 
+@pytest.mark.parametrize("deleted", ["before", "meanwhile"])
+async def test_a_deleted_account_can_no_longer_buy(
+    db_pool, trial_buyer, stripe_checkout, monkeypatch, deleted
+):
+    """Its token stays valid for up to an hour, and nobody would own what it pays for."""
+    async def delete_account():
+        async with db_pool.acquire() as conn:
+            await conn.execute("delete from auth.users where id = $1", trial_buyer)
+
+    async def stripe_call(call, *args, **kwargs):
+        if call == stripe_checkout.create_customer:
+            await delete_account()
+        return call(*args, **kwargs)
+
+    if deleted == "before":
+        await delete_account()
+    else:
+        monkeypatch.setattr(billing, "_stripe", stripe_call)
+    with pytest.raises(billing.BillingError) as refused:
+        await checkout(db_pool, trial_buyer)
+    assert refused.value.code == "account_not_found"
+    assert stripe_checkout.sessions == {}
+    assert stripe_checkout.customers == (0 if deleted == "before" else 1)
+
+
 async def test_a_new_checkout_closes_the_sessions_still_open(
     db_pool, trial_buyer, stripe_checkout
 ):

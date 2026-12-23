@@ -129,7 +129,8 @@ A trial account can open a checkout. `/billing/checkout` answers 422
 `subscription_exists` (manage it in `/billing/portal`) while the account has a
 subscription that is trialing, active, past due, unpaid or paused, and 422
 `payment_received` when Stripe has a paid subscription this database does not know
-yet: `/billing/sync` applies it, the billing page calls it by itself. Checkouts of
+yet: `/billing/sync` applies it, the billing page calls it by itself. The token of an
+account deleted meanwhile gets 422 `account_not_found`. Checkouts of
 one account are serialised by a lock, and each new one expires the account's
 Checkout sessions still open, so two tabs can never both be paid, and a refused
 card or an abandoned 3-D Secure (an `incomplete` subscription) can be tried again

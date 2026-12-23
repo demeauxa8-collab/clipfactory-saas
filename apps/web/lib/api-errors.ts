@@ -56,6 +56,7 @@ const SESSION_CODES = new Set([
   "invalid_token",
   "token_expired",
   "invalid_token_subject",
+  "account_not_found",
 ]);
 
 /** Field-level 422 from FastAPI/Pydantic: { detail: [{ loc: [...], msg }] }. */

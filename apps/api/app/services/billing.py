@@ -138,6 +138,11 @@ async def _customer_is_gone(customer_id: str) -> bool:
     return bool(getattr(customer, "deleted", False))
 
 
+def _account_not_found() -> BillingError:
+    """A deleted account, whose token has not expired yet."""
+    return BillingError("account_not_found", "This account no longer exists.")
+
+
 async def _get_or_create_customer(
     conn: asyncpg.Connection, *, user_id: str, email: str | None
 ) -> str:
@@ -147,16 +152,20 @@ async def _get_or_create_customer(
         "select stripe_customer_id from profiles where user_id = $1",
         user_id,
     )
-    known = str(row["stripe_customer_id"]) if row and row["stripe_customer_id"] else None
+    if row is None:
+        raise _account_not_found()
+    known = row["stripe_customer_id"]
     if known and not await _customer_is_gone(known):
-        return known
+        return str(known)
 
     customer = await _stripe(stripe.Customer.create, email=email, metadata={"user_id": user_id})
-    await conn.execute(
-        "update profiles set stripe_customer_id = $1 where user_id = $2",
+    owner = await conn.fetchval(
+        "update profiles set stripe_customer_id = $1 where user_id = $2 returning user_id",
         customer.id,
         user_id,
     )
+    if owner is None:  # deleted meanwhile
+        raise _account_not_found()
     return str(customer.id)
 
 
