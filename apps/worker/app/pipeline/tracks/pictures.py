@@ -223,7 +223,8 @@ async def draw_picture(
     for n, (view, tall) in enumerate(zip(picture.views, heights, strict=True)):
         first, last = (0, 1) if view.freeze else piece.own[n] if piece.own else (0, count)
         pace = 0.0 if view.freeze else view.speed / fps
-        start = view.from_ms / 1000 + (skip + first) * pace
+        # Past the end of the source, its last frame.
+        start = min(view.from_ms / 1000 + (skip + first) * pace, source.seconds - 0.005)
         seek = max(0.0, start - (_TAIL_S if look else _LEAD_S))
         reads = start - seek + (last - first) * pace + _TAIL_S
         inputs += ["-threads", str(threads), "-ss", f"{seek:.6f}", "-t", f"{reads:.6f}",

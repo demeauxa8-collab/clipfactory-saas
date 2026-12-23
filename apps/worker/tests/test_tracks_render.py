@@ -165,9 +165,29 @@ async def test_a_wide_or_an_upright_source_gives_a_full_screen(tmp_path):
             assert frames[3][y * 1080 + x] > 60
 
 
+@pytest.mark.parametrize("own_cameras", [False, True])
+async def test_a_clip_may_end_with_its_episode(tmp_path, own_cameras):
+    """The last sentence of an episode is often the one that counts, and the pictures of a file
+    often stop a few frames before its sound. The last one is held, over silence, and it is said."""
+    source, out = str(tmp_path / "episode.mp4"), str(tmp_path / "clip.mp4")
+    whole = make_source(tmp_path / "whole.mp4", thick=12)
+    await ffmpeg("-i", whole, "-vf", "trim=end_frame=244", "-c:v", "libx264",
+                 "-preset", "ultrafast", "-crf", "8", "-c:a", "copy", source)
+    raw = clip(
+        2400, picture(0, 1000, 1000), picture(1000, 2000, 9000),       # 225 to 249, of 243
+        picture(2000, 2200, 9800), picture(2200, 2400, 9840, freeze=True),
+        voice=[{"at": 0, "from": 7850, "to": 10_200}])
+    done = await render_timeline(raw, source=source, out_path=out, own_cameras=own_cameras)
+    frames, view = await frames_of(out), View(0, 0.5, 0.5, 1.0)
+    seen = [number_on(frame, view=view)[0] for frame in frames]
+    assert seen == [*range(25, 50), *range(225, 244), *[243] * 16]
+    assert [(note["at_frame"], note["held_at_the_end_ms"]) for note in done.pictures] == [
+        (25, 200), (50, 200), (55, 80)]
+
+
 async def test_what_the_source_does_not_have_is_refused(numbered, tmp_path):
     out = tmp_path / "clip.mp4"
-    late = clip(1000, picture(0, 1000, 9500), voice=[{"at": 0, "from": 9800, "to": 10800}])
+    late = clip(1000, picture(0, 1000, 9600), voice=[{"at": 0, "from": 9800, "to": 10800}])
     with pytest.raises(TimelineRefused) as error:
         await render_timeline(late, source=numbered, out_path=str(out))
     assert [(fault.code, fault.where) for fault in error.value.faults] == [
