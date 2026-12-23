@@ -262,6 +262,44 @@ def test_the_strip_leaves_on_the_cut_beside_it():
     assert (band["at"], band["until"]) == (0, line["pictures"][0]["until"])
 
 
+def test_a_word_said_over_a_cut_is_never_written_on_a_face():
+    """Two faces then one: the word has its place on each side of the cut."""
+    two, one = timeline.STACK_TITLED_Y, timeline.CAPTION_Y
+
+    def placed(*captions):
+        said = [
+            {"at": at, "until": until, "text": "demain", "words": [{"at": at, "text": "demain"}]}
+            for at, until in captions
+        ]
+        out = timeline._placed(said, [(0, 1000, two), (1000, 3000, one)])
+        assert all(c["at"] <= w["at"] <= c["until"] for c in out for w in c["words"])
+        return [(c["at"], c["until"], c["y"]) for c in out]
+
+    assert placed((0, 900), (1000, 1500)) == [(0, 900, two), (1000, 1500, one)]
+    assert placed((600, 1400)) == [(600, 1000, two), (1000, 1400, one)]
+    # a few frames beside the cut it waits for it, and the word before it stays until then
+    assert placed((500, 900), (900, 1500)) == [(500, 1000, two), (1000, 1500, one)]
+    assert placed((100, 500), (900, 1500)) == [(100, 500, two), (1000, 1500, one)]
+    # or it leaves on it, and the word after it takes its place
+    assert placed((500, 1100), (1100, 1500)) == [(500, 1000, two), (1000, 1500, one)]
+    assert placed((500, 1100), (1400, 1500)) == [(500, 1000, two), (1400, 1500, one)]
+    # as short as the beat around the cut, it still has one side; the last word may outlive the clip
+    assert placed((920, 1100)) == [(1000, 1100, one)]
+    assert placed((2900, 3080)) == [(2900, 3080, one)]
+
+
+def test_every_word_of_a_clip_has_the_place_of_the_picture_under_it():
+    asked = plain(strip_until="7")
+    asked["pictures"][0], asked["pictures"][3] = split(1), split(19, size="close")
+    line = built(asked)
+    leaves = line["bands"][-1]["until"]
+    for caption in line["captions"]:
+        for shown in line["pictures"]:
+            if caption["at"] < shown["until"] and caption["until"] > shown["at"]:
+                between = timeline.STACK_TITLED_Y if shown["at"] < leaves else timeline.STACK_Y
+                assert caption["y"] == (between if shown["stack"] else timeline.CAPTION_Y)
+
+
 def test_a_divided_screen_opens_the_clip_or_waits_for_the_strip_to_leave():
     def told(strip_until, *pictures):
         payload = plain(strip_until=strip_until)

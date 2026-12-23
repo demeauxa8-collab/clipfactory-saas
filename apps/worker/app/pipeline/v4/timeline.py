@@ -36,6 +36,7 @@ STRIP_Y, STACK_STRIP_Y = 430, 884
 COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 CAPTION_STAY = 0.22
+BLINK = 120  # milliseconds: a text that comes or goes for less than this only flickers
 _LETTER = 0.43  # width of a bold letter, in shares of its line: the renderer measures the rest
 _MARK = re.compile(r"\s*[.,;:?!…]+$")
 MAX_GAIN = 5.0
@@ -444,19 +445,14 @@ def _captions(
     def stacked(t: float) -> bool:
         return any(p["stack"] and p["at"] <= ms(t) + 20 < p["until"] for p in pictures)
 
-    def height(t: float) -> int:
-        if not stacked(t):
-            return CAPTION_Y
-        return STACK_TITLED_Y if t < dress.strip_until - 0.02 else STACK_Y
-
-    out = []
+    out: list[dict[str, Any]] = []
     for n, group in enumerate(groups):
         text = " ".join(_shown(m, cut, w) for w in group).strip()
         if not text:
             continue
         start, end = group[0].at, group[-1].until + CAPTION_STAY
         after = groups[n + 1][0].at if n + 1 < len(groups) else duration
-        end = min(end if after - end > 0.12 else after, after, duration)
+        end = min(end if (after - end) * 1000 > BLINK else after, after, duration)
         large = any(w.n in dress.big for w in group)
         size = min(BIG_SIZE if large else CAPTION_SIZE, int(980 / (_LETTER * max(1, len(text)))))
         out.append(
@@ -464,12 +460,12 @@ def _captions(
                 "at": ms(start),
                 "until": max(ms(end), ms(start) + 80),
                 "text": text,
-                "y": height(start),
                 "size": size,
                 "style": "big" if large else "word",
                 "words": [{"at": ms(w.at), "text": _written(cut, w)} for w in group],
             }
         )
+    out = _placed(out, _screens(cut, dress, pictures))
     for note in dress.notes:
         out.append(
             {
@@ -482,6 +478,61 @@ def _captions(
             }
         )
     return out + _counter(dress, duration)
+
+
+def _screens(
+    cut: Cut, dress: Dress, pictures: list[dict[str, Any]]
+) -> list[tuple[int, int, int]]:
+    """From when to when the words go where: under one chin, or between two faces."""
+    bands = _bands(cut, dress, pictures)
+    titled = bands[-1]["until"] if bands else 0
+    out: list[tuple[int, int, int]] = []
+    for picture in pictures:
+        y = CAPTION_Y
+        if picture["stack"]:
+            y = STACK_TITLED_Y if picture["at"] < titled else STACK_Y
+        if out and out[-1][2] == y:
+            out[-1] = (out[-1][0], picture["until"], y)
+        else:
+            out.append((picture["at"], picture["until"], y))
+    return out
+
+
+def _placed(
+    captions: list[dict[str, Any]], screens: list[tuple[int, int, int]]
+) -> list[dict[str, Any]]:
+    """Every word where no face is. One that is said over a cut between two faces and one is
+    written on both sides of it, each time at its place; when one side is only a blink, it keeps
+    the other, and the word it touches on that side fills the blink."""
+    last = len(screens) - 1
+    kept: list[list[list[int]]] = []
+    for caption in captions:
+        start, end = caption["at"], caption["until"]
+        sides = [
+            [max(start, at), end if n == last else min(end, until), y]
+            for n, (at, until, y) in enumerate(screens)
+            if start < until and end > at
+        ]
+        longest = max(sides, key=lambda side: side[1] - side[0])
+        kept.append([s for s in sides if s is longest or s[1] - s[0] >= BLINK])
+    for (a, before), (b, after) in itertools.pairwise(zip(captions, kept, strict=True)):
+        if a["until"] != b["at"]:
+            continue
+        if before[-1][1] == a["until"]:
+            before[-1][1] = after[0][0]
+        else:
+            after[0][0] = before[-1][1]
+    return [
+        {
+            **caption,
+            "at": at,
+            "until": until,
+            "y": y,
+            "words": [{**w, "at": min(max(w["at"], at), until)} for w in caption["words"]],
+        }
+        for caption, sides in zip(captions, kept, strict=True)
+        for at, until, y in sides
+    ]
 
 
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
