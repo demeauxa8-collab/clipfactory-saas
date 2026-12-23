@@ -251,6 +251,20 @@ async def test_three_failures_caused_by_the_video_end_the_trial(db_pool):
     assert (await trial_state(db_pool, user))["trial_used"] is True
 
 
+@pytest.mark.parametrize(
+    "code",
+    ["invalid_url", "video_too_long", "download_failed", "probe_failed", "no_speech",
+     "no_clips_selected", "render_qc_failed"],
+)
+async def test_every_failure_explained_by_the_video_counts(db_pool, code):
+    """Each one cost a download, sometimes a transcription: three are enough."""
+    user = await signup(db_pool, "same.failure@tests.clipsfactory.app")
+    for _ in range(3):
+        assert (await trial_state(db_pool, user))["trial_used"] is False
+        await job(db_pool, user, "failed", code)
+    assert (await trial_state(db_pool, user))["trial_used"] is True
+
+
 async def test_our_own_outages_do_not_use_the_trial(db_pool):
     """Review F9: three clicks during a queue outage must not end the trial."""
     user = await signup(db_pool, "outage@tests.clipsfactory.app")

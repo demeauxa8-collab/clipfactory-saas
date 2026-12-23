@@ -300,9 +300,9 @@ create trigger on_auth_user_email_confirmed
 --    client sees its own row only, through the RLS of the underlying tables.
 --    The free video is used once a job did not fail. A failed attempt gives it
 --    back. Failures caused by the video itself (wrong link, over the limit,
---    unreadable, nothing worth clipping) count: three end the trial. Failures
---    on our side (queue down, worker restart, internal error) do not; ten
---    attempts in all is the outer bound.
+--    unreadable, nobody speaking, nothing worth clipping) count: three end the
+--    trial. Failures on our side (queue down, worker restart, internal error)
+--    do not; ten attempts in all is the outer bound.
 -- -------------------------------------------------------------
 create or replace view public.trial_entitlements
 with (security_invoker = true) as
@@ -320,7 +320,7 @@ select p.user_id,
              where j.user_id = p.user_id
                and j.status = 'failed'
                and j.error_code in ('invalid_url', 'video_too_long', 'download_failed',
-                                    'probe_failed', 'no_clips_selected',
+                                    'probe_failed', 'no_speech', 'no_clips_selected',
                                     'render_qc_failed')) >= 3
         or (select count(*) from public.jobs j where j.user_id = p.user_id) >= 10
        ) as trial_used
