@@ -15,7 +15,8 @@
 --   * trial_entitlements is the only definition of "this account is on the
 --     trial" and "its free video is used". The API (admission, downloads), the
 --     worker (limits) and the web app (state) all read it.
--- A Stripe subscription that got past its first payment ends the trial for good.
+-- A payment ends the trial: the credits of a paid invoice, written with them. The status
+-- of a subscription does not: Stripe calls it active before a delayed payment arrives.
 -- Requires 20261222100000_credit_reason_trial_and_upgrade.sql. Re-runnable.
 
 -- -------------------------------------------------------------
@@ -322,9 +323,14 @@ select p.user_id,
   from public.profiles p
   join public.plan_definitions plan on plan.code = 'trial'
  where p.trial_granted_at is not null
+   -- No payment kept: the credits of its subscriptions, less those taken back.
+   and (select coalesce(sum(l.delta), 0) from public.credit_ledger l
+         where l.user_id = p.user_id and l.subscription_id is not null) <= 0
+   -- Nor a plan opened by hand, which Stripe does not know.
    and not exists (
      select 1 from public.subscriptions s
       where s.user_id = p.user_id
+        and s.stripe_subscription_id is null
         and s.status not in ('incomplete', 'incomplete_expired'));
 
 revoke all on table public.trial_entitlements from anon, authenticated;

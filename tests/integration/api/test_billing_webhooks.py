@@ -207,22 +207,30 @@ async def test_checkout_links_the_subscription_and_credits_wait_for_payment(
     assert not hasattr(event["data"]["object"], "get")
     assert await deliver(db_pool, event) == "processed"
     assert await deliver(db_pool, event) == "duplicate"
-    async with db_pool.acquire() as conn:
-        row = await conn.fetchrow(
-            """select plan_code, status::text,
-                      extract(epoch from current_period_start)::bigint as start,
-                      extract(epoch from current_period_end)::bigint as end
-                 from subscriptions where user_id = $1""",
-            customer,
-        )
-    assert dict(row) == {"plan_code": "starter", "status": "active", "start": P1, "end": P2}
-    # No credit for a checkout: a delayed payment (SEPA...) may still fail.
+    async def plan():
+        async with db_pool.acquire() as conn:
+            return dict(await conn.fetchrow(
+                """select plan_code, status::text,
+                          extract(epoch from current_period_start)::bigint as start,
+                          extract(epoch from current_period_end)::bigint as end
+                     from subscriptions where user_id = $1""",
+                customer,
+            ))
+
+    # Neither plan nor credits for a checkout: a delayed payment (SEPA...) may still fail.
+    # Stripe says "active" all along.
+    assert await plan() == {
+        "plan_code": "starter", "status": "incomplete", "start": P1, "end": P2}
+    assert not (await billing.sync_account(db_pool, user_id=str(customer))).changed
     assert await ledger(db_pool, customer) == []
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is None
 
     paid = invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900))
     assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"
     assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"  # another event
     assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert (await plan())["status"] == "active"
 
 
 async def test_a_free_first_month_still_credits_the_plan(db_pool, customer, stripe_now):

@@ -632,6 +632,35 @@ async def _credit_paid_invoice(
     return None
 
 
+async def _apply_subscription(
+    conn: asyncpg.Connection,
+    *,
+    user_id: str,
+    sub: dict[str, Any],
+    paid_invoice: dict[str, Any] | None,
+) -> list[str]:
+    """Write Stripe's state and credit the paid invoice. Returns what a human must look at."""
+    subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
+    if subscription_id is None:
+        return issues
+    if paid_invoice is not None:
+        issue = await _credit_paid_invoice(
+            conn, user_id=user_id, subscription_id=subscription_id, invoice=paid_invoice
+        )
+        if issue:
+            issues.append(issue)
+    # The plan opens with its first credits. Stripe already calls a subscription active
+    # while a delayed payment is on its way.
+    await conn.execute(
+        """update subscriptions s set status = 'incomplete'
+            where s.id = $1 and s.status in ('trialing', 'active')
+              and not exists (select 1 from credit_ledger l
+                               where l.subscription_id = s.id and l.delta > 0)""",
+        subscription_id,
+    )
+    return issues
+
+
 # ---------------- Webhook ----------------
 
 # Exactly the events below; ops/stripe/bootstrap.py subscribes the endpoint to them.
@@ -702,13 +731,9 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
             f"subscription {subscription_ref}: no ClipFactory account for customer "
             f"{_ref_id(sub.get('customer'))}"
         )
-    subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
-    if event_type == "invoice.paid" and subscription_id is not None:
-        issue = await _credit_paid_invoice(
-            conn, user_id=user_id, subscription_id=subscription_id, invoice=obj
-        )
-        if issue:
-            issues.append(issue)
+    issues = await _apply_subscription(
+        conn, user_id=user_id, sub=sub, paid_invoice=obj if event_type == "invoice.paid" else None
+    )
     return "; ".join(issues) or None
 
 
@@ -772,19 +797,11 @@ async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> AccountSync:
                     # Bought with the other key (test or live): not this one's to judge.
                     log.error("billing.sync.unknown_subscription", user_id=user_id)
                     continue
-                subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
                 invoice = sub.get("latest_invoice")
-                if (
-                    subscription_id is not None
-                    and isinstance(invoice, dict)
-                    and invoice.get("status") == "paid"
-                    and (
-                        issue := await _credit_paid_invoice(
-                            conn, user_id=user_id, subscription_id=subscription_id, invoice=invoice
-                        )
-                    )
-                ):
-                    issues.append(issue)
+                paid = isinstance(invoice, dict) and invoice.get("status") == "paid"
+                issues = await _apply_subscription(
+                    conn, user_id=user_id, sub=sub, paid_invoice=invoice if paid else None
+                )
             if issues:
                 log.error("billing.sync.needs_attention", user_id=user_id, issue="; ".join(issues))
         after = await conn.fetchrow(_ACCOUNT_SQL, user_id)

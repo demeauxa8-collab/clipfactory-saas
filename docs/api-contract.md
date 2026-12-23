@@ -257,7 +257,9 @@ replayed can therefore never bring back an older state.
 | `invoice.paid` | Writes the state, then grants credits for the period the invoice paid, from its lines: `subscription_create` -> `subscription_grant`, `subscription_cycle` -> `subscription_renewal`, `subscription_update` (prorated upgrade) -> `upgrade_grant`. A period (subscription, period end) is topped up to its plan's credits and never beyond (`subscription_period_credits`): an upgrade and the renewal of the same period, in any order, add up to the higher plan only. |
 
 Credits therefore arrive only once a payment has succeeded (a SEPA debit, for
-instance, credits when it clears). The plan is found by price, then by product
+instance, credits when it clears), and the plan opens with them: until the first
+credits of a subscription, a status Stripe calls `active` is written `incomplete`
+here. The trial ends in that same transaction. The plan is found by price, then by product
 (`clipfactory_starter`, `clipfactory_pro`): after a price change, subscribers who
 keep the previous price keep being credited. A price that is not a ClipFactory
 plan never blocks: the subscription keeps its known plan, the invoice grants

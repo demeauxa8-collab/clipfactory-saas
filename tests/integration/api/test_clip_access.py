@@ -66,12 +66,23 @@ async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
     assert refused.value.status_code == 402
     assert refused.value.detail["code"] == "upgrade_required"
 
+    # Stripe says "active" while a delayed payment is on its way: nothing opens yet.
+    async with db_pool.acquire() as conn:
+        subscription_id = await conn.fetchval(
+            """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
+               values ($1, 'starter', 'active', 'sub_unlock') returning id""",
+            trial_user,
+        )
+    with pytest.raises(HTTPException) as refused:
+        await clips.download_clip(clip_id, user)
+    assert refused.value.status_code == 402
+
     # Paying unlocks the files that are already rendered, nothing is re-run.
     async with db_pool.acquire() as conn:
         await conn.execute(
-            """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
-               values ($1, 'starter', 'active', 'sub_unlock')""",
-            trial_user,
+            """insert into credit_ledger (user_id, delta, reason, subscription_id)
+               values ($1, 300, 'subscription_grant', $2)""",
+            trial_user, subscription_id,
         )
     download = await clips.download_clip(clip_id, user)
     assert "dl=clipsfactory-podcast-01-premier-clip.mp4" in download.url
