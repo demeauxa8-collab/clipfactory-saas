@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import asyncpg
 
-TRIAL_PLAN_CODE = "trial"
-
 
 async def trial_entitlement(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
     """Trial limits of an account without a paid plan, or None if it has no trial."""
