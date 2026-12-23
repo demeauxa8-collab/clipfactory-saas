@@ -118,6 +118,12 @@ class Face:
     mouth: float | None = None  # opening of the lips, as a share of the face height
     stir: tuple[float, float] | None = None  # changes at the mouth and above it (0-255)
     yaw: float = 0.0  # radians, positive when it looks to the right of the picture
+    # For shot_plans.py. The box stops in the middle of the forehead and above the chin.
+    lids: tuple[float, float] | None = None  # how open each eye is, as shares of the height
+    chin: float | None = None  # the bottom of it
+    # On some pictures only, when the tool is asked to.
+    head: tuple[float, float, float] | None = None  # left, top and right, hair included
+    colours: tuple[tuple[float, ...], ...] = ()  # of the hair, the skin and the clothes
 
     @property
     def center_x(self) -> float:
@@ -217,11 +223,17 @@ def _face(raw: dict) -> Face:
         raise _BadReport("a face without a size")
     eyes = tuple((float(ex), float(ey)) for ex, ey in raw.get("eyes") or ())
     mouth, stir = raw.get("mouth"), raw.get("stir")
+    marks, head = raw.get("marks") or {}, raw.get("head")
+    lids, chin = marks.get("lids") or (), marks.get("chin")
     return Face(
         x, y, width, height, eyes if len(eyes) == 2 else (),
         None if mouth is None else float(mouth),
         None if stir is None else (float(stir[0]), float(stir[1])),
         float(raw.get("yaw") or 0.0),
+        (float(lids[0]), float(lids[1])) if len(lids) == 2 else None,
+        float(chin[1]) if chin else None,
+        (float(head[0]), float(head[1]), float(head[2])) if head else None,
+        tuple(tuple(map(float, part)) for part in raw.get("colours") or ()),
     )
 
 
