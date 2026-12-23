@@ -105,6 +105,9 @@ class Settings(BaseSettings):
     # vision model says.
     face_map_enabled: bool = True
     facemap_bin: str = str(_NATIVE_BIN / "facemap")
+    # Laughs are heard by the classifier of macOS (pipeline/sound_marks.py). Without the
+    # tool, the sound marks only miss the laughs.
+    soundmap_bin: str = str(_NATIVE_BIN / "soundmap")
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge
