@@ -134,6 +134,17 @@ def _check_source(
         for n, piece in enumerate(line.voice)
         if voice_seconds and piece.to_ms / 1000 > voice_seconds + _HELD_S
     ]
+    if line.kept:
+        needs = [(f"pictures[{n}]", line.kept.pictures, view.from_ms,
+                  round(1000 * last_source_second(picture, view, line.fps)))
+                 for n, picture in enumerate(line.pictures) for view in picture.views]
+        needs += [(f"voice[{n}]", line.kept.voice, piece.from_ms, piece.to_ms)
+                  for n, piece in enumerate(line.voice)]
+        faults += [
+            Fault("not_in_the_rushes", where, f"needs {first} to {last} ms")
+            for where, stretches, first, last in needs
+            if not any(a <= first and last <= b for a, b in stretches)
+        ]
     if line.music and line.music.from_ms / 1000 >= music_seconds:
         faults.append(Fault("after_the_end_of_the_music", "music.from",
                             f"the file lasts {music_seconds:.2f} s"))

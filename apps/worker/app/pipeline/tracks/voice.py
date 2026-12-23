@@ -255,15 +255,20 @@ async def voice_track(
     return await asyncio.to_thread(assemble, pieces, sounds, room, frames), room_db
 
 
+def room_place(pieces: Sequence[VoicePiece]) -> tuple[float, float]:
+    """Where the room is looked for: a start in the source and a length, in seconds."""
+    longest = max(pieces, key=lambda piece: piece.to_ms - piece.from_ms)
+    said = (longest.to_ms - longest.from_ms) / 1000
+    return max(0.0, longest.from_ms / 1000 - _ROOM_AROUND_S), 2 * _ROOM_AROUND_S + said
+
+
 async def _room(
     pieces: Sequence[VoicePiece], *, source: str, workdir: str, ffmpeg_bin: str,
 ) -> Samples:
     """The room when nobody speaks, near the longest piece of the voice."""
-    longest = max(pieces, key=lambda piece: piece.to_ms - piece.from_ms)
-    start = max(0.0, longest.from_ms / 1000 - _ROOM_AROUND_S)
-    said = (longest.to_ms - longest.from_ms) / 1000
-    around = await decode(source, start_s=start, seconds=2 * _ROOM_AROUND_S + said,
-                          workdir=workdir, ffmpeg_bin=ffmpeg_bin, rate=_ROOM_RATE, channels=1)
+    start, seconds = room_place(pieces)
+    around = await decode(source, start_s=start, seconds=seconds, workdir=workdir,
+                          ffmpeg_bin=ffmpeg_bin, rate=_ROOM_RATE, channels=1)
     found = quietest(around)
     if found is None:
         return array("f")

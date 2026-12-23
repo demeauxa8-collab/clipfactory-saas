@@ -191,6 +191,14 @@ class Music:
 
 
 @dataclass(frozen=True)
+class Kept:
+    """What the rushes of a clip hold (rushes.py): stretches, from one millisecond to another."""
+
+    pictures: tuple[tuple[int, int], ...]
+    voice: tuple[tuple[int, int], ...]
+
+
+@dataclass(frozen=True)
 class Timeline:
     fps: int
     frames: int
@@ -204,6 +212,7 @@ class Timeline:
     rewinds: tuple[Rewind, ...] = ()
     messages: tuple[Message, ...] = ()
     music: Music | None = None
+    kept: Kept | None = None
 
     def covered(self, frame: int) -> bool:
         """A card has the screen for itself, a black has nothing, and a tape runs back without
@@ -478,6 +487,13 @@ def read_timeline(raw: object) -> Timeline:
             from_ms=fields.ms("from", 0),
             silences=tuple(fields.items("silences", quiet)), cut_ms=fields.maybe_ms("cut"))
 
+    def stretch(fields: _Fields) -> tuple[int, int]:
+        return fields.ms("from"), fields.ms("to")
+
+    def kept(fields: _Fields) -> Kept:
+        return Kept(*(tuple(fields.items(track, stretch, needed=True))
+                      for track in ("pictures", "voice")))
+
     line = Timeline(
         fps=fps, frames=frames,
         voice=tuple(top.items("voice", voice, needed=True)),
@@ -491,6 +507,7 @@ def read_timeline(raw: object) -> Timeline:
         rewinds=tuple(top.items("rewinds", rewind)),
         messages=tuple(top.items("messages", message)),
         music=top.one("music", music),
+        kept=top.one("kept", kept),
     )
     top.done()
     _check_voice(line, faults)
