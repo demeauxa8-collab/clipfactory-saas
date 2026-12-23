@@ -321,21 +321,31 @@ def _tell_voices(
     x = np.array(pieces)
     usual = x.mean(axis=0)
     axes = np.linalg.svd(x - usual, full_matrices=False)[2][:12].T
-    centres, shape = _two_groups((x - usual) @ axes, np.array(mass, float))
+    x = (x - usual) @ axes
+    centres, shape = _two_groups(x, np.array(mass, float))
     if centres is None:
         return alone
-    apart = centres[0] - centres[1]
-    if apart @ shape @ apart < _TWO_VOICES:
+    # Any one voice can be split in two halves, but those alternate at random; two people are
+    # further apart, and each keeps talking for a while.
+    first = _far(x, centres[0], shape) < _far(x, centres[1], shape)
+    alternate = (first[1:] != first[:-1]).mean() / (2 * first.mean() * (1 - first.mean()))
+    if _far(centres[:1], centres[1], shape)[0] * (1 - alternate) < _TWO_VOICES:
         return alone
     lean = np.zeros(len(phrases.start))
     for i, (start, end) in enumerate(zip(phrases.start, phrases.end, strict=True)):
         sound, heard = _timbre(voice, int(start * 50), int(end * 50) + 1)
         if heard:
-            one, two = (sound - usual) @ axes - centres
-            lean[i] = (two @ shape @ two - one @ shape @ one) * heard / 150
+            here = ((sound - usual) @ axes)[None]
+            lean[i] = (_far(here, centres[1], shape) - _far(here, centres[0], shape))[0]
+            lean[i] *= heard / 150
     if lean @ phrases.seconds < 0:
         lean = -lean
     return _follow(lean.clip(-24, 24), phrases.before)
+
+
+def _far(x: np.ndarray, centre: np.ndarray, shape: np.ndarray) -> np.ndarray:
+    """Squared distance of each line to a centre, in units of the spread."""
+    return np.einsum("ij,jk,ik->i", x - centre, shape, x - centre)
 
 
 def _two_groups(x: np.ndarray, weight: np.ndarray) -> tuple[np.ndarray | None, np.ndarray]:
@@ -349,7 +359,7 @@ def _two_groups(x: np.ndarray, weight: np.ndarray) -> tuple[np.ndarray | None, n
         centres = x[draw.choice(len(x), 2, replace=False)]
         shape = np.eye(size) / x.var(axis=0).mean()
         for _ in range(40):
-            far = np.stack([np.einsum("ij,jk,ik->i", x - c, shape, x - c) for c in centres], axis=1)
+            far = np.stack([_far(x, c, shape) for c in centres], axis=1)
             group = far.argmin(axis=1)
             if np.bincount(group, minlength=2).min() < 5:
                 break
@@ -384,7 +394,9 @@ def _follow(lean: np.ndarray, before: np.ndarray) -> np.ndarray:
     return np.where(np.array(path[::-1]), 1.0, -1.0)
 
 
-_TWO_VOICES = 12.0  # squared distance between two timbres, in their own spread
+# How far apart two timbres are, times how long each lasts: 0 to 3.5 on people taken one by one,
+# 7 to 35 on conversations.
+_TWO_VOICES = 5.0
 _SWAP = 4.0
 
 
@@ -713,16 +725,17 @@ def _write(kept: list[tuple[_Moment, float]], people: int) -> list[dict]:
     out = []
     for place, (m, rare) in enumerate(kept):  # rarest first
         mark = {
-            "from": round(m.start, 2), "to": round(m.end, 2), "what": _tell(m, people),
+            "from": round(float(m.start), 2), "to": round(float(m.end), 2),
+            "what": _tell(m, people),
             # 5 comes twice an hour at most, 4 six times, 3 thirteen times, 2 thirty times
             "force": 1 + sum(rare >= least for least in (1, 2.25, 3.5, 5)), "kind": m.kind,
             # a laugh changes the timbre: whose it is cannot be told by ear alone
             "who": None if people < 2 or m.kind in ("silence", "rire")
             else "voix principale" if m.who > 0 else "autre voix",
-            "at": round(m.at, 2), "rank": place + 1,
+            "at": round(float(m.at), 2), "rank": place + 1,
         }
         if m.kind == "silence":
-            mark["seconds"] = round(m.end - m.start, 2)
+            mark["seconds"] = round(float(m.end - m.start), 2)
         elif m.kind != "rire":
             mark |= {"db": round(float(m.louder), 1), "semitones": round(float(m.higher), 1)}
         out.append(mark)
