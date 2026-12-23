@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import threading
 import time
 from types import SimpleNamespace
 from uuid import uuid4
@@ -532,6 +533,37 @@ async def test_simultaneous_deliveries_grant_once(db_pool, customer, stripe_now)
     assert await ledger(db_pool, customer) == [
         (300, "subscription_grant"), (300, "subscription_renewal"),
     ]
+
+
+@pytest.mark.parametrize("reader", ["a message", "a visit"])
+async def test_a_slow_reader_never_writes_over_a_newer_state(
+    db_pool, customer, stripe_now, monkeypatch, reader
+):
+    """It reads an active plan at Stripe and hangs there. The plan ends, and a message says
+    so. The slow reader must not have the last word."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    read = stripe.Subscription.retrieve
+    slow_has_read, message_applied = threading.Event(), threading.Event()
+
+    def retrieve(sub_id, **kwargs):
+        state = read(sub_id, **kwargs)
+        if not slow_has_read.is_set():
+            slow_has_read.set()
+            message_applied.wait(0.5)  # in vain when they take turns
+        return state
+
+    monkeypatch.setattr(stripe.Subscription, "retrieve", retrieve)
+    slow = asyncio.create_task(
+        billing.sync_account(db_pool, user_id=customer) if reader == "a visit"
+        else deliver(db_pool, signed("customer.subscription.updated", stripe_now["sub_1"]))
+    )
+    assert await asyncio.to_thread(slow_has_read.wait, 5)
+    stripe_now["sub_1"] = subscription("price_starter", status="canceled")
+    await deliver(db_pool, signed("customer.subscription.deleted", stripe_now["sub_1"]))
+    message_applied.set()
+    await slow
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select status::text from subscriptions") == "canceled"
 
 
 async def test_a_second_live_subscription_is_flagged(db_pool, customer, stripe_now):
