@@ -63,6 +63,24 @@ async def made(raw, source, out) -> bytes:
     return Path(out).read_bytes()
 
 
+async def voices_apart(*outs) -> tuple[list[int], float]:
+    """How many samples late the voice of a second clip is, in five places, and what is left
+    between the two at worst, for one of the voice."""
+    voice, again = [
+        array("h", await ffmpeg("-i", str(out), "-map", "0:a", "-ac", "1", "-f", "s16le", "-"))
+        for out in outs]
+    assert len(voice) == len(again)
+
+    def left(at: int, late: int) -> float:
+        piece = voice[at:at + 4800]
+        gap = [a - b for a, b in zip(piece, again[at + late:], strict=False)]
+        return power(gap) / power(piece)
+
+    places = [round(48_000 * seconds) for seconds in (0.2, 1.5, 2.3, 4.4, 5.5)]
+    late = [min(range(-60, 61), key=lambda k, at=at: left(at, k)) for at in places]
+    return late, max(left(at, k) for at, k in zip(places, late, strict=True))
+
+
 async def test_the_clip_made_from_its_rushes_is_the_same_file(episode, tmp_path):
     raw = everywhere()
     asked = json.dumps(raw)
@@ -155,6 +173,42 @@ async def test_nothing_else_is_in_the_rushes(episode, tmp_path, kind):
     there = await packets(kept)
     assert not [p for p in there if (p[0] % 1, p[1] - p[0], p[2]) not in whole]
     assert len({pts for pts, _, _ in there}) == len(there)
+    # Nor does one come from the passage that follows: it would not wait for its turn.
+    turn = Fraction(1001, 30_000) if kind == "v" else Fraction(1024, 44_100)
+    assert min(after[1] - before[1] for before, after in pairwise(there)) >= turn
+
+
+@pytest.mark.parametrize("container", ["mp4", "mkv"])
+async def test_a_cut_may_go_to_the_very_edge_of_what_is_kept(episode, tmp_path, container):
+    """The renderer reads around what it is asked: from the passage before, a decoder shows
+    anything until the next key frame, and a voice finds no quiet place to be cut."""
+    source = str(tmp_path / f"episode.{container}")
+    await ffmpeg("-i", episode, "-c", "copy", source)
+    raw = clip(3000, picture(0, 1000, 47_100), picture(1000, 2000, 67_050),
+               picture(2000, 3000, 82_010), voice=[
+                   {"at": 0, "from": 12_224, "to": 13_224}, {"at": 1000, "from": 20_833,
+                                                             "to": 21_833}])
+    kept, moved = await pack(raw, source, str(tmp_path))
+    edges = {"pictures": [], "voice": []}
+    for track, places in edges.items():
+        for asked, piece in zip(raw[track], moved[track], strict=True):
+            late, here = asked["from"] - piece["from"], piece["from"]
+            stretch, = (one for one in moved["kept"][track] if one["from"] <= here <= one["to"])
+            assert stretch["from"] <= here - 1000 and here + 2000 <= stretch["to"]
+            places += [(at, at + late) for at in (stretch["from"], stretch["to"] - 1000)]
+    outs = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
+    for n, path in enumerate((source, kept)):
+        shots = [picture(1000 * k, 1000 * k + 1000, at[1 - n])
+                 for k, at in enumerate(edges["pictures"])]
+        said = [{"at": 1000 * k, "from": at[1 - n], "to": at[1 - n] + 1000}
+                for k, at in enumerate(edges["voice"] + edges["voice"][:2])]
+        await made(clip(6000, *shots, voice=said), path, outs[n])
+    if container == "mp4":
+        assert outs[0].read_bytes() == outs[1].read_bytes()
+    one, other = [await ffmpeg("-i", str(out), "-map", "0:v", "-f", "md5", "-") for out in outs]
+    assert one == other
+    late, left = await voices_apart(*outs)
+    assert max(map(abs, late)) <= 48 and left < 0.02
 
 
 @pytest.mark.parametrize("how", [
@@ -185,19 +239,8 @@ async def test_a_container_takes_back_what_it_held(tmp_path):
     await made(moved, kept, outs[1])
     one, other = [await ffmpeg("-i", str(out), "-map", "0:v", "-f", "md5", "-") for out in outs]
     assert one == other
-    voice, again = [
-        array("h", await ffmpeg("-i", str(out), "-map", "0:a", "-ac", "1", "-f", "s16le", "-"))
-        for out in outs]
-    assert len(voice) == len(again)
-
-    def gap(at: int, late: int) -> float:
-        """What is left of a tenth of a second when the other clip is ``late`` samples late."""
-        piece = voice[at:at + 4800]
-        rest = [a - b for a, b in zip(piece, again[at + late:], strict=False)]
-        return power(rest) / power(piece)
-
-    for seconds in (0.2, 1.5, 2.3, 4.4, 5.5):
-        assert min(gap(round(48_000 * seconds), late) for late in range(-48, 49)) < 0.02
+    late, left = await voices_apart(*outs)
+    assert max(map(abs, late)) <= 48 and left < 0.02
 
 
 async def test_the_film_of_a_phone(tmp_path):
@@ -226,6 +269,19 @@ async def test_what_is_missing_is_told_while_the_episode_is_still_there(
 
     monkeypatch.setattr(rushes, "_copy", forgets)
     with pytest.raises(FFmpegError, match=f"the {what} at .* is not in the rushes"):
+        await pack(everywhere(), episode, str(tmp_path))
+
+
+async def test_rushes_that_do_not_begin_like_the_episode_are_told(episode, tmp_path, monkeypatch):
+    """FFmpeg counts from the first packet of a file: every picture would be another one."""
+    begins = rushes._begins
+
+    async def sooner(path, ffprobe_bin):
+        at, turned = await begins(path, ffprobe_bin)
+        return at if path == episode else at - 0.064, turned
+
+    monkeypatch.setattr(rushes, "_begins", sooner)
+    with pytest.raises(FFmpegError, match=r"begin at -0\.064 s and not at 0\.000 s"):
         await pack(everywhere(), episode, str(tmp_path))
 
 

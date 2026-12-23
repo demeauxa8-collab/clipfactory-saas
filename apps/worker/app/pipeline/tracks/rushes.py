@@ -26,9 +26,12 @@ from .pictures import last_source_second
 from .timeline import Timeline, read_timeline
 from .voice import room_place
 
-# Kept on both sides of what is shown or said: the decoder starts a little before it, the camera
-# next to a picture is looked at, and a cut may still move.
+# Kept on both sides of what is shown or said: a cut may still move.
 _AIR_S = 1.0
+# And read around that: the renderer looks half a second back at the camera, and an eighth on both
+# sides of a voice for a quiet place to cut. In some containers FFmpeg starts 0.13 s before what it
+# is asked.
+_BACK_S, _AHEAD_S = 0.7, 0.15
 # In a file, the sound of an instant may be written this long before or after its picture.
 _APART_S = 1.5
 # Between two passages, for nothing of the first to fall into the second.
@@ -63,9 +66,11 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
     line = read_timeline(timeline)
     bins = get_settings()
     begins, turned = await _begins(source, bins.ffprobe_bin)
-    seen, heard = _shown(line), _said(line)
+    seen, heard = ([(max(0.0, a - _BACK_S), b + _AHEAD_S) for a, b in spans]
+                   for spans in (_shown(line), _said(line)))
     keys = await _keyframes([a for a, _ in seen + heard], begins, source, bins.ffprobe_bin)
-    # A picture can only be decoded from the key frame before it.
+    # A picture can only be decoded from the key frame before it. From another one, in the passage
+    # before, some films show anything until the next key frame.
     seen = _joined((min(a, keys[a]), b) for a, b in seen)
     heard = _joined([(min(a, keys[a]), b) for a, b in heard] + seen, _APART_S + _GAP_S)
     passages = _laid_out(heard)
@@ -73,9 +78,12 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
     out = os.path.join(folder, f"rushes{suffix}")
     await _copy(source, out, seen, heard, passages, begins, turned, folder, container,
                 bins.ffmpeg_bin)
-    await together(*(
-        _nothing_missing(kind, spans, passages, begins, source, out, bins.ffprobe_bin)
-        for kind, spans in (("v", seen), ("a", heard))))
+    (there, _), *_ = await together(
+        _begins(out, bins.ffprobe_bin),
+        _nothing_missing("v", seen, passages, begins, source, out, bins.ffprobe_bin),
+        _nothing_missing("a", heard, passages, begins, source, out, bins.ffprobe_bin))
+    if abs(there - begins) > 0.0005:  # every time in them would mean another one
+        raise FFmpegError(f"the rushes begin at {there:.3f} s and not at {begins:.3f} s")
     return out, _moved(timeline, passages) | {"kept": {
         "pictures": _held(seen, passages), "voice": _held(heard, passages)}}
 
@@ -128,8 +136,10 @@ def _shift(second: float, passages: Sequence[Passage]) -> int:
 
 
 def _held(spans: Sequence[Span], passages: Sequence[Passage]) -> list[dict[str, int]]:
-    """What the rushes hold of one track, in their own milliseconds."""
-    return [{"from": math.ceil(1000 * first) - shift, "to": math.floor(1000 * last) - shift}
+    """What may be asked of the rushes for one track, in their own milliseconds: less than what
+    they hold, since the renderer reads around what it is asked."""
+    return [{"from": math.ceil(1000 * (first + _BACK_S if first else 0.0)) - shift,
+             "to": math.floor(1000 * (last - _AHEAD_S)) - shift}
             for first, last in spans for shift in (1000 * _shift(first, passages),)]
 
 
@@ -214,9 +224,10 @@ async def _copy(
             for first, last in spans for shift in (_shift(first, passages),))
 
     def only(kept: str) -> str:
-        """What is read too early or too late is dropped, and so is what falls back into the
-        passage before, being older than the last packet kept."""
-        return f"noise=drop='if(({kept})*gt(dts+{_FAR},ld(0)),0*st(0,dts+{_FAR}),1)'"
+        """What is read too early or too late is dropped. So is what falls back into the passage
+        before: it is not newer than all that was read until then."""
+        now = f"dts+{_FAR}"
+        return f"noise=drop='not(({kept})*gt({now},ld(0))+0*st(0,max({now},ld(0))))'"
 
     code, _, errors = await _run([
         ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-copyts", *turned,
