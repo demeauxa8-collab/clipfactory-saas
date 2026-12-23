@@ -23,7 +23,7 @@ CARD = {"at": 1000, "until": 1800, "on": "black", "words": [{"at": 1000, "text":
 
 @pytest.fixture(scope="module")
 def numbered(tmp_path_factory) -> str:
-    return make_source(tmp_path_factory.mktemp("candidate") / "numbered.mp4")
+    return make_source(tmp_path_factory.mktemp("candidate") / "numbered.mp4", thick=12)
 
 
 async def deliver(raw, source, out, **more):

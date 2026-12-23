@@ -23,7 +23,17 @@ from ..ffmpeg import (
     time_limit,
     together,
 )
-from .pictures import BT709, Source, draw_picture, last_source_second, read_source, run_back
+from .cameras import on_their_own
+from .pictures import (
+    BT709,
+    PIECE,
+    Piece,
+    Source,
+    draw_picture,
+    last_source_second,
+    read_source,
+    run_back,
+)
 from .sound import lay_music, lay_sounds, loudness, master
 from .texts import text_layer
 from .timeline import Fault, Music, Sound, Timeline, TimelineRefused, read_timeline
@@ -44,17 +54,22 @@ class Rendered:
     seconds: float
     loudness_lufs: float
     took: dict[str, float] = field(default_factory=dict)
+    # What was asked and is not in the clip, or not where it was asked: a mirror refused by some
+    # writing, frames of another camera.
+    pictures: list[dict[str, Any]] = field(default_factory=list)
 
 
 async def render_timeline(
     timeline: Mapping[str, Any] | Timeline, *, source: str, out_path: str,
-    voice_source: str | None = None, workdir: str | None = None,
+    voice_source: str | None = None, workdir: str | None = None, own_cameras: bool = False,
 ) -> Rendered:
     """Renders a clip exactly as described, or says why it cannot.
 
     ``voice_source`` is the file to take the voice from when the sound of the source lives
-    apart. Raises ``TimelineRefused`` when the description is wrong, before anything is
-    decoded, and ``FFmpegError`` when a step fails. Nothing is left at ``out_path`` then.
+    apart. With ``own_cameras``, the few frames of another camera that a picture catches at its
+    ends are covered (cameras.py). ``pictures`` tells every such thing that was done. Raises
+    ``TimelineRefused`` when the description is wrong, before anything is decoded, and
+    ``FFmpegError`` when a step fails. Nothing is left at ``out_path`` then.
     """
     started, took = time.monotonic(), {}
     line = timeline if isinstance(timeline, Timeline) else read_timeline(timeline)
@@ -76,8 +91,8 @@ async def render_timeline(
 
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="clip-tracks-", dir=workdir) as folder:
-        pieces, (mix, loudness), texts = await together(
-            timed("pictures", _pictures(line, seen, folder, **bins)),
+        (pieces, notes), (mix, loudness), texts = await together(
+            timed("pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins)),
             timed("sound", _sound(line, voice_source or source, music, folder, **bins)),
             timed("texts", asyncio.to_thread(text_layer, line, folder)),
         )
@@ -88,7 +103,7 @@ async def render_timeline(
         finally:
             Path(part).unlink(missing_ok=True)
     took["total"] = round(time.monotonic() - started, 2)
-    return Rendered(out_path, line.seconds, loudness, took)
+    return Rendered(out_path, line.seconds, loudness, took, notes)
 
 
 async def _sound_seconds(path: str, *, ffprobe_bin: str) -> float:
@@ -135,10 +150,11 @@ def light_of(line: Timeline) -> list[float]:
     return light
 
 
-async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) -> list[
-    tuple[str, int]
-]:
-    """The pieces of the picture track, in order, each with its number of frames."""
+async def _pictures(
+    line: Timeline, source: Source, folder: str, *, own_cameras: bool = False, **bins: str,
+) -> tuple[list[tuple[str, int]], list[dict[str, Any]]]:
+    """The pieces of the picture track, in order, each with its number of frames, and what was
+    not drawn as it was asked."""
     turn, light = asyncio.Semaphore(_AT_ONCE), light_of(line)
     # Whose frame is it: a picture's, unless a tape runs over it.
     owner: list[tuple[str, int]] = [
@@ -146,31 +162,39 @@ async def _pictures(line: Timeline, source: Source, folder: str, **bins: str) ->
     for n, rewind in enumerate(line.rewinds):
         owner[rewind.first:rewind.last] = [("rewind", n)] * (rewind.last - rewind.first)
     runs = [(whose, [*frames]) for whose, frames in groupby(range(line.frames), owner.__getitem__)]
-    pieces = [(os.path.join(folder, f"{kind}-{frames[0]:05d}.mp4"), len(frames))
+    pieces = [(os.path.join(folder, f"{kind}-{frames[0]:05d}{PIECE}"), len(frames))
               for (kind, _), frames in runs]
+    drawn = [
+        Piece(line.pictures[n], out, light[frames[0]:frames[-1] + 1],
+              skip=frames[0] - line.pictures[n].first,
+              leaves=[p.enter for p in line.pictures[n + 1:n + 2]] == ["flash"])
+        for ((kind, n), frames), (out, _) in zip(runs, pieces, strict=True) if kind == "picture"]
 
-    async def draw(piece: int) -> None:
-        (_, n), frames = runs[piece]
-        picture = line.pictures[n]
-        after = line.pictures[n + 1] if n + 1 < len(line.pictures) else None
+    async def draw(piece: Piece, look: bool) -> Any:
         async with turn:
-            await draw_picture(
-                source, picture, fps=line.fps, out=pieces[piece][0], workdir=folder,
-                light=light[frames[0]:frames[-1] + 1],
-                leaves=after is not None and after.enter == "flash",
-                skip=frames[0] - picture.first, frames=len(frames),
-                name=f"picture {n}", **bins)
+            return await draw_picture(
+                source, piece, fps=line.fps, workdir=folder, look=look, **bins)
 
-    await together(*(draw(n) for n, ((kind, _), _) in enumerate(runs) if kind == "picture"))
+    seen = await together(*(draw(piece, own_cameras) for piece in drawn))
+    notes: list[dict[str, Any]] = [
+        {"at_frame": picture.first, "frames": picture.frames, "view": side,
+         "not_mirrored": "writing"}
+        for picture in line.pictures for side, view in enumerate(picture.views)
+        if view.mirror and view.writing]
+    if own_cameras:
+        right, found = await asyncio.to_thread(on_their_own, drawn, seen, line.fps)
+        notes += found
+        await together(*(draw(piece, False) for piece, was in zip(right, drawn, strict=True)
+                         if piece is not was))
     # A tape shows what is already there, another tape included: one after the other.
     for piece, ((kind, n), frames) in enumerate(runs):
         if kind == "rewind":
-            seen = [f for f in range(line.rewinds[n].to, frames[0]) if light[f] == 1.0]
+            seen_before = [f for f in range(line.rewinds[n].to, frames[0]) if light[f] == 1.0]
             await run_back(
                 _list(os.path.join(folder, "before.txt"), pieces[:piece], line.fps),
-                seen or [line.rewinds[n].to], frames=len(frames), fps=line.fps,
+                seen_before or [line.rewinds[n].to], frames=len(frames), fps=line.fps,
                 out=pieces[piece][0], name=f"rewind {n}", **bins)
-    return pieces
+    return pieces, notes
 
 
 async def _sound(

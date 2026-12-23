@@ -32,12 +32,13 @@ async def ffmpeg(*args: str) -> bytes:
     return out
 
 
-def make_source(path: Path, *, size=SIZE, seconds=SECONDS, background="110") -> str:
-    """Written once per run of the tests, in about a second."""
+def make_source(path: Path, *, size=SIZE, seconds=SECONDS, background="110", thick=40) -> str:
+    """Written once per run of the tests, in about a second. Blocks 12 pixels ``thick`` are not
+    taken for a cut when many change at once."""
     wide, tall = size
-    x0, y0 = wide // 2 - BITS * BLOCK // 2, tall // 2
+    x0, y0 = wide // 2 - BITS * BLOCK // 2, (tall - thick) // 2
     counter = (
-        f"if(between(X,{x0},{x0 + BITS * BLOCK - 1})*between(Y,{y0 - 20},{y0 + 19}),"
+        f"if(between(X,{x0},{x0 + BITS * BLOCK - 1})*between(Y,{y0},{y0 + thick - 1}),"
         f"if(mod(floor(N/pow(2,floor((X-{x0})/{BLOCK}))),2),235,16),{background})")
     beep = (f"if(lt(mod(t,{BEEP_EVERY_S}),{BEEP_S}),0.3*sin(2*PI*1000*t),0)"
             "+0.006*(random(0)-0.5)")

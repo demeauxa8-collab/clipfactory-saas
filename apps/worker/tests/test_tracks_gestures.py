@@ -1,5 +1,6 @@
 """The gestures of a clip editor, each asked with one field, read back frame by frame."""
 
+import json
 import shutil
 
 import pytest
@@ -212,3 +213,15 @@ async def test_a_mirrored_view_is_the_same_picture_the_other_way_round(numbered,
     assert sum(apart) / len(apart) < 1.5
     assert sum(abs(plain[y * WIDTH + x] - turned[y * WIDTH + x])
                for y in rows for x in range(0, WIDTH, 5)) / len(apart) > 10
+
+
+async def test_a_view_that_can_be_read_is_never_mirrored(numbered, tmp_path):
+    asked = picture(0, 400, 1000, crop=[0.45, 0.5, 1.1], mirror=True, writing=True)
+    raw = clip(800, asked, picture(400, 800, 1000, stack=[
+        {"from": 1000, "crop": [0.45, 0.5, 1], "share": 0.5, "mirror": True},
+        {"from": 1000, "crop": [0.45, 0.5, 1], "share": 0.5, "mirror": True, "writing": True}]))
+    done, frames = await drawn(raw, numbered, tmp_path)
+    straight = json.loads(json.dumps(raw).replace('"writing": true', '"mirror": false'))
+    for n in range(2):
+        shown(straight, frames, n)
+    assert [(note["at_frame"], note["view"]) for note in done.pictures] == [(0, 0), (10, 1)]

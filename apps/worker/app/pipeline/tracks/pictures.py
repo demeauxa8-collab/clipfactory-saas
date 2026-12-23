@@ -4,6 +4,9 @@ One command per picture, a few at a time, and none that opens the source for two
 a long graph that reads one opening from both ends is what froze FFmpeg 8.0, and fourteen
 decoders of a 4K file in one process is what filled the memory. A piece comes out lossless;
 only the last pass compresses.
+
+A command can also give back small copies of what it read: the frames are decoded already, and
+cameras.py finds in them what does not belong to the picture.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..edl_render import COMPARED_SIDE
 from ..ffmpeg import FFmpegError, _run, time_limit
 from ..treatment_graph import append_tape_look
 from . import colour
@@ -25,10 +29,16 @@ from .timeline import HEIGHT, WIDTH, Picture, View
 PUNCH_FRAMES = 6
 # What is decoded before a picture, for its first frame to be the one on screen at that time.
 _LEAD_S = 0.25
+# And what is read after it: enough for the last frame, and for a look at what follows.
+_TAIL_S = 0.5
+# How far around a picture its neighbours are looked for.
+_AROUND_S = 0.48
 # A frame that lands a hair after its time is still the frame of that time.
 _TOLERANCE_S = 0.001
 
-LOSSLESS = ("-c:v", "libx264", "-preset", "ultrafast", "-qp", "0", "-pix_fmt", "yuv420p")
+# Half the work of a lossless H.264, to write and to read, for the same pixels.
+LOSSLESS = ("-c:v", "utvideo", "-pred", "left", "-pix_fmt", "yuv420p")
+PIECE = ".nut"
 BT709 = ("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
          "-color_range", "tv")
 
@@ -167,36 +177,82 @@ def last_source_second(picture: Picture, view: View, fps: int) -> float:
     return view.from_ms / 1000 + run
 
 
-async def draw_picture(
-    source: Source, picture: Picture, *, fps: int, out: str, workdir: str, ffmpeg_bin: str,
-    light: Sequence[float], leaves: bool = False, skip: int = 0, frames: int | None = None,
-    name: str = "picture", threads: int = 4,
-) -> None:
-    """Renders ``frames`` frames of a picture from its frame ``skip``, without loss.
+@dataclass(frozen=True)
+class Piece:
+    """The frames of a picture that one command draws: as many as ``light`` has levels, from
+    its frame ``skip`` on."""
 
-    ``light`` holds one level per frame drawn. ``leaves`` says the next picture enters with a
-    flash: this one burns out on its last frames.
-    """
-    count = picture.frames - skip if frames is None else frames
-    whole = picture.frames
+    picture: Picture
+    out: str
+    light: Sequence[float]
+    skip: int = 0
+    leaves: bool = False      # the next one enters with a flash: this one burns out at its end
+    # For each view, the frames that show its own camera, the last one excluded. The others
+    # hold the nearest of them.
+    own: tuple[tuple[int, int], ...] | None = None
+
+    @property
+    def frames(self) -> int:
+        return len(self.light)
+
+    @property
+    def first(self) -> int:
+        return self.picture.first + self.skip
+
+
+@dataclass(frozen=True)
+class Seen:
+    """Small grey copies of a view, one per frame of the clip, one after the other. The first
+    ``before`` of them come before it, and some come after its end."""
+
+    copies: bytes
+    before: int
+
+
+async def draw_picture(
+    source: Source, piece: Piece, *, fps: int, workdir: str, ffmpeg_bin: str,
+    look: bool = False, threads: int = 4,
+) -> list[Seen]:
+    """Renders a piece without loss. With ``look``, says what each view of it goes through."""
+    picture, count, skip, out = piece.picture, piece.frames, piece.skip, piece.out
+    whole, name = picture.frames, f"picture at frame {piece.first}"
     inputs: list[str] = []
     lines: list[str] = []
+    copies: list[tuple[str, int]] = []
     heights = _heights(picture)
     for n, (view, tall) in enumerate(zip(picture.views, heights, strict=True)):
-        start = view.from_ms / 1000 + (0.0 if view.freeze else skip / fps * view.speed)
-        seek = max(0.0, start - _LEAD_S)
-        reads = start - seek + (0.0 if view.freeze else count / fps * view.speed) + 0.5
+        first, last = (0, 1) if view.freeze else piece.own[n] if piece.own else (0, count)
+        pace = 0.0 if view.freeze else view.speed / fps
+        start = view.from_ms / 1000 + (skip + first) * pace
+        seek = max(0.0, start - (_TAIL_S if look else _LEAD_S))
+        reads = start - seek + (last - first) * pace + _TAIL_S
         inputs += ["-threads", str(threads), "-ss", f"{seek:.6f}", "-t", f"{reads:.6f}",
                    "-an", "-sn", "-dn", "-i", source.path]
         speed = "" if view.freeze or view.speed == 1 else f"/{_number(view.speed)}"
         # The last frame of the source shown at or before the time of each frame of the clip.
-        hold = "trim=end_frame=1," if view.freeze else ""
+        times = f"setpts='((PTS*TB-{_number(start - seek)}){speed}-{_TOLERANCE_S})/TB',fps={fps}"
+        read = f"[{n}:v:0]"
+        if look:
+            around = _AROUND_S * fps / (1 if view.freeze else view.speed)
+            before = int(min(around, (start - seek) * around / _AROUND_S))
+            ends = before + last - first + int(around)
+            copies.append((f"{out}.{n}.gray", before))
+            x, y, w, h = _even_box(source, frame_box(source, view, tall))
+            lines.append(
+                f"{read}split=2[read{n}][look{n}];"
+                f"[look{n}]{times}:start_time={-before / fps:.6f}:round=up,"
+                f"trim=end_frame={ends},crop={w}:{h}:{x}:{y}:exact=1,"
+                f"scale={COMPARED_SIDE}:{COMPARED_SIDE}:flags=area,format=gray,"
+                f"setpts=N/({fps}*TB)[copy{n}]")
+            read = f"[read{n}]"
+        held = f"tpad=start={first}:start_mode=clone:stop=-1:stop_mode=clone"
         lines.append(
-            f"[{n}:v:0]setpts='((PTS*TB-{_number(start - seek)}){speed}-{_TOLERANCE_S})/TB',"
-            f"fps={fps}:start_time=0:round=up,{hold}tpad=stop=-1:stop_mode=clone,"
-            f"trim=end_frame={count},"
+            f"{read}{times}:start_time=0:round=up,"
+            + (f"trim=end_frame={last - first}," if last - first < count else "")
+            + (f"{held},setpts=N/({fps}*TB)," if first else "tpad=stop=-1:stop_mode=clone,")
+            + f"trim=end_frame={count},"
             + framing(source, view, tall=tall, frames=whole, punch=picture.punch, skip=skip)
-            + (",hflip" if view.mirror else "") + f"[view{n}]"
+            + (",hflip" if view.mirror and not view.writing else "") + f"[view{n}]"
         )
     joined = "[view0]"
     if len(picture.views) == 2:
@@ -204,8 +260,8 @@ async def draw_picture(
         joined = "[both]"
     every = colour.tables(
         picture.look, first=picture.first, frames=whole, fps=fps,
-        enters=picture.enter == "flash", leaves=leaves,
-        light=[1.0] * skip + list(light) + [1.0] * (whole - skip - count),
+        enters=picture.enter == "flash", leaves=piece.leaves,
+        light=[1.0] * skip + list(piece.light) + [1.0] * (whole - skip - count),
     )[skip:skip + count]
     while len(every) > 1 and every[-1] == every[-2]:
         every.pop()               # the last table stays in place by itself
@@ -224,13 +280,19 @@ async def draw_picture(
     ]
     code, printed, errors = await _run([
         ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *inputs,
-        "-filter_complex", ";".join(lines), "-map", "[out]", "-frames:v", str(count),
-        "-r", str(fps), *LOSSLESS, *BT709, "-progress", "pipe:1", "-nostats", out,
+        "-filter_complex", ";".join(lines), "-progress", "pipe:1", "-nostats",
+        "-map", "[out]", "-frames:v", str(count), "-r", str(fps), *LOSSLESS, *BT709, out,
+        *(option for n, (path, _) in enumerate(copies) for option in (
+            "-map", f"[copy{n}]", "-fps_mode", "passthrough", "-f", "rawvideo", path)),
     ], what=name, timeout_seconds=time_limit(count / fps, base=90.0, per_second=30.0))
     if code != 0:
         raise FFmpegError(f"{name} failed (rc={code}): {errors.strip()[-400:]}")
     os.unlink(clut)
     _all_there(printed, count, name, errors)
+    seen = [Seen(Path(path).read_bytes(), before) for path, before in copies]
+    for path, _ in copies:
+        os.unlink(path)
+    return seen
 
 
 # --- a tape that runs back ------------------------------------------------------
