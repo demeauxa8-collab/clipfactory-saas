@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
+from .campaign import KNOWN_FACES
 from .forms import form_key, forms_text
 from .material import Material, Spans, extract_text, join_spans, span_words
 from .scout import WINNERS, Moment
@@ -77,7 +78,7 @@ Puis CHOISIS celui que tu enverrais toi-même ce soir.
 
 {hands}
 
-LES FORMES (tu peux en inventer une autre) :
+{stars}LES FORMES (tu peux en inventer une autre) :
 {forms}
 
 {rules}
@@ -120,12 +121,18 @@ class Idea:
         }
 
 
-def system_prompt(language: str | None, *, web: bool = True) -> str:
+_STARS = f"""{KNOWN_FACES}Donne-leur une vraie place : leur question, leur réaction, ce qu'on leur dit en face. Dans un des trois montages au moins, on les entend ou on les voit dès la première phrase.
+
+"""  # noqa: E501
+
+
+def system_prompt(language: str | None, *, web: bool = True, stars: bool = False) -> str:
     return (
         _SYSTEM.format(
             winners=WINNERS,
             search=SEARCH if web else "",
             hands=HANDS,
+            stars=_STARS if stars else "",
             forms=forms_text(),
             rules=RULES.format(
                 aim=AIM, moves=MAX_MOVES, silence=str(MAX_SILENCE).replace(".", ",")

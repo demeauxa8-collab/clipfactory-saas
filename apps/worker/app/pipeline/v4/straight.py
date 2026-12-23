@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
+from .campaign import KNOWN_FACES
 from .ideas import Idea, _text
 from .material import Material, Spans
 from .scout import WINNERS, Moment
@@ -37,14 +38,19 @@ Pour chaque endroit, donne {cuts} coupes DROITES : ce qui a été dit, dans l'or
 
 Les deux coupes d'un même endroit commencent sur deux phrases différentes, ou finissent sur deux phrases différentes : ce n'est pas la même chose pour celui qui regarde. De {least} à {most} secondes, au temps de ce qui est raconté ; compte à peu près trois mots par seconde. Si l'endroit ne vaut pas un clip, n'en donne aucune.
 
-Garde les négations, les « souvent » et les « probablement » : tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit.
+{stars}Garde les négations, les « souvent » et les « probablement » : tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit.
 
 Réponds avec un seul objet JSON, en {language} :
 {{"cuts":[{{"place":"E1","title":"5 mots","keep":[{{"from":int,"to":int}}],"sent":"qui l'envoie à qui, avec quel message"}}]}}
 "keep" : les morceaux gardés, dans l'ordre de l'épisode ; "from" et "to" sont des numéros de mots, inclus."""  # noqa: E501
 
 
-def system_prompt(language: str | None) -> str:
+_STARS = f"""{KNOWN_FACES}Quand l'une d'elles pose une question courte ou lâche une phrase forte, commence par là : c'est sa voix qu'on reconnaît.
+
+"""  # noqa: E501
+
+
+def system_prompt(language: str | None, *, stars: bool = False) -> str:
     return (
         _SYSTEM.format(
             winners=WINNERS,
@@ -52,6 +58,7 @@ def system_prompt(language: str | None) -> str:
             trims=MAX_TRIMS,
             least=round(MIN_SECONDS),
             most=round(MAX_SECONDS),
+            stars=_STARS if stars else "",
             language=language_name(language),
         )
         + BRIEF_IS_DATA

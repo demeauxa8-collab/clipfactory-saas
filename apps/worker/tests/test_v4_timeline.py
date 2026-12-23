@@ -398,3 +398,21 @@ def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut()
     for a, b in pairwise(line["pictures"]):
         jumped = abs(a["from"] + a["until"] - a["at"] - b["from"]) <= 40
         assert not (a["until"] - a["at"] <= 200 and jumped and a["crop"] != b["crop"]), a
+
+
+def test_a_face_that_people_recognise_is_seen_before_the_third_second():
+    def late(payload, stars=("Bastien",), faces=None):
+        shown = dressing.parse(payload, M, CUT, M.faces if faces is None else faces, stars=stars)
+        return [problem for problem in shown.problems if "reconnaissent" in problem]
+
+    payload = plain()
+    assert late(payload) and not late(payload, stars=()) and not late(payload, stars=("Odile",))
+    assert not late(payload, faces=[])  # nobody is asked for a picture that does not exist
+    under = plain()
+    under["pictures"][0]["with"] = picture(1, "R1", who="Bastien")
+    assert not late(under)
+    answer = plain()
+    answer["pictures"][1] = picture(4, "R1", who="Bastien")
+    assert not late(answer)
+    answer["pictures"][1] = picture(8, "R1", who="Bastien")
+    assert late(answer)
