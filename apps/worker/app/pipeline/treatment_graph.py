@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .treatments import (
     WHIP_FRAMES,
@@ -44,15 +44,44 @@ _BLUR = "avgblur=sizeX={radius}:sizeY=1"
 @dataclass(frozen=True)
 class ShotLight:
     """How bright a framed shot is: 10th percentile, mean and 90th percentile of
-    its luma. A look starts from there: one fixed curve would crush a face filmed
-    at dusk and wash out a face filmed at noon."""
+    its luma, and the mean around the eyes when they were found. A look starts from
+    there: one fixed curve would crush a face filmed at dusk and wash out a face
+    filmed at noon."""
 
     low: int
     mean: int
     high: int
+    face: int | None = None
 
 
 NEUTRAL_LIGHT = ShotLight(40, 95, 180)
+
+
+@dataclass(frozen=True)
+class ShotPictures:
+    """What was measured on the frames of a shot, before the render.
+
+    ``first`` and ``end`` bound the frames that belong to it: the source shows something
+    else before and after them. A cutaway starts ``slide_ms`` later than it was asked to
+    (earlier when negative) and runs at ``pace``, to stay inside one picture.
+    """
+
+    light: ShotLight = NEUTRAL_LIGHT
+    first: int = 0
+    end: int | None = None
+    slide_ms: int = 0
+    pace: float = 1.0
+
+    def own_anchors(self, anchors: Sequence[ZoomAnchor]) -> tuple[ZoomAnchor, ...]:
+        """The points a zoom turns around, without the ones of the leftovers: the
+        picture that covers them brings its own."""
+        opening = [anchor for anchor in anchors if anchor.from_frame <= self.first][-1:]
+        later = [
+            anchor for anchor in anchors
+            if anchor.from_frame > self.first
+            and (self.end is None or anchor.from_frame < self.end)
+        ]
+        return (*(replace(anchor, from_frame=0) for anchor in opening), *later)
 
 
 @dataclass(frozen=True)
@@ -85,6 +114,17 @@ def piecewise(values: Sequence[str], before: Sequence[str]) -> str:
 
 def _retime(fps: int) -> str:
     return f"setpts=N/({fps}*TB)"
+
+
+def without_leftovers(pictures: ShotPictures, *, frames: int, fps: int) -> str:
+    """The first and the last frame of the shot held over the leftovers around it."""
+    end = frames if pictures.end is None else min(pictures.end, frames)
+    if pictures.first == 0 and end == frames:
+        return ""
+    return (
+        f",trim=start_frame={pictures.first}:end_frame={end},{_retime(fps)},"
+        f"tpad=start_mode=clone:start={pictures.first}:stop_mode=clone:stop={frames - end}"
+    )
 
 
 # --- camera ---------------------------------------------------------------------
@@ -152,19 +192,39 @@ def zoom_filter(
 # --- looks ----------------------------------------------------------------------
 
 
+# How far the light of a face goes above and below its mean. A curve that ends inside
+# those bounds burns the forehead, or drowns the eyes.
+_FACE_HIGHLIGHTS, _FACE_SHADOWS = 60, 45
+
+
 def _graded_luma(
     light: ShotLight, *, black: float, headroom: int, middle: float,
-    gamma: tuple[float, float], contrast: float, floor: int, reach: int,
+    gamma: tuple[float, float], face: tuple[float, float], contrast: float,
+    floor: int, reach: int,
 ) -> str:
     """A tone curve placed on the light of the shot, as an FFmpeg expression.
 
     The shadows of the shot go to ``floor``, its mean to ``middle`` of the range,
-    then a sine S-curve of strength ``contrast`` spreads what is around it.
+    then a sine S-curve of strength ``contrast`` spreads what is around it. The face
+    comes first: whatever is behind it, it stays between the two places of ``face``.
+    Never one place for all: a dark skin stays dark, with all its detail.
     """
     dark = min(48.0, 16 + black * (light.low - 16))
-    bright = min(235.0, max(light.high + headroom, dark + 60))
-    mean = min(0.95, max(0.05, (light.mean - dark) / (bright - dark)))
-    power = min(gamma[1], max(gamma[0], math.log(middle) / math.log(mean)))
+    bright = max(light.high + headroom, dark + 60)
+    if light.face is not None:
+        dark = max(16.0, min(dark, light.face - _FACE_SHADOWS))
+        bright = max(bright, light.face + _FACE_HIGHLIGHTS)
+    bright = min(235.0, bright)
+
+    def power_to(place: float, value: float) -> float:
+        return math.log(place) / math.log(
+            min(0.95, max(0.05, (value - dark) / (bright - dark))))
+
+    power = min(gamma[1], max(gamma[0], power_to(middle, light.mean)))
+    if light.face is not None:
+        lowest, highest = face
+        power = min(max(power, power_to(highest, light.face)), power_to(lowest, light.face))
+        power = min(1.6, max(0.5, power))
     x = f"pow(clip((val-{number(dark)})/{number(bright - dark)},0,1),{power:.3f})"
     return f"{floor}+{reach}*({x}-{contrast}*sin(2*PI*{x})/(2*PI))"
 
@@ -174,25 +234,29 @@ def _append_look(
     width: int, height: int,
 ) -> None:
     if look == "mono":
-        # Silver print: deep blacks, bright skin, a little grain.
-        luma = _graded_luma(light, black=0.75, headroom=28, middle=0.44, gamma=(0.6, 1.3),
-                            contrast=0.65, floor=16, reach=216)
+        # Silver print: a red filter lights the skin and darkens the sky, then deep
+        # blacks, bright highlights, a little grain.
+        luma = _graded_luma(light, black=0.75, headroom=16, middle=0.50, gamma=(0.6, 1.3),
+                            face=(0.42, 0.62), contrast=0.8, floor=16, reach=219)
+        red_filter = ":".join(["0.5:0.42:0.08:0"] * 3)
         lines.append(
-            f"[{source}]lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.2:dither=0,"
+            f"[{source}]format=gbrp,colorchannelmixer={red_filter},format=yuv420p,"
+            f"lutyuv=y='{luma}':u=128:v=128,vignette=angle=PI/5.8:dither=0,"
             f"noise=c0_seed=5:c0s=9:c0f=t[{target}]"
         )
         return
     # A memory: faded blacks, washed warm colours, light spilling over its edges.
-    luma = _graded_luma(light, black=0.35, headroom=40, middle=0.41, gamma=(0.8, 1.3),
-                        contrast=0.2, floor=30, reach=180)
+    # The whites stay white: dimmed, a sunny place turns to mud.
+    luma = _graded_luma(light, black=0.35, headroom=14, middle=0.44, gamma=(0.8, 1.3),
+                        face=(0.38, 0.52), contrast=0.35, floor=34, reach=198)
     lines += [
-        f"[{source}]lutyuv=y='{luma}':u='121+(val-128)*0.5':v='132+(val-128)*0.5',"
+        f"[{source}]lutyuv=y='{luma}':u='122+(val-128)*0.5':v='132+(val-128)*0.55',"
         f"split=2[{target}_sharp][{target}_wide]",
         f"[{target}_wide]scale={width // 4}:{height // 4}:flags=fast_bilinear,"
-        f"gblur=sigma={number(width / 77)},scale={width}:{height}:flags=bilinear[{target}_glow]",
-        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.4:"
+        f"gblur=sigma={number(width / 60)},scale={width}:{height}:flags=bilinear[{target}_glow]",
+        f"[{target}_sharp][{target}_glow]blend=c0_mode=screen:c0_opacity=0.6:"
         "c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1,"
-        f"vignette=angle=PI/4.8:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
+        f"vignette=angle=PI/5.4:dither=0,noise=c0_seed=5:c0s=6:c0f=t[{target}]",
     ]
 
 
@@ -254,24 +318,34 @@ def _append_tape(
     lines: list[str], *, source: str, target: str, frames: int, spoken_frames: int,
     fps: int, width: int, height: int,
 ) -> None:
-    """The shot run backwards on tape in ``frames`` frames: colours washed out, a
-    band of static rolling down the picture. Looks and zooms are on the tape; the
-    flash or the slide the shot came in with is not."""
+    """The shot run backwards on tape in ``frames`` frames. Looks and zooms are on the
+    tape; the flash or the slide the shot came in with is not."""
     # Fast at first, then slowing to a stop on the opening frame of the shot.
     sampled = sorted({
         round((spoken_frames - 1) * (index / (frames - 1)) ** 1.5)
         for index in range(frames)
     })
     picks = "+".join(f"eq(n,{frame})" for frame in sampled)
+    append_tape_look(
+        lines, source=source, target=target, frames=frames, fps=fps, width=width, height=height,
+        first=f"trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
+              f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
+              f"trim=end_frame={frames},{_retime(fps)},",
+    )
+
+
+def append_tape_look(
+    lines: list[str], *, source: str, target: str, frames: int, fps: int, width: int,
+    height: int, first: str = "",
+) -> None:
+    """``frames`` frames as a tape shows them when it runs back: colours washed out, a band
+    of static rolling down the picture. ``first`` is what is done to them before."""
     band, snow = round(height * 0.135), round(height * 0.115)
     # The band rolls down fast enough to cross the picture more than once.
     roll = f"mod({round(height * 3.8)}-n*{round(height * 0.137)},{round(height * 1.125)})-{snow}"
     strip_y = f"clip({roll}-{round(height * 0.01)},0,{height - band})"
     lines += [
-        f"[{source}]trim=end_frame={spoken_frames},select='{picks}',{_retime(fps)},reverse,"
-        f"{_retime(fps)},tpad=stop_mode=clone:stop={frames},"
-        f"trim=end_frame={frames},{_retime(fps)},"
-        "eq=saturation=0.5:contrast=1.08:brightness=0.03,"
+        f"[{source}]{first}eq=saturation=0.5:contrast=1.08:brightness=0.03,"
         "chromashift=cbh=-14:crh=14:edge=smear,avgblur=sizeX=4:sizeY=2,"
         f"split=2[{target}_base][{target}_strip]",
         f"[{target}_strip]scale={round(width * 0.6) * 2}:{height}:flags=fast_bilinear,"

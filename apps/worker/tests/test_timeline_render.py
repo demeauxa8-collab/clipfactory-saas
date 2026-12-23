@@ -1,0 +1,114 @@
+"""A timeline under the contract of the product: the clip, its control and its sidecar."""
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from app.pipeline import timeline_render
+from app.pipeline.clip_render import ClipRejected
+from app.pipeline.ffmpeg import FFmpegError
+from app.pipeline.timeline_render import dark_on_purpose, render_timeline_candidate
+from app.pipeline.tracks import read_timeline
+from tests.tracks_source import clip, ffmpeg, frames_of, make_source, picture, shown
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg/ffprobe not installed",
+)
+CARD = {"at": 1000, "until": 1800, "on": "black", "words": [{"at": 1000, "text": "écoute"}]}
+
+
+@pytest.fixture(scope="module")
+def numbered(tmp_path_factory) -> str:
+    return make_source(tmp_path_factory.mktemp("candidate") / "numbered.mp4")
+
+
+async def deliver(raw, source, out, **more):
+    return await render_timeline_candidate(
+        timeline=raw, source=source, out_path=str(out), source_sha256="a" * 64, **more)
+
+
+async def test_a_timeline_is_delivered_like_any_other_clip(numbered, tmp_path):
+    # A third of it is dark, its last image too, and it runs at 25 frames per second: what a
+    # control made for the other renderer refuses three times.
+    raw = clip(3000, picture(0, 1000, 1000), picture(1000, 3000, 6000),
+               cards=[CARD], blacks=[{"at": 1800, "until": 2400}, {"at": 2700, "until": 3000}])
+    done = await deliver(raw, numbered, tmp_path / "new" / "clip.mp4",
+                         extra_manifest={"editorial": {"why": "he says it himself"}})
+    assert done.prepared is None and done.quality.ok and not done.quality.problems
+    assert done.rendered_duration_seconds == pytest.approx(3.0, abs=0.05)
+    assert sum(b - a for a, b in done.quality.black_intervals) > 0.15 * 3
+    shown(raw, await frames_of(done.output_path), 0)
+
+    manifest = json.loads(Path(done.manifest_path).read_text())
+    assert done.manifest_path == str(tmp_path / "new" / "clip.manifest.json")
+    assert manifest["renderer"] == "timeline_tracks_v1"
+    assert manifest["timeline"] == raw and manifest["source_sha256"] == "a" * 64
+    assert manifest["output_sha256"] == done.output_sha256 == hashlib.sha256(
+        Path(done.output_path).read_bytes()).hexdigest()
+    assert manifest["technical_qc"]["duration_seconds"] == done.rendered_duration_seconds
+    assert manifest["editorial"] == {"why": "he says it himself"}
+    # Nothing else is left in the folder of the job.
+    assert sorted(p.name for p in (tmp_path / "new").iterdir()) == [
+        "clip.manifest.json", "clip.mp4"]
+
+
+async def test_a_wrong_timeline_is_a_refusal_that_says_everything(numbered, tmp_path):
+    raw = clip(1000, picture(0, 400, 1000), picture(500, 1000, 2000, punsh=0.1))
+    with pytest.raises(ClipRejected) as refused:
+        await deliver(raw, numbered, tmp_path / "clip.mp4")
+    code, reason = str(refused.value).split(":", 1)
+    assert code == "timeline_refused"
+    assert "pictures[1]: hole_between_pictures" in reason and "unknown_field" in reason
+    # Past the end of the file: only seen once it is opened, and refused the same way.
+    with pytest.raises(ClipRejected, match=r"timeline_refused:.*after_the_end_of_the_source"):
+        await deliver(clip(1000, picture(0, 1000, 9600)), numbered, tmp_path / "clip.mp4")
+    assert not list(tmp_path.iterdir())
+
+
+async def test_a_step_that_fails_is_a_refusal(monkeypatch, tmp_path):
+    async def stops(*_args, **_options):
+        raise FFmpegError("picture 3 failed")
+
+    monkeypatch.setattr(timeline_render, "render_timeline", stops)
+    with pytest.raises(ClipRejected, match="render_failed:picture 3 failed"):
+        await deliver(clip(1000, picture(0, 1000, 0)), "source.mp4", tmp_path / "clip.mp4")
+
+
+async def test_a_clip_that_goes_dark_by_itself_is_still_refused(tmp_path):
+    source = str(tmp_path / "goes-out.mp4")
+    await ffmpeg("-f", "lavfi", "-i", "color=c=gray:s=640x360:r=25:d=4,drawbox=color=black:t=fill:"
+                 "enable='gte(t,1.6)'", "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", source)
+    raw = clip(2400, picture(0, 2400, 0), voice=[{"at": 0, "from": 0, "to": 2400}],
+               blacks=[{"at": 2200, "until": 2400}])
+    # The last fifth of a second was asked for, not the half second before it.
+    with pytest.raises(ClipRejected, match=r"render_qc:.*black_ending"):
+        await deliver(raw, source, tmp_path / "clip.mp4")
+
+
+async def test_the_sidecar_names_the_music_and_not_its_folder(numbered, tmp_path):
+    music = tmp_path / "somebody" / "bed.wav"
+    music.parent.mkdir()
+    await ffmpeg("-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=2",
+                 str(music))
+    raw = clip(1000, picture(0, 1000, 1000), music={"file": str(music), "gain_db": -20})
+    done = await deliver(raw, numbered, tmp_path / "clip.mp4")
+    written = Path(done.manifest_path).read_text()
+    manifest = json.loads(written)
+    assert manifest["timeline"]["music"] == {"file": "bed.wav", "gain_db": -20}
+    assert manifest["music_sha256"] == hashlib.sha256(music.read_bytes()).hexdigest()
+    assert str(tmp_path) not in written and raw["music"]["file"] == str(music)
+    with pytest.raises(ClipRejected, match="manifest_key_conflict:timeline"):
+        await deliver(raw, numbered, tmp_path / "clip.mp4", extra_manifest={"timeline": {}})
+
+
+def test_what_is_dark_on_purpose():
+    line = read_timeline(clip(
+        3000, picture(0, 3000, 0), cards=[CARD | {"on": "face"}],
+        blacks=[{"at": 1800, "until": 2000}, {"at": 2800, "until": 3000}]))
+    assert dark_on_purpose(line) == [(1.0, 2.0), (2.8, 3.0)]
+    assert dark_on_purpose(read_timeline(clip(1000, picture(0, 1000, 0)))) == []

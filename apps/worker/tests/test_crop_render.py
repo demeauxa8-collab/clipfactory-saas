@@ -27,13 +27,15 @@ CUT = 87  # frame of the source, at 3.48 s
 BETWEEN = round((CUT - 0.5) * 1000 / FPS)
 
 
-async def crossed(path, x: str, y: str) -> str:
+async def crossed(
+    path, x: str, y: str, *, ground: str = "color=c=black:size=960x540:rate=25:duration=20"
+) -> str:
     """A 16:9 source with a line at ``x`` and one at ``y`` (shares; N is the frame)."""
     # Not the ``n`` of the overlay filter: it has read one frame ahead.
     x, y = (place.replace("N", "round(t*25)") for place in (x, y))
     lines = "color=c=white:size={}:rate=25:duration=20"
     await ffmpeg(
-        "-f", "lavfi", "-i", "color=c=black:size=960x540:rate=25:duration=20",
+        "-f", "lavfi", "-i", ground,
         "-f", "lavfi", "-i", lines.format("6x540"), "-f", "lavfi", "-i", lines.format("960x6"),
         "-f", "lavfi", "-i", "sine=frequency=300:duration=20",
         "-filter_complex",
@@ -124,6 +126,24 @@ async def test_a_zoom_turns_around_the_eyes_in_every_camera(tmp_path):
         assert len(frames) > 30
         assert [place[0] for place in frames] == [pytest.approx(x, abs=0.01)] * len(frames)
         assert [place[1] for place in frames] == [pytest.approx(y, abs=0.01)] * len(frames)
+
+
+async def test_a_cut_just_before_the_end_leaves_no_trace_of_the_next_face(tmp_path):
+    # The source cuts to another camera 0.14 s before the last frame of the shot: its
+    # pictures are covered, and the zoom must not turn around the eyes it would show.
+    cut = 120
+    source = await crossed(
+        tmp_path / "s.mp4", f"if(lt(N,{cut}),0.3,0.7)", f"if(lt(N,{cut}),0.3,0.6)",
+        ground=f"color=c=black:size=960x540:rate=25:duration={cut / FPS}[a];"
+               "color=c=0x303030:size=960x540:rate=25:duration=20[b];[a][b]concat")
+    edl, delivered = await render(
+        source, tmp_path, ShotTreatment(zooms=(ZoomKey(4, 1.3, 0),)), spans=SHOT,
+        tracks=[track(([(0, 0.3)], (0.5, 0.3)),
+                      ([(round((cut - 0.5) * 1000 / FPS), 0.55)], (0.8, 0.6)))],
+    )
+    seen = await crossing(delivered.output_path)
+    assert len(seen) == edl.duration_frames
+    assert seen == [(pytest.approx(0.5, abs=0.01), pytest.approx(0.3, abs=0.01))] * len(seen)
 
 
 async def test_a_shot_full_of_cuts_still_renders(tmp_path):

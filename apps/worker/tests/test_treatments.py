@@ -5,16 +5,23 @@ import hashlib
 import math
 import re
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
 from app.models import MontageCandidate, MontageSegment, Transcript, TranscriptWord
-from app.pipeline import audio_assets
+from app.pipeline import audio_assets, edl_render
 from app.pipeline.clip_render import ClipRejected, prepare_candidate_edit, render_prepared_candidate
+from app.pipeline.edl import CropSpan
 from app.pipeline.edl_captions import render_ass
 from app.pipeline.edl_render import EDLRenderError, compile_ffmpeg_render_plan, joint_fades
 from app.pipeline.onset import LeadDecision
-from app.pipeline.treatment_graph import ShotLight, zoom_expression
+from app.pipeline.treatment_graph import (
+    ShotLight,
+    ShotPictures,
+    ZoomAnchor,
+    zoom_expression,
+)
 from app.pipeline.treatments import (
     REJECTIONS,
     CompiledZoom,
@@ -44,8 +51,8 @@ def edit(*treatments, spans=((4, 9), (20, 25), (10, 15)), words=None, **options)
     options.setdefault("framings", [("face_crop", 0.5)] * len(shots))
     return prepare_candidate_edit(
         MontageCandidate("Edit", None, shots, "why", 80, {}), spoken,
-        source_duration_seconds=20, min_clip_seconds=1, max_clip_seconds=60,
-        **{"min_segment_seconds": 0.4, **options},
+        min_clip_seconds=1, max_clip_seconds=60,
+        **{"source_duration_seconds": 20, "min_segment_seconds": 0.4, **options},
         treatments=[t or ShotTreatment() for t in treatments] if treatments else None,
     )
 
@@ -116,6 +123,9 @@ def test_neutral_treatments_change_nothing():
     (ShotTreatment(zooms=(ZoomKey(4, 0.9),)), "zoom_scale"),
     (ShotTreatment(zooms=(ZoomKey(4, 1.1, 400),)), "zoom_ease"),
     (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(5, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(6, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1, 900), ZoomKey(6, 1.2))), "zoom_order"),
+    (ShotTreatment(zooms=(ZoomKey(6, 1.1), ZoomKey(6, 1.2, 160))), "zoom_order"),
     (ShotTreatment(zooms=tuple(ZoomKey(4, 1.1) for _ in range(9))), "too_many_zooms"),
     (ShotTreatment(muted_word_ids=(10,)), "muted_word"),
     (ShotTreatment(muted_word_ids=(4, 5, 6, 7, 8, 9)), "muted_every_word"),
@@ -157,11 +167,47 @@ def test_the_last_shot_neither_holds_nor_leaves():
         "segment_2:transition_on_last_shot")
 
 
-def test_a_key_too_close_to_the_last_one_is_refused():
-    # Two words said at once share a frame: the two moves would be one glitch.
-    words = transcript(word5=TranscriptWord("word5", 2.05, 2.05))
-    keys = ShotTreatment(zooms=(ZoomKey(4, 1.1), ZoomKey(5, 1.2)))
-    assert refusal(keys, None, None, words=words) == "segment_0:zoom_keys_too_close"
+def zooms(*keys: ZoomKey, **changed: TranscriptWord):
+    """Frames, scales and eases of the moves of a first shot, words 4 to 9."""
+    prepared = edit(ShotTreatment(zooms=keys), None, None, words=transcript(**changed))
+    return [(z.at_frame, z.ease_frames, z.start, z.target)
+            for z in prepared.edl.shots[0].treatment.zooms]
+
+
+# Said 90 ms after the word before it.
+QUICK = {"word7": TranscriptWord("word7", 3.09, 3.44)}
+
+
+def test_two_jumps_in_a_blink_are_refused():
+    for first, second in ((0, 0), (0, 160), (160, 0)):
+        keys = ShotTreatment(zooms=(ZoomKey(6, 1.1, first), ZoomKey(7, 1.2, second)))
+        assert refusal(keys, None, None, words=transcript(**QUICK)) == (
+            "segment_0:zoom_keys_too_close")
+
+
+def test_a_push_leaves_from_the_scale_of_a_cut():
+    # On the same word, or on the one said right after it.
+    assert zooms(ZoomKey(6, 1.1), ZoomKey(6, 1.2, 1_200)) == [(30, 36, 1.1, 1.2)]
+    assert zooms(ZoomKey(6, 1.1), ZoomKey(7, 1.2, 1_200), **QUICK) == [
+        (30, 0, 1.1, 1.1), (33, 36, 1.1, 1.2)]
+
+
+def test_a_push_waits_for_the_punch_to_land():
+    landed_then_pushed = [(30, 5, 1.0, 1.1), (35, 36, 1.1, 1.2)]
+    assert zooms(ZoomKey(6, 1.1, 160), ZoomKey(6, 1.2, 1_200)) == landed_then_pushed
+    assert zooms(ZoomKey(6, 1.1, 160), ZoomKey(7, 1.2, 1_200), **QUICK) == landed_then_pushed
+
+
+def test_a_push_takes_over_from_the_one_before_it():
+    first, second = zooms(ZoomKey(4, 1.1), ZoomKey(4, 1.2, 6_000), ZoomKey(6, 1.12, 1_200))
+    assert first == (0, 180, 1.1, 1.2)
+    assert second[0] == 30 and 1.1 < second[2] < 1.12 and second[3] == 1.12
+
+
+def test_a_cut_in_the_first_frames_opens_the_shot():
+    early = {"word5": TranscriptWord("word5", 2.1, 2.44)}
+    assert zooms(ZoomKey(5, 1.1), **early) == [(0, 0, 1.1, 1.1)]
+    assert zooms(ZoomKey(5, 1.1, 160), **early) == [(3, 5, 1.0, 1.1)]
 
 
 @pytest.mark.parametrize("framing,captioned", [("fit_blur", False), ("face_crop", True)])
@@ -459,14 +505,16 @@ def test_two_sounds_never_crowd_each_other():
 
 def test_the_budget_keeps_what_matters_and_every_bleep():
     busy = ShotTreatment(
-        muted_word_ids=(22,),
-        sounds=(ShotSound("pop", 20), ShotSound("shutter", 21), ShotSound("impact", 24)),
+        muted_word_ids=(23,),
+        sounds=(ShotSound("pop", 20), ShotSound("shutter", 21), ShotSound("riser", 22),
+                ShotSound("impact", 25)),
     )
     prepared = edit(None, busy, None)
     kinds = [sound.kind for sound in prepared.edl.sounds]
     assert sound_budget(prepared.edl.duration_ms) == 3
-    assert sorted(kinds) == ["bleep", "impact", "shutter"]
-    assert [item.kind for item in prepared.edl.dropped_sounds] == ["pop"]
+    assert sorted(kinds) == ["bleep", "impact", "riser", "shutter"]
+    (dropped,) = prepared.edl.dropped_sounds
+    assert (dropped.kind, dropped.reason) == ("pop", "budget")
     assert sound_budget(1_000) == 1 and sound_budget(90_000) == 10
 
 
@@ -498,12 +546,144 @@ def test_a_look_starts_from_the_light_of_its_shot():
     prepared = edit(ShotTreatment(look="mono"), None, None)
     graphs = {
         name: compile_ffmpeg_render_plan(
-            prepared.edl, transcript(), lights={"segment_00": light}).filter_complex
+            prepared.edl, transcript(),
+            pictures={"segment_00": ShotPictures(light)}).filter_complex
         for name, light in {"dusk": ShotLight(28, 55, 95), "noon": ShotLight(90, 160, 220)}.items()
     }
     lift = {name: float(re.search(r",0,1\),([\d.]+)\)", graph)[1])
             for name, graph in graphs.items()}
     assert lift["dusk"] < 1 < lift["noon"]
+
+
+def test_only_a_look_on_a_measured_face_reads_its_light():
+    seen = [(CropSpan(((0, 0.5),), (0.4, 0.35)),)] * 3
+    shots = [edit(ShotTreatment(look="mono"), ShotTreatment(zooms=(ZoomKey(20, 1.1),)), None,
+                  tracks=tracks).edl.shots[0:2] for tracks in (seen, [()] * 3)]
+    (measured, plain), (unseen, _) = shots
+    assert "part:value=face" in edl_render.shot_probe_graph(measured, fps=30, origin_ms=0)
+    for shot in (plain, unseen):
+        assert "part:value=face" not in edl_render.shot_probe_graph(shot, fps=30, origin_ms=0)
+
+
+def test_leftovers_are_replaced_and_every_frame_kept():
+    prepared = edit(ShotTreatment(hold_ms=400), None, None)
+    first, second = (shot.shot_id for shot in prepared.edl.shots[:2])
+    frames = prepared.edl.shots[0].spoken_out_frame
+    graph = compile_ffmpeg_render_plan(prepared.edl, transcript(), pictures={
+        first: ShotPictures(first=4, end=frames - 5), second: ShotPictures(),
+    }).filter_complex
+    assert (
+        f",fps=30,trim=start_frame=4:end_frame={frames - 5},setpts=N/(30*TB),"
+        "tpad=start_mode=clone:start=4:stop_mode=clone:stop=5[v_raw_0]" in graph)
+    assert "fps=30[v_raw_1]" in graph
+
+
+def test_a_sentence_cut_in_three_is_said_in_one_breath():
+    prepared = edit(
+        ShotTreatment(transition_out="whip"), ShotTreatment(picture_from_ms=15_000), None,
+        spans=((4, 9), (10, 12), (13, 16)))
+    shots = prepared.edl.shots
+    assert [shot.carries_on for shot in shots] == [False, True, True]
+    # Not one millisecond of it said twice, nor lost: the clock is the one of the source.
+    for before, shot in pairwise(shots):
+        assert shot.source_in_ms == before.source_out_ms
+        assert shot.source_in_ms - shots[0].source_in_ms == pytest.approx(
+            shot.timeline_in_ms, abs=1)
+    plan = compile_ffmpeg_render_plan(prepared.edl, transcript())
+    assert plan.audio_filter_complex.count("atrim=start=") == 1
+    assert "afade" not in plan.audio_filter_complex
+    assert {(fade.out_ms, fade.in_ms) for fade in plan.joint_fades} == {(0, 0)}
+
+
+def test_the_texts_do_not_know_that_the_picture_changed():
+    spans = ((4, 9), (10, 12), (13, 16), (17, 20))
+    written = [
+        render_ass(
+            edit(None, *elsewhere, ShotTreatment(emphasis_word_ids=(18,)), spans=spans,
+                 framings=framings).captions,
+            hook_text="Ils ont tout perdu\nPuis un client revient", hook_seconds=3.0)
+        for elsewhere, framings in (
+            ((None, None), [("face_crop", 0.5)] * 4),
+            ((ShotTreatment(picture_from_ms=15_000), ShotTreatment(picture_from_ms=500)),
+             [("face_crop", 0.5), ("fit_blur", 0.5), ("face_crop", 0.8), ("face_crop", 0.5)]),
+        )
+    ]
+    assert written[0] == written[1]
+
+
+@pytest.mark.parametrize("first,second,options", [
+    (ShotTreatment(hold_ms=400), None, {}),
+    (ShotTreatment(transition_out="rewind"), None, {}),
+    (ShotTreatment(speed=1.1), None, {}),
+    (ShotTreatment(look="mono"), None, {"spans": ((4, 9), (11, 16))}),
+    # A tenth of a second left out between the two shots: a silence nobody wants.
+    (ShotTreatment(look="mono"), None, {"words": transcript(
+        word10=TranscriptWord("word10", 5.04, 5.44))}),
+])
+def test_a_real_cut_is_still_one(first, second, options):
+    prepared = edit(first, second, **{"spans": ((4, 9), (10, 16)), **options})
+    assert not prepared.edl.shots[1].carries_on
+    (fade,) = joint_fades(prepared.edl, options.get("words", transcript()))
+    assert fade.out_ms >= 8 and fade.in_ms >= 8
+
+
+def test_a_zoom_never_turns_around_the_face_of_a_leftover():
+    ways = (ZoomAnchor(0, 0.2, 0.4), ZoomAnchor(3, 0.5, 0.4), ZoomAnchor(40, 0.6, 0.4),
+            ZoomAnchor(81, 0.9, 0.4))
+    assert ShotPictures(first=4, end=80).own_anchors(ways) == (
+        ZoomAnchor(0, 0.5, 0.4), ZoomAnchor(40, 0.6, 0.4))
+    assert ShotPictures().own_anchors(ways) == ways
+
+
+def test_a_story_without_its_dead_air_fits_the_budget():
+    """The busiest montage the editor may ask for: a move on each of two dozen shots."""
+    size = [ShotTreatment(zooms=(ZoomKey(first, 1.14 if index % 2 else 1.05),),
+                          look="mono" if index < 6 else "none")
+            for index, first in enumerate(range(0, 72, 3))]
+    long = Transcript("", [TranscriptWord(f"w{i}", i * 0.5, i * 0.5 + 0.44) for i in range(72)])
+    prepared = edit(*size, spans=[(first, first + 2) for first in range(0, 72, 3)], words=long,
+                    source_duration_seconds=36)
+    assert len(prepared.edl.shots) == 24
+    compile_ffmpeg_render_plan(prepared.edl, long)
+
+
+def test_a_shot_cannot_pretend_to_carry_on():
+    prepared = edit(ShotTreatment(look="mono"), None, None)
+    first, second, third = prepared.edl.shots
+    forged = replace(prepared.edl, shots=(first, replace(second, carries_on=True), third))
+    with pytest.raises(EDLRenderError, match="carry on"):
+        compile_ffmpeg_render_plan(forged, transcript())
+
+
+def test_the_sound_has_a_graph_of_its_own():
+    """Same chains, split in two: together they are the graph of the whole edit."""
+    prepared = edit(ShotTreatment(hold_ms=400, muted_word_ids=(7,)), None, None)
+    plan = compile_ffmpeg_render_plan(prepared.edl, transcript())
+    pictures, sound = (graph.split(";") for graph in (
+        plan.video_filter_complex, plan.audio_filter_complex))
+    assert sorted(pictures + sound) == sorted(plan.filter_complex.split(";"))
+    assert not [line for line in pictures if ":a]" in line or "[a_" in line]
+    assert not [line for line in sound if ":v]" in line or "[v_" in line]
+
+
+def test_the_render_budget_counts_the_tools(monkeypatch):
+    everything = ShotTreatment(
+        zooms=(ZoomKey(4, 1.1),), look="mono", hold_ms=400, transition_out="rewind",
+        picture_from_ms=17_000)
+    prepared = edit(everything, ShotTreatment(transition_out="whip"), None)
+    compile_ffmpeg_render_plan(prepared.edl, transcript())
+    islands = len(prepared.edl.decode_islands)
+    # A cutaway opens the source once more.
+    monkeypatch.setattr(edl_render, "MAX_RENDER_DECODE_ISLANDS", islands)
+    with pytest.raises(EDLRenderError, match="decode-island"):
+        compile_ffmpeg_render_plan(prepared.edl, transcript())
+    monkeypatch.setattr(edl_render, "MAX_RENDER_DECODE_ISLANDS", islands + 1)
+    # Three shots, a camera move, a look, a hold, a tape, a cutaway and a whip.
+    monkeypatch.setattr(edl_render, "MAX_RENDER_COMPLEXITY", 3 + 1 + 2 + 1 + 1 + 1 + 1)
+    compile_ffmpeg_render_plan(prepared.edl, transcript())
+    monkeypatch.setattr(edl_render, "MAX_RENDER_COMPLEXITY", 9)
+    with pytest.raises(EDLRenderError, match="complexity"):
+        compile_ffmpeg_render_plan(prepared.edl, transcript())
 
 
 @pytest.mark.parametrize("change", [

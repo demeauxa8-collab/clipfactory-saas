@@ -8,12 +8,12 @@ import re
 import signal
 import time
 from collections import Counter
+from collections.abc import Awaitable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..settings import get_settings
-from .treatment_graph import ShotLight
 
 if TYPE_CHECKING:
     from ..models import Transcript
@@ -37,7 +37,6 @@ LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
 # times the sample rate, a little under the ceiling the AAC encoder overshoots.
 TOOL_MIX_LIMIT_DB = -1.5
 TOOL_SOUND_CUT_FADE_SECONDS = 0.03
-LIGHT_PROBE_SECONDS = 6.0  # enough frames of a shot to know how bright it is
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
 # Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
@@ -146,9 +145,23 @@ def _parse_ebur128_summary(stderr: str) -> tuple[float | None, float | None]:
     return last(_EBUR128_I_RE), last(_EBUR128_TP_RE)
 
 
+def time_limit(media_seconds: float, *, base: float, per_second: float) -> float:
+    """How long a command that reads this much of a video may run before it is stopped.
+
+    A small step that hangs is stopped after a time of its own size, not after the
+    longest time any command may take.
+    """
+    longest = get_settings().subprocess_timeout_seconds
+    return min(longest, base + per_second * max(0.0, media_seconds))
+
+
 async def _run(
-    cmd: list[str], *, timeout_seconds: float | None = None
+    cmd: list[str], *, timeout_seconds: float | None = None, what: str | None = None
 ) -> tuple[int, str, str]:
+    """Run a command to its end, or stop it: no command waits without end.
+
+    ``what`` names the step in the error, as an editor would ("shot measurement").
+    """
     timeout = (
         get_settings().subprocess_timeout_seconds
         if timeout_seconds is None else timeout_seconds
@@ -156,8 +169,11 @@ async def _run(
     if not math.isfinite(timeout) or timeout <= 0:
         raise FFmpegError("subprocess timeout must be finite and positive")
     try:
+        # Nothing to read: a command that asks a question gets its answer at once,
+        # and one started from a terminal is not put to sleep for touching it.
         proc = await asyncio.create_subprocess_exec(
-            *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            *cmd, stdin=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             start_new_session=os.name == "posix",
         )
     except OSError as exc:
@@ -186,12 +202,28 @@ async def _run(
             await communication
         if isinstance(exc, asyncio.CancelledError):
             raise
-        raise FFmpegError(f"{Path(cmd[0]).name} timed out after {timeout:g}s") from exc
+        tool = Path(cmd[0]).name
+        raise FFmpegError(
+            f"{f'{what} ({tool})' if what else tool} timed out after {timeout:g}s"
+        ) from exc
     return (
         proc.returncode or 0,
         stdout.decode("utf-8", "replace"),
         stderr.decode("utf-8", "replace"),
     )
+
+
+async def together(*jobs: Awaitable[Any]) -> list[Any]:
+    """All of them, or none: the first failure stops the others, and waits until they have
+    put their own files away."""
+    tasks = [asyncio.ensure_future(job) for job in jobs]
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
 
 
 # ---------------- probe / scene detection ----------------
@@ -544,6 +576,11 @@ async def sample_mid_frame_luma(path: str, duration_seconds: float) -> float | N
     return float(match.group(1)) if match else None
 
 
+def _unasked(start: float, end: float, wanted: Sequence[tuple[float, float]]) -> float:
+    """How long an interval lasts, without what was ``wanted`` of it (no two overlap)."""
+    return (end - start) - sum(max(0.0, min(end, b) - max(start, a)) for a, b in wanted)
+
+
 async def validate_rendered_clip(
     *,
     path: str,
@@ -557,11 +594,14 @@ async def validate_rendered_clip(
     max_black_ratio: float = 0.15,
     max_silent_edge_seconds: float = 0.8,
     expected_fps: float = OUTPUT_VIDEO_FPS,
+    dark_on_purpose: Sequence[tuple[float, float]] = (),
 ) -> RenderQualityReport:
     """Inspect the complete output timeline, including its opening and landing.
 
     Silence inside the edit is reported, not automatically deleted: a deliberate
     pause can carry the payoff. Unreadable measurements cannot pass QC.
+    ``dark_on_purpose`` lists when the edit puts the light out, in seconds: that
+    much of a black is reported and never held against the clip.
     """
     from .audio_map import parse_silencedetect
 
@@ -629,18 +669,22 @@ async def validate_rendered_clip(
             )
         except (FFmpegError, ValueError):
             problems.append("temporal_analysis_unreadable")
-        for label, intervals, limit in (
-            ("black", black, max_black_edge_seconds),
-            ("silence", silences, max_silent_edge_seconds),
+        for label, intervals, limit, wanted in (
+            ("black", black, max_black_edge_seconds, dark_on_purpose),
+            ("silence", silences, max_silent_edge_seconds, ()),
         ):
-            if any(start <= 0.05 and end - start > limit for start, end in intervals):
+            if any(
+                start <= 0.05 and _unasked(start, end, wanted) > limit
+                for start, end in intervals
+            ):
                 problems.append(f"{label}_opening")
             if any(
-                end >= probe.duration_seconds - 0.05 and end - start > limit
+                end >= probe.duration_seconds - 0.05 and _unasked(start, end, wanted) > limit
                 for start, end in intervals
             ):
                 problems.append(f"{label}_ending")
-        black_duration = sum(max(0.0, end - start) for start, end in black)
+        black_duration = sum(
+            max(0.0, _unasked(start, end, dark_on_purpose)) for start, end in black)
         if black_duration > max_black_ratio * probe.duration_seconds:
             problems.append("excessive_black_coverage")
     if probe.has_audio and mean_volume is None:
@@ -1627,35 +1671,6 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
-async def _measure_lights(
-    edl: CompiledEDL, *, source: str, ffmpeg_bin: str
-) -> dict[str, ShotLight]:
-    """How bright each shot that asks for a look is, measured on its own frames."""
-    from .edl_render import shot_light_filter
-
-    lights: dict[str, ShotLight] = {}
-    for shot in edl.shots:
-        if shot.treatment is None or shot.treatment.look == "none":
-            continue
-        window = shot.treatment.picture or shot
-        seconds = min((window.source_out_ms - window.source_in_ms) / 1000, LIGHT_PROBE_SECONDS)
-        rc, stdout, stderr = await _run([
-            ffmpeg_bin, "-hide_banner", "-nostats", "-loglevel", "error",
-            "-ss", f"{window.source_in_ms / 1000:.3f}", "-t", f"{seconds:.3f}", "-i", source,
-            "-map", "0:v:0", "-vf", shot_light_filter(shot), "-f", "null", "-",
-        ])
-        if rc != 0:
-            raise FFmpegError(f"light measurement failed (rc={rc}): {stderr.strip()[-300:]}")
-        levels = []
-        for name in ("YLOW", "YAVG", "YHIGH"):
-            values = [float(v) for v in re.findall(rf"signalstats\.{name}=([\d.]+)", stdout)]
-            if not values:
-                raise FFmpegError("light measurement returned nothing")
-            levels.append(round(sum(values) / len(values)))
-        lights[shot.shot_id] = ShotLight(*levels)
-    return lights
-
-
 def _tool_mix_graph(
     *,
     edl: CompiledEDL,
@@ -1730,7 +1745,7 @@ def _tool_mix_graph(
 
 
 async def _measure_dialogue_loudness(
-    plan, *, source: str, ffmpeg_bin: str
+    plan, *, source: str, ffmpeg_bin: str, seconds: float
 ) -> tuple[LoudnessMeasurement | None, str]:
     """Pass 1: decode only the edited dialogue and let loudnorm analyse it."""
     graph = (
@@ -1742,9 +1757,10 @@ async def _measure_dialogue_loudness(
     )
     # loudnorm prints its analysis at the info level: no "-loglevel error".
     code, _, err = await _run([
-        ffmpeg_bin, "-hide_banner", "-nostats", *plan.input_args(source),
+        ffmpeg_bin, "-hide_banner", "-nostats", *plan.sound_input_args(source),
         "-filter_complex", graph, "-map", "[a_loudness_probe]", "-f", "null", "-",
-    ])
+    ], what="loudness measurement",
+        timeout_seconds=time_limit(seconds, base=60.0, per_second=15.0))
     if code != 0:
         return None, f"measure_failed:{err.strip()[-200:]}"
     measured = parse_loudnorm_measurement(err)
@@ -1779,6 +1795,7 @@ async def render_compiled_edl(
     the measurement and the elapsed time of each pass.
     """
     from .edl_render import EDLRenderError, compile_ffmpeg_render_plan
+    from .shot_pictures import measure_pictures
 
     if ffmpeg_bin is None or ffprobe_bin is None:
         settings = get_settings()
@@ -1787,9 +1804,14 @@ async def render_compiled_edl(
     source_probe = await probe_media(source, ffprobe_bin=ffprobe_bin)
     if not source_probe.has_video:
         raise FFmpegError("EDL source has no video stream")
-    lights = await _measure_lights(edl, source=source, ffmpeg_bin=ffmpeg_bin)
-    if lights and render_log is not None:
-        render_log["lights"] = {shot_id: asdict(light) for shot_id, light in lights.items()}
+    treated = any(shot.treatment is not None for shot in edl.shots)
+    output = Path(out_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pictures = await measure_pictures(
+        edl, source=source, ffmpeg_bin=ffmpeg_bin, workdir=str(output.parent)
+    ) if treated else {}
+    if pictures and render_log is not None:
+        render_log["pictures"] = {shot_id: asdict(item) for shot_id, item in pictures.items()}
     if subtitles_path is not None and not Path(subtitles_path).is_file():
         raise FFmpegError(f"EDL subtitles file does not exist: {subtitles_path}")
 
@@ -1802,7 +1824,7 @@ async def render_compiled_edl(
                 source_probe.width / source_probe.height
                 if source_probe.width and source_probe.height else None
             ),
-            lights=lights,
+            pictures=pictures,
         )
     except EDLRenderError as exc:
         raise FFmpegError(f"EDL render plan is invalid: {exc}") from exc
@@ -1819,7 +1841,7 @@ async def render_compiled_edl(
     if source_probe.has_audio and (audio_plan is None or tool_sounds):
         measure_started = time.monotonic()
         measured, reason = await _measure_dialogue_loudness(
-            plan, source=source, ffmpeg_bin=ffmpeg_bin
+            plan, source=source, ffmpeg_bin=ffmpeg_bin, seconds=edl.duration_frames / edl.fps
         )
         loudness_log["measure_seconds"] = round(time.monotonic() - measure_started, 3)
         if measured is not None:
@@ -1832,27 +1854,32 @@ async def render_compiled_edl(
     if render_log is not None:
         render_log["loudnorm"] = loudness_log
 
-    graph_parts = [plan.filter_complex]
+    # Loudnorm reads seconds ahead of what it lets out. In one graph with the pictures,
+    # every 1080x1920 frame of the clip ends up waiting for it: 6 to 10 GB measured on
+    # 45 s, against 1 to 3 GB for the same file when the sound has a graph of its own.
+    # Every edit is rendered that way, treated or not. The sound opens the source by
+    # itself too: FFmpeg 8.0 stops for ever when two graphs read the same openings.
+    picture_graph = [plan.video_filter_complex]
+    sound_graph = [plan.sound_graph(len(plan.inputs))]
     video_map = f"[{plan.video_label}]"
     if subtitles_path is not None:
         escaped = _escape_subtitles_filter_path(subtitles_path)
-        graph_parts.append(f"[{plan.video_label}]subtitles='{escaped}'[v_edl_out]")
+        picture_graph.append(f"[{plan.video_label}]subtitles='{escaped}'[v_edl_out]")
         video_map = "[v_edl_out]"
 
     mix_graph = _tool_mix_graph if tool_sounds else _resolved_audio_mix_graph
     asset_input_args, audio_graph = mix_graph(
         edl=edl,
         audio_plan=audio_plan,
-        first_input_index=len(plan.inputs),
+        first_input_index=len(plan.inputs) + len(plan.sound_inputs),
         dialogue_label=plan.audio_label,
         source_has_audio=source_probe.has_audio,
         loudnorm_filter=loudnorm_filter,
     )
-    graph_parts.extend(audio_graph)
+    sound_graph.extend(audio_graph)
+    graphs = [picture_graph, sound_graph]
     intended_seconds = edl.duration_frames / edl.fps
 
-    output = Path(out_path)
-    output.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         ffmpeg_bin,
         "-hide_banner",
@@ -1860,9 +1887,9 @@ async def render_compiled_edl(
         "error",
         "-y",
         *plan.input_args(source),
+        *plan.sound_input_args(source),
         *asset_input_args,
-        "-filter_complex",
-        ";".join(graph_parts),
+        *(arg for graph in graphs for arg in ("-filter_complex", ";".join(graph))),
         "-map",
         video_map,
         "-map",
@@ -1882,7 +1909,9 @@ async def render_compiled_edl(
         str(output),
     ]
     encode_started = time.monotonic()
-    code, _, err = await _run(cmd)
+    code, _, err = await _run(
+        cmd, what="clip render",
+        timeout_seconds=time_limit(intended_seconds, base=180.0, per_second=30.0))
     if render_log is not None:
         render_log["encode_seconds"] = round(time.monotonic() - encode_started, 3)
     if code != 0 or not output.exists():
