@@ -1,6 +1,7 @@
 import json
 from typing import Any
 from urllib.parse import urlparse
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
@@ -107,10 +108,10 @@ async def create_job(
 
 
 @router.get("/{job_id}", response_model=JobWithClips)
-async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> JobWithClips:
+async def get_job(job_id: UUID, user: CurrentUser = Depends(current_user)) -> JobWithClips:
     pool = get_pool()
     async with pool.acquire() as conn:
-        job = await jobs_svc.get_job(conn, user.user_id, job_id)
+        job = await jobs_svc.get_job(conn, user.user_id, str(job_id))
         if job is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job_not_found")
 
@@ -128,7 +129,7 @@ async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> Job
             job_id,
             user.user_id,
         )
-        ahead = await jobs_svc.videos_ahead(conn, job_id) if job.status == "queued" else None
+        ahead = await jobs_svc.videos_ahead(conn, str(job_id)) if job.status == "queued" else None
 
     waiting = None
     if ahead is not None:
@@ -164,12 +165,12 @@ async def get_job(job_id: str, user: CurrentUser = Depends(current_user)) -> Job
 
 
 @router.post("/{job_id}/cancel", response_model=JobOut)
-async def cancel_job(job_id: str, user: CurrentUser = Depends(current_user)) -> JobOut:
+async def cancel_job(job_id: UUID, user: CurrentUser = Depends(current_user)) -> JobOut:
     async with get_pool().acquire() as conn:
-        canceled = await jobs_svc.cancel_job(conn, user.user_id, job_id)
+        canceled = await jobs_svc.cancel_job(conn, user.user_id, str(job_id))
         if canceled is not None:
             return canceled
-        if await jobs_svc.get_job(conn, user.user_id, job_id) is None:
+        if await jobs_svc.get_job(conn, user.user_id, str(job_id)) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job_not_found")
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
