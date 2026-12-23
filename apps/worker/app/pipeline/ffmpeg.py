@@ -195,11 +195,12 @@ async def _run(
         stdout, stderr = await asyncio.wait_for(asyncio.shield(communication), timeout)
     except (TimeoutError, asyncio.CancelledError) as exc:
         stop(signal.SIGTERM)
-        try:
-            await asyncio.wait_for(asyncio.shield(communication), 2.0)
-        except TimeoutError:
+        told = await until_done(communication, seconds=2.0)
+        if not communication.done() or proc.returncode is None:
             stop(signal.SIGKILL)
-            await communication
+            told = await until_done(communication) or told
+        if told:
+            raise told from exc
         if isinstance(exc, asyncio.CancelledError):
             raise
         tool = Path(cmd[0]).name
@@ -213,16 +214,43 @@ async def _run(
     )
 
 
+async def until_done(
+    *tasks: asyncio.Future[Any], seconds: float | None = None,
+) -> asyncio.CancelledError | None:
+    """Waits for tasks that are putting their things away, for ``seconds`` at most, however often
+    it is itself told to stop meanwhile. Returns that order, for the caller to obey afterwards."""
+    told, loop = None, asyncio.get_running_loop()
+    over = math.inf if seconds is None else loop.time() + seconds
+    while not all(task.done() for task in tasks) and (left := over - loop.time()) > 0:
+        try:
+            await asyncio.wait(tasks, timeout=None if seconds is None else left)
+        except asyncio.CancelledError as order:
+            told = order
+    for task in tasks:
+        if task.done() and not task.cancelled():
+            task.exception()  # read: what goes wrong on the way out is not why they stopped
+    return told
+
+
 async def together(*jobs: Awaitable[Any]) -> list[Any]:
-    """All of them, or none: the first failure stops the others, and waits until they have
-    put their own files away."""
+    """All of them, or none: the first failure stops the others, and so does an order to stop.
+    Nothing comes back before each of them has put its own files away."""
     tasks = [asyncio.ensure_future(job) for job in jobs]
     try:
-        return await asyncio.gather(*tasks)
-    except BaseException:
+        # Not gather(): it hands an order to stop on each time it gets one, and a job told twice
+        # leaves its things where they are.
+        if tasks:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
         for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+            if task.done():
+                task.result()
+        return [task.result() for task in tasks]
+    except BaseException as first:
+        for task in tasks:
+            if not (isinstance(task, asyncio.Task) and task.cancelling()):
+                task.cancel()
+        if told := await until_done(*tasks):
+            raise told from first
         raise
 
 
