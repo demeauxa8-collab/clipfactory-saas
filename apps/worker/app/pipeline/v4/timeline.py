@@ -11,13 +11,13 @@ import itertools
 import math
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..wording import is_weak_word
 from .cut import Cut
 from .dress import Dress, Picture, View, card_times, people
-from .material import SIZES, Crop, Face, Material, Shot
+from .material import SIZES, Crop, Face, Material, Part, Shot, held
 from .voice import Spoken, Voice
 
 FPS = 25
@@ -26,6 +26,7 @@ PUNCH = 0.07
 JUMP = 1.08  # a cut inside a sentence changes the size a little: it looks meant
 SLOWEST = 0.6  # a silent face can be slowed down to last longer
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
+SAME_CUT = 5  # frames: a picture that changes this near a cut of the voice changes on it
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
 CAPTION_Y, STACK_Y, STACK_TITLED_Y = 1370, 960, 780  # under the chin, between two faces
 # Height of a line, 1.37 times its letters: read at arm's length, and on a pale jumper.
@@ -129,28 +130,79 @@ def lowered(crop: Crop, eyes: float, to: float = TITLED_EYES) -> Crop:
     return Crop(crop.x, height + (0.5 - to) / zoom, zoom, max(crop.most, zoom))
 
 
-def framing(
-    m: Material, view: View, start: float, end: float, face: Face | None, *, titled: bool = False
+def _frame_of(
+    shot: Shot, place: Shot | Part, who: str, size: str, start: float, end: float, titled: bool
 ) -> Crop:
-    """The crop of a person between two times of the source: the size asked, or the nearest one in
-    which the face stays whole.
+    """The size asked for somebody, or the nearest one in which the face stays whole meanwhile."""
+    sizes, asked = place.crops[who], SIZES.index(size)
+    names = sorted((n for n in SIZES if n in sizes), key=lambda n: abs(SIZES.index(n) - asked))
+    if titled and who in place.titled:
+        names.insert(0, "titled")
+    start, end = max(start, place.start), min(end, place.end)
+    whole = [name for name in names if not shot.leaves(who, name, start, end)]
+    name = (whole or names)[0]
+    return place.titled[who] if name == "titled" else sizes[name]
+
+
+def _framed(
+    shot: Shot, who: str, size: str, start: float, end: float, titled: bool
+) -> Crop | None:
+    """One frame for a stretch of a shot; None when the person moves too far for a single one."""
+    places = shot.places(start, end)
+    return held(
+        [place.crops[who] for place in places],
+        [_frame_of(shot, place, who, size, start, end, titled) for place in places],
+    )
+
+
+def framing(
+    shot: Shot | None,
+    view: View,
+    start: float,
+    end: float,
+    face: Face | None,
+    *,
+    titled: bool = False,
+) -> Crop:
+    """The crop of a person between two times of the source.
     `titled`: the strip is on the screen, the eyes must stay under it."""
     if face:
         return lowered(face.crop, face.eyes) if titled and face.eyes else face.crop
-    shot = m.shot_at(start)
     if not shot or not shot.crops:
         return Crop(0.5, 0.5, 1.0)
-    frames = shot.between(start, end)
-    who = view.who if view.who in frames.crops else next(iter(frames.crops))
-    if titled and who in frames.titled:
-        return frames.titled[who]
-    sizes, asked = frames.crops[who], SIZES.index(view.size)
+    who = _shown_in(shot, view)
+    one = _framed(shot, who, view.size, start, end, titled)
+    if one:
+        return one
+    # they go too far, for too short a time to cut: the frame of where they stay
+    longest = max(shot.places(start, end), key=lambda p: min(p.end, end) - max(p.start, start))
+    return _frame_of(shot, longest, who, view.size, start, end, titled)
 
-    def worse(size: str) -> tuple[bool, int]:
-        return shot.leaves(who, size, start, end), abs(SIZES.index(size) - asked)
 
-    best = min((size for size in SIZES if size in sizes), key=worse, default=None)
-    return sizes[best] if best else Crop(0.5, 0.5, 1.0)
+def _shown_in(shot: Shot | None, view: View) -> str:
+    seen = people(shot)
+    return view.who if view.who in seen or not seen else seen[0]
+
+
+def _followed(piece: _Live, view: View, titled: bool) -> list[_Live]:
+    """A stretch of one camera, cut where the person moves too far for one frame to hold them."""
+    shot = piece.shot
+    if piece.frozen or not shot or not shot.crops:
+        return [piece]
+
+    def second(f: int) -> float:
+        return (piece.source + f - piece.first) / FPS
+
+    who, starts = _shown_in(shot, view), [piece.first]
+    for place in shot.places(second(piece.first), second(piece.last))[1:]:
+        cut = piece.first + _frame(place.start) - piece.source
+        long_enough = min(cut - starts[-1], piece.last - cut) >= SHORT_FRAMES
+        if long_enough and not _framed(shot, who, view.size, second(starts[-1]), place.end, titled):
+            starts.append(cut)
+    return [
+        replace(piece, first=a, last=b, source=piece.source + a - piece.first)
+        for a, b in itertools.pairwise([*starts, piece.last])
+    ]
 
 
 class _Bank:
@@ -179,8 +231,16 @@ def _pictures(
     m: Material, voice: Voice, dress: Dress, faces: Sequence[Face], frames: int
 ) -> list[dict[str, Any]]:
     bank, out = _Bank(faces), []
-    edges = [_frame(p.at) for p in dress.pictures] + [frames]
-    edges[0] = 0
+    cuts = [_frame(run.at) for run in voice.runs]
+
+    def edge(t: float) -> int:
+        """A picture changes on the word it was asked for. A cut of the voice falls a breath before
+        that word: changed after it, the old picture would jump first, two cuts in three frames."""
+        f = _frame(t)
+        nearest = min(cuts, key=lambda c: abs(c - f))
+        return nearest if abs(nearest - f) <= SAME_CUT else f
+
+    edges = [0, *(edge(p.at) for p in dress.pictures[1:]), frames]
     for picture, first, last in zip(dress.pictures, edges, edges[1:], strict=False):
         if last <= first:
             continue
@@ -189,7 +249,14 @@ def _pictures(
 
 
 def _track(
-    m: Material, voice: Voice, bank: _Bank, view: View, first: int, last: int, freeze: bool
+    m: Material,
+    voice: Voice,
+    bank: _Bank,
+    view: View,
+    first: int,
+    last: int,
+    freeze: bool,
+    titled: bool,
 ) -> list[dict[str, Any]]:
     """One view over some frames: its source, its speed and its person, cut where it must be."""
     seconds = (last - first) / FPS
@@ -205,6 +272,7 @@ def _track(
                     "freeze": True,
                     "view": view,
                     "face": face,
+                    "shot": None,
                     "jump": 0,
                 }
             ]
@@ -221,6 +289,7 @@ def _track(
                 "freeze": z,
                 "view": view,
                 "face": face,
+                "shot": None,
                 "jump": 0,
             }
             for a, b, s, v, z in parts
@@ -228,27 +297,26 @@ def _track(
         ]
     out, jump, before = [], 0, None
     for piece in _camera(m, voice, first, last):
-        seen = people(piece.shot)
-        who = view.who if view.who in seen or not seen else seen[0]
         if before is not None and piece.shot is before.shot and not (piece.frozen or before.frozen):
             jump = 1 - jump
         elif before is not None and piece.shot is not before.shot:
             jump = 0
-        out.append(
-            {
-                "first": piece.first,
-                "last": piece.last,
-                "source": piece.source / FPS,
-                "speed": 1.0,
-                "freeze": freeze or piece.frozen,
-                "view": View("live", who, view.size, view.mirror),
-                "face": None,
-                "jump": jump,
-            }
-        )
-        if freeze:
-            out[-1]["source"] = out[0]["source"]
         before = piece
+        shown = View("live", _shown_in(piece.shot, view), view.size, view.mirror)
+        for part in [piece] if freeze else _followed(piece, shown, titled):
+            out.append(
+                {
+                    "first": part.first,
+                    "last": part.last,
+                    "source": out[0]["source"] if freeze and out else part.source / FPS,
+                    "speed": 1.0,
+                    "freeze": freeze or part.frozen,
+                    "view": shown,
+                    "face": None,
+                    "shot": part.shot,
+                    "jump": jump,
+                }
+            )
     return out
 
 
@@ -267,9 +335,12 @@ def _at(track: list[dict[str, Any]], f: int) -> dict[str, Any]:
 def _one(
     m: Material, voice: Voice, bank: _Bank, picture: Picture, first: int, last: int, *, titled: bool
 ) -> list[dict[str, Any]]:
-    top = _track(m, voice, bank, picture.view, first, last, picture.freeze)
+    titled = titled and not picture.below  # on a divided screen it goes between the two
+    top = _track(m, voice, bank, picture.view, first, last, picture.freeze, titled)
     below = (
-        _track(m, voice, bank, picture.below, first, last, picture.freeze) if picture.below else []
+        _track(m, voice, bank, picture.below, first, last, picture.freeze, titled)
+        if picture.below
+        else []
     )
     edges = sorted({x["first"] for x in top + below} | {last})
     out = []
@@ -286,17 +357,10 @@ def _one(
             if not track:
                 continue
             part = _at(track, a)
-            source = part["source"] + (
-                0 if part["freeze"] else (a - part["first"]) / FPS * part["speed"]
-            )
-            crop = framing(
-                m,
-                part["view"],
-                source,
-                source + (b - a) / FPS,
-                part["face"],
-                titled=titled and not below,
-            )
+            speed = 0 if part["freeze"] else part["speed"]
+            source = part["source"] + (a - part["first"]) / FPS * speed
+            until = source + (b - a) / FPS * speed
+            crop = framing(part["shot"], part["view"], source, until, part["face"], titled=titled)
             scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0)
             zoom, zoom_end = _move(crop, scale, grow(a), grow(b), widest)
             views.append(
