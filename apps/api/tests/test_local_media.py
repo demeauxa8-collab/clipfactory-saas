@@ -53,7 +53,8 @@ def test_local_media_can_use_public_site_proxy(client, monkeypatch):
     assert url.startswith("https://site.example/api/backend/media/sample.mp4?")
     query = parse_qs(urlparse(url).query)
     http, _ = client
-    assert http.get("/media/sample.mp4", params={k: v[0] for k, v in query.items()}).status_code == 200
+    signed = {name: values[0] for name, values in query.items()}
+    assert http.get("/media/sample.mp4", params=signed).status_code == 200
 
 
 def test_signature_expiry_tamper_and_missing(client):
