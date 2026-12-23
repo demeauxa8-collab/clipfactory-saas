@@ -7,10 +7,11 @@ modules; this one only lays it out for reading.
 
 from __future__ import annotations
 
+import math
 import re
 from bisect import bisect_right
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any, NamedTuple
 
 from ...models import AudienceHeatmap, Transcript
@@ -222,6 +223,53 @@ class Material:
         return "".join(p if _shouted(p) or _key(p) in self._names else p.lower() for p in parts)
 
 
+def named(m: Material, names: Mapping[str, str]) -> Material:
+    """The same episode with people called by their names. `names`: the label of the map -> a name.
+    A model that reads "person 2 smiles" does not know that everybody recognises that smile."""
+    names = {label: name for label, name in names.items() if label and name}
+    if not names:
+        return m
+
+    def of(who: str) -> str:
+        return names.get(who, who)
+
+    def keys(by_person: Mapping[str, Any]) -> dict[str, Any]:
+        return {of(who): value for who, value in by_person.items()}
+
+    # a whole label: "person 1" is also the beginning of "person 12"
+    text = re.compile(rf"(?<!\w)(?:{'|'.join(map(re.escape, names))})(?!\w)")
+
+    def written(line: str) -> str:
+        return text.sub(lambda found: names[found[0]], line)
+
+    return replace(
+        m,
+        shots=[
+            replace(
+                shot,
+                speaks=of(shot.speaks),
+                note=written(shot.note),
+                crops=keys(shot.crops),
+                titled=keys(shot.titled),
+                parts=tuple(
+                    replace(part, crops=keys(part.crops), titled=keys(part.titled))
+                    for part in shot.parts
+                ),
+                smiles=keys(shot.smiles),
+                away=keys(shot.away),
+            )
+            for shot in m.shots
+        ],
+        faces=[
+            replace(face, who=of(face.who), what=written(face.what), never=written(face.never))
+            for face in m.faces
+        ],
+        sounds=[replace(sound, what=written(sound.what)) for sound in m.sounds],
+        cameras={camera: written(what) for camera, what in m.cameras.items()},
+        turns=[(start, end, of(who)) for start, end, who in m.turns],
+    )
+
+
 def _key(part: str) -> str:
     return normalize_token(part)
 
@@ -252,11 +300,13 @@ def clock(t: float) -> str:
     return f"{int(t) // 60}:{int(t) % 60:02d}"
 
 
-def episode_text(m: Material) -> str:
-    """The whole episode for the scout: one clause per line, the speaker when it changes, what is
-    heard besides the words, and the passages the audience replays."""
+def episode_text(m: Material, *, until: float = math.inf) -> str:
+    """The whole episode for the scout, or its start: one clause per line, the speaker when it
+    changes, what is heard besides the words, and the passages the audience replays."""
     lines, speaking = [], ""
     for unit in m.units:
+        if unit.start >= until:
+            break
         who = m.speaker(unit.start, unit.end)
         if who and who != speaking:
             lines.append(f"— {who} —")

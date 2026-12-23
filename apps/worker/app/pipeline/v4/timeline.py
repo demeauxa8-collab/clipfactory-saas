@@ -10,7 +10,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -36,6 +36,7 @@ STRIP_Y, STACK_STRIP_Y = 430, 884
 COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 CAPTION_STAY = 0.22
+BLINK = 120  # milliseconds: a text that comes or goes for less than this only flickers
 _LETTER = 0.43  # width of a bold letter, in shares of its line: the renderer measures the rest
 _MARK = re.compile(r"\s*[.,;:?!…]+$")
 MAX_GAIN = 5.0
@@ -444,19 +445,14 @@ def _captions(
     def stacked(t: float) -> bool:
         return any(p["stack"] and p["at"] <= ms(t) + 20 < p["until"] for p in pictures)
 
-    def height(t: float) -> int:
-        if not stacked(t):
-            return CAPTION_Y
-        return STACK_TITLED_Y if t < dress.strip_until - 0.02 else STACK_Y
-
-    out = []
+    out: list[dict[str, Any]] = []
     for n, group in enumerate(groups):
         text = " ".join(_shown(m, cut, w) for w in group).strip()
         if not text:
             continue
         start, end = group[0].at, group[-1].until + CAPTION_STAY
         after = groups[n + 1][0].at if n + 1 < len(groups) else duration
-        end = min(end if after - end > 0.12 else after, after, duration)
+        end = min(end if (after - end) * 1000 > BLINK else after, after, duration)
         large = any(w.n in dress.big for w in group)
         size = min(BIG_SIZE if large else CAPTION_SIZE, int(980 / (_LETTER * max(1, len(text)))))
         out.append(
@@ -464,12 +460,26 @@ def _captions(
                 "at": ms(start),
                 "until": max(ms(end), ms(start) + 80),
                 "text": text,
-                "y": height(start),
                 "size": size,
                 "style": "big" if large else "word",
                 "words": [{"at": ms(w.at), "text": _written(cut, w)} for w in group],
             }
         )
+    leaves = _strip_leaves(cut, dress, pictures)
+    counts = ms(dress.counter[0][0]) if dress.counter else ms(duration)
+
+    def words_go(picture: dict[str, Any]) -> int:
+        if not picture["stack"]:
+            return CAPTION_Y
+        parted = picture["at"] < leaves or picture["until"] > counts
+        return STACK_TITLED_Y if parted else STACK_Y
+
+    def counter_goes(picture: dict[str, Any]) -> int | None:
+        if not picture["stack"]:
+            return COUNTER_Y
+        return STACK_Y if picture["at"] >= leaves else None
+
+    out = _placed(out, _runs(pictures, words_go))
     for note in dress.notes:
         out.append(
             {
@@ -481,44 +491,94 @@ def _captions(
                 "style": "direction",
             }
         )
-    return out + _counter(dress, duration)
+    return out + _counter(dress, duration, _runs(pictures, counter_goes))
 
 
-def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    if not cut.strip:
-        return []
-    until = ms(_frame(dress.strip_until) / FPS)
-    between = any(
-        p["stack"] and p["at"] < until for p in pictures
-    )  # two faces: the strip parts them
+def _runs(
+    pictures: list[dict[str, Any]], place: Callable[[dict[str, Any]], int | None]
+) -> list[tuple[int, int, int]]:
+    """From when to when a text keeps one place: it moves on a cut, and only when the picture
+    asks for it. `place`: where it goes on a picture, None when there is no room."""
+    out: list[tuple[int, int, int]] = []
+    for picture in pictures:
+        y = place(picture)
+        if y is None:
+            continue
+        if out and out[-1][1:] == (picture["at"], y):
+            out[-1] = (out[-1][0], picture["until"], y)
+        else:
+            out.append((picture["at"], picture["until"], y))
+    return out
+
+
+def _placed(
+    captions: list[dict[str, Any]], screens: list[tuple[int, int, int]]
+) -> list[dict[str, Any]]:
+    """Every word where no face is. One that is said over a cut between two faces and one is
+    written on both sides of it, each time at its place; when one side is only a blink, it keeps
+    the other, and the word it touches on that side fills the blink."""
+    last = len(screens) - 1
+    kept: list[list[list[int]]] = []
+    for caption in captions:
+        start, end = caption["at"], caption["until"]
+        sides = [
+            [max(start, at), end if n == last else min(end, until), y]
+            for n, (at, until, y) in enumerate(screens)
+            if start < until and end > at
+        ]
+        longest = max(sides, key=lambda side: side[1] - side[0])
+        kept.append([s for s in sides if s is longest or s[1] - s[0] >= BLINK])
+    for (a, before), (b, after) in itertools.pairwise(zip(captions, kept, strict=True)):
+        if a["until"] != b["at"]:
+            continue
+        if before[-1][1] == a["until"]:
+            before[-1][1] = after[0][0]
+        else:
+            after[0][0] = before[-1][1]
     return [
         {
-            "at": 0,
+            **caption,
+            "at": at,
             "until": until,
-            "text": cut.strip,
-            "y": STACK_STRIP_Y if between else STRIP_Y,
-            "bare": False,
+            "y": y,
+            "words": [{**w, "at": min(max(w["at"], at), until)} for w in caption["words"]],
         }
+        for caption, sides in zip(captions, kept, strict=True)
+        for at, until, y in sides
     ]
 
 
-def _counter(dress: Dress, duration: float) -> list[dict[str, Any]]:
+def _strip_leaves(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> int:
+    if not cut.strip:
+        return 0
+    return _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+
+
+def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The strip, wherever the eyes are not: it parts two faces, it lies above one."""
+    leaves = _strip_leaves(cut, dress, pictures)
+    runs = _runs(pictures, lambda p: STACK_STRIP_Y if p["stack"] else STRIP_Y)
+    return [
+        {"at": at, "until": min(until, leaves), "text": cut.strip, "y": y, "bare": False}
+        for at, until, y in runs
+        if at < leaves
+    ]
+
+
+def _counter(
+    dress: Dress, duration: float, places: list[tuple[int, int, int]]
+) -> list[dict[str, Any]]:
     """What the clip counts, at the top: it hits every time it changes."""
     out = []
     for n, (t, text) in enumerate(dress.counter):
-        until = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
-        if until > t:
-            size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
-            out.append(
-                {
-                    "at": ms(t),
-                    "until": ms(until),
-                    "text": text,
-                    "y": COUNTER_Y,
-                    "size": size,
-                    "style": "big",
-                }
-            )
+        ends = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
+        size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
+        for begins, leaves, y in places:
+            at, until = max(ms(t), begins), min(ms(ends), leaves)
+            if until - at >= BLINK:
+                out.append(
+                    {"at": at, "until": until, "text": text, "y": y, "size": size, "style": "big"}
+                )
     return out
 
 
@@ -573,23 +633,44 @@ def _sounds(dress: Dress, seconds: dict[str, float]) -> list[dict[str, Any]]:
     return out
 
 
-def _cards(m: Material, cut: Cut, dress: Dress) -> list[dict[str, Any]]:
+def _on_cuts(start: float, end: float, cuts: Sequence[int]) -> tuple[int, int]:
+    """What covers the pictures begins and ends on the cut next to it, when there is one. A frame
+    beside it, the new picture flashes before the screen goes dark, or under it."""
+
+    def on(t: float) -> int:
+        nearest = min(cuts, key=lambda c: abs(c - ms(t)))
+        return nearest if _beside(nearest, ms(t)) else ms(t)
+
+    at, until = on(start), on(end)
+    return at, until if until > at else ms(end)
+
+
+def _beside(cut: int, t: int) -> bool:
+    return abs(cut - t) * FPS <= SAME_CUT * 1000
+
+
+def _cuts(pictures: Sequence[dict[str, Any]]) -> list[int]:
+    return [0, *(p["until"] for p in pictures)]
+
+
+def _cards(
+    m: Material, cut: Cut, dress: Dress, pictures: Sequence[dict[str, Any]]
+) -> list[dict[str, Any]]:
     voice, out = cut.voice, []
     for card in dress.cards:
-        start, end = card_times(card, voice)
+        at, until = _on_cuts(*card_times(card, voice), _cuts(pictures))
         words = [
-            {"at": max(ms(start), ms(w.at)), "text": _shown(m, cut, w)}
+            {"at": max(at, ms(w.at)), "text": _shown(m, cut, w)}
             for w in voice.spoken[card.first - 1 : card.last]
         ]
-        out.append(
-            {
-                "at": ms(start),
-                "until": ms(end),
-                "words": [w for w in words if w["text"]],
-                "on": card.on,
-            }
-        )
+        words = [w for w in words if w["text"]]
+        out.append({"at": at, "until": until, "words": words, "on": card.on})
     return out
+
+
+def _blacks(dress: Dress, pictures: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    edges = [_on_cuts(a, b, _cuts(pictures)) for a, b in dress.blacks]
+    return [{"at": at, "until": until} for at, until in edges]
 
 
 @dataclass(frozen=True)
@@ -633,8 +714,8 @@ def build(
         "bands": _bands(cut, dress, pictures),
         "captions": _captions(m, cut, dress, pictures, duration),
         "sounds": _sounds(dress, sound_seconds),
-        "cards": _cards(m, cut, dress),
-        "blacks": [{"at": ms(a), "until": ms(b)} for a, b in dress.blacks],
+        "cards": _cards(m, cut, dress, pictures),
+        "blacks": _blacks(dress, pictures),
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
         if dress.rewind
         else [],
@@ -657,6 +738,11 @@ def faults(timeline: dict[str, Any]) -> list[str]:
             cx, cy, zoom = view["crop"]
             if not (0 <= cx <= 1 and 0 <= cy <= 1 and zoom >= 1):
                 out.append(f"crop outside the picture at {picture['at']} ms")
+    cuts = _cuts(pictures)
+    for cover in [*timeline["cards"], *timeline["blacks"]]:
+        for t in (cover["at"], cover["until"]):
+            if t not in cuts and any(_beside(cut, t) for cut in cuts):
+                out.append(f"a picture flashes beside what covers it at {t} ms")
     voice = timeline["voice"]
     for a, b in itertools.pairwise(voice):
         if a["at"] + a["to"] - a["from"] > b["at"] + 2:

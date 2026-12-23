@@ -46,6 +46,7 @@ from ..wording import is_weak_word
 PER_CALL = 6  # clips written together: enough to vary, few enough to read each one
 WRITTEN = 10  # texts asked for each clip, so that the refusals leave a choice
 KEPT = 10  # texts of a clip handed to the reader, in the writer's order
+OFFERED = 4  # texts of a clip its owner chooses from
 MAX_WORDS, MAX_CHARS = 14, 80  # 95 % of the real ones are under 13 words and 75 characters
 LINE_CHARS, MAX_LINES = 34, 4  # 95 % of the real lines are shorter than that
 MAX_EMOJIS = 2
@@ -69,6 +70,7 @@ Il pensait gagner contre sa fille... (elle a 6 ans)
 Repasser son permis à 80 ans devrait être OBLIGATOIRE
 Combien gagne vraiment un éboueur ?
 Maud Keller répond aux parents qui la critiquent
+Tonio raconte à Maud Keller sa nuit au poste
 On lui vole 80.000€ pendant sa sieste 😱😱
 La maison à 1€
 Pourquoi les pilotes ne mangent jamais le même plat
@@ -101,7 +103,7 @@ Tu cherches la chose la plus folle du clip, et tu la dis le plus simplement du m
 COMMENT ILS ÉCRIVENT (compté sur deux cents vrais textes)
 - Une seule phrase, d'un souffle : six à dix mots le plus souvent, parfois trois, jamais plus de {words}. Jamais deux moitiés qui se répondent, jamais « et là », « mais », « puis », « sauf que ». Presque jamais de virgule. Tu ne vas pas à la ligne : c'est l'écran qui coupe.
 - Un français simple et entier : « ne… pas » en toutes lettres, « tu es » et jamais « t'es » ou « t'as ». Imiter l'oral ou l'argot sonne faux ; un mot familier de temps en temps, s'il vient tout seul.
-- On sait qui, ou quoi : un nom connu, sinon « ce boulanger », « cette prof », « son patron ». "ce_qu_on_sait" sert à dire qui parle, pas à raconter autre chose que le clip. Sur dix textes d'un clip, un nom connu est dans quatre ou cinq, et {pronouns} au plus commencent par « il » ou « elle ».
+- On sait qui, ou quoi : un nom connu, sinon « ce boulanger », « cette prof », « son patron ». "ce_qu_on_sait" sert à dire qui parle, pas à raconter autre chose que le clip. Sur dix textes d'un clip, un nom connu est dans quatre ou cinq, et {pronouns} au plus commencent par « il » ou « elle ». Quand le brief a "a_mettre_en_avant", ce sont ces noms-là, le premier surtout : les gens s'arrêtent pour eux. S'il y en a deux, un ou deux textes portent les deux : dans un entretien, l'un raconte, répond ou se confie à l'autre.
 - La chose elle-même, jamais l'annonce d'une chose : « un détail », « la réponse », « cette phrase », « ça », « le pire » ne disent rien.
 - Des verbes de tous les jours, au présent : gagne, perd, refuse, répond, explique, traite de, se fait virer, donne son avis. Pas de mot de journaliste ni de roman : « glaçant », « bouleversant », « démolit », « délègue », « face à ».
 - Une majuscule au début, pas de point à la fin, les nombres en chiffres (« 10.000€ », « 12M€ », « 7 ans », « 1h »).
@@ -129,7 +131,7 @@ Voilà le ton de ceux qui montent des clips :
 Pour chaque clip :
 - "faux" : les textes qui disent ce que le clip ne dit pas : une personne, une somme, une cause, un moment, des mots prêtés à quelqu'un. Un texte qui donne envie en promettant ce que le clip ne donne pas est faux aussi.
 - "machine" : ceux qu'aucun clippeur n'aurait tapés : un résumé lisse et complet, une maxime sans personne dedans, un titre de rapport, une image, un contraste arrangé, un mot trop soigné, un faux air de parler. Un vrai texte dit une seule chose, avec un nom, un nombre ou une réaction, et s'arrête là. Sois dur : un sur trois au moins.
-- "ordre" : tous les textes, du meilleur au moins bon. Le meilleur arrête le pouce de quelqu'un qui ne connaît personne dans le clip, et lui donne une raison de rester jusqu'à la dernière phrase. Sur une même chaîne, ce qui marche : quelqu'un à qui il arrive quelque chose, une somme, une phrase qui choque, une chose jamais vue. Ce qui rate : le conseil, la leçon, la question générale. À force égale, le plus simple et le plus court gagne.
+- "ordre" : tous les textes, du meilleur au moins bon. Le meilleur arrête le pouce de quelqu'un qui ne connaît personne dans le clip, et lui donne une raison de rester jusqu'à la dernière phrase. Sur une même chaîne, ce qui marche : quelqu'un à qui il arrive quelque chose, une somme, une phrase qui choque, une chose jamais vue. Ce qui rate : le conseil, la leçon, la question générale. À force égale, le plus simple et le plus court gagne ; et si des noms sont donnés dans "les_gens_les_reconnaissent", un texte qui en porte un passe devant celui qui dit « il », « elle » ou « cet homme ».
 
 Réponds avec un seul objet JSON : {{"clips":[{{"id":str,"faux":["a"],"machine":["b"],"ordre":["c","a","b"],"pourquoi":"dix mots au plus, sur le premier"}}]}}"""  # noqa: E501
 
@@ -270,7 +272,7 @@ _UNITS = dict(
 ) | {"une": 1, "vingts": 20}
 
 
-def _figures(text: str) -> set[float]:
+def numbers_in(text: str) -> set[float]:
     """Every number of a text, in digits or in French words: "12M€", "dix mille", "200"."""
     found = set()
     for digits, scale, half in _DIGITS.findall(text):
@@ -305,8 +307,8 @@ def _secrets(clip_heard: str, answer: str, language: str | None) -> tuple[set[st
     said, told = [_fold(w) for w in _words(clip_heard)], [_fold(w) for w in _words(answer)]
     words = {w for w in _content(answer, language) if said.count(w) <= told.count(w)}
     at = _fold(clip_heard).rfind(_fold(answer)) if answer.strip() else -1
-    before = _figures(clip_heard[:at]) if at >= 0 else set()
-    return words, _figures(answer) - before - {0.0, 1.0}
+    before = numbers_in(clip_heard[:at]) if at >= 0 else set()
+    return words, numbers_in(answer) - before - {0.0, 1.0}
 
 
 # --- the detector ---------------------------------------------------------------
@@ -372,11 +374,11 @@ def tells(
         out.append("il répète la première phrase qu'on entend")
     words, figures = _secrets(heard, answer, language)
     given = [w for w in _words(text) if _fold(w) in mine & words]
-    given += [_plain(n) for n in sorted(_figures(text) & figures)]
+    given += [_plain(n) for n in sorted(numbers_in(text) & figures)]
     if given:
         out.append(f"il donne la réponse : « {', '.join(given[:4])} »")
     bare = {float(n) for n in re.findall(r"\d+", known)}  # "40 balles" about 40 million is a joke
-    unknown = {n for n in _figures(_digits_only(text)) if n > 1} - _figures(known) - bare
+    unknown = {n for n in numbers_in(_digits_only(text)) if n > 1} - numbers_in(known) - bare
     if unknown:
         out.append(
             f"le nombre {_plain(min(unknown))} n'est ni dans le clip ni dans ce qu'on sait de lui"
@@ -454,6 +456,20 @@ def refusals(
 ) -> dict[str, list[str]]:
     """The others, with the reason: to be sent back when a clip is left with too few."""
     return _sorted_out(payload, clips, language)[1]
+
+
+def _forgotten(texts: Iterable[str], stars: Sequence[str]) -> list[str]:
+    said = {_fold(w) for text in texts for w in _words(text)}
+    return [star for star in stars if not said & {_fold(w) for w in _words(star)}]
+
+
+def unnamed(texts: Sequence[str], stars: Sequence[str]) -> str:
+    """What to tell a writer who forgot somebody people stop for, or nothing. A first name or a
+    last name is enough: that is how people write."""
+    forgotten = _forgotten(texts, stars)
+    if not forgotten:
+        return ""
+    return f"aucun de tes textes ne nomme {' ni '.join(forgotten)}, que les gens reconnaissent"
 
 
 def _tight(text: str) -> list[str]:
@@ -568,13 +584,15 @@ def pick_request(
     *,
     seed: int,
     seen: Sequence[str] = (),
+    stars: Sequence[str] = (),
 ) -> str:
     """The reader is told neither who wrote the texts nor what the answer is. `seen`: real texts,
-    so that it knows what people really write."""
+    so that it knows what people really write. `stars`: names that people recognise."""
     return (
         json.dumps(
             {
                 **({"de_vrais_textes": list(seen)} if seen else {}),
+                **({"les_gens_les_reconnaissent": list(stars)} if stars else {}),
                 "clips": [
                     {
                         "id": clip.id,
@@ -643,19 +661,62 @@ def _mould(text: str) -> dict[tuple[int, str], float]:
     }
 
 
-def choose(ranked: Mapping[str, Sequence[str]]) -> dict[str, str]:
+def choose(
+    ranked: Mapping[str, Sequence[str]],
+    *,
+    stories: Sequence[Sequence[str]] = (),
+    stars: Sequence[str] = (),
+) -> dict[str, str]:
     """One text per clip: the reader's first, unless a clip of the batch already has one like it
-    and another text is nearly as good. The clip with the fewest texts chooses first."""
+    and another text is nearly as good. The clip with the fewest texts chooses first.
+
+    `stories`: the clips that are versions of one another. They choose together, for everybody in
+    `stars` to be named by one of them: the reader likes the shortest text best, and it never is
+    the one that says who is talking to whom."""
+    groups = [[name for name in story if ranked.get(name)] for story in stories]
+    alone = [[name] for name in ranked if ranked[name] and not any(name in g for g in groups)]
     chosen: dict[str, str] = {}
     taken: list[dict[tuple[int, str], float]] = []
-    for name in sorted(ranked, key=lambda n: len(ranked[n])):
-
-        def cost(rank: int, text: str) -> float:
-            mine = _mould(text)
-            return rank + sum(w for other in taken for key, w in mine.items() if key in other)
-
-        options = [(cost(rank, text), rank, text) for rank, text in enumerate(ranked[name])]
-        if options:
-            chosen[name] = min(options)[2]
-            taken.append(_mould(chosen[name]))
+    for group in sorted(filter(None, groups + alone), key=lambda g: min(len(ranked[n]) for n in g)):
+        options = itertools.product(*(enumerate(ranked[name]) for name in group))
+        best = min(options, key=lambda picked: _loss(picked, taken, stars))
+        chosen |= {name: text for name, (_, text) in zip(group, best, strict=True)}
+        taken.extend(_mould(text) for _, text in best)
     return {name: chosen[name] for name in ranked if name in chosen}
+
+
+def _loss(
+    picked: Sequence[tuple[int, str]],
+    taken: Sequence[Mapping[tuple[int, str], float]],
+    stars: Sequence[str],
+) -> float:
+    """What these texts cost together: their ranks, a turn of phrase already worn, and more than
+    any rank for a name that none of them gives."""
+    moulds = [_mould(text) for _, text in picked]
+    alike = sum(
+        weight
+        for k, mine in enumerate(moulds)
+        for other in [*taken, *moulds[:k]]
+        for key, weight in mine.items()
+        if key in other
+    )
+    forgotten = len(_forgotten((text for _, text in picked), stars))
+    return sum(rank for rank, _ in picked) + alike + forgotten * len(picked) * KEPT
+
+
+def offered(ranked: Sequence[str], worn: str, stars: Sequence[str] = ()) -> list[str]:
+    """The texts of one clip its owner chooses from: the one it wears, then the reader's best. Each
+    name people stop for is in one of them, as soon as one text of the clip has it."""
+    out = list(dict.fromkeys([worn, *ranked]))[:OFFERED]
+    for star in _forgotten(out, stars):
+        named = next((text for text in ranked if not _forgotten([text], [star])), None)
+        if named and _forgotten(out, [star]):
+            spare = next(k for k in reversed(range(len(out))) if not _needed(out, k, stars))
+            out[spare] = named
+    return out
+
+
+def _needed(texts: Sequence[str], k: int, stars: Sequence[str]) -> bool:
+    """The text a clip wears stays, and so does the only one to give a name."""
+    others = [text for n, text in enumerate(texts) if n != k]
+    return not k or len(_forgotten(others, stars)) > len(_forgotten(texts, stars))

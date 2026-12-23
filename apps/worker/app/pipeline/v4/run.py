@@ -23,7 +23,7 @@ from ...providers.base import ProviderError
 from . import cut as cutting
 from . import dress as dressing
 from . import duel, headline, ideas, opening, passages, scout, straight, timeline
-from .asking import together
+from .asking import together, trusted
 from .cut import Cut
 from .dress import Dress
 from .ideas import Idea
@@ -67,7 +67,6 @@ IDEAS_PER_STORY, MOST_IDEAS = 2, 8  # places that also get bolder ideas
 SPARE_STORIES = 2
 VERSIONS = 2
 OPENING_TRIES = CUT_TRIES = TITLE_TRIES = DRESS_TRIES = 2
-ENOUGH_TITLES = 4  # texts left to choose from; under this, the writer is asked again
 
 
 class NothingToEdit(Exception):
@@ -90,6 +89,7 @@ class Desk:
     send: Send
     brief: dict[str, Any]
     about: str = ""  # who speaks, as the page of the video says it
+    stars: Sequence[str] = ()  # the people of the video that its audience recognises
     dossier: str = ""  # what breaks through for this campaign
     models: str = ""  # real clips taken apart
     seen: str = ""  # real pairs with their result, for the judge
@@ -114,7 +114,7 @@ class Desk:
         """The answer as JSON, or None when the model gives none: the caller goes on without it."""
         async with self._slots:
             try:
-                return await self.send(step, system, text, about)
+                return await self.send(step, trusted(system), text, about)
             except ProviderError as exc:
                 self.silences += 1
                 self.keep(f"silence/{step.name}-{about or 'all'}", f"{exc.kind}: {exc}"[:300])
@@ -139,7 +139,7 @@ class Version:
     cut: Cut
     marks: Marks | None
     faces: list[Face]
-    titles: list[str] = field(default_factory=list)  # texts it can wear at the top, best first
+    titles: list[str] = field(default_factory=list)  # texts for the top, the one it wears first
     dress: Dress | None = None
     timeline: dict[str, Any] = field(default_factory=dict)
 
@@ -186,7 +186,7 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
     if not told:
         raise desk.nothing("no voice was accepted")
     told.sort(key=lambda s: -s.strength)
-    await present(desk, [version for story in told for version in story.versions], who=who)
+    await present(desk, [story.versions for story in told], who=who)
     return told
 
 
@@ -200,7 +200,9 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     scouted, found = await together(
         desk.ask(
             SCOUT,
-            scout.system_prompt(desk.language, replayed=m.heatmap is not None),
+            scout.system_prompt(
+                desk.language, replayed=m.heatmap is not None, stars=bool(desk.stars)
+            ),
             scout.request(m, brief=desk.brief, dossier=desk.dossier, models=desk.models),
         ),
         desk.ask(SPLIT, passages.split_prompt(desk.language), passages.split_request(m)),
@@ -262,7 +264,7 @@ async def _plain(desk: Desk, group: Sequence[Moment]) -> list[Idea]:
     seen = [(place, *ideas.passage(m, place, doubtful=desk.doubtful)) for place in group]
     answer = await desk.ask(
         PLAIN,
-        straight.system_prompt(desk.language),
+        straight.system_prompt(desk.language, stars=bool(desk.stars)),
         straight.request(
             [(place, text) for place, _, text in seen], brief=desk.brief, dossier=desk.dossier
         ),
@@ -275,7 +277,7 @@ async def _bold(desk: Desk, place: Moment) -> list[Idea]:
     spans, text = ideas.passage(desk.m, place, doubtful=desk.doubtful)
     answer = await desk.ask(
         replace(IDEAS, web=desk.web),
-        ideas.system_prompt(desk.language, web=desk.web),
+        ideas.system_prompt(desk.language, web=desk.web, stars=bool(desk.stars)),
         ideas.request(place, text, brief=desk.brief, dossier=desk.dossier, models=desk.models),
         about=str(place.rank + 1),
     )
@@ -352,7 +354,7 @@ async def openings(
     for _ in range(OPENING_TRIES):
         answer = await desk.ask(
             OPENING,
-            opening.system_prompt(desk.language),
+            opening.system_prompt(desk.language, stars=bool(desk.stars)),
             opening.request(idea, text, brief=desk.brief, refused=refused),
             about=name,
         )
@@ -423,18 +425,20 @@ async def _against(desk: Desk, name: str, cut: Cut, marks: Marks | None, first: 
 # --- present --------------------------------------------------------------------
 
 
-async def present(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
+async def present(desk: Desk, stories: Sequence[Sequence[Version]], *, who: str) -> None:
     """What is read and seen besides the voices, down to the timelines. `who` is one of the two
     places a name or a figure at the top may come from; the other is what is heard."""
-    await title(desk, clips, who=who)
+    clips = [clip for versions in stories for clip in versions]
+    await title(desk, stories, who=who)
     await together(*(dress(desk, clip) for clip in clips))
     for clip in clips:
         lay_out(desk, clip)
 
 
-async def title(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
+async def title(desk: Desk, stories: Sequence[Sequence[Version]], *, who: str) -> None:
     """The text at the top of every clip, chosen together so that no two sound alike. A text that a
     reader has not checked is not worn: a clip can go without, it cannot lie."""
+    clips = [clip for versions in stories for clip in versions]
     asked = [
         headline.Clip(
             clip.name,
@@ -448,7 +452,14 @@ async def title(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
     refused: dict[str, list[str]] = {}
     system = headline.system_prompt(desk.language)
     for _ in range(TITLE_TRIES):
-        groups = _groups([clip for clip in asked if len(texts[clip.id]) < ENOUGH_TITLES])
+        groups = _groups(
+            [
+                clip
+                for clip in asked
+                if len(texts[clip.id]) < headline.OFFERED
+                or headline.unnamed(texts[clip.id], desk.stars)
+            ]
+        )
         answers = await together(
             *(
                 desk.ask(
@@ -463,14 +474,16 @@ async def title(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
         for group, answer in zip(groups, answers, strict=True):
             refused |= headline.refusals(answer, group, language=desk.language)
             for name, found in headline.parse(answer, group, language=desk.language).items():
-                texts[name] = list(dict.fromkeys([*texts[name], *found]))[: headline.KEPT]
+                texts[name] = list(dict.fromkeys([*found, *texts[name]]))[: headline.KEPT]
+                if texts[name] and (forgot := headline.unnamed(texts[name], desk.stars)):
+                    refused.setdefault(name, []).append(forgot)
     groups = _groups([clip for clip in asked if texts[clip.id]])
     answers = await together(
         *(
             desk.ask(
                 PICK,
                 headline.pick_prompt(),
-                headline.pick_request(texts, group, seed=desk.seed),
+                headline.pick_request(texts, group, seed=desk.seed, stars=desk.stars),
                 about=group[0].id,
             )
             for group in groups
@@ -481,10 +494,12 @@ async def title(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
         if answer is not None:
             mine = {clip.id: texts[clip.id] for clip in group}
             ranked |= headline.pick_parse(answer, mine, seed=desk.seed)
-    chosen = headline.choose(ranked)
+    names = [[clip.name for clip in versions] for versions in stories]
+    chosen = headline.choose(ranked, stories=names, stars=desk.stars)
     for clip in clips:
-        clip.titles = ranked.get(clip.name, [])
-        clip.cut = replace(clip.cut, strip=headline.lines(chosen.get(clip.name, "")))
+        worn = chosen.get(clip.name, "")
+        clip.titles = headline.offered(ranked[clip.name], worn, desk.stars) if worn else []
+        clip.cut = replace(clip.cut, strip=headline.lines(worn))
     desk.keep("titles", {"ranked": ranked, "chosen": chosen, "refused": refused})
 
 
@@ -498,13 +513,17 @@ async def dress(desk: Desk, clip: Version) -> None:
     for _ in range(DRESS_TRIES):
         answer = await desk.ask(
             DRESS,
-            dressing.system_prompt(desk.moods, mirrors=desk.m.mirrors),
+            dressing.system_prompt(
+                desk.moods, mirrors=desk.m.mirrors, stars=bool(desk.stars)
+            ),
             dressing.request(
                 clip.cut, desk.m, clip.faces, brief=desk.brief, previous=previous, problems=problems
             ),
             about=clip.name,
         )
-        shown = dressing.parse(answer, desk.m, clip.cut, clip.faces, desk.moods)
+        shown = dressing.parse(
+            answer, desk.m, clip.cut, clip.faces, desk.moods, stars=desk.stars
+        )
         desk.keep(
             f"dress/{clip.name}", {"answer": answer, "left": shown.problems if shown else None}
         )

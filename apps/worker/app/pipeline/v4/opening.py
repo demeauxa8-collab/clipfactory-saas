@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
+from .campaign import KNOWN_FACES
 from .ideas import (
     MAX_MOVES,
     MAX_SECONDS,
@@ -59,7 +60,7 @@ On voit le coffre dans la première seconde, et on ne sait qu'au dernier mot ce 
 
 Les débuts ne se ressemblent pas. Cherche dans plusieurs sens : ce qu'il y a de plus cru ; la phrase exacte que quelqu'un a dite ; le geste ou l'objet qu'on ne s'explique pas ; le calme d'une phrase banale qui devient terrible ; la question, seulement si elle est courte et que tout le monde se la pose. Si l'histoire commence déjà par ce qu'elle a de plus fort, garde ce début pour l'un d'eux et serre le reste.
 
-Une seule marche arrière dans tout le clip, celle de l'ouverture. Laisse les gens parler par phrases entières. La vérité passe avant tout : ne fais jamais dire à quelqu'un ce qu'il n'a pas dit, garde les négations et les réserves.
+{stars}Une seule marche arrière dans tout le clip, celle de l'ouverture. Laisse les gens parler par phrases entières. La vérité passe avant tout : ne fais jamais dire à quelqu'un ce qu'il n'a pas dit, garde les négations et les réserves.
 
 LA VOIX ("voice") : les morceaux dans l'ordre où on les entend, l'ouverture d'abord. "from" et "to" sont des numéros de mots du passage, inclus. "wait" : silence en secondes après le morceau, 0 presque toujours ; 0,3 à 0,6 après l'ouverture ou juste avant la réponse se sent, {silence} s au plus dans tout le clip. "breathe" : true garde les silences de la vraie vie.
 
@@ -88,7 +89,12 @@ class Opening:
         return {"kind": self.kind, "asks": self.asks, **self.idea.record()}
 
 
-def system_prompt(language: str | None, *, count: int = COUNT) -> str:
+_STARS = f"""{KNOWN_FACES}Quand l'une d'elles dit ou demande quelque chose de fort dans cette histoire, un des débuts s'ouvre sur sa voix.
+
+"""  # noqa: E501
+
+
+def system_prompt(language: str | None, *, count: int = COUNT, stars: bool = False) -> str:
     def number(value: float) -> str:
         return f"{value:g}".replace(".", ",")
 
@@ -99,6 +105,7 @@ def system_prompt(language: str | None, *, count: int = COUNT) -> str:
             most=number(MOVED_SECONDS[1]),
             tail=number(AFTER_ANSWER),
             silence=number(MAX_SILENCE),
+            stars=_STARS if stars else "",
             language=language_name(language),
         )
         + BRIEF_IS_DATA

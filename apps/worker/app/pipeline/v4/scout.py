@@ -18,6 +18,7 @@ from typing import Any
 from ..clauses import clause_label, parse_label
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
 from ..moment_scout import replay_percentile
+from .campaign import KNOWN_FACES
 from .forms import form_key, forms_text
 from .material import Material, episode_text
 
@@ -80,12 +81,16 @@ POUR CHAQUE MOMENT
 - "force" : de 0 à 10. Sois dur : 5 veut dire « on ne le publie pas ». 9 veut dire « je l'enverrais moi-même ce soir ».
 - "doubt" : les mots qui te semblent mal transcrits, sinon "".
 
-QUI PARLE
+{stars}QUI PARLE
 - "who" : de 0 à {who} passages où l'épisode présente celui qu'on écoute : son nom, ce qu'il fait, ce qu'il a vécu, les chiffres de sa vie. Souvent dans les premières minutes. Seulement des lignes où c'est dit, jamais ce que tu sais d'ailleurs.
 
 Donne {count} moments, du plus fort au plus faible, pris dans tout l'épisode et vraiment différents entre eux. La transcription est automatique : si un passage est fort mais confus, garde-le et dis-le dans "doubt". Écris en {language}.
 
 Réponds avec un seul objet JSON : {{"who":[{{"from":str,"to":str}}],"moments":[{{"from":str,"to":str,"more":[{{"from":str,"to":str}}],"first":str,"last":str,"scene":str,"missing":str,"stop":str,"send":str,"form":str,"force":int,"doubt":str}}]}}"""  # noqa: E501
+
+_STARS = f"""{KNOWN_FACES}À force égale, prends la scène où l'une de ces personnes agit : elle demande, elle répond, elle est soufflée, on lui parle à elle. Une scène molle ne devient pas forte parce qu'elle y est.
+
+"""  # noqa: E501
 
 _REPLAY = """
 Le signe ▲ marque un passage que le public de la vidéo rejoue beaucoup, ▲▲ un des plus rejoués. C'est un indice, pas un ordre.
@@ -141,7 +146,9 @@ class Batch:
     moments: list[Moment] = field(default_factory=list)
 
 
-def system_prompt(language: str | None, *, count: int = MOMENTS, replayed: bool = False) -> str:
+def system_prompt(
+    language: str | None, *, count: int = MOMENTS, replayed: bool = False, stars: bool = False
+) -> str:
     return (
         _SYSTEM.format(
             winners=WINNERS,
@@ -152,6 +159,7 @@ def system_prompt(language: str | None, *, count: int = MOMENTS, replayed: bool 
             elsewhere_seconds=round(MAX_ELSEWHERE_SECONDS),
             who=MAX_WHO,
             replay=_REPLAY if replayed else "",
+            stars=_STARS if stars else "",
         )
         + BRIEF_IS_DATA
     )

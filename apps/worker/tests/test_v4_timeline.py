@@ -101,6 +101,29 @@ def test_a_sentence_alone_on_the_screen_waits_for_the_strip_to_leave():
     assert card["at"] <= card["words"][0]["at"] < card["words"][-1]["at"] < card["until"]
 
 
+END = len(CUT.voice.spoken)
+
+
+@pytest.mark.parametrize(("first", "last"), [(19, 23), (20, 24), (END - 3, END)])
+def test_a_card_and_the_cut_next_to_it_are_one(first, last):
+    """One frame between the two, and the new picture flashes before the sentence or after it."""
+    line = built(plain(cards=[{"from": first, "to": last, "on": "face"}]))
+    (card,) = line["cards"]
+    cuts = [0, *(p["until"] for p in line["pictures"])]
+    for edge in (card["at"], card["until"]):
+        away = min(abs(edge - c) for c in cuts)
+        assert away == 0 or away > timeline.SAME_CUT * 1000 / timeline.FPS
+    assert card["at"] <= card["words"][0]["at"] < card["until"]
+    assert timeline.faults(line) == []
+
+
+def test_a_card_as_short_as_the_beat_around_a_cut_keeps_its_length():
+    cuts = [0, 1000, 5000]
+    assert timeline._on_cuts(0.9, 1.12, cuts) == (1000, 1120)
+    assert timeline._on_cuts(1.04, 4.9, cuts) == (1000, 5000)
+    assert timeline._on_cuts(1.3, 4.0, cuts) == (1300, 4000)
+
+
 def test_one_caption_at_a_time_in_lowercase():
     words = [c for c in built(plain())["captions"] if c["style"] == "word"]
     assert all(a["until"] <= b["at"] for a, b in pairwise(words))
@@ -114,6 +137,29 @@ def test_the_strip_and_the_counter_never_share_a_place():
     assert [c["text"] for c in big] == ["3 erreurs", "2 erreurs"]
     assert big[0]["until"] == big[1]["at"] and big[1]["until"] == line["duration"]
     assert line["bands"][0]["y"] - big[0]["y"] > 120
+
+
+def test_a_counter_never_lies_on_the_face_at_the_top_of_a_divided_screen():
+    """Between the two, where the strip was: the words then move up, as they did for it."""
+    counts = [{"at": "13", "text": "1/3"}, {"at": "31", "text": "2/3"}]
+    asked = plain(counter=counts)
+    asked["pictures"][2] = split(13)
+    line = built(asked)
+    count = [(c["text"], c["y"]) for c in line["captions"] if c["style"] == "big"]
+    between, above = timeline.STACK_Y, timeline.COUNTER_Y
+    assert count == [("1/3", between), ("1/3", above), ("2/3", above)]
+    shared = line["pictures"][2]
+    assert {
+        c["y"]
+        for c in line["captions"]
+        if c["style"] == "word" and shared["at"] <= c["at"] < shared["until"]
+    } == {timeline.STACK_TITLED_Y}
+    # while the strip parts the faces there is no room for both: it waits for it to leave
+    first = plain(strip_until="7", counter=[{"at": "1", "text": "1/3"}])
+    first["pictures"][0] = split(1)
+    line = built(first)
+    (counter,) = (c for c in line["captions"] if c["style"] == "big")
+    assert (counter["at"], counter["until"]) == (line["bands"][0]["until"], line["duration"])
 
 
 def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
@@ -214,6 +260,82 @@ def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
     assert line["bands"][0]["y"] == timeline.STACK_STRIP_Y
 
 
+def split(at, **more):
+    return picture(at, **{"with": picture(1, "R1", who="Bastien"), **more})
+
+
+def test_the_strip_never_lies_on_the_eyes():
+    """Between two faces on a divided screen, above them on a single one: it follows the picture."""
+    asked = plain(strip_until="10")
+    asked["pictures"][1] = split(7)
+    line, first = built(asked), built(asked)["pictures"][0]
+    leaves = timeline._frame(dressed(asked).strip_until) / timeline.FPS
+    assert [band["y"] for band in line["bands"]] == [timeline.STRIP_Y, timeline.STACK_STRIP_Y]
+    assert [(band["at"], band["until"]) for band in line["bands"]] == [
+        (0, first["until"]),
+        (first["until"], timeline.ms(leaves)),
+    ]
+
+
+def test_the_strip_leaves_on_the_cut_beside_it():
+    asked = plain(strip_until="7+0.1")
+    asked["pictures"][0] = split(1)
+    line = built(asked)
+    (band,) = line["bands"]
+    assert (band["at"], band["until"]) == (0, line["pictures"][0]["until"])
+
+
+def test_a_word_said_over_a_cut_is_never_written_on_a_face():
+    """Two faces then one: the word has its place on each side of the cut."""
+    two, one = timeline.STACK_TITLED_Y, timeline.CAPTION_Y
+
+    def placed(*captions):
+        said = [
+            {"at": at, "until": until, "text": "demain", "words": [{"at": at, "text": "demain"}]}
+            for at, until in captions
+        ]
+        out = timeline._placed(said, [(0, 1000, two), (1000, 3000, one)])
+        assert all(c["at"] <= w["at"] <= c["until"] for c in out for w in c["words"])
+        return [(c["at"], c["until"], c["y"]) for c in out]
+
+    assert placed((0, 900), (1000, 1500)) == [(0, 900, two), (1000, 1500, one)]
+    assert placed((600, 1400)) == [(600, 1000, two), (1000, 1400, one)]
+    # a few frames beside the cut it waits for it, and the word before it stays until then
+    assert placed((500, 900), (900, 1500)) == [(500, 1000, two), (1000, 1500, one)]
+    assert placed((100, 500), (900, 1500)) == [(100, 500, two), (1000, 1500, one)]
+    # or it leaves on it, and the word after it takes its place
+    assert placed((500, 1100), (1100, 1500)) == [(500, 1000, two), (1000, 1500, one)]
+    assert placed((500, 1100), (1400, 1500)) == [(500, 1000, two), (1400, 1500, one)]
+    # as short as the beat around the cut, it still has one side; the last word may outlive the clip
+    assert placed((920, 1100)) == [(1000, 1100, one)]
+    assert placed((2900, 3080)) == [(2900, 3080, one)]
+
+
+def test_every_word_of_a_clip_has_the_place_of_the_picture_under_it():
+    asked = plain(strip_until="7")
+    asked["pictures"][0], asked["pictures"][3] = split(1), split(19, size="close")
+    line = built(asked)
+    leaves = line["bands"][-1]["until"]
+    for caption in line["captions"]:
+        for shown in line["pictures"]:
+            if caption["at"] < shown["until"] and caption["until"] > shown["at"]:
+                between = timeline.STACK_TITLED_Y if shown["at"] < leaves else timeline.STACK_Y
+                assert caption["y"] == (between if shown["stack"] else timeline.CAPTION_Y)
+
+
+def test_a_divided_screen_opens_the_clip_or_waits_for_the_strip_to_leave():
+    def told(strip_until, *pictures):
+        payload = plain(strip_until=strip_until)
+        payload["pictures"][: len(pictures)] = pictures
+        return any("tombe sur les yeux" in p for p in dressed(payload).problems)
+
+    assert told("13", picture(1), split(7))
+    assert told("13", split(1), picture(7, size="close"))
+    assert not told("7", split(1), picture(7, size="close"))
+    assert not told("7+0.1", split(1), picture(7, size="close"))
+    assert not told("7", picture(1), split(7))
+
+
 def test_one_person_is_never_on_both_halves_of_the_screen():
     asked = plain()
     asked["pictures"][2]["with"] = {"show": "live", "who": "Odile", "size": "close"}
@@ -258,6 +380,14 @@ def test_a_name_keeps_its_capital_and_a_sentence_loses_its_own():
     timed = [w for c in line["captions"] for w in c["words"]]
     assert [w["text"] for w in timed][:6] == ["Un", "jour", "Marie", "appelle", "son", "frère."]
     assert all(a["at"] < b["at"] for a, b in pairwise(timed))
+
+
+def test_a_picture_that_flashes_beside_a_card_or_a_black_is_named():
+    line = built(plain())
+    cut = line["pictures"][2]["at"]
+    for kind in ("cards", "blacks"):
+        spoilt = {**line, kind: [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]}
+        assert any("flashes" in f for f in timeline.faults(spoilt))
 
 
 def test_an_impossible_description_is_named():
@@ -367,3 +497,21 @@ def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut()
     for a, b in pairwise(line["pictures"]):
         jumped = abs(a["from"] + a["until"] - a["at"] - b["from"]) <= 40
         assert not (a["until"] - a["at"] <= 200 and jumped and a["crop"] != b["crop"]), a
+
+
+def test_a_face_that_people_recognise_is_seen_before_the_third_second():
+    def late(payload, stars=("Bastien",), faces=None):
+        shown = dressing.parse(payload, M, CUT, M.faces if faces is None else faces, stars=stars)
+        return [problem for problem in shown.problems if "reconnaissent" in problem]
+
+    payload = plain()
+    assert late(payload) and not late(payload, stars=()) and not late(payload, stars=("Odile",))
+    assert not late(payload, faces=[])  # nobody is asked for a picture that does not exist
+    under = plain()
+    under["pictures"][0]["with"] = picture(1, "R1", who="Bastien")
+    assert not late(under)
+    answer = plain()
+    answer["pictures"][1] = picture(4, "R1", who="Bastien")
+    assert not late(answer)
+    answer["pictures"][1] = picture(8, "R1", who="Bastien")
+    assert late(answer)

@@ -135,7 +135,7 @@ def test_a_language_nobody_counted_still_has_its_facts_checked():
     ],
 )
 def test_a_number_is_the_same_in_letters_and_in_digits(text, found):
-    assert found in h._figures(text)
+    assert found in h.numbers_in(text)
 
 
 # --- the text itself --------------------------------------------------------------
@@ -274,3 +274,48 @@ def test_a_much_better_text_is_kept_even_if_it_looks_like_another():
         "b": ["Odile Keller vend sa boutique"],
     }
     assert h.choose(ranked)["a"] == "Odile Keller perd 10.000€"  # a name may come back
+
+
+def test_every_known_name_is_in_one_of_the_texts():
+    texts = ["Basile raconte sa nuit au poste", "La dette de sa mère 😳"]
+    assert h.unnamed(texts, []) == "" == h.unnamed(texts, ["Basile Quéré"])
+    assert "Odile Marchetti," in h.unnamed(texts, ["Basile Quéré", "Odile Marchetti"])
+    assert "Basile" not in h.unnamed(texts, ["Basile Quéré", "Odile Marchetti"])
+    assert "Basile Quéré ni Odile Marchetti" in h.unnamed([], ["Basile Quéré", "Odile Marchetti"])
+    assert h.unnamed(["QUÉRÉ craque"], ["Basile Quéré"]) == ""
+
+
+WHO = ["Basile Quéré", "Odile Marchetti"]
+
+
+def test_one_version_of_a_story_says_who_is_talking_to_whom():
+    ranked = {
+        "s-1": ["Basile dort au poste 😳", "Le pire poste de Lyon", "Basile parle à Odile"],
+        "s-2": ["Une nuit au poste", "Odile Marchetti écoute Basile", "Dormir au poste c'est fou"],
+        "t-1": ["Le prix d'un cercueil", "Odile Marchetti choisit son cercueil"],
+    }
+    stories = [["s-1", "s-2"], ["t-1"]]
+    chosen = h.choose(ranked, stories=stories, stars=WHO)
+    assert chosen == {
+        "s-1": ranked["s-1"][0],
+        "s-2": ranked["s-2"][1],
+        "t-1": ranked["t-1"][1],  # nobody names the other one: the best of those that name one
+    }
+    assert h.choose(ranked, stories=stories) == {name: of[0] for name, of in ranked.items()}
+
+
+def test_a_story_without_a_text_leaves_the_others_their_choice():
+    ranked = {"s-1": [], "s-2": ["Une nuit au poste"], "t-1": ["Le prix d'un cercueil"]}
+    chosen = h.choose(ranked, stories=[["s-1", "s-2"], ["gone"]], stars=WHO)
+    assert chosen == {"s-2": "Une nuit au poste", "t-1": "Le prix d'un cercueil"}
+
+
+def test_the_owner_can_choose_a_text_with_each_known_name():
+    plain = [f"Le poste numéro {n}" for n in range(8)]
+    assert h.offered(plain, plain[2], WHO) == [plain[2], plain[0], plain[1], plain[3]]
+    named = [*plain, "Odile écoute", "Basile Quéré se tait", "Basile parle à Odile"]
+    given = h.offered(named, plain[0], WHO)
+    assert given[0] == plain[0] and len(given) == h.OFFERED
+    assert h.unnamed(given, WHO) == "" and "Odile écoute" in given
+    assert h.offered(named, "Basile Quéré se tait", WHO)[-1] == "Odile écoute"
+    assert h.offered([], "Un seul", WHO) == ["Un seul"]

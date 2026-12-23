@@ -10,6 +10,7 @@ from v4_story import material
 
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import run, timeline
+from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
 # Three invented stories, twelve sentences of six words each.
@@ -66,9 +67,11 @@ class Model:
 
     def __init__(self, *, silent=(), refuses=None):
         self.silent, self.refuses, self.asked = set(silent), refuses, []
+        self.told = {}  # step -> the first words of its instructions
 
     async def __call__(self, step, system, text, about):
         self.asked.append((step.name, about))
+        self.told.setdefault(step.name, set()).add(system.split("\n\n")[0])
         if step.name in self.silent:
             raise ProviderError("nobody there", kind="timeout")
         return getattr(self, step.name)(text)
@@ -160,10 +163,10 @@ def _data(text):
     return json.loads(text[: text.rindex("}") + 1])
 
 
-def edited(model, *, stories=2, **more):
+def edited(model, *, stories=2, versions=2, **more):
     papers = {}
     desk = run.Desk(M, model, {"sujet": "essai"}, keep=papers.__setitem__, **more)
-    return asyncio.run(run.edit(desk, stories=stories)), papers
+    return asyncio.run(run.edit(desk, stories=stories, versions=versions)), papers
 
 
 def test_an_episode_becomes_stories_with_two_versions_each():
@@ -345,3 +348,58 @@ def test_only_a_writer_with_the_web_is_told_to_search():
     edited(Watched(), stories=1)
     edited(Watched(), stories=1, web=True)
     assert set(seen) == {(False, False), (True, True)}
+
+
+def test_everybody_who_chooses_is_told_whose_face_stops_a_thumb():
+    told = {}
+
+    class Watched(Model):
+        async def __call__(self, step, system, text, about):
+            told.setdefault(step.name, set()).add("QUI LES GENS RECONNAISSENT" in system)
+            return await super().__call__(step, system, text, about)
+
+    edited(Watched(), stories=1)
+    assert set().union(*told.values()) == {False}
+    told.clear()
+    edited(Watched(), stories=1, stars=["Bastien"])
+    assert {name for name, seen in told.items() if seen == {True}} == {
+        "scout", "plain", "ideas", "opening", "dress"
+    }
+
+
+def test_a_writer_who_forgets_the_known_name_is_asked_again_once():
+    asked = []
+
+    class Forgetful(Model):
+        def title(self, text):
+            asked.append(_data(text)["clips"])
+            return super().title(text)
+
+        def pick(self, text):
+            assert _data(text)["les_gens_les_reconnaissent"] == ["Bastien Delorme"]
+            return super().pick(text)
+
+    told, _ = edited(Forgetful(), stories=3, stars=["Bastien Delorme"])
+    assert len(asked) == 2 and len(asked[0]) == 6
+    assert len(asked[1]) == 4  # the shop's own texts name him
+    assert all("ne nomme Bastien Delorme" in clip["textes_refuses"][-1] for clip in asked[1])
+    assert all(v.cut.strip for story in told for v in story.versions)
+
+
+def test_a_known_face_that_is_missing_is_asked_for():
+    asked = []
+
+    class Alone(Model):
+        def dress(self, text):
+            asked.append(_data(text).get("a_corriger", []))
+            return super().dress(text)
+
+    edited(Alone(), stories=1, versions=1, stars=["Bastien"])
+    assert asked[0] == [] and "Bastien : les gens reconnaissent" in str(asked[1:])
+
+
+def test_every_instruction_begins_with_the_words_of_the_founder():
+    model = Model()
+    edited(model)
+    assert all(first == {TRUST} for first in model.told.values())
+    assert len(model.told) == 11  # one per step of the editor
