@@ -86,6 +86,8 @@ async def test_openrouter_reads_words_nested_in_segments(monkeypatch, tmp_path):
     (402, {"error": "insufficient credits"}, "openrouter_transcription_http_402"),
     (200, {"text": "sans mots", "segments": []}, "openrouter_transcription_no_word_timestamps"),
     (200, {"text": " ", "segments": []}, "transcription_no_speech"),
+    # Only an empty text says that nobody speaks.
+    (200, {"error": {"code": 502}}, "openrouter_transcription_no_word_timestamps"),
 ])
 async def test_openrouter_failures_are_explicit(monkeypatch, tmp_path, status, payload, message):
     audio = tmp_path / "audio.mp3"

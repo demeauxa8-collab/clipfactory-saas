@@ -477,7 +477,8 @@ async def _transcribe_openrouter(
     if not raw_words and isinstance(payload.get("segments"), list):
         raw_words = [w for s in payload["segments"] for w in (s.get("words") or [])]
     if not raw_words:
-        if not (payload.get("text") or "").strip():
+        text = payload.get("text")
+        if text is not None and not text.strip():
             raise NoSpeechError
         raise RuntimeError("openrouter_transcription_no_word_timestamps")
     return build_transcript(text=payload.get("text") or "", raw_words=raw_words,
