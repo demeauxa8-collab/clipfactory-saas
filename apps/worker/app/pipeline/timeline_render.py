@@ -42,7 +42,8 @@ async def render_timeline_candidate(
     try:
         line = read_timeline(timeline)
         rendered = await render_timeline(
-            line, source=source, out_path=str(output), workdir=str(output.parent))
+            line, source=source, out_path=str(output), workdir=str(output.parent),
+            own_cameras=True)
         quality = await validate_rendered_clip(
             path=str(output), expected_duration_seconds=line.seconds,
             expected_width=WIDTH, expected_height=HEIGHT, expected_fps=line.fps,
@@ -62,6 +63,7 @@ async def render_timeline_candidate(
         "source_sha256": source_sha256, "output_sha256": digest,
         "timeline": _portable(timeline),
         "music_sha256": file_sha256(line.music.file) if line.music else None,
+        "pictures": rendered.pictures,
         "technical_qc": asdict(quality),
         "render": {"loudness_lufs": rendered.loudness_lufs, "took_seconds": rendered.took},
     }

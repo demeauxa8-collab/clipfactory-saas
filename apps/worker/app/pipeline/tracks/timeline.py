@@ -84,6 +84,7 @@ class View:
     freeze: bool = False
     share: float = 1.0        # of the height of the screen
     mirror: bool = False      # left for right, once it is framed
+    writing: bool = False     # something can be read in it: it is never mirrored
 
 
 @dataclass(frozen=True)
@@ -338,6 +339,7 @@ def _view(fields: _Fields, *, share: bool = False) -> View:
         freeze=fields.flag("freeze"),
         share=fields.number("share", 0.2, 0.8, 0.5) if share else 1.0,
         mirror=fields.flag("mirror"),
+        writing=fields.flag("writing"),
     )
 
 
