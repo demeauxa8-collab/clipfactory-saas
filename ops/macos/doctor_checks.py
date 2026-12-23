@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -94,3 +95,13 @@ def yt_dlp_freshness(
         warnings.append(f"requirements.lock pins {pinned}")
     detail = f"{version} ({age} days old)"
     return detail + (" WARN: " + "; ".join(warnings) if warnings else "")
+
+
+def native_tool_state(tool: Path, run: Callable[..., str], without: str) -> str:
+    """Detail for the doctor. The worker does without these tools, so it only warns."""
+    if not tool.is_file():
+        return f"WARN: not built (apps/worker/scripts/build_native.sh), {without}"
+    try:
+        return run(str(tool), "--check").strip()
+    except Exception:  # noqa: BLE001 - whatever the reason, the answer is the same
+        return f"WARN: built but macOS does not answer it, {without}"

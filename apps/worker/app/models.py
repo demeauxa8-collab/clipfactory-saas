@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from .pipeline.face_map import FaceMap
 
 SegmentRole = Literal["setup", "transition", "payoff", "single"]
 ArcType = Literal[
@@ -20,6 +23,8 @@ ArcType = Literal[
     "question_revelation",
     "decision_consequence",
     "continuous",
+    # Planned edit of several distant beats (pipeline/montage_editor.py)
+    "montage",
 ]
 
 
@@ -321,6 +326,8 @@ class JobContext:
     target_clip_count: int
     workdir: str
     run_token: str = ""
+    # Without a plan: the customer watches marked copies and never receives the clean file.
+    on_trial: bool = False
 
     # Filled as the pipeline progresses
     source_path: str | None = None
@@ -331,8 +338,14 @@ class JobContext:
     # Bonus signal, absent far more often than not (young video, few views,
     # non-YouTube source, network down). Never gate a step on it.
     audience_heatmap: AudienceHeatmap | None = None
+    # Faces measured on the shots of the clips; None until then, or without the tool.
+    face_map: FaceMap | None = None
+    # Set when the tool failed: trying again would cost its time limit once more.
+    face_map_failed: bool = False
     # ISO 639-1 code declared by the platform, handed to the ASR (None = auto).
     source_language: str | None = None
+    # Funnel of the editorial selection (rounds, rejections, repairs), when used.
+    editorial_report: dict[str, Any] | None = None
     story_arcs: list[StoryArc] = field(default_factory=list)
     montage_candidates: list[MontageCandidate] = field(default_factory=list)
 
@@ -348,6 +361,8 @@ class JobContext:
     # Provider tracking
     primary_provider: str = ""
     fallback_used: bool = False
+    # The last bug met on one passage; raised when no other passage could be delivered.
+    crash: Exception | None = None
     model_trace: dict[str, Any] = field(default_factory=dict)
 
 
