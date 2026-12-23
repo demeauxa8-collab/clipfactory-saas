@@ -532,6 +532,8 @@ async def transcribe(
                     "openrouter", settings.openrouter_transcribe_model,
                     lambda: _transcribe_openrouter(audio_path, settings, language),
                 )
+            except NoSpeechError:
+                raise  # an answer, not a failure: whisper-1 would bill the same silence
             except Exception as exc:
                 if not can_fall_back("openrouter", exc):
                     raise
