@@ -237,6 +237,44 @@ def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
     assert line["bands"][0]["y"] == timeline.STACK_STRIP_Y
 
 
+def split(at, **more):
+    return picture(at, **{"with": picture(1, "R1", who="Bastien"), **more})
+
+
+def test_the_strip_never_lies_on_the_eyes():
+    """Between two faces on a divided screen, above them on a single one: it follows the picture."""
+    asked = plain(strip_until="10")
+    asked["pictures"][1] = split(7)
+    line, first = built(asked), built(asked)["pictures"][0]
+    leaves = timeline._frame(dressed(asked).strip_until) / timeline.FPS
+    assert [band["y"] for band in line["bands"]] == [timeline.STRIP_Y, timeline.STACK_STRIP_Y]
+    assert [(band["at"], band["until"]) for band in line["bands"]] == [
+        (0, first["until"]),
+        (first["until"], timeline.ms(leaves)),
+    ]
+
+
+def test_the_strip_leaves_on_the_cut_beside_it():
+    asked = plain(strip_until="7+0.1")
+    asked["pictures"][0] = split(1)
+    line = built(asked)
+    (band,) = line["bands"]
+    assert (band["at"], band["until"]) == (0, line["pictures"][0]["until"])
+
+
+def test_a_divided_screen_opens_the_clip_or_waits_for_the_strip_to_leave():
+    def told(strip_until, *pictures):
+        payload = plain(strip_until=strip_until)
+        payload["pictures"][: len(pictures)] = pictures
+        return any("tombe sur les yeux" in p for p in dressed(payload).problems)
+
+    assert told("13", picture(1), split(7))
+    assert told("13", split(1), picture(7, size="close"))
+    assert not told("7", split(1), picture(7, size="close"))
+    assert not told("7+0.1", split(1), picture(7, size="close"))
+    assert not told("7", picture(1), split(7))
+
+
 def test_one_person_is_never_on_both_halves_of_the_screen():
     asked = plain()
     asked["pictures"][2]["with"] = {"show": "live", "who": "Odile", "size": "close"}

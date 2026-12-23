@@ -485,21 +485,22 @@ def _captions(
 
 
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The strip, wherever the eyes are not: it parts two faces, it lies above one."""
     if not cut.strip:
         return []
-    until = ms(_frame(dress.strip_until) / FPS)
-    between = any(
-        p["stack"] and p["at"] < until for p in pictures
-    )  # two faces: the strip parts them
-    return [
-        {
-            "at": 0,
-            "until": until,
-            "text": cut.strip,
-            "y": STACK_STRIP_Y if between else STRIP_Y,
-            "bare": False,
-        }
-    ]
+    _, until = _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))
+    out: list[dict[str, Any]] = []
+    for picture in pictures:
+        if picture["at"] >= until:
+            break
+        y, leaves = STACK_STRIP_Y if picture["stack"] else STRIP_Y, min(picture["until"], until)
+        if out and out[-1]["y"] == y:
+            out[-1]["until"] = leaves
+        else:
+            out.append(
+                {"at": picture["at"], "until": leaves, "text": cut.strip, "y": y, "bare": False}
+            )
+    return out
 
 
 def _counter(dress: Dress, duration: float) -> list[dict[str, Any]]:

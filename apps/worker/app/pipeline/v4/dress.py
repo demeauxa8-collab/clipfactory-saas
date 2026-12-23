@@ -55,7 +55,7 @@ CE QUI COMPTE. Ce sont les mots qui font percer. L'image est là pour qu'on n'en
 - "who" : la personne à cadrer. "size" : "wide" | "medium" | "close".
 - "move" : "still" | "push" (se rapproche doucement : la tension monte) | "pull" (s'éloigne doucement : on découvre, on relâche) | "punch" (l'image claque sur la coupe).
 - "look" : "none" | "bw" (noir et blanc) | "alarm" (lumière rouge qui tourne). "enter" : "cut" | "flash" (éclair blanc). "freeze" : true fige l'image.{mirror}
-- "with" : une deuxième image sous la première, {{"show","who","size"{mirror_key}}} : les deux visages l'un au-dessus de l'autre. Deux personnes différentes, toujours{twice} : la même des deux côtés se lit comme une erreur. L'image d'en haut est en direct : si la caméra change pendant ce temps, l'autre peut y apparaître ; coupe avant.
+- "with" : une deuxième image sous la première, {{"show","who","size"{mirror_key}}} : les deux visages l'un au-dessus de l'autre. Deux personnes différentes, toujours{twice} : la même des deux côtés se lit comme une erreur. L'image d'en haut est en direct : si la caméra change pendant ce temps, l'autre peut y apparaître ; coupe avant. La bande se pose entre les deux visages, et sur une image seule elle tomberait sur les yeux : ou le clip s'ouvre sur l'écran coupé en deux et la bande part avec lui, ou il attend qu'elle soit partie.
 - "why" : ce que celui qui regarde gagne à cette coupe, en six mots.
 
 Règles de l'image :
@@ -83,7 +83,7 @@ Avant de répondre, regarde ton clip dans ta tête, seconde par seconde, comme u
 
 Réponds avec un seul objet JSON : {{"pictures":[{{"at":str,"show":str,"who":str,"size":str,"move":str,"look":str,"enter":str,"freeze":bool{mirror_type},"with":null,"why":str}}],"strip_until":str,"cards":[],"blacks":[],"rewind":null,"notes":[],"big":[],"counter":[],"sounds":[],"phone":[]{music_key}}}"""  # noqa: E501
 
-_STARS = f"""{KNOWN_FACES}Chacune de ces personnes se voit avant {{by}} s. Celle qui parle est déjà à l'image. L'autre arrive avec "with", son visage sous le sien, ou par sa réaction juste après la première phrase ; puis on revient à elle chaque fois qu'elle encaisse, qu'elle rit ou qu'elle demande.
+_STARS = f"""{KNOWN_FACES}Chacune de ces personnes se voit avant {{by}} s. Celle qui parle est déjà à l'image. Pour l'autre, deux façons : le clip s'ouvre sur les deux visages, le sien en dessous avec "with", jusqu'à l'instant où la bande part ; ou bien sa réaction, seule à l'image, juste après la première phrase. Puis on revient à elle chaque fois qu'elle encaisse, qu'elle rit ou qu'elle demande.
 
 """  # noqa: E501
 
@@ -564,9 +564,22 @@ def _check_stars(
         if who not in early and any(face.who == who for face in faces):
             problems.append(
                 f"{who} : les gens reconnaissent ce visage, et on ne le voit pas avant "
-                f"{number(KNOWN_BY)} s. Montre-le avec \"with\", sous la personne qui parle, ou "
-                "par sa réaction juste après la première phrase."
+                f"{number(KNOWN_BY)} s. Ouvre le clip sur les deux visages, le sien en dessous "
+                'avec "with", jusqu\'à ce que la bande parte, ou montre sa réaction juste après '
+                "la première phrase."
             )
+
+
+def _check_strip(pictures: list[Picture], leaves: float, problems: list[str]) -> None:
+    """The strip has one place on a divided screen and another on a single one: it cannot live
+    through both without jumping, or without hiding somebody's eyes."""
+    divided = {picture.below is not None for picture in pictures if picture.at < leaves - SHORTEST}
+    if len(divided) > 1:
+        problems.append(
+            "L'écran coupé en deux commence ou finit pendant que la bande est là : posée entre "
+            "deux visages, elle tombe sur les yeux d'une image seule. Ouvre le clip dessus et fais "
+            "partir la bande au même instant, ou attends qu'elle soit partie."
+        )
 
 
 def _check_calm(dress: Dress, voice: Voice, problems: list[str]) -> None:
@@ -708,6 +721,7 @@ def parse(
     _check_pictures(pictures, known, [*(card_times(c, voice) for c in cards), *blacks], problems)
     _check_frames(pictures, m, voice, problems)
     _check_stars(pictures, m, voice, faces, stars, problems)
+    _check_strip(pictures, strip, problems)
     counter = [
         (t, str(raw["text"]).strip()[:24])
         for raw in _rows(payload, "counter")
