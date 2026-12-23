@@ -153,6 +153,11 @@ def test_unexpected_download_names_are_refused_even_if_signed(local_media):
     assert local_media.get("/media/clips/0.mp4", params=query).status_code == 403
 
 
+def test_a_signature_that_is_not_ascii_is_refused_like_any_wrong_one(local_media):
+    query = {"exp": "9999999999", "sig": "é"}
+    assert local_media.get("/media/clips/0.mp4", params=query).status_code == 403
+
+
 @pytest.mark.asyncio
 async def test_r2_download_asks_for_an_attachment_and_preview_does_not(monkeypatch, clip_row):
     calls = []
