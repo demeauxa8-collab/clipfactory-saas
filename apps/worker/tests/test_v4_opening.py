@@ -103,3 +103,14 @@ def test_the_voice_cutter_may_mend_an_edge_but_not_explain_the_story():
     voice[-1] = span((24, 47))
     explained, why = cutting.parse({"voice": voice, "strip": STRIP}, M, told)
     assert explained is None and "on n'explique pas" in why
+
+
+def test_two_versions_of_a_story_never_begin_with_the_same_words():
+    clips = {
+        "a": story(LOST, (0, 11), (24, 35)),
+        "b": story(LOST, (0, 17), (24, 35)),  # the same first sentence: nothing to choose
+        "c": story(RUIN, (0, 11), (24, 35)),
+    }
+    strength = {"a": 0.9, "b": 0.8, "c": -0.4}
+    assert opening.versions(clips, strength) == ["a", "c"]
+    assert opening.versions({"a": clips["a"], "b": clips["b"]}, strength) == ["a"]

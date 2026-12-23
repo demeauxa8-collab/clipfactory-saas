@@ -13,15 +13,20 @@ round, and never the same one twice.
 
 from __future__ import annotations
 
+import asyncio
+import itertools
 import math
 import random
-from collections.abc import Callable, Collection, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 PER_CALL = 8  # duels judged in one reading, as when it was measured
 ROUNDS = 5
+FULL_ROUNDS = 3  # played by everybody; after them only the best half goes on, then the best quarter
+SURE_LOSS = 3  # a judge this sure, twice, the order swapped, is believed
+
+Judge = Callable[[str, str], Awaitable[Any]]  # (system prompt, text) -> the JSON of its answer
 # How often the judge was right on real clips, by its own confidence.
 TRUST = {1: 0.55, 2: 0.62, 3: 0.75, 4: 0.90, 5: 0.93}
 _PRIOR = 0.15  # pulls a clip that fought little towards the middle
@@ -146,35 +151,67 @@ def parse(payload: Any, pairs: Sequence[tuple[str, str]]) -> list[Duel]:
     return duels
 
 
-def play(
+async def play(
     words: Mapping[str, str],
-    ask: Callable[[str, str], Any],
+    ask: Judge,
     *,
     rounds: int = ROUNDS,
     seed: int = 0,
     board: Board | None = None,
-    workers: int = 4,
     seen: str = "",
     among: Collection[str] | None = None,
+    halve: bool = False,
 ) -> Board:
-    """`ask(system, text)` returns the judge's JSON. A board already played goes on with new clips.
-    `seen` holds real pairs with their result: the judge reads them every other round."""
+    """A tournament. A board already played goes on with new clips.
+
+    `seen` holds real pairs with their result: the judge reads them every other round. `halve`: only
+    the top matters, so past the first rounds the weaker half stops playing, then half of the rest.
+    """
     rng = random.Random(seed)
     board = board or Board([])
     board.names = list(dict.fromkeys([*[n for n in board.names if n in words], *words]))
     board.duels = [d for d in board.duels if d.a in words and d.b in words]
+    playing = among
     for n in range(rounds):
-        pairs = next_round(board, rng, among)
+        if halve and n >= FULL_ROUNDS:
+            ranked = [name for name, _ in board.ranked() if among is None or name in among]
+            playing = ranked[: max(2, len(ranked) >> (n - FULL_ROUNDS + 1))]
+        pairs = next_round(board, rng, playing)
         if not pairs:
             break
         batches = [pairs[i : i + PER_CALL] for i in range(0, len(pairs), PER_CALL)]
         learned = seen if n % 2 else ""
-
-        def judged(batch: list[tuple[str, str]], learned: str = learned) -> list[Duel]:
-            return parse(ask(JUDGE, request(batch, words, learned)), batch)
-
-        with ThreadPoolExecutor(workers) as pool:
-            answers = list(pool.map(judged, batches))
-        for duels in answers:
-            board.duels.extend(duels)
+        answers = await asyncio.gather(
+            *(ask(JUDGE, request(batch, words, learned)) for batch in batches)
+        )
+        for batch, answer in zip(batches, answers, strict=True):
+            board.duels.extend(parse(answer, batch))
     return board
+
+
+async def compare(words: Mapping[str, str], ask: Judge) -> Board:
+    """Every clip against every other one, once. For a handful of versions of one story."""
+    pairs = [
+        pair if n % 2 else pair[::-1]
+        for n, pair in enumerate(itertools.combinations(words, 2))
+    ]
+    board = Board(list(words))
+    batches = [pairs[i : i + PER_CALL] for i in range(0, len(pairs), PER_CALL)]
+    answers = await asyncio.gather(*(ask(JUDGE, request(batch, words)) for batch in batches))
+    for batch, answer in zip(batches, answers, strict=True):
+        board.duels.extend(parse(answer, batch))
+    return board
+
+
+async def lost_by(after: str, before: str, ask: Judge) -> str:
+    """Why a clip was better before it was changed, or nothing. Read twice, the order swapped."""
+    words = {"avant": before, "apres": after}
+    pairs = [("avant", "apres"), ("apres", "avant")]
+    answers = await asyncio.gather(*(ask(JUDGE, request([pair], words)) for pair in pairs))
+    against = [
+        duel.why
+        for pair, answer in zip(pairs, answers, strict=True)
+        for duel in parse(answer, [pair])
+        if duel.won == "avant" and duel.sure >= SURE_LOSS
+    ]
+    return against[0] if len(against) == len(pairs) else ""
