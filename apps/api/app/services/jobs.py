@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 
 import asyncpg
 import structlog
@@ -15,14 +16,29 @@ log = structlog.get_logger()
 
 ENQUEUE_TIMEOUT_SECONDS = 3.0
 
+# Watched or listened to in full, and nothing to make a clip of. A wrong link costs us
+# nothing, and a failure of ours is not the customer's: neither counts.
+EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed")
+EMPTY_VIDEOS_PER_DAY = 5
+
 
 class JobError(Exception):
-    """Domain error used to short-circuit job creation with a stable code."""
+    """Domain error used to short-circuit job creation with a stable code.
 
-    def __init__(self, code: str, message: str) -> None:
+    ``retry_at`` is when the same request will be accepted, when we know it.
+    """
+
+    def __init__(self, code: str, message: str, *, retry_at: datetime | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retry_at = retry_at
+
+    def detail(self) -> dict[str, str]:
+        detail = {"code": self.code, "message": self.message}
+        if self.retry_at is not None:
+            detail["retry_at"] = self.retry_at.isoformat()
+        return detail
 
 
 async def _active_subscription(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
@@ -66,6 +82,30 @@ async def _concurrent_jobs(conn: asyncpg.Connection, user_id: str) -> int:
         user_id,
     )
     return int(row["n"]) if row else 0
+
+
+async def refuse_after_empty_videos(conn: asyncpg.Connection, user_id: str) -> None:
+    """A video that gives nothing is free, and still takes its turn from everyone else's."""
+    retry_at = await conn.fetchval(
+        """
+        select finished_at + interval '24 hours'
+          from jobs
+         where user_id = $1 and status = 'failed' and error_code = any($2::text[])
+           and finished_at > now() - interval '24 hours'
+         order by finished_at desc
+        offset $3 limit 1
+        """,
+        user_id,
+        list(EMPTY_VIDEO_CODES),
+        EMPTY_VIDEOS_PER_DAY - 1,
+    )
+    if retry_at is not None:
+        raise JobError(
+            "too_many_empty_videos",
+            f"{EMPTY_VIDEOS_PER_DAY} videos gave no clip in the last 24 hours. "
+            f"You can send another one on {retry_at:%d %B at %H:%M} UTC.",
+            retry_at=retry_at,
+        )
 
 
 def _row_to_job_out(row: asyncpg.Record) -> JobOut:
@@ -148,6 +188,7 @@ async def create_job(
             raise JobError(
                 "insufficient_credits", "You have no clips left for this billing period."
             )
+        await refuse_after_empty_videos(conn, user_id)
 
         row = await conn.fetchrow(
             f"""

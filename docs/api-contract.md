@@ -129,6 +129,10 @@ durations apply.
 - Series: every source reserves when its turn comes and leaves one clip to each source
   still waiting (4 clips left for three videos of 3: 2, 1, 1). What a source does not
   use goes to the next ones. A series with more sources than clips left is refused.
+- Five videos that gave no clip in 24 hours (`no_speech`, `no_clips_selected`,
+  `render_qc_failed`) ask for a pause: `too_many_empty_videos`, with `retry_at`, the time
+  the next video will be accepted (ISO 8601). Our own failures and links that lead
+  nowhere never count.
 
 Free trial: an account that never paid gets one clip once, when its email
 address is confirmed (`credits_per_period` of the plan `trial`), and may run one video
@@ -350,6 +354,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
 | `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
 | `insufficient_credits` | 422 | no clip left, or fewer clips than videos in a series |
+| `too_many_empty_videos` | 422 | five videos gave no clip in the last 24 hours; `retry_at` says when the next one is accepted |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
 | `campaign_not_found` | 404 | invalid campaign_id on POST /jobs |

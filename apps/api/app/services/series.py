@@ -88,6 +88,7 @@ async def create_series(
             raise jobs_svc.JobError(
                 "insufficient_credits", "At least one clip per source is required to start."
             )
+        await jobs_svc.refuse_after_empty_videos(conn, user_id)
 
         series = await conn.fetchrow(
             """

@@ -322,4 +322,4 @@ Sans exploser la marge :
 - video map cheap (< 5 cents)
 - deep vision seulement top 5 arcs
 - log coût détaillé par job
-- 1 crédit = 1 clip livré ; une vidéo sans clip n'est pas débitée
+- 1 crédit = 1 clip livré ; une vidéo sans clip n'est pas débitée, cinq en 24 h demandent une pause
