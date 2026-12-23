@@ -859,6 +859,20 @@ async def test_an_account_that_never_opened_checkout_asks_stripe_nothing(
 MONTH = 30 * 86_400
 
 
+async def credited_by_the_previous_version(pool, user_id, reason: str, at: int) -> None:
+    """A Starter month as it wrote it: the credits and their date, no invoice and no period."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """with paid as (
+                 insert into subscriptions
+                   (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id)
+                 values ($1, 'starter', 'active', 'sub_1', 'cus_fixture') returning id)
+               insert into credit_ledger (user_id, delta, reason, subscription_id, created_at)
+               select $1, 300, $2::credit_reason, id, to_timestamp($3) from paid""",
+            user_id, reason, at,
+        )
+
+
 async def subscribed_until_a_minute_ago(pool, customer, stripe_now) -> int:
     """A first month paid and credited, over since a minute. Returns when it ended."""
     ended = int(time.time()) - 60
@@ -895,18 +909,7 @@ async def test_a_period_credited_by_the_previous_version_is_not_credited_again(
     """It wrote the grant and no period end anywhere, on the subscription either."""
     started = int(time.time()) - 5 * 86_400
     ended = started + MONTH
-    async with db_pool.acquire() as conn:
-        await conn.execute(
-            """with paid as (
-                 insert into subscriptions
-                   (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id)
-                 values ($1, 'starter', 'active', 'sub_1', 'cus_fixture') returning id)
-               insert into credit_ledger
-                 (user_id, delta, reason, subscription_id, note, created_at)
-               select $1, 300, 'subscription_grant', id, 'Stripe checkout cs_1', to_timestamp($2)
-                 from paid""",
-            customer, started,
-        )
+    await credited_by_the_previous_version(db_pool, customer, "subscription_grant", started)
     if synced_first:
         stripe_now["sub_1"] = {
             **subscription("price_starter", start=started, end=ended),
@@ -936,23 +939,29 @@ async def test_a_month_the_previous_version_credited_late_does_not_cost_the_next
     """It credited a renewal when its invoice was paid: weeks into the month after a card
     was retried. The month after, paid on time under this version, still brings its credits."""
     opened = int(time.time()) - 3600
-    async with db_pool.acquire() as conn:
-        await conn.execute(
-            """with paid as (
-                 insert into subscriptions
-                   (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id)
-                 values ($1, 'starter', 'active', 'sub_1', 'cus_fixture') returning id)
-               insert into credit_ledger
-                 (user_id, delta, reason, subscription_id, note, created_at)
-               select $1, 300, 'subscription_renewal', id, 'Stripe invoice in_1', to_timestamp($2)
-                 from paid""",
-            customer, opened - MONTH + days_late * 86_400,
-        )
+    await credited_by_the_previous_version(
+        db_pool, customer, "subscription_renewal", opened - MONTH + days_late * 86_400)
     stripe_now["sub_1"] = subscription("price_starter", start=opened, end=opened + MONTH)
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_2", "subscription_cycle", line("price_starter", opened, opened + MONTH, 2900))))
     assert await ledger(db_pool, customer) == [
         (300, "subscription_renewal"), (300, "subscription_renewal"),
+    ]
+
+
+async def test_an_upgrade_learned_after_the_renewal_counts_what_its_month_already_had(
+    db_pool, customer, stripe_now
+):
+    """Its proration line starts at the upgrade, and the subscription has moved on to the next
+    month: the credits given when the upgraded month opened are older than both."""
+    await credited_by_the_previous_version(db_pool, customer, "subscription_grant", P1 + 60)
+    upgraded = P1 + 19 * 86_400
+    stripe_now["sub_1"] = subscription("price_pro", start=P2, end=P3)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_2", "subscription_update", line("price_pro", upgraded, P2, 3160),
+        line("price_starter", upgraded, P2, -1160))))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"),
     ]
 
 

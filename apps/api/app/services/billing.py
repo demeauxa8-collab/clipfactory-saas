@@ -4,7 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -588,28 +588,30 @@ async def _credit_paid_invoice(
     reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
     if reason is None:
         return None
-    paid: tuple[int, int, str] | None = None  # (period end, line start, plan)
+    paid: tuple[int, str] | None = None  # (period end, plan)
     other_prices = []
     for line in await _invoice_lines(invoice):
         price_id = invoice_line_price_id(line)
-        period = line.get("period") or {}
-        end = period.get("end")
+        end = (line.get("period") or {}).get("end")
         if not price_id or not end or (line.get("amount") or 0) < 0:
             continue  # below zero: the unused time of the previous price, credited back
         plan = await _plan_for_price(conn, price_id, invoice_line_product_id(line))
         if plan is None:
             other_prices.append(price_id)  # sold on the same invoice, whatever its period
         elif paid is None or int(end) > paid[0]:
-            paid = (int(end), int(period.get("start") or end), plan)
+            paid = (int(end), plan)
     if paid is None:
         return (
             f"invoice {invoice.get('id')}: no line sells a ClipFactory plan "
             f"(prices: {', '.join(other_prices) or 'none'}), no credits granted"
         )
-    period_end, plan_code = _timestamp(paid[0]), paid[2]
-    # A proration line starts at the upgrade: the period it tops up opened before it.
+    period_end, plan_code = _timestamp(paid[0]), paid[1]
+    # Never the line's own start: a proration line starts at the upgrade, after the opening.
+    # Stripe only tells the opening of the current period; a month is 31 days at most.
     current_start, current_end = subscription_period(sub)
-    period_start = current_start if current_end == period_end else _timestamp(paid[1])
+    period_start = (
+        current_start if current_end == period_end else period_end - timedelta(days=31)
+    )
     credits = int(
         await conn.fetchval(
             "select credits_per_period from plan_definitions where code = $1", plan_code
