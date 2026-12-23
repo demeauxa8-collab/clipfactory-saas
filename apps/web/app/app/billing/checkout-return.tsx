@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
 import { ProductPanel } from "@/components/product/product-primitives";
+import { syncBilling } from "@/components/product/stripe-refresh";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -19,11 +20,6 @@ const POLL_EVERY_MS = 2_500;
 const LATE_AFTER_MS = 45_000;
 const POLL_LATE_EVERY_MS = 10_000;
 
-/** Have the API apply what Stripe already knows of this account's payment. */
-export function syncBilling(signal?: AbortSignal) {
-  return apiFetch<{ active: boolean }>("/billing/sync", { method: "POST", signal });
-}
-
 type Me = {
   subscription: { plan_code: string; status: string } | null;
   credits: { balance: number };
@@ -33,23 +29,6 @@ type ReturnState =
   | { kind: "pending" }
   | { kind: "active"; planCode: string; balance: number }
   | { kind: "timeout"; lastError: string | null };
-
-/**
- * For an account that opened Checkout and has no plan here. It may have paid and left before
- * the activation: without this the page would show it a buy button, as if nothing had happened.
- */
-export function LatePayment() {
-  const router = useRouter();
-  React.useEffect(() => {
-    const controller = new AbortController();
-    syncBilling(controller.signal).then(
-      ({ active }) => (active ? router.refresh() : undefined),
-      () => undefined, // nothing to say: the buyer did not ask for anything
-    );
-    return () => controller.abort();
-  }, [router]);
-  return null;
-}
 
 export function CheckoutReturn({
   initiallyActive,

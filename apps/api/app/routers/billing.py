@@ -78,8 +78,8 @@ async def sync_billing(
 ) -> BillingSyncResponse:
     """The buyer is back from Stripe: apply what Stripe has, its webhook may be late."""
     with _http_errors("sync"):
-        active = await billing_svc.sync_account(get_pool(), user_id=user.user_id)
-    return BillingSyncResponse(active=active)
+        account = await billing_svc.sync_account(get_pool(), user_id=user.user_id)
+    return BillingSyncResponse(active=account.active, changed=account.changed)
 
 
 @router.post("/billing/portal", response_model=PortalResponse)

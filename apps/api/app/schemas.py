@@ -235,6 +235,7 @@ class PortalResponse(BaseModel):
 
 class BillingSyncResponse(BaseModel):
     active: bool
+    changed: bool
 
 
 # =============================================================

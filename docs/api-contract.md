@@ -38,7 +38,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
-| POST | `/billing/sync` | — | `{ "active": bool }` (applies a payment Stripe already has) | 60/hour |
+| POST | `/billing/sync` | — | `{ "active": bool, "changed": bool }` (applies what Stripe has for this account) | 120/hour |
 
 ### Admin (Bearer + profiles.is_admin = true)
 
@@ -292,9 +292,14 @@ fixed, "Resend" in the Stripe Dashboard applies either kind again. Open events:
 arrived: under the account's lock it also asks Stripe for the customer's
 subscriptions. `POST /billing/sync` applies such a payment without waiting for the
 webhook, under the same per-subscription lock and with the same top-up per billing
-period: whichever comes second adds nothing. A Stripe that hangs answers 502 and never
-holds more than four database connections. With `ENV=prod` and a Stripe **test** key, only administrators can
-open a Checkout: test cards must not buy real credits on the public site.
+period: whichever comes second adds nothing. It also reads again the subscriptions
+believed live here, which may have ended. `POST /jobs` and `POST /series` do the same
+first, for at most six seconds, when this database may be behind Stripe: no plan
+although the account opened Checkout, a period that is over, or one not credited yet.
+Without an answer from Stripe they decide with what is known here. A Stripe that
+hangs answers 502 and never holds more than four database connections. With
+`ENV=prod` and a Stripe **test** key, only administrators can open a Checkout: test
+cards must not buy real credits on the public site.
 
 Signature replay window: `apps/api/app/services/billing.py::construct_event()` uses `stripe.Webhook.construct_event(...)` without overriding the SDK tolerance, so Stripe's default 5-minute timestamp tolerance applies. This is acceptable for V1 because webhook payloads are only accepted over HTTPS and duplicate events are rejected by the `stripe_events.event_id` primary key before business logic runs.
 

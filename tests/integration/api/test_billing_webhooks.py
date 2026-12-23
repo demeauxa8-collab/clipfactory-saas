@@ -18,8 +18,11 @@ import httpx
 import pytest
 import pytest_asyncio
 import stripe
+from app.auth import current_user
 from app.rate_limit import limiter
 from app.routers import billing as billing_router
+from app.routers import jobs as jobs_router
+from app.routers import series as series_router
 from app.services import billing
 from app.services import jobs as jobs_svc
 from fastapi import FastAPI
@@ -542,7 +545,8 @@ async def test_a_payment_is_activated_before_its_webhook_and_only_once(
     """The machine restarted while the customer paid: Stripe comes back in minutes or hours,
     the buyer is in front of the page now."""
     first = paid_at_stripe(stripe_now)
-    assert await billing.sync_account(db_pool, user_id=str(customer)) is True
+    account = await billing.sync_account(db_pool, user_id=str(customer))
+    assert account.active and account.changed
     assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
     async with db_pool.acquire() as conn:
         assert await jobs_svc._active_subscription(conn, str(customer)) is not None
@@ -554,15 +558,16 @@ async def test_a_payment_is_activated_before_its_webhook_and_only_once(
         *(billing.sync_account(db_pool, user_id=str(customer)) for _ in range(6)),
     )
     assert outcomes[:2] == ["processed", "processed"]
+    assert not any(account.changed for account in outcomes[2:])  # no page reloads for nothing
     assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
 
 
 async def test_nothing_is_activated_without_a_paid_invoice(db_pool, customer, stripe_now):
-    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+    assert not (await billing.sync_account(db_pool, user_id=str(customer))).active
     paid_at_stripe(stripe_now, status="incomplete", invoice_status="open")
-    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+    assert not (await billing.sync_account(db_pool, user_id=str(customer))).active
     paid_at_stripe(stripe_now, status="past_due", invoice_status="open")
-    assert await billing.sync_account(db_pool, user_id=str(customer)) is True  # the page says so
+    assert (await billing.sync_account(db_pool, user_id=str(customer))).active  # the page says so
     assert await ledger(db_pool, customer) == []
 
 
@@ -572,7 +577,104 @@ async def test_an_account_that_never_opened_checkout_asks_stripe_nothing(
     async with db_pool.acquire() as conn:
         await conn.execute("update profiles set stripe_customer_id = null")
     monkeypatch.setattr(stripe.Subscription, "list", lambda **_: pytest.fail("Stripe was called"))
-    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+    assert await billing.sync_account(db_pool, user_id=str(customer)) == (False, False)
+    await billing.refresh_if_behind(db_pool, user_id=str(customer))
+
+
+MONTH = 30 * 86_400
+
+
+async def subscribed_until_a_minute_ago(pool, customer, stripe_now) -> int:
+    """A first month paid and credited, over since a minute. Returns when it ended."""
+    ended = int(time.time()) - 60
+    stripe_now["sub_1"] = subscription("price_starter", start=ended - MONTH, end=ended)
+    await deliver(pool, checkout_completed(customer))
+    await deliver(pool, signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", ended - MONTH, ended, 2900))))
+    assert await ledger(pool, customer) == [(300, "subscription_grant")]
+    return ended
+
+
+async def test_a_renewal_whose_webhook_is_lost_is_credited_when_the_subscriber_comes(
+    db_pool, customer, stripe_now, monkeypatch
+):
+    ended = await subscribed_until_a_minute_ago(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = {
+        **subscription("price_starter", start=ended, end=ended + MONTH),
+        "latest_invoice": {**invoice("in_2", "subscription_cycle",
+                                     line("price_starter", ended, ended + MONTH, 2900)),
+                           "status": "paid"},
+    }
+    await billing.refresh_if_behind(db_pool, user_id=str(customer))
+    both = [(300, "subscription_grant"), (300, "subscription_renewal")]
+    assert await ledger(db_pool, customer) == both
+    # In good standing: launching a video no longer waits for Stripe.
+    monkeypatch.setattr(stripe.Subscription, "list", lambda **_: pytest.fail("Stripe was called"))
+    await billing.refresh_if_behind(db_pool, user_id=str(customer))
+
+
+async def test_a_plan_ended_at_stripe_ends_here_without_its_webhook(
+    db_pool, customer, stripe_now
+):
+    ended = await subscribed_until_a_minute_ago(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription(
+        "price_starter", status="canceled", start=ended - MONTH, end=ended
+    )
+    await billing.refresh_if_behind(db_pool, user_id=str(customer))
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is None
+
+
+@pytest.mark.parametrize("trouble", ["unreachable", "unknown_there"])
+async def test_a_subscriber_is_never_dropped_on_a_doubt(
+    db_pool, customer, stripe_now, monkeypatch, trouble
+):
+    """Stripe down, or a key that does not know this subscription: keep what is known here."""
+    await subscribed_until_a_minute_ago(db_pool, customer, stripe_now)
+    if trouble == "unreachable":
+        def unreachable(**_):
+            raise stripe.APIConnectionError("Stripe is unreachable")
+        monkeypatch.setattr(stripe.Subscription, "list", unreachable)
+    else:
+        stripe_now.clear()
+    await billing.refresh_if_behind(db_pool, user_id=str(customer))
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is not None
+
+
+async def test_someone_who_paid_launches_a_video_before_the_webhook(
+    db_pool, customer, stripe_now, monkeypatch
+):
+    """Paid, closed the tab, came back to a campaign: refused as a trial already used."""
+    async with db_pool.acquire() as conn:
+        campaign = str(await conn.fetchval(
+            "insert into campaigns (user_id, name) values ($1, 'Podcast') returning id", customer
+        ))
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.dependency_overrides[current_user] = lambda: SimpleNamespace(user_id=str(customer))
+    for module in (jobs_router, series_router):
+        app.include_router(module.router)
+        monkeypatch.setattr(module, "get_pool", lambda: db_pool)
+        monkeypatch.setattr(module.analytics, "fire_and_forget", lambda call: call.close())
+    videos = [f"https://www.youtube.com/watch?v=videonumbe{n}" for n in (1, 2)]
+    doors = {"/jobs": {"source_url": videos[0]}, "/series": {"source_urls": videos}}
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as client:
+        async def ask(path):
+            return (await client.post(path, json={
+                "campaign_id": campaign, "target_clip_count": 1, **doors[path],
+            })).status_code
+
+        for path in doors:
+            async with db_pool.acquire() as conn:  # nothing known here yet
+                await conn.execute("delete from jobs")
+                await conn.execute("delete from subscriptions")
+                await conn.execute("delete from credit_ledger")
+            stripe_now.clear()
+            assert await ask(path) == 422
+            paid_at_stripe(stripe_now)
+            assert await ask(path) == 201
 
 
 async def test_a_stuck_stripe_leaves_the_other_pages_a_connection(db_pool, monkeypatch):

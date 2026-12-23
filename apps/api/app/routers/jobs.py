@@ -10,6 +10,7 @@ from ..db import get_pool
 from ..rate_limit import LIMIT_JOBS_CREATE, limiter
 from ..schemas import ClipOut, ClipSegment, JobCreate, JobOut, JobWaiting, JobWithClips
 from ..services import analytics, service_state
+from ..services import billing as billing_svc
 from ..services import jobs as jobs_svc
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -82,6 +83,7 @@ async def create_job(
     request: Request, payload: JobCreate, user: CurrentUser = Depends(current_user)
 ) -> JobOut:
     pool = get_pool()
+    await billing_svc.refresh_if_behind(pool, user_id=user.user_id)
     async with pool.acquire() as conn:
         try:
             job = await jobs_svc.create_job(conn, user_id=user.user_id, payload=payload)

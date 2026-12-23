@@ -5,7 +5,7 @@ import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 
 import asyncpg
@@ -703,13 +703,26 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
     return "; ".join(issues) or None
 
 
-async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> bool:
-    """Apply a payment Stripe already has, without waiting for its webhook.
+class AccountSync(NamedTuple):
+    active: bool  # a live plan at Stripe
+    changed: bool  # something was written here
+
+
+_ACCOUNT_SQL = """
+    select (select coalesce(sum(delta), 0) from credit_ledger where user_id = $1) as balance,
+           (select array_agg((plan_code, status, current_period_end, cancel_at_period_end)::text
+                             order by id)
+              from subscriptions where user_id = $1) as plans
+"""
+
+
+async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> AccountSync:
+    """Apply what Stripe has for this account, without waiting for its webhooks.
 
     A webhook missed while this machine restarts comes back minutes to hours later;
     the buyer is in front of the page now. Same lock, same writes and same top-up per
-    billing period as the webhook: whichever comes second adds nothing. True when the
-    account has a live plan afterwards.
+    billing period as the webhook: whichever comes second adds nothing. The plans
+    believed live here are read again too: one of them may have ended.
     """
     _ensure_stripe_configured()
     async with stripe_connection(pool) as conn:
@@ -717,22 +730,39 @@ async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> bool:
             "select stripe_customer_id from profiles where user_id = $1", user_id
         )
         if not customer_id:
-            return False
+            return AccountSync(active=False, changed=False)
+        before = await conn.fetchrow(_ACCOUNT_SQL, user_id)
         try:
             known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
         except stripe.InvalidRequestError as exc:
             if exc.code == "resource_missing":
-                return False  # no such customer any more: the next checkout makes a new one
+                # No such customer any more: the next checkout makes a new one.
+                return AccountSync(active=False, changed=False)
             raise
         live = [sub.id for sub in known.data if sub.status in _LIVE_STATUSES]
-        for subscription_ref in live:
+        here = await conn.fetch(
+            "select stripe_subscription_id from subscriptions where user_id = $1"
+            " and stripe_subscription_id is not null and status::text = any($2)",
+            user_id,
+            _LIVE_STATUSES,
+        )
+        for subscription_ref in dict.fromkeys([*live, *(row[0] for row in here)]):
             async with conn.transaction():
                 await _lock_subscription(conn, subscription_ref)
-                sub = _as_dict(
-                    await _stripe(
-                        stripe.Subscription.retrieve, subscription_ref, expand=["latest_invoice"]
+                try:
+                    sub = _as_dict(
+                        await _stripe(
+                            stripe.Subscription.retrieve,
+                            subscription_ref,
+                            expand=["latest_invoice"],
+                        )
                     )
-                )
+                except stripe.InvalidRequestError as exc:
+                    if exc.code != "resource_missing":
+                        raise
+                    # Bought with the other key (test or live): not this one's to judge.
+                    log.error("billing.sync.unknown_subscription", user_id=user_id)
+                    continue
                 subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
                 invoice = sub.get("latest_invoice")
                 if (
@@ -748,7 +778,42 @@ async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> bool:
                     issues.append(issue)
             if issues:
                 log.error("billing.sync.needs_attention", user_id=user_id, issue="; ".join(issues))
-        return bool(live)
+        after = await conn.fetchrow(_ACCOUNT_SQL, user_id)
+        return AccountSync(active=bool(live), changed=before != after)
+
+
+# This copy may be behind Stripe: no plan although the account opened Checkout, a period
+# that is over, or one not credited yet. Never the case of a subscriber in good standing,
+# nor of an account that never went to pay: neither ever waits for Stripe.
+_BEHIND_SQL = """
+    select p.stripe_customer_id is not null and (
+             not exists (select 1 from subscriptions s
+                          where s.user_id = p.user_id and s.status in ('trialing', 'active'))
+             or exists (select 1 from subscriptions s
+                         where s.user_id = p.user_id and s.status in ('trialing', 'active')
+                           and s.stripe_subscription_id is not null
+                           and (s.current_period_end < now()
+                                or not exists (select 1 from subscription_period_credits c
+                                                where c.subscription_id = s.id
+                                                  and c.period_end = s.current_period_end))))
+      from profiles p
+     where p.user_id = $1
+"""
+_REFRESH_TIMEOUT_SECONDS = 6.0
+
+
+async def refresh_if_behind(pool: asyncpg.Pool, *, user_id: str) -> None:
+    """Read Stripe before an answer that depends on the plan, when this copy may be old.
+
+    A lost webhook must neither refuse someone who paid nor serve someone who stopped
+    paying. If Stripe does not answer, the decision is made with what is known here.
+    """
+    if not await pool.fetchval(_BEHIND_SQL, user_id):
+        return
+    try:
+        await asyncio.wait_for(sync_account(pool, user_id=user_id), _REFRESH_TIMEOUT_SECONDS)
+    except (BillingError, stripe.StripeError, TimeoutError) as exc:
+        log.warning("billing.refresh.unavailable", user_id=user_id, err=type(exc).__name__)
 
 
 async def _record_failed_event(pool: asyncpg.Pool, event: stripe.Event, error: str) -> None:

@@ -12,6 +12,7 @@ import {
   ProductSectionTitle,
   ProductStatus,
 } from "@/components/product/product-primitives";
+import { StripeRefresh } from "@/components/product/stripe-refresh";
 import { getI18n } from "@/lib/i18n/server";
 import { describeJobFailure, nextStep } from "@/lib/job-failure";
 import { readableJobStatus, RUNNING_STATUSES } from "@/lib/job-status";
@@ -42,7 +43,7 @@ export default async function JobPage({
 }) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
-  const [{ t }, { data: job }, { data: clips }, { data: trial }, { data: subscription }, { data: plans }] =
+  const [{ t }, { data: job }, { data: clips }, { data: trial }, { data: subscription }, { data: plans }, { data: profile }] =
     await Promise.all([
       getI18n(),
       supabase
@@ -69,6 +70,7 @@ export default async function JobPage({
         .limit(1)
         .maybeSingle(),
       supabase.from("plan_definitions").select(PLAN_COLUMNS).in("code", ["starter", "pro"]),
+      supabase.from("profiles").select("stripe_customer_id").maybeSingle(),
     ]);
 
   if (!job) notFound();
@@ -127,6 +129,8 @@ export default async function JobPage({
         }
       />
 
+      {/* Paid in another tab, or the tab was closed too soon: these files may be theirs already. */}
+      {downloadsLocked && profile?.stripe_customer_id ? <StripeRefresh /> : null}
       <JobMonitor
         jobId={String(job.id)}
         initialStatus={String(job.status)}

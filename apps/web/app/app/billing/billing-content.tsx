@@ -9,6 +9,7 @@ import {
   ProductSectionTitle,
   ProductStatus,
 } from "@/components/product/product-primitives";
+import { StripeRefresh } from "@/components/product/stripe-refresh";
 import type { Locale } from "@/lib/i18n/config";
 import { formatDate, formatEuros } from "@/lib/i18n/format";
 import type { Translator } from "@/lib/i18n/translate";
@@ -22,7 +23,7 @@ import {
   type TrialRow,
 } from "./billing-state";
 import { CheckoutButton } from "./checkout-button";
-import { CheckoutReturn, LatePayment } from "./checkout-return";
+import { CheckoutReturn } from "./checkout-return";
 import styles from "./billing.module.css";
 
 export type BillingContentProps = {
@@ -109,8 +110,9 @@ export function BillingContent(props: BillingContentProps) {
           planCredits={planCredits}
           hadTrial={props.trial !== null}
         />
+      ) : props.openedCheckout ? (
+        <StripeRefresh />
       ) : null}
-      {showsOffers && props.openedCheckout ? <LatePayment /> : null}
       {checkoutStatus === "cancel" ? (
         <ProductPanel className={styles.notice}>
           <AlertTriangle aria-hidden="true" />
