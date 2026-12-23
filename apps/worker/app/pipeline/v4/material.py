@@ -27,6 +27,9 @@ SIZES = ("wide", "medium", "close")
 UNKNOWN_SOUND = 0.35  # seconds of voice that no word explains: worth a line
 STRONG_SOUND = 4  # from 1 to 5: a place where something breaks, shouts or goes silent
 SHARPEST = 2.2  # a frame closer than this is blurred on a phone, unless the map asked for it
+FRAME = 81 / 256  # width of a 9:16 frame in a 16:9 picture, at zoom 1
+HEAD = 0.7  # of the width of the tightest frame of a face: the head and its hair
+GLIMPSE = 0.1  # seconds: a place taken for less than this does not decide of a frame
 Spans = tuple[tuple[int, int], ...]  # the runs of words a clip may use, inclusive
 _ENDS = ".?!…"
 
@@ -69,6 +72,22 @@ class Part:
     titled: dict[str, Crop]
 
 
+def held(crops: Sequence[dict[str, Crop]], frames: Sequence[Crop]) -> Crop | None:
+    """One frame that keeps a head whole in every place it takes. `crops`: the sizes the map has
+    for each place; `frames`: the one wanted there. None when the head goes too far for one."""
+    if len(frames) == 1:
+        return frames[0]
+    tight = [max(sizes.values(), key=lambda c: c.zoom) for sizes in crops]
+    left = min(c.x - HEAD * FRAME / c.zoom / 2 for c in tight)
+    right = max(c.x + HEAD * FRAME / c.zoom / 2 for c in tight)
+    most = min(FRAME / (right - left), *(c.most for c in frames))
+    if most < 1:
+        return None
+    zoom = min(most, *(c.zoom for c in frames))
+    y = sum(c.y for c in frames) / len(frames)
+    return Crop((left + right) / 2, min(max(y, 0.5 / zoom), 1 - 0.5 / zoom), zoom, most)
+
+
 @dataclass(frozen=True)
 class Shot:
     start: float
@@ -84,9 +103,14 @@ class Shot:
     titles: Times = ()  # while the show has its own text on the picture
     away: dict[str, dict[str, Times]] = field(default_factory=dict)  # who -> size -> out of frame
 
-    def between(self, start: float, end: float) -> Shot | Part:
-        """The frames for a stretch of the shot: those of the part it overlaps most."""
-        return max(self.parts, default=self, key=lambda p: min(p.end, end) - max(p.start, start))
+    def places(self, start: float, end: float) -> list[Shot | Part]:
+        """Where people sit during a stretch of the shot, in order."""
+
+        def seen(part: Part) -> float:
+            return min(part.end, end) - max(part.start, start)
+
+        found = [part for part in self.parts if seen(part) > GLIMPSE]
+        return found or [max(self.parts, default=self, key=seen)]
 
     def smiling(self, who: str, start: float, end: float) -> bool:
         return _meets(self.smiles.get(who, ()), start, end)

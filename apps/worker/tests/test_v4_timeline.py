@@ -192,8 +192,8 @@ def test_a_face_that_leaves_the_frame_asked_is_shown_in_the_next_one():
     m.shots[0] = shot_from(raw, {"odile": {"who": "Odile", "crops": {"medium": [0.5, 0.45, 1.3],
                                                                     "close": [0.5, 0.45, 2.0]}}})
     view = dressing.View("live", "Odile", "close")
-    assert timeline.framing(m, view, 0.0, 1.5, None).zoom == 2.0
-    assert timeline.framing(m, view, 1.5, 2.2, None).zoom == 1.3
+    assert timeline.framing(m.shots[0], view, 0.0, 1.5, None).zoom == 2.0
+    assert timeline.framing(m.shots[0], view, 1.5, 2.2, None).zoom == 1.3
 
 
 def test_a_face_that_leaves_every_frame_is_told_to_the_editor():
@@ -298,3 +298,72 @@ def test_the_tape_runs_back_in_the_silence_after_the_opening():
     ]
     nowhere = dressed(plain(rewind="S4"), cut)
     assert nowhere.rewind is None and any("retour en arrière" in p for p in nowhere.problems)
+
+
+# --- somebody who moves ---------------------------------------------------------
+
+
+def moving(here, there, *, at=5.0):
+    """One camera on Odile, who sits somewhere until `at`, and elsewhere after it."""
+
+    def crops(x):
+        return {"wide": [x, 0.5, 1.0], "medium": [x, 0.45, 1.12], "close": [x, 0.45, 1.25]}
+
+    parts = [
+        {"from": 0.0, "to": at, "crops": crops(here)},
+        {"from": at, "to": 60.0, "crops": crops(there)},
+    ]
+    cameras = {"odile": {"who": "Odile", "crops": crops(here)}}
+    raw = {"from": 0.0, "to": 60.0, "camera": "odile", "speaks": "Odile", "parts": parts}
+    return replace(M, shots=[shot_from(raw, cameras)])
+
+
+def sides(entry, head=0.17):
+    """How far a head of the usual width stays from both sides of the frame, for each place."""
+    x, _, zoom = entry["crop"]
+    half = 81 / 256 / (zoom * max(1.0, entry["zoom_to"])) / 2
+    return lambda place: half - head / 2 - abs(place - x)
+
+
+def one_picture(m, cut, size="close", move="still"):
+    view = dressing.View("live", "Odile", size)
+    alone = dressing.Dress([dressing.Picture(0.0, cut.voice.duration, view, move=move)], 0.0)
+    return timeline.build(m, cut, alone, [], {})["pictures"]
+
+
+def test_somebody_who_leans_inside_a_picture_stays_whole_in_it():
+    cut = clip(Piece(0, 23))
+    for move in ("still", "push", "pull"):
+        shown = one_picture(moving(0.63, 0.53), cut, move=move)
+        assert len(shown) == 1, "nothing asks for a cut: one frame can hold both places"
+        assert sides(shown[0])(0.63) >= 0 and sides(shown[0])(0.53) >= 0, move
+
+
+def test_somebody_who_moves_too_far_for_one_frame_is_followed_by_a_cut():
+    cut = clip(Piece(0, 23))
+    shown = one_picture(moving(0.75, 0.25), cut)
+    assert [round(p["crop"][0], 2) for p in shown] == [0.75, 0.25]
+    start = shown[0]["from"] + shown[0]["until"] - shown[0]["at"]
+    assert shown[1]["from"] == start == 5000, "the picture goes on, only the frame changes"
+
+
+@pytest.mark.parametrize("at", [10.0, 10.01, 303 / 30, 241 / 23.976, 301 * 1001 / 30000])
+def test_a_new_camera_brings_its_own_frame(at):
+    cameras = {
+        "a": {"who": "Odile", "crops": {"medium": [0.2, 0.45, 1.8]}},
+        "b": {"who": "Odile", "crops": {"medium": [0.8, 0.45, 1.8]}},
+    }
+    shots = [
+        shot_from({"from": 0.0, "to": at, "camera": "a"}, cameras),
+        shot_from({"from": at, "to": 60.0, "camera": "b"}, cameras),
+    ]
+    shown = one_picture(replace(M, shots=shots), clip(Piece(0, 41)), size="medium")
+    assert shown[-1]["crop"][0] == 0.8
+
+
+def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut():
+    """Two or three frames of the old picture on the new sound read as a mistake."""
+    line = built(plain())
+    for a, b in pairwise(line["pictures"]):
+        jumped = abs(a["from"] + a["until"] - a["at"] - b["from"]) <= 40
+        assert not (a["until"] - a["at"] <= 200 and jumped and a["crop"] != b["crop"]), a
