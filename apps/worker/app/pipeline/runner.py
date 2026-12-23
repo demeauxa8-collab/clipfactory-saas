@@ -88,13 +88,13 @@ from .job_artifacts import checkpoint_job
 from .job_state import (
     LEASE_RENEWAL_SECONDS,
     JobStateError,
-    billable_minutes,
     claim_job,
-    confirm_reservation,
     fail_job,
     renew_lease,
-    reserve_credits,
+    reserve_clips,
     restart_job,
+    settle_clips,
+    source_minutes,
     trial_plan_limits,
 )
 from .model_trace import TracedProvider, initialize_trace
@@ -352,9 +352,7 @@ async def _end_attempt(
         if account_refused(cause):
             patience = _ACCOUNT_REFUSED_PATIENCE_SECONDS
     async with pool.acquire() as conn:
-        if restart and await restart_job(
-            conn, **attempt, step=step, message=message, patience_seconds=patience
-        ):
+        if restart and await restart_job(conn, **attempt, patience_seconds=patience):
             log.warning("pipeline.restarted", job_id=job_id, code=code, step=step)
             return True
         await fail_job(conn, **attempt, code=code, step=step, message=message)
@@ -959,12 +957,13 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             log_ctx.warning("pipeline.probe_failed", err=str(exc))
             raise DamagedDownload from exc
 
-        # Reserve measured duration atomically before any paid analysis.
-        minutes = billable_minutes(dur, max_minutes)
+        # Reserve the clips atomically before any paid analysis. From here on the video
+        # makes what it could reserve, which may be less than what was asked.
+        minutes = source_minutes(dur, max_minutes)
         ctx.duration_seconds = math.ceil(dur)
         async with pool.acquire() as conn:
-            await reserve_credits(
-                conn, job_id=job_id, user_id=user_id, token=token, minutes=minutes
+            ctx.target_clip_count = await reserve_clips(
+                conn, job_id=job_id, user_id=user_id, token=token, asked=ctx.target_clip_count
             )
 
         # Storage retains delivered clips and manifests only. The workdir
@@ -1319,12 +1318,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         # Step 17 — finalize
         async with pool.acquire() as conn:
             async with conn.transaction():
-                final_debit = await confirm_reservation(
-                    conn,
-                    job_id=job_id,
-                    user_id=user_id,
-                    minutes=minutes,
-                    token=token,
+                charged = await settle_clips(
+                    conn, job_id=job_id, user_id=user_id, token=token
                 )
                 total_cost_cents = (
                     (ctx.transcription_cost_cents or 0)
@@ -1353,7 +1348,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                            updated_at = now()
                      where id = $13 and worker_id = $14 and status = 'rendering'
                     """,
-                    int(final_debit),
+                    charged,
                     int(ctx.transcription_cost_cents or 0),
                     int(ctx.video_map_cost_cents or 0),
                     int(ctx.deep_vision_cost_cents or 0),
@@ -1385,7 +1380,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                     "mode": "story" if story_mode else "simple",
                     "duration_seconds": ctx.duration_seconds,
                     "cost_cents": int(total_cost_cents),
-                    "credits_charged": int(final_debit),
+                    "credits_charged": charged,
                     "fallback_used": bool(ctx.fallback_used),
                     "primary_provider": ctx.primary_provider,
                 },

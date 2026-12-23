@@ -114,10 +114,6 @@ async def create_job(
     user_id: str,
     payload: JobCreate,
 ) -> JobOut:
-    # Display estimate only. The worker reserves the measured duration atomically;
-    # no credits are debited merely by creating a queued job.
-    estimated = 1
-
     async with conn.transaction():
         # Match series creation so two submissions cannot both pass the queue limit.
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
@@ -150,7 +146,7 @@ async def create_job(
         balance = await credits_svc.get_balance(conn, user_id)
         if balance <= 0:
             raise JobError(
-                "insufficient_credits", "You have no credits left for this billing period."
+                "insufficient_credits", "You have no clips left for this billing period."
             )
 
         row = await conn.fetchrow(
@@ -165,7 +161,8 @@ async def create_job(
             payload.campaign_id,
             str(payload.source_url),
             payload.target_clip_count,
-            estimated,
+            # Announced now, reserved by the worker once the source is known to be usable.
+            min(payload.target_clip_count, balance),
         )
 
     try:
@@ -243,8 +240,8 @@ async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
 async def cancel_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut | None:
     """Take a waiting video out of the queue; None when the worker already has it.
 
-    A queued video holds no credit: they are reserved after the download and returned
-    before a restart. Clips made before a restart stay with their owner.
+    A queued video holds the clips made before a restart, and nothing else: the worker
+    reserves after the download. They stay with their owner, who has paid for them.
     """
     row = await conn.fetchrow(
         f"""
@@ -252,8 +249,11 @@ async def cancel_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> Job
            set status = (case when made.any_clip then 'completed' else 'canceled' end)::job_status,
                current_step = case when made.any_clip then 'completed' else 'canceled' end,
                error_code = case when made.any_clip then 'clips_missing' end,
-               credits_charged = 0, finished_at = now(), updated_at = now()
-          from (select exists (select 1 from clips where job_id = $1) as any_clip) made
+               credits_charged = made.charged, finished_at = now(), updated_at = now()
+          from (select exists (select 1 from clips where job_id = $1) as any_clip,
+                       (select coalesce(-sum(delta), 0) from credit_ledger
+                         where job_id = $1 and reason in ('job_debit', 'job_refund')) as charged
+               ) made
          where j.id = $1 and j.user_id = $2 and j.status = 'queued'
         returning {_JOB_COLUMNS}
         """,

@@ -28,7 +28,6 @@ insert into public.plan_definitions
 values ('trial', 'Trial', 0, 15, 15, 3, 1, 1, null, true)
 on conflict (code) do update
   set price_eur_cents = excluded.price_eur_cents,
-      credits_per_period = excluded.credits_per_period,
       max_video_minutes = excluded.max_video_minutes,
       max_clips_per_video = excluded.max_clips_per_video,
       max_concurrent_jobs = excluded.max_concurrent_jobs,

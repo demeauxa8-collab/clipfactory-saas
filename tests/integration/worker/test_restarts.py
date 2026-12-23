@@ -10,7 +10,7 @@ import pytest
 from app import main
 from app.pipeline import job_state, runner
 from app.pipeline.ffmpeg import FFmpegError, YtDlpError
-from app.pipeline.job_state import claim_job, reserve_credits
+from app.pipeline.job_state import claim_job, reserve_clips
 from app.pipeline.transcribe import TranscriptionHTTPError
 from test_runner_delivery import new_job, offline_pipeline  # noqa: F401
 
@@ -28,11 +28,11 @@ async def video(pool, job_id):
 
 
 async def started(pool, account, job_id):
-    """The worker takes the video and reserves 3 credits."""
+    """The worker takes the video and reserves the 2 clips it asks for."""
     token = str(uuid4())
     async with pool.acquire() as conn:
         assert await claim_job(conn, job_id, token=token) is not None
-        await reserve_credits(conn, job_id=job_id, user_id=str(account[0]), token=token, minutes=3)
+        await reserve_clips(conn, job_id=job_id, user_id=str(account[0]), token=token, asked=2)
     return token
 
 
@@ -44,7 +44,7 @@ async def interrupted(pool, account, job_id, token):
         )
 
 
-async def test_an_interrupted_video_goes_back_to_the_queue_with_its_credits(db_pool, account):
+async def test_an_interrupted_video_goes_back_to_the_queue_and_holds_nothing(db_pool, account):
     job_id = await new_job(db_pool, account)
     token = await started(db_pool, account, job_id)
     await interrupted(db_pool, account, job_id, token)
@@ -106,22 +106,32 @@ async def test_a_ready_clip_survives_a_restart_and_only_the_missing_ones_are_mad
     with pytest.raises(asyncio.CancelledError):
         await attempt
     job, balance, first = await video(db_pool, job_id)
-    assert (job["status"], balance, len(first)) == ("queued", 10, 1)
+    # The clip it delivered stays paid, the other one is given back while the video waits.
+    assert (job["status"], balance, len(first)) == ("queued", 9, 1)
 
     monkeypatch.setattr(runner, "render_prepared_candidate", render)
     await runner.run_job(db_pool, job_id)
     job, balance, clips = await video(db_pool, job_id)
-    assert (job["status"], job["credits_charged"], balance) == ("completed", 3, 7)
+    assert (job["status"], job["credits_charged"], balance) == ("completed", 2, 8)
     assert [clip["idx"] for clip in clips] == [0, 1]
     assert clips[0]["id"] == first[0]["id"]
     assert clips[0]["start_seconds"] != clips[1]["start_seconds"]  # not the same moment twice
 
 
-async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account):
-    job_id = await new_job(db_pool, account)  # asks for 2 clips
-    token = await started(db_pool, account, job_id)
+@pytest.mark.parametrize("left", [10, 1])
+async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account, left):
+    """It asks for 2 clips; with 1 left on the account, its first clip is its last."""
     async with db_pool.acquire() as conn:
-        for idx in range(2):
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, $2, 'manual_adjustment')""",
+            account[0], left - 10,
+        )
+    job_id = await new_job(db_pool, account)
+    token = await started(db_pool, account, job_id)
+    clips_due = min(2, left)
+    async with db_pool.acquire() as conn:
+        for idx in range(clips_due):
             await conn.execute(
                 """insert into clips (job_id, user_id, idx, start_seconds, end_seconds, r2_key)
                    values ($1, $2, $3, 1, 20, 'clips/x.mp4')""",
@@ -129,12 +139,13 @@ async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account
             )
     await interrupted(db_pool, account, job_id, token)
     job, balance, clips = await video(db_pool, job_id)
-    assert (job["status"], job["credits_charged"], balance) == ("completed", 3, 7)
-    assert (job["error_code"], len(clips)) == (None, 2)
+    assert (job["status"], job["credits_charged"], balance) == (
+        "completed", clips_due, left - clips_due)
+    assert (job["error_code"], len(clips)) == (None, clips_due)
     assert job["finished_at"] is not None
 
 
-async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_returned(
+async def test_when_restarts_run_out_only_the_ready_clip_is_charged(
     db_pool, account
 ):
     job_id = await new_job(db_pool, account)
@@ -150,7 +161,33 @@ async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_retu
     await interrupted(db_pool, account, job_id, token)
     job, balance, clips = await video(db_pool, job_id)
     assert (job["status"], job["error_code"], len(clips)) == ("completed", "clips_missing", 1)
-    assert (job["credits_charged"], balance) == (0, 10)
+    assert (job["credits_charged"], balance) == (1, 9)
+
+
+async def test_a_restarted_video_stops_at_what_it_made_when_nothing_is_left(
+    db_pool, account, offline_pipeline  # noqa: F811
+):
+    """The month is refunded while the video waits to start again, one clip delivered."""
+    job_id = await new_job(db_pool, account)
+    token = await started(db_pool, account, job_id)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into clips (job_id, user_id, idx, start_seconds, end_seconds, r2_key)
+               values ($1, $2, 0, 1, 20, 'clips/x.mp4')""",
+            job_id, account[0],
+        )
+    await interrupted(db_pool, account, job_id, token)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, -9, 'payment_reversed')""",
+            account[0],
+        )
+
+    await runner.run_job(db_pool, job_id)
+    job, balance, clips = await video(db_pool, job_id)
+    assert (job["status"], job["credits_charged"], balance, len(clips)) == ("completed", 1, 0, 1)
+    runner.transcribe.assert_not_awaited()  # paid for nothing otherwise
 
 
 @pytest.mark.parametrize(

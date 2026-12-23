@@ -11,7 +11,8 @@ from apply_schema import apply_schema
 
 
 @pytest_asyncio.fixture
-async def db_pool():
+async def db_pool(request):
+    """Parametrized with a migration's name, the schema stops just before it."""
     dsn = os.environ.get("CLIPFACTORY_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip(
@@ -40,7 +41,7 @@ async def db_pool():
             test_dsn, min_size=1, max_size=5, command_timeout=15
         )
         async with pool.acquire() as conn:
-            await apply_schema(conn)
+            await apply_schema(conn, before=getattr(request, "param", None))
         yield pool
     finally:
         if pool is not None:

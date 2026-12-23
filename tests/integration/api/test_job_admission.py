@@ -2,8 +2,8 @@ import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
-from app.schemas import JobCreate
-from app.services import jobs
+from app.schemas import JobCreate, SeriesCreate
+from app.services import jobs, series
 
 pytestmark = pytest.mark.asyncio
 
@@ -75,3 +75,71 @@ async def test_lost_queue_response_does_not_fail_already_claimed_job(
     monkeypatch.setattr(jobs.queue_svc, "enqueue_job", enqueue_then_timeout)
     job = await create(db_pool, account)
     assert job.status == "downloading"
+
+
+async def leave(pool, account, clips):
+    """The account has this many clips left (the shared fixture gives it ten)."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, $2, 'manual_adjustment')""",
+            account[0], clips - 10,
+        )
+
+
+@pytest.fixture
+def quiet_queue(monkeypatch):
+    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", AsyncMock())
+
+
+@pytest.mark.parametrize(("left", "announced"), [(10, 3), (3, 3), (2, 2), (1, 1)])
+async def test_a_video_announces_the_clips_it_can_expect(
+    db_pool, account, quiet_queue, left, announced
+):
+    await leave(db_pool, account, left)
+    job = await create(db_pool, account)
+    assert (job.target_clip_count, job.credits_estimated) == (3, announced)
+    async with db_pool.acquire() as conn:  # announced, not taken
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == left
+
+
+async def test_a_video_is_refused_without_a_clip_left(db_pool, account, quiet_queue):
+    await leave(db_pool, account, 0)
+    with pytest.raises(jobs.JobError) as refused:
+        await create(db_pool, account)
+    assert refused.value.code == "insufficient_credits"
+
+
+async def create_series(pool, account, sources):
+    payload = SeriesCreate(
+        campaign_id=str(account[1]),
+        source_urls=[f"https://youtu.be/source{i:05}" for i in range(sources)],
+    )
+    async with pool.acquire() as conn:
+        # Series belong to Pro, which this account does not have.
+        await conn.execute("update subscriptions set plan_code = 'pro'")
+        return await series.create_series(conn, user_id=str(account[0]), payload=payload)
+
+
+@pytest.mark.parametrize(
+    ("left", "sources", "announced"),
+    [
+        (10, 3, [3, 3, 3]),
+        # One clip stays for every source that waits.
+        (4, 3, [2, 1, 1]),
+        (7, 3, [3, 3, 1]),
+        (3, 3, [1, 1, 1]),
+        (2, 3, None),
+    ],
+)
+async def test_a_series_shares_the_clips_left(
+    db_pool, account, quiet_queue, left, sources, announced
+):
+    await leave(db_pool, account, left)
+    if announced is None:
+        with pytest.raises(jobs.JobError) as refused:
+            await create_series(db_pool, account, sources)
+        assert refused.value.code == "insufficient_credits"
+        return
+    created = await create_series(db_pool, account, sources)
+    assert [job.credits_estimated for job in created.jobs] == announced

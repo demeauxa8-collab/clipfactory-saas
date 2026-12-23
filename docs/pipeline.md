@@ -74,7 +74,7 @@ queued
 | 1 | validate_url | scheme http/https, host dans whitelist (`youtube.com`, `youtu.be`, `vimeo.com`) |
 | 2 | download | yt-dlp (version épinglée dans `requirements.lock`), jusqu'à **1080p** (`SOURCE_MAX_HEIGHT`), H.264 d'abord puis tout codec MP4 ; un échec est classé (`[login_required]`, `[unavailable]`, `[geo_restricted]`, `[http_403]`…) en tête de `jobs.error_message` |
 | 3 | probe | ffprobe → `duration_seconds` |
-| 4 | check_plan + initial_debit | si dur > plan.max → fail. Débit upfront du `credits_estimated`. |
+| 4 | check_plan + reserve_clips | si dur > plan.max → fail. Réserve les clips demandés, ou ce qui reste au compte. |
 | 5 | upload_source | seulement avec un stockage distant ET `KEEP_SOURCES=true` (clé `sources/{user_id}/{job_id}/{attempt}.mp4`) ; sinon la source reste locale et est supprimée en fin de tentative |
 | 6 | transcribe | **OpenRouter `openai/whisper-large-v3`** (`ASR_BACKEND=openrouter`, défaut et prod), `verbose_json`, `timestamp_granularities=["word","segment"]` : on garde les mots horodatés ET les **phrases ponctuées** (ce sont elles qui donnent les frontières de coupe). Repli documenté : OpenAI `whisper-1` si `ASR_FALLBACK_TO_OPENAI` et `OPENAI_API_KEY` (arrêt annoncé le 26/02/2027). Audio extrait en mp3 mono 16 kHz. Post-process : fusion des élisions françaises ("J","ai" → "J'ai") et réparation des mots de durée nulle |
 | 7 | select_segments | Modèle texte du lock (`stages.text`, aujourd'hui `google/gemini-3.8-flash`, surcharge `PRIMARY_TEXT_MODEL`) : retourne 5-8 segments candidats `{start, end, hook, emotion, transcript_excerpt, why, suggested_title, suggested_hook}`, puis ancrage strict sur les mots cités (même règle d'or que le chemin story) |
@@ -93,7 +93,7 @@ queued
 | 1 | validate_url | idem |
 | 2 | download | idem |
 | 3 | probe | idem |
-| 4 | check_plan + initial_debit | idem |
+| 4 | check_plan + reserve_clips | idem |
 | 5 | upload_source | idem |
 | 6 | transcribe | idem |
 | 7 | **scene_detection + frame_sampling** | FFmpeg `select='gt(scene,0.4)'` + sampling régulier. Cap selon durée : `<10min→80`, `10-30→150`, `>30→220` frames |
@@ -322,4 +322,4 @@ Sans exploser la marge :
 - video map cheap (< 5 cents)
 - deep vision seulement top 5 arcs
 - log coût détaillé par job
-- 1 credit / minute source débité quoi qu'il arrive
+- 1 crédit = 1 clip livré ; une vidéo sans clip n'est pas débitée

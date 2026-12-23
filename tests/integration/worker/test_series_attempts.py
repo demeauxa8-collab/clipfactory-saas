@@ -3,7 +3,13 @@
 import asyncio
 
 import pytest
-from app.pipeline.job_state import claim_job, fail_job, reserve_credits
+from app.pipeline.job_state import (
+    JobStateError,
+    claim_job,
+    fail_job,
+    reserve_clips,
+    settle_clips,
+)
 from app.series_queue import claim_next_series_job
 
 pytestmark = pytest.mark.asyncio
@@ -61,8 +67,10 @@ async def test_series_preclaim_becomes_one_fenced_attempt_in_order(db_pool, acco
     token = owners[0]["worker_id"]
 
     async with db_pool.acquire() as conn:
-        await reserve_credits(conn, job_id=first, user_id=str(user_id), token=token, minutes=2)
-    assert await balance(db_pool, user_id) == 8
+        assert await reserve_clips(
+            conn, job_id=first, user_id=str(user_id), token=token, asked=3
+        ) == 3
+    assert await balance(db_pool, user_id) == 7
 
     async with db_pool.acquire() as conn:
         assert await fail_job(
@@ -88,3 +96,52 @@ async def test_series_preclaim_becomes_one_fenced_attempt_in_order(db_pool, acco
 
     # A failed source does not block the rest of the series.
     assert await claim_next_series_job(db_pool) == second
+
+
+@pytest.mark.parametrize(
+    ("left", "delivered", "reserved"),
+    [
+        # Three videos that ask for 3 clips each: one stays for every video that waits.
+        pytest.param(4, [2, 1, 1], [2, 1, 1], id="everything delivered"),
+        pytest.param(4, [0, 3, 1], [2, 3, 1], id="nothing in the first"),
+        pytest.param(4, [1, 0, 3], [2, 2, 3], id="less than reserved, then nothing"),
+        # Part of the month was refunded after they were sent.
+        pytest.param(2, [0, 1, 1], [0, 1, 1], id="fewer clips than videos"),
+    ],
+)
+async def test_a_short_series_leaves_a_clip_to_every_source_still_waiting(
+    db_pool, account, left, delivered, reserved
+):
+    user_id = account[0]
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, $2, 'manual_adjustment')""",
+            user_id, left - 10,
+        )
+    held = []
+    for job_id, made in zip(await new_series(db_pool, account, 3), delivered, strict=True):
+        assert await claim_next_series_job(db_pool) == job_id
+        async with db_pool.acquire() as conn:
+            token = (await claim_job(conn, job_id))["worker_id"]
+            attempt = {"job_id": job_id, "user_id": str(user_id), "token": token}
+            try:
+                held.append(await reserve_clips(conn, **attempt, asked=3))
+            except JobStateError as refused:
+                assert refused.code == "insufficient_credits"
+                held.append(0)
+                await fail_job(
+                    conn, **attempt, code=refused.code, step=refused.step, message=str(refused)
+                )
+                continue
+            for idx in range(made):
+                await conn.execute(
+                    """insert into clips (job_id, user_id, idx, start_seconds, end_seconds, r2_key)
+                       values ($1, $2, $3, 1, 20, 'clips/x.mp4')""",
+                    job_id, user_id, idx,
+                )
+            async with conn.transaction():
+                await settle_clips(conn, **attempt)
+                await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
+    assert held == reserved
+    assert await balance(db_pool, user_id) == left - sum(delivered)

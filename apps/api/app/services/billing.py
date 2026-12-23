@@ -549,7 +549,7 @@ _INVOICE_CREDIT_REASONS = {
 # card had to be retried. Only the opening tells such a late grant from the next period's
 # (the hour before it: Stripe's clock and the database's are not the same).
 _UNRECORDED_GRANTS_SQL = """
-    select coalesce(sum(delta), 0) from credit_ledger
+    select coalesce(sum(in_clips), 0) from credit_ledger
      where subscription_id = $1 and stripe_invoice_id is null and delta > 0
        and created_at between $2::timestamptz - interval '1 hour' and $3
 """
@@ -736,8 +736,8 @@ async def _follow_returned_money(
     """
     row = await conn.fetchrow(
         """select (array_agg(subscription_id))[1] as subscription_id,
-                  coalesce(sum(delta) filter (where reason <> 'payment_reversed'), 0) as brought,
-                  coalesce(-sum(delta) filter (where reason = 'payment_reversed'), 0) as taken
+                  coalesce(sum(in_clips) filter (where reason <> 'payment_reversed'), 0) as brought,
+                  coalesce(-sum(in_clips) filter (where reason = 'payment_reversed'), 0) as taken
              from credit_ledger where stripe_invoice_id = $1""",
         invoice_id,
     )

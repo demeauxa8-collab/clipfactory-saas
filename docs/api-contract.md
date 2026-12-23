@@ -109,13 +109,31 @@ The request accepts 2–5 distinct YouTube URLs. `target_clip_count` applies to
 each video, within the plan's per-video limit. The active plan's
 `max_series_sources` must allow the requested source count. `SeriesOut.jobs` keeps
 the source order and exposes each job's `series_id` and `series_position`. Sources
-run one after another; a failed video does not block later videos. Credits are charged
-separately from each detected source duration. The clip's `job_id` identifies its
-source. A series does not combine footage from different videos into one clip.
+run one after another; a failed video does not block later videos. The clip's `job_id`
+identifies its source. A series does not combine footage from different videos into one
+clip.
 
-Free trial: an account that never paid gets 15 credits once, when its email
-address is confirmed, and may run one video of 15 minutes at most, with 3 clips
-at most and one source per series (`trial_entitlements`, see `db-schema.md`). A
+### Clips, the unit of a plan
+
+One credit is one clip delivered: one story, one row of `clips`, however many versions
+of it exist. The length of the source changes nothing to the price, only plans' maximum
+durations apply.
+
+- When a video is sent, `credits_estimated` is what it can expect: `target_clip_count`,
+  or what the account has left when that is less. Nothing is taken yet.
+- The worker reserves once the source is downloaded and known to be usable, before any
+  paid analysis, and corrects `credits_estimated` when the balance changed meanwhile.
+- At the end, however it ends, the video is charged what it delivered
+  (`credits_charged`) and the rest is given back. No clip, no charge. A clip delivered
+  before a failure of ours stays with its owner, and stays charged.
+- Series: every source reserves when its turn comes and leaves one clip to each source
+  still waiting (4 clips left for three videos of 3: 2, 1, 1). What a source does not
+  use goes to the next ones. A series with more sources than clips left is refused.
+
+Free trial: an account that never paid gets one clip once, when its email
+address is confirmed (`credits_per_period` of the plan `trial`), and may run one video
+of 15 minutes at most, with one source per series (`trial_entitlements`, see
+`db-schema.md`). A
 video that fails because of the video itself gives the trial back, within three
 attempts; our own failures (queue, worker) never use it. Its clips play through
 `/clips/{id}/preview`, in a copy the worker makes of each one (720 x 1280, our name
@@ -136,8 +154,8 @@ Checkout sessions still open, so two tabs can never both be paid, and a refused
 card or an abandoned 3-D Secure (an `incomplete` subscription) can be tried again
 at once.
 
-Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
-to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
+Pro costs 79 EUR/month, grants 36 clips per billing period and allows up
+to five sources per series. Starter costs 29 EUR/month, grants 12 clips and
 allows up to three sources per series. Pro checkout is unavailable while its
 dedicated Stripe price is missing or the plan is inactive. Existing subscribers
 manage their subscription through `/billing/portal`.
@@ -331,7 +349,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
 | `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
 | `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
-| `insufficient_credits` | 422 | balance <= 0 |
+| `insufficient_credits` | 422 | no clip left, or fewer clips than videos in a series |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
 | `campaign_not_found` | 404 | invalid campaign_id on POST /jobs |
@@ -364,7 +382,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "jobs_failed_30d": 4,
   "clips_generated": 312,
   "fallback_used_30d": 7,
-  "credits_outstanding": 1450
+  "credits_outstanding": 58
 }
 ```
 
@@ -378,7 +396,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "is_admin": false,
   "plan_code": "starter|null",
   "sub_status": "active|trialing|past_due|canceled|null",
-  "credits_balance": 287,
+  "credits_balance": 9,
   "jobs_total": 14,
   "created_at": "iso8601"
 }
@@ -396,7 +414,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "status": "queued|...|completed|failed",
   "current_step": "video_map|story_arcs|deep_vision|render|...",
   "duration_seconds": 1230,
-  "credits_charged": 21,
+  "credits_charged": 3,
   "total_cost_estimate_cents": 18,
   "fallback_used": false,
   "error_code": "string|null",

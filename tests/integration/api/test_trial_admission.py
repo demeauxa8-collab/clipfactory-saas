@@ -105,7 +105,7 @@ async def test_admission_repairs_a_grant_that_failed_at_signup(db_pool):
     async with db_pool.acquire() as conn:
         assert await conn.fetchval(
             "select balance from credit_balances where user_id = $1", account[0]
-        ) == 15
+        ) == 1
 
 
 async def test_an_unconfirmed_address_gets_no_trial_video(db_pool):
