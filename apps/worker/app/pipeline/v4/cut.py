@@ -26,11 +26,13 @@ from .ideas import (
     calm,
     clean_strip,
     moves,
+    strip_rules,
 )
 from .material import Material
 from .voice import MAX_WAIT, Piece, Voice, heard, lay, pieces_from
 
 MOVES_ADDED = 1  # a plain cut may still find its first sentence elsewhere, nothing more
+WORDS_ADDED = 6  # enough to mend the edge of a sentence, not to explain the story
 MIN_SAME_WORDS = 0.72  # between what the model says it cut and what is heard
 MIN_SPELLING_LIKENESS = 0.5
 
@@ -42,12 +44,13 @@ Tu reçois le passage mot par mot, l'idée, ce qu'on entend pour l'instant avec 
 3. LE PREMIER MOT. Il est fort tout de suite, et la première phrase se comprend sans rien savoir.
 4. LE DERNIER MOT. C'est le plus fort, ou celui qui renvoie au début. Rien après lui.
 
-Tu ne remontes pas le clip : l'ordre des phrases est celui de l'idée, tu ne déplaces rien de plus. Laisse les gens parler par phrases entières ; un clip haché en petits bouts perd contre le même dit d'une traite, c'est mesuré.
+Tu enlèves, tu n'ajoutes pas : {added} mots de plus au total, pour réparer le bord d'une phrase, jamais une phrase entière, une question ou une explication. L'idée a gagné contre toutes les autres telle qu'elle est ; une histoire qui s'arrête net sur son dernier geste est voulue. Tu ne remontes pas le clip : l'ordre des phrases est celui de l'idée, tu ne déplaces rien de plus. Laisse les gens parler par phrases entières ; un clip haché en petits bouts perd contre le même dit d'une traite, c'est mesuré.
 
 La vérité passe avant tout : tu ne fais jamais dire à quelqu'un autre chose que ce qu'il dit dans le passage. Garde les négations et les « probablement ». Si la remarque du chef est juste, corrige ; si elle abîme le clip, dis pourquoi et garde ta version.
 
 - "voice" : les morceaux dans l'ordre où on les entend. "from" et "to" sont des numéros de mots du passage, inclus. "wait" : silence en secondes après le morceau, 0 presque toujours, {wait} au plus, {silence} s au total dans le clip. Un silence de 0,4 s se sent déjà ; au-delà d'une seconde, il faut que celui qui regarde ait quelque chose à faire (répondre, deviner, regarder un visage). "breathe" : true garde les silences de la vraie vie dans ce morceau.
-- "strip" : la bande en haut des deux premières secondes, {lines} lignes au plus, {chars} caractères par ligne au plus. Garde celle de l'idée si elle est juste : minuscules, un ou deux emojis, une situation et un enjeu, jamais la fin.
+- "strip" : le texte du haut, celui de l'idée s'il suit cette règle, sinon un meilleur.
+{strip}
 - "spelling" : seulement les mots mal transcrits, avec leur orthographe exacte : {{"numéro du mot": "mot juste"}}. Tu ne changes pas ce qui est dit.
 - "reads" : le texte final, mot pour mot, tel qu'on l'entendra, sans indication de silence. Relis-le contre les numéros.
 - "answer" : ta réponse au chef, une phrase.
@@ -60,8 +63,8 @@ def system_prompt() -> str:
         _CUTTER.format(
             wait=str(MAX_WAIT).replace(".", ","),
             silence=str(MAX_SILENCE).replace(".", ","),
-            lines=STRIP_LINES,
-            chars=STRIP_CHARS,
+            strip=strip_rules(),
+            added=WORDS_ADDED,
         )
         + BRIEF_IS_DATA
     )
@@ -156,6 +159,13 @@ def parse(payload: Any, m: Material, idea: Idea) -> tuple[Cut | None, str]:
             "Tu as déplacé des phrases : l'ordre est celui de l'idée, on enlève, on ne remonte pas."
         )
     voice = lay(m, pieces)
+    before = {w.word for w in idea.voice.spoken}
+    added = [w.text for w in voice.spoken if w.word not in before]
+    if len(added) > WORDS_ADDED:
+        return None, (
+            f"Tu as ajouté {len(added)} mots (« {' '.join(added)[:160]} ») : "
+            f"{WORDS_ADDED} au plus. On enlève, on n'explique pas."
+        )
     if not MIN_SECONDS <= voice.duration <= MAX_SECONDS:
         return (
             None,
@@ -201,7 +211,7 @@ _CHECK = """Tu relis des clips avant leur publication. Tu n'as pas participé au
 On te donne le passage tel qu'il a été dit, ce qu'on entend dans le clip (« | » marque une coupe) et le texte écrit à l'écran. Couper, déplacer et répéter est normal. Un début mystérieux est voulu.
 - "true" : false si le clip fait croire que quelqu'un pense ou dit autre chose que dans le passage : négation ou réserve perdue, réponse collée à une autre question, phrase jouée ou ironique prise au sérieux sans que rien ne le dise.
 - "strip_true" : false si le texte à l'écran affirme quelque chose de faux ou promet ce que le clip ne donne pas.
-- "clear" : false si, à la fin, un inconnu ne sait pas de quoi on parlait.
+- "clear" : false si, à la fin, un inconnu serait incapable de raconter à un ami ce qui s'est passé ou ce qui a été dit. Il n'a pas besoin qu'on lui explique, qu'on nomme le sujet ou qu'on tire la leçon : une histoire qui s'arrête sur son dernier geste, et le laisse en tirer le sens, est voulue.
 - "joins" : false si un raccord donne une phrase bancale ou un « il », « ça » qui ne renvoie à rien.
 - "problem" : le défaut le plus grave, avec les mots en cause, ou "".
 

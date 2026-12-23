@@ -38,17 +38,29 @@ HANDS = """CE QUE TU AS DANS LES MAINS
 - Les textes : une bande en haut pendant les deux premières secondes, comme sur une story ; les mots un par un au milieu ; une indication de scène en jaune entre astérisques (*elle la fixe*) ; un mot énorme ; un compteur.
 - Quelques sons : impact, montée, pop, déclencheur photo, battement de cœur, rembobinage, bip."""  # noqa: E501
 
+STRIP = """LE TEXTE DU HAUT ("strip"), lu avant le premier mot : {lines} lignes au plus, {chars} caractères par ligne au plus, séparées par un saut de ligne. C'est une histoire minuscule, racontée à la troisième personne, comme on l'écrit à un ami.
+- QUELQU'UN et ce qui lui ARRIVE, au passé ou au présent : « il a démissionné devant tout le monde / son patron a rigolé 🤣 ». On voit deux personnes, et on veut la suite.
+- Il manque la suite. Il ne dit jamais la réponse, même un seul de ses mots : une réponse lue en haut, c'est un clip qu'on n'a plus besoin de regarder.
+- Il ajoute quelque chose à la première phrase qu'on entend, il ne la répète pas et ne la résume pas.
+- Refusé : le conseil, la question générale, l'état d'âme (« tu lui cherches encore des excuses », « pourquoi tu reviens toujours »). Dire « tu » n'est permis que pour faire faire quelque chose à celui qui regarde (« lève 7 doigts »).
+- Minuscules, mots simples, concrets, vrais. Un ou deux emojis au plus, jamais un emoji qui rit sur quelqu'un qui souffre. Pas de formule usée (« regarde jusqu'à la fin »)."""  # noqa: E501
+
+
+def strip_rules() -> str:
+    return STRIP.format(lines=STRIP_LINES, chars=STRIP_CHARS)
+
+
 RULES = """CE QUI DÉCIDE
 1. L'histoire entière. Ton clip sera lu à l'aveugle, paroles seules, contre de vrais clips qui ont percé. Une bonne première phrase sur une histoire molle perd ; c'est mesuré.
-2. La première phrase. Entière, comprise sans rien savoir, et déjà dure, intime ou injuste. Jamais de « donc », de « alors », de salutation, d'explication. Si la phrase la plus forte est au milieu ou ailleurs dans l'épisode, va la chercher et mets-la là.
-3. D'une traite. Les vrais clips qui percent sont presque toujours UN passage, raconté par quelqu'un qui le vit, d'où l'on a retiré ce qui traîne. C'est mesuré : au même endroit d'un épisode, la coupe droite bat le plus souvent le remontage. Un déplacement doit donc rapporter beaucoup : la phrase la plus forte mise en premier quand le vrai début est mou, ou une chute plus dure. {moves} au plus dans tout le clip. Un collage de petits bouts sonne faux dès la deuxième couture : laisse parler les gens par phrases entières et garde leur élan.
+2. La première phrase est la plus forte. Entière, comprise sans rien savoir, et déjà dure, intime ou injuste : ce qu'on VOIT de plus cru dans toute l'histoire, entendu avant la troisième seconde. Si elle est au milieu, va la chercher, mets-la en premier, arrête-toi juste avant la réponse, puis reprends l'histoire à son début. Jamais de « donc », de « alors », de salutation, d'explication, de mise en place.
+3. Ensuite, d'une traite. Les vrais clips qui percent sont presque toujours UN passage, raconté par quelqu'un qui le vit, d'où l'on a retiré ce qui traîne. Le seul déplacement qui rapporte est celui de la règle 2 : {moves} au plus dans tout le clip. Un collage de petits bouts sonne faux dès la deuxième couture : laisse parler les gens par phrases entières et garde leur élan.
 4. Un seul fil, et un morceau qui manque jusqu'au bout. Chaque phrase donne quelque chose de nouveau ou de plus grave, sinon elle part.
 5. Du concret dès les premières secondes : quelqu'un, un endroit, un objet, un âge, un nombre, un geste. C'est ce qui sépare le mieux les clips qui percent des autres ; c'est mesuré. Un mot de cours ou une définition fait partir : une demi-phrase au plus.
-6. La fin. Le dernier mot est le plus dur, ou la première phrase revient et on la comprend autrement. Rien après.
+6. La réponse arrive à la fin, et rien après elle. Une réponse donnée au milieu fait partir tout de suite. Le dernier mot est le plus dur, ou la première phrase revient et on la comprend autrement.
 7. La vérité. Tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit : garde les négations, les « souvent » et les « probablement ». Le texte à l'écran ne promet que ce que le clip donne.
 8. Le temps de la scène : {aim} le plus souvent, moins si tout est dit avant. Trop court, on ne ressent rien ; chaque phrase de trop fait partir.
 
-LE TEXTE DE LA BANDE ("strip") : {lines} lignes au plus, {chars} caractères par ligne au plus, séparées par un saut de ligne. Écrit comme on écrit à un ami : minuscules, mots simples, un ou deux emojis. Il pose une situation et un enjeu. Il ne donne pas la fin, il ne résume pas le sujet, il ne répète pas ce qu'on entend au même moment. Pas de formule usée (« tu ne vas pas croire », « regarde jusqu'à la fin »).
+{strip}
 
 LA VOIX ("voice") : les morceaux dans l'ordre où on les entend. "from" et "to" sont des numéros de mots, inclus, d'un même passage ; tu peux passer d'un passage à l'autre d'un morceau au suivant. "wait" : silence en secondes après le morceau, 0 presque toujours. Un ou deux silences dans tout le clip, {silence} s au total, seulement là où celui qui regarde doit réfléchir, sentir la gêne ou attendre la suite. "breathe" : true pour garder les silences de la vraie vie dans ce morceau ; sinon ils sont coupés. Lis à voix haute ce que tu obtiens : chaque raccord doit donner une phrase qu'une personne pourrait dire. Ne finis pas sur un mot marqué (?)."""  # noqa: E501
 
@@ -162,8 +174,7 @@ class Idea:
 def _filled(prompt: str, language: str | None, **more: Any) -> str:
     rules = RULES.format(
         aim=AIM,
-        lines=STRIP_LINES,
-        chars=STRIP_CHARS,
+        strip=strip_rules(),
         moves=MAX_MOVES,
         silence=str(MAX_SILENCE).replace(".", ","),
     )

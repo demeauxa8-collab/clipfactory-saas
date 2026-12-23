@@ -36,6 +36,9 @@ TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well u
 CAPTION_STAY = 0.22
 _LETTER = 0.60  # width of a bold letter, in shares of its size
 MAX_GAIN = 5.0
+# Under the voice, when nobody speaks and while somebody does. The clips we take as a model keep
+# their music 11 to 18 dB under the voice; at 22 nobody noticed ours.
+MUSIC_DB, MUSIC_DUCK_DB = -11, -4
 SOUND_GAIN = {
     "impact": -11,
     "riser": -17,
@@ -259,9 +262,10 @@ def _one(
     for a, b in itertools.pairwise(edges):
 
         def grow(f: int) -> float:
-            if picture.move != "push":
-                return 1.0
-            return 1 + (PUSH - 1) * (f - first) / (last - first)
+            done = (f - first) / (last - first)
+            if picture.move == "push":
+                return 1 + (PUSH - 1) * done
+            return PUSH - (PUSH - 1) * done if picture.move == "pull" else 1.0
 
         views = []
         for track in (top, below):
@@ -506,10 +510,11 @@ def _music(dress: Dress, beds: Mapping[str, Bed]) -> dict[str, Any] | None:
     if not dress.music or dress.music[0] not in beds:
         return None
     bed, stop = beds[dress.music[0]], dress.music[1]
+    level = {"file": bed.file, "gain_db": MUSIC_DB, "duck_db": MUSIC_DUCK_DB}
     if not stop:
-        return {"file": bed.file}
+        return level
     begins = min((c - stop for c in bed.cuts if c >= stop), default=0.0)
-    return {"file": bed.file, "from": ms(begins), "cut": ms(stop)}
+    return {**level, "from": ms(begins), "cut": ms(stop)}
 
 
 def build(
@@ -535,6 +540,9 @@ def build(
         "sounds": _sounds(dress, sound_seconds),
         "cards": _cards(cut, dress),
         "blacks": [{"at": ms(a), "until": ms(b)} for a, b in dress.blacks],
+        "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
+        if dress.rewind
+        else [],
         "music": _music(dress, beds or {}),
     }
 

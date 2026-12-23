@@ -75,12 +75,12 @@ def test_a_face_that_does_not_exist_is_told_to_the_editor():
 
 def test_a_picture_that_stays_too_long_is_told_unless_a_card_hides_it():
     long = {"pictures": [picture(1), picture(9), picture(25, size="close")], "strip_until": "6"}
-    before = [p for p in dressed(long).problems if "au plus" in p]
+    before = [p for p in dressed(long).problems if "elle tient" in p]
     hidden = {
         **long,
         "cards": [{"from": 13, "to": 17, "on": "black"}, {"from": 19, "to": 23, "on": "black"}],
     }
-    after = [p for p in dressed(hidden).problems if "au plus" in p]
+    after = [p for p in dressed(hidden).problems if "elle tient" in p]
     assert [p[:7] for p in before] == ["Image 2", "Image 3"]
     assert [p[:7] for p in after] == ["Image 3"]
 
@@ -119,6 +119,8 @@ def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
     stop = CUT.voice.spoken[24].at
     assert line["music"] == {
         "file": "/m/calme.wav",
+        "gain_db": timeline.MUSIC_DB,
+        "duck_db": timeline.MUSIC_DUCK_DB,
         "from": timeline.ms(40.0 - stop),  # its best moment falls on the word it stops at
         "cut": timeline.ms(stop),
     }
@@ -166,3 +168,35 @@ def test_an_impossible_description_is_named():
     line["voice"][0]["to"] = line["voice"][0]["from"]
     assert any("hole" in f for f in timeline.faults(line))
     assert "empty voice" in timeline.faults(line)
+
+
+def test_a_stretch_where_nothing_happens_is_told_and_a_zoom_out_fills_it():
+    still = [p for p in dressed(plain()).problems if "il ne se passe rien" in p]
+    assert len(still) == 9  # nine pictures of three seconds, and not one gesture
+    moved = plain()
+    moved["pictures"] = [{**p, "move": "pull"} for p in moved["pictures"]]
+    assert dressed(moved).problems == []
+
+
+def test_a_zoom_out_ends_where_a_zoom_in_starts():
+    def zooms(move):
+        pictures = plain()["pictures"]
+        line = built({**plain(), "pictures": [picture(1, move=move), *pictures[1:]]})
+        first = line["pictures"][0]
+        return first["crop"][2], first["zoom_to"]
+
+    (start, end), (back, home) = zooms("push"), zooms("pull")
+    assert end > 1 > home
+    assert back == pytest.approx(start * end, rel=0.01)
+    assert back * home == pytest.approx(start, rel=0.01)
+
+
+def test_the_tape_runs_back_in_the_silence_after_the_opening():
+    cut = clip(Piece(24, 35, wait=0.6), Piece(0, 17))
+    line = built(plain(rewind="S1"), cut)
+    (silence,) = cut.voice.silences
+    assert line["rewinds"] == [
+        {"at": timeline.ms(silence.at), "until": timeline.ms(silence.until), "to": 0}
+    ]
+    nowhere = dressed(plain(rewind="S4"), cut)
+    assert nowhere.rewind is None and any("retour en arrière" in p for p in nowhere.problems)

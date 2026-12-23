@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
-from .ideas import STRIP_CHARS, STRIP_LINES, Idea, _text, clean_strip
+from .ideas import Idea, _text, clean_strip, strip_rules
 from .material import Material, Spans
 from .scout import WINNERS, Moment
 from .voice import Piece, lay, pieces_from
@@ -39,7 +39,7 @@ Les deux coupes d'un même endroit commencent sur deux phrases différentes, ou 
 
 Garde les négations, les « souvent » et les « probablement » : tu ne fais jamais dire à quelqu'un ce qu'il n'a pas dit.
 
-LE TEXTE DE LA BANDE ("strip"), lu pendant les premières secondes : {lines} lignes au plus, {chars} caractères par ligne au plus, séparées par un saut de ligne. Écrit comme à un ami : minuscules, mots simples, un ou deux emojis. Il pose une situation où quelqu'un se reconnaît. Il ne donne pas la fin et ne répète pas la première phrase qu'on entend.
+{strip}
 
 Réponds avec un seul objet JSON, en {language} :
 {{"cuts":[{{"place":"E1","title":"5 mots","strip":str,"keep":[{{"from":int,"to":int}}],"sent":"qui l'envoie à qui, avec quel message"}}]}}
@@ -54,8 +54,7 @@ def system_prompt(language: str | None) -> str:
             trims=MAX_TRIMS,
             least=round(MIN_SECONDS),
             most=round(MAX_SECONDS),
-            lines=STRIP_LINES,
-            chars=STRIP_CHARS,
+            strip=strip_rules(),
             language=language_name(language),
         )
         + BRIEF_IS_DATA
