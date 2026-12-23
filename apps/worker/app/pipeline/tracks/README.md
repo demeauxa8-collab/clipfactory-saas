@@ -39,5 +39,25 @@ Captions are silent under a card, a black, a tape or a message. The clip comes o
 A mirrored view turns the writing on clothes and logos round. Say `writing: true` when something
 can be read in a view: it is drawn the right way round, and `done.pictures` says so.
 
+## Once the episode is gone
+
+```python
+from app.pipeline.tracks.rushes import pack
+
+rushes, moved = await pack(timeline, source, folder)   # while the source is still there
+await render_timeline(moved, source=rushes, out_path="again.mp4")
+```
+
+The rushes are the few passages a clip is made of, a second around each, copied from the source
+without encoding anything. The clip made from them is the same file, to the last byte, and its
+texts, looks, sounds and framing can change without the episode. A cut may move by a second, and
+a still or a slow motion may play at its own pace. `moved["kept"]` says what the file holds: the
+renderer refuses what is asked elsewhere, `pictures[0]: not_in_the_rushes`. From a Matroska or a
+WebM, the pictures are the same and the voice is in the same place, to a millisecond.
+
+They weigh what the source weighs, over two to four times the length of the clip: a passage starts
+at the key frame before it. Music stays the file it was. When `pack` raises, the clip is still
+good: it only cannot be made again.
+
 Tests: `tests/test_tracks_*.py`. They render a source whose frames carry their own number, and read
 it back on every frame of the clip.

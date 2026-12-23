@@ -25,7 +25,7 @@ from dotenv import dotenv_values
 from .budget import Budget, duration_context, source_context, variant_context
 from .database import disposable_postgres, disposable_postgres_docker
 from .judge import judge_clip
-from .metrics import boundary_diagnostic, clip_metrics
+from .metrics import boundary_diagnostic, clip_metrics, shots_of
 from .review import generate_review
 from .sources import read_sources, sha256, verify_source
 
@@ -176,7 +176,7 @@ def export_source(directory, metadata, job, rows, *, variant="legacy", relative_
         )
         render = json.loads((directory / outcome["manifest_key"]).read_text())
         write_json(directory / f"clip_{idx:02d}.manifest.json", render)
-        shots = render["edl"]["shots"]
+        shots = shots_of(render, transcript["words"])
         segments = [
             {
                 "start_seconds": s["source_in_ms"] / 1000,

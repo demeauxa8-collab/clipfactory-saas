@@ -46,8 +46,10 @@ _AT_ONCE = 5
 # Nobody speaks over a tape that runs back: it may be as loud as the voice was.
 _REWIND_GAIN_DB, _TAPE_STOPS_MS = -8.0, 40
 _SENT_GAIN_DB, _SAME_SOUND_MS = -13.0, 150
-# A time a little past the last frame is a rounding, not a mistake.
-_END_TOLERANCE_S = 0.08
+# A time a little past the last frame is a rounding, not a mistake. The pictures of a file often
+# stop before its sound, and the last sentence of an episode is often the one that counts: past
+# the end, its last picture is held over silence, for this long at most, and it is said.
+_ROUNDING_S, _HELD_S = 0.08, 0.5
 
 
 @dataclass(frozen=True)
@@ -57,7 +59,7 @@ class Rendered:
     loudness_lufs: float
     took: dict[str, float] = field(default_factory=dict)
     # What was asked and is not in the clip, or not where it was asked: a mirror refused by some
-    # writing, frames of another camera.
+    # writing, frames of another camera, pictures past the end of the source.
     pictures: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -122,7 +124,7 @@ def _check_source(
               f"needs {needed:.2f} s of {source.seconds:.2f}")
         for n, picture in enumerate(line.pictures) for view in picture.views
         if (needed := last_source_second(picture, view, line.fps))
-        > source.seconds + _END_TOLERANCE_S
+        > source.seconds + _HELD_S
     ]
     if not voice_seconds:
         faults.append(Fault("no_sound_in_the_source", "voice"))
@@ -130,8 +132,19 @@ def _check_source(
         Fault("after_the_end_of_the_source", f"voice[{n}]",
               f"needs {piece.to_ms / 1000:.2f} s of {voice_seconds:.2f}")
         for n, piece in enumerate(line.voice)
-        if voice_seconds and piece.to_ms / 1000 > voice_seconds + _END_TOLERANCE_S
+        if voice_seconds and piece.to_ms / 1000 > voice_seconds + _HELD_S
     ]
+    if line.kept:
+        needs = [(f"pictures[{n}]", line.kept.pictures, view.from_ms,
+                  round(1000 * last_source_second(picture, view, line.fps)))
+                 for n, picture in enumerate(line.pictures) for view in picture.views]
+        needs += [(f"voice[{n}]", line.kept.voice, piece.from_ms, piece.to_ms)
+                  for n, piece in enumerate(line.voice)]
+        faults += [
+            Fault("not_in_the_rushes", where, f"needs {first} to {last} ms")
+            for where, stretches, first, last in needs
+            if not any(a <= first and last <= b for a, b in stretches)
+        ]
     if line.music and line.music.from_ms / 1000 >= music_seconds:
         faults.append(Fault("after_the_end_of_the_music", "music.from",
                             f"the file lasts {music_seconds:.2f} s"))
@@ -178,11 +191,15 @@ async def _pictures(
                 source, piece, fps=line.fps, workdir=folder, look=look, **bins)
 
     seen = await together(*(draw(piece, own_cameras) for piece in drawn))
-    notes: list[dict[str, Any]] = [
-        {"at_frame": picture.first, "frames": picture.frames, "view": side,
-         "not_mirrored": "writing"}
-        for picture in line.pictures for side, view in enumerate(picture.views)
-        if view.mirror and view.writing]
+    notes: list[dict[str, Any]] = []
+    for picture in line.pictures:
+        for side, view in enumerate(picture.views):
+            note = {"at_frame": picture.first, "frames": picture.frames, "view": side}
+            if view.mirror and view.writing:
+                notes.append(note | {"not_mirrored": "writing"})
+            past = last_source_second(picture, view, line.fps) - source.seconds
+            if past > _ROUNDING_S:
+                notes.append(note | {"held_at_the_end_ms": round(1000 * past)})
     if own_cameras:
         right, found = await asyncio.to_thread(on_their_own, drawn, seen, line.fps)
         notes += found
