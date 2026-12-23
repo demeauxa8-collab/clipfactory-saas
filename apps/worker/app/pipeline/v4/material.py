@@ -49,6 +49,7 @@ class Shot:
     titled: dict[str, Crop] = field(default_factory=dict)  # who -> the frame with room for a title
     parts: tuple[Part, ...] = ()
     smiles: dict[str, tuple[tuple[float, float], ...]] = field(default_factory=dict)
+    writing: bool | None = None  # letters can be read in it (a jumper, a poster); None: unknown
 
     def between(self, start: float, end: float) -> Shot | Part:
         """The frames for a stretch of the shot: those of the part it overlaps most."""
@@ -73,6 +74,7 @@ class Face:
     eyes: float | None = None  # height of the eyes in the 9:16 frame, in shares, for this crop
     talks: bool = False  # the mouth moves: only good for a very short shot
     peak: float | None = None  # the exact frame to open on, or to freeze
+    writing: bool | None = None  # letters can be read in it; None: nobody looked
 
 
 @dataclass(frozen=True)
@@ -108,6 +110,11 @@ class Material:
         self._turns = [turn[0] for turn in self.turns]
 
     # --- pictures
+
+    @property
+    def mirrors(self) -> bool:
+        """Somebody looked, and found pictures without a word in them: they may be turned round."""
+        return any(x.writing is False for x in (*self.shots, *self.faces))
 
     def shot_at(self, t: float) -> Shot | None:
         i = bisect_right(self._starts, t + 1e-6) - 1

@@ -1,5 +1,6 @@
 """Pictures, texts and sounds of a clip, down to the milliseconds the renderer reads."""
 
+from dataclasses import replace
 from itertools import pairwise
 
 import pytest
@@ -9,11 +10,13 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
+from app.pipeline.v4.material import Face
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
 ALL = ((0, 71),)
 BEDS = {"calme": "tout va bien"}
+CROP = (0.5, 0.45, 1.5)
 
 
 def clip(*pieces, strip="une boutique vide\net un client"):
@@ -137,12 +140,46 @@ def test_a_telephone_is_heard_on_its_words_only():
     )
 
 
-def test_a_view_is_mirrored_only_when_asked():
+def test_a_view_is_mirrored_only_when_asked_and_when_nothing_is_written_in_it():
     asked = plain()
     asked["pictures"][1]["mirror"] = True
-    line = built(asked)
-    assert sum("mirror" in p for p in line["pictures"]) >= 1
+    assert not any("mirror" in p for p in built(asked)["pictures"])  # nobody has looked
+    assert "mirror" not in dressing.system_prompt(mirrors=M.mirrors)
+    for writing, turned in ((True, False), (False, True)):
+        m = material()
+        m.shots[:] = [replace(shot, writing=writing) for shot in m.shots]
+        assert m.mirrors is turned
+        assert any(p.view.mirror for p in dressing.parse(asked, m, CUT, m.faces).pictures) is turned
+    assert '"mirror":bool' in dressing.system_prompt(mirrors=True)
     assert not any("mirror" in p for p in built(plain())["pictures"])
+
+
+def test_two_clips_of_a_batch_never_stop_the_thumb_with_the_same_face():
+    m = material()
+    m.faces[:] = [
+        *(Face(f"S{n}", "Bastien", n * 5.0, n * 5.0 + 2, "rit", CROP, stop=4) for n in range(5)),
+        *(Face(f"C{n}", "Bastien", n * 5.0 + 3, n * 5.0 + 4, "écoute", CROP) for n in range(4)),
+    ]
+    hands = dressing.deal(m, {"a": ((0, 20),), "b": ((40, 60),)})
+    strong = {name: {f.id for f in hand if f.stop} for name, hand in hands.items()}
+    assert strong["a"] & strong["b"] == set()
+    assert strong["a"] | strong["b"] == {f"S{n}" for n in range(5)}
+    assert hands["a"][0].id == "S0"  # among equals, the nearest to its words
+    assert {f.id for f in hands["a"]} >= {f"C{n}" for n in range(4)}
+
+
+def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
+    shown = dressing.plain(M, CUT.voice)
+    line = timeline.build(M, CUT, shown, M.faces, {})
+    assert timeline.faults(line) == []
+    assert max(p.seconds for p in shown.pictures) <= dressing.PLAIN_SECONDS[1] + 1
+    assert all(a.view != b.view for a, b in pairwise(shown.pictures))
+
+
+def test_a_face_is_never_brought_so_close_that_it_blurs():
+    assert timeline._closer(1.3, 1.25) == pytest.approx(1.625)
+    assert timeline._closer(2.0, 1.25) == timeline.SHARPEST
+    assert timeline._closer(2.6, 1.1) == 2.6  # the map asked for it: it looked
 
 
 def test_two_faces_share_the_screen_and_the_strip_goes_between_them():

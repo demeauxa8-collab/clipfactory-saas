@@ -27,6 +27,7 @@ JUMP = 1.08  # a cut inside a sentence changes the size a little: it looks meant
 SLOWEST = 0.6  # a silent face can be slowed down to last longer
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
+SHARPEST = 2.2  # a frame closer than this is blurred on a phone, unless the map asked for it
 CAPTION_Y, STACK_Y, STACK_TITLED_Y = 1370, 960, 780  # under the chin, between two faces
 CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 88, 180, 72  # measured on the clips we take as a model
 NOTE_Y, STACK_NOTE_Y = 1488, 1500  # the platforms write from 1520 on
@@ -246,6 +247,11 @@ def _track(
     return out
 
 
+def _closer(zoom: float, scale: float) -> float:
+    """A frame brought closer, as long as the picture stays sharp."""
+    return max(1.0, min(zoom * scale, max(zoom, SHARPEST)))
+
+
 def _at(track: list[dict[str, Any]], f: int) -> dict[str, Any]:
     return next(x for x in track if x["first"] <= f < x["last"])
 
@@ -287,7 +293,7 @@ def _one(
             views.append(
                 {
                     "from": ms(source),
-                    "crop": [round(cx, 4), round(cy, 4), round(max(1.0, zoom * scale), 3)],
+                    "crop": [round(cx, 4), round(cy, 4), round(_closer(zoom, scale), 3)],
                     "zoom_to": round(grow(b) / grow(a), 4),
                     "speed": round(part["speed"], 3),
                     "freeze": part["freeze"],
