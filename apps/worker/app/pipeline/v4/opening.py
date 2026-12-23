@@ -14,14 +14,11 @@ half, and almost nothing after it.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
-from ..phrases import normalize_token
-from ..wording import is_weak_word
 from .ideas import (
     MAX_MOVES,
     MAX_SECONDS,
@@ -30,9 +27,7 @@ from .ideas import (
     Idea,
     _text,
     calm,
-    clean_strip,
     moves,
-    strip_rules,
 )
 from .material import Material
 from .voice import Voice, heard, lay, pieces_from
@@ -49,7 +44,7 @@ _SYSTEM = """Tu es monteur. L'histoire du clip est choisie. Il te reste ce qui d
 
 Fais-le dans l'ordre.
 
-1. LA RÉPONSE ("answer"). Les mots de l'histoire qui font qu'on a eu raison de rester : ce qu'il a fait, ce qu'elle a vu, combien, qui c'était. On ne l'entend, on ne la lit et on ne la devine nulle part avant la fin.
+1. LA RÉPONSE ("answer"). Les mots de l'histoire qui font qu'on a eu raison de rester : ce qu'il a fait, ce qu'elle a vu, combien, qui c'était. On ne l'entend et on ne la devine nulle part avant la fin.
 
 2. LE PLUS FORT ("strongest"). Trois endroits de l'histoire, sans la réponse, du plus fort au moins fort, une à trois secondes chacun. Pas une idée : une image. Un corps, un geste, un objet, un endroit, un nombre énorme, une phrase cruelle citée comme elle a été dite, quelque chose de cru, d'injuste ou de dangereux.
 
@@ -66,14 +61,12 @@ Les débuts ne se ressemblent pas. Cherche dans plusieurs sens : ce qu'il y a de
 
 Une seule marche arrière dans tout le clip, celle de l'ouverture. Laisse les gens parler par phrases entières. La vérité passe avant tout : ne fais jamais dire à quelqu'un ce qu'il n'a pas dit, garde les négations et les réserves.
 
-{strip}
-
 LA VOIX ("voice") : les morceaux dans l'ordre où on les entend, l'ouverture d'abord. "from" et "to" sont des numéros de mots du passage, inclus. "wait" : silence en secondes après le morceau, 0 presque toujours ; 0,3 à 0,6 après l'ouverture ou juste avant la réponse se sent, {silence} s au plus dans tout le clip. "breathe" : true garde les silences de la vraie vie.
 
 Réponds avec un seul objet JSON, en {language} :
 {{"answer":{{"from":int,"to":int}},
 "strongest":[{{"from":int,"to":int,"why":"cinq mots"}}],
-"openings":[{{"kind":"deux ou trois mots","voice":[{{"from":int,"to":int,"wait":float,"breathe":bool}}],"strip":str,"asks":"ce qu'on veut savoir à la troisième seconde","first_second":"ce qu'on voit, entend et lit","last_second":"ce qu'on voit et entend en dernier"}}],
+"openings":[{{"kind":"deux ou trois mots","voice":[{{"from":int,"to":int,"wait":float,"breathe":bool}}],"asks":"ce qu'on veut savoir à la troisième seconde","first_second":"ce qu'on voit, entend et lit","last_second":"ce qu'on voit et entend en dernier"}}],
 "best":0,"why":"pourquoi celui-là"}}"""  # noqa: E501
 
 
@@ -106,7 +99,6 @@ def system_prompt(language: str | None, *, count: int = COUNT) -> str:
             most=number(MOVED_SECONDS[1]),
             tail=number(AFTER_ANSWER),
             silence=number(MAX_SILENCE),
-            strip=strip_rules(),
             language=language_name(language),
         )
         + BRIEF_IS_DATA
@@ -121,7 +113,6 @@ def request(
             {
                 "brief": brief,
                 "clip_pour_l_instant": {
-                    "texte_du_haut": idea.strip,
                     "on_entend": heard(idea.voice),
                     "secondes": round(idea.voice.duration),
                     "envoi": idea.sent,
@@ -148,14 +139,9 @@ def said_at(voice: Voice, span: tuple[int, int]) -> float | None:
     return min(w.at for w in found)
 
 
-def _content(words: Sequence[str], language: str | None) -> set[str]:
-    kept = {normalize_token(w) for w in words if not is_weak_word(w, language)}
-    return {w for w in kept if len(w) > 3}
-
-
-def faults(idea: Idea, marks: Marks, m: Material) -> list[str]:
+def faults(idea: Idea, marks: Marks) -> list[str]:
     """Why a viewer would leave, in the model's own language. Empty when nothing is in the way."""
-    voice, language, out = idea.voice, m.transcript.language, []
+    voice, out = idea.voice, []
     strong = [at for span in marks.strongest if (at := said_at(voice, span)) is not None]
     if not strong:
         out.append("aucun des endroits les plus forts n'est dans le clip")
@@ -179,13 +165,6 @@ def faults(idea: Idea, marks: Marks, m: Material) -> list[str]:
                 f"il reste {voice.duration - until:.0f} s après la réponse, "
                 f"{AFTER_ANSWER:.0f} au plus"
             )
-    told = _content([m.word(i) for i in range(marks.answer[0], marks.answer[1] + 1)], language)
-    before = _content(
-        [m.word(i) for a, b in marks.strongest for i in range(a, b + 1)], language
-    )
-    given = (told - before) & _content(re.split(r"\s+", idea.strip), language)
-    if given:
-        out.append(f"le texte du haut donne la réponse ({', '.join(sorted(given))})")
     return out
 
 
@@ -237,13 +216,12 @@ def parse(
             idea,
             pieces=pieces,
             voice=voice,
-            strip=clean_strip(raw.get("strip")) or idea.strip,
             first_second=_text(raw.get("first_second")),
             last_second=_text(raw.get("last_second")),
             beats=[f"L'ouverture : {_text(raw.get('kind'), 60)}. {_text(raw.get('asks'))}"],
             leaves_if="",
         )
-        wrong = faults(new, marks, m)
+        wrong = faults(new, marks)
         if wrong:
             refused.append(f"{name} : {' ; '.join(wrong)}.")
             continue

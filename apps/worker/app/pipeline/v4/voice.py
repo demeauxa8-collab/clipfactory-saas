@@ -10,7 +10,7 @@ the dead air out of it, and keeps a silence only where the editor asked for one.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -150,7 +150,7 @@ def lay(m: Material, pieces: Sequence[Piece]) -> Voice:
     return Voice(list(pieces), runs, spoken, silences, t)
 
 
-def heard(voice: Voice) -> str:
+def heard(voice: Voice, spelling: Mapping[int, str] | None = None) -> str:
     """The clip as somebody reads it aloud, for a judge who must not see the intentions."""
     out, piece = [], 0
     silences = {s.at: s for s in voice.silences}
@@ -158,7 +158,7 @@ def heard(voice: Voice) -> str:
         if word.piece != piece:
             out.append("|")
             piece = word.piece
-        out.append(word.text)
+        out.append((spelling or {}).get(word.word, word.text))
         silence = silences.get(word.until)
         if silence:
             out.append(f"({silence.until - silence.at:.1f} s de silence)".replace(".", ","))

@@ -1,13 +1,14 @@
-"""The editor V4: it searches, imagines, cuts on four tracks, watches itself and corrects.
+"""The editor V4: it reads, imagines, cuts and lays a clip on four tracks.
 
-One clip goes through the steps of a person who edits for a living:
-
-    scout.py     reads the whole episode and notes the scenes worth a clip
-    ideas.py     searches the web, imagines three edits per scene, keeps the best of the batch
-    voice.py     the voice track first: what is said, in which order, where it breathes
-    dress.py     then pictures, texts, sounds and music, on the timeline as it is heard
+    run.py       the whole chain, and the one door to the models
+    scout.py     reads the episode and notes the scenes worth a clip
+    passages.py  every stretch that can stand alone, sorted by the blind judge of duel.py
+    straight.py  plain cuts of the best places, and ideas.py bolder edits of the very best
+    opening.py   the same story begun several ways, its strongest thing first, its answer last
+    cut.py       the voice without a word too many, on the times of voice.py
+    headline.py  the text at the top, written last for all the clips together
+    dress.py     then pictures, texts, sounds and music, on the clip as it is heard
     timeline.py  turns words into milliseconds and crops; the renderer needs nothing else
-    review.py    a stranger watches the clip; the editor corrects
 
 Models name words, pictures and forms. Code owns every time, every crop and every rule that can be
 measured. Nothing here chooses a moment, a sentence or a cut by hand.

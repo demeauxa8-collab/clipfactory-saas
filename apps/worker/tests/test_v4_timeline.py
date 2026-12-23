@@ -4,25 +4,24 @@ from dataclasses import replace
 from itertools import pairwise
 
 import pytest
-from v4_story import material
+from v4_story import CROP, material
 
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import Face
+from app.pipeline.v4.material import Face, frame, shot_from
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
 ALL = ((0, 71),)
 BEDS = {"calme": "tout va bien"}
-CROP = (0.5, 0.45, 1.5)
 
 
-def clip(*pieces, strip="une boutique vide\net un client"):
+def clip(*pieces, strip="Ils vendent leur boutique"):
     pieces = list(pieces) or [Piece(0, 23), Piece(24, 41, wait=0.6), Piece(48, 59)]
     voice = lay(M, pieces)
-    return Cut(Idea(0, "droit", "La boutique", strip, pieces, voice, ALL), pieces, voice, strip)
+    return Cut(Idea(0, "droit", "La boutique", pieces, voice, ALL), pieces, voice, strip=strip)
 
 
 CUT = clip()
@@ -169,17 +168,42 @@ def test_two_clips_of_a_batch_never_stop_the_thumb_with_the_same_face():
 
 
 def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
-    shown = dressing.plain(M, CUT.voice)
+    shown = dressing.plain(M, CUT)
     line = timeline.build(M, CUT, shown, M.faces, {})
     assert timeline.faults(line) == []
     assert max(p.seconds for p in shown.pictures) <= dressing.PLAIN_SECONDS[1] + 1
     assert all(a.view != b.view for a, b in pairwise(shown.pictures))
 
 
-def test_a_face_is_never_brought_so_close_that_it_blurs():
-    assert timeline._closer(1.3, 1.25) == pytest.approx(1.625)
-    assert timeline._closer(2.0, 1.25) == timeline.SHARPEST
-    assert timeline._closer(2.6, 1.1) == 2.6  # the map asked for it: it looked
+def test_a_move_stays_inside_the_frame_it_was_given():
+    push = timeline.PUSH
+    free = frame((0.5, 0.45, 1.3))
+    assert timeline._move(free, 1.0, 1.0, push, push) == pytest.approx((1.3, 1.3 * push))
+    tight = frame((0.5, 0.45, 1.3), 1.35)  # past 1.35 the hair is cut
+    start, end = timeline._move(tight, 1.0, 1.0, push, push)
+    assert end == pytest.approx(1.35) and end / start == pytest.approx(push)
+    assert timeline._move(tight, 1.0, push, 1.0, push) == pytest.approx((end, start))
+    assert frame((0.5, 0.45, 2.6)).most == 2.6  # the map asked for it: it looked
+
+
+def test_a_face_that_leaves_the_frame_asked_is_shown_in_the_next_one():
+    m = material()
+    raw = {"from": 0.0, "to": 11.0, "camera": "odile", "sort": {"close": [[2.0, 2.6]]}}
+    m.shots[0] = shot_from(raw, {"odile": {"who": "Odile", "crops": {"medium": [0.5, 0.45, 1.3],
+                                                                    "close": [0.5, 0.45, 2.0]}}})
+    view = dressing.View("live", "Odile", "close")
+    assert timeline.framing(m, view, 0.0, 1.5, None).zoom == 2.0
+    assert timeline.framing(m, view, 1.5, 2.2, None).zoom == 1.3
+
+
+def test_a_face_that_leaves_every_frame_is_told_to_the_editor():
+    m = material()
+    out = {"medium": [[1.0, 1.8]], "close": [[0.9, 2.0]]}
+    m.shots[0] = replace(m.shots[0], away={"Odile": {k: tuple(map(tuple, v))
+                                                    for k, v in out.items()}})
+    told = dressing.parse(plain(), m, CUT, m.faces).problems
+    assert any("sort du cadre" in p for p in told)
+    assert not any("sort du cadre" in p for p in dressed(plain()).problems)
 
 
 def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
@@ -190,13 +214,50 @@ def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
     assert line["bands"][0]["y"] == timeline.STACK_STRIP_Y
 
 
+def test_one_person_is_never_on_both_halves_of_the_screen():
+    asked = plain()
+    asked["pictures"][2]["with"] = {"show": "live", "who": "Odile", "size": "close"}
+    shown = dressed(asked)
+    assert shown.pictures[2].below is None
+    assert any("montre Odile des deux côtés" in p for p in shown.problems)
+    # filmed together they can face each other, until the camera comes back to her alone
+    both = {"show": "live", "who": "Bastien", "size": "medium"}
+    wide = [w.n for w in CUT.voice.spoken if len(M.shot_at(CUT.voice.source_time(w.at)).crops) == 2]
+    face_to_face = [picture(1), {**picture(wide[0]), "with": both}]
+    for pictures, wrong in ((face_to_face, True), ([*face_to_face, picture(wide[5])], False)):
+        problems = dressed({"pictures": pictures, "strip_until": "6"}).problems
+        assert any("deux côtés" in p for p in problems) is wrong
+
+
 def test_eyes_stay_under_the_strip():
-    crop = (0.5, 0.45, 1.5)
-    x, y, zoom = timeline.lowered(crop, 0.30)
-    height = crop[1] + (0.30 - 0.5) / crop[2]  # of the eyes, in the source
-    assert (height - y) * zoom + 0.5 == pytest.approx(timeline.TITLED_EYES, abs=1e-6)
-    assert y - 0.5 / zoom >= -1e-6 and x == 0.5
-    assert timeline.lowered(crop, 0.5) == crop
+    low = timeline.lowered(CROP, 0.30)
+    height = CROP.y + (0.30 - 0.5) / CROP.zoom  # of the eyes, in the source
+    assert (height - low.y) * low.zoom + 0.5 == pytest.approx(timeline.TITLED_EYES, abs=1e-6)
+    assert low.y - 0.5 / low.zoom >= -1e-6 and low.x == 0.5
+    assert timeline.lowered(CROP, 0.5) == CROP
+
+
+def test_a_clip_can_go_without_a_text_at_the_top():
+    bare = clip(strip="")
+    line = built(plain(), bare)
+    assert line["bands"] == [] and dressed(plain(), bare).strip_until == 0
+    assert "bande_en_haut" not in dressing.request(bare, M, M.faces, brief={})
+    assert line["pictures"][0]["crop"][1] == pytest.approx(0.45)  # nobody makes room for it
+
+
+def test_a_name_keeps_its_capital_and_a_sentence_loses_its_own():
+    said = ["Un jour Marie appelle son frère.", "Marie habitait déjà à Lyon.",
+            "Le patron de la SNCF passe.", "Un patron, c'est rare à Lyon."]
+    m = material(said)
+    pieces = [Piece(0, len(m.transcript.words) - 1)]
+    voice = lay(m, pieces)
+    cut = Cut(Idea(0, "droit", "", pieces, voice, ((0, pieces[0].last),)), pieces, voice)
+    line = timeline.build(m, cut, dressing.plain(m, cut), m.faces, {})
+    words = " ".join(c["text"] for c in line["captions"] if c["style"] == "word").split()
+    assert [w for w in words if w != w.lower()] == ["Marie", "Marie", "Lyon", "SNCF", "Lyon"]
+    timed = [w for c in line["captions"] for w in c["words"]]
+    assert [w["text"] for w in timed][:6] == ["Un", "jour", "Marie", "appelle", "son", "frère."]
+    assert all(a["at"] < b["at"] for a, b in pairwise(timed))
 
 
 def test_an_impossible_description_is_named():

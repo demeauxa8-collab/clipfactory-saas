@@ -6,7 +6,6 @@ import re
 import pytest
 
 from app.pipeline.v4 import headline as h
-from app.pipeline.v4 import ideas
 
 HEARD = (
     "On a perdu dix mille euros. | On a ouvert la boutique seuls. Personne ne croyait à notre "
@@ -66,7 +65,7 @@ def test_a_turn_of_phrase_of_the_machine_is_refused_with_its_reason(text, reason
 
 
 def test_the_example_the_editor_used_to_be_given_is_what_is_refused_now():
-    old = re.search(r"« (il a démissionné.*?) »", ideas.STRIP)[1].replace(" / ", "\n")
+    old = "il a démissionné devant tout le monde\nson patron a rigolé 🤣"
     assert any("se répondent" in told for told in why(h.clean(old)))
 
 

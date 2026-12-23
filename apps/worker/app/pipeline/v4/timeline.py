@@ -27,7 +27,6 @@ JUMP = 1.08  # a cut inside a sentence changes the size a little: it looks meant
 SLOWEST = 0.6  # a silent face can be slowed down to last longer
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
-SHARPEST = 2.2  # a frame closer than this is blurred on a phone, unless the map asked for it
 CAPTION_Y, STACK_Y, STACK_TITLED_Y = 1370, 960, 780  # under the chin, between two faces
 CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 88, 180, 72  # measured on the clips we take as a model
 NOTE_Y, STACK_NOTE_Y = 1488, 1500  # the platforms write from 1520 on
@@ -36,6 +35,7 @@ COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 CAPTION_STAY = 0.22
 _LETTER = 0.60  # width of a bold letter, in shares of its size
+_MARK = re.compile(r"\s*[.,;:?!…]+$")
 MAX_GAIN = 5.0
 # Under the voice, when nobody speaks and while somebody does. The clips we take as a model keep
 # their music 11 to 18 dB under the voice; at 22 nobody noticed ours.
@@ -121,31 +121,35 @@ def _camera(m: Material, voice: Voice, first: int, last: int) -> list[_Live]:
 
 def lowered(crop: Crop, eyes: float, to: float = TITLED_EYES) -> Crop:
     """The same face with its eyes lower in the frame, to leave room for the strip above them."""
-    cx, cy, zoom = crop
     if eyes >= to:
         return crop
-    height = cy + (eyes - 0.5) / zoom  # of the eyes, in the source
-    zoom = max(zoom, to / max(height, 0.05))  # the frame may not start above the picture
-    return cx, height + (0.5 - to) / zoom, zoom
+    height = crop.y + (eyes - 0.5) / crop.zoom  # of the eyes, in the source
+    zoom = max(crop.zoom, to / max(height, 0.05))  # the frame may not start above the picture
+    return Crop(crop.x, height + (0.5 - to) / zoom, zoom, max(crop.most, zoom))
 
 
 def framing(
     m: Material, view: View, start: float, end: float, face: Face | None, *, titled: bool = False
 ) -> Crop:
-    """The crop of a person between two times of the source, in the size asked or the nearest one.
+    """The crop of a person between two times of the source: the size asked, or the nearest one in
+    which the face stays whole.
     `titled`: the strip is on the screen, the eyes must stay under it."""
     if face:
         return lowered(face.crop, face.eyes) if titled and face.eyes else face.crop
     shot = m.shot_at(start)
     if not shot or not shot.crops:
-        return 0.5, 0.5, 1.0
+        return Crop(0.5, 0.5, 1.0)
     frames = shot.between(start, end)
     who = view.who if view.who in frames.crops else next(iter(frames.crops))
     if titled and who in frames.titled:
         return frames.titled[who]
-    sizes = frames.crops[who]
-    order = sorted(SIZES, key=lambda s: abs(SIZES.index(s) - SIZES.index(view.size)))
-    return next((sizes[size] for size in order if size in sizes), (0.5, 0.5, 1.0))
+    sizes, asked = frames.crops[who], SIZES.index(view.size)
+
+    def worse(size: str) -> tuple[bool, int]:
+        return shot.leaves(who, size, start, end), abs(SIZES.index(size) - asked)
+
+    best = min((size for size in SIZES if size in sizes), key=worse, default=None)
+    return sizes[best] if best else Crop(0.5, 0.5, 1.0)
 
 
 class _Bank:
@@ -247,9 +251,12 @@ def _track(
     return out
 
 
-def _closer(zoom: float, scale: float) -> float:
-    """A frame brought closer, as long as the picture stays sharp."""
-    return max(1.0, min(zoom * scale, max(zoom, SHARPEST)))
+def _move(crop: Crop, scale: float, start: float, end: float, widest: float) -> tuple[float, float]:
+    """The zoom at both ends of a move. A move that would come too close steps back as a whole: cut
+    short, it would stop dead before its picture does. `widest`: its furthest point, in any part."""
+    back = min(1.0, max(crop.most, crop.zoom) / (crop.zoom * scale * widest))
+    first, last = (max(1.0, crop.zoom * scale * back * x) for x in (start, end))
+    return first, last
 
 
 def _at(track: list[dict[str, Any]], f: int) -> dict[str, Any]:
@@ -273,7 +280,7 @@ def _one(
                 return 1 + (PUSH - 1) * done
             return PUSH - (PUSH - 1) * done if picture.move == "pull" else 1.0
 
-        views = []
+        widest, views = PUSH if picture.move in ("push", "pull") else 1.0, []
         for track in (top, below):
             if not track:
                 continue
@@ -281,8 +288,7 @@ def _one(
             source = part["source"] + (
                 0 if part["freeze"] else (a - part["first"]) / FPS * part["speed"]
             )
-            scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0) * grow(a)
-            cx, cy, zoom = framing(
+            crop = framing(
                 m,
                 part["view"],
                 source,
@@ -290,11 +296,13 @@ def _one(
                 part["face"],
                 titled=titled and not below,
             )
+            scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0)
+            zoom, zoom_end = _move(crop, scale, grow(a), grow(b), widest)
             views.append(
                 {
                     "from": ms(source),
-                    "crop": [round(cx, 4), round(cy, 4), round(_closer(zoom, scale), 3)],
-                    "zoom_to": round(grow(b) / grow(a), 4),
+                    "crop": [round(crop.x, 4), round(crop.y, 4), round(zoom, 3)],
+                    "zoom_to": round(zoom_end / zoom, 4),
                     "speed": round(part["speed"], 3),
                     "freeze": part["freeze"],
                     **({"mirror": True} if part["view"].mirror else {}),
@@ -320,7 +328,20 @@ def _one(
 
 def _bare(text: str) -> str:
     text = text.strip().strip(' ,.;:…«»"').replace("\u2019", "'")
-    return re.sub(r"\s+", " ", text).lower()
+    return re.sub(r"\s+", " ", text)
+
+
+def _written(cut: Cut, word: Spoken) -> str:
+    """A word as a sentence writes it, spelt right."""
+    right, mark = cut.spelling.get(word.word), _MARK.search(word.text)
+    return word.text.strip() if right is None else right + (mark[0] if mark else "")
+
+
+def _shown(m: Material, cut: Cut, word: Spoken) -> str:
+    """A word alone on the screen: no full stop, no comma, no capital but the one of a name."""
+    if word.word in cut.spelling:
+        return _bare(_written(cut, word))
+    return _bare(m.uncapped(word.word))
 
 
 def cues(
@@ -365,7 +386,7 @@ def _captions(
 
     out = []
     for n, group in enumerate(groups):
-        text = " ".join(_bare(cut.spelling.get(w.word, w.text)) for w in group)
+        text = " ".join(_shown(m, cut, w) for w in group).strip()
         if not text:
             continue
         start, end = group[0].at, group[-1].until + CAPTION_STAY
@@ -381,6 +402,7 @@ def _captions(
                 "y": height(start),
                 "size": size,
                 "style": "big" if large else "word",
+                "words": [{"at": ms(w.at), "text": _written(cut, w)} for w in group],
             }
         )
     for note in dress.notes:
@@ -398,6 +420,8 @@ def _captions(
 
 
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not cut.strip:
+        return []
     until = ms(_frame(dress.strip_until) / FPS)
     between = any(
         p["stack"] and p["at"] < until for p in pictures
@@ -484,12 +508,12 @@ def _sounds(dress: Dress, seconds: dict[str, float]) -> list[dict[str, Any]]:
     return out
 
 
-def _cards(cut: Cut, dress: Dress) -> list[dict[str, Any]]:
+def _cards(m: Material, cut: Cut, dress: Dress) -> list[dict[str, Any]]:
     voice, out = cut.voice, []
     for card in dress.cards:
         start, end = card_times(card, voice)
         words = [
-            {"at": max(ms(start), ms(w.at)), "text": _bare(cut.spelling.get(w.word, w.text))}
+            {"at": max(ms(start), ms(w.at)), "text": _shown(m, cut, w)}
             for w in voice.spoken[card.first - 1 : card.last]
         ]
         out.append(
@@ -544,7 +568,7 @@ def build(
         "bands": _bands(cut, dress, pictures),
         "captions": _captions(m, cut, dress, pictures, duration),
         "sounds": _sounds(dress, sound_seconds),
-        "cards": _cards(cut, dress),
+        "cards": _cards(m, cut, dress),
         "blacks": [{"at": ms(a), "until": ms(b)} for a, b in dress.blacks],
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
         if dress.rewind

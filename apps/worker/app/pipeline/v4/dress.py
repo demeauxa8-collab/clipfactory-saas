@@ -27,11 +27,13 @@ STILL_SECONDS, HELD_SECONDS = 4.5, 7.5  # a picture that does not move, one that
 EFFECT_SECONDS = 2.6  # black and white or an alarm: past this, it is a filter
 TALKING_SECONDS = 0.9  # a silent picture whose mouth moves
 SHORTEST = 0.24
+CHECK_STEP, OUT_OF_FRAME_SECONDS = 0.08, 0.24  # seconds
 PLAIN_SECONDS = (2.0, 4.0)  # a plain picture: at least, at most
 CALM_SECONDS = 2.6  # the longest stretch where nothing but the captions happens on the screen
 REWIND_SECONDS = (0.25, 1.2)
 MAX_NOTES, MAX_BIG, MAX_SOUNDS, NOTE_CHARS = 2, 3, 5, 30
 STRIP_SECONDS = (2.4, 4.5)  # on real clips it leaves between three and five seconds
+USUAL_STRIP = 3.0
 CARD_WORDS, CARD_SECONDS, MAX_CARDS = (2, 14), (0.4, 3.0), 2
 BLACK_SECONDS = (0.2, 0.8)
 MAX_PHONES = 3
@@ -51,7 +53,7 @@ L'IMAGE : "pictures", dans l'ordre. Chaque image commence à "at" et dure jusqu'
 - "who" : la personne à cadrer. "size" : "wide" | "medium" | "close".
 - "move" : "still" | "push" (se rapproche doucement : la tension monte) | "pull" (s'éloigne doucement : on découvre, on relâche) | "punch" (l'image claque sur la coupe).
 - "look" : "none" | "bw" (noir et blanc) | "alarm" (lumière rouge qui tourne). "enter" : "cut" | "flash" (éclair blanc). "freeze" : true fige l'image.{mirror}
-- "with" : une deuxième image sous la première, {{"show","who","size"{mirror_key}}} : les deux visages l'un au-dessus de l'autre.
+- "with" : une deuxième image sous la première, {{"show","who","size"{mirror_key}}} : les deux visages l'un au-dessus de l'autre. Deux personnes différentes, toujours{twice} : la même des deux côtés se lit comme une erreur. L'image d'en haut est en direct : si la caméra change pendant ce temps, l'autre peut y apparaître ; coupe avant.
 - "why" : ce que celui qui regarde gagne à cette coupe, en six mots.
 
 Règles de l'image :
@@ -60,7 +62,7 @@ Règles de l'image :
 3. Deux images de suite ne se ressemblent jamais : la personne change, ou la taille change nettement.
 4. Un plan large sert à respirer ou à montrer la distance entre les deux.
 5. Un effet ("bw", "alarm", "flash", "freeze", "punch") se justifie par le sens. Quatre au plus dans tout le clip, et jamais deux fois le même pour la même raison.
-6. Quelqu'un REJOUE UNE CONVERSATION (il imite, il fait les deux voix, « elle me dit… je lui dis… ») ? Monte-la comme si deux personnes se parlaient : une réplique {first_side}, la réponse {other_side}, un visage muet qui encaisse dans l'autre moitié avec "with", et "phone" sur la voix de celui qui est au bout du fil. Personne d'autre ne le fait, et c'est drôle.
+6. Quelqu'un REJOUE UNE CONVERSATION (il imite, il fait les deux voix, « elle me dit… je lui dis… ») ? Monte-la comme si deux personnes se parlaient : une réplique {first_side}, la réponse {other_side}, le visage muet de l'autre personne qui encaisse avec "with", et "phone" sur la voix de celui qui est au bout du fil. Personne d'autre ne le fait, et c'est drôle.
 7. La dernière image reste dans la tête : celle qui vient de dire la dernière phrase, ou celle qui la reçoit.
 
 LES TEXTES. Les mots prononcés s'affichent tout seuls, un par un, sous le visage.
@@ -102,6 +104,7 @@ def system_prompt(beds: Mapping[str, str] | None = None, *, mirrors: bool = Fals
             mirror_type=',"mirror":bool' if mirrors else "",
             first_side="à l'endroit" if mirrors else 'en "medium"',
             other_side='avec "mirror"' if mirrors else 'en "close"',
+            twice=" (ou la même, dont l'une en \"mirror\")" if mirrors else "",
             still=number(STILL_SECONDS),
             held=number(HELD_SECONDS),
             calm=number(CALM_SECONDS),
@@ -218,10 +221,13 @@ def clip_text(m: Material, voice: Voice) -> str:
     lines: list[str] = []
     silences = {s.at: s for s in voice.silences}
     shown: tuple[int, Shot | None] | None = None
+    speaking = ""
     for word in voice.spoken:
-        run = next(
-            k for k in range(len(voice.runs) - 1, -1, -1) if voice.runs[k].at <= word.at + 1e-6
-        )
+        said = m.transcript.words[word.word]
+        who = m.speaker(said.start, said.end)
+        if who and who != speaking:
+            speaking = who
+            lines.append(f"\n— {who} parle —")
         shot = m.shot_at(voice.source_time(word.at + 0.02))
         if shown != (word.piece, shot):
             shown = (word.piece, shot)
@@ -238,6 +244,8 @@ def clip_text(m: Material, voice: Voice) -> str:
                 ]
                 if smile:
                     seen += f" ; {' et '.join(smile)} sourit"
+                if any(a < min(shot.end, here + 4) and b > here for a, b in shot.titles):
+                    seen += " ; l'émission a écrit un texte dessus, évite cette image"
             lines.append(f"\n[{word.at:.1f} s · en direct : {seen}]")
         lines.append(f"{word.n}·{word.text}")
         silence = silences.get(word.until)
@@ -251,7 +259,6 @@ def clip_text(m: Material, voice: Voice) -> str:
                 f"\n[{silence.at:.1f} s · S{silence.n} : "
                 f"silence de {silence.until - silence.at:.1f} s{after}]"
             )
-        del run
     return " ".join(lines).replace(" \n", "\n").strip() + f"\n[{voice.duration:.1f} s · fin]"
 
 
@@ -275,7 +282,7 @@ def request(
             "derniere_seconde": idea.last_second,
             "envoi": idea.sent,
         },
-        "bande_en_haut": cut.strip,
+        **({"bande_en_haut": cut.strip} if cut.strip else {}),
         "clip": clip_text(m, cut.voice),
         "banque_de_visages": [face_text(face) for face in faces],
         "tailles": {
@@ -388,6 +395,18 @@ def _view(
     return View("live", who if who in seen else (seen[0] if seen else who), size, mirror)
 
 
+def _shown_during(m: Material, voice: Voice, view: View, at: float, until: float) -> set[str]:
+    """Everybody a view shows between two times of the clip: the camera may change under it."""
+    if view.show != "live":
+        return {view.who}
+    out, t = set(), at + 0.02
+    while t < until:
+        seen = people(m.shot_at(voice.source_time(t)))
+        out.add(view.who if view.who in seen or not seen else seen[0])
+        t += CHECK_STEP
+    return out
+
+
 def _pictures(
     payload: Any, m: Material, voice: Voice, known: dict[str, Face], problems: list[str]
 ) -> list[Picture]:
@@ -416,6 +435,16 @@ def _pictures(
         until = placed[k + 1][0] if k + 1 < len(placed) else voice.duration
         if until - t < SHORTEST / 2:
             continue
+        if below and below.mirror == view.mirror:
+            both = _shown_during(m, voice, view, t, until) & _shown_during(
+                m, voice, below, t, until
+            )
+            if both:
+                problems.append(
+                    f"Image {k + 1} (à {t:.1f} s) : l'écran coupé en deux montre {min(both)} des "
+                    "deux côtés. Mets deux personnes différentes, ou une seule image."
+                )
+                below = None
         pictures.append(
             Picture(
                 t,
@@ -479,6 +508,30 @@ def _check_pictures(
             problems.append(
                 f"Image {k} : la bouche de {face.id} parle, sur une autre voix. "
                 f"{TALKING_SECONDS:.1f} s au plus, ou figée."
+            )
+
+
+def _check_frames(
+    pictures: list[Picture], m: Material, voice: Voice, problems: list[str]
+) -> None:
+    """A head that sways out of every frame the map knows cannot be shown at that moment."""
+    for k, picture in enumerate(pictures, 1):
+        if picture.view.show != "live" or picture.freeze:
+            continue
+        out, t = [], picture.at
+        while t < picture.until:
+            here = voice.source_time(t)
+            shot = m.shot_at(here)
+            seen = people(shot)
+            who = picture.view.who if picture.view.who in seen or not seen else seen[0]
+            sizes = shot.crops.get(who, {}) if shot else {}
+            if sizes and all(shot.leaves(who, size, here, here + CHECK_STEP) for size in sizes):
+                out.append(t)
+            t += CHECK_STEP
+        if len(out) * CHECK_STEP >= OUT_OF_FRAME_SECONDS:
+            problems.append(
+                f"Image {k} : de {out[0]:.1f} à {out[-1] + CHECK_STEP:.1f} s, {who} bouge et son "
+                "visage sort du cadre. Montre un visage de la banque pendant ce temps."
             )
 
 
@@ -585,6 +638,14 @@ def card_times(card: Card, voice: Voice) -> tuple[float, float]:
     return start, min(max(min(end + 0.35, after), start + CARD_SECONDS[0]), start + CARD_SECONDS[1])
 
 
+def _strip_until(asked: float | None, cut: Cut) -> float:
+    """When the text at the top leaves; at once when there is none."""
+    if not cut.strip:
+        return 0.0
+    least, most = STRIP_SECONDS[0] / 2, STRIP_SECONDS[1] + 0.5
+    return min(max(USUAL_STRIP if asked is None else asked, least), most, cut.voice.duration)
+
+
 def parse(
     payload: Any, m: Material, cut: Cut, faces: list[Face], beds: Mapping[str, str] | None = None
 ) -> Dress | None:
@@ -594,10 +655,7 @@ def parse(
     pictures = _pictures(payload, m, voice, known, problems)
     if not pictures:
         return None
-    strip = voice.position(payload.get("strip_until"))
-    strip = min(
-        max(strip if strip is not None else 3.0, 1.2), STRIP_SECONDS[1] + 0.5, voice.duration
-    )
+    strip = _strip_until(voice.position(payload.get("strip_until")), cut)
     cards = _cards(payload, voice, strip, problems)
     blacks = []
     for raw in _rows(payload, "blacks")[:1]:
@@ -607,6 +665,7 @@ def parse(
                 (t, min(voice.duration, t + max(BLACK_SECONDS[0], min(BLACK_SECONDS[1], lasts))))
             )
     _check_pictures(pictures, known, [*(card_times(c, voice) for c in cards), *blacks], problems)
+    _check_frames(pictures, m, voice, problems)
     counter = [
         (t, str(raw["text"]).strip()[:24])
         for raw in _rows(payload, "counter")
@@ -639,10 +698,10 @@ def parse(
     return dress
 
 
-def plain(m: Material, voice: Voice) -> Dress:
+def plain(m: Material, cut: Cut) -> Dress:
     """The pictures without a model: whoever speaks, filmed live, closer then further away, cut on
     the first word after every breath. What a clip gets when nobody answers."""
-    starts, sizes = [0.0], ("medium", "close")
+    voice, starts, sizes = cut.voice, [0.0], ("medium", "close")
     for before, word in itertools.pairwise(voice.spoken):
         breath = word.piece != before.piece or before.text.strip()[-1:] in ".?!…"
         far = word.at - starts[-1]
@@ -655,4 +714,4 @@ def plain(m: Material, voice: Voice) -> Dress:
         seen = people(m.shot_at(voice.source_time(at + 0.02)))
         view = View("live", seen[0] if seen else "", sizes[k % 2])
         pictures.append(Picture(at, until, view, move=("push", "pull")[k % 2]))
-    return Dress(pictures, min(3.0, voice.duration))
+    return Dress(pictures, _strip_until(None, cut))

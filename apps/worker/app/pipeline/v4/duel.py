@@ -13,13 +13,14 @@ round, and never the same one twice.
 
 from __future__ import annotations
 
-import asyncio
 import itertools
 import math
 import random
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+
+from .asking import together
 
 PER_CALL = 8  # duels judged in one reading, as when it was measured
 ROUNDS = 5
@@ -181,7 +182,7 @@ async def play(
             break
         batches = [pairs[i : i + PER_CALL] for i in range(0, len(pairs), PER_CALL)]
         learned = seen if n % 2 else ""
-        answers = await asyncio.gather(
+        answers = await together(
             *(ask(JUDGE, request(batch, words, learned)) for batch in batches)
         )
         for batch, answer in zip(batches, answers, strict=True):
@@ -197,7 +198,7 @@ async def compare(words: Mapping[str, str], ask: Judge) -> Board:
     ]
     board = Board(list(words))
     batches = [pairs[i : i + PER_CALL] for i in range(0, len(pairs), PER_CALL)]
-    answers = await asyncio.gather(*(ask(JUDGE, request(batch, words)) for batch in batches))
+    answers = await together(*(ask(JUDGE, request(batch, words)) for batch in batches))
     for batch, answer in zip(batches, answers, strict=True):
         board.duels.extend(parse(answer, batch))
     return board
@@ -207,7 +208,7 @@ async def lost_by(after: str, before: str, ask: Judge) -> str:
     """Why a clip was better before it was changed, or nothing. Read twice, the order swapped."""
     words = {"avant": before, "apres": after}
     pairs = [("avant", "apres"), ("apres", "avant")]
-    answers = await asyncio.gather(*(ask(JUDGE, request([pair], words)) for pair in pairs))
+    answers = await together(*(ask(JUDGE, request([pair], words)) for pair in pairs))
     against = [
         duel.why
         for pair, answer in zip(pairs, answers, strict=True)

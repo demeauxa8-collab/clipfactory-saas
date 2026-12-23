@@ -7,10 +7,11 @@ modules; this one only lays it out for reading.
 
 from __future__ import annotations
 
+import re
 from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NamedTuple
 
 from ...models import AudienceHeatmap, Transcript
 from ..clauses import Clause
@@ -19,13 +20,43 @@ from ..moment_scout import (
     REPLAYED_PERCENTILE,
     replay_percentile,
 )
+from ..phrases import normalize_token
 from .loudness import Gaps
 
 SIZES = ("wide", "medium", "close")
 UNKNOWN_SOUND = 0.35  # seconds of voice that no word explains: worth a line
 STRONG_SOUND = 4  # from 1 to 5: a place where something breaks, shouts or goes silent
-Crop = tuple[float, float, float]  # centre of the 9:16 frame in shares of the picture, then zoom
+SHARPEST = 2.2  # a frame closer than this is blurred on a phone, unless the map asked for it
 Spans = tuple[tuple[int, int], ...]  # the runs of words a clip may use, inclusive
+_ENDS = ".?!…"
+
+
+Times = tuple[tuple[float, float], ...]  # stretches of the source, in seconds
+
+
+def _times(raw: Any) -> Times:
+    return tuple((float(x[0]), float(x[1])) for x in raw or ())
+
+
+def _meets(times: Times, start: float, end: float) -> bool:
+    return any(a < end and b > start for a, b in times)
+
+
+class Crop(NamedTuple):
+    """A 9:16 frame of the picture."""
+
+    x: float  # its centre, in shares of the picture
+    y: float
+    zoom: float
+    most: float = SHARPEST  # how close it may come and stay sharp, without cutting the face
+
+
+def frame(crop: Sequence[float], limit: float | None = None) -> Crop:
+    """A frame of the shot map. `limit`: the zoom at which it begins to cut the hair, the chin or
+    the ear, when somebody measured it."""
+    x, y, zoom = crop
+    sharp = max(zoom, SHARPEST)
+    return Crop(x, y, zoom, most=min(limit, sharp) if limit else sharp)
 
 
 @dataclass(frozen=True)
@@ -48,15 +79,21 @@ class Shot:
     crops: dict[str, dict[str, Crop]]  # who -> size -> crop
     titled: dict[str, Crop] = field(default_factory=dict)  # who -> the frame with room for a title
     parts: tuple[Part, ...] = ()
-    smiles: dict[str, tuple[tuple[float, float], ...]] = field(default_factory=dict)
+    smiles: dict[str, Times] = field(default_factory=dict)
     writing: bool | None = None  # letters can be read in it (a jumper, a poster); None: unknown
+    titles: Times = ()  # while the show has its own text on the picture
+    away: dict[str, dict[str, Times]] = field(default_factory=dict)  # who -> size -> out of frame
 
     def between(self, start: float, end: float) -> Shot | Part:
         """The frames for a stretch of the shot: those of the part it overlaps most."""
         return max(self.parts, default=self, key=lambda p: min(p.end, end) - max(p.start, start))
 
     def smiling(self, who: str, start: float, end: float) -> bool:
-        return any(a < end and b > start for a, b in self.smiles.get(who, ()))
+        return _meets(self.smiles.get(who, ()), start, end)
+
+    def leaves(self, who: str, size: str, start: float, end: float) -> bool:
+        """A side of the face goes out of this frame in the meantime."""
+        return _meets(self.away.get(who, {}).get(size, ()), start, end)
 
 
 @dataclass(frozen=True)
@@ -108,6 +145,7 @@ class Material:
         self._starts = [shot.start for shot in self.shots]
         self._heard = [sound.start for sound in self.sounds]
         self._turns = [turn[0] for turn in self.turns]
+        self._names = _names(self)
 
     # --- pictures
 
@@ -150,6 +188,40 @@ class Material:
     def word(self, i: int) -> str:
         text, mark = self.transcript.words[i].word.strip(), self.marks.get(i, "")
         return text if not mark or text.endswith(mark) else text + mark
+
+    def said(self, span: tuple[int, int]) -> str:
+        return " ".join(self.word(i) for i in range(span[0], span[1] + 1))
+
+    def uncapped(self, i: int) -> str:
+        """The word without the capital its place in the sentence gave it. A name keeps its own."""
+        parts = re.split(r"(?<=['\u2019])", self.transcript.words[i].word.strip())
+        return "".join(p if _shouted(p) or _key(p) in self._names else p.lower() for p in parts)
+
+
+def _key(part: str) -> str:
+    return normalize_token(part)
+
+
+def _shouted(part: str) -> bool:
+    """SDF, M6, IBM: letters that are read one by one."""
+    letters = [c for c in part if c.isalpha()]
+    return len(normalize_token(part)) > 1 and bool(letters) and all(c.isupper() for c in letters)
+
+
+def _names(m: Material) -> frozenset[str]:
+    """The words of the episode that are written with a capital wherever they stand: seen with one
+    where no sentence begins, and never without."""
+    capital, small = set(), set()
+    for i, word in enumerate(m.transcript.words):
+        begins = i == 0 or m.word(i - 1)[-1:] in _ENDS
+        parts = re.split(r"(?<=['\u2019])", word.word.strip())
+        for n, part in enumerate(parts):
+            letter = next((c for c in part if c.isalpha()), "")
+            if letter.isupper() and (n > 0 or not begins):
+                capital.add(_key(part))
+            elif letter.islower():
+                small.add(_key(part))
+    return frozenset(capital - small)
 
 
 def clock(t: float) -> str:
@@ -251,43 +323,50 @@ def shot_from(raw: dict[str, Any], cameras: dict[str, Any]) -> Shot:
     camera = cameras.get(raw.get("camera"), {})
     owner = str(camera.get("who") or "?")
 
-    def crops_of(sizes: Any) -> dict[str, dict[str, Crop]]:
-        sizes = sizes or {}
-        if any(size in sizes for size in SIZES):
-            sizes = {owner: sizes}
+    def by_person(value: Any, keys: Sequence[str]) -> dict[str, Any]:
+        value = value or {}
+        return {owner: value} if any(key in value for key in keys) else value
+
+    def crops_of(place: dict[str, Any]) -> dict[str, dict[str, Crop]]:
+        most = by_person(place.get("zoom_max"), SIZES)
         return {
-            who: {size: tuple(crop) for size, crop in own.items() if size in SIZES}
-            for who, own in sizes.items()
+            who: {
+                size: frame(crop, most.get(who, {}).get(size))
+                for size, crop in own.items()
+                if size in SIZES
+            }
+            for who, own in by_person(place.get("crops"), SIZES).items()
             if isinstance(own, dict)
         }
 
-    def titled_of(value: Any) -> dict[str, Crop]:
-        value = value or {}
-        if "crop" in value:
-            value = {owner: value}
-        return {who: tuple(own["crop"]) for who, own in value.items() if own.get("crop")}
+    def titled_of(place: dict[str, Any]) -> dict[str, Crop]:
+        return {
+            who: frame(own["crop"], own.get("zoom_max"))
+            for who, own in by_person(place.get("titled"), ("crop",)).items()
+            if own.get("crop")
+        }
 
     smiles = raw.get("smiles") or {}
     if isinstance(smiles, list):
         smiles = {owner: smiles}
+    shown = [text for text in raw.get("ecritures") or () if text.get("genre") == "incrusté"]
     return Shot(
         start=float(raw["from"]),
         end=float(raw["to"]),
         camera=str(raw.get("camera") or "?"),
         speaks=str(raw.get("speaks") or "?"),
         note=str(raw.get("note") or "").strip()[:80],
-        crops=crops_of(raw.get("crops") or camera.get("crops")),
-        titled=titled_of(raw.get("titled")),
+        crops=crops_of(raw if raw.get("crops") else camera),
+        titled=titled_of(raw),
         parts=tuple(
-            Part(
-                float(p["from"]),
-                float(p["to"]),
-                crops_of(p.get("crops")),
-                titled_of(p.get("titled")),
-            )
+            Part(float(p["from"]), float(p["to"]), crops_of(p), titled_of(p))
             for p in raw.get("parts") or []
         ),
-        smiles={
-            who: tuple((float(x[0]), float(x[1])) for x in spans) for who, spans in smiles.items()
+        smiles={who: _times(spans) for who, spans in smiles.items()},
+        writing=raw.get("ecrit"),
+        titles=tuple((float(text["de"]), float(text["a"])) for text in shown),
+        away={
+            who: {size: _times(spans) for size, spans in own.items()}
+            for who, own in by_person(raw.get("sort"), (*SIZES, "titled")).items()
         },
     )
