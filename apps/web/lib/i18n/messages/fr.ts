@@ -495,6 +495,13 @@ export const fr = {
       },
     },
   },
+  login: {
+    linkExpired:
+      "Ce lien ne marche plus : il ne sert qu'une fois, pendant une heure. Redonne ton e-mail, on t'en envoie un nouveau.",
+    failed: "La connexion n'est pas allée au bout. Réessaie, ou demande un lien par e-mail.",
+    emailNotSent:
+      "On n'arrive pas à envoyer l'e-mail pour le moment. Connecte-toi avec Google, ou réessaie dans quelques minutes.",
+  },
   errors: {
     network: "Impossible de joindre ClipFactory. Vérifie ta connexion, puis réessaie.",
     session: "Ta session a expiré. Reconnecte-toi, puis réessaie.",

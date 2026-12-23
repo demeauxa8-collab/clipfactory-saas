@@ -568,6 +568,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   padding: 0.82rem 0.9rem;
+  scroll-margin-block: 1rem;
 }
 
 .sentState {
