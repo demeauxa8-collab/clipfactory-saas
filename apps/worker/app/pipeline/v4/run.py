@@ -89,7 +89,7 @@ class Desk:
     m: Material
     send: Send
     brief: dict[str, Any]
-    about: str = ""  # who speaks and where, from a source that can be trusted
+    about: str = ""  # who speaks, as the page of the video says it
     dossier: str = ""  # what breaks through for this campaign
     models: str = ""  # real clips taken apart
     seen: str = ""  # real pairs with their result, for the judge
@@ -170,7 +170,7 @@ class Story:
 async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[Story]:
     """The clips of an episode, best first: `stories` of them at most, `versions` of each to choose
     from. Never empty: without a clip it says why, NothingToEdit or Unanswered."""
-    places = await read(desk, stories=stories)
+    places, who = await read(desk, stories=stories)
     scripts = await write(desk, places, stories=stories)
     strength = await fight(desk, scripts)
     chosen = ideas.batch(scripts, strength, count=stories + SPARE_STORIES)
@@ -186,15 +186,16 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
     if not told:
         raise desk.nothing("no voice was accepted")
     told.sort(key=lambda s: -s.strength)
-    await present(desk, [version for story in told for version in story.versions])
+    await present(desk, [version for story in told for version in story.versions], who=who)
     return told
 
 
 # --- read -----------------------------------------------------------------------
 
 
-async def read(desk: Desk, *, stories: int) -> list[Moment]:
-    """The places worth writing: the top of the sorted passages and the scout's own best scenes."""
+async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
+    """The places worth writing: the top of the sorted passages and the scout's own best scenes.
+    And who one listens to, in the words of the video itself."""
     m, wanted = desk.m, max(FEWEST_PLACES, min(MOST_PLACES, PLACES_PER_STORY * stories))
     scouted, found = await together(
         desk.ask(
@@ -230,7 +231,9 @@ async def read(desk: Desk, *, stories: int) -> list[Moment]:
     desk.keep("scenes", [scene.record() for scene in scenes])
     desk.keep("sorted", [{**p.record(), "strength": round(strength[p.id], 2)} for p in pieces])
     desk.keep("places", [place.record() for place in places])
-    return places
+    who = "\n".join(text for text in (desk.about, scout.who_speaks(scouted, m)) if text)
+    desk.keep("who", who)
+    return places, who
 
 
 # --- write ----------------------------------------------------------------------
@@ -420,15 +423,16 @@ async def _against(desk: Desk, name: str, cut: Cut, marks: Marks | None, first: 
 # --- present --------------------------------------------------------------------
 
 
-async def present(desk: Desk, clips: Sequence[Version]) -> None:
-    """What is read and seen besides the voices, down to the timelines."""
-    await title(desk, clips)
+async def present(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
+    """What is read and seen besides the voices, down to the timelines. `who` is one of the two
+    places a name or a figure at the top may come from; the other is what is heard."""
+    await title(desk, clips, who=who)
     await together(*(dress(desk, clip) for clip in clips))
     for clip in clips:
         lay_out(desk, clip)
 
 
-async def title(desk: Desk, clips: Sequence[Version]) -> None:
+async def title(desk: Desk, clips: Sequence[Version], *, who: str) -> None:
     """The text at the top of every clip, chosen together so that no two sound alike. A text that a
     reader has not checked is not worn: a clip can go without, it cannot lie."""
     asked = [
@@ -436,7 +440,7 @@ async def title(desk: Desk, clips: Sequence[Version]) -> None:
             clip.name,
             heard(clip.cut.voice, clip.cut.spelling),
             desk.m.said(clip.marks.answer) if clip.marks else "",
-            desk.about,
+            who,
         )
         for clip in clips
     ]

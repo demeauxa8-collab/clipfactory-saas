@@ -26,6 +26,7 @@ MIN_SECONDS, MAX_SECONDS = 4.0, 170.0
 MAX_ELSEWHERE, MAX_ELSEWHERE_SECONDS = 3, 45.0
 MAX_SHARED = 0.25  # of the shorter one: past this, two moments are one clip
 MAX_SAME_FORM = 3
+MAX_WHO, MAX_WHO_CHARS = 4, 700  # passages that say who speaks, and what is kept of them
 _REPLAY_BONUS = ((95.0, 1.0), (80.0, 0.5))
 
 WINNERS = """CE QUE FONT LES CLIPS QUI ONT PERCÉ (de vrais clips français, comparés deux par deux à ceux qui ont coulé sur la même chaîne, résultat caché)
@@ -79,9 +80,12 @@ POUR CHAQUE MOMENT
 - "force" : de 0 à 10. Sois dur : 5 veut dire « on ne le publie pas ». 9 veut dire « je l'enverrais moi-même ce soir ».
 - "doubt" : les mots qui te semblent mal transcrits, sinon "".
 
+QUI PARLE
+- "who" : de 0 à {who} passages où l'épisode présente celui qu'on écoute : son nom, ce qu'il fait, ce qu'il a vécu, les chiffres de sa vie. Souvent dans les premières minutes. Seulement des lignes où c'est dit, jamais ce que tu sais d'ailleurs.
+
 Donne {count} moments, du plus fort au plus faible, pris dans tout l'épisode et vraiment différents entre eux. La transcription est automatique : si un passage est fort mais confus, garde-le et dis-le dans "doubt". Écris en {language}.
 
-Réponds avec un seul objet JSON : {{"moments":[{{"from":str,"to":str,"more":[{{"from":str,"to":str}}],"first":str,"last":str,"scene":str,"missing":str,"stop":str,"send":str,"form":str,"force":int,"doubt":str}}]}}"""  # noqa: E501
+Réponds avec un seul objet JSON : {{"who":[{{"from":str,"to":str}}],"moments":[{{"from":str,"to":str,"more":[{{"from":str,"to":str}}],"first":str,"last":str,"scene":str,"missing":str,"stop":str,"send":str,"form":str,"force":int,"doubt":str}}]}}"""  # noqa: E501
 
 _REPLAY = """
 Le signe ▲ marque un passage que le public de la vidéo rejoue beaucoup, ▲▲ un des plus rejoués. C'est un indice, pas un ordre.
@@ -146,6 +150,7 @@ def system_prompt(language: str | None, *, count: int = MOMENTS, replayed: bool 
             language=language_name(language),
             elsewhere=MAX_ELSEWHERE,
             elsewhere_seconds=round(MAX_ELSEWHERE_SECONDS),
+            who=MAX_WHO,
             replay=_REPLAY if replayed else "",
         )
         + BRIEF_IS_DATA
@@ -186,6 +191,23 @@ def _elsewhere(raw: Any, m: Material, first: int, last: int) -> tuple[tuple[int,
             b -= 1
         found.append((a, b))
     return tuple(found[:MAX_ELSEWHERE])
+
+
+def who_speaks(payload: Any, m: Material) -> str:
+    """How the episode itself presents the person one listens to, word for word."""
+    raw = payload.get("who") if isinstance(payload, dict) else None
+    said: dict[int, str] = {}
+    for item in raw[:MAX_WHO] if isinstance(raw, list) else []:
+        if isinstance(item, dict):
+            a, b = (parse_label(item.get(key), len(m.units)) for key in ("from", "to"))
+            if a is not None and b is not None:
+                said |= {n: m.units[n].text for n in range(a, b + 1)}
+    text = ""
+    for n in sorted(said):
+        if len(text) + len(said[n]) > MAX_WHO_CHARS:
+            break
+        text = f"{text} {said[n]}".strip()
+    return text
 
 
 def parse(payload: Any, m: Material) -> list[Moment]:

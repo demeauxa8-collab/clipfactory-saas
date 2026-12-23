@@ -222,6 +222,24 @@ def test_every_clip_wears_its_own_text_written_once_all_the_voices_are_known():
     assert set(papers["titles"]["chosen"]) == {v.name for story in told for v in story.versions}
 
 
+def test_the_text_at_the_top_may_name_who_the_episode_presents_in_its_own_words():
+    given = []
+
+    class Host(Model):
+        def scout(self, text):
+            return {**super().scout(text), "who": [{"from": "U0004", "to": "U0005"},
+                                                   {"from": "U0002", "to": "U0001"}, "Odile"]}
+
+        def title(self, text):
+            given.extend(clip["ce_qu_on_sait"] for clip in _data(text)["clips"])
+            return super().title(text)
+
+    desk = run.Desk(M, Host(), {}, about="Deux marchands racontent")
+    asyncio.run(run.edit(desk, stories=2))
+    said = " ".join(M.units[n].text for n in (3, 4))
+    assert set(given) == {f"Deux marchands racontent\n{said}"}
+
+
 def test_a_text_nobody_wrote_or_checked_is_not_worn():
     for step in ("title", "pick"):
         told, _ = edited(Model(silent=[step]))
