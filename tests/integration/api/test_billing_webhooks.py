@@ -617,6 +617,17 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
         assert await conn.fetchval("select count(*) from subscriptions") == 1
 
 
+async def test_a_subscription_that_names_an_account_since_deleted_goes_to_its_customer(
+    db_pool, customer, stripe_now
+):
+    """Its metadata keeps the account of the day it was bought; the Stripe customer is
+    the one saved on a profile that exists."""
+    stripe_now["sub_1"] = subscription("price_starter", user_id=uuid4())
+    assert await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))) == "processed"
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
 # ---------------- Refunds and disputes ----------------
 
 
@@ -736,6 +747,19 @@ async def test_a_dispute_holds_the_credits_until_its_outcome(
     else:  # no further debit for someone whose bank takes them back
         assert await ledger(db_pool, customer) == held
         assert plan is None and payment.canceled == ["sub_1"]
+
+
+async def test_a_dispute_under_review_still_holds_the_credits(
+    db_pool, customer, stripe_now, payment
+):
+    """Our evidence is with the bank, and so is the money, until it decides."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    payment.disputes = [(2900, "needs_response")]
+    assert await deliver(db_pool, dispute_event("created")) == "processed"
+    payment.disputes = [(2900, "under_review")]
+    assert await deliver(db_pool, dispute_event("funds_withdrawn")) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (-300, "payment_reversed")]
 
 
 async def test_a_dispute_born_lost_stops_the_plan_at_once(db_pool, customer, stripe_now, payment):
