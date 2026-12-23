@@ -613,6 +613,47 @@ async def test_a_renewal_whose_webhook_is_lost_is_credited_when_the_subscriber_c
     await billing.refresh_if_behind(db_pool, user_id=str(customer))
 
 
+@pytest.mark.parametrize("synced_first", [True, False])
+async def test_a_period_credited_by_the_previous_version_is_not_credited_again(
+    db_pool, customer, stripe_now, synced_first
+):
+    """It wrote the grant and no period end anywhere, on the subscription either."""
+    started = int(time.time()) - 5 * 86_400
+    ended = started + MONTH
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """with paid as (
+                 insert into subscriptions
+                   (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id)
+                 values ($1, 'starter', 'active', 'sub_1', 'cus_fixture') returning id)
+               insert into credit_ledger
+                 (user_id, delta, reason, subscription_id, note, created_at)
+               select $1, 300, 'subscription_grant', id, 'Stripe checkout cs_1', to_timestamp($2)
+                 from paid""",
+            customer, started,
+        )
+    if synced_first:
+        stripe_now["sub_1"] = {
+            **subscription("price_starter", start=started, end=ended),
+            "latest_invoice": {**invoice("in_1", "subscription_create",
+                                         line("price_starter", started, ended, 2900)),
+                               "status": "paid"},
+        }
+        await billing.refresh_if_behind(db_pool, user_id=str(customer))
+        assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+    stripe_now["sub_1"] = subscription("price_pro", start=started, end=ended)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_2", "subscription_update", line("price_pro", started + 86_400, ended, 7600),
+        line("price_starter", started + 86_400, ended, -2800))))
+    stripe_now["sub_1"] = subscription("price_pro", start=ended, end=ended + MONTH)
+    await deliver(db_pool, signed("invoice.paid", invoice(
+        "in_3", "subscription_cycle", line("price_pro", ended, ended + MONTH, 7900))))
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (700, "upgrade_grant"), (1000, "subscription_renewal"),
+    ]
+
+
 async def test_a_plan_ended_at_stripe_ends_here_without_its_webhook(
     db_pool, customer, stripe_now
 ):

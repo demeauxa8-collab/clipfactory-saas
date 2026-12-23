@@ -5,7 +5,7 @@
 -- an upgrade paid before the period's renewal does not add the renewal on top.
 -- A period is identified by its end, which a renewal line and a proration line
 -- of the same period share (a proration line starts at the upgrade).
--- Written by the API's webhook handler only. Re-runnable.
+-- Written by the API's billing service only. Re-runnable.
 create table if not exists public.subscription_period_credits (
   subscription_id uuid not null references public.subscriptions(id) on delete cascade,
   period_end timestamptz not null,
@@ -16,3 +16,8 @@ create table if not exists public.subscription_period_credits (
 
 alter table public.subscription_period_credits enable row level security;
 revoke all on table public.subscription_period_credits from anon, authenticated;
+
+-- The paid invoice behind a credit. Empty on the grants of the version that did not
+-- record periods either. It never stored when they end, so the API counts them by date
+-- when it first meets their subscription (services/billing.py).
+alter table public.credit_ledger add column if not exists stripe_invoice_id text;

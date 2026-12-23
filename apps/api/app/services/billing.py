@@ -535,6 +535,15 @@ _INVOICE_CREDIT_REASONS = {
     "subscription_update": "upgrade_grant",
 }
 
+# What the version before subscription_period_credits granted for the period ending at $2.
+# It granted when a period opened, 28 to 31 days before its end; the grant of the period
+# before is 56 days or more away.
+_UNRECORDED_GRANTS_SQL = """
+    select coalesce(sum(delta), 0) from credit_ledger
+     where subscription_id = $1 and stripe_invoice_id is null and delta > 0
+       and created_at between $2::timestamptz - interval '45 days' and $2
+"""
+
 
 async def _invoice_lines(invoice: dict[str, Any]) -> list[dict[str, Any]]:
     lines = invoice.get("lines") or {}
@@ -597,18 +606,18 @@ async def _credit_paid_invoice(
             subscription_id,
             period_end,
         )
+        or await conn.fetchval(_UNRECORDED_GRANTS_SQL, subscription_id, period_end)
     )
-    missing = credits - granted
-    if missing <= 0:
-        return None
-    await credits_svc.insert_ledger(
-        conn,
-        user_id=user_id,
-        delta=missing,
-        reason=reason,
-        subscription_id=subscription_id,
-        note=f"Stripe invoice {invoice.get('id', '')} ({plan_code})",
-    )
+    if credits > granted:
+        await credits_svc.insert_ledger(
+            conn,
+            user_id=user_id,
+            delta=credits - granted,
+            reason=reason,
+            subscription_id=subscription_id,
+            note=f"Stripe invoice {invoice['id']} ({plan_code})",
+            stripe_invoice_id=invoice["id"],
+        )
     await conn.execute(
         """
         insert into subscription_period_credits (subscription_id, period_end, credits_granted)
@@ -618,7 +627,7 @@ async def _credit_paid_invoice(
         """,
         subscription_id,
         period_end,
-        credits,
+        max(credits, granted),
     )
     return None
 
