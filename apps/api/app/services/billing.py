@@ -577,28 +577,29 @@ async def _credit_paid_invoice(
     reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
     if reason is None:
         return None
-    chosen: tuple[str, int, str | None] | None = None
+    paid: tuple[int, str] | None = None  # (period end, plan)
+    other_prices = []
     for line in await _invoice_lines(invoice):
-        if (line.get("amount") or 0) < 0:
-            continue  # the unused time of the previous price, credited back
         price_id = invoice_line_price_id(line)
         end = (line.get("period") or {}).get("end")
-        if price_id and end and (chosen is None or int(end) > chosen[1]):
-            chosen = (price_id, int(end), invoice_line_product_id(line))
-    if chosen is None:
-        return f"invoice {invoice.get('id')}: no paid plan line, no credits granted"
-    plan_code = await _plan_for_price(conn, chosen[0], chosen[2])
-    if plan_code is None:
+        if not price_id or not end or (line.get("amount") or 0) < 0:
+            continue  # below zero: the unused time of the previous price, credited back
+        plan = await _plan_for_price(conn, price_id, invoice_line_product_id(line))
+        if plan is None:
+            other_prices.append(price_id)  # sold on the same invoice, whatever its period
+        elif paid is None or int(end) > paid[0]:
+            paid = (int(end), plan)
+    if paid is None:
         return (
-            f"invoice {invoice.get('id')}: price {chosen[0]} is not a ClipFactory plan, "
-            "no credits granted"
+            f"invoice {invoice.get('id')}: no line sells a ClipFactory plan "
+            f"(prices: {', '.join(other_prices) or 'none'}), no credits granted"
         )
+    period_end, plan_code = _timestamp(paid[0]), paid[1]
     credits = int(
         await conn.fetchval(
             "select credits_per_period from plan_definitions where code = $1", plan_code
         )
     )
-    period_end = _timestamp(chosen[1])
     granted = int(
         await conn.fetchval(
             """select coalesce(max(credits_granted), 0) from subscription_period_credits

@@ -270,7 +270,8 @@ instance, credits when it clears), and the plan opens with them: until the first
 credits of a subscription, a status Stripe calls `active` is written `incomplete`
 here. The trial ends in that same transaction. The plan is found by price, then by product
 (`clipfactory_starter`, `clipfactory_pro`): after a price change, subscribers who
-keep the previous price keep being credited. A price that is not a ClipFactory
+keep the previous price keep being credited. Anything else sold on the same invoice
+is ignored, whatever period it covers. An invoice where no price is a ClipFactory
 plan never blocks: the subscription keeps its known plan, the invoice grants
 nothing yet, and the event stays open with the reason in `stripe_events.error`.
 

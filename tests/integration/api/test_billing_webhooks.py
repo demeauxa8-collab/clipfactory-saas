@@ -284,8 +284,8 @@ async def test_mid_period_upgrade_grants_the_difference_once(db_pool, customer, 
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_1"] = subscription("price_pro")
     upgrade = invoice("in_upgrade", "subscription_update",
-                      line("price_pro", P1 + 86_400, P2, 7600),
-                      line("price_starter", P1 + 86_400, P2, -2800))
+                      line("price_starter", P1 + 86_400, P2, -2800),
+                      line("price_pro", P1 + 86_400, P2, 7600))
     await deliver(db_pool, signed("invoice.paid", upgrade))
     await deliver(db_pool, signed("invoice.paid", upgrade))  # redelivered as a new event
     await deliver(db_pool, signed("customer.subscription.updated", subscription("price_pro")))
@@ -311,6 +311,26 @@ async def test_pro_renewal_then_scheduled_downgrade(db_pool, customer, stripe_no
         (300, "subscription_grant"), (700, "upgrade_grant"),
         (1000, "subscription_renewal"), (300, "subscription_renewal"),
     ]
+
+
+async def test_another_sale_on_the_invoice_does_not_hide_the_plan(
+    db_pool, customer, stripe_now
+):
+    """A service whose period ends after the plan's, and a change made last month."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    stripe_now["sub_1"] = subscription("price_starter", start=P2, end=P3)
+    renewal = signed("invoice.paid", invoice(
+        "in_2", "subscription_cycle",
+        line("price_service", P2, P3 + 86_400, 15_000), line("price_pro", P2 - 86_400, P2, 250),
+        line("price_starter", P2, P3, 2900), line("price_service", P2, P3 + 86_400, 15_000)))
+    assert await deliver(db_pool, renewal) == "processed"
+    assert await ledger(db_pool, customer) == [
+        (300, "subscription_grant"), (300, "subscription_renewal")]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval(
+            """select extract(epoch from period_end)::bigint from subscription_period_credits
+                order by period_end desc limit 1"""
+        ) == P3
 
 
 async def test_a_late_creation_snapshot_cannot_undo_a_paid_checkout(
@@ -366,6 +386,7 @@ async def test_an_unknown_price_is_recorded_without_blocking_anything(
     # State still follows Stripe (new period), the plan is kept, both are flagged.
     assert dict(row) == {"plan_code": "starter", "end": P3}
     assert all("price_unknown" in record["error"] for record in errors)
+    assert any("(prices: price_unknown)" in record["error"] for record in errors)
     assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
 
     # Another customer's renewal is unaffected.
