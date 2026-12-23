@@ -573,23 +573,44 @@ def _sounds(dress: Dress, seconds: dict[str, float]) -> list[dict[str, Any]]:
     return out
 
 
-def _cards(m: Material, cut: Cut, dress: Dress) -> list[dict[str, Any]]:
+def _on_cuts(start: float, end: float, cuts: Sequence[int]) -> tuple[int, int]:
+    """What covers the pictures begins and ends on the cut next to it, when there is one. A frame
+    beside it, the new picture flashes before the screen goes dark, or under it."""
+
+    def on(t: float) -> int:
+        nearest = min(cuts, key=lambda c: abs(c - ms(t)))
+        return nearest if _beside(nearest, ms(t)) else ms(t)
+
+    at, until = on(start), on(end)
+    return at, until if until > at else ms(end)
+
+
+def _beside(cut: int, t: int) -> bool:
+    return abs(cut - t) * FPS <= SAME_CUT * 1000
+
+
+def _cuts(pictures: Sequence[dict[str, Any]]) -> list[int]:
+    return [0, *(p["until"] for p in pictures)]
+
+
+def _cards(
+    m: Material, cut: Cut, dress: Dress, pictures: Sequence[dict[str, Any]]
+) -> list[dict[str, Any]]:
     voice, out = cut.voice, []
     for card in dress.cards:
-        start, end = card_times(card, voice)
+        at, until = _on_cuts(*card_times(card, voice), _cuts(pictures))
         words = [
-            {"at": max(ms(start), ms(w.at)), "text": _shown(m, cut, w)}
+            {"at": max(at, ms(w.at)), "text": _shown(m, cut, w)}
             for w in voice.spoken[card.first - 1 : card.last]
         ]
-        out.append(
-            {
-                "at": ms(start),
-                "until": ms(end),
-                "words": [w for w in words if w["text"]],
-                "on": card.on,
-            }
-        )
+        words = [w for w in words if w["text"]]
+        out.append({"at": at, "until": until, "words": words, "on": card.on})
     return out
+
+
+def _blacks(dress: Dress, pictures: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    edges = [_on_cuts(a, b, _cuts(pictures)) for a, b in dress.blacks]
+    return [{"at": at, "until": until} for at, until in edges]
 
 
 @dataclass(frozen=True)
@@ -633,8 +654,8 @@ def build(
         "bands": _bands(cut, dress, pictures),
         "captions": _captions(m, cut, dress, pictures, duration),
         "sounds": _sounds(dress, sound_seconds),
-        "cards": _cards(m, cut, dress),
-        "blacks": [{"at": ms(a), "until": ms(b)} for a, b in dress.blacks],
+        "cards": _cards(m, cut, dress, pictures),
+        "blacks": _blacks(dress, pictures),
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
         if dress.rewind
         else [],
@@ -657,6 +678,11 @@ def faults(timeline: dict[str, Any]) -> list[str]:
             cx, cy, zoom = view["crop"]
             if not (0 <= cx <= 1 and 0 <= cy <= 1 and zoom >= 1):
                 out.append(f"crop outside the picture at {picture['at']} ms")
+    cuts = _cuts(pictures)
+    for cover in [*timeline["cards"], *timeline["blacks"]]:
+        for t in (cover["at"], cover["until"]):
+            if t not in cuts and any(_beside(cut, t) for cut in cuts):
+                out.append(f"a picture flashes beside what covers it at {t} ms")
     voice = timeline["voice"]
     for a, b in itertools.pairwise(voice):
         if a["at"] + a["to"] - a["from"] > b["at"] + 2:

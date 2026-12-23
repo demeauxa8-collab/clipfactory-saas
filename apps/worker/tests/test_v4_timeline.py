@@ -101,6 +101,29 @@ def test_a_sentence_alone_on_the_screen_waits_for_the_strip_to_leave():
     assert card["at"] <= card["words"][0]["at"] < card["words"][-1]["at"] < card["until"]
 
 
+END = len(CUT.voice.spoken)
+
+
+@pytest.mark.parametrize(("first", "last"), [(19, 23), (20, 24), (END - 3, END)])
+def test_a_card_and_the_cut_next_to_it_are_one(first, last):
+    """One frame between the two, and the new picture flashes before the sentence or after it."""
+    line = built(plain(cards=[{"from": first, "to": last, "on": "face"}]))
+    (card,) = line["cards"]
+    cuts = [0, *(p["until"] for p in line["pictures"])]
+    for edge in (card["at"], card["until"]):
+        away = min(abs(edge - c) for c in cuts)
+        assert away == 0 or away > timeline.SAME_CUT * 1000 / timeline.FPS
+    assert card["at"] <= card["words"][0]["at"] < card["until"]
+    assert timeline.faults(line) == []
+
+
+def test_a_card_as_short_as_the_beat_around_a_cut_keeps_its_length():
+    cuts = [0, 1000, 5000]
+    assert timeline._on_cuts(0.9, 1.12, cuts) == (1000, 1120)
+    assert timeline._on_cuts(1.04, 4.9, cuts) == (1000, 5000)
+    assert timeline._on_cuts(1.3, 4.0, cuts) == (1300, 4000)
+
+
 def test_one_caption_at_a_time_in_lowercase():
     words = [c for c in built(plain())["captions"] if c["style"] == "word"]
     assert all(a["until"] <= b["at"] for a, b in pairwise(words))
@@ -258,6 +281,14 @@ def test_a_name_keeps_its_capital_and_a_sentence_loses_its_own():
     timed = [w for c in line["captions"] for w in c["words"]]
     assert [w["text"] for w in timed][:6] == ["Un", "jour", "Marie", "appelle", "son", "frère."]
     assert all(a["at"] < b["at"] for a, b in pairwise(timed))
+
+
+def test_a_picture_that_flashes_beside_a_card_or_a_black_is_named():
+    line = built(plain())
+    cut = line["pictures"][2]["at"]
+    for kind in ("cards", "blacks"):
+        spoilt = {**line, kind: [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]}
+        assert any("flashes" in f for f in timeline.faults(spoilt))
 
 
 def test_an_impossible_description_is_named():
