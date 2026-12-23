@@ -59,7 +59,7 @@ async def test_an_interrupted_video_goes_back_to_the_queue_with_its_credits(db_p
 
 async def test_a_video_that_keeps_stopping_the_worker_ends_refunded(db_pool, account):
     job_id = await new_job(db_pool, account)
-    for _ in range(job_state.MAX_RESTARTS):
+    for _ in range(2):  # the promise itself: two more tries, then the credits come back
         await interrupted(db_pool, account, job_id, await started(db_pool, account, job_id))
         assert (await video(db_pool, job_id))[0]["status"] == "queued"
     await interrupted(db_pool, account, job_id, await started(db_pool, account, job_id))

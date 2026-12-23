@@ -8,6 +8,7 @@ from app.pipeline.job_state import (
     claim_job,
     confirm_reservation,
     fail_job,
+    renew_lease,
     reserve_credits,
 )
 from app.pipeline.runner import _set_status, run_job
@@ -123,6 +124,9 @@ async def test_stale_attempt_cannot_write_or_refund(db_pool, account):
     async with db_pool.acquire() as conn:
         with pytest.raises(JobStateError):
             await _set_status(conn, job_id, "rendering", token="old_attempt")
+        # Nor keep alive a video that another worker holds.
+        assert not await renew_lease(conn, job_id=job_id, token="old_attempt")
+        assert await renew_lease(conn, job_id=job_id, token=token)
     assert await balance(db_pool, account[0]) == 6
 
 
