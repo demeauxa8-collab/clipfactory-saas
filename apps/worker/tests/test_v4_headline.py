@@ -94,7 +94,7 @@ def test_the_answer_stays_in_the_clip():
 
 def test_a_figure_or_a_name_from_nowhere_is_refused():
     assert why("Odile a perdu 80.000€ avec sa boutique") == [
-        "le nombre 80000 n'est ni dans le clip ni dans ce qu'on sait de lui"
+        "le nombre 80 000 n'est ni dans le clip ni dans ce qu'on sait de lui"
     ]
     (told,) = why("La boutique de Marceau perd de l'argent")
     assert "Marceau" in told
@@ -115,7 +115,7 @@ def test_a_quote_is_word_for_word():
 def test_a_language_nobody_counted_still_has_its_facts_checked():
     clip = h.Clip("c", "We lost ten thousand dollars. A client came back.", "", "Odile")
     assert why("Odile lost it all, and he laughed", clip, "en") == []
-    assert any("80000" in t for t in why("Odile lost $80.000 on boxes", clip, "en"))
+    assert any("80 000" in t for t in why("Odile lost $80.000 on boxes", clip, "en"))
 
 
 @pytest.mark.parametrize(
@@ -130,6 +130,8 @@ def test_a_language_nobody_counted_still_has_its_facts_checked():
         ("quatre-vingt-dix ans", 90),
         ("trente et un jours", 31),
         ("500 000 francs", 500_000),
+        ("2 millions et demi", 2_500_000),
+        ("quand j'aurai mon milliard", 1_000_000_000),
         ("200k", 200_000),
     ],
 )
@@ -143,6 +145,7 @@ def test_a_number_is_the_same_in_letters_and_in_digits(text, found):
 def test_a_text_is_cleaned_the_way_a_thumb_writes():
     assert h.clean(" odile perd  sa boutique. ") == "Odile perd sa boutique"
     assert h.clean("odile perd sa boutique 😶") == "Odile perd sa boutique"
+    assert h.clean("Odile perd sa boutique😱") == "Odile perd sa boutique😱"
     assert h.clean("Odile perd sa boutique 😱😱😱") == "Odile perd sa boutique 😱😱"
     assert h.clean("« on a ouvert seuls »") == "« On a ouvert seuls »"
     assert h.clean("Il pensait vendre...") == "Il pensait vendre..."
@@ -174,18 +177,15 @@ def test_the_prompt_holds_the_same_numbers_as_the_code():
     prompt = h.system_prompt("fr")
     assert f"jamais plus de {h.MAX_WORDS}" in prompt
     assert f"Écris ensuite {h.WRITTEN} textes" in prompt
-    assert f"dans {h.PRONOUN_FIRST} au plus" in prompt
+    assert f"et {h.PRONOUN_FIRST} au plus commencent" in prompt
 
 
 def test_the_examples_of_the_prompt_would_pass():
-    ways = h.system_prompt("fr").split("DIX FAÇONS")[1].split("COMMENT TU TRAVAILLES")[0]
-    examples = re.findall(r"^- [^«]*« (.*) »$", ways, re.MULTILINE)
-    assert len(examples) == h.WRITTEN
-    for text in examples:
-        assert h.tells(text, heard=text, language="fr", answer="") in (
-            [],
-            ["il répète la première phrase qu'on entend"],
-        )
+    texts = h.TONE.split("\n")
+    assert len(texts) == len(set(texts)) >= 30
+    for text in texts:
+        found = h.tells(h.clean(text), heard=f"Bonjour. {text}", language="fr")
+        assert found == [], text
 
 
 def test_the_request_carries_the_clips_the_answer_and_what_is_known():
@@ -260,10 +260,18 @@ def test_a_false_text_goes_and_one_that_smells_of_a_machine_comes_last():
     assert ranked["b"] == texts["b"]  # forgotten by the reader: the writer's order
 
 
-def test_two_clips_of_a_batch_never_get_the_same_turn_of_phrase():
+def test_two_clips_of_a_batch_do_not_get_the_same_turn_of_phrase():
     ranked = {
-        "a": ["Le marchand de Nantes", "Une boutique vide 😱"],
-        "b": ["Le marchand de boîtes"],
+        "a": ["Perdre sa boutique c'est abusé 😡", "Une boutique vide à Nantes"],
+        "b": ["Vendre des boîtes c'est fou 😱"],
         "c": [],
     }
-    assert h.choose(ranked) == {"a": "Une boutique vide 😱", "b": "Le marchand de boîtes"}
+    assert h.choose(ranked) == {"a": ranked["a"][1], "b": ranked["b"][0]}
+
+
+def test_a_much_better_text_is_kept_even_if_it_looks_like_another():
+    ranked = {
+        "a": ["Odile Keller perd 10.000€", "Une boutique", "Des boîtes"],
+        "b": ["Odile Keller vend sa boutique"],
+    }
+    assert h.choose(ranked)["a"] == "Odile Keller perd 10.000€"  # a name may come back
