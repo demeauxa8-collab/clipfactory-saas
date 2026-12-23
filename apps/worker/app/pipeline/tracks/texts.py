@@ -159,8 +159,10 @@ def card_layout(words: tuple[str, ...]) -> tuple[list[list[str]], int]:
     """The rows and the size that make the sentence the largest."""
     best: tuple[list[list[str]], int] = ([list(words)], 0)
     low, high = _CARD_SIZES
+    # A number may hold a space: « 50 000 » is one word, and lands as one.
+    whole = [word.replace(" ", "\u00a0") for word in words]
     for lines in range(1, min(len(words), 7) + 1):
-        rows = [row.split(" ") for row in balanced(words, lines, "bold", 100)]
+        rows = [row.split(" ") for row in balanced(whole, lines, "bold", 100)]
         size = min(high, int(_CARD_TALL / (_CARD_LEADING * lines)),
                    *(fitted(" ".join(row), "bold", high, _CARD_WIDE, _CARD_TRACKING)
                      for row in rows))
