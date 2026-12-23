@@ -105,6 +105,38 @@ async def test_my_videos_are_mine_until_i_leave(api, pool, accounts, tmp_path):
     assert await mine("editor") == {str(own.job), str(loose)}
 
 
+async def test_my_clips_leave_with_my_videos_whatever_shows_me_my_clips(
+    api, pool, accounts, tmp_path
+):
+    async with pool.acquire() as conn:
+        agency, own = [
+            await produce(
+                conn,
+                tmp_path,
+                org_id=org_id,
+                creator=accounts[creator],
+                author=accounts["editor"],
+            )
+            for org_id, creator in ((accounts["org_id"], "owner"), (None, "editor"))
+        ]
+        # The rule that shows an author their clips belongs to another part of the product,
+        # and it changes: here it stops looking at the video.
+        await conn.execute(
+            "drop policy clips_select_own on public.clips; "
+            "create policy clips_select_own on public.clips for select "
+            "using (auth.uid() = user_id)"
+        )
+
+    async def mine():
+        async with pool.acquire() as conn, as_client(conn, accounts["editor"]):
+            return {row["id"] for row in await conn.fetch("select id from clips")}
+
+    assert await mine() == {agency.clip, own.clip}
+    member = f"/orgs/{accounts['org_id']}/members/{accounts['editor']}"
+    assert (await api.delete(member, headers=headers(accounts))).status_code == 204
+    assert await mine() == {own.clip}
+
+
 async def test_videos_are_listed_newest_first_whatever_their_state(
     api, pool, accounts, library_data, tmp_path
 ):

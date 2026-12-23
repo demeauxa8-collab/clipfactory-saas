@@ -41,10 +41,19 @@ returns uuid[] language sql stable security definer set search_path = pg_catalog
     and not exists (select 1 from public.organization_members m
                     where m.org_id = o.id and m.user_id = (select auth.uid()))
 $$;
-revoke all on function public.agency_campaign_ids(), public.left_campaign_ids()
-  from public, anon, authenticated;
-grant execute on function public.agency_campaign_ids(), public.left_campaign_ids()
-  to authenticated, service_role;
+-- The videos the caller launched in those campaigns. A policy on clips cannot look them
+-- up in jobs itself: the caller no longer sees those rows there.
+create or replace function public.left_job_ids()
+returns uuid[] language sql stable security definer set search_path = pg_catalog, public as $$
+  select coalesce(array_agg(j.id), '{}')
+  from public.jobs j
+  where j.user_id = (select auth.uid())
+    and j.campaign_id = any (public.left_campaign_ids())
+$$;
+revoke all on function public.agency_campaign_ids(), public.left_campaign_ids(),
+  public.left_job_ids() from public, anon, authenticated;
+grant execute on function public.agency_campaign_ids(), public.left_campaign_ids(),
+  public.left_job_ids() to authenticated, service_role;
 
 -- The policies of solo accounts stay as they are: these ones only add to them.
 drop policy if exists campaigns_select_agency on public.campaigns;
@@ -63,11 +72,16 @@ create policy clips_select_agency on public.clips for select to authenticated
     where j.campaign_id = any ((select public.agency_campaign_ids())::uuid[])
       and j.status = 'completed')::uuid[]));
 
--- A member who leaves loses the videos they launched for the agency. clips_select_own
--- looks at jobs, so the clips follow. "is not true" keeps the videos without a campaign.
+-- A member who leaves loses the videos they launched for the agency, and their clips.
+-- The clips have their own rule here: the one that shows an author their clips is not
+-- ours and does not always look at the video. "is not true" keeps the videos without a
+-- campaign.
 drop policy if exists jobs_hide_left_agency on public.jobs;
 create policy jobs_hide_left_agency on public.jobs as restrictive for select to authenticated
   using ((campaign_id = any ((select public.left_campaign_ids())::uuid[])) is not true);
+drop policy if exists clips_hide_left_agency on public.clips;
+create policy clips_hide_left_agency on public.clips as restrictive for select to authenticated
+  using ((job_id = any ((select public.left_job_ids())::uuid[])) is not true);
 drop policy if exists clip_series_hide_left_agency on public.clip_series;
 create policy clip_series_hide_left_agency on public.clip_series
   as restrictive for select to authenticated

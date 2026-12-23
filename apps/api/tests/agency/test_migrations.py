@@ -20,6 +20,7 @@ AGENCY_POLICIES = {
     "clip_series_select_agency",
     "clip_series_hide_left_agency",
     "clips_select_agency",
+    "clips_hide_left_agency",
     "jobs_select_agency",
     "jobs_hide_left_agency",
 }
@@ -134,6 +135,7 @@ async def test_a_client_only_learns_about_itself(pool):
                 ("work_role(uuid,uuid,uuid)", False),
                 ("agency_campaign_ids()", True),
                 ("left_campaign_ids()", True),
+                ("left_job_ids()", True),
             ):
                 assert await conn.fetchval(
                     "select has_function_privilege($1,'public.'||$2,'EXECUTE')", role, function
