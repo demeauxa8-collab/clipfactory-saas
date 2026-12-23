@@ -46,6 +46,8 @@ def stripe_settings(monkeypatch):
             env="dev",
         ),
     )
+    # One event loop per test: the slots must not remember the previous one.
+    monkeypatch.setattr(billing, "_stripe_slots", asyncio.Semaphore(billing._STRIPE_SLOTS))
 
 
 @pytest.fixture
@@ -53,14 +55,25 @@ def stripe_now(monkeypatch):
     """Subscriptions as Stripe returns them right now, by id."""
     current: dict[str, dict] = {}
 
-    def retrieve(sub_id):
+    def retrieve(sub_id, expand=()):
         if sub_id not in current:
             raise stripe.InvalidRequestError(
                 f"No such subscription: '{sub_id}'", "id", code="resource_missing"
             )
         return stripe.Subscription.construct_from(current[sub_id], "sk_test_fixture")
 
+    def listed(*, customer, limit):
+        """Like Stripe without a status filter: every subscription not canceled."""
+        return SimpleNamespace(data=[
+            SimpleNamespace(id=sub["id"], status=sub["status"]) for sub in current.values()
+            if sub["customer"] == customer and sub["status"] != "canceled"
+        ][:limit])
+
     monkeypatch.setattr(stripe.Subscription, "retrieve", retrieve)
+    monkeypatch.setattr(stripe.Subscription, "list", listed)
+    monkeypatch.setattr(
+        stripe.Customer, "retrieve", lambda customer_id: SimpleNamespace(id=customer_id)
+    )
     return current
 
 
@@ -512,3 +525,70 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
             assert ok.status_code == 200 and ok.json() == {"received": True}
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select count(*) from subscriptions") == 1
+
+
+def paid_at_stripe(stripe_now, *, status: str = "active", invoice_status: str = "paid") -> dict:
+    """A first month at Stripe, whose webhooks have not reached us. Returns its invoice."""
+    first = {**invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900)),
+             "status": invoice_status}
+    stripe_now["sub_1"] = {**subscription("price_starter", status=status),
+                           "latest_invoice": first}
+    return first
+
+
+async def test_a_payment_is_activated_before_its_webhook_and_only_once(
+    db_pool, customer, stripe_now
+):
+    """The machine restarted while the customer paid: Stripe comes back in minutes or hours,
+    the buyer is in front of the page now."""
+    first = paid_at_stripe(stripe_now)
+    assert await billing.sync_account(db_pool, user_id=str(customer)) is True
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    async with db_pool.acquire() as conn:
+        assert await jobs_svc._active_subscription(conn, str(customer)) is not None
+
+    # The webhooks at last, and a page still asking, all at the same time.
+    outcomes = await asyncio.gather(
+        deliver(db_pool, signed("invoice.paid", first)),
+        deliver(db_pool, checkout_completed(customer)),
+        *(billing.sync_account(db_pool, user_id=str(customer)) for _ in range(6)),
+    )
+    assert outcomes[:2] == ["processed", "processed"]
+    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+
+
+async def test_nothing_is_activated_without_a_paid_invoice(db_pool, customer, stripe_now):
+    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+    paid_at_stripe(stripe_now, status="incomplete", invoice_status="open")
+    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+    paid_at_stripe(stripe_now, status="past_due", invoice_status="open")
+    assert await billing.sync_account(db_pool, user_id=str(customer)) is True  # the page says so
+    assert await ledger(db_pool, customer) == []
+
+
+async def test_an_account_that_never_opened_checkout_asks_stripe_nothing(
+    db_pool, customer, monkeypatch
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute("update profiles set stripe_customer_id = null")
+    monkeypatch.setattr(stripe.Subscription, "list", lambda **_: pytest.fail("Stripe was called"))
+    assert await billing.sync_account(db_pool, user_id=str(customer)) is False
+
+
+async def test_a_stuck_stripe_leaves_the_other_pages_a_connection(db_pool, monkeypatch):
+    """Twelve buyers in front of a slow Stripe held every connection: the site froze."""
+    monkeypatch.setattr(billing, "_STRIPE_SLOT_WAIT_SECONDS", 0.2)
+    answered = asyncio.Event()
+
+    async def buyer():
+        async with billing.stripe_connection(db_pool):
+            await answered.wait()
+
+    buyers = [asyncio.create_task(buyer()) for _ in range(12)]
+    await asyncio.sleep(0.05)
+    async with asyncio.timeout(1):
+        assert await db_pool.fetchval("select 1") == 1
+    await asyncio.sleep(0.3)
+    answered.set()
+    results = await asyncio.gather(*buyers, return_exceptions=True)
+    assert [type(r) for r in results].count(TimeoutError) == 12 - billing._STRIPE_SLOTS

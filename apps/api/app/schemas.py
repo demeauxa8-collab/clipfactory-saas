@@ -233,6 +233,10 @@ class PortalResponse(BaseModel):
     portal_url: str
 
 
+class BillingSyncResponse(BaseModel):
+    active: bool
+
+
 # =============================================================
 # Analytics
 # =============================================================

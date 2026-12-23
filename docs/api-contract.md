@@ -36,8 +36,9 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
 | GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
-| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 5/hour |
-| POST | `/billing/portal` | — | `{ "portal_url": str }` | 5/hour |
+| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
+| POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
+| POST | `/billing/sync` | — | `{ "active": bool }` (applies a payment Stripe already has) | 60/hour |
 
 ### Admin (Bearer + profiles.is_admin = true)
 
@@ -125,7 +126,9 @@ media an attachment: a preview URL always plays inline.
 A trial account can open a checkout. `/billing/checkout` answers 422
 `subscription_exists` (manage it in `/billing/portal`) while the account has a
 subscription that is trialing, active, past due, unpaid or paused, or one still
-incomplete from the last 24 hours. Checkouts of one account are serialised by a
+incomplete from the last 24 hours, and 422 `payment_received` when Stripe has a
+paid subscription this database does not know yet: `/billing/sync` applies it, the
+billing page calls it by itself. Checkouts of one account are serialised by a
 lock, and each new one expires the account's Checkout sessions still open, so
 two tabs can never both be paid.
 
@@ -286,7 +289,10 @@ fixed, "Resend" in the Stripe Dashboard applies either kind again. Open events:
 
 `POST /billing/checkout` refuses a second subscription even before its webhook has
 arrived: under the account's lock it also asks Stripe for the customer's
-subscriptions. With `ENV=prod` and a Stripe **test** key, only administrators can
+subscriptions. `POST /billing/sync` applies such a payment without waiting for the
+webhook, under the same per-subscription lock and with the same top-up per billing
+period: whichever comes second adds nothing. A Stripe that hangs answers 502 and never
+holds more than four database connections. With `ENV=prod` and a Stripe **test** key, only administrators can
 open a Checkout: test cards must not buy real credits on the public site.
 
 Signature replay window: `apps/api/app/services/billing.py::construct_event()` uses `stripe.Webhook.construct_event(...)` without overriding the SDK tolerance, so Stripe's default 5-minute timestamp tolerance applies. This is acceptable for V1 because webhook payloads are only accepted over HTTPS and duplicate events are rejected by the `stripe_events.event_id` primary key before business logic runs.

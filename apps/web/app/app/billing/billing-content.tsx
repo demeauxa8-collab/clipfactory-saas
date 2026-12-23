@@ -22,7 +22,7 @@ import {
   type TrialRow,
 } from "./billing-state";
 import { CheckoutButton } from "./checkout-button";
-import { CheckoutReturn } from "./checkout-return";
+import { CheckoutReturn, LatePayment } from "./checkout-return";
 import styles from "./billing.module.css";
 
 export type BillingContentProps = {
@@ -34,6 +34,8 @@ export type BillingContentProps = {
   plans: PlanRow[];
   balance: number;
   hadSubscription: boolean;
+  /** Opened Stripe Checkout at least once, whatever came of it. */
+  openedCheckout: boolean;
   canOpenPortal: boolean;
   loadError: boolean;
 };
@@ -46,8 +48,8 @@ export function BillingContent(props: BillingContentProps) {
   const planCredits = Object.fromEntries(
     props.plans.map((plan) => [plan.code, plan.credits_per_period]),
   );
-  // Just back from a payment, its webhook still on the way: offering the plans
-  // again would invite a second payment.
+  // Just back from a payment not applied here yet: offering the plans again would invite
+  // a second one, and the trial's plan and credits would deny the first.
   const activating =
     checkoutStatus === "success" && (state.kind === "trial" || state.kind === "none");
   const showsOffers = !activating && (state.kind === "trial" || state.kind === "none");
@@ -95,7 +97,7 @@ export function BillingContent(props: BillingContentProps) {
                 ? t("billing.descriptionNone")
                 : t("billing.descriptionActive")
         }
-        actions={<StateStatus state={state} t={t} locale={locale} />}
+        actions={activating ? undefined : <StateStatus state={state} t={t} locale={locale} />}
       />
 
       {checkoutStatus === "success" ? (
@@ -108,6 +110,7 @@ export function BillingContent(props: BillingContentProps) {
           hadTrial={props.trial !== null}
         />
       ) : null}
+      {showsOffers && props.openedCheckout ? <LatePayment /> : null}
       {checkoutStatus === "cancel" ? (
         <ProductPanel className={styles.notice}>
           <AlertTriangle aria-hidden="true" />
@@ -145,7 +148,7 @@ export function BillingContent(props: BillingContentProps) {
       ) : null}
 
       {plansFirst ? offersSection : null}
-      {state.kind !== "none" ? (
+      {activating ? null : state.kind !== "none" ? (
         <div className={styles.ledgerGrid}>
           <CurrentPlan state={state} balance={balance} t={t} locale={locale} />
           {state.kind === "trial" ? (

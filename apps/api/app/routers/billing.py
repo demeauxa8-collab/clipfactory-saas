@@ -1,19 +1,45 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 import stripe
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..rate_limit import LIMIT_BILLING_CHECKOUT, LIMIT_STRIPE_WEBHOOK, limiter
-from ..schemas import CheckoutCreate, CheckoutResponse, PortalResponse
+from ..rate_limit import (
+    LIMIT_BILLING_CHECKOUT,
+    LIMIT_BILLING_SYNC,
+    LIMIT_STRIPE_WEBHOOK,
+    limiter,
+)
+from ..schemas import BillingSyncResponse, CheckoutCreate, CheckoutResponse, PortalResponse
 from ..services import analytics
 from ..services import billing as billing_svc
 
 log = structlog.get_logger()
 
 router = APIRouter(tags=["billing"])
+
+
+@contextmanager
+def _http_errors(action: str) -> Iterator[None]:
+    """A refusal of ours is a 422 with its code, a Stripe that fails or hangs a 502."""
+    try:
+        yield
+    except billing_svc.BillingError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
+    except (stripe.StripeError, TimeoutError) as exc:
+        log.error(f"billing.{action}.provider_failed", err=f"{type(exc).__name__}: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail={"code": "billing_provider_unavailable", "message": "Billing is unavailable."},
+        ) from exc
 
 
 @router.post("/billing/checkout", response_model=CheckoutResponse)
@@ -24,8 +50,8 @@ async def create_checkout(
     user: CurrentUser = Depends(current_user),
 ) -> CheckoutResponse:
     pool = get_pool()
-    async with pool.acquire() as conn:
-        try:
+    with _http_errors("checkout"):
+        async with billing_svc.stripe_connection(pool) as conn:
             url = await billing_svc.create_checkout_url(
                 conn,
                 user_id=user.user_id,
@@ -33,20 +59,6 @@ async def create_checkout(
                 plan_code=payload.plan_code,
                 locale=payload.locale,
             )
-        except billing_svc.BillingError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": exc.code, "message": exc.message},
-            ) from exc
-        except stripe.StripeError as exc:
-            log.error("billing.checkout.provider_failed", err=str(exc))
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail={
-                    "code": "billing_provider_unavailable",
-                    "message": "Billing is unavailable.",
-                },
-            ) from exc
     analytics.fire_and_forget(
         analytics.track_with_pool(
             pool,
@@ -59,29 +71,25 @@ async def create_checkout(
     return CheckoutResponse(checkout_url=url)
 
 
+@router.post("/billing/sync", response_model=BillingSyncResponse)
+@limiter.limit(LIMIT_BILLING_SYNC)
+async def sync_billing(
+    request: Request, user: CurrentUser = Depends(current_user)
+) -> BillingSyncResponse:
+    """The buyer is back from Stripe: apply what Stripe has, its webhook may be late."""
+    with _http_errors("sync"):
+        active = await billing_svc.sync_account(get_pool(), user_id=user.user_id)
+    return BillingSyncResponse(active=active)
+
+
 @router.post("/billing/portal", response_model=PortalResponse)
 @limiter.limit(LIMIT_BILLING_CHECKOUT)
 async def create_portal(
     request: Request, user: CurrentUser = Depends(current_user)
 ) -> PortalResponse:
-    pool = get_pool()
-    async with pool.acquire() as conn:
-        try:
+    with _http_errors("portal"):
+        async with billing_svc.stripe_connection(get_pool()) as conn:
             url = await billing_svc.create_portal_url(conn, user_id=user.user_id)
-        except billing_svc.BillingError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": exc.code, "message": exc.message},
-            ) from exc
-        except stripe.StripeError as exc:
-            log.error("billing.portal.provider_failed", err=str(exc))
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail={
-                    "code": "billing_provider_unavailable",
-                    "message": "Billing is unavailable.",
-                },
-            ) from exc
     return PortalResponse(portal_url=url)
 
 

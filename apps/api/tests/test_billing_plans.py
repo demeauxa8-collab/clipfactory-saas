@@ -45,6 +45,9 @@ def stripe_settings(monkeypatch: pytest.MonkeyPatch) -> None:
             env="dev",
         ),
     )
+    monkeypatch.setattr(
+        billing.stripe.Customer, "retrieve", lambda customer_id: SimpleNamespace(id=customer_id)
+    )
 
 
 @pytest.mark.asyncio

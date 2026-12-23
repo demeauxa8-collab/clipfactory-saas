@@ -50,6 +50,7 @@ export default async function BillingPage({
       plans={(plans.data ?? []) as PlanRow[]}
       balance={typeof balance.data?.balance === "number" ? balance.data.balance : 0}
       hadSubscription={hadSubscription}
+      openedCheckout={Boolean(profile.data?.stripe_customer_id)}
       // The portal needs a Stripe customer with something to manage.
       canOpenPortal={Boolean(profile.data?.stripe_customer_id) && hadSubscription}
       loadError={Boolean(

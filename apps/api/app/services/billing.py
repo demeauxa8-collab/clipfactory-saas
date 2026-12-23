@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -91,12 +92,18 @@ _CHECKOUT_BLOCKING_STATUSES = ("trialing", "active", "past_due", "unpaid", "paus
 _LIVE_STATUSES = ("trialing", "active", "past_due")
 
 
+# The SDK waits 80 seconds and tries three times by default: four minutes for one click.
+_HTTP_CLIENT = stripe.new_default_http_client(timeout=10)
+
+
 def _ensure_stripe_configured() -> None:
     settings = get_settings()
     if not settings.stripe_secret_key:
         raise BillingError("billing_unavailable", "Billing is not configured yet.")
     stripe.api_key = settings.stripe_secret_key
     stripe.api_version = STRIPE_API_VERSION
+    stripe.default_http_client = _HTTP_CLIENT
+    stripe.max_network_retries = 1
 
 
 def _is_test_key(secret_key: str) -> bool:
@@ -109,17 +116,47 @@ async def _stripe(call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     return await asyncio.to_thread(call, *args, **kwargs)
 
 
+# A request waiting for Stripe keeps a database connection, for its lock. A slow Stripe
+# must not take them all (settings.db_pool_max): every other page would wait with it.
+_STRIPE_SLOTS = 4
+_STRIPE_SLOT_WAIT_SECONDS = 15.0
+_stripe_slots = asyncio.Semaphore(_STRIPE_SLOTS)
+
+
+@asynccontextmanager
+async def stripe_connection(pool: asyncpg.Pool) -> AsyncIterator[asyncpg.Connection]:
+    """A database connection for work that calls Stripe; TimeoutError when Stripe is stuck."""
+    await asyncio.wait_for(_stripe_slots.acquire(), _STRIPE_SLOT_WAIT_SECONDS)
+    try:
+        async with pool.acquire() as conn:
+            yield conn
+    finally:
+        _stripe_slots.release()
+
+
+async def _customer_is_gone(customer_id: str) -> bool:
+    """Deleted in the Dashboard, or created with a test key before the live one."""
+    try:
+        customer = await _stripe(stripe.Customer.retrieve, customer_id)
+    except stripe.InvalidRequestError as exc:
+        if exc.code == "resource_missing":
+            return True
+        raise
+    return bool(getattr(customer, "deleted", False))
+
+
 async def _get_or_create_customer(
     conn: asyncpg.Connection, *, user_id: str, email: str | None
 ) -> str:
-    """Ensures the user has a Stripe customer id; returns it."""
+    """Ensures the user has a usable Stripe customer; returns its id."""
     _ensure_stripe_configured()
     row = await conn.fetchrow(
         "select stripe_customer_id from profiles where user_id = $1",
         user_id,
     )
-    if row and row["stripe_customer_id"]:
-        return str(row["stripe_customer_id"])
+    known = str(row["stripe_customer_id"]) if row and row["stripe_customer_id"] else None
+    if known and not await _customer_is_gone(known):
+        return known
 
     customer = await _stripe(stripe.Customer.create, email=email, metadata={"user_id": user_id})
     await conn.execute(
@@ -136,6 +173,13 @@ def _subscription_exists() -> BillingError:
     )
 
 
+def _payment_received() -> BillingError:
+    """Stripe has a payment this database does not know yet: see ``sync_account``."""
+    return BillingError(
+        "payment_received", "This account has already paid; its plan is being activated."
+    )
+
+
 async def _expire_open_checkout_sessions(customer_id: str) -> None:
     """Close the customer's open Checkout sessions: each could become a paid subscription."""
     sessions = await _stripe(
@@ -148,7 +192,7 @@ async def _expire_open_checkout_sessions(customer_id: str) -> None:
             # Only an open session can be expired: this one closed meanwhile.
             current = await _stripe(stripe.checkout.Session.retrieve, session.id)
             if current.status == "complete":
-                raise _subscription_exists() from None  # paid in another tab just now
+                raise _payment_received() from None  # paid in another tab just now
             if current.status != "expired":
                 raise
         log.info("billing.checkout.expired_open_session", session=session.id)
@@ -200,8 +244,11 @@ async def create_checkout_url(
         # still be on the way: Stripe knows the subscription before the database does.
         # Without a status filter Stripe lists every subscription not canceled.
         known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
-        if any(sub.status in _CHECKOUT_BLOCKING_STATUSES for sub in known.data):
-            raise _subscription_exists()
+        statuses = {sub.status for sub in known.data}
+        if statuses & set(_LIVE_STATUSES):
+            raise _payment_received()
+        if statuses & set(_CHECKOUT_BLOCKING_STATUSES):
+            raise _subscription_exists()  # unpaid or paused: settled in the portal
         session = await _stripe(
             stripe.checkout.Session.create,
             mode="subscription",
@@ -589,6 +636,12 @@ HANDLED_EVENT_TYPES = (
 )
 
 
+async def _lock_subscription(conn: asyncpg.Connection, subscription_ref: str) -> None:
+    await conn.execute(
+        "select pg_advisory_xact_lock(hashtext($1))", f"stripe-subscription:{subscription_ref}"
+    )
+
+
 async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
     """Store the event; True when it still has to be processed.
 
@@ -630,9 +683,7 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
     # Events of one subscription are applied one at a time, and the state written
     # is Stripe's current state, read inside that lock: an event delivered late,
     # out of order or replayed days later can never write an older state.
-    await conn.execute(
-        "select pg_advisory_xact_lock(hashtext($1))", f"stripe-subscription:{subscription_ref}"
-    )
+    await _lock_subscription(conn, subscription_ref)
     _ensure_stripe_configured()
     sub = _as_dict(await _stripe(stripe.Subscription.retrieve, subscription_ref))
     user_id = await _subscription_owner(
@@ -651,6 +702,54 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
         if issue:
             issues.append(issue)
     return "; ".join(issues) or None
+
+
+async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> bool:
+    """Apply a payment Stripe already has, without waiting for its webhook.
+
+    A webhook missed while this machine restarts comes back minutes to hours later;
+    the buyer is in front of the page now. Same lock, same writes and same top-up per
+    billing period as the webhook: whichever comes second adds nothing. True when the
+    account has a live plan afterwards.
+    """
+    _ensure_stripe_configured()
+    async with stripe_connection(pool) as conn:
+        customer_id = await conn.fetchval(
+            "select stripe_customer_id from profiles where user_id = $1", user_id
+        )
+        if not customer_id:
+            return False
+        try:
+            known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
+        except stripe.InvalidRequestError as exc:
+            if exc.code == "resource_missing":
+                return False  # no such customer any more: the next checkout makes a new one
+            raise
+        live = [sub.id for sub in known.data if sub.status in _LIVE_STATUSES]
+        for subscription_ref in live:
+            async with conn.transaction():
+                await _lock_subscription(conn, subscription_ref)
+                sub = _as_dict(
+                    await _stripe(
+                        stripe.Subscription.retrieve, subscription_ref, expand=["latest_invoice"]
+                    )
+                )
+                subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
+                invoice = sub.get("latest_invoice")
+                if (
+                    subscription_id is not None
+                    and isinstance(invoice, dict)
+                    and invoice.get("status") == "paid"
+                    and (
+                        issue := await _credit_paid_invoice(
+                            conn, user_id=user_id, subscription_id=subscription_id, invoice=invoice
+                        )
+                    )
+                ):
+                    issues.append(issue)
+            if issues:
+                log.error("billing.sync.needs_attention", user_id=user_id, issue="; ".join(issues))
+        return bool(live)
 
 
 async def _record_failed_event(pool: asyncpg.Pool, event: stripe.Event, error: str) -> None:
@@ -680,7 +779,7 @@ async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
     (answer 503: Stripe retries).
     """
     try:
-        async with pool.acquire() as conn, conn.transaction():
+        async with stripe_connection(pool) as conn, conn.transaction():
             if not await record_event(conn, event):
                 return "duplicate"
             issue = await handle_event(conn, event)

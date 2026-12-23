@@ -12,10 +12,17 @@ import { SITE } from "@/lib/site";
 import styles from "./billing.module.css";
 
 // Stripe sends the buyer back before its webhooks have necessarily reached the
-// API. Ask /me until the subscription is live and its credits have arrived
-// (they come with the paid invoice, a separate webhook), for 45 seconds at most.
+// API: ask the API to read the payment at Stripe now, then ask /me until the
+// subscription is live and its credits have arrived. After 45 seconds the page says
+// it is late, and keeps asking: a server that restarts takes a few minutes.
 const POLL_EVERY_MS = 2_500;
-const GIVE_UP_AFTER_MS = 45_000;
+const LATE_AFTER_MS = 45_000;
+const POLL_LATE_EVERY_MS = 10_000;
+
+/** Have the API apply what Stripe already knows of this account's payment. */
+export function syncBilling(signal?: AbortSignal) {
+  return apiFetch<{ active: boolean }>("/billing/sync", { method: "POST", signal });
+}
 
 type Me = {
   subscription: { plan_code: string; status: string } | null;
@@ -26,6 +33,23 @@ type ReturnState =
   | { kind: "pending" }
   | { kind: "active"; planCode: string; balance: number }
   | { kind: "timeout"; lastError: string | null };
+
+/**
+ * For an account that opened Checkout and has no plan here. It may have paid and left before
+ * the activation: without this the page would show it a buy button, as if nothing had happened.
+ */
+export function LatePayment() {
+  const router = useRouter();
+  React.useEffect(() => {
+    const controller = new AbortController();
+    syncBilling(controller.signal).then(
+      ({ active }) => (active ? router.refresh() : undefined),
+      () => undefined, // nothing to say: the buyer did not ask for anything
+    );
+    return () => controller.abort();
+  }, [router]);
+  return null;
+}
 
 export function CheckoutReturn({
   initiallyActive,
@@ -41,6 +65,8 @@ export function CheckoutReturn({
   const { t } = useI18n();
   const router = useRouter();
   const [state, setState] = React.useState<ReturnState>({ kind: "pending" });
+  // The refreshed page has no trial any more; the sentence about its clips stays.
+  const [cameFromTrial] = React.useState(hadTrial);
   // The server already saw the plan: no refresh needed once /me agrees.
   const refreshOnActive = React.useRef(!initiallyActive);
   // A refresh sends a new (equal) object: depend on its content, not its identity.
@@ -50,12 +76,18 @@ export function CheckoutReturn({
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
-    const deadline = Date.now() + GIVE_UP_AFTER_MS;
+    const deadline = Date.now() + LATE_AFTER_MS;
     const creditsOf = JSON.parse(creditsKey) as Record<string, number>;
     let lastError: string | null = null;
+    let synced = !refreshOnActive.current;
 
     async function check() {
       try {
+        // Tried again at the next turn until Stripe has the plan; the webhook may win meanwhile.
+        synced ||= await syncBilling(controller.signal).then(
+          ({ active }) => active,
+          () => false,
+        );
         const me = await apiFetch<Me>("/me", { signal: controller.signal });
         const live = me.subscription;
         const credited = live ? me.credits.balance >= (creditsOf[live.plan_code] ?? 0) : false;
@@ -67,23 +99,19 @@ export function CheckoutReturn({
             refreshOnActive.current = false;
             router.refresh();
           }
-          // Done: a reload must not start over. The confirmation stays on screen.
-          window.history.replaceState(null, "", window.location.pathname);
           return;
         }
         lastError = null;
       } catch (error) {
-        // One failed poll is not an answer: keep asking until the deadline,
-        // then say what went wrong last.
+        // One failed poll is not an answer: keep asking, and past the deadline
+        // say what went wrong last.
         if (controller.signal.aborted) return;
         lastError = describeApiError(error, t).message;
       }
       if (cancelled) return;
-      if (Date.now() >= deadline) {
-        setState({ kind: "timeout", lastError });
-        return;
-      }
-      timer = setTimeout(() => void check(), POLL_EVERY_MS);
+      const late = Date.now() >= deadline;
+      if (late) setState({ kind: "timeout", lastError });
+      timer = setTimeout(() => void check(), late ? POLL_LATE_EVERY_MS : POLL_EVERY_MS);
     }
 
     void check();
@@ -93,6 +121,13 @@ export function CheckoutReturn({
       if (timer) clearTimeout(timer);
     };
   }, [creditsKey, router, t]);
+
+  // Done: a reload must not start over. Only once the page shows the plan, because a new
+  // address cancels the refresh still on its way. The confirmation stays on screen.
+  const done = state.kind === "active" && initiallyActive;
+  React.useEffect(() => {
+    if (done) window.history.replaceState(null, "", window.location.pathname);
+  }, [done]);
 
   if (state.kind === "active") {
     return (
@@ -108,7 +143,7 @@ export function CheckoutReturn({
             {t("billing.checkoutReturn.activeBody", {
               credits: t("common.credits", { count: state.balance }),
             })}
-            {hadTrial ? ` ${t("billing.checkoutReturn.activeTrialClips")}` : null}
+            {cameFromTrial ? ` ${t("billing.checkoutReturn.activeTrialClips")}` : null}
           </p>
         </div>
       </ProductPanel>
