@@ -8,7 +8,7 @@ import re
 import signal
 import time
 from collections import Counter
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -576,6 +576,11 @@ async def sample_mid_frame_luma(path: str, duration_seconds: float) -> float | N
     return float(match.group(1)) if match else None
 
 
+def _unasked(start: float, end: float, wanted: Sequence[tuple[float, float]]) -> float:
+    """How long an interval lasts, without what was ``wanted`` of it (no two overlap)."""
+    return (end - start) - sum(max(0.0, min(end, b) - max(start, a)) for a, b in wanted)
+
+
 async def validate_rendered_clip(
     *,
     path: str,
@@ -589,11 +594,14 @@ async def validate_rendered_clip(
     max_black_ratio: float = 0.15,
     max_silent_edge_seconds: float = 0.8,
     expected_fps: float = OUTPUT_VIDEO_FPS,
+    dark_on_purpose: Sequence[tuple[float, float]] = (),
 ) -> RenderQualityReport:
     """Inspect the complete output timeline, including its opening and landing.
 
     Silence inside the edit is reported, not automatically deleted: a deliberate
     pause can carry the payoff. Unreadable measurements cannot pass QC.
+    ``dark_on_purpose`` lists when the edit puts the light out, in seconds: that
+    much of a black is reported and never held against the clip.
     """
     from .audio_map import parse_silencedetect
 
@@ -661,18 +669,22 @@ async def validate_rendered_clip(
             )
         except (FFmpegError, ValueError):
             problems.append("temporal_analysis_unreadable")
-        for label, intervals, limit in (
-            ("black", black, max_black_edge_seconds),
-            ("silence", silences, max_silent_edge_seconds),
+        for label, intervals, limit, wanted in (
+            ("black", black, max_black_edge_seconds, dark_on_purpose),
+            ("silence", silences, max_silent_edge_seconds, ()),
         ):
-            if any(start <= 0.05 and end - start > limit for start, end in intervals):
+            if any(
+                start <= 0.05 and _unasked(start, end, wanted) > limit
+                for start, end in intervals
+            ):
                 problems.append(f"{label}_opening")
             if any(
-                end >= probe.duration_seconds - 0.05 and end - start > limit
+                end >= probe.duration_seconds - 0.05 and _unasked(start, end, wanted) > limit
                 for start, end in intervals
             ):
                 problems.append(f"{label}_ending")
-        black_duration = sum(max(0.0, end - start) for start, end in black)
+        black_duration = sum(
+            max(0.0, _unasked(start, end, dark_on_purpose)) for start, end in black)
         if black_duration > max_black_ratio * probe.duration_seconds:
             problems.append("excessive_black_coverage")
     if probe.has_audio and mean_volume is None:
