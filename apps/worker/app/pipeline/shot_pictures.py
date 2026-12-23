@@ -124,9 +124,10 @@ def own_frames(
 ) -> tuple[int, int | None]:
     """The frames of a shot of ``count`` between the leftovers of its neighbours in the
     source. Its words start at ``first_word`` and stop at ``last_word``; its last frame
-    stays on screen for ``held`` more."""
+    stays on screen for ``held`` more. The pictures of a file often stop a little before its
+    sound: the ones that are missing are covered too."""
     slack = round(LEFTOVER_MS * fps / 1000)
-    first, last = 0, count
+    first, last = 0, min(count, len(steps))
     for cut in cuts:
         # In a very short shot, a cut near both ends goes with the nearer one.
         if cut.at - first_word <= min(slack, last_word - cut.at):
@@ -134,7 +135,7 @@ def own_frames(
         elif cut.at >= last_word - slack:
             last = min(last, max(cut.start, last_word - 2 * slack) - MARGIN)
     if first >= last:  # a transition from one end to the other
-        return 0, None
+        return 0, None if len(steps) >= count else len(steps)
     reach = min(CALM_REACH, (count - last + held) // 2)
     earliest = max(first, last - 1 - reach)
     if last == count:  # nothing to cover: the mouth moves until the last word
@@ -268,6 +269,9 @@ async def _measure(
         until_ms=window.source_out_ms + round(min(after, LOOK_AROUND * frame_ms)),
     )
     steps = [frame["mafd"] for frame in frames]
+    missing = 0 if picture else asked + count - len(frames)
+    if missing * frame_ms > 2 * LEFTOVER_MS:
+        raise FFmpegError(f"the pictures of the source stop {missing} frames before a shot does")
     cuts = source_cuts(steps, mixes)
     first, end, slide, pace = 0, None, 0, 1.0
     if picture:

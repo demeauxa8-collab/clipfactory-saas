@@ -113,6 +113,26 @@ def test_a_suspended_second_does_not_freeze_a_blink():
     assert own(steps, last_word=90, held=20) == (0, None)  # never on a moving mouth
 
 
+@pytest.mark.parametrize("missing,changes,shown", [
+    (1, {}, (0, 89)),
+    (6, {}, (0, 84)),
+    (6, {82: 30.0}, (0, 81)),        # it was already covered from there
+    (6, {2: 30.0}, (3, 84)),
+    (6, {80: 3.0, 81: 1.0, 82: 3.0, 83: 3.0}, (0, 82)),  # not on a blink
+])
+def test_the_last_picture_is_held_when_a_file_has_none_until_its_end(missing, changes, shown):
+    # Its sound goes on: of the 90 pictures of the shot, the last ones do not exist.
+    steps = seen(90 - missing, changes)
+    assert own_frames(source_cuts(steps, []), steps, count=90, first_word=3, last_word=88,
+                      fps=30) == shown
+
+
+def test_the_missing_pictures_are_covered_even_when_the_others_are_a_transition():
+    steps = seen(6, {5: 20.0})
+    assert own_frames(source_cuts(steps, []), steps, count=12, first_word=0, last_word=12,
+                      fps=30) == (0, 6)
+
+
 @pytest.mark.parametrize("changes,shown", [
     ({}, (40, 80)),
     ({70: 30.0}, (29, 69)),  # it goes back inside the picture asked for

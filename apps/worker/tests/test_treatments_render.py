@@ -9,6 +9,7 @@ import math
 import re
 import shutil
 from array import array
+from itertools import pairwise
 
 import pytest
 
@@ -246,6 +247,35 @@ async def test_a_clip_ends_on_its_own_picture_and_the_sound_goes_on(tmp_path, le
     assert len(levels) == edl.duration_frames
     assert all(level == pytest.approx(60, abs=3) for level in levels)
     assert level(sound, last.timeline_out_ms - 180, last.timeline_out_ms - 40) > -30
+
+
+@pytest.mark.parametrize("missing,held", [(0, 0), (2, 0), (3, 1), (6, 4), (20, None), (80, None)])
+async def test_a_clip_may_end_with_an_episode_whose_pictures_stop_before_its_sound(
+    tmp_path, missing, held,
+):
+    """The pictures of a file often stop a few frames before its sound: the last one is held.
+    When they stop long before, this clip is refused, and not its whole job."""
+    source = str(tmp_path / "episode.mp4")
+    await ffmpeg(                                   # each picture one level over the last
+        "-f", "lavfi", "-i", f"color=black:s={WIDTH}x{HEIGHT}:r=30:d=20,format=yuv420p,"
+        f"geq=lum='16+mod(N,200)':cb=128:cr=128,trim=end_frame={600 - missing}",
+        "-f", "lavfi", "-i", "sine=frequency=300:sample_rate=48000:duration=20",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", source)
+    # The last word stops 2 pictures before the end of the sound.
+    work = render(source, tmp_path, ShotTreatment(look="mono"), ShotTreatment(),
+                  spans=[(10, 13), (36, 39)])
+    if held is None:
+        with pytest.raises(ClipRejected, match="render_failed"):
+            await work
+        return
+    edl, delivered = await work
+    levels, last = await band_levels(delivered.output_path), edl.shots[-1]
+    assert len(levels) == last.timeline_out_frame
+    steps = [round(b - a) for a, b in pairwise(levels[last.timeline_in_frame:])]
+    still = steps[::-1].index(1)
+    assert set(steps[:len(steps) - still]) == {1}   # it moves until the first missing picture
+    assert held <= still <= held * 1.5
 
 
 async def test_a_caption_leaves_on_the_cut_and_not_one_frame_later(tmp_path):
