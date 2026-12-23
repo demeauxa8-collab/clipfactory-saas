@@ -1,8 +1,10 @@
 """A timeline under the contract of the product: the clip, its control and its sidecar."""
 
+import asyncio
 import hashlib
 import json
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,8 @@ from app.pipeline import timeline_render
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import FFmpegError
 from app.pipeline.timeline_render import dark_on_purpose, render_timeline_candidate
-from app.pipeline.tracks import read_timeline
+from app.pipeline.tracks import read_timeline, texts
+from app.settings import get_settings
 from tests.tracks_source import clip, ffmpeg, frames_of, make_source, picture, shown
 
 pytestmark = pytest.mark.skipif(
@@ -76,6 +79,48 @@ async def test_a_step_that_fails_is_a_refusal(monkeypatch, tmp_path):
     monkeypatch.setattr(timeline_render, "render_timeline", stops)
     with pytest.raises(ClipRejected, match="render_failed:picture 3 failed"):
         await deliver(clip(1000, picture(0, 1000, 0)), "source.mp4", tmp_path / "clip.mp4")
+
+
+@pytest.mark.parametrize("why", ["the job is cancelled", "a picture cannot be drawn"])
+async def test_nothing_is_written_any_more_once_a_clip_is_given_up(
+    numbered, tmp_path, monkeypatch, why,
+):
+    """Its texts are drawn in a thread, that nobody can interrupt. Left alone, it writes in the
+    folder while it is deleted: `Directory not empty` was raised instead of the reason, and one
+    clip that fails took the whole job with it."""
+    begun, ended, draw = [], [], texts.draw
+
+    def slowly(*what):
+        begun.append(1)
+        time.sleep(0.3)
+        image = draw(*what)
+        ended.append(1)
+        return image
+
+    monkeypatch.setattr(texts, "draw", slowly)
+    raw = clip(6000, picture(0, 6000, 1000), captions=[
+        {"at": n * 60, "until": n * 60 + 60, "text": f"mot {n}", "y": 1240} for n in range(100)])
+    if why == "the job is cancelled":
+        task = asyncio.create_task(deliver(raw, numbered, tmp_path / "new" / "clip.mp4"))
+        while len(begun) < 2:
+            await asyncio.sleep(0.005)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        broken = tmp_path / "ffmpeg"
+        broken.write_text('#!/bin/sh\ncase "$*" in *haldclut*) echo "broken picture" >&2; exit 1;;'
+                          f' esac\nexec {shutil.which("ffmpeg")} "$@"\n')
+        broken.chmod(0o755)
+        monkeypatch.setattr(get_settings(), "ffmpeg_bin", str(broken))
+        with pytest.raises(ClipRejected, match=r"render_failed:.*broken picture"):
+            await deliver(raw, numbered, tmp_path / "new" / "clip.mp4")
+    # Nobody is at work any more, and nobody starts again.
+    assert 0 < len(begun) == len(ended) < 10
+    was = len(begun)
+    await asyncio.sleep(0.4)
+    assert len(begun) == was
+    assert not list((tmp_path / "new").iterdir())
 
 
 async def test_a_clip_that_goes_dark_by_itself_is_still_refused(tmp_path):

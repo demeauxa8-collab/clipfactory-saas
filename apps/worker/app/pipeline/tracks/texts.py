@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import os
-from collections.abc import Hashable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import groupby, pairwise
@@ -305,8 +305,11 @@ def draw(things: Sequence[Written], state: Sequence[tuple[int, Hashable]]) -> Im
     return canvas
 
 
-def text_layer(timeline: Timeline, folder: str) -> list[tuple[str, int]]:
-    """Draws every state of the texts. Returns the files in order, with their frames."""
+def text_layer(
+    timeline: Timeline, folder: str, stopped: Callable[[], bool] = lambda: False,
+) -> list[tuple[str, int]]:
+    """Draws every state of the texts. Returns the files in order, with their frames. ``stopped``
+    is asked before each of them: a thread cannot be interrupted."""
     things = written(timeline)
 
     def state(frame: int) -> tuple[tuple[int, Hashable], ...]:
@@ -322,6 +325,8 @@ def text_layer(timeline: Timeline, folder: str) -> list[tuple[str, int]]:
     files: dict[tuple, str] = {}
     shown = []
     for key, frames in groupby(range(timeline.frames), state):
+        if stopped():
+            break
         if key not in files:
             files[key] = os.path.join(folder, f"text-{len(files):04d}.png")
             draw(things, key).save(files[key], compress_level=1)

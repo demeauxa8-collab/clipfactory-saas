@@ -6,6 +6,7 @@ import asyncio
 import os
 import re
 import tempfile
+import threading
 import time
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -22,6 +23,7 @@ from ..ffmpeg import (
     probe_media,
     time_limit,
     together,
+    until_done,
 )
 from .cameras import on_their_own
 from .pictures import (
@@ -94,7 +96,7 @@ async def render_timeline(
         (pieces, notes), (mix, loudness), texts = await together(
             timed("pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins)),
             timed("sound", _sound(line, voice_source or source, music, folder, **bins)),
-            timed("texts", asyncio.to_thread(text_layer, line, folder)),
+            timed("texts", _texts(line, folder)),
         )
         part = f"{out_path}.part.mp4"
         try:
@@ -195,6 +197,21 @@ async def _pictures(
                 seen_before or [line.rewinds[n].to], frames=len(frames), fps=line.fps,
                 out=pieces[piece][0], name=f"rewind {n}", **bins)
     return pieces, notes
+
+
+async def _texts(line: Timeline, folder: str) -> list[tuple[str, int]]:
+    """Drawn in a thread. Nobody can interrupt it: it is asked to stop, and waited for, or it
+    would still write in the folder while it is deleted."""
+    stop = threading.Event()
+    drawing = asyncio.get_running_loop().run_in_executor(
+        None, text_layer, line, folder, stop.is_set)
+    try:
+        return await asyncio.shield(drawing)
+    except asyncio.CancelledError as first:
+        stop.set()
+        if told := await until_done(drawing):
+            raise told from first
+        raise
 
 
 async def _sound(
