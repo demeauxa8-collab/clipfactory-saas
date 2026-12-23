@@ -12,8 +12,12 @@ import pytest
 from app.pipeline import timeline_render
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import FFmpegError
-from app.pipeline.timeline_render import dark_on_purpose, render_timeline_candidate
-from app.pipeline.tracks import read_timeline, texts
+from app.pipeline.timeline_render import (
+    dark_on_purpose,
+    keep_rushes,
+    render_timeline_candidate,
+)
+from app.pipeline.tracks import read_timeline, rushes, texts
 from app.settings import get_settings
 from tests.tracks_source import clip, ffmpeg, frames_of, make_source, picture, shown
 
@@ -149,6 +153,59 @@ async def test_the_sidecar_names_the_music_and_not_its_folder(numbered, tmp_path
     assert str(tmp_path) not in written and raw["music"]["file"] == str(music)
     with pytest.raises(ClipRejected, match="manifest_key_conflict:timeline"):
         await deliver(raw, numbered, tmp_path / "clip.mp4", extra_manifest={"timeline": {}})
+
+
+async def test_the_sidecar_has_what_makes_the_clip_again(numbered, tmp_path):
+    """Two clips of a job share a folder, and nothing is left there but what is said."""
+    camera = tmp_path / "camera.mov"
+    await ffmpeg("-i", numbered, "-c:v", "copy", "-c:a", "pcm_s16le", str(camera))
+    raw = clip(1000, picture(0, 1000, 5000), voice=[{"at": 0, "from": 3000, "to": 4000}])
+    job = tmp_path / "job"
+    for name, source, voice in (("1", numbered, "copied"), ("2", str(camera), "re-encoded")):
+        done = await deliver(raw, source, job / f"{name}.mp4")
+        kept = Path(await keep_rushes(done, timeline=raw, source=source))
+        assert kept == job / f"{name}.rushes{Path(source).suffix}"
+        written = json.loads(Path(done.manifest_path).read_text())
+        assert written["timeline"] == raw                   # the one of the episode stays
+        again = written["rushes"].pop("timeline")
+        assert written["rushes"] == {
+            "file": kept.name, "bytes": kept.stat().st_size, "voice": voice}
+        if voice == "copied":
+            second = await deliver(again, str(kept), tmp_path / "again.mp4")
+            assert second.output_sha256 == done.output_sha256
+    assert sorted(path.name for path in job.iterdir()) == [
+        "1.manifest.json", "1.mp4", "1.rushes.mp4", "2.manifest.json", "2.mp4", "2.rushes.mov"]
+
+
+async def test_the_rushes_do_not_say_where_the_music_was(numbered, tmp_path, monkeypatch):
+    raw = clip(1000, picture(0, 1000, 5000))
+    done = await deliver(raw, numbered, tmp_path / "clip.mp4")
+
+    async def packed(line, source, folder):
+        Path(folder, "rushes.mp4").write_bytes(b"1234")
+        return f"{folder}/rushes.mp4", {**line, "music": {"file": str(tmp_path / "bed.wav")}}
+
+    monkeypatch.setattr(timeline_render, "pack", packed)
+    await keep_rushes(done, timeline=raw, source=numbered)
+    written = Path(done.manifest_path).read_text()
+    assert json.loads(written)["rushes"]["timeline"]["music"] == {"file": "bed.wav"}
+    assert str(tmp_path) not in written
+
+
+@pytest.mark.parametrize("error", [FFmpegError, OSError])
+async def test_a_clip_stays_good_without_its_rushes(numbered, tmp_path, monkeypatch, error):
+    raw = clip(1000, picture(0, 1000, 5000))
+    done = await deliver(raw, numbered, tmp_path / "clip.mp4")
+    before = Path(done.manifest_path).read_bytes()
+
+    async def full(*_):
+        raise error("No space left on device")
+
+    monkeypatch.setattr(rushes, "_copy", full)
+    with pytest.raises(FFmpegError, match="No space left"):
+        await keep_rushes(done, timeline=raw, source=numbered)
+    assert Path(done.manifest_path).read_bytes() == before
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["clip.manifest.json", "clip.mp4"]
 
 
 def test_what_is_dark_on_purpose():

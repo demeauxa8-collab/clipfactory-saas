@@ -42,22 +42,35 @@ can be read in a view: it is drawn the right way round, and `done.pictures` says
 ## Once the episode is gone
 
 ```python
-from app.pipeline.tracks.rushes import pack
+from app.pipeline.timeline_render import keep_rushes
 
-rushes, moved = await pack(timeline, source, folder)   # while the source is still there
-await render_timeline(moved, source=rushes, out_path="again.mp4")
+delivered = await render_timeline_candidate(timeline=timeline, source=source, …)
+rushes = await keep_rushes(delivered, timeline=timeline, source=source)   # before it is deleted
+
+again = json.loads(sidecar)["rushes"]["timeline"]                         # weeks later
+await render_timeline_candidate(timeline=again, source=rushes, …)
 ```
 
 The rushes are the few passages a clip is made of, a second around each, copied from the source
-without encoding anything. The clip made from them is the same file, to the last byte, and its
-texts, looks, sounds and framing can change without the episode. A cut may move by a second, and
-a still or a slow motion may play at its own pace. `moved["kept"]` says what the file holds: the
-renderer refuses what is asked elsewhere, `pictures[0]: not_in_the_rushes`. From a Matroska or a
-WebM, the pictures are the same and the voice is in the same place, to a millisecond.
+without encoding anything. The clip made from them is the same, and its texts, looks, sounds and
+framing can change without the episode. A cut may move by a second at least, and a still or a slow
+motion may play at its own pace. `timeline["kept"]` says how far: the renderer refuses what is
+asked elsewhere, `pictures[0]: not_in_the_rushes`.
 
-They weigh what the source weighs, over two to four times the length of the clip: a passage starts
-at the key frame before it. Music stays the file it was. When `pack` raises, the clip is still
-good: it only cannot be made again.
+| The source | What changes |
+|---|---|
+| mp4, mov | Nothing: the clip is the same file. |
+| Matroska, WebM | The pictures are the same. The voice is in the same place, to a millisecond. |
+| Uncompressed sound, as a camera writes it | The pictures are the same. The voice is encoded once, AAC 256 kb/s, in the same place: the sidecar says `"voice": "re-encoded"`. |
+
+They weigh what the source weighs, over two to five times the length of the clip: a passage starts
+at the key frame before it. No clip is refused for that. What protects the disk is time: rushes
+are for 30 days, the finished clip stays. Nothing here deletes them. Store them under a prefix of
+their own and not next to the clips, since the rules of a bucket go by prefix. The sidecar has
+their weight, `rushes.bytes`.
+
+Music is not in them, and the sidecar only has the name of its file: give its path back. When
+`keep_rushes` raises, the clip and its sidecar are as good as before: it only cannot be made again.
 
 Tests: `tests/test_tracks_*.py`. They render a source whose frames carry their own number, and read
 it back on every frame of the clip.

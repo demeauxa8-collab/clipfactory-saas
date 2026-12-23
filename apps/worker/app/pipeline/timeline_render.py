@@ -4,22 +4,29 @@
 ``render_prepared_candidate`` does for the EDL: a clip that cannot be delivered raises
 ``ClipRejected``, the file is measured before it is accepted, and what it is made of is
 written next to it. Nothing here runs unless a selection method asks for it by name.
+
+``keep_rushes`` keeps what is needed to make the clip again once its source is deleted.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
+import os
+import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict
 from itertools import groupby
 from pathlib import Path
 from typing import Any
 
+from ..settings import get_settings
 from .audio_assets import AudioAssetError
 from .clip_render import ClipRejected, DeliveredClip, file_sha256, write_manifest
 from .ffmpeg import FFmpegError, validate_rendered_clip
 from .tracks import Timeline, TimelineRefused, read_timeline, render_timeline
 from .tracks.render import light_of
+from .tracks.rushes import pack, uncompressed
 from .tracks.timeline import HEIGHT, WIDTH
 
 
@@ -71,6 +78,30 @@ async def render_timeline_candidate(
         None, quality, str(output), write_manifest(output, manifest, extra_manifest),
         quality.duration_seconds or line.seconds, digest,
     )
+
+
+async def keep_rushes(delivered: DeliveredClip, *, timeline: dict, source: str) -> str:
+    """Writes the rushes of a clip (tracks/rushes.py) next to it, and in its sidecar what they
+    weigh, whether its voice is the one of the source, and the timeline that makes the clip again
+    from them. Raises ``FFmpegError`` when they cannot be kept: the clip and its sidecar are as
+    good as before."""
+    output, sidecar = Path(delivered.output_path), Path(delivered.manifest_path)
+    try:
+        with tempfile.TemporaryDirectory(dir=output.parent, prefix="rushes-") as folder:
+            packed, again = await pack(timeline, source, folder)
+            encoded = await uncompressed(source, get_settings().ffprobe_bin)
+            kept = output.with_suffix(f".rushes{Path(packed).suffix}")
+            written = write_manifest(
+                Path(folder, output.name), json.loads(sidecar.read_text()), {"rushes": {
+                    "file": kept.name, "bytes": os.path.getsize(packed),
+                    "voice": "re-encoded" if encoded else "copied",
+                    "timeline": _portable(again),
+                }})
+            os.replace(packed, kept)
+            os.replace(written, sidecar)
+    except OSError as exc:
+        raise FFmpegError(f"the rushes cannot be kept: {exc}") from exc
+    return str(kept)
 
 
 def dark_on_purpose(line: Timeline) -> list[tuple[float, float]]:
