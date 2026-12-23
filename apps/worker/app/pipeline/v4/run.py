@@ -96,7 +96,6 @@ class Desk:
     doubtful: Sequence[int] = ()  # words the transcription is unsure of
     moods: Mapping[str, str] = field(default_factory=dict)  # a music bed -> what it makes one feel
     beds: Mapping[str, Bed] = field(default_factory=dict)
-    sound_seconds: Mapping[str, float] = field(default_factory=dict)
     keep: Callable[[str, Any], None] = _forget  # the working papers, by name
     web: bool = False  # the writer may search the web
     seed: int = 7
@@ -538,8 +537,6 @@ async def dress(desk: Desk, clip: Version) -> None:
 
 def lay_out(desk: Desk, clip: Version) -> None:
     """The timeline the renderer reads. One that would render wrong says so in its problems."""
-    clip.timeline = timeline.build(
-        desk.m, clip.cut, clip.dress, clip.faces, dict(desk.sound_seconds), desk.beds
-    )
+    clip.timeline = timeline.build(desk.m, clip.cut, clip.dress, clip.faces, desk.beds)
     clip.dress.problems.extend(timeline.faults(clip.timeline))
     desk.keep(f"timeline/{clip.name}", clip.timeline)
