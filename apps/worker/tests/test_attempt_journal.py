@@ -100,7 +100,8 @@ async def test_queued_database_job_runs_without_redis_delivery(monkeypatch):
     pool.connection.fetchval = AsyncMock(return_value=job_id)
     journal = SimpleNamespace(recover=AsyncMock(return_value=False))
     client = SimpleNamespace(blpop=AsyncMock(), aclose=AsyncMock())
-    monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace(redis_url="redis://local"))
+    monkeypatch.setattr(main, "get_settings", lambda: SimpleNamespace(
+        redis_url="redis://local", worker_poll_interval=1))
     monkeypatch.setattr(main, "get_pool", lambda: pool)
     monkeypatch.setattr(main.redis_async, "from_url", lambda *a, **k: client)
     monkeypatch.setattr(main, "end_abandoned_attempts", AsyncMock(return_value=[]))
