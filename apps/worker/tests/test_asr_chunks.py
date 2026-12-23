@@ -371,6 +371,34 @@ async def test_a_chunk_opening_on_a_long_silence_is_checked_for_invented_caption
 
 
 @pytest.mark.asyncio
+async def test_a_word_both_chunks_heard_is_not_taken_for_an_invented_caption(
+    monkeypatch, tmp_path
+):
+    # The cut is at 1300 s. The first chunk still hears "Merci." at 1301 s, so
+    # the second one opens on speech: its own "Merci." is a word, not a caption.
+    first = httpx.Response(200, json={
+        "text": "On coupe ici. Merci.", "language": "fr",
+        "words": [{"word": "On", "start": 1297.0, "end": 1297.3},
+                  {"word": "coupe", "start": 1297.4, "end": 1297.7},
+                  {"word": "ici.", "start": 1297.8, "end": 1298.1},
+                  {"word": "Merci.", "start": 1301.0, "end": 1301.4}],
+        "segments": [{"text": "On coupe ici.", "start": 1297.0, "end": 1298.1},
+                     {"text": "Merci.", "start": 1301.0, "end": 1301.4}]})
+    second = httpx.Response(200, json={
+        "text": "Merci. Puis la suite.", "language": "fr",
+        "words": [{"word": "Merci.", "start": 7.0, "end": 7.4},
+                  {"word": "Puis", "start": 10.0, "end": 10.3},
+                  {"word": "la", "start": 10.4, "end": 10.7},
+                  {"word": "suite.", "start": 10.8, "end": 11.1}],
+        "segments": [{"text": "Merci.", "start": 7.0, "end": 7.4},
+                     {"text": "Puis la suite.", "start": 10.0, "end": 11.1}]})
+    _long_source(monkeypatch, tmp_path, lambda i, _: (first, second)[i])
+    result = await transcribe.transcribe("unused")
+    assert [w.word for w in result.words] == "On coupe ici. Merci. Puis la suite.".split()
+    assert [s.text for s in result.sentences] == ["On coupe ici.", "Merci.", "Puis la suite."]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("hint,sent", [
     ("fr", b"fr"), ("fil", b"tl"), ("iw", b"he"),
     ("ku", None),  # Whisper does not know Kurdish: a 400 would fail the job
