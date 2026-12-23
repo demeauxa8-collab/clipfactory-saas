@@ -11,10 +11,13 @@ never repaired in silence, and never rendered wrong.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Literal
+
+from .looks import LOOKS as DRESSES
 
 WIDTH, HEIGHT = 1080, 1920
 LONGEST_CLIP_MS = 180_000
@@ -30,6 +33,7 @@ GROUNDS, TONES, SIDES = ("black", "face"), ("phone",), ("left", "right")
 # A black shorter than this is a glitch, and longer than that a broken video.
 CARD_MS, BLACK_MS, REWIND_MS = (400, 3000), (120, 1500), (200, 1200)
 MESSAGE_MS = (600, 8000)
+LOOK_NAMES = ("brut", *DRESSES)
 SOUNDS = ("whoosh", "impact", "riser", "rewind", "pop", "shutter", "heartbeat", "bleep")
 
 
@@ -111,6 +115,12 @@ class Band:
 
 
 @dataclass(frozen=True)
+class Word:
+    first: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Caption:
     first: int
     last: int
@@ -118,12 +128,7 @@ class Caption:
     y: int                    # the middle of its line
     size: int
     style: Style
-
-
-@dataclass(frozen=True)
-class Word:
-    first: int
-    text: str
+    words: tuple[Word, ...] = ()   # the same text as it is spelled, each word when it is said
 
 
 @dataclass(frozen=True)
@@ -202,6 +207,8 @@ class Timeline:
     rewinds: tuple[Rewind, ...] = ()
     messages: tuple[Message, ...] = ()
     music: Music | None = None
+    look: str | None = None        # one of looks.py. None: the raw one
+    accent: tuple[int, int, int] | None = None
 
     def covered(self, frame: int) -> bool:
         """A card has the screen for itself, a black has nothing, and a tape runs back without
@@ -288,6 +295,15 @@ class _Fields:
         if len(value) > longest:
             self.fail("text_too_long", f"{len(value)} characters, {longest} at most", field)
         return value
+
+    def colour(self, field: str) -> tuple[int, int, int] | None:
+        value = self.take(field, None)
+        if value is None:
+            return None
+        if not isinstance(value, str) or not re.fullmatch("#[0-9a-fA-F]{6}", value):
+            self.fail("not_a_colour", f"{value!r}, written #RRGGBB", field)
+            return None
+        return int(value[1:3], 16), int(value[3:5], 16), int(value[5:], 16)
 
     def one(self, field: str, build: Any) -> Any:
         """A single object, or nothing."""
@@ -402,9 +418,14 @@ def read_timeline(raw: object) -> Timeline:
 
     def caption(fields: _Fields) -> Caption:
         first, last = span(fields)
-        return Caption(first, last, fields.text("text", 80), round(fields.number("y", 0, HEIGHT)),
+        text = fields.text("text", 80)
+        words = said(fields, first, last, 16) if fields.left.get("words") else ()
+        fields.take("words", None)
+        if words and _letters(" ".join(word.text for word in words)) != _letters(text):
+            fields.fail("words_say_something_else", field="words")
+        return Caption(first, last, text, round(fields.number("y", 0, HEIGHT)),
                        round(fields.number("size", 16, 400, 64)),
-                       fields.choice("style", STYLES, "unknown_style", "word"))
+                       fields.choice("style", STYLES, "unknown_style", "word"), words)
 
     def said(fields: _Fields, first: int, last: int, most: int) -> tuple[Word, ...]:
         """The words of a sentence, each on the frame it is said."""
@@ -482,6 +503,8 @@ def read_timeline(raw: object) -> Timeline:
         rewinds=tuple(top.items("rewinds", rewind)),
         messages=tuple(top.items("messages", message)),
         music=top.one("music", music),
+        look=top.choice("look", LOOK_NAMES, "unknown_look", None),
+        accent=top.colour("accent"),
     )
     top.done()
     _check_voice(line, faults)
@@ -496,6 +519,11 @@ def read_timeline(raw: object) -> Timeline:
 
 def _frame(ms: float, fps: int) -> int:
     return math.floor(ms * fps / 1000 + 0.5)
+
+
+def _letters(text: str) -> str:
+    """What two spellings of the same words have in common."""
+    return "".join(letter for letter in text.casefold() if letter.isalnum())
 
 
 def _check_voice(line: Timeline, faults: list[Fault]) -> None:

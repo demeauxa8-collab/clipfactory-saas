@@ -6,6 +6,8 @@ people write on their own stories; Apple's colour emojis, a third larger than th
 
 Drawn with Pillow and not with libass: libass ignores the colours of the emojis, and measures
 its sizes on the line and not on the letter.
+
+Which face and which colours is decided in looks.py. Nothing here knows the name of a look.
 """
 
 from __future__ import annotations
@@ -19,17 +21,25 @@ from typing import Literal
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-Face = Literal["bold", "plain", "medium"]
+Face = Literal["bold", "plain", "medium", "heavy", "poster", "lyric", "serif", "paper"]
 Colour = tuple[int, int, int]
 
 WHITE: Colour = (255, 255, 255)
+BLACK: Colour = (0, 0, 0)
 YELLOW: Colour = (232, 198, 48)
 
-# Where clips are rendered first, then where the tests run.
-_FILES: dict[str, tuple[tuple[str, int], ...]] = {
-    "bold": (("/System/Library/Fonts/Avenir Next.ttc", 0), ("DejaVuSans-Bold.ttf", 0)),
-    "plain": (("/System/Library/Fonts/HelveticaNeue.ttc", 0), ("DejaVuSans.ttf", 0)),
-    "medium": (("/System/Library/Fonts/HelveticaNeue.ttc", 10), ("DejaVuSans.ttf", 0)),
+# Where clips are rendered first, then where the tests run. Every one of these faces has the
+# accents, the quotes and the euro of French. A better one is one line to change.
+_APPLE, _MORE = "/System/Library/Fonts/", "/System/Library/Fonts/Supplemental/"
+_FILES: dict[Face, tuple[tuple[str, int], ...]] = {
+    "bold": ((_APPLE + "Avenir Next.ttc", 0), ("DejaVuSans-Bold.ttf", 0)),
+    "plain": ((_APPLE + "HelveticaNeue.ttc", 0), ("DejaVuSans.ttf", 0)),
+    "medium": ((_APPLE + "HelveticaNeue.ttc", 10), ("DejaVuSans.ttf", 0)),
+    "heavy": ((_APPLE + "Avenir Next.ttc", 8), ("DejaVuSans-Bold.ttf", 0)),
+    "poster": ((_APPLE + "Avenir Next Condensed.ttc", 9), ("DejaVuSans-BoldOblique.ttf", 0)),
+    "lyric": ((_APPLE + "HelveticaNeue.ttc", 1), ("DejaVuSans-Bold.ttf", 0)),
+    "serif": ((_MORE + "Iowan Old Style.ttc", 1), ("DejaVuSerif-Bold.ttf", 0)),
+    "paper": ((_APPLE + "Avenir Next.ttc", 2), ("DejaVuSans-Bold.ttf", 0)),
 }
 _EMOJI_FILES = (("/System/Library/Fonts/Apple Color Emoji.ttc", 160), ("NotoColorEmoji.ttf", 109))
 
@@ -149,54 +159,106 @@ def widened(ink: Image.Image, reach: int) -> Image.Image:
     return grown.crop((0, 0, *ink.size))
 
 
-def line(
-    text: str, face: Face, size: int, colour: Colour = WHITE, *,
-    shadow: Shadow | None = UNDER, tracking: float = 0.0,
-) -> Tile:
-    """One line of text. Its anchor is the middle of the line, halfway between what goes up
-    and what goes down: two lines asked at the same height sit on the same baseline."""
-    letters = font(face, size)
-    up, down = letters.getmetrics()
-    margin = round(size * (0.7 if shadow and shadow.halo else 0.35)) + 2
-    long = width(text, face, size, tracking)
-    box = (round(long) + 2 * margin, up + down + 2 * margin)
+@dataclass(frozen=True)
+class Part:
+    """Letters of a line that look alike."""
+
+    text: str
+    size: int
+    colour: Colour
+    x: float = 0.0            # where it starts, from the start of the line
+    seen: float = 1.0         # 1: there. Less: it is still faint
+
+
+def _ink(
+    part: Part, face: Face, tracking: float, box: tuple[int, int], at: tuple[float, float],
+    outline: int = 0,
+) -> tuple[Image.Image, Image.Image]:
+    """The letters of a part as a mask, and its emojis, on a picture of the size of the line."""
+    letters, size = font(face, part.size), part.size
     ink, emojis = Image.new("L", box, 0), Image.new("RGBA", box, (0, 0, 0, 0))
-    pen, base, x = ImageDraw.Draw(ink), margin + up, float(margin)
-    for emoji, part in _runs(text):
+    pen, (x, base) = ImageDraw.Draw(ink), at
+    for emoji, text in _runs(part.text):
         cell = round(_EMOJI_CELL * size)
-        tile = _emoji(part, cell) if emoji else None
+        tile = _emoji(text, cell) if emoji else None
         if tile is not None:
             x += (_EMOJI_ADVANCE - _EMOJI_CELL) * size / 2
             emojis.alpha_composite(
                 tile, (round(x), round(base - _CAPITAL_MIDDLE * size - cell / 2)))
             x += (_EMOJI_ADVANCE + _EMOJI_CELL) * size / 2
         elif not tracking:
-            pen.text((x, base), part, font=letters, fill=255, anchor="ls")
-            x += letters.getlength(part)
+            pen.text((x, base), text, font=letters, fill=255, anchor="ls", stroke_width=outline)
+            x += letters.getlength(text)
         else:
-            for one, after in pairwise(part + " "):
-                pen.text((x, base), one, font=letters, fill=255, anchor="ls")
+            for one, after in pairwise(text + " "):
+                pen.text((x, base), one, font=letters, fill=255, anchor="ls", stroke_width=outline)
                 x += letters.getlength(one + after) - letters.getlength(after) + tracking * size
+    if part.seen < 1:
+        ink = ink.point(lambda v: round(v * part.seen))
+        emojis.putalpha(emojis.getchannel("A").point(lambda v: round(v * part.seen)))
+    return ink, emojis
+
+
+def _shade(under: Image.Image, size: int, shadow: Shadow) -> Image.Image:
+    # The shadow is a hard copy: every point of the letter drags along the way down.
+    shift = max(1, round(shadow.shift * size))
+    dragged = under
+    for step in range(1, shift + 1):
+        dragged = ImageChops.lighter(dragged, ImageChops.offset(under, step, step))
+    dragged = dragged.filter(ImageFilter.GaussianBlur(shadow.blur * size))
+    shade = dragged.point(lambda v: round(v * shadow.strength))
+    if shadow.halo:
+        around = widened(under, round(0.08 * size))
+        around = around.filter(ImageFilter.GaussianBlur(shadow.halo_blur * size))
+        shade = ImageChops.lighter(shade, around.point(lambda v: round(v * shadow.halo)))
+    return shade
+
+
+@lru_cache(maxsize=192)
+def row(
+    parts: tuple[Part, ...], face: Face, size: int, *, shadow: Shadow | None = UNDER,
+    tracking: float = 0.0, outline: float = 0.0,
+) -> Tile:
+    """One line over its shadow, as one picture. ``size`` is the one of the line: its parts may
+    be larger or smaller, on the same baseline, and they share one shadow.
+
+    The anchor is the middle of the line, halfway between what goes up and what goes down: two
+    lines asked at the same height share a baseline."""
+    up, down = font(face, size).getmetrics()
+    largest, thick = max(part.size for part in parts), round(outline * size)
+    margin = round(size * 0.7) + 2 + thick + 2 * (largest - size)
+    long = max(part.x + width(part.text, face, part.size, tracking) for part in parts)
+    box = (round(long) + 2 * margin, up + down + 2 * margin)
+    base = margin + up
+    paint = Image.new("RGBA", box, (0, 0, 0, 0))
+    under = Image.new("L", box, 0)
+    for part in parts:
+        at = (margin + part.x, base)
+        ink, emojis = _ink(part, face, tracking, box, at)
+        coloured = Image.new("RGBA", box, (*part.colour, 0))
+        coloured.putalpha(ink)
+        coloured.alpha_composite(emojis)
+        paint.alpha_composite(coloured)
+        if thick:
+            ink, _ = _ink(part, face, tracking, box, at, thick)
+        under = ImageChops.lighter(under, ImageChops.lighter(ink, emojis.getchannel("A")))
     image = Image.new("RGBA", box, (0, 0, 0, 0))
     if shadow is not None:
-        # The shadow is a hard copy: every point of the letter drags along the way down.
-        under = ImageChops.lighter(ink, emojis.getchannel("A"))
-        shift = max(1, round(shadow.shift * size))
-        dragged = under
-        for step in range(1, shift + 1):
-            dragged = ImageChops.lighter(dragged, ImageChops.offset(under, step, step))
-        dragged = dragged.filter(ImageFilter.GaussianBlur(shadow.blur * size))
-        shade = dragged.point(lambda v: round(v * shadow.strength))
-        if shadow.halo:
-            around = widened(under, round(0.08 * size))
-            around = around.filter(ImageFilter.GaussianBlur(shadow.halo_blur * size))
-            shade = ImageChops.lighter(shade, around.point(lambda v: round(v * shadow.halo)))
-        image.putalpha(shade)
-    paint = Image.new("RGBA", box, (*colour, 0))
-    paint.putalpha(ink)
+        image.putalpha(_shade(under, size, shadow))
+    if thick:
+        rim = Image.new("RGBA", box, (*BLACK, 0))
+        rim.putalpha(under)
+        image.alpha_composite(rim)
     image.alpha_composite(paint)
-    image.alpha_composite(emojis)
     return Tile(image, box[0] // 2, margin + (up + down) // 2, margin)
+
+
+def line(
+    text: str, face: Face, size: int, colour: Colour = WHITE, *,
+    shadow: Shadow | None = UNDER, tracking: float = 0.0,
+) -> Tile:
+    """A line that looks the same from end to end."""
+    return row((Part(text, size, colour),), face, size, shadow=shadow, tracking=tracking)
 
 
 def fitted(text: str, face: Face, size: int, limit: float, tracking: float = 0.0) -> int:
@@ -205,20 +267,24 @@ def fitted(text: str, face: Face, size: int, limit: float, tracking: float = 0.0
     return size if long <= limit else max(12, int(size * limit / long))
 
 
-def balanced(words: Sequence[str], lines: int, face: Face, size: int) -> list[str]:
+# Rows are cut on letters of this size: a text does not break elsewhere when it grows.
+_MEASURED_AT = 100
+
+
+def balanced(words: Sequence[str], lines: int, face: Face) -> list[tuple[str, ...]]:
     """Words set on so many lines, the longest one as short as it can be."""
     last = len(words)
 
     @cache
     def best(start: int, left: int) -> tuple[float, tuple[int, ...]]:
         if left == 1:
-            return width(" ".join(words[start:]), face, size), (last,)
+            return width(" ".join(words[start:]), face, _MEASURED_AT), (last,)
         choices = []
         for cut in range(start + 1, last - left + 2):
             longest, cuts = best(cut, left - 1)
-            choices.append((max(width(" ".join(words[start:cut]), face, size), longest),
-                            (cut, *cuts)))
+            long = width(" ".join(words[start:cut]), face, _MEASURED_AT)
+            choices.append((max(long, longest), (cut, *cuts)))
         return min(choices)
 
     _, cuts = best(0, max(1, min(lines, last)))
-    return [" ".join(words[a:b]) for a, b in pairwise((0, *cuts))]
+    return [tuple(words[a:b]) for a, b in pairwise((0, *cuts))]
