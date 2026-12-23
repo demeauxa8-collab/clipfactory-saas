@@ -107,10 +107,9 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 
 The request accepts 2–5 distinct YouTube URLs. `target_clip_count` applies to
 each video, within the plan's per-video limit. The active plan's
-`max_series_sources` must allow the requested source count; Starter has no
-multi-video access. `SeriesOut.jobs` keeps the source
-order and exposes each job's `series_id` and `series_position`. Sources run one
-after another; a failed video does not block later videos. Credits are charged
+`max_series_sources` must allow the requested source count. `SeriesOut.jobs` keeps
+the source order and exposes each job's `series_id` and `series_position`. Sources
+run one after another; a failed video does not block later videos. Credits are charged
 separately from each detected source duration. The clip's `job_id` identifies its
 source. A series does not combine footage from different videos into one clip.
 
@@ -134,9 +133,9 @@ two tabs can never both be paid.
 
 Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
 to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
-allows single-source jobs only. Pro checkout is unavailable while its dedicated
-Stripe price is missing or the plan is inactive. Existing subscribers manage
-their subscription through `/billing/portal`.
+allows up to three sources per series. Pro checkout is unavailable while its
+dedicated Stripe price is missing or the plan is inactive. Existing subscribers
+manage their subscription through `/billing/portal`.
 
 ### TurnstileVerifyRequest
 
