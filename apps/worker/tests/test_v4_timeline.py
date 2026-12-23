@@ -52,14 +52,8 @@ def dressed(payload, cut=CUT, faces=None):
 
 
 def built(payload, cut=CUT):
-    return timeline.build(
-        M,
-        cut,
-        dressed(payload, cut),
-        M.faces,
-        {"riser": 1.0},
-        {"calme": timeline.Bed("/m/calme.wav", (4.0, 40.0, 80.0))},
-    )
+    beds = {"calme": timeline.Bed("/m/calme.wav", (4.0, 40.0, 80.0))}
+    return timeline.build(M, cut, dressed(payload, cut), M.faces, beds)
 
 
 def test_the_pictures_cover_the_whole_clip_without_a_hole():
@@ -160,6 +154,14 @@ def test_a_counter_never_lies_on_the_face_at_the_top_of_a_divided_screen():
     line = built(first)
     (counter,) = (c for c in line["captions"] if c["style"] == "big")
     assert (counter["at"], counter["until"]) == (line["bands"][0]["until"], line["duration"])
+
+
+def test_nothing_climbs_over_the_voice():
+    """He left the clip on it: a riser is heard as music, and as a mistake."""
+    asked = plain(sounds=[{"at": "13", "kind": "riser"}, {"at": "25", "kind": "impact"}])
+    (sound,) = built(asked)["sounds"]
+    assert (sound["kind"], sound["at"]) == ("impact", timeline.ms(CUT.voice.spoken[24].at))
+    assert "riser" not in dressing.system_prompt()
 
 
 def test_only_music_that_exists_is_laid_and_it_stops_where_asked():

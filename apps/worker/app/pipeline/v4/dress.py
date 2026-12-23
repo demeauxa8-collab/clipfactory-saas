@@ -23,7 +23,8 @@ from .voice import Voice
 
 MOVES = ("still", "push", "pull", "punch")
 LOOKS = ("none", "bw", "alarm")
-SOUNDS = ("impact", "riser", "pop", "shutter", "heartbeat", "rewind", "whoosh", "bleep")
+# No riser: a hiss that climbs over the voice is heard as music, and as a mistake.
+SOUNDS = ("impact", "pop", "shutter", "heartbeat", "rewind", "whoosh", "bleep")
 STILL_SECONDS, HELD_SECONDS = 4.5, 7.5  # a picture that does not move, one that comes closer
 EFFECT_SECONDS = 2.6  # black and white or an alarm: past this, it is a filter
 TALKING_SECONDS = 0.9  # a silent picture whose mouth moves
@@ -76,7 +77,7 @@ LES TEXTES. Les mots prononcés s'affichent tout seuls, un par un, sous le visag
 - "big" : 0 à 2 numéros de mots affichés en énorme : celui qui fait mal, celui de la chute.
 - "counter" : seulement si le clip compte quelque chose. Ce qui s'affiche en haut à partir de "at" : {{"at","text"}}, court, douze caractères au plus, par exemple "🚩", puis "🚩🚩", ou "2/6".
 
-LES SONS : "sounds", 0 à 4, {{"at","kind"}}. "impact" sur le mot de la chute ; "riser" monte et s'arrête net sur "at" ; "pop" quand le compteur avance ; "shutter" sur une image figée ; "heartbeat" pendant un silence tendu ; "rewind" pour un retour au début ; "bleep". Un son sans raison fait amateur.
+LES SONS : "sounds", 0 à 4, {{"at","kind"}}. "impact" sur le mot de la chute ; "pop" quand le compteur avance ; "shutter" sur une image figée ; "heartbeat" pendant un silence tendu ; "rewind" pour un retour au début ; "bleep". Un son sans raison fait amateur.
 - "phone" : les mots dits par quelqu'un au téléphone, {{"from":mot,"to":mot}}. Vide presque toujours.{music}
 
 Avant de répondre, regarde ton clip dans ta tête, seconde par seconde, comme un inconnu. À quel endroit part-il ? À quel endroit l'image le distrait de la phrase ? Corrige, puis réponds.

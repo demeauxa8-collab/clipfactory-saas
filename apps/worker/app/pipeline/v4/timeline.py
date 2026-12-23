@@ -45,7 +45,6 @@ MAX_GAIN = 5.0
 MUSIC_DB, MUSIC_DUCK_DB = -11, -4
 SOUND_GAIN = {
     "impact": -11,
-    "riser": -17,
     "pop": -13,
     "shutter": -12,
     "heartbeat": -9,
@@ -625,12 +624,11 @@ def _speech(part: bytes) -> float:
     return sum(top) / len(top) / 2 - 100
 
 
-def _sounds(dress: Dress, seconds: dict[str, float]) -> list[dict[str, Any]]:
-    out = []
-    for t, kind in dress.sounds:
-        start = t - seconds.get(kind, 0) if kind == "riser" else t
-        out.append({"at": ms(max(0.0, start)), "kind": kind, "gain_db": SOUND_GAIN.get(kind, -14)})
-    return out
+def _sounds(dress: Dress) -> list[dict[str, Any]]:
+    return [
+        {"at": ms(t), "kind": kind, "gain_db": SOUND_GAIN.get(kind, -14)}
+        for t, kind in dress.sounds
+    ]
 
 
 def _on_cuts(start: float, end: float, cuts: Sequence[int]) -> tuple[int, int]:
@@ -698,7 +696,6 @@ def build(
     cut: Cut,
     dress: Dress,
     faces: Sequence[Face],
-    sound_seconds: dict[str, float],
     beds: Mapping[str, Bed] | None = None,
 ) -> dict[str, Any]:
     """`beds`: the music that may be laid, by name."""
@@ -713,7 +710,7 @@ def build(
         "pictures": pictures,
         "bands": _bands(cut, dress, pictures),
         "captions": _captions(m, cut, dress, pictures, duration),
-        "sounds": _sounds(dress, sound_seconds),
+        "sounds": _sounds(dress),
         "cards": _cards(m, cut, dress, pictures),
         "blacks": _blacks(dress, pictures),
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
