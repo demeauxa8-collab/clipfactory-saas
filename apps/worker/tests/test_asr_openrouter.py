@@ -165,3 +165,27 @@ async def test_no_openai_key_means_no_fallback_and_a_logged_reason(monkeypatch, 
     with pytest.raises(RuntimeError, match="openrouter down"):
         await transcribe.transcribe("unused")
     assert "transcribe.fallback_unavailable" in capsys.readouterr().out
+
+
+@pytest.mark.asyncio
+async def test_a_video_nobody_speaks_in_is_not_transcribed_a_second_time(monkeypatch, tmp_path):
+    """The engine answered: there is nobody to hear. That is not a failure to recover
+    from, and whisper-1 would bill the same audio again."""
+    audio = tmp_path / "audio.mp3"
+    audio.write_bytes(b"test")
+
+    async def extract(*_):
+        return str(audio)
+
+    async def openrouter(*_):
+        raise transcribe.NoSpeechError
+
+    async def openai(*_):
+        raise AssertionError("whisper-1 was asked to hear a video nobody speaks in")
+
+    monkeypatch.setattr(transcribe, "get_settings", lambda: _settings())
+    monkeypatch.setattr(transcribe, "_extract_audio", extract)
+    monkeypatch.setattr(transcribe, "_transcribe_openrouter", openrouter)
+    monkeypatch.setattr(transcribe, "_transcribe_openai", openai)
+    with pytest.raises(transcribe.NoSpeechError):
+        await transcribe.transcribe("unused")
