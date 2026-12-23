@@ -72,8 +72,23 @@ def test_the_voice_answers_when_the_lips_do_not_show():
         if (first // 150) % 3 < 2:
             who = (first // 150) % 3
             mouths.add(who, talk.faces(who, first, first + 150), 720)
-    turns = who_speaks(talk.heard, mouths, 2)
+    turns, doubts = who_speaks(talk.heard, mouths, 2)
     assert talk.right(turns) > 0.97
+    assert sum(end - start for start, end in doubts) < 0.05 * size * STEP_MS
+
+
+def test_a_voice_that_sounds_like_both_is_a_doubt():
+    talk = Talk([(0, 300), (None, 5), (1, 120), (None, 5)] * 8)
+    for index in range(150, 185):  # three seconds under the music of the show
+        talk.rows[index] = [LOUD, *((a + b) / 2 for a, b in zip(*VOICES, strict=True))]
+    talk.heard = Heard([(0.0, talk.rows)])
+    mouths = Mouths(talk.heard)
+    for first in range(200, len(talk.said) - 100, 200):
+        who = (first // 200) % 2
+        mouths.add(who, talk.faces(who, first, first + 100), 720)
+    _, doubts = who_speaks(talk.heard, mouths, 2)
+    assert any(start < 17_000 < end for start, end in doubts)
+    assert not any(start < 12_000 < end for start, end in doubts)
 
 
 def test_a_laugh_over_somebody_does_not_take_their_turn():
@@ -86,7 +101,7 @@ def test_a_laugh_over_somebody_does_not_take_their_turn():
     for first in range(0, len(talk.said) - 100, 200):
         who = (first // 200) % 2
         mouths.add(who, talk.faces(who, first, first + 100), 720)
-    turns = who_speaks(talk.heard, mouths, 2)
+    turns, _ = who_speaks(talk.heard, mouths, 2)
     inside = [who for start, end, who in turns if start < 15_500 and end > 15_000]
     assert inside == [0]
 
@@ -96,7 +111,7 @@ def test_a_voice_that_nobody_seen_has_is_nobody():
     mouths = Mouths(talk.heard)
     # Only the first person is ever filmed, silent while somebody else speaks.
     mouths.add(0, talk.faces(0, 0, len(talk.said)), 720)
-    turns = who_speaks(talk.heard, mouths, 1)
+    turns, _ = who_speaks(talk.heard, mouths, 1)
     assert {who for _, _, who in turns} == {0, -1}
     said = [0 if who == 0 else -1 for who in talk.said if who is not None]
     named = {round(start / STEP_MS) + k: who for start, end, who in turns
@@ -130,4 +145,4 @@ def test_the_labels_of_a_diarization_find_their_owner():
 
 def test_a_source_without_a_sound_has_no_turns():
     heard = Heard([])
-    assert who_speaks(heard, Mouths(heard), 2) == []
+    assert who_speaks(heard, Mouths(heard), 2) == ([], [])

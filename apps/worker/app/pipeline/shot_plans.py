@@ -21,13 +21,10 @@ import asyncio
 import gzip
 import inspect
 import json
-import math
 import os
-from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from itertools import pairwise
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -38,26 +35,31 @@ from PIL import Image, ImageDraw, ImageFont
 from ..settings import get_settings
 from .face_map import Face, _merge
 from .ffmpeg import _run, probe_media
-from .shot_cameras import Seat, Sitter, View, find_cameras, find_people, find_seats, views_of
+from .shot_cameras import find_people
 from .shot_frames import (
     SIZES,
     Crop,
-    Extent,
     Head,
     Picture,
-    closest,
-    exits,
-    frames,
-    heights,
     parts,
-    titled,
 )
-from .shot_voices import Heard, Mouths, Turn, owners, told_apart, who_speaks
-from .shot_writing import Words, Writing, read_writing, words_of
+from .shot_people import find_scenes, persons_of, who_matters
+from .shot_reading import (
+    LEAST_FACES,
+    Reading,
+    Span,
+    by_voice,
+    closed_eyes,
+    heads_of,
+    letter,
+    measure,
+    read_report,
+)
+from .shot_voices import owners, who_speaks
+from .shot_writing import Writing, read_writing
 
 log = structlog.get_logger()
 
-Span = tuple[float, float]
 Ask = Callable[..., Any]
 
 # --- measuring ------------------------------------------------------------------
@@ -71,28 +73,12 @@ _LIMIT_BASE, _LIMIT_PER_SECOND, _LIMIT_CLOSE = 120.0, 0.5, 2.0
 # --- what a shot is -------------------------------------------------------------
 _TRANSITION = "T"
 BOTH, UNKNOWN = "les deux", "?"
+# Somebody seen for a second or two: maybe one of the people of the episode, in other clothes.
+_NOBODY, _ARCHIVE = "visage non reconnu", " : image d'archive, photo ou passant"
 _WHOLE: Crop = (0.5, 0.5, 1.0)
-# A person of a camera is measured in the shot from this many pictures on.
-_LEAST_FACES = 3
-# Somebody seen for less than this share of what the camera shows is a mistake.
-_RARE = 0.05
 # The second voice of a shot counts from this much, in seconds and as a share.
 _SECOND_VOICE, _SECOND_SHARE = 0.6, 0.12
 _LEAST_VOICE = 0.25
-# What the face box leaves out when the head itself was not measured, in heights and widths.
-_ABOVE, _BELOW, _BESIDE = 0.55, 0.14, 0.12
-_HEAD_AROUND_MS = 3000
-
-# Pixels of face under which the lips say little about whose voice it is.
-_LEAST_LIPS = 100
-
-# --- closed eyes ----------------------------------------------------------------
-# Against the usual opening of the same eyes around that time: closed under the first share,
-# open again over the second one.
-_CLOSING, _OPEN_AGAIN = 0.6, 0.75
-_USUAL_MS, _USUAL_SHARE, _USUAL_LEAST = 10_000, 0.7, 0.11
-_LEAST_EYES = 90  # pixels of face under which eyelids are noise
-_LEAST_CLOSED_MS, _EYES_GAP_MS = 80, 260
 
 # --- the board ------------------------------------------------------------------
 # A talk has less than a dozen cameras: one page. A film made of two hundred places needs more
@@ -123,199 +109,6 @@ Réponds par cet objet :
 """
 
 
-# --- reading a report -----------------------------------------------------------
-
-
-@dataclass
-class Reading:
-    """A measured source, before anybody is named."""
-
-    aspect: float
-    height: int
-    views: list[View]
-    cameras: list[list[View]]
-    seats: list[Seat]
-    people: int
-    heard: Heard
-    pixels: float
-    read: list[tuple[float, list[Words]]] = field(default_factory=list)  # the writing
-    turns: list[Turn] = field(default_factory=list)
-    wanted: list[Span] = field(default_factory=list)  # the passages, in ms; empty for all
-
-    @property
-    def tall(self) -> float:
-        return 1 / self.aspect
-
-    def person(self, sitter: Sitter) -> int:
-        return self.seats[sitter.seat].person
-
-    def mouths(self) -> Mouths:
-        """The lips of the people, by person."""
-        mouths = Mouths(self.heard)
-        for number, views in enumerate(self.cameras):
-            for view in views:
-                for sitter in view.sitters:
-                    if sitter.seat >= 0 and self.person(sitter) >= 0:
-                        mouths.add(self.person(sitter), sitter.faces, self.pixels, number)
-        return mouths
-
-
-def read_report(report: dict, *, source_height: int | None = None) -> Reading:
-    """Shots, cameras and seats of a report of the tool; the people by their colours."""
-    pixels = float(report["height"])
-    aspect = float(report["width"]) / pixels
-    views = [view for window in report["windows"] for view in views_of(window, 1 / aspect)]
-    cameras = find_cameras(views)
-    seats = find_seats(cameras, 1 / aspect)
-    _drop_rare(seats, cameras)
-    seats = find_seats(cameras, 1 / aspect)
-    heard = Heard([
-        (float(window["start_ms"]), window.get("voice") or []) for window in report["windows"]
-    ])
-    read = sorted(
-        ((float(frame["ms"]), words_of(frame["text"], aspect))
-         for window in report["windows"] for frame in window["frames"] if "text" in frame),
-        key=lambda row: row[0])
-    reading = Reading(
-        aspect, source_height or int(pixels), views, cameras, seats, 0, heard, pixels, read)
-    reading.people = find_people(seats, cameras, _by_voice(reading))
-    return reading
-
-
-def _drop_rare(seats: Sequence[Seat], cameras: Sequence[Sequence[View]]) -> None:
-    """Forget the hands and the paintings that were a face for a second."""
-    for number, views in enumerate(cameras):
-        looked = sum(len(view.samples) for view in views)
-        here = [index for index, seat in enumerate(seats) if seat.camera == number]
-        rare = {index for index in here if seats[index].lasts < _RARE * looked}
-        if len(rare) < len(here):
-            for view in views:
-                view.sitters = [sitter for sitter in view.sitters if sitter.seat not in rare]
-
-
-def _by_voice(reading: Reading) -> Callable[[Seat, Seat], float | None]:
-    """Tells two seats apart by the voice heard while their lips move."""
-    taught: dict[int, list[int]] = {}
-
-    def steps(seat: Seat) -> list[int]:
-        if id(seat) not in taught:
-            mouths = Mouths(reading.heard)
-            for sitter in seat.sitters:
-                if sitter.height * reading.pixels >= _LEAST_LIPS:
-                    mouths.add(0, sitter.faces, reading.pixels)
-            taught[id(seat)] = [step for step in sorted(mouths.seen)
-                                if mouths.alone(step) is not None]
-        return taught[id(seat)]
-
-    return lambda one, other: told_apart(reading.heard, steps(one), steps(other))
-
-
-# --- the people of a shot -------------------------------------------------------
-
-
-def _heads(sitter: Sitter, seat: Seat) -> list[Head]:
-    """Where the whole head is on every picture: measured now and then, carried by the face
-    box in between."""
-    measured = _head_offsets(sitter.faces)
-    usual = _usual(measured) or _usual(
-        [row for other in seat.sitters for row in _head_offsets(other.faces)])
-    times = [row[0] for row in measured]
-    out = []
-    for ms, face in sitter.faces:
-        near = measured[bisect_left(times, ms - _HEAD_AROUND_MS):
-                        bisect_right(times, ms + _HEAD_AROUND_MS)]
-        above, left, right = _usual(near) or usual or (_ABOVE, _BESIDE, _BESIDE)
-        below = face.y + face.height
-        chin = max(below, face.chin) if face.chin else below + _BELOW * face.height
-        out.append(Head(
-            ms, min(face.x + 0.14 * face.width, face.x - left * face.width),
-            max(face.x + 0.86 * face.width, face.x + (1 + right) * face.width),
-            face.y - above * face.height, face.y - 0.45 * above * face.height,
-            face.eye_y, min(chin, face.y + 1.35 * face.height),
-            (face.x + 0.14 * face.width, face.x + 0.86 * face.width),
-        ))
-    return _steady(out)
-
-
-def _head_offsets(faces: Sequence[tuple[float, Face]]) -> list[tuple[float, ...]]:
-    """What the head adds to the box of the face: above, on its left and on its right."""
-    return [
-        (ms, (face.y - face.head[1]) / face.height, (face.x - face.head[0]) / face.width,
-         (face.head[2] - face.x - face.width) / face.width)
-        for ms, face in faces if face.head
-    ]
-
-
-def _usual(rows: Sequence[tuple[float, ...]]) -> tuple[float, ...] | None:
-    return tuple(median(values) for values in zip(*rows, strict=True))[1:] if rows else None
-
-
-def _steady(heads: list[Head], reach: float = 0.06) -> list[Head]:
-    """Without the boxes that jump away for a picture or two: mistakes, not moves."""
-    if len(heads) < 5:
-        return heads
-    kept = []
-    for index, head in enumerate(heads):
-        near = heads[max(0, index - 3):index + 4]
-        if (
-            abs(head.middle - median(h.middle for h in near)) < reach
-            and abs(head.eyes - median(h.eyes for h in near)) < reach
-            and abs(head.chin - head.crown - median(h.chin - h.crown for h in near)) < reach
-        ):
-            kept.append(head)
-    return kept if len(kept) >= 3 else heads
-
-
-def _closed(faces: Sequence[tuple[float, Face]], aspect: float, pixels: float) -> list[Span]:
-    """When the eyes of somebody are closed, in seconds."""
-    rows = []
-    for ms, face in faces:
-        if face.lids is None or not face.eyes or face.height * pixels < _LEAST_EYES:
-            continue
-        (x0, y0), (x1, y1) = face.eyes
-        gap = math.hypot((x1 - x0) * aspect, y1 - y0)
-        if gap > 0:
-            rows.append((ms, sum(face.lids) / 2 * face.height / gap))
-    if len(rows) < 8:
-        return []
-    times = [ms for ms, _ in rows]
-    opening, reference, until = [], 0.0, -math.inf
-    for ms, value in rows:
-        if ms > until:  # the usual opening, looked at again every second
-            near = sorted(v for _, v in rows[bisect_left(times, ms - _USUAL_MS):
-                                             bisect_right(times, ms + _USUAL_MS)])
-            reference = max(_USUAL_LEAST, near[int((len(near) - 1) * _USUAL_SHARE)])
-            until = ms + 1000
-        opening.append(value / reference)
-    found: list[Span] = []
-    index, step = 0, _usual_step(times)
-    while index < len(rows):
-        if opening[index] >= _CLOSING:
-            index += 1
-            continue
-        first = last = index
-        while first > 0 and opening[first - 1] < _OPEN_AGAIN \
-                and times[first] - times[first - 1] <= _EYES_GAP_MS:
-            first -= 1
-        while last + 1 < len(rows) and opening[last + 1] < _OPEN_AGAIN \
-                and times[last + 1] - times[last] <= _EYES_GAP_MS:
-            last += 1
-        end = times[last] + step
-        if end - times[first] >= _LEAST_CLOSED_MS:
-            # The picture before the first closed one already shows them closing.
-            start = max(times[0], times[first] - min(80.0, step))
-            if found and start / 1000 <= found[-1][1]:
-                found[-1] = (found[-1][0], round(end / 1000, 2))
-            else:
-                found.append((round(start / 1000, 2), round(end / 1000, 2)))
-        index = last + 1
-    return found
-
-
-def _usual_step(times: Sequence[float]) -> float:
-    return min(200.0, median(b - a for a, b in pairwise(times)))
-
-
 # --- writing the map ------------------------------------------------------------
 
 
@@ -326,13 +119,6 @@ class Named:
     people: tuple[str, ...]
     cameras: dict[int, str] = field(default_factory=dict)  # what each one shows
     unusable: frozenset[int] = frozenset()
-
-
-def _letter(number: int) -> str:
-    """A, B… without the T of the transitions, then AA, AB…"""
-    letters = "ABCDEFGHIJKLMNOPQRSUVWXYZ"
-    return letters[number] if number < len(letters) else (
-        letters[number // len(letters) - 1] + letters[number % len(letters)])
 
 
 def _said(turns: Sequence[tuple[float, float, str]], start: float, end: float) -> Counter[str]:
@@ -355,6 +141,11 @@ def _speaks(turns: Sequence[tuple[float, float, str]], start: float, end: float)
     return ranked[0][0] if ranked[0][1] >= 0.5 * total or len(ranked) > 1 else UNKNOWN
 
 
+def _neutral(number: int) -> str:
+    """What somebody is called as long as nobody says who they are."""
+    return f"personne {number + 1}"
+
+
 def _what(reading: Reading, number: int, names: Sequence[str]) -> str:
     """A camera in a few words, when nobody looked at it."""
     seats = sorted((seat for seat in reading.seats if seat.camera == number and seat.sitters),
@@ -365,35 +156,13 @@ def _what(reading: Reading, number: int, names: Sequence[str]) -> str:
     size = next(name for least, name in (
         (0.32, "gros plan"), (0.2, "plan rapproché"), (0.11, "plan moyen"), (0.0, "plan large")
     ) if tall >= least)
+    called = [_NOBODY if names[seat.person] == UNKNOWN else names[seat.person] for seat in seats]
     if len(seats) == 1:
-        return f"{size}, {names[seats[0].person]}"
+        return f"{size}, {called[0]}" + (_ARCHIVE if called[0] == _NOBODY else "")
     places = ("à gauche", "à droite") if len(seats) == 2 else ("à gauche", "au milieu", "à droite")
     return f"{size}, " + ", ".join(
-        names[seat.person] + (f" {places[index]}" if len(seats) <= 3 else "")
-        for index, seat in enumerate(seats))
-
-
-def _measure(heads: Sequence[Head], picture: Picture) -> dict[str, Any]:
-    """The frames of a person, and where the eyes and the face fall in them."""
-    extent = Extent.of(heads)
-    crops = frames(extent, picture)
-    band = titled(extent, picture)
-    levels = {size: heights(heads, crop) for size, crop in crops.items()}
-    eyes, face = heights(heads, band)
-    out = {
-        size: [[round(start / 1000, 2), round(end / 1000, 2)] for start, end in gone]
-        for size, crop in (*crops.items(), ("titled", band))
-        if (gone := exits(heads, crop, picture))
-    }
-    return {
-        "crops": {size: list(crop) for size, crop in crops.items()},
-        "eyes_y": {size: level[0] for size, level in levels.items()},
-        "face_y": {size: list(level[1]) for size, level in levels.items()},
-        "zoom_max": {size: closest(extent, crop, picture) for size, crop in crops.items()},
-        "titled": {"crop": list(band), "eyes_y": eyes, "face_y": list(face),
-                   "zoom_max": closest(extent, band, picture)},
-        **({"sort": out} if out else {}),
-    }
+        name + (f" {places[index]}" if len(seats) <= 3 else "")
+        for index, name in enumerate(called))
 
 
 def _middle_frames(found: Sequence[dict[str, Any]]) -> dict[str, Any]:
@@ -412,7 +181,10 @@ def _middle_frames(found: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
     """The map, in the shape the editor reads."""
-    names = named.people
+    matter = set(who_matters(reading))
+    names = tuple(
+        UNKNOWN if number not in matter and name == _neutral(number) else name
+        for number, name in enumerate(named.people))
     picture = Picture(reading.aspect, reading.height)
     turns = [(round(start / 1000, 2), round(end / 1000, 2), names[who] if who >= 0 else UNKNOWN)
              for start, end, who in reading.turns]
@@ -420,10 +192,10 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
     heads: dict[int, list[Head]] = {}
     for index, view in enumerate(reading.views):
         for sitter in view.sitters:
-            if len(sitter.faces) >= _LEAST_FACES:
-                rows = _heads(sitter, reading.seats[sitter.seat])
+            if len(sitter.faces) >= LEAST_FACES:
+                rows = heads_of(sitter, reading.seats[sitter.seat])
                 heads[id(sitter)] = rows
-                found.setdefault(index, {})[sitter.seat] = _measure(rows, picture)
+                found.setdefault(index, {})[sitter.seat] = measure(rows, picture)
     usual = {
         seat: _middle_frames([rows[seat] for rows in found.values() if seat in rows])
         for seat in {seat for rows in found.values() for seat in rows}
@@ -431,7 +203,8 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
 
     def by_person(values: dict[int, Any]) -> Any:
         """One person: the value itself. Several: by name."""
-        named_values = {names[reading.seats[seat].person]: value for seat, value in values.items()}
+        ranked = sorted(values, key=lambda seat: reading.seats[seat].lasts)
+        named_values = {names[reading.seats[seat].person]: values[seat] for seat in ranked}
         return next(iter(named_values.values())) if len(named_values) == 1 else named_values
 
     cameras: dict[str, Any] = {}
@@ -453,22 +226,25 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         else:
             for key in ("crops", "eyes_y", "face_y", "zoom_max"):
                 entry[key] = by_person({seat: usual[seat][key] for seat in seats})
-        cameras[_letter(number)] = entry
+        cameras[letter(number)] = entry
     if any(view.camera < 0 for view in reading.views):
         cameras[_TRANSITION] = {
             "what": "transition ou éclair, inutilisable", "who": UNKNOWN,
             "crops": {size: list(_WHOLE) for size in SIZES},
         }
     writing = read_writing(reading.views, reading.read, reading.person)
+    scenes = find_scenes(reading)
     shots = []
     for index, view in enumerate(reading.views):
         start, end = round(view.start / 1000, 2), round(view.end / 1000, 2)
         shot: dict[str, Any] = {
             "from": start, "to": end,
-            "camera": _letter(view.camera) if view.camera >= 0 else _TRANSITION,
+            "camera": letter(view.camera) if view.camera >= 0 else _TRANSITION,
             "speaks": _speaks(turns, start, end) if view.camera >= 0 else UNKNOWN,
             "crops": None, "note": "",
         }
+        if view.camera >= 0:
+            shot["scene"] = scenes[view.camera]
         if index in writing:
             shot["ecrit"] = bool(writing[index])
             if writing[index]:
@@ -498,7 +274,7 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
             pieces = parts(track, view.start, view.end)
             if len(pieces) > 1:
                 shot["parts"] = [
-                    {"from": _picture(a), "to": _picture(b), **_measure(
+                    {"from": _picture(a), "to": _picture(b), **measure(
                         [head for head in track if a <= head.ms < b] or track, picture)}
                     for a, b in pieces
                 ]
@@ -512,12 +288,16 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         spans = sorted(
             span for view in reading.views for sitter in view.sitters
             if reading.person(sitter) == person
-            for span in _closed(sitter.faces, reading.aspect, reading.pixels)
+            for span in closed_eyes(sitter.faces, reading.aspect, reading.pixels)
         )
-        if spans:
+        if spans and name != UNKNOWN:
             closed[name] = [list(span) for span in spans]
-    return {"cameras": cameras, "shots": shots, "turns": [list(turn) for turn in turns],
-            "closed": closed}
+    return {
+        "cameras": cameras, "shots": shots, "turns": [list(turn) for turn in turns],
+        "doubts": [[round(start / 1000, 2), round(end / 1000, 2)]
+                   for start, end in reading.doubts],
+        "closed": closed, "persons": persons_of(reading, names, writing, scenes),
+    }
 
 
 def _joined(rows: Iterable[dict[str, list[list[float]]]]) -> dict[str, list[list[float]]]:
@@ -615,7 +395,7 @@ async def _page(
     font = ImageFont.load_default(26)
     for place, number in enumerate(numbers):
         ms, faces = _shown(reading, number)
-        picture = path.with_name(f"camera-{_letter(number)}.jpg")
+        picture = path.with_name(f"camera-{letter(number)}.jpg")
         code, _, errors = await _run([
             get_settings().ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
             "-ss", f"{ms / 1000:.3f}", "-i", source, "-frames:v", "1",
@@ -631,13 +411,13 @@ async def _page(
         draw = ImageDraw.Draw(cell)
         faces.sort(key=lambda item: item[1].center_x)
         for rank, (seat, face) in enumerate(faces, start=1):
-            label = f"{_letter(number)}{rank}"
+            label = f"{letter(number)}{rank}"
             labels[label] = seat
             left, top = face.x * cell.width, face.y * cell.height
             right, low = left + face.width * cell.width, top + face.height * cell.height
             draw.rectangle((left, top, right, low), outline=(255, 214, 0), width=2)
             _tag(draw, label, left, low + 2, font)
-        _tag(draw, _letter(number), 6, 6, font)
+        _tag(draw, letter(number), 6, 6, font)
         page.paste(cell, ((place % _BOARD_COLUMNS) * width, (place // _BOARD_COLUMNS) * height))
     page.save(path, quality=90)
     return labels
@@ -677,8 +457,8 @@ def _apply_names(reading: Reading, answer: dict[str, Any], labels: dict[str, int
     if told:
         _forget_portraits(reading, set(labels.values()) - used, used)
         told = [[seat for seat in seats if reading.seats[seat].sitters] for seats in told]
-        reading.people = find_people(reading.seats, reading.cameras, _by_voice(reading), told)
-    names = [f"personne {number + 1}" for number in range(reading.people)]
+        reading.people = find_people(reading.seats, reading.cameras, by_voice(reading), told)
+    names = [_neutral(number) for number in range(reading.people)]
     taken: Counter[str] = Counter()
     for seats, name in zip(told, roles, strict=True):
         taken[name] += 1
@@ -686,12 +466,12 @@ def _apply_names(reading: Reading, answer: dict[str, Any], labels: dict[str, int
             name if taken[name] == 1 else f"{name} {taken[name]}")
     what, unusable = {}, set()
     for number in _worth_showing(reading):
-        row = (answer.get("cameras") or {}).get(_letter(number))
+        row = (answer.get("cameras") or {}).get(letter(number))
         if isinstance(row, dict):
             if text := " ".join(str(row.get("what") or "").split())[:120]:
                 what[number] = text
             if row.get("usable") is False and not any(
-                label.startswith(_letter(number)) and seat in used for label, seat in labels.items()
+                label.startswith(letter(number)) and seat in used for label, seat in labels.items()
             ):
                 unusable.add(number)
     return Named(tuple(names), what, frozenset(unusable))
@@ -709,7 +489,7 @@ def _forget_portraits(reading: Reading, left_out: set[int], named: set[int]) -> 
 
 
 async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) -> Named:
-    neutral = Named(tuple(f"personne {number + 1}" for number in range(reading.people)))
+    neutral = Named(tuple(map(_neutral, range(reading.people))))
     if ask is None or not reading.cameras:
         return neutral
     try:
@@ -728,15 +508,16 @@ async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) 
 # --- who speaks -----------------------------------------------------------------
 
 
-def _listen(reading: Reading, turns: Iterable[Sequence[Any]] | None) -> list[Turn]:
+def _listen(reading: Reading, turns: Iterable[Sequence[Any]] | None) -> None:
     """The turns of the people, heard here or taken from a diarization."""
     mouths = reading.mouths()
     if turns:
         rows = [(float(a) * 1000, float(b) * 1000, str(who)) for a, b, who, *_ in turns]
         whose = owners(rows, reading.heard, mouths, reading.people)
-        return [(a, b, whose[who]) for a, b, who in rows]
+        reading.turns, reading.doubts = [(a, b, whose[who]) for a, b, who in rows], []
+        return
     cuts = [view.start for view in reading.views]
-    return who_speaks(reading.heard, mouths, reading.people, cuts)
+    reading.turns, reading.doubts = who_speaks(reading.heard, mouths, reading.people, cuts)
 
 
 def _by_voice_time(reading: Reading) -> None:
@@ -852,11 +633,11 @@ async def plans_from(
 ) -> dict[str, Any]:
     reading = await asyncio.to_thread(read_report, report, source_height=source_height)
     reading.wanted = [(start * 1000, end * 1000) for start, end in spans or []]
-    reading.turns = await asyncio.to_thread(_listen, reading, turns)
+    await asyncio.to_thread(_listen, reading, turns)
     _by_voice_time(reading)
     named = await _named(reading, source, workdir, ask)
     if ask is not None:  # the people may have been joined otherwise
-        reading.turns = await asyncio.to_thread(_listen, reading, turns)
+        await asyncio.to_thread(_listen, reading, turns)
     return await asyncio.to_thread(write_plans, reading, named)
 
 

@@ -65,6 +65,10 @@ _COMPARED = 12  # shots of a camera a new one is compared with, the longest firs
 _SPREAD = ((28.0, 6.0, 6.0), (32.0, 6.0, 6.0), (35.0, 7.0, 7.0))
 _PART_WEIGHT = (1.0, 0.7, 2.0)
 _ALIKE = 1.15  # mean difference, in these units, under which two faces may be one person
+# Two cameras that do not answer each other may show another day: a photograph, a piece of a TV
+# show. The same clothes are then nearly the same colours. Measured on three talks: under 0.55 for
+# the same person, over 0.75 for four archive pictures that had been given to somebody else.
+_ALIKE_ELSEWHERE, _ANSWERS = 0.6, 4  # the second one: cuts from one camera to the other
 _UNSEEN = 1.5  # what it is worth when the colours of one of them were never measured
 # Somebody named is recognised by their clothes under this difference and within this time, when
 # everybody else is this many times further.
@@ -470,6 +474,7 @@ def find_people(
         (a.seat, b.seat) for views in cameras for view in views
         for a in view.sitters for b in view.sitters if a is not b
     }
+    answers = cuts_between(view for views in cameras for view in views)
     named = [list(group) for group in told or () if group]
     known = {index for group in named for index in group}
     left = [index for index, seat in enumerate(seats) if seat.sitters and index not in known]
@@ -488,7 +493,12 @@ def find_people(
         apart = voices_apart(seats[a], seats[b]) if colours < 2 * _ALIKE else None
         if apart is not None and apart >= _OTHER_VOICE:
             return math.inf, worth
-        return colours * (0.6 if apart is not None and apart <= _SAME_VOICE else 1) * worth, worth
+        if apart is not None and apart <= _SAME_VOICE:
+            colours *= 0.6
+        one, other = seats[a].camera, seats[b].camera
+        if one != other and answers[min(one, other), max(one, other)] < _ANSWERS:
+            colours *= _ALIKE / _ALIKE_ELSEWHERE
+        return colours * worth, worth
 
     # Between two groups: the sum over their seats, so that joining them is an addition.
     gaps = {(i, j): between(groups[i][0], groups[j][0])
@@ -516,6 +526,15 @@ def find_people(
         for index in group:
             seats[index].person = person
     return len(groups)
+
+
+def cuts_between(views: Iterable[View]) -> Counter[tuple[int, int]]:
+    """How many times the source goes from one camera to another, somebody in both."""
+    shown = sorted((view for view in views if view.camera >= 0 and view.sitters),
+                   key=lambda view: view.start)
+    return Counter(
+        (min(a.camera, b.camera), max(a.camera, b.camera)) for a, b in pairwise(shown)
+        if a.camera != b.camera)
 
 
 def _dressed_like(

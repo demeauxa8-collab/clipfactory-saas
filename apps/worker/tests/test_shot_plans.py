@@ -1,115 +1,19 @@
 """The shot map of a source nobody opened (pipeline/shot_plans.py and shot_cameras.py).
 
-A made-up interview stands for the video: two people, three cameras, lips, voices, eyelids
-and a lamp whose light changes during the afternoon. The tool that measures a real one is in
-Swift and is not covered here.
+The made-up interview of interview_story.py stands for the video. The tool that measures a real
+one is in Swift and is not covered here.
 """
 
 import asyncio
 import json
-import random
 from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
+from interview_story import made, talk
 
 from app.pipeline import shot_plans
-from app.pipeline.shot_plans import BOTH, plans_from, read_plans
-
-STEP = 1000 / 6
-VOICES = ((1.0, -0.5, 0.3, 0.0), (-0.2, 0.7, -0.6, 0.5))
-CLOTHES = (((60, 128, 128), (140, 118, 146), (200, 126, 130)),
-           ((25, 128, 128), (110, 118, 142), (40, 128, 128)))
-# Who each camera shows, where, how large: a face for each, and two of them in the wide one.
-CAMERAS = {"guest": {0: (0.55, 0.30)}, "host": {1: (0.42, 0.30)},
-           "wide": {1: (0.25, 0.12), 0: (0.75, 0.12)}}
-
-
-class Interview:
-    """``shots``: camera, seconds, who speaks."""
-
-    def __init__(self, shots, *, seed=4, sun=0.0):
-        self.draw = random.Random(seed)
-        self.decors = {name: [self.draw.uniform(40, 200) for _ in range(144)]
-                       for name in CAMERAS}
-        self.tints = {name: [self.draw.uniform(120, 136) for _ in range(24)] for name in CAMERAS}
-        self.shots, at = [], 0.0
-        for camera, lasts, speaks in shots:
-            self.shots.append((at, at + lasts, camera, speaks))
-            at += lasts
-        self.lasts, self.sun = at, sun
-        self.closed = ()  # seconds: when the guest's eyes are closed
-        self.shift = lambda ms: 0.0  # how far the guest moved
-        self.writing = {}  # camera -> the lines read in it
-        self.portrait = False  # a printed face beside the guest
-
-    def speaker(self, seconds):
-        return next(who for start, end, _, who in self.shots if start <= seconds < end)
-
-    def face(self, who, ms, x, tall, speaks, both):
-        x += self.shift(ms) if who == 0 else 0.0
-        x += self.draw.gauss(0, 0.002)
-        wide, top = tall * 9 / 16, 0.24 + self.draw.gauss(0, 0.002)
-        shut = who == 0 and any(a <= ms / 1000 < b for a, b in self.closed)
-        lid = 0.01 if shut else 0.045 + self.draw.gauss(0, 0.002)
-        eyes = top + 0.3 * tall
-        return {
-            "box": [x - wide / 2, top, wide, tall], "confidence": 1, "yaw": 0,
-            "eyes": [[x - 0.2 * wide, eyes], [x + 0.2 * wide, eyes]],
-            "mouth": self.draw.uniform(0.02, 0.12) if speaks else 0.02,
-            "marks": {"lids": [lid, lid], "chin": [x, top + 1.1 * tall]},
-            "head": [x - 0.6 * wide, top - 0.45 * tall, x + 0.6 * wide],
-            "colours": [list(part) for part in CLOTHES[who]],
-            **({"stir": [6.0 if speaks else 0.6, 0.6]} if both else {}),
-        }
-
-    def report(self, windows=None, pace=6.0):
-        windows = windows or [(0.0, self.lasts)]
-        out = []
-        for start, end in windows:
-            frames, ms = [], start * 1000
-            while ms < end * 1000 - 1:
-                _, _, camera, speaks = next(
-                    shot for shot in self.shots if shot[0] <= ms / 1000 < shot[1])
-                people = CAMERAS[camera]
-                sun = self.sun * ms / 1000 / self.lasts
-                faces = [self.face(who, ms, x, tall, who == speaks, len(people) > 1)
-                         for who, (x, tall) in people.items()]
-                if self.portrait and camera == "guest":
-                    printed = self.face(0, ms, 0.85, 0.12, False, False)
-                    printed["box"] = [0.82, 0.3, 0.0675, 0.12]
-                    printed["marks"]["lids"] = [0.04, 0.04]
-                    faces.append(printed)
-                frames.append({
-                    "ms": round(ms, 1), "faces": faces,
-                    "tones": [*(value + sun + self.draw.gauss(0, 2)
-                                for value in self.decors[camera]), *self.tints[camera]],
-                    "text": self.writing.get(camera, []),
-                })
-                ms += 1000 / pace
-            changes = [
-                {"ms": begins * 1000, "before_ms": begins * 1000 - 40, "amount": 40.0,
-                 "usual": 1.0} for begins, *_ in self.shots if start < begins < end]
-            voice = []
-            for step in range(round((end - start) * 10)):
-                who = self.speaker(min(self.lasts - 0.01, start + (step + 0.5) / 10))
-                voice.append([10.0, *(v + self.draw.gauss(0, 0.6) for v in VOICES[who])])
-            out.append({"start_ms": start * 1000, "end_ms": end * 1000, "frames": frames,
-                        "changes": changes, "voice": voice})
-        return {"version": 3, "decoder": "test", "width": 1280, "height": 720, "windows": out}
-
-
-def talk():
-    """Three minutes and a half: the wide camera comes back, always with somebody to hear."""
-    return Interview([
-        ("guest", 30, 0), ("host", 6, 1), ("guest", 40, 0), ("wide", 8, 1), ("wide", 0.2, 0),
-        ("guest", 35, 0), ("host", 8, 1), ("wide", 9, 0), ("guest", 45, 0), ("host", 20, 1),
-        ("wide", 7, 1), ("guest", 20, 0),
-    ])
-
-
-def made(show, tmp_path, *, report=None, **kwargs):
-    return asyncio.run(plans_from(report or show.report(), workdir=tmp_path, **kwargs))
+from app.pipeline.shot_plans import BOTH, read_plans
 
 
 def test_the_map_of_an_interview_nobody_named(tmp_path):
@@ -215,7 +119,7 @@ def undrawn():
         for number in shot_plans._worth_showing(reading):
             _, faces = shot_plans._shown(reading, number)
             ranked = sorted(faces, key=lambda row: row[1].center_x)
-            labels |= {f"{shot_plans._letter(number)}{k + 1}": seat
+            labels |= {f"{shot_plans.letter(number)}{k + 1}": seat
                        for k, (seat, _) in enumerate(ranked)}
         return [folder / "cameras.jpg"], labels
     return boards

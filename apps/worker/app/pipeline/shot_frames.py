@@ -255,6 +255,22 @@ def _without_logo(
     return frame
 
 
+def together(extents: Sequence[Extent], picture: Picture) -> Crop | None:
+    """One frame for several people, when all the heads fit in it whole."""
+    left, right = min(e.left for e in extents), max(e.right for e in extents)
+    whole = Extent(
+        left, right, (min(e.face[0] for e in extents), max(e.face[1] for e in extents)),
+        min(e.crown for e in extents), min(e.forehead for e in extents),
+        max(e.chin for e in extents), (left + right) / 2,
+        median(e.eyes for e in extents), max(e.height for e in extents))
+    zoom = _zoom_that_holds(
+        whole, picture, top=_SNUG_TOP, chin=_SNUG_CHIN, crown=whole.crown, back=1.0)
+    if picture.width * (1 - 2 * _SIDE) < right - left:
+        return None
+    zoom = min(max(1.0, zoom), picture.closest, _HEAD["medium"] / max(0.02, whole.height))
+    return _frame(whole, max(1.0, zoom), picture, eyes=_EYES, chin=_SNUG_CHIN, top=_SNUG_TOP)
+
+
 def closest(extent: Extent, frame: Crop, picture: Picture) -> float:
     """How far an editor may come closer around the centre of this frame before it cuts the
     hair, the chin or a side of the face."""

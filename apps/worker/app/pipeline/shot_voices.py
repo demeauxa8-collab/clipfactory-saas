@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from itertools import accumulate, pairwise
 from statistics import fmean, median
@@ -49,6 +49,11 @@ _NO_VOICE = -2.5  # somebody whose voice was never learnt
 _CHANGE, _CHANGE_PAUSE, _CHANGE_SILENCE, _CHANGE_CUT = 5.0, 3.2, 1.7, 2.6
 _SILENCE_STEPS = 3.5
 _BRIDGE_MS, _SHORTEST_MS = 1200, 300
+_PASSING = 0.02  # somebody seen for a smaller share than this is not one of the two who talk
+# What the lips and the voice say over 1.7 seconds, in log-odds, under which the answer is a
+# doubt. Measured on two talks checked by eye: six of the seven places where the wrong person was
+# named, or where nobody could tell, are under it, with 2 to 5 % of the speech.
+_DOUBT, _DOUBT_STEPS, _DOUBT_GAP_MS = 4.0, 8, 500
 _SURE = 1.5  # how much a voice leads, in log-odds, on a step that may teach
 _CUE_LEAST, _CUE_MOST = 40, 3.0  # steps that teach small lips; the most one proof is worth
 
@@ -401,19 +406,22 @@ def _path(rows: Sequence[Sequence[float]], costs: Sequence[float]) -> list[int]:
 
 def who_speaks(
     heard: Heard, mouths: Mouths, people: int, cuts: Sequence[float] = ()
-) -> list[Turn]:
-    """The turns of ``people`` persons, numbered from 0; -1 for a voice of nobody seen."""
+) -> tuple[list[Turn], list[tuple[float, float]]]:
+    """The turns of ``people`` persons, numbered from 0; -1 for a voice of nobody seen. Then
+    the moments of these turns when neither the lips nor the voice were clear."""
     if not len(heard) or not people:
-        return []
+        return [], []
     nobody = people  # one more: somebody who is never in the picture
+    shown = Counter(who for row in mouths.seen.values() for who in row)
+    talk = [who for who, steps in shown.items() if steps >= _PASSING * max(shown.values())]
     taught: dict[int, list[int]] = defaultdict(list)
     for step in list(mouths.seen):
         if (who := mouths.alone(step)) is not None:
             taught[who].append(step)
         elif quiet := mouths.silent(step):
-            if people == 2 and len(quiet) == 1:
-                taught[1 - quiet[0]].append(step)
-            elif len(quiet) == people:
+            if len(talk) == 2 and len(quiet) == 1 and quiet[0] in talk:
+                taught[talk[1 - talk.index(quiet[0])]].append(step)
+            elif set(talk) <= set(quiet):
                 taught[nobody].append(step)
     if nobody in taught:
         # Lips that were not well seen look silent too: another voice has to be heard.
@@ -427,6 +435,7 @@ def who_speaks(
     states = [*range(people), *([nobody] if nobody in taught else [])]
     costs = _changes(heard, cuts)
     path: list[int] = []
+    rows: list[list[float]] = []
     for _ in range(2):
         voices = Voices(heard, taught)
         said = [voices.says(step) if heard.speech[step] and len(voices.known) > 1 else {}
@@ -459,13 +468,35 @@ def who_speaks(
                if len(taught[who]) >= _LEAST_TAUGHT):
             break
         taught = again
-    return _turns(heard, [states[who] if states[who] != nobody else -1 for who in path])
+    turns = _turns(heard, [states[who] if states[who] != nobody else -1 for who in path])
+    return turns, _doubts(heard, rows, path)
 
 
 def _lead(values: Iterable[float]) -> float:
     """How far the best of them is ahead of the next one."""
     first, second = sorted(values, reverse=True)[:2]
     return first - second
+
+
+def _doubts(
+    heard: Heard, rows: Sequence[Sequence[float]], path: Sequence[int]
+) -> list[tuple[float, float]]:
+    """When the one who was chosen is hardly ahead of the others."""
+    if not rows or len(rows[0]) < 2:
+        return []
+    sums = [0.0, *accumulate(
+        row[who] - max(value for other, value in enumerate(row) if other != who)
+        for row, who in zip(rows, path, strict=True))]
+    out: list[list[float]] = []
+    for step, ms in enumerate(heard.times):
+        first, last = max(0, step - _DOUBT_STEPS), min(len(rows), step + _DOUBT_STEPS + 1)
+        if not heard.speech[step] or sums[last] - sums[first] >= _DOUBT:
+            continue
+        if out and ms - STEP_MS / 2 - out[-1][1] <= _DOUBT_GAP_MS:
+            out[-1][1] = ms + STEP_MS / 2
+        else:
+            out.append([ms - STEP_MS / 2, ms + STEP_MS / 2])
+    return [(start, end) for start, end in out if end - start >= _SHORTEST_MS]
 
 
 def _turns(heard: Heard, path: Sequence[int]) -> list[Turn]:
