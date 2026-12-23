@@ -124,12 +124,13 @@ media an attachment: a preview URL always plays inline.
 
 A trial account can open a checkout. `/billing/checkout` answers 422
 `subscription_exists` (manage it in `/billing/portal`) while the account has a
-subscription that is trialing, active, past due, unpaid or paused, or one still
-incomplete from the last 24 hours, and 422 `payment_received` when Stripe has a
-paid subscription this database does not know yet: `/billing/sync` applies it, the
-billing page calls it by itself. Checkouts of one account are serialised by a
-lock, and each new one expires the account's Checkout sessions still open, so
-two tabs can never both be paid.
+subscription that is trialing, active, past due, unpaid or paused, and 422
+`payment_received` when Stripe has a paid subscription this database does not know
+yet: `/billing/sync` applies it, the billing page calls it by itself. Checkouts of
+one account are serialised by a lock, and each new one expires the account's
+Checkout sessions still open, so two tabs can never both be paid, and a refused
+card or an abandoned 3-D Secure (an `incomplete` subscription) can be tried again
+at once.
 
 Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
 to five sources per series. Starter costs 29 EUR/month, grants 300 credits and

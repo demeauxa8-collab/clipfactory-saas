@@ -136,7 +136,7 @@ async def test_simultaneous_checkouts_leave_one_payable_session(
     assert stripe_checkout.customers == 1
 
 
-@pytest.mark.parametrize("status", ["active", "past_due", "unpaid", "paused", "incomplete"])
+@pytest.mark.parametrize("status", ["active", "past_due", "unpaid", "paused"])
 async def test_an_existing_subscription_sends_the_buyer_to_the_portal(
     db_pool, trial_buyer, stripe_checkout, status
 ):
@@ -153,17 +153,20 @@ async def test_an_existing_subscription_sends_the_buyer_to_the_portal(
     assert stripe_checkout.sessions == {}
 
 
-async def test_an_old_incomplete_subscription_no_longer_blocks(
-    db_pool, trial_buyer, stripe_checkout
-):
+async def test_a_refused_card_can_be_tried_again(db_pool, trial_buyer, stripe_checkout):
+    """A refused card leaves an incomplete subscription on the session. The buyer comes back,
+    clicks again and was told "you already have a subscription" for a day."""
+    await checkout(db_pool, trial_buyer)
     async with db_pool.acquire() as conn:
         await conn.execute(
-            """insert into subscriptions
-                 (user_id, plan_code, status, stripe_subscription_id, created_at)
-               values ($1, 'starter', 'incomplete', 'sub_stale', now() - interval '2 days')""",
+            """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
+               values ($1, 'starter', 'incomplete', 'sub_refused')""",
             trial_buyer,
         )
-    assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_1"
+    stripe_checkout.subscriptions.append(("cus_1", "incomplete"))
+    assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_2"
+    # The first page is closed: the refused attempt can no longer be paid as well.
+    assert stripe_checkout.open_sessions() == ["cs_2"]
 
 
 async def test_a_session_paid_in_another_tab_meanwhile_stops_the_new_checkout(

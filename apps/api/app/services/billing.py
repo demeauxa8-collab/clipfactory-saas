@@ -77,16 +77,9 @@ TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     TimeoutError,
 )
 
-# Statuses that already hold a subscription: a second checkout is refused. A
-# subscription stuck in 'incomplete' blocks for a day, while its payment may
-# still be confirmed.
-_CHECKOUT_BLOCKING_SQL = """
-    select status::text from subscriptions
-     where user_id = $1
-       and (status in ('trialing', 'active', 'past_due', 'unpaid', 'paused')
-            or (status = 'incomplete' and created_at > now() - interval '1 day'))
-     limit 1
-"""
+# Statuses that already hold a subscription: a second checkout is refused. Not
+# 'incomplete', which a refused card or an unanswered 3-D Secure leaves behind: its Checkout
+# session is closed before a new one opens, so both can never be paid.
 _CHECKOUT_BLOCKING_STATUSES = ("trialing", "active", "past_due", "unpaid", "paused")
 
 _LIVE_STATUSES = ("trialing", "active", "past_due")
@@ -235,7 +228,11 @@ async def create_checkout_url(
     async with conn.transaction():
         await conn.execute(lock, f"checkout:{user_id}")
         # The free trial has no subscription row, so trial accounts can buy.
-        if await conn.fetchrow(_CHECKOUT_BLOCKING_SQL, user_id):
+        if await conn.fetchrow(
+            "select 1 from subscriptions where user_id = $1 and status::text = any($2) limit 1",
+            user_id,
+            _CHECKOUT_BLOCKING_STATUSES,
+        ):
             raise _subscription_exists()
         # Only the newest session can be paid: an older one left open in another tab
         # would otherwise become a second subscription.
