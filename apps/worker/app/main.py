@@ -23,6 +23,9 @@ from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
 log = structlog.get_logger()
 
 JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
+# A Redis that takes the connection and never answers must not hold the videos waiting in
+# Postgres.
+REDIS_TIMEOUT_SECONDS = 5.0
 
 # Customers with a paid plan first: a burst of free trials must not make them wait.
 # Then first come, first served, except a video already restarted twice: it may be
@@ -80,7 +83,12 @@ async def _run_until_stop(
 async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> None:
     settings = get_settings()
     pool = get_pool()
-    client = redis_async.from_url(settings.redis_url, decode_responses=True)
+    client = redis_async.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
+        socket_timeout=settings.worker_poll_interval + REDIS_TIMEOUT_SECONDS,
+    )
     status = WorkerStatus(client)
 
     async def run(job_id: str) -> None:
