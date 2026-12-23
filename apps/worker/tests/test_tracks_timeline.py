@@ -98,6 +98,28 @@ def test_a_card_says_what_is_wrong_with_it():
         ("words_out_of_order", "cards[0].words")]
 
 
+def test_the_words_of_a_caption_are_its_text_as_it_is_spelled():
+    def caption(*words, **changes):
+        words = [{"at": at, "text": text} for at, text in words]
+        return lambda raw: raw["captions"][0].update(
+            {"at": 1000, "until": 1085, "text": "j'ai dit non", "words": words} | changes)
+
+    raw = copy.deepcopy(GOOD)
+    caption((1000, "J\u2019ai"), (1040, "dit"), (1082, "non !"))(raw)
+    [item] = read_timeline(raw).captions
+    assert (item.first, item.last, item.text) == (25, 27, "j'ai dit non")
+    # The last one starts and ends within one frame, the one the caption stops on.
+    assert [(word.first, word.text) for word in item.words] == [
+        (25, "J\u2019ai"), (26, "dit"), (26, "non !")]
+    for nothing in ({"words": None}, {"words": []}):
+        caption(**nothing)(raw)
+        assert read_timeline(raw).captions[0].words == ()
+    assert refused(caption((1000, "j'ai"), (1040, "dit"), (1080, "oui"))) == [
+        ("words_say_something_else", "captions[0].words")]
+    assert refused(caption((1000, "j'ai"), (1040, "dit"), (1160, "non"))) == [
+        ("outside_its_sentence", "captions[0].words[2].at")]
+
+
 def test_a_black_is_a_blink_not_a_breakdown():
     def black(until):
         return lambda raw: raw.update(blacks=[{"at": 400, "until": until}])

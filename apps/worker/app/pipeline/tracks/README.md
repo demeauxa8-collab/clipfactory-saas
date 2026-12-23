@@ -25,7 +25,7 @@ every fault it has: `voice[1]: two_voices_at_once (at 1880 ms)`. Nothing is repa
 | `voice` | `at, from, to, gain_db, tone` | A cut goes to the quietest spot within 40 ms, without moving the rest. A hole is filled with the room. `tone: "phone"` keeps 380 to 3,100 Hz, as loud as before. |
 | `pictures` | `at, until, from, crop, zoom_to, speed, freeze, mirror, writing, punch, look, enter, stack` | They follow each other without a hole. `crop` is the centre and the zoom: `[0.5, 0.4, 1.3]`. `look`: `none`, `bw`, `alarm`. `enter`: `cut`, `flash`. `stack`: two views `{from, crop, share, mirror, writing, …}`. |
 | `bands` | `at, until, text, y, size, bare` | The strip people write on their stories. |
-| `captions` | `at, until, text, y, size, style` | `word`, `big` (it pops), `direction` (yellow). `y` is the middle of the line, `size` its height. |
+| `captions` | `at, until, text, y, size, style, words` | `word`, `big` (it pops), `direction` (yellow). `y` is the middle of the line, `size` its height. `words`: the same text as it is spelled, `[{at, text}]`, each when it is said. |
 | `cards` | `at, until, on, words[{at, text}]` | A sentence alone on the screen, 0.4 to 3 s. `on`: `black` or `face`. Each word lands when it is said. |
 | `blacks` | `at, until` | The screen goes out, the voice goes on, 0.12 to 1.5 s. |
 | `rewinds` | `at, until, to` | What was seen runs back on tape down to `to` (0: the first image), 0.2 to 1.2 s, with its sound. Leave a hole in the voice, and let a picture run under it. |

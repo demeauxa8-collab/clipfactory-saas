@@ -112,6 +112,12 @@ class Band:
 
 
 @dataclass(frozen=True)
+class Word:
+    first: int
+    text: str
+
+
+@dataclass(frozen=True)
 class Caption:
     first: int
     last: int
@@ -119,12 +125,7 @@ class Caption:
     y: int                    # the middle of its line
     size: int
     style: Style
-
-
-@dataclass(frozen=True)
-class Word:
-    first: int
-    text: str
+    words: tuple[Word, ...] = ()   # the same text as it is spelled, each word when it is said
 
 
 @dataclass(frozen=True)
@@ -404,17 +405,23 @@ def read_timeline(raw: object) -> Timeline:
 
     def caption(fields: _Fields) -> Caption:
         first, last = span(fields)
-        return Caption(first, last, fields.text("text", 80), round(fields.number("y", 0, HEIGHT)),
+        text = fields.text("text", 80)
+        words = said(fields, first, last, 16) if fields.left.get("words") else ()
+        fields.take("words", None)
+        if words and _letters(" ".join(word.text for word in words)) != _letters(text):
+            fields.fail("words_say_something_else", field="words")
+        return Caption(first, last, text, round(fields.number("y", 0, HEIGHT)),
                        round(fields.number("size", 16, 400, 64)),
-                       fields.choice("style", STYLES, "unknown_style", "word"))
+                       fields.choice("style", STYLES, "unknown_style", "word"), words)
 
     def said(fields: _Fields, first: int, last: int, most: int) -> tuple[Word, ...]:
         """The words of a sentence, each on the frame it is said."""
         def word(item: _Fields) -> Word:
             at = _frame(item.ms("at"), fps)
-            if not first <= at < last:
+            if not first - 1 <= at <= last:
                 item.fail("outside_its_sentence", field="at")
-            return Word(at, item.text("text", 40).strip())
+            # One frame away is a rounding: a very short word has the frame its sentence ends on.
+            return Word(min(last - 1, max(first, at)), item.text("text", 40).strip())
 
         words = tuple(fields.items("words", word, needed=True))
         if not 1 <= len(words) <= most:
@@ -498,6 +505,11 @@ def read_timeline(raw: object) -> Timeline:
 
 def _frame(ms: float, fps: int) -> int:
     return math.floor(ms * fps / 1000 + 0.5)
+
+
+def _letters(text: str) -> str:
+    """What two spellings of the same words have in common."""
+    return "".join(letter for letter in text.casefold() if letter.isalnum())
 
 
 def _check_voice(line: Timeline, faults: list[Fault]) -> None:
