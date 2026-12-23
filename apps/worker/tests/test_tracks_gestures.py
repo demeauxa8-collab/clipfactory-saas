@@ -94,11 +94,13 @@ async def test_a_card_over_a_face_leaves_it_in_the_dark(numbered, tmp_path):
 
 @pytest.mark.parametrize("words", [
     ("non",), ("je", "ne", "sais", "pas"), ("anticonstitutionnellement",),
+    ("entre", "40 000", "et", "50 000"),
     tuple("on ne lui a jamais dit pourquoi elle est partie ce soir là sans un mot".split()),
 ])
 def test_a_card_is_large_and_stays_clear_of_the_buttons(words):
     rows, size = card_layout(words)
-    assert [word for row in rows for word in row] == list(words)
+    # One place for each word that is said: a number with a space in it is one word.
+    assert [word.replace("\u00a0", " ") for row in rows for word in row] == list(words)
     assert size >= (64 if len(words) > 1 else 40)
     assert max(width(" ".join(row), "bold", size) for row in rows) <= _CARD_WIDE * 1.05
     assert _CARD_LEFT + _CARD_WIDE <= 960
