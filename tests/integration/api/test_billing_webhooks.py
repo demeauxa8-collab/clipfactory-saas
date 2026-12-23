@@ -14,6 +14,7 @@ import time
 from types import SimpleNamespace
 from uuid import uuid4
 
+import asyncpg
 import httpx
 import pytest
 import pytest_asyncio
@@ -311,6 +312,31 @@ async def test_pro_renewal_then_scheduled_downgrade(db_pool, customer, stripe_no
         (300, "subscription_grant"), (700, "upgrade_grant"),
         (1000, "subscription_renewal"), (300, "subscription_renewal"),
     ]
+
+
+async def test_an_account_goes_only_once_stripe_has_stopped_charging_it(
+    db_pool, customer, stripe_now
+):
+    """Deleting the account, or the row alone, does not stop a subscription at Stripe."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    async with db_pool.acquire() as conn:
+        for status in ("active", "past_due", "unpaid", "paused", "incomplete"):
+            await conn.execute("update subscriptions set status = $1::text::subscription_status",
+                               status)
+            for deletion in ("delete from auth.users where id = $1",
+                             "delete from subscriptions where user_id = $1"):
+                with pytest.raises(asyncpg.RestrictViolationError, match="sub_1"):
+                    await conn.execute(deletion, customer)
+        assert await conn.fetchval("select count(*) from profiles where user_id = $1", customer)
+
+    stripe_now["sub_1"] = subscription("price_starter", status="canceled")
+    await deliver(db_pool, signed("customer.subscription.deleted", stripe_now["sub_1"]))
+    async with db_pool.acquire() as conn:
+        # A plan opened by hand, which Stripe does not know, holds nothing back.
+        await conn.execute("insert into subscriptions (user_id, plan_code, status) "
+                           "values ($1, 'pro', 'active')", customer)
+        await conn.execute("delete from auth.users where id = $1", customer)
+        assert await conn.fetchval("select count(*) from subscriptions") == 0
 
 
 async def test_another_sale_on_the_invoice_does_not_hide_the_plan(
@@ -876,8 +902,9 @@ async def test_a_subscriber_is_never_dropped_on_a_doubt(
         assert await jobs_svc._active_subscription(conn, str(customer)) is not None
 
 
+@pytest.mark.parametrize("path", ["/jobs", "/series"])
 async def test_someone_who_paid_launches_a_video_before_the_webhook(
-    db_pool, customer, stripe_now, monkeypatch
+    db_pool, customer, stripe_now, monkeypatch, path
 ):
     """Paid, closed the tab, came back to a campaign: refused as a trial already used."""
     async with db_pool.acquire() as conn:
@@ -892,23 +919,17 @@ async def test_someone_who_paid_launches_a_video_before_the_webhook(
         monkeypatch.setattr(module, "get_pool", lambda: db_pool)
         monkeypatch.setattr(module.analytics, "fire_and_forget", lambda call: call.close())
     videos = [f"https://www.youtube.com/watch?v=videonumbe{n}" for n in (1, 2)]
-    doors = {"/jobs": {"source_url": videos[0]}, "/series": {"source_urls": videos}}
+    source = {"/jobs": {"source_url": videos[0]}, "/series": {"source_urls": videos}}[path]
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as client:
-        async def ask(path):
+        async def ask():
             return (await client.post(path, json={
-                "campaign_id": campaign, "target_clip_count": 1, **doors[path],
+                "campaign_id": campaign, "target_clip_count": 1, **source,
             })).status_code
 
-        for path in doors:
-            async with db_pool.acquire() as conn:  # nothing known here yet
-                await conn.execute("delete from jobs")
-                await conn.execute("delete from subscriptions")
-                await conn.execute("delete from credit_ledger")
-            stripe_now.clear()
-            assert await ask(path) == 422
-            paid_at_stripe(stripe_now)
-            assert await ask(path) == 201
+        assert await ask() == 422  # nothing known here yet, nor at Stripe
+        paid_at_stripe(stripe_now)
+        assert await ask() == 201
 
 
 async def test_a_stuck_stripe_leaves_the_other_pages_a_connection(db_pool, monkeypatch):

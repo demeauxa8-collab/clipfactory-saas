@@ -12,6 +12,7 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
 - `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan ; `credit_ledger.stripe_invoice_id`, la facture payée derrière un crédit, ou derrière son retrait quand l'argent repart. Les crédits de la version précédente n'ont ni période ni facture : l'API les compte à la date de leur écriture la première fois qu'elle revoit l'abonnement, sans reprise à lancer.
 - `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
+- `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
 
 ## Overview
 
