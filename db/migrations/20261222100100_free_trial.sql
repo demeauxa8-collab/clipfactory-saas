@@ -1,5 +1,5 @@
 -- Free trial: one video on the house. The pipeline runs in full and every clip
--- can be previewed; downloading the files needs a paid plan.
+-- can be watched in a marked copy; the files themselves need a paid plan.
 --
 -- The trial is an entitlement, not a Stripe subscription, so it never blocks a
 -- checkout and never looks like a paying customer:
@@ -40,6 +40,10 @@ on conflict (code) do update
 --    (20260907150016), so this column is read-only for them.
 -- -------------------------------------------------------------
 alter table public.profiles add column if not exists trial_granted_at timestamptz;
+
+-- The marked copy the worker makes of each clip of a trial. An account on the trial is
+-- given a link to it, never to r2_key.
+alter table public.clips add column if not exists preview_r2_key text;
 
 -- -------------------------------------------------------------
 -- 3. Domains that never get a trial. Disposable inboxes, plus the reserved

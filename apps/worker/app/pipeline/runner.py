@@ -114,6 +114,7 @@ from .transcribe import (
     transcript_to_timestamped_lines,
     words_in_window,
 )
+from .trial_preview import render_trial_preview
 from .verify import verify_arcs
 from .video_map import build_video_map
 from .vision import deep_vision_for_arc
@@ -860,7 +861,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                    order by s.current_period_end desc nulls last, s.created_at desc limit 1""",
                 user_id,
             )
-            if plan is None:
+            on_trial = plan is None
+            if on_trial:
                 plan = await trial_plan_limits(conn, user_id)
             if plan is None:
                 raise PipelineFailure("no_active_subscription", "check_plan", "No active plan.")
@@ -1143,6 +1145,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 )
                 continue
             out_clip = os.path.join(workdir, f"clip_{candidate_idx}.mp4")
+            preview = os.path.join(workdir, f"clip_{candidate_idx}.preview.mp4")
             try:
                 guarded: set[int] = set()
                 if not await _guard_black_open(
@@ -1185,6 +1188,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                     source_sha256=source_digest,
                     extra_manifest={"leads": [asdict(lead) for lead in leads]},
                 )
+                if on_trial:
+                    await render_trial_preview(out_clip, preview)
             except (ClipRejected, FFmpegError) as exc:
                 render_outcomes.append(
                     {
@@ -1231,6 +1236,10 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 upload_file, delivered.manifest_path, manifest_key, "application/json"
             )
             ctx.storage_bytes += bytes_uploaded
+            preview_key = None
+            if on_trial:
+                preview_key = clip_key.removesuffix(".mp4") + ".preview.mp4"
+                ctx.storage_bytes += await asyncio.to_thread(upload_file, preview, preview_key)
 
             start_seconds, end_seconds = _edited_span_seconds(cand)
 
@@ -1242,13 +1251,13 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                        visual_summary, transcript_excerpt,
                        start_seconds, end_seconds, score_total, score_breakdown,
                        segments, rendered_duration_seconds,
-                       r2_key, bytes, width, height)
+                       r2_key, bytes, width, height, preview_r2_key)
                     select
                        $1, $2, $3, $4, $5, $6,
                        $7, $8,
                        $9, $10, $11, $12::jsonb,
                        $13::jsonb, $14,
-                       $15, $16, 1080, 1920
+                       $15, $16, 1080, 1920, $18
                     from jobs where id = $1 and worker_id = $17 and status = 'rendering'
                     returning id
                     """,
@@ -1271,6 +1280,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                     clip_key,
                     bytes_uploaded,
                     token,
+                    preview_key,
                 )
                 if saved is None:
                     raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")

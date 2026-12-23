@@ -24,6 +24,7 @@ def local_media(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(storage, "get_settings", lambda: settings)
     (tmp_path / "clips").mkdir()
     (tmp_path / "clips" / "0.mp4").write_bytes(b"rendered clip")
+    (tmp_path / "clips" / "0.preview.mp4").write_bytes(b"marked preview")
     app = FastAPI()
     app.include_router(media.router)
     return TestClient(app)
@@ -31,7 +32,8 @@ def local_media(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def owned_row(**overrides):
     return {
-        "r2_key": "clips/0.mp4", "idx": 0, "title": "Le jour où tout a basculé",
+        "r2_key": "clips/0.mp4", "preview_r2_key": "clips/0.preview.mp4",
+        "idx": 0, "title": "Le jour où tout a basculé",
         "campaign_name": "Podcast Été 2027", "trial_locked": False, **overrides,
     }
 
@@ -89,14 +91,29 @@ def test_download_filename_stays_within_eighty_ascii_characters():
 
 @pytest.mark.asyncio
 async def test_preview_plays_inline_and_is_not_a_download(local_media, clip_row):
-    for locked in (False, True):  # trial accounts preview too
+    # A trial account watches its marked copy, a paying one the clip itself.
+    for locked, content in ((False, b"rendered clip"), (True, b"marked preview")):
         clip_row["row"] = owned_row(trial_locked=locked)
         preview = await clips.preview_clip("clip-1", USER)
         assert "dl=" not in preview.url
         response = local_media.get(preview.url)
         assert response.status_code == 200
+        assert response.content == content
         assert "content-disposition" not in response.headers
     assert clip_row["tracked"] == []
+
+
+@pytest.mark.asyncio
+async def test_a_trial_link_never_leads_to_the_original(local_media, clip_row):
+    clip_row["row"] = owned_row(trial_locked=True)
+    preview = await clips.preview_clip("clip-1", USER)
+    assert local_media.get(preview.url.replace("0.preview.mp4", "0.mp4")).status_code == 403
+    # Made on a plan whose payment went back: no copy to watch, and still not the original.
+    clip_row["row"] = owned_row(trial_locked=True, preview_r2_key=None)
+    with pytest.raises(HTTPException) as refused:
+        await clips.preview_clip("clip-1", USER)
+    assert refused.value.status_code == 402
+    assert refused.value.detail["code"] == "upgrade_required"
 
 
 @pytest.mark.asyncio

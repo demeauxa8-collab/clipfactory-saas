@@ -137,7 +137,7 @@ export const en: Messages = {
     many: "The {count} videos are processed in order. Each clip keeps its original video.",
     creditRule: "1 credit = 1 minute of video analysed. If the analysis fails, your credits come back.",
     trial:
-      "Free trial: one video of {minutes} minutes at most, up to {clips} clips. You watch the clips in full; downloads come with the paid plans.",
+      "Free trial: one video of {minutes} minutes at most, up to {clips} clips. You watch the clips in full, with our name on the picture; the files without it come with the paid plans.",
     trialUsed: "Your trial video has been used. Choose a plan to start more videos.",
     submitOne: "Create clips",
     submitMany: "Create the series",
@@ -314,6 +314,7 @@ export const en: Messages = {
     retry: "Reload the preview",
     linkFailed: "This playback link did not work. Reload the preview.",
     accessLost: "This account no longer has access to this clip.",
+    needsPlan: "This clip comes from a paid plan that is no longer active. Choose a plan to watch it again.",
   },
   video: {
     region: "Video player: {title}",
@@ -473,7 +474,7 @@ export const en: Messages = {
         status: "Download",
         title: "Download your clips with Starter.",
         description:
-          "Your trial shows the clips in full. The MP4 files are already edited: with a paid plan, they download as soon as the payment is confirmed.",
+          "Your trial shows the clips in full, with our name on the picture. The MP4 files are already edited, without it: with a paid plan, they download as soon as the payment is confirmed.",
         action: "Unlock with Starter",
         support: "Secure payment by Stripe. Nothing is re-rendered.",
       },

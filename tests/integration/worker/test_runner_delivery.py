@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
@@ -149,6 +150,70 @@ async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 7
     await runner.run_job(db_pool, job_id)
     assert len(offline_pipeline) == 3
+
+
+async def new_trial_account(pool):
+    user_id = uuid4()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'trial.preview@tests.clipsfactory.app', now())""",
+            user_id,
+        )
+        campaign_id = await conn.fetchval(
+            "insert into campaigns (user_id, name) values ($1, 'Trial') returning id", user_id
+        )
+    return user_id, campaign_id
+
+
+async def test_only_a_trial_clip_is_published_with_its_preview(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    stored: dict[str, bytes] = {}
+
+    def store(path, key, *_args):
+        stored[key] = Path(path).read_bytes()
+        return len(stored[key])
+
+    async def preview(clip_path, preview_path):
+        Path(preview_path).write_bytes(b"marked: " + Path(clip_path).read_bytes())
+
+    monkeypatch.setattr(runner, "upload_file", store)
+    monkeypatch.setattr(runner, "render_trial_preview", preview)
+    trial = await new_trial_account(db_pool)
+    keys = {}
+    for owner in (trial, account):
+        job_id = await new_job(db_pool, owner)
+        await runner.run_job(db_pool, job_id)
+        async with db_pool.acquire() as conn:
+            keys[owner] = await conn.fetch(
+                "select r2_key, preview_r2_key from clips where job_id = $1 order by idx", job_id
+            )
+        offline_pipeline.clear()
+    assert len(keys[trial]) == 2
+    for clip in keys[trial]:
+        assert clip["preview_r2_key"] == clip["r2_key"].removesuffix(".mp4") + ".preview.mp4"
+        assert stored[clip["preview_r2_key"]] == b"marked: " + stored[clip["r2_key"]]
+    assert [clip["preview_r2_key"] for clip in keys[account]] == [None, None]
+
+
+async def test_a_trial_clip_without_its_preview_is_not_published(
+    db_pool, offline_pipeline, monkeypatch
+):
+    """Nobody could watch it; and it is our failure, so the trial is not used."""
+    monkeypatch.setattr(
+        runner, "render_trial_preview", AsyncMock(side_effect=RuntimeError("no preview"))
+    )
+    user_id, campaign_id = await new_trial_account(db_pool)
+    job_id = await new_job(db_pool, (user_id, campaign_id))
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", "internal_error")
+        assert await conn.fetchval("select count(*) from clips") == 0
+        assert await conn.fetchval(
+            "select trial_used from trial_entitlements where user_id = $1", user_id
+        ) is False
 
 
 async def test_all_rejected_renders_refund_full_reservation(

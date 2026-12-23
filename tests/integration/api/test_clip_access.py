@@ -22,7 +22,7 @@ def wiring(db_pool, monkeypatch, tmp_path):
     ))
 
 
-async def delivered_clip(pool, user_id) -> str:
+async def delivered_clip(pool, user_id, preview_key: str | None = None) -> str:
     async with pool.acquire() as conn:
         campaign_id = await conn.fetchval(
             "insert into campaigns (user_id, name) values ($1, 'Podcast') returning id", user_id
@@ -36,10 +36,12 @@ async def delivered_clip(pool, user_id) -> str:
             campaign_id,
         )
         return str(await conn.fetchval(
-            """insert into clips (job_id, user_id, idx, title, start_seconds, end_seconds, r2_key)
-               values ($1, $2, 0, 'Premier clip', 1, 20, 'clips/0.mp4') returning id""",
+            """insert into clips (job_id, user_id, idx, title, start_seconds, end_seconds,
+                                  r2_key, preview_r2_key)
+               values ($1, $2, 0, 'Premier clip', 1, 20, 'clips/0.mp4', $3) returning id""",
             job_id,
             user_id,
+            preview_key,
         ))
 
 
@@ -56,11 +58,11 @@ async def trial_user(db_pool):
 
 
 async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
-    clip_id = await delivered_clip(db_pool, trial_user)
+    clip_id = await delivered_clip(db_pool, trial_user, "clips/0.preview.mp4")
     user = SimpleNamespace(user_id=str(trial_user))
 
     preview = await clips.preview_clip(clip_id, user)
-    assert "/media/clips/0.mp4?" in preview.url and "dl=" not in preview.url
+    assert "/media/clips/0.preview.mp4?" in preview.url and "dl=" not in preview.url
     with pytest.raises(HTTPException) as refused:
         await clips.download_clip(clip_id, user)
     assert refused.value.status_code == 402
@@ -76,6 +78,7 @@ async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
     with pytest.raises(HTTPException) as refused:
         await clips.download_clip(clip_id, user)
     assert refused.value.status_code == 402
+    assert "/media/clips/0.preview.mp4?" in (await clips.preview_clip(clip_id, user)).url
 
     # Paying unlocks the files that are already rendered, nothing is re-run.
     async with db_pool.acquire() as conn:
@@ -86,6 +89,7 @@ async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
         )
     download = await clips.download_clip(clip_id, user)
     assert "dl=clipsfactory-podcast-01-premier-clip.mp4" in download.url
+    assert "/media/clips/0.mp4?" in (await clips.preview_clip(clip_id, user)).url
 
 
 async def test_paid_account_download_is_unchanged(db_pool, account):

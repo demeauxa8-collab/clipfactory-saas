@@ -34,7 +34,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min) | — |
+| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min; on the trial, of the marked copy) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
@@ -118,9 +118,12 @@ address is confirmed, and may run one video of 15 minutes at most, with 3 clips
 at most and one source per series (`trial_entitlements`, see `db-schema.md`). A
 video that fails because of the video itself gives the trial back, within three
 attempts; our own failures (queue, worker) never use it. Its clips play through
-`/clips/{id}/preview`; `/clips/{id}/download` answers 402 `upgrade_required`
-until a plan is paid. Only the signed `dl` name of a download URL makes the
-media an attachment: a preview URL always plays inline.
+`/clips/{id}/preview`, in a copy the worker makes of each one (720 x 1280, our name
+across the picture, `clips.preview_r2_key`): until a plan is paid no link to the
+file itself is ever signed, and `/clips/{id}/download` answers 402
+`upgrade_required`. `/clips/{id}/preview` answers the same for a clip without
+that copy, made on a plan whose payment went back. Only the signed `dl` name of a
+download URL makes the media an attachment: a preview URL always plays inline.
 
 A trial account can open a checkout. `/billing/checkout` answers 422
 `subscription_exists` (manage it in `/billing/portal`) while the account has a
@@ -325,7 +328,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `turnstile_failed` | 403 | Turnstile token invalid |
 | `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
 | `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
-| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; the preview stays available |
+| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
 | `insufficient_credits` | 422 | balance <= 0 |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |

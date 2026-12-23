@@ -137,7 +137,7 @@ export const fr = {
     many: "Les {count} vidéos sont traitées dans l'ordre. Chaque clip garde sa vidéo d'origine.",
     creditRule: "1 crédit = 1 minute de vidéo analysée. Si l'analyse échoue, tes crédits te sont rendus.",
     trial:
-      "Essai gratuit : une vidéo de {minutes} minutes au plus, jusqu'à {clips} clips. Tu regardes les clips en entier ; le téléchargement est inclus dans les plans payants.",
+      "Essai gratuit : une vidéo de {minutes} minutes au plus, jusqu'à {clips} clips. Tu regardes les clips en entier, avec notre nom sur l'image ; les fichiers sans ce nom viennent avec les plans payants.",
     trialUsed: "Ta vidéo d'essai est utilisée. Choisis un plan pour lancer d'autres vidéos.",
     submitOne: "Créer les clips",
     submitMany: "Créer la série",
@@ -314,6 +314,7 @@ export const fr = {
     retry: "Recharger l'aperçu",
     linkFailed: "Ce lien de lecture n'a pas fonctionné. Recharge l'aperçu.",
     accessLost: "Ce compte n'a plus accès à ce clip.",
+    needsPlan: "Ce clip vient d'un plan payant qui n'est plus actif. Reprends un plan pour le revoir.",
   },
   video: {
     region: "Lecteur vidéo : {title}",
@@ -473,7 +474,7 @@ export const fr = {
         status: "Téléchargement",
         title: "Télécharge tes clips avec Starter.",
         description:
-          "Ton essai te montre les clips en entier. Les fichiers MP4 sont déjà montés : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
+          "Ton essai te montre les clips en entier, avec notre nom sur l'image. Les fichiers MP4 sont déjà montés, sans ce nom : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
         action: "Débloquer avec Starter",
         support: "Paiement sécurisé par Stripe. Rien n'est recalculé.",
       },
