@@ -76,6 +76,13 @@ def _tall(size: int, writing: Writing) -> float:
     return round(size * writing.leading) if writing.strip else size * writing.leading
 
 
+def _large(setting: Setting) -> int:
+    """How large a text looks: the size of its longest word. On a poster, « j\u2019ai » is never
+    huge over a tiny « rencontré »."""
+    longest = max(range(len(setting.rows)), key=lambda n: max(map(len, setting.rows[n])))
+    return setting.sizes[longest]
+
+
 def _sizes(rows: Rows, writing: Writing, wide: float, tall: float) -> tuple[int, ...]:
     """The largest letters that keep these rows inside the box."""
     asked = writing.size or _SMALLEST
@@ -100,9 +107,9 @@ def set_in(lines: Rows, writing: Writing, wide: float, tall: float = math.inf) -
     while True:
         cut = [balanced(line, n, writing.face) for line, n in zip(lines, counts, strict=True)]
         rows = tuple(words for line in cut for words in line)
-        sizes = _sizes(rows, writing, wide, tall)
-        if best is None or min(sizes) > min(best.sizes):
-            best = Setting(rows, sizes)
+        setting = Setting(rows, _sizes(rows, writing, wide, tall))
+        if best is None or _large(setting) > _large(best):
+            best = setting
         longest = [max(_wide(words, writing, writing.size or 0) for words in line) for line in cut]
         breaks = [n for n, line in enumerate(lines) if longest[n] > writing.squeeze * wide
                   and counts[n] < min(writing.rows, len(line))]
@@ -113,6 +120,13 @@ def set_in(lines: Rows, writing: Writing, wide: float, tall: float = math.inf) -
 
 def height(setting: Setting, writing: Writing) -> float:
     return sum(_tall(size, writing) for size in setting.sizes)
+
+
+def around(writing: Writing, size: int) -> float:
+    """What a text stands on goes past its first row and its last by so many pixels."""
+    if writing.strip:
+        return writing.strip.pad
+    return writing.plate.above * size if writing.plate else 0.0
 
 
 # --- painting -------------------------------------------------------------------------
@@ -133,21 +147,25 @@ def paint(
     shown: Sequence[Shown], y: float,
 ) -> None:
     """The rows around ``y``. ``shown`` says how each word looks, in the order they are read."""
-    look, top = iter(shown), y - height(setting, writing) / 2
+    top = y - height(setting, writing) / 2
     if strip := writing.strip:
-        tall = max(height(setting, writing), strip.rows * _tall(max(setting.sizes), writing))
-        band = Image.new("RGBA", (WIDTH, round(tall) + 2 * strip.pad),
-                         (*colours(strip.colour), strip.shade))
-        canvas.alpha_composite(band, (0, round(y - tall / 2) - strip.pad))
-    rows, marks, tiles = [], [], []
+        rows_tall = max(height(setting, writing), strip.rows * _tall(max(setting.sizes), writing))
+        (left, right), tall = strip.margins, round(rows_tall) + 2 * strip.pad
+        shape, margin = _shape(((0, 0, WIDTH - left - right, tall),), strip.round, 0.0)
+        _fill(canvas, shape.point(lambda v: round(v * strip.shade / 255)), colours(strip.colour),
+              (left - margin, round(y - rows_tall / 2) - strip.pad - margin))
+    # A row whose words look alike is drawn at once: letters fall on whole pixels, and a word
+    # drawn on its own can fall on the next one.
+    alike = len(set(shown)) == 1 and not writing.spacing
+    looks, rows, marks, tiles = iter(shown), [], [], []
     for words, size in zip(setting.rows, setting.sizes, strict=True):
         long, middle = _long(words, writing, size), top + _tall(size, writing) / 2
         left = WIDTH // 2 - round(long) // 2 if writing.left is None else writing.left
         parts = []
-        for n, word in enumerate(words):
-            now = next(look)
-            if not now.seen:
+        for n, now in enumerate([next(looks) for _ in words]):
+            if not now.seen or (alike and n):
                 continue
+            word = " ".join(words) if alike else words[n]
             x, large = _start(words, n, writing, size), round(size * now.grown)
             wide, grown = (width(word, writing.face, px, writing.tracking) for px in (size, large))
             if now.plate:
@@ -215,6 +233,7 @@ def _shape(
     pen = ImageDraw.Draw(shape)
     for box in boxes:
         a, b, c, d = (round((v + margin) * fine) for v in box)
+        c, d = c - 1, d - 1    # Pillow fills the last point too
         slip = lean * (d - b) / 2
         pen.polygon([(a + slip, b), (c + slip, b), (c - slip, d), (a - slip, d)], fill=255)
     if round_ >= 1:

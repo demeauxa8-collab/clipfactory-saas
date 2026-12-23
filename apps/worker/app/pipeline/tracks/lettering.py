@@ -271,19 +271,25 @@ def fitted(text: str, face: Face, size: int, limit: float, tracking: float = 0.0
 _MEASURED_AT = 100
 
 
-def balanced(words: Sequence[str], lines: int, face: Face) -> list[tuple[str, ...]]:
-    """Words set on so many lines, the longest one as short as it can be."""
+def balanced(
+    words: Sequence[str], lines: int, face: Face, *, even: bool = False,
+) -> list[tuple[str, ...]]:
+    """Words set on so many lines, the longest one as short as it can be. ``even``: each about
+    as long as the others, which is not the same past two lines."""
     last = len(words)
+
+    def cost(long: float, rest: float) -> float:
+        return long ** 2 + rest if even else max(long, rest)
 
     @cache
     def best(start: int, left: int) -> tuple[float, tuple[int, ...]]:
         if left == 1:
-            return width(" ".join(words[start:]), face, _MEASURED_AT), (last,)
+            return cost(width(" ".join(words[start:]), face, _MEASURED_AT), 0.0), (last,)
         choices = []
         for cut in range(start + 1, last - left + 2):
-            longest, cuts = best(cut, left - 1)
+            rest, cuts = best(cut, left - 1)
             long = width(" ".join(words[start:cut]), face, _MEASURED_AT)
-            choices.append((max(long, longest), (cut, *cuts)))
+            choices.append((cost(long, rest), (cut, *cuts)))
         return min(choices)
 
     _, cuts = best(0, max(1, min(lines, last)))

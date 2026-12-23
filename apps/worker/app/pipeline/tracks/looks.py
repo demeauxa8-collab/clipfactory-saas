@@ -24,6 +24,8 @@ Case = Literal["spelled", "lower", "upper"]
 Arrival = Literal["pop", "slam"]
 
 INK: Colour = (17, 17, 19)
+# Higher than this, a text is over the face: where a timeline writes what the clip counts.
+OVERHEAD = 640
 
 # Letters that stand on their own outline need no halo.
 HARD = Shadow(shift=0.05, blur=0.02, strength=0.9, halo=0.0)
@@ -43,12 +45,24 @@ class Plate:
 
 @dataclass(frozen=True)
 class Strip:
-    """A band across the screen behind a text, ``pad`` pixels taller than it on each side."""
+    """A band behind a text, ``pad`` pixels taller than it on each side, from one edge of the
+    screen to the other or as a card between two margins."""
 
     pad: int
     shade: int = 255          # 0: nothing, 255: nothing is seen through it
     colour: Paint = BLACK
     rows: int = 0             # as tall as so many rows, at least
+    margins: tuple[int, int] = (0, 0)
+    round: int = 0
+
+
+@dataclass(frozen=True)
+class Mark:
+    """What one word has and the others do not."""
+
+    colour: Paint
+    plate: Plate | None = None
+    grows: float = 0.0        # how much larger it is
 
 
 @dataclass(frozen=True)
@@ -72,15 +86,10 @@ class Writing:
     plate: Plate | None = None
     strip: Strip | None = None
     arrives: Arrival | None = None
-
-
-@dataclass(frozen=True)
-class Mark:
-    """What one word has and the others do not."""
-
-    colour: Paint
-    plate: Plate | None = None
-    grows: float = 0.0        # how much larger it is
+    waiting: float = 1.0      # how much is seen of a word the voice has not reached
+    said: Mark | None = None  # the word the voice is on
+    hits: Mark | None = None  # the word that hits, among the others. None: it stands alone
+    counts: Mark | None = None    # the word that counts in the sentence
 
 
 @dataclass(frozen=True)
@@ -100,8 +109,6 @@ class Bars:
     foot: int                 # the lower one starts there
     seam: int                 # between two faces there is only one, this tall
     pad: int                  # under what is written on one, which makes room for it
-    shade: int = 255          # 0: nothing, 255: nothing is seen through it
-    fade: int = 0             # past its edge, it goes away over so many pixels
 
 
 @dataclass(frozen=True)
@@ -115,11 +122,9 @@ class Look:
     note: Writing             # what is between two stars
     card: Writing             # a sentence alone on the screen
     places: Places | None     # None: where the timeline says
-    # Words on the screen together, at most. None: as the timeline has them.
+    # Words on the screen together, at most. 1: a strong word, and the small ones that lead to
+    # it. None: as the timeline has them.
     together: int | None = None
-    said: Mark | None = None  # the word the voice is on
-    waiting: float = 1.0      # how much is seen of the words it has not reached
-    counts: Mark | None = None    # the word that counts, in a sentence alone on the screen
     bars: Bars | None = None
 
 
@@ -133,6 +138,8 @@ AS_WRITTEN = Look(
     card=Writing("bold", 190, leading=1.06, tracking=-0.02, rows=7, squeeze=1.0, left=110),
     places=None,
 )
+
+_MARKER = Mark("on_box", Plate(side=0.14, above=0.10, round=0.06, lean=0.08))
 
 LOOKS: dict[str, Look] = {
     "brut": Look(
@@ -153,25 +160,27 @@ LOOKS: dict[str, Look] = {
         "Pour l’entrepreneur ou le coach : un chiffre, une vérité qui dérange, une leçon d’argent.",
         accent=(255, 214, 10),
         title=Writing("heavy", 72, colour="on_box", case="upper", shadow=None, leading=1.24,
-                      rows=3, plate=Plate(side=0.32, above=0.17, round=0.10)),
+                      rows=3, squeeze=1.1, plate=Plate(side=0.32, above=0.17, round=0.10)),
         captions=Writing("heavy", 112, case="upper", stops=False, tracking=-0.01, spacing=0.12,
-                         leading=1.04, squeeze=1.0, outline=0.10, shadow=HARD, arrives="pop"),
+                         leading=1.04, squeeze=1.0, outline=0.10, shadow=HARD, arrives="pop",
+                         said=Mark("accent", grows=0.08)),
         big=Writing("heavy", 168, colour="accent", case="upper", stops=False, tracking=-0.02,
                     spacing=0.10, leading=1.0, squeeze=1.0, outline=0.08, shadow=HARD,
                     arrives="slam"),
         note=Writing("heavy", 54, colour="accent", case="spelled", rows=1, outline=0.13,
                      shadow=HARD),
         card=Writing("heavy", 220, case="upper", stops=False, tracking=-0.02, spacing=0.10,
-                     leading=1.0, rows=7, squeeze=1.0, outline=0.07, shadow=HARD),
+                     leading=1.0, rows=7, squeeze=1.0, outline=0.07, shadow=HARD,
+                     counts=Mark("accent")),
         places=Places(title=250, captions=1352, note=1494),
-        together=3, said=Mark("accent", grows=0.08), counts=Mark("accent"),
+        together=3,
     ),
     "etiquettes": Look(
         "Étiquettes",
         "Pour le duo ou l’humoriste : une question, une réponse, une réaction qui fait rire.",
         accent=(255, 92, 53),
-        title=Writing("bold", 64, colour=INK, case="spelled", rows=3, shadow=None, leading=1.40,
-                      plate=Plate(WHITE, lifts=0.30)),
+        title=Writing("bold", 66, colour=INK, case="spelled", rows=3, squeeze=1.1, shadow=None,
+                      leading=1.40, plate=Plate(WHITE, lifts=0.30)),
         captions=Writing("bold", 84, colour=INK, case="spelled", stops=False, shadow=None,
                          leading=1.40, plate=Plate(WHITE, lifts=0.30), arrives="pop"),
         big=Writing("bold", 116, colour="on_box", case="spelled", stops=False, shadow=None,
@@ -188,64 +197,72 @@ LOOKS: dict[str, Look] = {
         "Cinéma",
         "Pour qui raconte sa vie : un témoignage, un drame, un aveu qu’on écoute jusqu’au bout.",
         accent=(236, 205, 134),
-        title=Writing("serif", 66, case="spelled", rows=3, leading=1.20, squeeze=1.1),
-        captions=Writing("serif", 66, case="spelled", leading=1.18, squeeze=1.0),
+        title=Writing("serif", 66, case="spelled", rows=3, leading=1.20, squeeze=1.1,
+                      counts=Mark("accent")),
+        captions=Writing("serif", 66, case="spelled", leading=1.18, squeeze=1.0,
+                         hits=Mark("accent")),
         big=Writing("serif", 100, colour="accent", case="spelled", leading=1.1),
-        note=Writing("serif", 54, colour="accent", case="spelled", rows=1),
+        note=Writing("serif", 58, colour="accent", case="spelled", rows=1),
         card=Writing("serif", 190, case="spelled", tracking=-0.01, leading=1.08, rows=7,
                      squeeze=1.0),
-        places=Places(title=272, captions=1456, note=1330),
-        together=12, bars=Bars(lid=160, foot=1380, seam=112, pad=16),
+        places=Places(title=272, captions=1456, note=306),
+        together=12, bars=Bars(lid=160, foot=1360, seam=112, pad=16),
     ),
-    "paroles": Look(
-        "Mot à mot",
+    "karaoke": Look(
+        "Karaoké",
         "Pour le podcast qu’on écoute autant qu’on le regarde : une idée longue, une confidence.",
-        accent=(120, 220, 255),
-        title=Writing("lyric", 74, case="spelled", tracking=-0.02, leading=1.12, rows=3, left=100),
-        captions=Writing("lyric", 92, case="spelled", tracking=-0.025, leading=1.10, rows=3,
-                         squeeze=1.0, left=100),
-        big=Writing("lyric", 150, colour="accent", case="spelled", tracking=-0.03, left=100),
-        note=Writing("lyric", 54, colour="accent", case="spelled", rows=1, left=100),
+        accent=(20, 92, 66),
+        title=Writing("lyric", 70, colour="on_box", case="spelled", tracking=-0.02, leading=1.14,
+                      rows=3, squeeze=1.1, left=100, shadow=None,
+                      strip=Strip(34, colour="box", margins=(56, 56), round=40)),
+        captions=Writing("lyric", 84, colour="on_box", case="spelled", tracking=-0.02,
+                         leading=1.14, squeeze=1.0, left=100, shadow=None, waiting=0.45,
+                         hits=Mark("on_box"),
+                         strip=Strip(36, colour="box", rows=2, margins=(56, 148), round=40)),
+        big=Writing("lyric", 150, colour="on_box", case="spelled", tracking=-0.03, leading=1.10,
+                    left=100, shadow=None,
+                    strip=Strip(20, colour="box", margins=(56, 148), round=40)),
+        note=Writing("lyric", 58, colour="on_box", case="spelled", rows=1, left=100, shadow=None,
+                     plate=Plate(side=0.42, above=0.30, round=0.42)),
         card=Writing("lyric", 190, case="spelled", tracking=-0.035, leading=1.04, rows=7,
-                     squeeze=1.0, left=100),
-        places=Places(title=262, captions=1366, note=320),
-        together=9, waiting=0.42, counts=Mark("accent"),
-        bars=Bars(lid=0, foot=1430, seam=120, pad=0, shade=190, fade=330),
+                     squeeze=1.0, left=100, counts=Mark("accent")),
+        places=Places(title=250, captions=1364, note=310),
+        together=9,
     ),
     "affiche": Look(
         "Affiche",
         "Pour le sportif ou l’artiste : un moment fort, très court, un mot énorme à la fois.",
         accent=(255, 66, 40),
         title=Writing("poster", 170, case="upper", rows=3, leading=0.94, squeeze=1.0,
-                      justified=True, outline=0.035, shadow=HARD),
-        captions=Writing("poster", 230, case="upper", stops=False, rows=3, leading=0.92,
-                         squeeze=1.0, justified=True, outline=0.03, shadow=HARD, arrives="slam"),
+                      justified=True, outline=0.035, shadow=HARD, counts=Mark("accent")),
+        captions=Writing("poster", 260, case="upper", stops=False, rows=2, leading=0.92,
+                         squeeze=1.0, justified=True, outline=0.03, shadow=HARD, arrives="pop"),
         big=Writing("poster", 330, colour="accent", case="upper", stops=False, leading=0.92,
                     squeeze=1.0, justified=True, outline=0.03, shadow=HARD, arrives="slam"),
         note=Writing("poster", 66, colour="accent", case="spelled", rows=1, outline=0.08,
                      shadow=HARD),
         card=Writing("poster", 420, case="upper", stops=False, rows=7, leading=0.92, squeeze=1.0,
-                     justified=True, outline=0.02, shadow=HARD),
+                     justified=True, outline=0.02, shadow=HARD, counts=Mark("accent")),
         places=Places(title=256, captions=1372, note=330),
-        counts=Mark("accent"),
+        together=1,
     ),
     "surligne": Look(
         "Surligné",
         "Pour qui explique : un conseil, une méthode, une marque qui apprend quelque chose.",
         accent=(255, 226, 60),
-        title=Writing("paper", 66, colour=INK, case="spelled", rows=3, leading=1.30, shadow=None,
-                      plate=Plate(WHITE, side=0.42, above=0.24, round=0.0)),
+        title=Writing("paper", 66, colour=INK, case="spelled", rows=3, leading=1.30, squeeze=1.1,
+                      shadow=None, strip=Strip(26, colour=WHITE), counts=_MARKER),
         captions=Writing("paper", 72, colour=INK, case="spelled", leading=1.30, squeeze=1.0,
-                         shadow=None, strip=Strip(28, colour=WHITE, rows=2)),
+                         shadow=None, strip=Strip(28, colour=WHITE, rows=2), said=_MARKER,
+                         hits=_MARKER),
         big=Writing("paper", 120, colour="on_box", case="spelled", shadow=None,
                     plate=Plate(side=0.22, above=0.06, round=0.05, lean=0.10)),
-        note=Writing("paper", 54, colour=INK, case="spelled", rows=1, shadow=None,
-                     plate=Plate(WHITE, side=0.42, above=0.24, round=0.0)),
+        note=Writing("paper", 58, colour=INK, case="spelled", rows=1, shadow=None,
+                     strip=Strip(18, colour=WHITE)),
         card=Writing("paper", 160, case="spelled", tracking=-0.02, leading=1.16, rows=7,
-                     squeeze=1.0),
-        places=Places(title=256, captions=1378, note=320),
-        together=9, said=Mark("on_box", Plate(side=0.14, above=0.10, round=0.06, lean=0.08)),
-        counts=Mark("on_box", Plate(side=0.14, above=0.10, round=0.06, lean=0.08)),
+                     squeeze=1.0, counts=_MARKER),
+        places=Places(title=256, captions=1378, note=310),
+        together=9,
     ),
 }
 
