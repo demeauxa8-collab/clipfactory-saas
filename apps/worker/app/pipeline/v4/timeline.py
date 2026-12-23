@@ -28,13 +28,14 @@ SLOWEST = 0.6  # a silent face can be slowed down to last longer
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
 CAPTION_Y, STACK_Y, STACK_TITLED_Y = 1370, 960, 780  # under the chin, between two faces
-CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 88, 180, 72  # measured on the clips we take as a model
+# Height of a line, 1.37 times its letters: read at arm's length, and on a pale jumper.
+CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 114, 204, 90
 NOTE_Y, STACK_NOTE_Y = 1488, 1500  # the platforms write from 1520 on
 STRIP_Y, STACK_STRIP_Y = 430, 884
 COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 CAPTION_STAY = 0.22
-_LETTER = 0.60  # width of a bold letter, in shares of its size
+_LETTER = 0.43  # width of a bold letter, in shares of its line: the renderer measures the rest
 _MARK = re.compile(r"\s*[.,;:?!…]+$")
 MAX_GAIN = 5.0
 # Under the voice, when nobody speaks and while somebody does. The clips we take as a model keep
@@ -412,7 +413,7 @@ def _captions(
                 "until": ms(note.until),
                 "text": note.text,
                 "y": STACK_NOTE_Y if stacked(note.at) else NOTE_Y,
-                "size": min(NOTE_SIZE, int(980 / (0.52 * len(note.text)))),
+                "size": min(NOTE_SIZE, int(980 / (_LETTER * len(note.text)))),
                 "style": "direction",
             }
         )
