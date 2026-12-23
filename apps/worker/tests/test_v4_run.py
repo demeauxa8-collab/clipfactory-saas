@@ -9,7 +9,7 @@ from montage_story import EPISODE
 from v4_story import material
 
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import run, timeline
+from app.pipeline.v4 import music, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
@@ -181,6 +181,52 @@ def test_an_episode_becomes_stories_with_two_versions_each():
             assert version.record()["opens_on"].startswith("début")
     assert {"places", "scripts", "duels", "chosen"} <= set(papers)
     assert sum(name.startswith("timeline/") for name in papers) == 4
+
+
+BEAT = music.Beat("dur", "/m/dur.mp3", "ose", 140.0, (16.0,))
+
+
+def test_a_beat_is_chosen_once_for_all_the_clips_and_the_pictures_know_where_it_falls():
+    seen = []
+
+    class Model_(Model):
+        def music(self, text):
+            clips = _data(text)["clips"]
+            assert all(clip["reponse"] in clip["on_entend"] for clip in clips)
+            return {"clips": [{"id": clip["id"], "beat": "dur" if n else None}
+                              for n, clip in enumerate(clips)]}
+
+        def dress(self, text):
+            seen.append(_data(text).get("beat"))
+            return super().dress(text)
+
+    model = Model_()
+    stories, papers = edited(model, beats={"dur": BEAT})
+    clips = [version for story in stories for version in story.versions]
+    assert [name for name, _ in model.asked].count("music") == 1
+    without, *others = clips
+    assert without.beat is None and without.timeline["music"] is None
+    assert others and seen.count(None) == 1
+    for clip, told in zip(others, filter(None, seen), strict=True):
+        voice, falls = clip.cut.voice, clip.timeline["music"]["pieces"][-1]
+        _, hit = music.falls_at(voice, clip.marks)
+        assert voice.position(told["frappe"]) == hit and falls["at"] == timeline.ms(hit)
+        assert voice.position(told["seul"]) == voice.spoken[-1].until
+        assert clip.record()["beat"] == "dur" and falls["from"] == 16_000
+        assert clip.cut.voice.silences[-1].until == clip.cut.voice.duration
+    assert papers["music"]["chosen"] == {clip.name: "dur" for clip in others}
+
+
+def test_a_clip_nobody_scored_keeps_its_voice_alone():
+    """No beat to offer: the question is not even asked, and nothing changes."""
+    model = Model()
+    plain, _ = edited(model)
+    assert "music" not in [name for name, _ in model.asked]
+    silent = Model(silent=["music"])
+    kept, _ = edited(silent, beats={"dur": BEAT})
+    assert "music" in [name for name, _ in silent.asked]
+    assert [v.timeline for s in kept for v in s.versions] == [
+        v.timeline for s in plain for v in s.versions]
 
 
 def test_two_stories_of_a_batch_never_say_the_same_words():

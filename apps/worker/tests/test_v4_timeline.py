@@ -15,7 +15,6 @@ from app.pipeline.v4.voice import Piece, lay
 
 M = material()
 ALL = ((0, 71),)
-BEDS = {"calme": "tout va bien"}
 
 
 def clip(*pieces, strip="Ils vendent leur boutique"):
@@ -48,12 +47,11 @@ def plain(**more):
 
 
 def dressed(payload, cut=CUT, faces=None):
-    return dressing.parse(payload, M, cut, M.faces if faces is None else faces, BEDS)
+    return dressing.parse(payload, M, cut, M.faces if faces is None else faces)
 
 
-def built(payload, cut=CUT):
-    beds = {"calme": timeline.Bed("/m/calme.wav", (4.0, 40.0, 80.0))}
-    return timeline.build(M, cut, dressed(payload, cut), M.faces, beds)
+def built(payload, cut=CUT, music=None):
+    return timeline.build(M, cut, dressed(payload, cut), M.faces, music)
 
 
 def test_the_pictures_cover_the_whole_clip_without_a_hole():
@@ -164,18 +162,13 @@ def test_nothing_climbs_over_the_voice():
     assert "riser" not in dressing.system_prompt()
 
 
-def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
-    line = built(plain(music={"bed": "calme", "stop": "25"}))
-    stop = CUT.voice.spoken[24].at
-    assert line["music"] == {
-        "file": "/m/calme.wav",
-        "gain_db": timeline.MUSIC_DB,
-        "duck_db": timeline.MUSIC_DUCK_DB,
-        "from": timeline.ms(40.0 - stop),  # its best moment falls on the word it stops at
-        "cut": timeline.ms(stop),
-    }
-    assert built(plain(music={"bed": "tube de l'été", "stop": None}))["music"] is None
-    assert built(plain())["music"] is None
+def test_what_has_its_own_rhythm_is_silent_under_a_beat():
+    asked = plain(sounds=[{"at": "13", "kind": "heartbeat"}, {"at": "19", "kind": "pop"},
+                          {"at": "25", "kind": "impact"}])
+    assert [x["kind"] for x in built(asked)["sounds"]] == ["heartbeat", "pop", "impact"]
+    beat = {"file": "/m/beat.mp3", "pieces": []}
+    line = built(asked, music=beat)
+    assert [x["kind"] for x in line["sounds"]] == ["pop"] and line["music"] is beat
 
 
 def test_a_telephone_is_heard_on_its_words_only():

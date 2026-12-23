@@ -22,7 +22,7 @@ from typing import Any
 from ...providers.base import ProviderError
 from . import cut as cutting
 from . import dress as dressing
-from . import duel, headline, ideas, opening, passages, scout, straight, timeline
+from . import duel, headline, ideas, music, opening, passages, scout, straight, timeline
 from .asking import together, trusted
 from .cut import Cut
 from .dress import Dress
@@ -30,7 +30,6 @@ from .ideas import Idea
 from .material import Face, Material, extract_text
 from .opening import Marks
 from .scout import Moment
-from .timeline import Bed
 from .voice import heard
 
 READ, WRITE, JUDGE = "read", "write", "judge"
@@ -57,6 +56,7 @@ CUT = Step("cut", WRITE)
 CHECK = Step("check", JUDGE, "medium", 6_000)
 TITLE = Step("title", WRITE, "medium", 20_000)
 PICK = Step("pick", JUDGE, "medium", 6_000)
+MUSIC = Step("music", JUDGE, "medium", 6_000)
 DRESS = Step("dress", WRITE)
 
 Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, about) -> its JSON
@@ -94,8 +94,7 @@ class Desk:
     models: str = ""  # real clips taken apart
     seen: str = ""  # real pairs with their result, for the judge
     doubtful: Sequence[int] = ()  # words the transcription is unsure of
-    moods: Mapping[str, str] = field(default_factory=dict)  # a music bed -> what it makes one feel
-    beds: Mapping[str, Bed] = field(default_factory=dict)
+    beats: Mapping[str, music.Beat] = field(default_factory=dict)  # the music that may be laid
     keep: Callable[[str, Any], None] = _forget  # the working papers, by name
     web: bool = False  # the writer may search the web
     seed: int = 7
@@ -139,8 +138,14 @@ class Version:
     marks: Marks | None
     faces: list[Face]
     titles: list[str] = field(default_factory=list)  # texts for the top, the one it wears first
+    beat: music.Beat | None = None
     dress: Dress | None = None
     timeline: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def laid(self) -> dict[str, Any] | None:
+        """The beat, laid on the voice as it is now."""
+        return music.under(self.cut, self.marks, self.beat) if self.beat and self.marks else None
 
     @property
     def left_to_fix(self) -> list[str]:
@@ -154,6 +159,7 @@ class Version:
             "strength": round(self.strength, 2),
             **self.cut.record(),
             "titles": self.titles,
+            "beat": self.beat.name if self.beat else "",
             "left_to_fix": self.left_to_fix,
         }
 
@@ -429,6 +435,7 @@ async def present(desk: Desk, stories: Sequence[Sequence[Version]], *, who: str)
     places a name or a figure at the top may come from; the other is what is heard."""
     clips = [clip for versions in stories for clip in versions]
     await title(desk, stories, who=who)
+    await score(desk, clips)
     await together(*(dress(desk, clip) for clip in clips))
     for clip in clips:
         lay_out(desk, clip)
@@ -506,23 +513,49 @@ def _groups(clips: Sequence[headline.Clip]) -> list[Sequence[headline.Clip]]:
     return [clips[i : i + headline.PER_CALL] for i in range(0, len(clips), headline.PER_CALL)]
 
 
+async def score(desk: Desk, clips: Sequence[Version]) -> None:
+    """A beat, or none, for each clip: asked for all of them at once, because an account keeps its
+    sound. Without an answer there is no music, and the voice is what it was."""
+    asked = [
+        music.Clip(
+            clip.name, heard(clip.cut.voice, clip.cut.spelling), desk.m.said(clip.marks.answer)
+        )
+        for clip in clips
+        if clip.marks
+    ]
+    if not desk.beats or not asked:
+        return
+    answer = await desk.ask(
+        MUSIC, music.system_prompt(desk.beats), music.request(asked, brief=desk.brief)
+    )
+    chosen = music.parse(answer, asked, desk.beats)
+    for clip in clips:
+        if beat := chosen.get(clip.name):
+            clip.beat, clip.cut = beat, music.with_room(desk.m, clip.cut, clip.marks, beat)
+    desk.keep("music", {"answer": answer, "chosen": {k: b.name for k, b in chosen.items()}})
+
+
 async def dress(desk: Desk, clip: Version) -> None:
     """What is seen, read and heard besides the voice. Without a usable answer, the plain one."""
-    previous, problems = None, None
+    previous, problems, laid = None, None, clip.laid
     for _ in range(DRESS_TRIES):
         answer = await desk.ask(
             DRESS,
             dressing.system_prompt(
-                desk.moods, mirrors=desk.m.mirrors, stars=bool(desk.stars)
+                mirrors=desk.m.mirrors, stars=bool(desk.stars), beats=laid is not None
             ),
             dressing.request(
-                clip.cut, desk.m, clip.faces, brief=desk.brief, previous=previous, problems=problems
+                clip.cut,
+                desk.m,
+                clip.faces,
+                brief=desk.brief,
+                previous=previous,
+                problems=problems,
+                beat_at=laid["pieces"][-1]["at"] / 1000 if laid else None,
             ),
             about=clip.name,
         )
-        shown = dressing.parse(
-            answer, desk.m, clip.cut, clip.faces, desk.moods, stars=desk.stars
-        )
+        shown = dressing.parse(answer, desk.m, clip.cut, clip.faces, stars=desk.stars)
         desk.keep(
             f"dress/{clip.name}", {"answer": answer, "left": shown.problems if shown else None}
         )
@@ -537,6 +570,6 @@ async def dress(desk: Desk, clip: Version) -> None:
 
 def lay_out(desk: Desk, clip: Version) -> None:
     """The timeline the renderer reads. One that would render wrong says so in its problems."""
-    clip.timeline = timeline.build(desk.m, clip.cut, clip.dress, clip.faces, desk.beds)
+    clip.timeline = timeline.build(desk.m, clip.cut, clip.dress, clip.faces, clip.laid)
     clip.dress.problems.extend(timeline.faults(clip.timeline))
     desk.keep(f"timeline/{clip.name}", clip.timeline)

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
 import os
 from array import array
-from collections.abc import Sequence
-from itertools import pairwise
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from ..audio_assets import shipped_sfx_pack
@@ -17,8 +17,9 @@ from ..ffmpeg import (
     _run,
     parse_loudnorm_measurement,
     time_limit,
+    together,
 )
-from .timeline import Sound
+from .timeline import Music, Sound
 from .voice import RATE, Samples, decibels, decode, power
 
 # Phones and apps turn every video to about this loudness. The peaks leave room for AAC.
@@ -28,14 +29,17 @@ _CLOSE_ENOUGH_LU = 0.3
 # episode they were chosen on; another one is brought to it, by the numbers.
 _MIX_VOICE_LUFS = -26.0
 
-# How far the music stays under a voice that speaks, at every moment.
-MUSIC_UNDER_VOICE_DB = 14.0
 _BLOCK = RATE // 100
 _MURMUR_DB, _OVER_ROOM_DB, _INAUDIBLE = 45.0, 8.0, 1e-9
-_PAUSE_BLOCKS, _MOMENT_BLOCKS = 45, 20
-# For each hundredth of a second: 8 dB down takes 0.08 s, and 8 dB back 0.35 s.
-_GOES_DOWN_DB, _COMES_BACK_DB = 1.0, 0.23
-_LOOP_MELT_MS, _DEAD_STOP_MS, _RETURN_MS = 30, 5, 40
+_PAUSE_BLOCKS = 45
+# For each hundredth of a second: the music steps aside in 0.08 s, before the word, and takes
+# 0.25 s to come back after it.
+_STEPS_ASIDE, _COMES_BACK = 0.125, 0.04
+# A music that waits has no lows. Each slope twice: once still lets a kick through.
+_THIN = "highpass=f=170,highpass=f=170"
+# Two pieces of music meet over this long, just before the second one: its first beat is whole.
+_MELT_MS = 10
+_DEAD_STOP_MS, _RETURN_MS = 5, 40
 
 # Under this, there is nothing to bring up: a clip of silence stays a clip of silence.
 _NOTHING_LUFS = -60.0
@@ -76,85 +80,102 @@ async def lay_sounds(
 # --- music ----------------------------------------------------------------------
 
 
-def looped(music: Samples, frames: int) -> Samples:
-    """The music for as long as the clip lasts, its end melted into its beginning."""
-    long = len(music) // 2
-    if long >= frames or not long:
-        return music[:2 * frames]
-    melt = min(_LOOP_MELT_MS * RATE // 1000, long // 4)
-    start, end = music[:2 * melt], music[2 * (long - melt):]
-    seam = array("f", [a * (1 - (n // 2) / melt) + b * (n // 2) / melt
-                       for n, (a, b) in enumerate(zip(end, start, strict=True))])
-    turn = music[2 * melt:2 * (long - melt)] + seam
-    out = music[:2 * (long - melt)] + seam
-    while len(out) < 2 * frames:
-        out += turn
-    return out[:2 * frames]
-
-
 def _levels(samples: Samples, size: int = 2 * _BLOCK) -> list[float]:
     """The power of each hundredth of a second."""
     return [power(samples[n:n + size]) for n in range(0, len(samples), size)]
 
 
-def ride(
-    voice: Samples, music: Samples, *, room_db: float, gain_db: float, duck_db: float,
-) -> list[float]:
-    """The gain of the music on each hundredth of a second, in decibels.
-
-    It goes down a little before somebody speaks, stays down between two words, and comes back
-    slowly. While they speak it is never closer than ``MUSIC_UNDER_VOICE_DB`` to the voice as
-    it is at that moment, not on average: a murmur is not covered.
-    """
-    spoken, played = _levels(voice), _levels(music)
-    count, audible = len(spoken), [value for value in played if value > _INAUDIBLE]
-    if not audible:
-        return [0.0] * count
+def nobody_speaks(voice: Samples, *, room_db: float) -> list[float]:
+    """For each hundredth of a second: 0 under a word, 1 when nobody speaks, and the way from one
+    to the other. What is between two words is still speech, unless it is a real silence."""
+    spoken = _levels(voice)
     # Where the energy is, however little of the clip is spoken.
     loud = decibels(sum(value * value for value in spoken) / max(_INAUDIBLE, sum(spoken)))
     # A word is louder than the room it is said in, down to a murmur.
     floor = 10 ** (max(loud - _MURMUR_DB, min(loud - 20, room_db + _OVER_ROOM_DB)) / 10)
-    said = [value > max(floor, _INAUDIBLE) for value in spoken]
-    words = [value for value, word in zip(spoken, said, strict=True) if word]
-    base = gain_db - decibels(sum(audible) / len(audible))
-    base += decibels(sum(words) / len(words)) if words else _MIX_VOICE_LUFS
-    level = [base] * count
-    last = -count
-    for n in (n for n, word in enumerate(said) if word):
-        # What is between two words is still speech, unless it is a real silence.
+    free, last = [1.0] * len(spoken), -len(spoken)
+    for n in (n for n, value in enumerate(spoken) if value > max(floor, _INAUDIBLE)):
         first = last + 1 if n - last <= _PAUSE_BLOCKS else n
-        level[first:n] = [base + duck_db] * (n - first)
-        around = slice(max(0, n - _MOMENT_BLOCKS), n + _MOMENT_BLOCKS + 1)
-        here, under = (sum(part[around]) / len(part[around]) for part in (spoken, played))
-        level[n] = min(base + duck_db, decibels(here) - decibels(under) - MUSIC_UNDER_VOICE_DB)
+        free[first:n + 1] = [0.0] * (n + 1 - first)
         last = n
-    for n in range(1, count):
-        level[n] = min(level[n], level[n - 1] + _COMES_BACK_DB)
-    for n in range(count - 2, -1, -1):
-        level[n] = min(level[n], level[n + 1] + _GOES_DOWN_DB)
-    return level
+    for n in range(1, len(free)):
+        free[n] = min(free[n], free[n - 1] + _COMES_BACK)
+    for n in range(len(free) - 2, -1, -1):
+        free[n] = min(free[n], free[n + 1] + _STEPS_ASIDE)
+    return free
 
 
-def lay_music(
-    track: Samples, music: Samples, *, room_db: float, gain_db: float, duck_db: float,
-    silences: Sequence[tuple[int, int]],
+async def lay_music(
+    track: Samples, music: Music, *, voice_lufs: float, room_db: float,
+    silences: Sequence[tuple[int, int]], workdir: str, ffmpeg_bin: str,
 ) -> None:
-    """Puts the bed under ``track``, which holds the voice and nothing else yet.
-    ``silences`` are in frames of sound: it stops dead at the first, and is back at the second."""
-    frames = len(track) // 2
-    bed = looped(music, frames)
-    bed += array("f", bytes(8 * (frames - len(bed) // 2)))
-    gains = [10 ** (value / 20) for value in ride(
-        track, bed, room_db=room_db, gain_db=gain_db, duck_db=duck_db)]
-    for start, end in [(0, 0), *silences, (frames, frames)]:
+    """Puts the music under ``track``, which holds the voice and nothing else yet.
+
+    Its level is the one that was asked: what the ear finds loud in the file is brought so far
+    under what it finds loud in the voice, and only moves where the voice stops or starts.
+    ``silences`` are in frames of sound: nothing is heard of it there."""
+    bins = {"workdir": workdir, "ffmpeg_bin": ffmpeg_bin}
+    melt = _MELT_MS / 1000
+    heard = await together(*(
+        decode(music.file, start_s=piece.from_ms / 1000 - melt,
+               seconds=(piece.to_ms - piece.from_ms) / 1000 + melt,
+               through=_THIN if piece.thin else "", **bins) for piece in music.pieces))
+    # The pieces that wait are one sound, and the ones that hit another: a loop that comes round
+    # shorter than the first time is not louder for it.
+    gains = {}
+    for thin in {piece.thin for piece in music.pieces}:
+        path = os.path.join(workdir, f"music-{thin}.f32")
+        Path(path).write_bytes(b"".join(
+            sound.tobytes() for sound, piece in zip(heard, music.pieces, strict=True)
+            if piece.thin == thin))
+        level, _ = await loudness(path, raw=True, seconds=len(track) / 2 / RATE,
+                                  ffmpeg_bin=ffmpeg_bin)
+        said = voice_lufs if voice_lufs > _NOTHING_LUFS else _MIX_VOICE_LUFS
+        gains[thin] = said - level if level > _NOTHING_LUFS else 0.0
+    await asyncio.to_thread(_mix, track, music, heard, gains, room_db, silences)
+
+
+def _mix(
+    track: Samples, music: Music, heard: Sequence[Samples], gains: Mapping[bool, float],
+    room_db: float, silences: Sequence[tuple[int, int]],
+) -> None:
+    frames, melt = len(track) // 2, _MELT_MS * RATE // 1000
+    free = nobody_speaks(track, room_db=room_db)
+    bed = array("f", bytes(4 * len(track)))
+    for piece, sound in zip(music.pieces, heard, strict=True):
+        start = round(piece.at_ms * RATE / 1000) - melt
+        # Nothing can come in before the clip: its first piece is whole from the first frame on.
+        sound, start = sound[2 * max(0, -start):], max(0, start)
+        sound = sound[:2 * max(0, frames - start)]
+        if start:
+            _fade(sound, 0, melt, rising=True)
+        _fade(sound, len(sound) // 2 - melt, melt, rising=False)
+        level = [
+            10 ** ((gains[piece.thin] - piece.under_db
+                    + (piece.under_db - piece.alone_db) * alone) / 20)
+            for alone in (*free, free[-1])]
+        for block in range(start // _BLOCK, math.ceil((start + len(sound) // 2) / _BLOCK)):
+            first = max(start, block * _BLOCK)
+            last = min(start + len(sound) // 2, (block + 1) * _BLOCK)
+            now, step = level[block], (level[block + 1] - level[block]) / (2 * _BLOCK)
+            shift = 2 * (first - block * _BLOCK)
+            part = sound[2 * (first - start):2 * (last - start)]
+            under = bed[2 * first:2 * last]
+            bed[2 * first:2 * last] = array(
+                "f", [a + b * (now + step * (k + shift))
+                      for k, (a, b) in enumerate(zip(under, part, strict=True))])
+    for start, end in silences:
         _hush(bed, min(frames, start), min(frames, end))
-    size = 2 * _BLOCK
-    for n, (now, then) in enumerate(pairwise([*gains, gains[-1]])):
-        part, under = track[n * size:(n + 1) * size], bed[n * size:(n + 1) * size]
-        step = (then - now) / size
-        track[n * size:n * size + len(part)] = array(
-            "f", [a + b * (now + step * k)
-                  for k, (a, b) in enumerate(zip(part, under, strict=True))])
+    track[:] = array("f", [a + b for a, b in zip(track, bed, strict=True)])
+
+
+def _fade(sound: Samples, first: int, frames: int, *, rising: bool) -> None:
+    """In or out over so many frames, so that two pieces that meet are as loud as one."""
+    for n in range(max(0, first), min(len(sound) // 2, first + frames)):
+        share = (n - first + 0.5) / frames
+        share = share if rising else 1 - share
+        sound[2 * n] *= share
+        sound[2 * n + 1] *= share
 
 
 def _hush(bed: Samples, start: int, end: int) -> None:

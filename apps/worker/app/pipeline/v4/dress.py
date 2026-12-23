@@ -78,18 +78,18 @@ LES TEXTES. Les mots prononcés s'affichent tout seuls, un par un, sous le visag
 - "counter" : seulement si le clip compte quelque chose. Ce qui s'affiche en haut à partir de "at" : {{"at","text"}}, court, douze caractères au plus, par exemple "🚩", puis "🚩🚩", ou "2/6".
 
 LES SONS : "sounds", 0 à 4, {{"at","kind"}}. "impact" sur le mot de la chute ; "pop" quand le compteur avance ; "shutter" sur une image figée ; "heartbeat" pendant un silence tendu ; "rewind" pour un retour au début ; "bleep". Un son sans raison fait amateur.
-- "phone" : les mots dits par quelqu'un au téléphone, {{"from":mot,"to":mot}}. Vide presque toujours.{music}
+- "phone" : les mots dits par quelqu'un au téléphone, {{"from":mot,"to":mot}}. Vide presque toujours.{beat}
 
 Avant de répondre, regarde ton clip dans ta tête, seconde par seconde, comme un inconnu. À quel endroit part-il ? À quel endroit l'image le distrait de la phrase ? Corrige, puis réponds.
 
-Réponds avec un seul objet JSON : {{"pictures":[{{"at":str,"show":str,"who":str,"size":str,"move":str,"look":str,"enter":str,"freeze":bool{mirror_type},"with":null,"why":str}}],"strip_until":str,"cards":[],"blacks":[],"rewind":null,"notes":[],"big":[],"counter":[],"sounds":[],"phone":[]{music_key}}}"""  # noqa: E501
+Réponds avec un seul objet JSON : {{"pictures":[{{"at":str,"show":str,"who":str,"size":str,"move":str,"look":str,"enter":str,"freeze":bool{mirror_type},"with":null,"why":str}}],"strip_until":str,"cards":[],"blacks":[],"rewind":null,"notes":[],"big":[],"counter":[],"sounds":[],"phone":[]}}"""  # noqa: E501
 
 _STARS = f"""{KNOWN_FACES}Chacune de ces personnes se voit avant {{by}} s. Celle qui parle est déjà à l'image. Pour l'autre, deux façons : le clip s'ouvre sur les deux visages, le sien en dessous avec "with", jusqu'à l'instant où la bande part ; ou bien sa réaction, seule à l'image, juste après la première phrase. Puis on revient à elle chaque fois qu'elle encaisse, qu'elle rit ou qu'elle demande.
 
 """  # noqa: E501
 
-_MUSIC = """
-- "music" : une nappe très basse sous la voix, ou null. {{"bed": un nom de la liste, "stop": l'instant où elle s'arrête net}}. L'arrêt compte plus que la nappe : le silence tombe d'un coup sur la phrase la plus dure. Les nappes : {beds}. Rien vaut mieux qu'une nappe qui dit autre chose que les mots."""  # noqa: E501
+_BEAT = """
+- "beat" : ce clip a un beat sous la voix. Il attend, il se tait juste avant la réponse, puis il frappe d'un coup à "frappe" : un mot, ou le début d'un silence. C'est là que tombe le geste le plus fort de tout le clip : une coupe franche avec un "punch", ou le mot énorme. Après le dernier mot il reste seul, pendant "seul" : montre là un visage muet, de plus en plus près, celui qui encaisse ou celui qui vient de parler, et rien d'écrit. Pas d'"impact" ni de "heartbeat" dans ce clip, ils se battraient avec lui."""  # noqa: E501
 
 
 # A picture turned round shows the letters of a jumper backwards: offered only when somebody has
@@ -102,10 +102,10 @@ def number(value: float) -> str:
 
 
 def system_prompt(
-    beds: Mapping[str, str] | None = None, *, mirrors: bool = False, stars: bool = False
+    *, mirrors: bool = False, stars: bool = False, beats: bool = False
 ) -> str:
-    """`beds`: the music that may be laid under the voice, name -> what it makes one feel.
-    `mirrors`: some pictures may be turned left to right. `stars`: some faces are known."""
+    """`mirrors`: some pictures may be turned left to right. `stars`: some faces are known.
+    `beats`: this clip has music."""
     return (
         _SYSTEM.format(
             stars=_STARS.format(by=number(KNOWN_BY)) if stars else "",
@@ -126,10 +126,7 @@ def system_prompt(
             card_least=CARD_WORDS[0],
             card_most=CARD_WORDS[1],
             card_seconds=round(CARD_SECONDS[1]),
-            music=_MUSIC.format(beds=" ; ".join(f"« {k} » {v}" for k, v in beds.items()))
-            if beds
-            else "",
-            music_key=',"music":null' if beds else "",
+            beat=_BEAT if beats else "",
         )
         + BRIEF_IS_DATA
     )
@@ -281,7 +278,9 @@ def request(
     previous: Any = None,
     problems: list[str] | None = None,
     viewer: str = "",
+    beat_at: float | None = None,
 ) -> str:
+    """`beat_at`: when the music of this clip falls, if it has any."""
     idea = cut.idea
     out: dict[str, Any] = {
         "brief": brief,
@@ -301,6 +300,14 @@ def request(
             "close": "le visage remplit l'écran",
         },
     }
+    if beat_at is not None:
+        voice = cut.voice
+        places = [(str(w.n), w.at) for w in voice.spoken]
+        places += [(f"S{pause.n}", pause.at) for pause in voice.silences]
+        out["beat"] = {
+            "frappe": min(places, key=lambda place: abs(place[1] - beat_at))[0],
+            "seul": f"S{voice.silences[-1].n}",
+        }
     if previous:
         out["ton_montage_precedent"] = previous
     if problems:
@@ -365,7 +372,6 @@ class Dress:
     cards: list[Card] = field(default_factory=list)
     blacks: list[tuple[float, float]] = field(default_factory=list)
     phones: list[tuple[int, int]] = field(default_factory=list)  # words heard through a telephone
-    music: tuple[str, float | None] | None = None  # a bed, and where it stops dead
     rewind: tuple[float, float] | None = None  # the silence during which the clip runs back on tape
     problems: list[str] = field(default_factory=list)
 
@@ -699,7 +705,6 @@ def parse(
     m: Material,
     cut: Cut,
     faces: list[Face],
-    beds: Mapping[str, str] | None = None,
     *,
     stars: Sequence[str] = (),
 ) -> Dress | None:
@@ -734,9 +739,6 @@ def parse(
         if (t := voice.position(raw.get("at"))) is not None and raw.get("kind") in SOUNDS
     ]
     big = payload.get("big") if isinstance(payload.get("big"), list) else []
-    music, bed = None, payload.get("music")
-    if isinstance(bed, dict) and bed.get("bed") in (beds or {}):
-        music = (bed["bed"], voice.position(bed.get("stop")))
     dress = Dress(
         pictures,
         strip,
@@ -747,7 +749,6 @@ def parse(
         cards,
         blacks,
         [span for raw in _rows(payload, "phone") if (span := _word_span(raw, voice))][:MAX_PHONES],
-        music,
         _rewind(payload.get("rewind"), voice, problems),
         problems,
     )

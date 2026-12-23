@@ -179,15 +179,25 @@ class Sound:
 
 
 @dataclass(frozen=True)
-class Music:
-    """A bed under the voice. Its level counts from the voice, however loud its own file is."""
+class MusicPiece:
+    """A stretch of the music. Its two levels count from the voice, however loud the file is."""
 
+    at_ms: int
+    from_ms: int
+    to_ms: int
+    under_db: float           # under the voice, while somebody speaks
+    alone_db: float           # under the voice still, but when nobody does
+    thin: bool = False        # without its lows: it waits. With them, it hits
+
+    @property
+    def until_ms(self) -> int:
+        return self.at_ms + self.to_ms - self.from_ms
+
+
+@dataclass(frozen=True)
+class Music:
     file: str
-    gain_db: float            # under the voice, when nobody speaks
-    duck_db: float            # how much further down while somebody does
-    from_ms: int = 0          # where the file starts
-    silences: tuple[tuple[int, int], ...] = ()
-    cut_ms: int | None = None  # stops dead there, and does not come back
+    pieces: tuple[MusicPiece, ...]
 
 
 @dataclass(frozen=True)
@@ -473,19 +483,22 @@ def read_timeline(raw: object) -> Timeline:
             fields.fail("after_the_end_of_the_clip", f"{item.at_ms} ms")
         return item
 
-    def quiet(fields: _Fields) -> tuple[int, int]:
-        at, until = fields.ms("at"), fields.ms("until")
-        if until <= at:
-            fields.fail("ends_before_it_starts", f"{at} to {until} ms")
-        return at, until
+    def music_piece(fields: _Fields) -> MusicPiece:
+        piece = MusicPiece(
+            fields.ms("at"), fields.ms("from"), fields.ms("to"),
+            under_db=fields.number("under_db", 0, 40), alone_db=fields.number("alone_db", 0, 40),
+            thin=fields.flag("thin"))
+        if piece.to_ms <= piece.from_ms:
+            fields.fail("ends_before_it_starts", f"{piece.from_ms} to {piece.to_ms} ms")
+        return piece
 
     def music(fields: _Fields) -> Music:
-        return Music(
-            fields.text("file", 1024),
-            gain_db=fields.number("gain_db", -40, 0, -14.0),
-            duck_db=-abs(fields.number("duck_db", -30, 30, -8.0)),
-            from_ms=fields.ms("from", 0),
-            silences=tuple(fields.items("silences", quiet)), cut_ms=fields.maybe_ms("cut"))
+        item = Music(fields.text("file", 1024),
+                     tuple(fields.items("pieces", music_piece, needed=True)))
+        for n, (one, after) in enumerate(pairwise(item.pieces)):
+            if after.at_ms < one.until_ms - 2:
+                fields.fail("two_musics_at_once", f"at {after.at_ms} ms", f"pieces[{n + 1}]")
+        return item
 
     def stretch(fields: _Fields) -> tuple[int, int]:
         return fields.ms("from"), fields.ms("to")
