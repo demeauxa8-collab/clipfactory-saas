@@ -139,6 +139,29 @@ def test_the_strip_and_the_counter_never_share_a_place():
     assert line["bands"][0]["y"] - big[0]["y"] > 120
 
 
+def test_a_counter_never_lies_on_the_face_at_the_top_of_a_divided_screen():
+    """Between the two, where the strip was: the words then move up, as they did for it."""
+    counts = [{"at": "13", "text": "1/3"}, {"at": "31", "text": "2/3"}]
+    asked = plain(counter=counts)
+    asked["pictures"][2] = split(13)
+    line = built(asked)
+    count = [(c["text"], c["y"]) for c in line["captions"] if c["style"] == "big"]
+    between, above = timeline.STACK_Y, timeline.COUNTER_Y
+    assert count == [("1/3", between), ("1/3", above), ("2/3", above)]
+    shared = line["pictures"][2]
+    assert {
+        c["y"]
+        for c in line["captions"]
+        if c["style"] == "word" and shared["at"] <= c["at"] < shared["until"]
+    } == {timeline.STACK_TITLED_Y}
+    # while the strip parts the faces there is no room for both: it waits for it to leave
+    first = plain(strip_until="7", counter=[{"at": "1", "text": "1/3"}])
+    first["pictures"][0] = split(1)
+    line = built(first)
+    (counter,) = (c for c in line["captions"] if c["style"] == "big")
+    assert (counter["at"], counter["until"]) == (line["bands"][0]["until"], line["duration"])
+
+
 def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
     line = built(plain(music={"bed": "calme", "stop": "25"}))
     stop = CUT.voice.spoken[24].at

@@ -10,7 +10,7 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -465,7 +465,21 @@ def _captions(
                 "words": [{"at": ms(w.at), "text": _written(cut, w)} for w in group],
             }
         )
-    out = _placed(out, _screens(cut, dress, pictures))
+    leaves = _strip_leaves(cut, dress, pictures)
+    counts = ms(dress.counter[0][0]) if dress.counter else ms(duration)
+
+    def words_go(picture: dict[str, Any]) -> int:
+        if not picture["stack"]:
+            return CAPTION_Y
+        parted = picture["at"] < leaves or picture["until"] > counts
+        return STACK_TITLED_Y if parted else STACK_Y
+
+    def counter_goes(picture: dict[str, Any]) -> int | None:
+        if not picture["stack"]:
+            return COUNTER_Y
+        return STACK_Y if picture["at"] >= leaves else None
+
+    out = _placed(out, _runs(pictures, words_go))
     for note in dress.notes:
         out.append(
             {
@@ -477,21 +491,20 @@ def _captions(
                 "style": "direction",
             }
         )
-    return out + _counter(dress, duration)
+    return out + _counter(dress, duration, _runs(pictures, counter_goes))
 
 
-def _screens(
-    cut: Cut, dress: Dress, pictures: list[dict[str, Any]]
+def _runs(
+    pictures: list[dict[str, Any]], place: Callable[[dict[str, Any]], int | None]
 ) -> list[tuple[int, int, int]]:
-    """From when to when the words go where: under one chin, or between two faces."""
-    bands = _bands(cut, dress, pictures)
-    titled = bands[-1]["until"] if bands else 0
+    """From when to when a text keeps one place: it moves on a cut, and only when the picture
+    asks for it. `place`: where it goes on a picture, None when there is no room."""
     out: list[tuple[int, int, int]] = []
     for picture in pictures:
-        y = CAPTION_Y
-        if picture["stack"]:
-            y = STACK_TITLED_Y if picture["at"] < titled else STACK_Y
-        if out and out[-1][2] == y:
+        y = place(picture)
+        if y is None:
+            continue
+        if out and out[-1][1:] == (picture["at"], y):
             out[-1] = (out[-1][0], picture["until"], y)
         else:
             out.append((picture["at"], picture["until"], y))
@@ -535,42 +548,37 @@ def _placed(
     ]
 
 
+def _strip_leaves(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> int:
+    if not cut.strip:
+        return 0
+    return _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+
+
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The strip, wherever the eyes are not: it parts two faces, it lies above one."""
-    if not cut.strip:
-        return []
-    _, until = _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))
-    out: list[dict[str, Any]] = []
-    for picture in pictures:
-        if picture["at"] >= until:
-            break
-        y, leaves = STACK_STRIP_Y if picture["stack"] else STRIP_Y, min(picture["until"], until)
-        if out and out[-1]["y"] == y:
-            out[-1]["until"] = leaves
-        else:
-            out.append(
-                {"at": picture["at"], "until": leaves, "text": cut.strip, "y": y, "bare": False}
-            )
-    return out
+    leaves = _strip_leaves(cut, dress, pictures)
+    runs = _runs(pictures, lambda p: STACK_STRIP_Y if p["stack"] else STRIP_Y)
+    return [
+        {"at": at, "until": min(until, leaves), "text": cut.strip, "y": y, "bare": False}
+        for at, until, y in runs
+        if at < leaves
+    ]
 
 
-def _counter(dress: Dress, duration: float) -> list[dict[str, Any]]:
+def _counter(
+    dress: Dress, duration: float, places: list[tuple[int, int, int]]
+) -> list[dict[str, Any]]:
     """What the clip counts, at the top: it hits every time it changes."""
     out = []
     for n, (t, text) in enumerate(dress.counter):
-        until = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
-        if until > t:
-            size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
-            out.append(
-                {
-                    "at": ms(t),
-                    "until": ms(until),
-                    "text": text,
-                    "y": COUNTER_Y,
-                    "size": size,
-                    "style": "big",
-                }
-            )
+        ends = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
+        size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
+        for begins, leaves, y in places:
+            at, until = max(ms(t), begins), min(ms(ends), leaves)
+            if until - at >= BLINK:
+                out.append(
+                    {"at": at, "until": until, "text": text, "y": y, "size": size, "style": "big"}
+                )
     return out
 
 
