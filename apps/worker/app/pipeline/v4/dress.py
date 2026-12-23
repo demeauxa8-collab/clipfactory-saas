@@ -89,7 +89,7 @@ _STARS = f"""{KNOWN_FACES}Chacune de ces personnes se voit avant {{by}} s. Celle
 """  # noqa: E501
 
 _BEAT = """
-- "beat" : certains clips en ont un sous la voix, et tu reçois où il tombe. Il attend, il se tait juste avant la réponse, puis il frappe d'un coup sur le mot indiqué. C'est sur ce mot que tombe le geste le plus fort de tout le clip : une coupe franche, un "punch" ou le mot énorme. Après le dernier mot il reste seul, pendant le dernier silence : montre là un visage muet, de plus en plus près, celui qui encaisse ou celui qui vient de parler. Pas d'"impact" ni de "heartbeat" dans ces clips, ils se battraient avec lui."""  # noqa: E501
+- "beat" : ce clip a un beat sous la voix. Il attend, il se tait juste avant la réponse, puis il frappe d'un coup à "frappe" : un mot, ou le début d'un silence. C'est là que tombe le geste le plus fort de tout le clip : une coupe franche avec un "punch", ou le mot énorme. Après le dernier mot il reste seul, pendant "seul" : montre là un visage muet, de plus en plus près, celui qui encaisse ou celui qui vient de parler, et rien d'écrit. Pas d'"impact" ni de "heartbeat" dans ce clip, ils se battraient avec lui."""  # noqa: E501
 
 
 # A picture turned round shows the letters of a jumper backwards: offered only when somebody has
@@ -105,7 +105,7 @@ def system_prompt(
     *, mirrors: bool = False, stars: bool = False, beats: bool = False
 ) -> str:
     """`mirrors`: some pictures may be turned left to right. `stars`: some faces are known.
-    `beats`: some clips have music."""
+    `beats`: this clip has music."""
     return (
         _SYSTEM.format(
             stars=_STARS.format(by=number(KNOWN_BY)) if stars else "",
@@ -301,10 +301,12 @@ def request(
         },
     }
     if beat_at is not None:
-        word = min(cut.voice.spoken, key=lambda w: abs(w.at - beat_at))
+        voice = cut.voice
+        places = [(str(w.n), w.at) for w in voice.spoken]
+        places += [(f"S{pause.n}", pause.at) for pause in voice.silences]
         out["beat"] = {
-            "frappe_au_mot": word.n,
-            "reste_seul_pendant": f"S{cut.voice.silences[-1].n}",
+            "frappe": min(places, key=lambda place: abs(place[1] - beat_at))[0],
+            "seul": f"S{voice.silences[-1].n}",
         }
     if previous:
         out["ton_montage_precedent"] = previous

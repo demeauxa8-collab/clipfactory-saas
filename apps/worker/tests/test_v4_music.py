@@ -6,7 +6,7 @@ from itertools import pairwise
 import pytest
 from v4_story import material
 
-from app.pipeline.v4 import music
+from app.pipeline.v4 import music, timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
 from app.pipeline.v4.opening import Marks, said_at
@@ -33,21 +33,37 @@ def laid(cut, beat, **more):
     return pieces
 
 
-def test_the_beat_falls_on_the_first_word_of_the_answer_and_is_silent_just_before():
+def ends(piece):
+    return piece["at"] + piece["to"] - piece["from"]
+
+
+def test_the_beat_falls_on_the_first_word_of_a_long_answer_and_is_silent_just_before():
     cut = clip()
     hit = said_at(cut.voice, MARKS.answer)
     silence = cut.voice.silences[0]
     assert silence.until == pytest.approx(hit, abs=0.1)
     waits, falls = laid(cut, LONG)
     assert waits["at"] == 0 and waits["thin"] is True
-    assert waits["to"] - waits["from"] == pytest.approx(1000 * silence.at, abs=1)
+    assert ends(waits) == pytest.approx(1000 * silence.at, abs=1)
     assert (falls["at"], falls["from"]) == (pytest.approx(1000 * hit, abs=1), 24_000)
     assert "thin" not in falls
     # Without a silence before the answer it runs into the drop, in step: nothing is missing.
-    tight = clip(Piece(24, 29), Piece(0, 17), Piece(48, 59))
-    waits, falls = laid(tight, LONG)
-    assert waits["at"] + waits["to"] - waits["from"] == falls["at"]
-    assert waits["to"] == falls["from"]
+    waits, falls = laid(clip(Piece(24, 29), Piece(0, 17), Piece(48, 59)), LONG)
+    assert ends(waits) == falls["at"] and waits["to"] == falls["from"]
+
+
+def test_an_answer_said_in_one_breath_is_heard_bare_and_the_beat_falls_after_it():
+    short = Marks(answer=(54, 56), strongest=MARKS.strongest)
+    cut = clip(Piece(24, 29), Piece(0, 17, wait=0.4), Piece(54, 56))
+    begins, after = music.falls_at(cut.voice, short)
+    last = cut.voice.spoken[-1]
+    assert after - begins < music.ONE_BREATH and after == last.until
+    roomy = music.with_room(M, cut, short, LONG)
+    waits, falls = music.under(roomy, short, LONG)["pieces"]
+    assert ends(waits) == pytest.approx(1000 * cut.voice.silences[0].at, abs=1)
+    assert falls["at"] == timeline.ms(roomy.voice.silences[-1].at)  # where the last picture begins
+    # It has kept counting while it was silent: it comes back in time.
+    assert falls["from"] - waits["to"] == pytest.approx(falls["at"] - ends(waits), abs=2)
 
 
 def test_a_melody_too_short_goes_round_by_whole_bars_and_still_leads_to_the_drop():
@@ -67,8 +83,6 @@ def test_a_file_that_begins_with_its_beat_is_entered_further_on():
     beat = music.Beat("direct", "/m/direct.mp3", "se vante", 120.0, (0.0, 16.0, 64.0))
     waits, falls = laid(clip(), beat)
     assert falls["from"] == 16_000 and waits["thin"] is True
-    front = laid(clip(), beat, waits=False)
-    assert "thin" not in front[0] and front[0]["under_db"] == front[1]["under_db"]
 
 
 def test_after_the_last_word_it_is_heard_alone_and_the_clip_ends_on_a_beat():

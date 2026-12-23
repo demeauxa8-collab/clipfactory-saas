@@ -9,7 +9,7 @@ from montage_story import EPISODE
 from v4_story import material
 
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import music, opening, run, timeline
+from app.pipeline.v4 import music, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
@@ -207,10 +207,12 @@ def test_a_beat_is_chosen_once_for_all_the_clips_and_the_pictures_know_where_it_
     without, *others = clips
     assert without.beat is None and without.timeline["music"] is None
     assert others and seen.count(None) == 1
-    for clip in others:
-        falls = clip.timeline["music"]["pieces"][-1]
+    for clip, told in zip(others, filter(None, seen), strict=True):
+        voice, falls = clip.cut.voice, clip.timeline["music"]["pieces"][-1]
+        _, hit = music.falls_at(voice, clip.marks)
+        assert voice.position(told["frappe"]) == hit and falls["at"] == timeline.ms(hit)
+        assert voice.position(told["seul"]) == voice.spoken[-1].until
         assert clip.record()["beat"] == "dur" and falls["from"] == 16_000
-        assert falls["at"] == timeline.ms(opening.said_at(clip.cut.voice, clip.marks.answer))
         assert clip.cut.voice.silences[-1].until == clip.cut.voice.duration
     assert papers["music"]["chosen"] == {clip.name: "dur" for clip in others}
 

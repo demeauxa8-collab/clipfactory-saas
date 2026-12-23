@@ -7,7 +7,10 @@ moves.
 
 In those three the beat waits far under the voice, without its lows. It falls when the story turns,
 and it is louder when nobody speaks. So a clip gets nothing, or a beat that waits, goes silent just
-before the answer, falls on its first word and stays alone for a moment after the last one.
+before the answer, falls with it and stays alone for a moment after the last word.
+
+With it means on its first word when the answer takes its time, and right after its last word when
+it is said in one breath: that one is heard bare, and the beat has the last word.
 """
 
 from __future__ import annotations
@@ -23,10 +26,11 @@ from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from .cut import Cut
 from .material import Material
 from .opening import Marks, said_at
-from .voice import MAX_WAIT, lay
+from .voice import MAX_WAIT, Voice, lay
 
 CATALOGUE = "catalogue.json"
 TAIL = 1.5  # seconds: at least that much of it after the last word
+ONE_BREATH = 2.0  # seconds: an answer said faster than this is heard bare
 LEAST_BARS = 4  # a shorter loop is heard as a loop
 SHORTEST = 0.3  # seconds: under this, a piece of music is a noise
 HUSH = 0.15  # seconds: a silence that ends this near the answer is the one before it
@@ -132,38 +136,47 @@ def parse(payload: Any, clips: Sequence[Clip], beats: Mapping[str, Beat]) -> dic
 # --- where it falls -----------------------------------------------------------
 
 
+def falls_at(voice: Voice, marks: Marks) -> tuple[float, float] | None:
+    """When the answer begins, and when the beat falls: on its first word, or right after its last
+    one when it is said in one breath."""
+    begins = said_at(voice, marks.answer)
+    if begins is None:
+        return None
+    first, last = marks.answer
+    ends = max(w.until for w in voice.spoken if first <= w.word <= last)
+    return begins, begins if ends - begins > ONE_BREATH else ends
+
+
 def with_room(m: Material, cut: Cut, marks: Marks, beat: Beat) -> Cut:
     """The same voice, and after its last word enough picture to hear the beat alone. The clip ends
     on a beat."""
-    hit, last = said_at(cut.voice, marks.answer), cut.voice.spoken[-1].until
-    if hit is None:
+    if (found := falls_at(cut.voice, marks)) is None:
         return cut
-    step = 60 / beat.bpm
+    hit, last, step = found[1], cut.voice.spoken[-1].until, 60 / beat.bpm
     end = hit + math.ceil((last + TAIL - hit) / step - 1e-6) * step
     pieces = [*cut.pieces[:-1], replace(cut.pieces[-1], wait=min(MAX_WAIT, end - last))]
     return replace(cut, pieces=pieces, voice=lay(m, pieces))
 
 
 def under(
-    cut: Cut, marks: Marks, beat: Beat, *, balance: Balance | None = None, waits: bool = True
+    cut: Cut, marks: Marks, beat: Beat, *, balance: Balance | None = None
 ) -> dict[str, Any] | None:
-    """The music of a timeline. Without `waits`, all of the beat is there from the first frame on;
-    it still goes silent before the answer."""
+    """The music of a timeline."""
     voice, balance = cut.voice, balance or Balance()
-    hit = said_at(voice, marks.answer)
-    if hit is None:
+    if (found := falls_at(voice, marks)) is None:
         return None
-    hush = next((s.at for s in voice.silences if abs(s.until - hit) <= HUSH), hit)
+    begins, hit = found
+    hush = next((s.at for s in voice.silences if abs(s.until - begins) <= HUSH), begins)
     fall = _best_fall(beat, hit)
     # what is heard before the answer: the bars that lead to the fall, and round again
-    room, turn, at = fall - beat.begins, 0.0, hit
+    room, at = fall - beat.begins, hit
     turn = hit if room >= hit else math.floor(room / beat.bar + 1e-3) * beat.bar
     pieces: list[dict[str, Any]] = []
     while turn > 0 and at > 1e-6:
         starts = max(0.0, at - turn)
         until = min(at, hush)
         if until - starts >= SHORTEST:
-            pieces.insert(0, _piece(starts, until, fall - (at - starts), balance, thin=waits))
+            pieces.insert(0, _piece(starts, until, fall - (at - starts), balance, thin=True))
         at = starts
     pieces.append(_piece(hit, voice.duration, fall, balance))
     return {"file": beat.file, "pieces": pieces}
