@@ -70,11 +70,30 @@ def audience_overlap(segments, heatmap, source_duration, seed=0):
     }
 
 
+def shots_of(manifest, words):
+    """What a clip says, piece by piece: the shots of a compiled edit, or the voice of a
+    timeline with the words that each of its pieces holds."""
+    if "edl" in manifest:
+        return manifest["edl"]["shots"]
+    shots = []
+    for piece in manifest["timeline"]["voice"]:
+        said = [
+            i for i, word in enumerate(words)
+            if piece["from"] <= 500 * (word["start"] + word["end"]) < piece["to"]
+        ]
+        if said:
+            shots.append({
+                "source_in_ms": piece["from"], "source_out_ms": piece["to"],
+                "from_word_id": said[0], "to_word_id": said[-1],
+            })
+    return shots
+
+
 def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
     words, sentences = transcript["words"], transcript.get("sentences", [])
     flags = []
     intervals = []
-    for shot in manifest["edl"]["shots"]:
+    for shot in shots_of(manifest, words):
         start, end = shot["source_in_ms"] / 1000, shot["source_out_ms"] / 1000
         intervals.append((start, end))
         first, last = words[shot["from_word_id"]], words[shot["to_word_id"]]
@@ -140,7 +159,7 @@ def boundary_diagnostic(manifest, transcript, marks):
     first shot: the opening word.
     """
     words = transcript["words"]
-    shots = manifest["edl"]["shots"]
+    shots = shots_of(manifest, words)
     if not shots:
         return None
     last = shots[-1]["to_word_id"]

@@ -9,7 +9,13 @@ import pytest
 from app.golden.budget import Budget, BudgetExceeded, duration_context, inline_video_seconds
 from app.golden.harness import PreloadJournal
 from app.golden.judge import parse_verdict
-from app.golden.metrics import audience_overlap, clip_metrics, normalize, union
+from app.golden.metrics import (
+    audience_overlap,
+    boundary_diagnostic,
+    clip_metrics,
+    normalize,
+    union,
+)
 from app.golden.review import generate_review
 from app.golden.sources import sha256, verify_source
 from app.pipeline.ffmpeg import _read_cached_heatmap
@@ -56,6 +62,26 @@ def test_metrics_detect_inner_word_cut_and_suspended_segment():
     assert result["audience_overlap"] is None
     assert normalize("Ça,") == "ca"
     assert union([(1, 2), (2, 3)]) == [(1, 3)]
+
+
+def test_a_clip_made_from_a_timeline_is_measured_like_the_others():
+    words = [
+        {"word": w, "start": i, "end": i + 0.8}
+        for i, w in enumerate(["Ça", "marche", "mais", "fin."])
+    ]
+    transcript = {"words": words, "sentences": [{"end": 3.8, "text": "fin."}]}
+    qc = {"technical_qc": {"duration_seconds": 20}}
+    shots = [
+        {"from_word_id": 3, "to_word_id": 3, "source_in_ms": 2700, "source_out_ms": 3900},
+        {"from_word_id": 0, "to_word_id": 2, "source_in_ms": 200, "source_out_ms": 3100},
+    ]
+    # Each piece holds the words whose middle it holds; the last one is a breath, without a word.
+    voice = [{"at": 0, "from": 2700, "to": 3900}, {"at": 1200, "from": 200, "to": 3100},
+             {"at": 4100, "from": 3850, "to": 3990}]
+    compiled, line = {"edl": {"shots": shots}} | qc, {"timeline": {"voice": voice}} | qc
+    assert clip_metrics(line, transcript) == clip_metrics(compiled, transcript)
+    assert boundary_diagnostic(line, transcript, {3: "."}) == boundary_diagnostic(
+        compiled, transcript, {3: "."})
 
 
 def test_heatmap_union_and_reproducible_same_duration_baseline():
@@ -524,8 +550,6 @@ def test_preload_hands_the_frozen_language_to_the_worker(tmp_path):
 
 
 def test_boundary_diagnostic_measures_the_distance_to_the_sentence_end():
-    from app.golden.metrics import boundary_diagnostic
-
     words = [{"word": w, "start": i * 0.5, "end": i * 0.5 + 0.4}
              for i, w in enumerate(["Mais", "on", "a", "gagné", "et", "puis", "fini"])]
     render = {"edl": {"shots": [{"from_word_id": 0, "to_word_id": 3}]}}
