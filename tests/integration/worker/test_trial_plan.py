@@ -28,6 +28,7 @@ def until_transcription(monkeypatch, tmp_path):
         return str(path)
 
     monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value={}))
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
     monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=RuntimeError("stop here")))
     probe = AsyncMock()

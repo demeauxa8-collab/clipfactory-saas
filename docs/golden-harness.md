@@ -32,7 +32,14 @@ PYTHONPATH=apps/worker python apps/worker/scripts/golden_review.py \
 ```
 
 `--sources` accepts comma-separated IDs from the private config; `--no-judge`
-disables the separate observation pass. The mini run must use `--budget 1.50`.
+disables the separate observation pass. `--selection-methods legacy,editorial,montage`
+runs every source once per method (`SELECTION_METHOD`), in that order, with ONE
+shared paid ASR pass per source so the variants read the same transcript;
+results go to `run/<source>/<method>/` and the report adds a per-variant table
+(endings, openings, durations, judge, production-equivalent cost per clip at
+today's prices and at the announced 2027-01-01 prices). `--target` sets the
+clips requested per source (default 5). `--pg-docker postgres:17` replaces
+`--pg-bin` with a throwaway container published on 127.0.0.1 only. The mini run must use `--budget 1.50`.
 If an interrupted attempt was made, `--prior-ledger /private/prior-attempt-ledger.json`
 carries its costs and conservative reserves into that same mission cap.
 The code must be committed before a paid run. Run identities contain UTC date,
@@ -86,7 +93,18 @@ Clips exceeding the 18 MB inline limit receive a judge-only 720p compressed prox
 with the full original audio and duration. Its use is recorded in the verdict;
 compression may affect caption/framing judgments. Delivered clips stay untouched.
 
-The portable review folder needs no server, CDN, sign-in or API. It includes only
+The portable review folder needs no server, CDN, sign-in or API. With several
+variants, their clips are mixed in one page; only `review_mapping.json` (outside
+the folder) says which method made which clip. Besides "publishable" and the
+0-4 hook, each clip asks the "accroche d'abord" question: does the first
+sentence stand alone and make you want to watch (exported as
+`first_sentence_stands_alone`). Once rated, the export is scored per method,
+offline, with the run's private mapping:
+
+```sh
+PYTHONPATH=apps/worker apps/worker/.venv/bin/python apps/worker/scripts/golden_ratings.py \
+  "$RUN" ratings.csv
+``` It includes only
 opaque shuffled clip identities, media and excerpts. The private identity mapping
 and judge verdicts are outside the review folder. Ratings are stored per run in
 the browser and exported as UTF-8 CSV. Copy the **whole** review folder to another

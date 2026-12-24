@@ -34,20 +34,23 @@ and it is blended in with ``EXTERNAL_WEIGHT``. No other code has to change.
 
 Part 2 — hook overlay
 ---------------------
-``hook_style_line`` / ``hook_dialogue_line`` build the ASS title card shown over
-the first ~2 s. It is deliberately unlike the karaoke captions: top third of the
-frame instead of the bottom, amber instead of white, no word-by-word highlight,
-one static block. The layout shrinks and wraps the text so the block never
-leaves the reserved top band, which is what keeps it from ever colliding with
-the captions living at the bottom.
+``hook_events`` builds the ASS events of the written hook: at most three lines, as
+their author broke them, each black on its own white box at the top of the frame.
+It is there on the first frame, stays long enough to be read once, and leaves on
+a cut when one falls right after (``hook_display_seconds``). A hook that cannot
+hold on three lines is not shown: it is never truncated. Deliberately unlike the
+karaoke captions: top of the frame, dark on light, no word highlight.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 from PIL import Image
+
+from .typeface import FONT_BOLD, FONT_NAME, text_width
+from .wording import dangles
 
 # ---------------------------------------------------------------------------
 # Part 1 — opening frame selection
@@ -383,176 +386,189 @@ def choose_opening_frame(
 # ---------------------------------------------------------------------------
 
 HOOK_STYLE_NAME = "CFOpeningHook"
-# White type on a near-opaque black card (BorderStyle 3). Checked on real
-# renders: an amber/yellow hook reads as "the creator's own burned-in yellow
-# subtitles" on the many FR vlogs that use them, which is exactly the confusion
-# the karaoke highlight colour was chosen to avoid. The card also survives any
-# background — blown sky, white product page, dark room — which a plain outline
-# does not. Distinction from the captions comes from the card, the top-third
-# placement, the size and the absence of any word highlight.
-HOOK_PRIMARY_BGR = "FFFFFF"
-HOOK_BOX_ABGR = "2A000000"  # ~84% opaque black card
-HOOK_BORDER_STYLE = 3
-DEFAULT_HOOK_SECONDS = 2.0
-# Alignment 8 (top-centre), so MarginV counts down from the top edge.
-HOOK_ALIGNMENT = 8
-HOOK_MARGIN_V = 200
-HOOK_MARGIN_H = 60
+# Black on white boxes that hug each line: the look of the platforms' own text
+# tool, which survives any picture and never reads as the captions. The band it
+# replaces was drawn at 50 px on the first real runs: nobody would have read it.
+HOOK_MAX_LINES = 3
+HOOK_MAX_LINE_CHARS = 26
+HOOK_TOP = 230  # under the apps' own top bar, above the eyes of a close-up
+HOOK_HIGHEST = 150  # where it goes up to when a face is high in the frame
+HOOK_LOWEST = 1200  # under a chin, it stays above two lines of captions
+HOOK_MAX_FONT_SIZE = 104
+HOOK_MIN_FONT_SIZE = 72
+HOOK_MAX_TEXT_WIDTH = 900
+BOX_LINE_HEIGHT = 1.02  # of the type size: the boxes of two lines touch
+BOX_OVERLAP = 2  # pixels, or a hairline of picture shows between two boxes
+BOX_PADDING = 0.25  # of the type size, on each side
+BOX_RADIUS = 0.17
 HOOK_LAYER = 1
-# The hook block must stay inside the top third of the 1920 px canvas. Captions
-# are bottom-anchored (the highest supported MarginV is 1_050, i.e. a baseline
-# at y=870), so this ceiling is what guarantees the two never overlap.
-HOOK_MAX_BOTTOM_Y = 620
-HOOK_BASE_FONT_SIZE = 108
-HOOK_MIN_FONT_SIZE = 60
-HOOK_FONT_STEP = 4
-HOOK_MAX_LINES = 4
-HOOK_LINE_HEIGHT_RATIO = 1.2
-# Character budget of one line at HOOK_BASE_FONT_SIZE inside the safe width
-# (1080 - 2 * HOOK_MARGIN_H). Mirrors the caption budget (15 chars at font 110
-# inside 1080 - 2 * 80) and stays conservative: the hook keeps the model's
-# sentence case, whose lowercase glyphs are narrower than the caption capitals.
-HOOK_CHARS_AT_BASE = 16
-# With BorderStyle 3 the Outline field is the card's padding.
-HOOK_BOX_PADDING = 14
-HOOK_SHADOW = 0
-# Instant on (the first frame is the thumbnail: the promise must be there),
-# gentle fade out so the hook clears the way for the captions.
-HOOK_FADE_OUT_MS = 220
+HOOK_FADE_OUT_MS = 120
+# Display time. In 173 measured Shorts the written hook left after 6.7 s (median)
+# in the best ones against 28 s in the worst; the agency removes it at 2.5 s, on
+# the first cut.
+HOOK_READING_CHARS_PER_SECOND = 20.0
+HOOK_MIN_SECONDS = 2.5
+HOOK_MAX_SECONDS = 5.0
+DEFAULT_HOOK_SECONDS = HOOK_MIN_SECONDS
 
 
 @dataclass(frozen=True)
 class HookLayout:
-    """Wrapped hook text with the font size that makes it fit the top band."""
+    """The written hook, line by line, at the size and the height that fit the frame."""
 
     lines: tuple[str, ...]
     font_size: int
-    truncated: bool
-
-    @property
-    def line_height(self) -> int:
-        return round(self.font_size * HOOK_LINE_HEIGHT_RATIO)
-
-    @property
-    def height(self) -> int:
-        return self.line_height * len(self.lines)
+    top: int = HOOK_TOP
 
     @property
     def bottom_y(self) -> int:
-        """Lowest pixel the block can paint, card padding included."""
-        return HOOK_MARGIN_V + self.height + HOOK_BOX_PADDING
+        return self.top + _hook_height(len(self.lines), self.font_size)
 
 
-def _sanitize_hook(text: str) -> str:
-    """Collapse whitespace and neutralize the braces libass reads as overrides."""
-    cleaned = text.replace("{", "(").replace("}", ")")
-    return " ".join(cleaned.split())
+def _hook_height(lines: int, font_size: int) -> int:
+    return lines * (box_height(font_size) - BOX_OVERLAP) + BOX_OVERLAP
 
 
-def _chars_per_line(font_size: int) -> int:
-    """Character budget of one line at ``font_size`` (width scales inversely)."""
-    return max(1, round(HOOK_CHARS_AT_BASE * HOOK_BASE_FONT_SIZE / font_size))
+def _splits(words: list[str], parts: int) -> Iterator[tuple[str, ...]]:
+    if parts == 1:
+        yield (" ".join(words),)
+        return
+    for i in range(1, len(words) - parts + 2):
+        for rest in _splits(words[i:], parts - 1):
+            yield (" ".join(words[:i]), *rest)
 
 
-def _wrap_by_chars(words: list[str], max_chars: int) -> list[str]:
-    """Greedy word wrap by character count; over-long words get their own line."""
-    lines: list[str] = []
-    current: list[str] = []
-    length = 0
-    for word in words:
-        candidate = len(word) if not current else length + 1 + len(word)
-        if current and candidate > max_chars:
-            lines.append(" ".join(current))
-            current = [word]
-            length = len(word)
-        else:
-            current.append(word)
-            length = candidate
-    if current:
-        lines.append(" ".join(current))
-    return lines
-
-
-def _fits(lines: list[str], font_size: int) -> bool:
-    if len(lines) > HOOK_MAX_LINES:
-        return False
-    height = round(font_size * HOOK_LINE_HEIGHT_RATIO) * len(lines)
-    return HOOK_MARGIN_V + height + HOOK_BOX_PADDING <= HOOK_MAX_BOTTOM_Y
-
-
-def hook_layout(text: str) -> HookLayout | None:
-    """Wrap ``text`` at the largest font size that stays inside the top band.
-
-    Shrinking mirrors what captions already do for over-long lines. If even the
-    minimum size overflows (a hook far longer than the 100-char contract), the
-    text is cut on a word boundary and marked ``truncated`` — an unreadable wall
-    of text over the face is worse than a shortened promise.
-    """
-    cleaned = _sanitize_hook(text)
-    if not cleaned:
+def hook_lines(text: str) -> tuple[str, ...] | None:
+    """The lines to show: the author's own when they hold, else the most balanced
+    break that leaves no article or preposition hanging. None when the text does
+    not hold on three lines."""
+    written = [line for line in (" ".join(raw.split()) for raw in text.splitlines()) if line]
+    if not written:
         return None
-    words = cleaned.split(" ")
+    if (
+        len(written) <= HOOK_MAX_LINES
+        and all(len(line) <= HOOK_MAX_LINE_CHARS for line in written)
+        and not any(dangles(line) for line in written[:-1])
+    ):
+        return tuple(written)
+    words = " ".join(written).split(" ")
+    if len(" ".join(words)) > HOOK_MAX_LINES * HOOK_MAX_LINE_CHARS + HOOK_MAX_LINES - 1:
+        return None
+    breaks = [
+        (sum(dangles(line) for line in lines[:-1]), len(lines),
+         max(map(len, lines)) - min(map(len, lines)), lines)
+        for parts in range(1, min(HOOK_MAX_LINES, len(words)) + 1)
+        for lines in _splits(words, parts)
+        if max(map(len, lines)) <= HOOK_MAX_LINE_CHARS
+    ]
+    return min(breaks)[3] if breaks else None
 
-    size = HOOK_BASE_FONT_SIZE
-    while size >= HOOK_MIN_FONT_SIZE:
-        lines = _wrap_by_chars(words, _chars_per_line(size))
-        if _fits(lines, size):
-            return HookLayout(lines=tuple(lines), font_size=size, truncated=False)
-        size -= HOOK_FONT_STEP
 
-    size = HOOK_MIN_FONT_SIZE
-    max_chars = _chars_per_line(size)
-    lines = _wrap_by_chars(words, max_chars)
-    budget = HOOK_MAX_BOTTOM_Y - HOOK_MARGIN_V - HOOK_BOX_PADDING
-    max_lines = max(1, min(HOOK_MAX_LINES, budget // round(size * HOOK_LINE_HEIGHT_RATIO)))
-    kept = lines[:max_lines]
-    kept[-1] = kept[-1][: max(1, max_chars - 1)].rstrip() + "…"
-    return HookLayout(lines=tuple(kept), font_size=size, truncated=True)
+def hook_layout(text: str, face: tuple[int, int] | None = None) -> HookLayout | None:
+    """Lines, type size and place of the written hook, or None when it cannot be shown.
+
+    ``face`` is the band of the frame, in pixels, where the face under the hook is
+    while it is shown, from the forehead to the chin. The hook stays out of it: it
+    goes up, then gets smaller, then goes under the chin.
+    """
+    lines = hook_lines(text)
+    if lines is None:
+        return None
+    widest = max(text_width(line) for line in lines)
+    size = min(HOOK_MAX_FONT_SIZE, int(HOOK_MAX_TEXT_WIDTH / widest))
+    if face is None:
+        return HookLayout(lines, size)
+    forehead, chin = face
+    sizes = range(size, min(size, HOOK_MIN_FONT_SIZE) - 1, -1)
+    for smaller in sizes:
+        height = _hook_height(len(lines), smaller)
+        if HOOK_HIGHEST + height <= forehead:
+            return HookLayout(lines, smaller, min(HOOK_TOP, forehead - height))
+    for smaller in sizes:
+        if chin + _hook_height(len(lines), smaller) <= HOOK_LOWEST:
+            return HookLayout(lines, smaller, max(HOOK_TOP, chin))
+    return HookLayout(lines, size, HOOK_HIGHEST)
+
+
+def hook_display_seconds(text: str, cuts: Sequence[float] = ()) -> float:
+    """How long the hook stays: the time to read it once, then until the first
+    cut that follows, if one falls soon enough."""
+    characters = sum(len(line) for line in hook_lines(text) or ())
+    reading = min(
+        max(characters / HOOK_READING_CHARS_PER_SECOND, HOOK_MIN_SECONDS), HOOK_MAX_SECONDS
+    )
+    # A cut slightly early still wins: text that leaves with its picture reads
+    # as part of the edit.
+    return next((cut for cut in cuts if 0.85 * reading <= cut <= HOOK_MAX_SECONDS), reading)
 
 
 def hook_style_line() -> str:
-    """The ``Style:`` line to append to a [V4+ Styles] block.
-
-    Same field order as the caption styles (ASS_STYLE_FORMAT): bold white type
-    on an opaque black card, top-centre aligned inside the reserved band.
-    """
+    """The ``Style:`` line to append to a [V4+ Styles] block (ASS_STYLE_FORMAT)."""
     return (
-        f"Style: {HOOK_STYLE_NAME},Inter,{HOOK_BASE_FONT_SIZE},"
-        f"&H00{HOOK_PRIMARY_BGR},&H00{HOOK_PRIMARY_BGR},&H00000000,&H{HOOK_BOX_ABGR},"
-        f"1,0,0,0,100,100,0,0,{HOOK_BORDER_STYLE},{HOOK_BOX_PADDING},{HOOK_SHADOW},"
-        f"{HOOK_ALIGNMENT},{HOOK_MARGIN_H},{HOOK_MARGIN_H},{HOOK_MARGIN_V},1"
+        f"Style: {HOOK_STYLE_NAME},{FONT_NAME},{HOOK_MAX_FONT_SIZE},"
+        "&H00000000,&H00000000,&H00000000,&H00000000,"
+        f"{FONT_BOLD},0,0,0,100,100,0,0,1,0,0,8,0,0,0,1"
     )
 
 
 def _format_ass_time(seconds: float) -> str:
-    centiseconds = int(max(0.0, seconds) * 100)
+    centiseconds = int(max(0.0, seconds) * 100 + 1e-6)
     hours, remainder = divmod(centiseconds, 360_000)
     minutes, rest = divmod(remainder, 6_000)
     return f"{hours}:{minutes:02d}:{rest // 100:02d}.{rest % 100:02d}"
 
 
-def hook_dialogue_line(
-    text: str,
-    *,
-    start_seconds: float = 0.0,
-    end_seconds: float = DEFAULT_HOOK_SECONDS,
-) -> str | None:
-    """Render the hook as one static ASS Dialogue line, or None if it cannot show.
+def box_height(font_size: int) -> int:
+    return round(BOX_LINE_HEIGHT * font_size)
 
-    Returns None for empty text or a non-positive window, so callers can pass a
-    model field straight through without pre-checking it.
-    """
-    if end_seconds <= start_seconds:
-        return None
-    layout = hook_layout(text)
-    if layout is None:
-        return None
-    override = f"{{\\fad(0,{HOOK_FADE_OUT_MS})"
-    if layout.font_size != HOOK_BASE_FONT_SIZE:
-        override += f"\\fs{layout.font_size}"
-    override += "}"
-    body = "\\N".join(layout.lines)
-    return (
-        f"Dialogue: {HOOK_LAYER},{_format_ass_time(start_seconds)},"
-        f"{_format_ass_time(end_seconds)},{HOOK_STYLE_NAME},,0,0,0,,{override}{body}"
+
+def boxed_line(
+    line: str, *, font_size: int, top: int, place: Callable[[int], str]
+) -> tuple[str, str]:
+    """One line of black type on its white box, as the texts of two ASS events:
+    the box, then the letters. ``place`` writes the tags that put a thing at a
+    height (``\\pos`` or ``\\move``, with what the two share)."""
+    height = box_height(font_size)
+    width = round(text_width(line) * font_size + 2 * BOX_PADDING * font_size)
+    r = round(BOX_RADIUS * font_size)
+    box = (
+        f"m {r} 0 l {width - r} 0 b {width} 0 {width} 0 {width} {r} l {width} {height - r} "
+        f"b {width} {height} {width} {height} {width - r} {height} l {r} {height} "
+        f"b 0 {height} 0 {height} 0 {height - r} l 0 {r} b 0 0 0 0 {r} 0"
     )
+    # libass reads braces as override blocks and a backslash as an escape.
+    safe = line.replace("{", "(").replace("}", ")").replace("\\", "/")
+    # Capitals sit a hair high in their line box.
+    middle = top + round(height / 2 - 0.02 * font_size)
+    return (
+        f"{{\\an8{place(top)}\\1c&HFFFFFF&\\p1}}{box}{{\\p0}}",
+        f"{{\\an5{place(middle)}\\fs{font_size}}}{safe}",
+    )
+
+
+def hook_events(
+    text: str, *, end_seconds: float = DEFAULT_HOOK_SECONDS, face: tuple[int, int] | None = None
+) -> list[str]:
+    """The written hook as ASS Dialogue events, one box and one line of type per
+    line, from the first frame to ``end_seconds``. Empty when there is nothing to
+    show. ``face``: see :func:`hook_layout`."""
+    layout = hook_layout(text, face)
+    if layout is None or end_seconds <= 0:
+        return []
+    head = (
+        f"Dialogue: {{layer}},{_format_ass_time(0)},{_format_ass_time(end_seconds)},"
+        f"{HOOK_STYLE_NAME},,0,0,0,,"
+    )
+    step = box_height(layout.font_size) - BOX_OVERLAP
+
+    def place(y: int) -> str:
+        return f"\\pos(540,{y})\\fad(0,{HOOK_FADE_OUT_MS})"
+
+    drawn = [
+        boxed_line(line, font_size=layout.font_size, top=layout.top + index * step, place=place)
+        for index, line in enumerate(layout.lines)
+    ]
+    # Every box under every letter: a box never covers the line above it.
+    return [head.format(layer=HOOK_LAYER) + box for box, _ in drawn] + [
+        head.format(layer=HOOK_LAYER + 1) + letters for _, letters in drawn
+    ]

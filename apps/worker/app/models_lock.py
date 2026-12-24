@@ -25,6 +25,9 @@ STAGES = (
     "fallback_text",
     "fallback_vision",
     "clip_judge",
+    "campaign",
+    "editor",
+    "editor_opening",
 )
 
 

@@ -17,10 +17,27 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import partial
+from itertools import pairwise
 from typing import Literal
 
 from ..models import Transcript
+from .treatments import (
+    CompiledSound,
+    CompiledTreatment,
+    DroppedSound,
+    ShotClock,
+    ShotTreatment,
+    WordSpan,
+    check_joints,
+    check_treatment,
+    compile_treatment,
+    max_scale,
+    plan_sounds,
+    treating_shot,
+)
 
 ShotRole = Literal["hook", "setup", "bridge", "proof", "payoff", "reaction", "cta"]
 FramingMode = Literal[
@@ -48,6 +65,9 @@ TransitionKind = Literal[
     "contrast",
     "hard_impact",
     "white_dip",
+    "flash",
+    "whip",
+    "rewind",
 ]
 CaptionTheme = Literal[
     "hook_bold",
@@ -83,7 +103,17 @@ SUPPORTED_EFFECTS = frozenset(
     }
 )
 SUPPORTED_TRANSITIONS = frozenset(
-    {"hard_cut", "time_jump", "reveal", "contrast", "hard_impact", "white_dip"}
+    {
+        "hard_cut",
+        "time_jump",
+        "reveal",
+        "contrast",
+        "hard_impact",
+        "white_dip",
+        "flash",
+        "whip",
+        "rewind",
+    }
 )
 SUPPORTED_CAPTION_THEMES = frozenset(
     {"hook_bold", "standard_karaoke", "proof_clean", "reaction_pop", "none"}
@@ -100,9 +130,14 @@ MAX_POST_ROLL_MS = 400
 # An acoustic onset may sit at most this far before the ASR start of the first
 # word, and never inside the first half of the previous word (see onset.py).
 MAX_ONSET_ADVANCE_MS = 150
+# Two shots of one sentence whose windows are this close are heard in one piece.
+# What the caller takes out beyond that is a silence it wants gone.
+MAX_BRIDGED_MS = 60
 MAX_EFFECT_DURATION_MS = 1_500
 MAX_MUSIC_TRACKS = 2
 MAX_SFX_CUES = 12
+# Six per second over the longest shot, twice: only a bug writes more than that.
+MAX_CROP_KEYS = 1_000
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _WORD_ID_RE = re.compile(r"^w_(\d{6})$")
@@ -131,11 +166,30 @@ class FramingRegion:
 
 
 @dataclass(frozen=True)
+class CropSpan:
+    """Where a crop that follows a face looks, from one jump to the next.
+
+    ``keys`` are (source ms, centre of the crop as a share of the width of the source):
+    a single one when the crop stands still. It jumps to the first one (or waits there,
+    in the first span of a shot), glides from key to key, and stays on the last one.
+    ``eyes`` is where the eyes are in the cropped picture, as shares of it: a zoom
+    turns around them. ``face_height`` is the height of the face, a share of the
+    picture too, 0 when nobody is seen: no text may cover it.
+    """
+
+    keys: tuple[tuple[int, float], ...]
+    eyes: tuple[float, float]
+    face_height: float = 0.0
+
+
+@dataclass(frozen=True)
 class FramingIntent:
     mode: FramingMode = "source_safe"
     center_x: float = 0.5
     base_scale: float = 1.0
     screen_region: FramingRegion | None = None
+    # follow_primary_face only: the measured way of the crop (see face_map.py).
+    track: tuple[CropSpan, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -172,6 +226,9 @@ class EditShotIntent:
     # the audio, when the ASR start is late. It replaces the pre-roll: the shot
     # starts exactly there (code-measured, never model-provided).
     onset_ms: int | None = None
+    # Editing tools of this shot (see treatments.py). Its speed replaces the
+    # shot's own, and its transition too when it names one.
+    treatment: ShotTreatment | None = None
 
 
 @dataclass(frozen=True)
@@ -268,6 +325,14 @@ class CompiledShot:
     caption_theme: CaptionTheme
     word_occurrences: tuple[CompiledWordOccurrence, ...]
     onset_ms: int | None = None
+    treatment: CompiledTreatment | None = None
+    # Cut in the middle of a sentence: its voice goes straight on from the shot before.
+    carries_on: bool = False
+
+    @property
+    def spoken_out_frame(self) -> int:
+        """Where the voice ends; a held picture or a rewind may follow."""
+        return self.timeline_out_frame - (self.treatment.tail_frames if self.treatment else 0)
 
     @property
     def source_duration_ms(self) -> int:
@@ -322,6 +387,9 @@ class CompiledEDL:
     music: tuple[CompiledMusicTrack, ...]
     sfx: tuple[CompiledSFXCue, ...]
     decode_islands: tuple[DecodeIsland, ...]
+    # Sounds of the editing tools, and those left out to keep the voice clear.
+    sounds: tuple[CompiledSound, ...] = ()
+    dropped_sounds: tuple[DroppedSound, ...] = ()
 
 
 def _require_safe_id(value: str, *, label: str) -> None:
@@ -422,6 +490,30 @@ def _validate_framing_region(
         raise EDLValidationError(f"shot {shot_id}: screen_region must stay in-frame")
 
 
+def crop_track_problem(framing: FramingIntent) -> str | None:
+    """What is wrong with the way of a crop, checked here and again at render time."""
+    track = framing.track
+    if not track:
+        return None
+    if framing.mode != "follow_primary_face" or framing.base_scale != 1.0:
+        return "track is only valid with follow_primary_face, at its own scale"
+    keys = [key for span in track for key in span.keys]
+    if len(keys) > MAX_CROP_KEYS or not all(span.keys for span in track):
+        return "track has too many or missing keys"
+    numbers = [*(center for _, center in keys),
+               *(share for span in track for share in (*span.eyes, span.face_height))]
+    if not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in numbers):
+        return "track leaves the picture"
+    clocks = [[ms for ms, _ in span.keys] for span in track]
+    starts = [clock[0] for clock in clocks]
+    # A move may end on the very instant where the source cuts and the next one starts.
+    if any(after <= before for clock in (starts, *clocks) for before, after in pairwise(clock)) or (
+        any(after[0] < before[-1] for before, after in pairwise(clocks))
+    ):
+        return "track goes back in time"
+    return None
+
+
 def _validate_shot_intent(
     shot: EditShotIntent,
     *,
@@ -450,6 +542,8 @@ def _validate_shot_intent(
                 f"shot {shot.shot_id}: screen_region is only valid with screen_focus"
             )
         _validate_framing_region(shot.framing.screen_region, shot_id=shot.shot_id)
+    if problem := crop_track_problem(shot.framing):
+        raise EDLValidationError(f"shot {shot.shot_id}: {problem}")
     if not MIN_SPEED <= shot.speed <= MAX_SPEED:
         raise EDLValidationError(
             f"shot {shot.shot_id}: speed must be in [{MIN_SPEED}, {MAX_SPEED}]"
@@ -676,6 +770,78 @@ def _scoped_source_bounds(
     return source_in, source_out
 
 
+def _source_window(
+    intent: EditShotIntent,
+    *,
+    transcript: Transcript,
+    source_duration_ms: int,
+    edit_scope: EditScope | None,
+) -> tuple[int, int]:
+    """The part of the source a shot speaks from: its words and their rolls."""
+    first_word = transcript.words[intent.from_word_id]
+    last_word = transcript.words[intent.to_word_id]
+    selected_words = transcript.words[intent.from_word_id:intent.to_word_id + 1]
+    previous_start = -1.0
+    for word in selected_words:
+        if (
+            not math.isfinite(word.start) or not math.isfinite(word.end)
+            or not 0 <= word.start <= word.end <= source_duration_ms / 1000 + 0.001
+            or word.start < previous_start
+        ):
+            raise EDLValidationError(f"shot {intent.shot_id}: invalid source word timestamps")
+        previous_start = word.start
+    if edit_scope is None:
+        # Preserve the original V2 behaviour outside a scoped edit: rolls
+        # are a creative timing choice and may include neighbouring audio.
+        source_in = (
+            intent.onset_ms if intent.onset_ms is not None
+            else max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
+        )
+        source_out = min(
+            source_duration_ms,
+            round(last_word.end * 1000) + intent.post_roll_ms,
+        )
+        return source_in, source_out
+    return _scoped_source_bounds(
+        intent,
+        transcript=transcript,
+        source_duration_ms=source_duration_ms,
+        allowed_range=_narrowest_allowed_range_for_shot(intent, scope=edit_scope),
+    )
+
+
+def _asked_speed(intent: EditShotIntent) -> float:
+    return intent.speed if intent.treatment is None else intent.treatment.speed
+
+
+def _cut_in_a_sentence(
+    intent: EditShotIntent,
+    following: EditShotIntent,
+    *,
+    transcript: Transcript,
+    window: tuple[int, int],
+    next_window: tuple[int, int],
+) -> int | None:
+    """Where to cut the picture, in the source, when ``following`` goes on with the
+    sentence of ``intent``. None when the joint is a real one: other words, another
+    speed, a held picture between them, or a silence worth taking out."""
+    treatment = intent.treatment or ShotTreatment()
+    if (
+        following.from_word_id != intent.to_word_id + 1
+        or _asked_speed(following) != _asked_speed(intent)
+        or treatment.hold_ms
+        or (treatment.transition_out or intent.transition_out) == "rewind"
+    ):
+        return None
+    if next_window[0] - window[1] > MAX_BRIDGED_MS:
+        return None
+    spoken_until = round(transcript.words[intent.to_word_id].end * 1000)
+    speaks_from = round(transcript.words[following.from_word_id].start * 1000)
+    if speaks_from < spoken_until:
+        return (speaks_from + spoken_until) // 2
+    return min(speaks_from, max(spoken_until, next_window[0]))
+
+
 def _compile_music(
     music: tuple[MusicIntent, ...],
     *,
@@ -819,8 +985,14 @@ def compile_edit_intent(
     allowed_music_asset_ids: set[str] | frozenset[str] | None = None,
     allowed_sfx_asset_ids: set[str] | frozenset[str] | None = None,
     edit_scope: EditScope | None = None,
+    sound_seconds: Mapping[str, float] | None = None,
 ) -> CompiledEDL:
-    """Compile an LLM-directed plan into a validated, reproducible timeline."""
+    """Compile an LLM-directed plan into a validated, reproducible timeline.
+
+    ``sound_seconds`` gives the length of each sound of the pack, for the shots
+    whose treatment plays any. A treatment that cannot be honoured raises
+    ``TreatmentRejected`` with the index of its shot.
+    """
     if plan.schema_version != "2.0":
         raise EDLValidationError(f"unsupported EDL schema version {plan.schema_version!r}")
     if not transcript.words:
@@ -841,47 +1013,56 @@ def compile_edit_intent(
         _validate_edit_scope(edit_scope, word_count=len(transcript.words))
 
     compiled: list[CompiledShot] = []
+    clocks: list[ShotClock] = []
     seen_ids: set[str] = set()
     timeline_cursor_frames = 0
-    for intent in plan.shots:
+    treated = any(item.treatment not in (None, ShotTreatment()) for item in plan.shots)
+    # The passage being spoken without a break: where it starts, and its frames so far.
+    carries_on, passage_in_ms, passage_frames = False, 0, 0
+    for shot_index, intent in enumerate(plan.shots):
         _validate_shot_intent(intent, transcript=transcript)
         if edit_scope is not None:
             _validate_shot_scope(intent, scope=edit_scope)
         if intent.shot_id in seen_ids:
             raise EDLValidationError(f"duplicate shot_id {intent.shot_id!r}")
         seen_ids.add(intent.shot_id)
+        wide = intent.framing.mode not in {"locked_face", "follow_primary_face"}
+        source_captioned = intent.caption_theme == "none"
+        speed, transition_out = intent.speed, intent.transition_out
+        if intent.treatment is not None:
+            with treating_shot(shot_index):
+                check_treatment(
+                    intent.treatment,
+                    first_word_id=intent.from_word_id,
+                    last_word_id=intent.to_word_id,
+                    is_last_shot=shot_index == len(plan.shots) - 1,
+                    wide=wide,
+                    source_captioned=source_captioned,
+                )
+            speed = intent.treatment.speed
+            transition_out = intent.treatment.transition_out or transition_out
 
-        first_word = transcript.words[intent.from_word_id]
-        last_word = transcript.words[intent.to_word_id]
-        selected_words = transcript.words[intent.from_word_id:intent.to_word_id + 1]
-        previous_start = -1.0
-        for word in selected_words:
-            if (
-                not math.isfinite(word.start) or not math.isfinite(word.end)
-                or not 0 <= word.start <= word.end <= source_duration_ms / 1000 + 0.001
-                or word.start < previous_start
-            ):
-                raise EDLValidationError(f"shot {intent.shot_id}: invalid source word timestamps")
-            previous_start = word.start
-        if edit_scope is None:
-            # Preserve the original V2 behaviour outside a scoped edit: rolls
-            # are a creative timing choice and may include neighbouring audio.
-            source_in = (
-                intent.onset_ms if intent.onset_ms is not None
-                else max(0, round(first_word.start * 1000) - intent.pre_roll_ms)
-            )
-            source_out = min(
-                source_duration_ms,
-                round(last_word.end * 1000) + intent.post_roll_ms,
-            )
+        window = partial(
+            _source_window, transcript=transcript, source_duration_ms=source_duration_ms,
+            edit_scope=edit_scope,
+        )
+        source_in, source_out = window(intent)
+        if carries_on:
+            source_in = compiled[-1].source_out_ms
         else:
-            allowed_range = _narrowest_allowed_range_for_shot(intent, scope=edit_scope)
-            source_in, source_out = _scoped_source_bounds(
-                intent,
-                transcript=transcript,
-                source_duration_ms=source_duration_ms,
-                allowed_range=allowed_range,
+            passage_in_ms, passage_frames = source_in, 0
+        cut = None
+        if treated and shot_index + 1 < len(plan.shots):
+            following = plan.shots[shot_index + 1]
+            _validate_shot_intent(following, transcript=transcript)
+            cut = _cut_in_a_sentence(
+                intent, following, transcript=transcript,
+                window=(source_in, source_out), next_window=window(following),
             )
+        if cut is not None:
+            # On a frame of this clock, so that the next shot starts right there.
+            passage_frames += max(1, round((cut - source_in) / speed * fps / 1000))
+            source_out = passage_in_ms + round(passage_frames * 1000 * speed / fps)
         source_duration = source_out - source_in
         if not MIN_SHOT_SOURCE_MS <= source_duration <= MAX_SHOT_SOURCE_MS:
             raise EDLValidationError(
@@ -891,21 +1072,20 @@ def compile_edit_intent(
         # The output timeline is frame-authoritative. Audio is trimmed/padded to
         # these same boundaries by the renderer, so captions, mux duration and
         # repeated shots share one deterministic clock.
-        timeline_frames = max(1, round((source_duration / intent.speed) * fps / 1000))
+        timeline_frames = max(1, round((source_duration / speed) * fps / 1000))
         timeline_in_frame = timeline_cursor_frames
-        timeline_out_frame = timeline_cursor_frames + timeline_frames
         timeline_in_ms = round(timeline_in_frame * 1000 / fps)
-        timeline_out_ms = round(timeline_out_frame * 1000 / fps)
         occurrences: list[CompiledWordOccurrence] = []
+        spans: list[WordSpan] = []
         for word_id in range(intent.from_word_id, intent.to_word_id + 1):
             word = transcript.words[word_id]
             source_word_in = max(source_in, round(word.start * 1000))
             source_word_out = min(source_out, round(word.end * 1000))
             occurrence_in_offset_frames = round(
-                ((source_word_in - source_in) / intent.speed) * fps / 1000
+                ((source_word_in - source_in) / speed) * fps / 1000
             )
             occurrence_out_offset_frames = round(
-                ((source_word_out - source_in) / intent.speed) * fps / 1000
+                ((source_word_out - source_in) / speed) * fps / 1000
             )
             # ASR providers occasionally emit zero-duration words.  Every word
             # occurrence still needs a visible/renderable interval, so clamp it
@@ -935,6 +1115,42 @@ def compile_edit_intent(
                     timeline_out_frame=occurrence_out_frame,
                 )
             )
+            spans.append(
+                WordSpan(
+                    word_id=word_id,
+                    in_frame=occurrence_in_offset_frames,
+                    out_frame=occurrence_out_offset_frames,
+                    in_ms=(source_word_in - source_in) / speed,
+                    out_ms=(source_word_out - source_in) / speed,
+                )
+            )
+        with treating_shot(shot_index):
+            treatment = compile_treatment(
+                intent.treatment,
+                words=spans,
+                transition_out=transition_out,
+                fps=fps,
+                spoken_frames=timeline_frames,
+                voice=(source_in, source_out),
+                source_duration_ms=source_duration_ms,
+                ceiling=max_scale(wide=wide, source_captioned=source_captioned),
+            )
+        # A hold or a rewind adds real time after the voice.
+        timeline_out_frame = (
+            timeline_in_frame + timeline_frames + (treatment.tail_frames if treatment else 0)
+        )
+        timeline_out_ms = round(timeline_out_frame * 1000 / fps)
+        clocks.append(
+            ShotClock(
+                shot_id=intent.shot_id,
+                timeline_in_frame=timeline_in_frame,
+                spoken_frames=timeline_frames,
+                words={span.word_id: span for span in spans},
+                transition_out=transition_out,
+                treatment=treatment,
+                sounds=intent.treatment.sounds if intent.treatment else (),
+            )
+        )
         compiled.append(
             CompiledShot(
                 shot_id=intent.shot_id,
@@ -947,21 +1163,25 @@ def compile_edit_intent(
                 timeline_out_ms=timeline_out_ms,
                 timeline_in_frame=timeline_in_frame,
                 timeline_out_frame=timeline_out_frame,
-                speed=intent.speed,
+                speed=speed,
                 framing=intent.framing,
                 effects=intent.effects,
-                transition_out=intent.transition_out,
+                transition_out=transition_out,
                 caption_theme=intent.caption_theme,
                 word_occurrences=tuple(occurrences),
-                onset_ms=intent.onset_ms,
+                onset_ms=None if carries_on else intent.onset_ms,
+                treatment=treatment,
+                carries_on=carries_on,
             )
         )
         timeline_cursor_frames = timeline_out_frame
+        carries_on = cut is not None
 
     timeline_cursor_ms = round(timeline_cursor_frames * 1000 / fps)
 
     if compiled[-1].transition_out != "hard_cut":
         raise EDLValidationError("the final shot transition_out must be hard_cut")
+    check_joints(clocks)
     if edit_scope is not None:
         for required in edit_scope.required_word_ranges:
             if not any(
@@ -1005,6 +1225,9 @@ def compile_edit_intent(
         shots_by_id=shots_by_id,
         allowed_asset_ids=allowed_sfx_asset_ids,
     )
+    sounds, dropped_sounds = plan_sounds(
+        clocks, fps=fps, duration_ms=timeline_cursor_ms, seconds=sound_seconds or {}
+    )
     return CompiledEDL(
         schema_version=plan.schema_version,
         editorial_thesis=plan.editorial_thesis.strip()[:500],
@@ -1017,4 +1240,6 @@ def compile_edit_intent(
         music=music,
         sfx=sfx,
         decode_islands=plan_decode_islands(shots),
+        sounds=sounds,
+        dropped_sounds=dropped_sounds,
     )

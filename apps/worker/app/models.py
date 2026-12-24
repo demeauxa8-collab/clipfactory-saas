@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from .pipeline.face_map import FaceMap
 
 SegmentRole = Literal["setup", "transition", "payoff", "single"]
 ArcType = Literal[
@@ -20,6 +23,8 @@ ArcType = Literal[
     "question_revelation",
     "decision_consequence",
     "continuous",
+    # Planned edit of several distant beats (pipeline/montage_editor.py)
+    "montage",
 ]
 
 
@@ -321,6 +326,9 @@ class JobContext:
     target_clip_count: int
     workdir: str
     run_token: str = ""
+    # Without a plan: the customer watches marked copies and never receives the clean file.
+    on_trial: bool = False
+    sent_on: str = ""  # the day its owner sent the video, as year-month-day
 
     # Filled as the pipeline progresses
     source_path: str | None = None
@@ -331,14 +339,24 @@ class JobContext:
     # Bonus signal, absent far more often than not (young video, few views,
     # non-YouTube source, network down). Never gate a step on it.
     audience_heatmap: AudienceHeatmap | None = None
+    # Faces measured on the shots of the clips; None until then, or without the tool.
+    face_map: FaceMap | None = None
+    # Set when the tool failed: trying again would cost its time limit once more.
+    face_map_failed: bool = False
     # ISO 639-1 code declared by the platform, handed to the ASR (None = auto).
     source_language: str | None = None
+    # What the public page of the video says of it (title, channel...); {} when it cannot be read.
+    page: dict[str, Any] = field(default_factory=dict)
+    # Funnel of the editorial selection (rounds, rejections, repairs), when used.
+    editorial_report: dict[str, Any] | None = None
     story_arcs: list[StoryArc] = field(default_factory=list)
     montage_candidates: list[MontageCandidate] = field(default_factory=list)
 
     # Cost accounting
     transcription_cost_cents: int = 0
     analysis_tokens: int = 0
+    # What the provider billed for them, when it says so; 0 when it does not.
+    analysis_cost_usd: float = 0.0
     vision_frames_count: int = 0
     video_map_cost_cents: int = 0
     deep_vision_cost_cents: int = 0
@@ -348,6 +366,8 @@ class JobContext:
     # Provider tracking
     primary_provider: str = ""
     fallback_used: bool = False
+    # The last bug met on one passage; raised when no other passage could be delivered.
+    crash: Exception | None = None
     model_trace: dict[str, Any] = field(default_factory=dict)
 
 

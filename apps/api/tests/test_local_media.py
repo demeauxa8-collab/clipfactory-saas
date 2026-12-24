@@ -108,7 +108,7 @@ async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, m
                 "campaign_name": "Launch", "trial_locked": False,
             }
 
-        async def fetchrow(self, sql, clip_id, user_id):
+        async def fetchrow(self, sql, clip_id, user_id, version):
             assert "c.user_id = $2" in sql
             assert (clip_id, user_id) == ("clip-1", "user-1")
             return self.row

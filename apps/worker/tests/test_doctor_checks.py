@@ -119,3 +119,15 @@ def test_service_health_reads_the_health_answer(answer, detail):
 def test_service_health_refuses_a_service_that_cannot_work(answer):
     with pytest.raises(checks.CheckError):
         checks.service_health(answer)
+
+
+def test_a_missing_or_broken_native_tool_warns_and_never_fails(tmp_path):
+    tool = tmp_path / "facemap"
+    assert "WARN: not built" in checks.native_tool_state(tool, lambda *args: "ready\n", "no faces")
+    tool.write_text("")
+    assert checks.native_tool_state(tool, lambda *args: "ready\n", "no faces") == "ready"
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    assert "WARN" in checks.native_tool_state(tool, broken, "no faces")

@@ -146,6 +146,7 @@ class SeriesOut(BaseModel):
 
 
 SegmentRole = Literal["setup", "transition", "payoff", "single"]
+VERSIONS_MAX = 9  # of one clip; the editor makes two
 
 
 class ClipSegment(BaseModel):
@@ -155,7 +156,24 @@ class ClipSegment(BaseModel):
     transcript_excerpt: str = ""
 
 
+class ClipVersion(BaseModel):
+    """One of the ways a clip was edited. The first one is recommended."""
+
+    number: int  # from 1
+    hook_text: str | None = None  # the text at the top of the picture
+    other_texts: list[str] = Field(default_factory=list)
+    opens_on: str = ""
+    rationale: str | None = None
+    transcript_excerpt: str | None = None
+    start_seconds: float
+    end_seconds: float
+    rendered_duration_seconds: float
+    segments: list[ClipSegment] = Field(default_factory=list)
+
+
 class ClipOut(BaseModel):
+    """The clip in the version in use: the chosen one, the first one until then."""
+
     id: str
     job_id: str
     idx: int
@@ -173,6 +191,12 @@ class ClipOut(BaseModel):
     score_breakdown: dict[str, int] | None = None
     width: int
     height: int
+    versions: list[ClipVersion] = Field(default_factory=list)  # none on older clips
+    chosen_version: int | None = None
+
+
+class ClipVersionChoice(BaseModel):
+    version: int = Field(ge=1, le=VERSIONS_MAX)
 
 
 class ClipDownloadUrl(BaseModel):

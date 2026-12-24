@@ -111,6 +111,42 @@ queued
 
 ---
 
+## Sélection éditoriale (`SELECTION_METHOD=editorial`, méthode B1)
+
+Option derrière un réglage ; **`legacy` reste le défaut** tant que le banc golden n'a pas tranché. Elle remplace les étapes 7-12 (simple) / 8-12 (story) par la méthode B de l'expérience d'octobre (4 clips publiables sur 6 contre 2 pour le sélecteur d'arcs, mêmes modèles) ; le rendu (étapes 13-15) est partagé à l'identique.
+
+| # | Étape | Détail |
+| ---: | --- | --- |
+| E1 | index de phrases | `pipeline/phrases.py` : ponctuation des segments ASR alignée sur les mots (difflib), ponctuation portée par les mots quand l'ASR la garde (large-v3) ; une phrase se ferme sur `. ? ! …`, ou après 100 mots / 48 s au premier silence > 0,28 s (alors non terminale). Moins de 20 % de phrases terminales → repli `legacy` (journalisé). |
+| E3 | sélection | modèle `stages.text` ; il lit `P12 [6.4s; terminal=True; clock_valid=True] texte…` et répond 8 candidats en **IDs de phrases** (jamais de secondes), 22-58 s, ≤ 2 segments, fin sur une phrase terminale. Prompt de la méthode B mot pour mot (langue du hook = langue de la source ; brief déclaré comme donnée). |
+| E2 | validation + réparation | `pipeline/boundary_repair.py` : fin non terminale ou sur un connecteur → prolonger jusqu'à la phrase terminale suivante (≤ 58 s, sans franchir une pause > 1,2 s), sinon raccourcir, sinon rejet ; ouverture sur « et / mais / donc / alors / car / parce / puisque / sinon / and / but / so / because / or » → reprendre la phrase précédente, sinon commencer à la suivante, sinon rejet ; 18-60 s ; mots sans durée → rejet. |
+| E3 | audit | second appel texte séparé (prompt d'audit de la méthode B, mot pour mot) sur les seuls extraits : approuvé ou non, score 0-100, accroche 0-4. Les candidats sont rendus dans l'ordre (approuvé, score). |
+| — | garde-fous audio | coupe suivie d'un trou ASR > 1,5 s où l'audio parle encore → raccourcir ou écarter ; fin sans pause naturelle (≥ 100 ms à -18 dB) → essayer la ou les deux phrases terminales suivantes, sinon garder ; avec une pause, la coupe se place 60 ms dedans. |
+| — | tours | jusqu'à deux re-sélections avec retour : clips gardés (en IDs de phrases) et rejets motivés ; recouvrement > 20 % des mots avec un clip gardé = doublon ; au plus 3 rendus par clip demandé. |
+
+Chaque clip garde son dossier éditorial (`clips.segments[].editorial` : tour, plages proposées et retenues, réparations, audit) ; `score_breakdown` = score d'audit et note d'accroche. Le job écrit un artefact `editorial` (entonnoir par tour).
+
+---
+
+## Le monteur (`SELECTION_METHOD=montage`)
+
+Option derrière un réglage, éteinte par défaut. La chaîne travaille comme un clippeur : elle note les moments de l'épisode, monte chacun avec sa propre structure, regarde le résultat avec les yeux d'un inconnu, retouche, et livre les meilleurs. Rendu (étapes 13-15) partagé avec les autres méthodes ; outils de montage dans `pipeline/treatments.py`.
+
+| # | Étape | Détail |
+| ---: | --- | --- |
+| M1 | propositions | `clauses.py`. Le transcript est découpé sur l'horloge des mots : fin de phrase, pause ≥ 0,45 s, virgule ou respiration ≥ 0,2 s après 5 s, 8,5 s au plus. L'ASR colle souvent le silence au mot suivant (« dans » qui dure 1,7 s) : `pause_after` le retrouve d'après la longueur normale du mot. Moins de 20 propositions → repli `legacy` (journalisé). |
+| M2 | repérage | `moment_scout.py`. Un appel sur tout l'épisode : 12 moments en **identifiants de propositions**, avec leur type, la question qu'un inconnu se pose, l'endroit de la réponse, une note d'arrêt de 0 à 10. La courbe « le plus rejoué » de YouTube est montrée par des ▲ et pèse un peu dans le classement. Le code trie : au plus deux moments du même type, jamais la promotion de l'intervenant, jamais deux fois la même histoire. |
+| M3 | montage | `montage_editor.py`. Un appel par moment (clips demandés + 2, en parallèle), chacun avec **une structure différente** : fin au début, mot caché, question suspendue, plongée, contraste, escalade, aveu direct, boucle. Le modèle lit l'extrait mot par mot, réfléchit (question, réponse, ce que vit le spectateur, où il partirait), puis écrit les plans en **numéros de mots** et pose les outils : zoom, image figée, mot bipé, étiquette, son, passage, mot grossi, vitesse. |
+| M4 | règles du montage | En code : le premier plan ne donne pas la réponse (ni son dernier mot, ni plus de 60 % de ses mots, sauf bip) ; un mot bipé s'entend en clair plus loin ; la réponse est dans le clip ; il s'arrête sur une fin de phrase, au plus 2,5 s après elle ; 9 à 45 s, 14 plans au plus. Pas de bloc de plus de 9 s que personne n'a coupé ; pas de coupe juste après un article ou une préposition ; rien plus de 4 s après la réponse ; pas de fin là où la voix continue sans transcription (marquée `[inaudible]`). Zooms, sons et mots grossis tombent sur un mot plein. Un refus repart une fois au modèle avec la raison en clair ; au second essai, ce qui rend le clip seulement moins bon est toléré ou coupé par le code. Les outils en trop sont retirés, pas refusés. Une image immobile plus de 4,5 s reçoit un zoom coupé. |
+| M5 | accroche | `written_hook.py`. Deux lignes de 38 caractères au plus ; **tout nombre écrit, en chiffres ou en lettres, doit être prononcé dans le clip** ; jamais celui de la réponse ; ni salutation, ni emoji, ni hashtag, ni points de suspension. Trop longue → pas affichée, jamais tronquée. |
+| M6 | contrôle du sens | `montage_check.py`. Un second appel lit l'extrait puis le montage : chaque accroche est fidèle, exagérée, inventée ou révèle la chute ; les étiquettes sont-elles vraies ; le montage garde-t-il le sens ; se comprend-il seul. les raccords forment-ils des phrases correctes. Un clip critiqué repart une fois au monteur avec la raison, avant tout rendu. Sens changé, incompréhensible ou avis manquant → jamais rendu. |
+| M7 | rendu et visionnage | Meilleur score d'abord ; recouvrement > 35 % avec un clip gardé = doublon. Un outil que l'image ne permet pas est retiré et noté ; un bip impossible refuse le clip. `clip_review.py` : un modèle qui voit et entend regarde le fichier fini comme un inconnu (à quelle seconde il part, pourquoi, quatre notes, une correction). |
+| M8 | retouche et livraison | Sous 8/10, le monteur reçoit les mots du spectateur et refait le clip une fois ; la version la mieux notée reste. Livraison du meilleur au moins bon. S'il manque des clips, les moments suivants prennent la place (3 lots au plus). |
+
+Modèles : `MONTAGE_SCOUT_MODEL`, `MONTAGE_EDITOR_MODEL`, `MONTAGE_JUDGE_MODEL` (vides = modèle texte principal), `MONTAGE_RETOUCH_MODEL` (vide = celui du monteur), `MONTAGE_VIEWER_MODEL` (vide = modèle du juge vidéo) ; `MONTAGE_EDITOR_EFFORT` (`medium`) ; `MONTAGE_RETOUCHES` (0 à 2, défaut 1). Chaque clip garde son dossier (`clips.segments[].montage` : moment, structure, réflexion, plans et outils, accroches, avis du contrôle, avis du spectateur, `method: montage_v2`) ; le job écrit les moments trouvés, les refus et les retouches dans l'artefact `editorial`.
+
+---
+
 ## Anti-hallucination : étape 10 / 8
 
 Le LLM peut inventer des moments qui n'existent pas. **Garde-fou obligatoire avant render** :
@@ -231,6 +267,7 @@ Livré ensuite (passe qualité 2026-07-06 → 2026-07-08, commits `7463048`/`525
 | --- | --- | --- |
 | Recadrage face-aware par segment | `ffmpeg.py` (`_vertical_face_crop_vf`), `prompts.py`/`vision.py` (`face_center_x`) | visage plein cadre (~50 % de hauteur) sur les plans visage, fit+blur réservé aux écrans |
 | Mots coupés par l'ASR | `transcribe.py` (`merge_french_elisions`) | "J","ai" → "J'ai" (U+2019), "peut","-être" → "peut-être", "C","'est","-à","-dire" → "C'est-à-dire", "70","%" → "70%" partout (captions, excerpts, prompts) ; jamais les suites de nombres ("10","-12") |
+| Signes seuls | `transcribe.py` (`attach_lone_signs`) | "?", "»", "%" ou le "000" de "10 000", que l'ASR horodate comme des mots, rejoignent leur mot ("où ?", "« Viens »,", "10 000") : plus aucun sous-titre ni aucun clip ne s'ouvre dessus. Texte et horloge inchangés |
 | Captions style Submagic | `captions.py` | MAJUSCULES, 2-3 mots/groupe coupés sur pauses et joints, wrap `\N` + shrink `\fs` anti-débordement, highlight vert #00E676 jamais sur mots-outils |
 | Snap frontières v2 | `boundaries.py` | frontières de phrase par les segments ASR, puis repli sur les plus grands silences (rang, pas seuil) ; extension avant jusqu'à +8 s pour finir la phrase. Si les deux ancres citées sont résolues, le snap est sauté (cause des fins suspendues, voir la méthode éditoriale) |
 | Garde anti-noir | `ffmpeg.py` (`detect_black_open_for_segments`) + `runner.py` | plus d'ouverture de segment sur des frames noires |
