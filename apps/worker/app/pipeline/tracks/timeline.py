@@ -196,6 +196,7 @@ class Kept:
 
     pictures: tuple[tuple[int, int], ...]
     voice: tuple[tuple[int, int], ...]
+    room: tuple[int, int]     # where the room behind the voice is, whatever the voice becomes
 
 
 @dataclass(frozen=True)
@@ -300,9 +301,9 @@ class _Fields:
             self.fail("text_too_long", f"{len(value)} characters, {longest} at most", field)
         return value
 
-    def one(self, field: str, build: Any) -> Any:
+    def one(self, field: str, build: Any, *, needed: bool = False) -> Any:
         """A single object, or nothing."""
-        value = self.take(field, None)
+        value = self.take(field, _REQUIRED if needed else None)
         if value is None:
             return None
         fields = _Fields(value, self.place(field), self.faults)
@@ -492,7 +493,8 @@ def read_timeline(raw: object) -> Timeline:
 
     def kept(fields: _Fields) -> Kept:
         return Kept(*(tuple(fields.items(track, stretch, needed=True))
-                      for track in ("pictures", "voice")))
+                      for track in ("pictures", "voice")),
+                    room=fields.one("room", stretch, needed=True))
 
     line = Timeline(
         fps=fps, frames=frames,

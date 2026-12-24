@@ -37,7 +37,7 @@ _STILL_SOUNDS_DB = 24
 _MARGIN_MS = 120
 # The room is looked for this far around a piece of the voice. The longer the better, down
 # to a breath between two words.
-_ROOM_AROUND_S, _ROOM_S, _ROOM_BLOCK_S = 20.0, (0.6, 0.3, 0.14), 0.02
+_ROOM_AROUND_MS, _ROOM_S, _ROOM_BLOCK_S = 20_000, (0.6, 0.3, 0.14), 0.02
 _ROOM_CLEAN_DB = 6.0
 _ROOM_RATE = 8_000
 # A phone lets nothing low through, and nothing bright. Each slope twice: once is only a voice
@@ -225,9 +225,11 @@ def quietest(samples: Samples, *, rate: int = _ROOM_RATE) -> tuple[float, float]
 
 async def voice_track(
     pieces: Sequence[VoicePiece], *, source: str, frames: int, workdir: str, ffmpeg_bin: str,
+    room_at: tuple[int, int] | None = None,
 ) -> tuple[Samples, float]:
     """The voice of the clip, ``frames`` long, left and right in turn, and how loud the room
-    is behind it, in decibels: what is not louder than that is not a word."""
+    is behind it, in decibels: what is not louder than that is not a word. ``room_at`` is where
+    to look for it, when only a part of the source is left."""
     async def one(piece: VoicePiece) -> Samples:
         async def heard(through: str = "") -> Samples:
             return await decode(
@@ -244,7 +246,8 @@ async def voice_track(
         return array("f", [x * gain for x in sound])
 
     *sounds, room = await asyncio.gather(
-        *map(one, pieces), _room(pieces, source=source, workdir=workdir, ffmpeg_bin=ffmpeg_bin))
+        *map(one, pieces), _room(room_at or room_place(pieces), source=source, workdir=workdir,
+                                 ffmpeg_bin=ffmpeg_bin))
     room_db = decibels(power(room))
     if room:
         # Music or a crowd all along: a loop of it would be heard as one. Keep it far behind.
@@ -255,18 +258,18 @@ async def voice_track(
     return await asyncio.to_thread(assemble, pieces, sounds, room, frames), room_db
 
 
-def room_place(pieces: Sequence[VoicePiece]) -> tuple[float, float]:
-    """Where the room is looked for: a start in the source and a length, in seconds."""
+def room_place(pieces: Sequence[VoicePiece]) -> tuple[int, int]:
+    """Where the room is looked for, in milliseconds of the source: around the longest piece."""
     longest = max(pieces, key=lambda piece: piece.to_ms - piece.from_ms)
-    said = (longest.to_ms - longest.from_ms) / 1000
-    return max(0.0, longest.from_ms / 1000 - _ROOM_AROUND_S), 2 * _ROOM_AROUND_S + said
+    start = max(0, longest.from_ms - _ROOM_AROUND_MS)
+    return start, start + 2 * _ROOM_AROUND_MS + longest.to_ms - longest.from_ms
 
 
 async def _room(
-    pieces: Sequence[VoicePiece], *, source: str, workdir: str, ffmpeg_bin: str,
+    place: tuple[int, int], *, source: str, workdir: str, ffmpeg_bin: str,
 ) -> Samples:
-    """The room when nobody speaks, near the longest piece of the voice."""
-    start, seconds = room_place(pieces)
+    """The room when nobody speaks: the quietest moment of a stretch of the source."""
+    start, seconds = place[0] / 1000, (place[1] - place[0]) / 1000
     around = await decode(source, start_s=start, seconds=seconds, workdir=workdir,
                           ffmpeg_bin=ffmpeg_bin, rate=_ROOM_RATE, channels=1)
     found = quietest(around)

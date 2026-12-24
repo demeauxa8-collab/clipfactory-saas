@@ -54,8 +54,8 @@ await render_timeline_candidate(timeline=again, source=rushes, …)
 The rushes are the few passages a clip is made of, a second around each, copied from the source
 without encoding anything. The clip made from them is the same, and its texts, looks, sounds and
 framing can change without the episode. A cut may move by a second at least, and a still or a slow
-motion may play at its own pace. `timeline["kept"]` says how far: the renderer refuses what is
-asked elsewhere, `pictures[0]: not_in_the_rushes`.
+motion may play at its own pace. `timeline["kept"]` says how far, and where the room behind the
+voice is: the renderer refuses what is asked elsewhere, `pictures[0]: not_in_the_rushes`.
 
 | The source | What changes |
 |---|---|

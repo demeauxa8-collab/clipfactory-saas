@@ -14,7 +14,7 @@ from app.pipeline.ffmpeg import FFmpegError
 from app.pipeline.tracks import TimelineRefused, render_timeline, rushes
 from app.pipeline.tracks.pictures import read_source
 from app.pipeline.tracks.rushes import _laid_out, pack
-from app.pipeline.tracks.voice import power
+from app.pipeline.tracks.voice import decibels, power
 from tests.tracks_source import clip, ffmpeg, picture
 
 pytestmark = pytest.mark.skipif(
@@ -209,6 +209,30 @@ async def test_a_cut_may_go_to_the_very_edge_of_what_is_kept(episode, tmp_path, 
     assert one == other
     late, left = await voices_apart(*outs)
     assert max(map(abs, late)) <= 48 and left < 0.02
+
+
+async def test_the_room_behind_a_voice_stays_the_room_when_a_cut_moves(tmp_path):
+    """It is looked for around the longest piece of the voice. Half a second less, and another
+    piece is the longest: around that one, the rushes have other scenes."""
+    source = str(tmp_path / "speaks.mp4")
+    speaks = "if(lt(mod(t,7),6.2),0.3*sin(2*PI*(200+20*floor(t/10))*t),0)+0.004*(random(0)-0.5)"
+    await ffmpeg("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=180", "-f", "lavfi",
+                 "-i", f"aevalsrc='{speaks}':s=44100:d=180", "-c:v", "libx264", "-preset",
+                 "ultrafast", "-g", "90", "-c:a", "aac", "-b:a", "128k", source)
+    raw = clip(8000, picture(0, 8000, 100_000), voice=[
+        {"at": 0, "from": 61_000, "to": 64_100}, {"at": 5000, "from": 141_000, "to": 144_000}])
+    kept, moved = await pack(raw, source, str(tmp_path))
+    late = raw["voice"][0]["from"] - moved["voice"][0]["from"]
+    assert late and moved["kept"]["room"] == {"from": 41_000 - late, "to": 84_100 - late}
+    levels = []
+    for line, path in ((raw, source), (moved, kept)):
+        line["voice"][0]["to"] -= 500
+        out = tmp_path / f"{len(levels)}.mp4"
+        await made(line, path, out)
+        hole = array("h", await ffmpeg("-ss", "3.2", "-t", "1.4", "-i", str(out), "-map", "0:a",
+                                       "-ac", "1", "-f", "s16le", "-"))
+        levels.append(decibels(power(hole) / 32768 ** 2))
+    assert levels[1] == pytest.approx(levels[0], abs=1.0) and levels[1] < -45
 
 
 @pytest.mark.parametrize("how", [

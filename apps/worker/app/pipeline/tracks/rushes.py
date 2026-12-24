@@ -92,8 +92,11 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
                          bins.ffprobe_bin))
     if abs(there - starts) > 0.0005:  # every time in them would mean another one
         raise FFmpegError(f"the rushes begin at {there:.3f} s and not at {starts:.3f} s")
+    first, last = room_place(line.voice)
+    shift = 1000 * _shift(first / 1000, passages)
     return out, _moved(timeline, passages) | {"kept": {
-        "pictures": _held(seen, passages), "voice": _held(heard, passages)}}
+        "pictures": _held(seen, passages), "voice": _held(heard, passages),
+        "room": {"from": first - shift, "to": last - shift}}}
 
 
 def _shown(line: Timeline) -> list[Span]:
@@ -108,10 +111,8 @@ def _shown(line: Timeline) -> list[Span]:
 
 def _said(line: Timeline) -> list[Span]:
     """Where the voice is taken from, and the room behind it."""
-    start, seconds = room_place(line.voice)
-    return _joined([(max(0.0, a - _AIR_S), b + _AIR_S) for a, b in (
-        (start, start + seconds),
-        *((piece.from_ms / 1000, piece.to_ms / 1000) for piece in line.voice))])
+    return _joined([(max(0.0, a / 1000 - _AIR_S), b / 1000 + _AIR_S) for a, b in (
+        room_place(line.voice), *((piece.from_ms, piece.to_ms) for piece in line.voice))])
 
 
 def _joined(spans: Iterable[Span], reach: float = 0.0) -> list[Span]:
