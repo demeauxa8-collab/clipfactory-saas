@@ -20,6 +20,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...providers.base import ProviderError
+from ..failures import account_refused
 from . import cut as cutting
 from . import dress as dressing
 from . import duel, headline, ideas, music, opening, passages, scout, straight, timeline
@@ -37,21 +38,23 @@ READ, WRITE, JUDGE = "read", "write", "judge"
 
 @dataclass(frozen=True)
 class Step:
-    """One kind of question: who answers it, how hard they think, how long the answer may be."""
+    """One kind of question: who answers it, how hard they think, and how long their thinking and
+    their answer may be together. Four fifths of it may go into thinking hard, half into thinking
+    a little: the longest answers seen are 13,300 tokens at "high" and 8,200 at "medium"."""
 
     name: str
     role: str
     effort: str = "high"
-    max_tokens: int = 16_000
+    max_tokens: int = 32_000
     web: bool = False
 
 
 SCOUT = Step("scout", READ)
-SPLIT = Step("split", READ, "medium")
+SPLIT = Step("split", READ, "medium", 20_000)
 DUEL = Step("duel", JUDGE, "medium", 6_000)
-PLAIN = Step("plain", WRITE, max_tokens=20_000)
-IDEAS = Step("ideas", WRITE, max_tokens=20_000)
-OPENING = Step("opening", WRITE, max_tokens=20_000)
+PLAIN = Step("plain", WRITE)
+IDEAS = Step("ideas", WRITE, "medium", 20_000)
+OPENING = Step("opening", WRITE)
 CUT = Step("cut", WRITE)
 CHECK = Step("check", JUDGE, "medium", 6_000)
 TITLE = Step("title", WRITE, "medium", 20_000)
@@ -81,6 +84,10 @@ def _forget(name: str, value: Any) -> None:
     """Nobody asked for the working papers."""
 
 
+async def _unwatched(name: str) -> None:
+    """Nobody follows the work."""
+
+
 @dataclass
 class Desk:
     """What the editor has in front of it for one episode."""
@@ -96,10 +103,11 @@ class Desk:
     doubtful: Sequence[int] = ()  # words the transcription is unsure of
     beats: Mapping[str, music.Beat] = field(default_factory=dict)  # the music that may be laid
     keep: Callable[[str, Any], None] = _forget  # the working papers, by name
+    enter: Callable[[str], Awaitable[None]] = _unwatched  # told the name of each part it starts
     web: bool = False  # the writer may search the web
     seed: int = 7
     at_once: int = 8
-    silences: int = field(default=0, init=False)  # questions that were never answered
+    silences: list[ProviderError] = field(default_factory=list, init=False)  # never answered
 
     def __post_init__(self) -> None:
         self._slots = asyncio.Semaphore(self.at_once)
@@ -109,12 +117,15 @@ class Desk:
         return self.m.transcript.language
 
     async def ask(self, step: Step, system: str, text: str, about: str = "") -> Any:
-        """The answer as JSON, or None when the model gives none: the caller goes on without it."""
+        """The answer as JSON, or None when the model gives none: the caller goes on without it.
+        An account that is refused is no silence: every question after this one would be too."""
         async with self._slots:
             try:
                 return await self.send(step, trusted(system), text, about)
             except ProviderError as exc:
-                self.silences += 1
+                if account_refused(exc):
+                    raise
+                self.silences.append(exc)
                 self.keep(f"silence/{step.name}-{about or 'all'}", f"{exc.kind}: {exc}"[:300])
                 return None
 
@@ -123,7 +134,13 @@ class Desk:
 
     def nothing(self, why: str) -> Exception:
         """The episode is only called empty when everybody who was asked about it answered."""
-        return Unanswered(why) if self.silences else NothingToEdit(why)
+        return self.unanswered(why) if self.silences else NothingToEdit(why)
+
+    def unanswered(self, why: str) -> Unanswered:
+        """It carries the last silence: whoever runs the job knows whether to ask again later."""
+        exc = Unanswered(why)
+        exc.__cause__ = self.silences[-1] if self.silences else None
+        return exc
 
 
 @dataclass
@@ -175,12 +192,16 @@ class Story:
 async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[Story]:
     """The clips of an episode, best first: `stories` of them at most, `versions` of each to choose
     from. Never empty: without a clip it says why, NothingToEdit or Unanswered."""
+    await desk.enter("read")
     places, who = await read(desk, stories=stories)
+    await desk.enter("write")
     scripts = await write(desk, places, stories=stories)
+    await desk.enter("fight")
     strength = await fight(desk, scripts)
     chosen = ideas.batch(scripts, strength, count=stories + SPARE_STORIES)
     desk.keep("chosen", [{"id": n, "strength": round(strength[n], 2)} for n in chosen])
     hands = dressing.deal(desk.m, {n: scripts[n].spans for n in chosen})
+    await desk.enter("tell")
     waiting, told = list(chosen), []
     while waiting and len(told) < stories:
         batch = [waiting.pop(0) for _ in range(min(len(waiting), stories - len(told)))]
@@ -191,6 +212,7 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
     if not told:
         raise desk.nothing("no voice was accepted")
     told.sort(key=lambda s: -s.strength)
+    await desk.enter("present")
     await present(desk, [story.versions for story in told], who=who)
     return told
 
@@ -229,7 +251,7 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
         if len(pieces) > 1 and not board.duels:  # passages nobody compared are in no order
             pieces = []
             if not scenes:
-                raise Unanswered("nobody compared the passages")
+                raise desk.unanswered("nobody compared the passages")
     places = (
         passages.gather(m, pieces, strength, scenes, wanted=wanted)
         if pieces
@@ -302,7 +324,7 @@ async def fight(desk: Desk, scripts: Mapping[str, Idea]) -> dict[str, float]:
         halve=True,
     )
     if len(scripts) > 1 and not board.duels:
-        raise Unanswered("nobody compared the scripts")
+        raise desk.unanswered("nobody compared the scripts")
     desk.keep("duels", [duel_.__dict__ for duel_ in board.duels])
     return board.strengths()
 

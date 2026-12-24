@@ -8,6 +8,7 @@ import pytest
 from montage_story import EPISODE
 from v4_story import material
 
+from app.pipeline.failures import account_refused, provider_unavailable
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import music, run, timeline
 from app.pipeline.v4.asking import TRUST
@@ -334,8 +335,31 @@ def test_an_episode_is_only_called_empty_when_everybody_answered():
     with pytest.raises(run.NothingToEdit):
         edited(Model(refuses="e"))  # a letter of every clip
     for silent in (["scout", "split"], ["duel"], ["plain", "ideas"], ["check"]):
-        with pytest.raises(run.Unanswered):
+        with pytest.raises(run.Unanswered) as stopped:
             edited(Model(silent=silent))
+        assert provider_unavailable(stopped.value)  # the job may be tried again later
+
+
+def test_a_refused_account_stops_everything_instead_of_a_clip_without_its_text():
+    class Unpaid(Model):
+        async def __call__(self, step, system, text, about):
+            if step.name == "title":
+                raise ProviderError("no credit left", kind="http", status_code=402)
+            return await super().__call__(step, system, text, about)
+
+    with pytest.raises(ProviderError) as stopped:
+        edited(Unpaid())
+    assert account_refused(stopped.value)
+
+
+def test_whoever_follows_the_work_hears_each_part_once_in_order():
+    heard = []
+
+    async def enter(name):
+        heard.append(name)
+
+    edited(Model(), enter=enter)
+    assert heard == ["read", "write", "fight", "tell", "present"]
 
 
 def test_a_question_that_breaks_stops_the_others_and_is_not_swallowed():

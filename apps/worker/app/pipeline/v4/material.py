@@ -78,9 +78,14 @@ def held(crops: Sequence[dict[str, Crop]], frames: Sequence[Crop]) -> Crop | Non
     for each place; `frames`: the one wanted there. None when the head goes too far for one."""
     if len(frames) == 1:
         return frames[0]
+
+    def half(c: Crop) -> float:
+        """Half of what a head takes in width: as it was measured, or the usual share of a frame."""
+        return max(1 / c.most, HEAD / c.zoom) * FRAME / 2
+
     tight = [max(sizes.values(), key=lambda c: c.zoom) for sizes in crops]
-    left = min(c.x - HEAD * FRAME / c.zoom / 2 for c in tight)
-    right = max(c.x + HEAD * FRAME / c.zoom / 2 for c in tight)
+    left = min(c.x - half(c) for c in tight)
+    right = max(c.x + half(c) for c in tight)
     most = min(FRAME / (right - left), *(c.most for c in frames))
     if most < 1:
         return None

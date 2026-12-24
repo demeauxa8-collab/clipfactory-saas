@@ -428,16 +428,18 @@ def test_the_tape_runs_back_in_the_silence_after_the_opening():
 # --- somebody who moves ---------------------------------------------------------
 
 
-def moving(here, there, *, at=5.0):
-    """One camera on Odile, who sits somewhere until `at`, and elsewhere after it."""
+def moving(here, there, *, at=5.0, most=None):
+    """One camera on Odile, who sits somewhere until `at`, and elsewhere after it. `most`: the zoom
+    at which the map says that her face begins to be cut."""
 
     def crops(x):
         return {"wide": [x, 0.5, 1.0], "medium": [x, 0.45, 1.12], "close": [x, 0.45, 1.25]}
 
-    parts = [
-        {"from": 0.0, "to": at, "crops": crops(here)},
-        {"from": at, "to": 60.0, "crops": crops(there)},
-    ]
+    def place(start, end, x):
+        limits = {"zoom_max": dict.fromkeys(crops(x), most)} if most else {}
+        return {"from": start, "to": end, "crops": crops(x), **limits}
+
+    parts = [place(0.0, at, here), place(at, 60.0, there)]
     cameras = {"odile": {"who": "Odile", "crops": crops(here)}}
     raw = {"from": 0.0, "to": 60.0, "camera": "odile", "speaks": "Odile", "parts": parts}
     return replace(M, shots=[shot_from(raw, cameras)])
@@ -462,6 +464,15 @@ def test_somebody_who_leans_inside_a_picture_stays_whole_in_it():
         shown = one_picture(moving(0.63, 0.53), cut, move=move)
         assert len(shown) == 1, "nothing asks for a cut: one frame can hold both places"
         assert sides(shown[0])(0.63) >= 0 and sides(shown[0])(0.53) >= 0, move
+
+
+def test_a_head_that_sways_keeps_the_width_it_was_measured_at():
+    cut, most = clip(Piece(0, 23)), 1.3
+    for move in ("still", "push", "pull"):
+        shown = one_picture(moving(0.63, 0.59, most=most), cut, move=move)
+        assert len(shown) == 1
+        side = sides(shown[0], head=81 / 256 / most)
+        assert side(0.63) >= -1e-3 and side(0.59) >= -1e-3, move
 
 
 def test_somebody_who_moves_too_far_for_one_frame_is_followed_by_a_cut():
