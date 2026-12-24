@@ -79,7 +79,7 @@ def editorial_pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda coroutine: coroutine.close())
     monkeypatch.setattr(runner, "_validate_url", AsyncMock())
 
-    async def download(url, workdir):
+    async def download(url, workdir, *, max_minutes):
         path = Path(workdir) / "source.mp4"
         path.write_bytes(b"source fixture; media stages are mocked in this database test")
         return str(path)

@@ -556,6 +556,10 @@ export const fr = {
       title: "Le montage n'a pas passé nos contrôles de qualité.",
       body: "Aucun fichier n'a été livré et tes crédits t'ont été rendus. Relance cette vidéo ou essaie-en une autre.",
     },
+    video_not_finished: {
+      title: "Cette vidéo est en direct, ou pas encore sortie.",
+      body: "ClipFactory a besoin de la vidéo entière. Rien ne t'a été débité : relance-la quand le direct est terminé et que la vidéo est en ligne sur YouTube.",
+    },
     download_failed: {
       title: "La vidéo n'a pas pu être récupérée.",
       body: "Vérifie qu'elle est publique et visible sans connexion, puis relance-la.",

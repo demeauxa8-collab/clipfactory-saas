@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..settings import get_settings
+from .job_state import JobStateError, video_not_finished, video_too_long
 
 if TYPE_CHECKING:
     from ..models import Transcript
@@ -850,7 +851,28 @@ def find_source_media(out_dir: str) -> list[Path]:
     ]
 
 
-async def yt_dlp_download(url: str, out_dir: str) -> str:
+# The page of a video gives its length rounded. The exact one is measured on the file.
+LENGTH_MARGIN_SECONDS = 60
+_NOT_FINISHED = ("is_live", "post_live")  # on air, or over and not published in full yet
+
+
+def _turned_down(told: str, max_minutes: int) -> JobStateError | None:
+    """Why yt-dlp left a video alone, from the line it printed before its own filter."""
+    live_status, _, length = told.strip().partition(" ")
+    if live_status in _NOT_FINISHED:
+        return video_not_finished()
+    try:
+        return video_too_long(max_minutes) if float(length) > max_minutes * 60 else None
+    except ValueError:  # "NA"
+        return None
+
+
+async def yt_dlp_download(url: str, out_dir: str, *, max_minutes: int) -> str:
+    """The video, unless its page already says that it is far too long or not finished.
+
+    Videos are made one at a time: hours of picture would hold everybody, only to be refused
+    once fetched. The page is read by the download itself, YouTube gets no extra question.
+    """
     settings = get_settings()
     Path(out_dir).mkdir(parents=True, exist_ok=True)
 
@@ -864,6 +886,8 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
     formats = yt_dlp_format_selectors(
         getattr(settings, "source_max_height", DEFAULT_SOURCE_MAX_HEIGHT)
     )
+    max_seconds = max_minutes * 60 + LENGTH_MARGIN_SECONDS
+    still_live = " & ".join(f"live_status!=?{status}" for status in _NOT_FINISHED)
     err = ""
     categories: list[str] = []
     for format_selection in formats:
@@ -886,6 +910,11 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
             "--abort-on-unavailable-fragments",
             "--quiet",
             "--no-warnings",
+            "--no-simulate",
+            "--print",
+            "pre_process:%(live_status)s %(duration)s",
+            "--match-filters",
+            f"{still_live} & duration<=?{max_seconds}",
             "-o",
             out_template,
         ]
@@ -893,7 +922,7 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
             cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
         cmd.append(url)
         try:
-            code, _, err = await _run(cmd)
+            code, told, err = await _run(cmd)
         except FFmpegError as exc:
             # Our own subprocess guard: a stalled download or a missing binary.
             category = "timeout" if "timed out" in str(exc) else "tool_unavailable"
@@ -901,9 +930,13 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
         if code == 0:
             candidates = find_source_media(out_dir)
             if not candidates:
-                raise YtDlpError("yt-dlp produced no output file", category="no_output")
+                raise _turned_down(told, max_minutes) or YtDlpError(
+                    "yt-dlp produced no output file", category="no_output"
+                )
             return str(candidates[0].resolve())
         categories.append(classify_yt_dlp_error(err))
+        if categories[-1] == "live_or_premiere":  # announced: yt-dlp refuses it by itself
+            raise video_not_finished()
         for partial in Path(out_dir).glob("source.*"):
             if partial.is_file():
                 partial.unlink()

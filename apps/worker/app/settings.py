@@ -94,6 +94,9 @@ class Settings(BaseSettings):
     worker_tmp_dir: str = "/tmp/clipfactory"
     worker_state_dir: str = ""
     worker_poll_interval: int = 2
+    # With less free room than this, no video is started: a long one takes several GB,
+    # and a full disk would lose them one after the other.
+    min_free_disk_gb: float = Field(default=10.0, ge=0)
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     # Defaults to the yt-dlp pinned in this environment (requirements.lock), so

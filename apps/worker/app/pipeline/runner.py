@@ -998,7 +998,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 conn, job_id, token=token, status="downloading", current_step="download"
             )
         try:
-            ctx.source_path = await yt_dlp_download(ctx.source_url, workdir)
+            ctx.source_path = await yt_dlp_download(
+                ctx.source_url, workdir, max_minutes=max_minutes
+            )
         except FFmpegError as exc:
             category = getattr(exc, "category", "unknown")
             log_ctx.warning(

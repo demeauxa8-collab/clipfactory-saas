@@ -40,6 +40,21 @@ class JobStateError(RuntimeError):
         self.step = step
 
 
+def video_too_long(max_minutes: int) -> JobStateError:
+    """The page of the video reads the limit out of this sentence (apps/web/lib/job-failure.ts)."""
+    return JobStateError(
+        "video_too_long",
+        f"Video exceeds the {max_minutes} minute plan limit.",
+        step="check_plan_max",
+    )
+
+
+def video_not_finished() -> JobStateError:
+    return JobStateError(
+        "video_not_finished", "This video is live, or not out yet.", step="download"
+    )
+
+
 def source_minutes(duration: float, max_minutes: int) -> int:
     """Minutes started, on the length the customer reads: "30:00" often lasts 1800.04 s.
 
@@ -51,11 +66,7 @@ def source_minutes(duration: float, max_minutes: int) -> int:
         )
     shown = math.floor(duration)
     if shown > max_minutes * 60:
-        raise JobStateError(
-            "video_too_long",
-            f"Video exceeds the {max_minutes} minute plan limit.",
-            step="check_plan_max",
-        )
+        raise video_too_long(max_minutes)
     return max(1, math.ceil(shown / 60))
 
 

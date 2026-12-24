@@ -4,9 +4,10 @@ import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
-from app import main, worker_status
+from app import disk_room, main, worker_status
 from app.attempt_journal import AttemptJournal
 
 pytestmark = pytest.mark.asyncio
@@ -110,6 +111,44 @@ async def test_videos_wait_while_our_account_is_refused_then_leave_alone(
     await loop_bench.turn(lambda: loop_bench.started)
     assert loop_bench.started == [video]
     assert loop_bench.redis.states[-1] == "ready"
+
+
+async def test_videos_wait_while_the_disk_is_nearly_full_then_leave_alone(
+    db_pool, account, loop_bench, tmp_path, monkeypatch
+):
+    disk = SimpleNamespace(free=9e9)
+    monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: disk)
+    monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+    video = await queue_video(db_pool, account)
+    await loop_bench.turn(lambda: loop_bench.redis.states, seconds=0.3)
+    assert loop_bench.started == []
+    assert set(loop_bench.redis.states) == {"paused"}
+
+    def started_once_there_is_room():
+        if loop_bench.redis.states[-1:] == ["paused"]:
+            disk.free = 11e9
+        return loop_bench.started
+
+    await loop_bench.turn(started_once_there_is_room)
+    assert loop_bench.started == [video]
+    assert loop_bench.redis.states[-1] == "ready"
+
+
+async def test_what_a_finished_video_left_makes_room_for_the_next_one(
+    db_pool, account, loop_bench, tmp_path, monkeypatch
+):
+    over, video = [await queue_video(db_pool, account) for _ in range(2)]
+    await db_pool.execute("update jobs set status = 'completed' where id = $1", over)
+    left = tmp_path / "work" / over / str(uuid4())
+    left.mkdir(parents=True)
+    monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: SimpleNamespace(
+        free=5e9 if left.exists() else 25e9))
+    monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+    await loop_bench.turn(lambda: loop_bench.started)
+    assert loop_bench.started == [video] and not left.exists()
+    assert "paused" not in loop_bench.redis.states
 
 
 async def test_one_outage_does_not_fail_the_whole_queue(

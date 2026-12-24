@@ -89,7 +89,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
         socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
         socket_timeout=settings.worker_poll_interval + REDIS_TIMEOUT_SECONDS,
     )
-    status = WorkerStatus(client)
+    status = WorkerStatus(client, pool)
 
     async def run(job_id: str) -> None:
         with status.working():

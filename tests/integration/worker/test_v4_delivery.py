@@ -67,7 +67,7 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "_provider_pair", lambda: (SimpleNamespace(name="openrouter"), None))
     monkeypatch.setattr(runner, "_validate_url", AsyncMock())
 
-    async def download(url, workdir):
+    async def download(url, workdir, *, max_minutes):
         path = Path(workdir) / "source.mp4"
         path.write_bytes(b"source fixture")
         return str(path)

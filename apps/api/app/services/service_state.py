@@ -27,6 +27,7 @@ LOOKUP_TIMEOUT_SECONDS = 3.0
 CUSTOMER_CAUSES = (
     "invalid_url",
     "video_too_long",
+    "video_not_finished",
     "download_failed",
     "no_speech",
     "no_clips_selected",

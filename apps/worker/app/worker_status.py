@@ -4,10 +4,10 @@ The API's health check and the customer's waiting page read one short-lived Redi
 key. It is refreshed while the loop turns or a video runs, so a stopped, stuck or
 cut-off worker lets it expire: silence is the signal.
 
-A video is only started when the model provider accepts our account. After an
-outage (the provider, our connection, a platform that turns our machine away) the next
-one waits a little longer each time: one customer's video tests the way, the others stay
-queued instead of failing one after the other.
+A video is only started when the model provider accepts our account and the disk has room
+for it. After an outage (the provider, our connection, a platform that turns our machine
+away) the next one waits a little longer each time: one customer's video tests the way,
+the others stay queued instead of failing one after the other.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 import httpx
 import structlog
 
+from .disk_room import DiskRoom
 from .settings import get_settings
 
 log = structlog.get_logger()
@@ -76,9 +77,11 @@ async def read_account() -> Account | None:
 
 
 class WorkerStatus:
-    def __init__(self, client) -> None:
+    def __init__(self, client, pool) -> None:
         self._client = client
+        self._disk = DiskRoom(pool)
         self._account = Account()
+        self._disk_low = False
         self._next_check = 0.0
         self._outages = 0
         self._resume_at = 0.0
@@ -98,12 +101,17 @@ class WorkerStatus:
 
     @property
     def paused(self) -> bool:
-        return self._account.refused or time.monotonic() < self._resume_at
+        return (
+            self._account.refused or self._disk_low or time.monotonic() < self._resume_at
+        )
 
     async def turn(self) -> bool:
         """One healthy turn of the loop. True when a video may start."""
         if time.monotonic() >= self._next_check:
             await self._check_account()
+        if (low := await self._disk.is_low()) != self._disk_low:
+            self._disk_low = low
+            log.error("worker.disk", low=low)
         self._turned_at = time.monotonic()
         if self._current() != self._announced:
             await self._publish()
