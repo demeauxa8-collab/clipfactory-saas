@@ -18,10 +18,10 @@ from app.golden.metrics import (
 )
 from app.golden.review import generate_review
 from app.golden.sources import sha256, verify_source
-from app.pipeline.ffmpeg import _read_cached_heatmap
+from app.pipeline.job_memory import JobMemory
 
 
-def test_preload_verifies_immutable_media_and_caches_absent_curve(tmp_path):
+def test_preload_verifies_immutable_media_and_remembers_an_absent_curve(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
     media = source / "source.mp4"
@@ -31,7 +31,7 @@ def test_preload_verifies_immutable_media_and_caches_absent_curve(tmp_path):
     work = tmp_path / "work"
     PreloadJournal(source, work).start("job", "token")
     assert (work / "job/token/source.mp4").read_bytes() == b"frozen source"
-    assert _read_cached_heatmap(work / "job/token/heatmap.json") == (True, None)
+    assert JobMemory(work / "job/memory").read("page")["curve"] is None
     media.write_bytes(b"tampered")
     with pytest.raises(ValueError, match="hash mismatch"):
         verify_source(source)
@@ -545,8 +545,7 @@ def test_preload_hands_the_frozen_language_to_the_worker(tmp_path):
     (source / "meta.json").write_text(json.dumps({"sha256": sha256(media), "language": "en-US"}))
     (source / "heatmap.json").write_text("null")
     PreloadJournal(source, tmp_path / "work").start("job", "token")
-    cached = json.loads((tmp_path / "work/job/token/language.json").read_text())
-    assert cached == {"language": "en-US"}
+    assert JobMemory(tmp_path / "work/job/memory").read("page")["language"] == "en"
 
 
 def test_boundary_diagnostic_measures_the_distance_to_the_sentence_end():

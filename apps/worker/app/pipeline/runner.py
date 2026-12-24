@@ -81,6 +81,15 @@ from .clip_render import (
     render_prepared_candidate,
 )
 from .clip_review import ClipReview, review_clip
+from .clip_store import (
+    Clip,
+    ClipVersion,
+    insert_clip,
+    preview_path,
+    saved_spans,
+    shown_again,
+    store_files,
+)
 from .editorial import (
     EditorialCandidate,
     call_audit,
@@ -105,6 +114,7 @@ from .ffmpeg import (
     FFmpegError,
     detect_black_open_for_segments,
     fetch_audience_heatmap,
+    fetch_page_info,
     fetch_source_language,
     is_cut_off,
     probe_duration_seconds,
@@ -112,6 +122,7 @@ from .ffmpeg import (
     yt_dlp_download,
 )
 from .job_artifacts import checkpoint_job
+from .job_memory import JobMemory, sweep
 from .job_state import (
     LEASE_RENEWAL_SECONDS,
     JobStateError,
@@ -145,6 +156,9 @@ from .transcribe import (
     words_in_window,
 )
 from .trial_preview import render_trial_preview
+from .v4 import door
+from .v4.product import make_clips
+from .v4.run import NothingToEdit
 from .verify import verify_arcs
 from .video_map import build_video_map
 from .vision import deep_vision_for_arc
@@ -524,7 +538,7 @@ async def _call_with_fallback(
         raise
 
 
-def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None = None) -> str:
+def _segment_rows(candidate: MontageCandidate, *, clip_fields: dict | None = None) -> list[dict]:
     """Per-segment rows, each carrying the arc-level reasons (and clip-level
     evidence such as the judge verdict) so any reader of the list gets them
     without a positional convention. Stored in clips.segments: no migration.
@@ -536,37 +550,18 @@ def _segments_to_jsonb(candidate: MontageCandidate, *, clip_fields: dict | None 
         **(clip_fields or {}),
     }
     montage = shared.pop("montage", None)
-    return json.dumps(
-        [
-            {
-                "role": s.role,
-                "start": round(s.start, 3),
-                "end": round(s.end, 3),
-                "transcript_excerpt": s.transcript_excerpt,
-                "why": s.why,
-                **shared,
-                **({"montage": montage} if montage and index == 0 else {}),
-            }
-            for index, s in enumerate(candidate.segments)
-        ],
-        ensure_ascii=False,
-    )
-
-
-def _already_delivered(candidate: MontageCandidate, ready_clips: list) -> bool:
-    """Would this candidate mostly show a moment an earlier attempt already delivered?"""
-    ready = [
-        (float(segment["start"]), float(segment["end"]))
-        for clip in ready_clips
-        for segment in json.loads(clip["segments"] or "[]")
+    return [
+        {
+            "role": s.role,
+            "start": round(s.start, 3),
+            "end": round(s.end, 3),
+            "transcript_excerpt": s.transcript_excerpt,
+            "why": s.why,
+            **shared,
+            **({"montage": montage} if montage and index == 0 else {}),
+        }
+        for index, s in enumerate(candidate.segments)
     ]
-    total = sum(segment.end - segment.start for segment in candidate.segments)
-    shared = sum(
-        max(0.0, min(segment.end, end) - max(segment.start, start))
-        for segment in candidate.segments
-        for start, end in ready
-    )
-    return total > 0 and shared / total > 0.5
 
 
 def _edited_span_seconds(candidate: MontageCandidate) -> tuple[float, float]:
@@ -892,6 +887,23 @@ async def _guard_black_open(
 # =============================================================
 
 
+async def _read_page(ctx: JobContext, memory: JobMemory) -> None:
+    """Title, channel, language and curve of the video. Every attempt starts from the same ones:
+    the questions asked to the models are made of them, and only the same question is free."""
+    kept = memory.read("page")
+    if kept is None:
+        page = await fetch_page_info(ctx.source_url, ctx.workdir)
+        kept = {
+            "page": page,
+            "curve": await fetch_audience_heatmap(ctx.source_url, ctx.workdir),
+            "language": await fetch_source_language(ctx.source_url, ctx.workdir),
+        }
+        if page:  # a page that did not answer is asked again
+            memory.write("page", kept)
+    ctx.page, ctx.source_language = kept["page"], kept["language"]
+    ctx.audience_heatmap = AudienceHeatmap.from_points(kept["curve"])
+
+
 async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> str | None:
     """Run one queued video to its end; returns its error code, None when delivered."""
     settings = get_settings()
@@ -920,11 +932,14 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         target_clip_count=int(job_row["target_clip_count"]),
         workdir=workdir,
         run_token=token,
+        sent_on=job_row["queued_at"].date().isoformat(),
         model_trace=initialize_trace(settings),
     )
     lease = asyncio.create_task(_hold_lease(pool, job_id=job_id, token=token))
+    memory, again = JobMemory.beside(workdir), False
 
     try:
+        sweep(settings.worker_tmp_dir)
         Path(workdir).mkdir(parents=True, exist_ok=True)
         async with pool.acquire() as conn:
             plan = await conn.fetchrow(
@@ -956,10 +971,6 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                         "campaign_not_found", "check_campaign", "No owned campaign."
                     )
                 ctx.campaign = dict(campaign)
-            # Clips an interrupted attempt already rendered: kept, never made twice.
-            ready_clips = await conn.fetch(
-                "select segments from clips where job_id = $1 order by idx", job_id
-            )
         primary, fallback = _provider_pair()
         ctx.primary_provider = primary.name
         analytics.fire_and_forget(
@@ -1003,25 +1014,17 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             ) from exc
         await _check_source_media(ctx.source_path, log_ctx=log_ctx)
 
-        # Step 2b — audience heatmap (bonus, never blocking)
-        ctx.audience_heatmap = AudienceHeatmap.from_points(
-            await fetch_audience_heatmap(ctx.source_url, workdir)
+        # Step 2b — what the public page says of it (bonus, never blocking)
+        await _read_page(ctx, memory)
+        curve = ctx.audience_heatmap
+        log_ctx.info(
+            "pipeline.page",
+            read=bool(ctx.page),
+            language=ctx.source_language,
+            replayed=[(round(p.start, 1), round(p.value, 3)) for p in curve.peaks(3)]
+            if curve
+            else None,
         )
-        if ctx.audience_heatmap is not None:
-            log_ctx.info(
-                "pipeline.audience_heatmap",
-                points=len(ctx.audience_heatmap.points),
-                peaks=[
-                    {"start": round(p.start, 1), "value": round(p.value, 3)}
-                    for p in ctx.audience_heatmap.peaks(3)
-                ],
-            )
-        else:
-            log_ctx.info("pipeline.audience_heatmap_absent")
-
-        # Step 2c — spoken language hint for the ASR (bonus, never blocking)
-        ctx.source_language = await fetch_source_language(ctx.source_url, workdir)
-        log_ctx.info("pipeline.source_language", language=ctx.source_language)
 
         # Step 3 — probe
         async with pool.acquire() as conn:
@@ -1070,7 +1073,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 conn, job_id, token=token, status="transcribing", current_step="transcribe"
             )
         try:
-            ctx.transcript = await transcribe(
+            ctx.transcript = memory.read_transcript(dur) or await transcribe(
                 ctx.source_path, trace_ctx=ctx, language=ctx.source_language
             )
             if not ctx.transcript.words:
@@ -1079,6 +1082,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             raise PipelineFailure(
                 "no_speech", "transcribe", "Nobody speaks in this video."
             ) from exc
+        memory.write_transcript(ctx.transcript, dur)
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
             else round(minutes * settings.cost_transcribe_cents_per_min)
@@ -1094,7 +1098,9 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         render_start = time.monotonic()
         planned = None
         mode = settings.selection_method
-        run_method = {"editorial": _run_editorial, "montage": _run_montage}.get(mode)
+        run_method = {
+            "editorial": _run_editorial, "montage": _run_montage, "v4": _run_v4,
+        }.get(mode)
         if run_method is not None:
             try:
                 planned = await run_method(
@@ -1234,12 +1240,13 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                     conn, job_id, token=token, status="rendering", current_step="render"
                 )
 
-            clips_saved = len(ready_clips)
+            ready = await saved_spans(pool, job_id)
+            clips_saved = len(ready)
             render_outcomes = []
             for candidate_idx, cand in enumerate(ctx.montage_candidates):
                 if clips_saved >= ctx.target_clip_count:
                     break
-                if _already_delivered(cand, ready_clips):
+                if shown_again([(s.start, s.end) for s in cand.segments], ready):
                     render_outcomes.append(
                         {"candidate_index": candidate_idx, "status": "already_delivered",
                          "title": cand.title}
@@ -1280,11 +1287,15 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 charged = await settle_clips(
                     conn, job_id=job_id, user_id=user_id, token=token
                 )
+                analysis_cents = (
+                    ctx.analysis_cost_usd * 100  # what was billed, for the methods that keep it
+                    or ctx.analysis_tokens / 1000.0 * settings.cost_text_cents_per_1k_tokens
+                )
                 total_cost_cents = (
                     (ctx.transcription_cost_cents or 0)
                     + (ctx.video_map_cost_cents or 0)
                     + (ctx.deep_vision_cost_cents or 0)
-                    + round((ctx.analysis_tokens / 1000.0) * settings.cost_text_cents_per_1k_tokens)
+                    + round(analysis_cents)
                 )
                 await conn.execute(
                     """
@@ -1348,7 +1359,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         return None
 
     except asyncio.CancelledError:
-        await asyncio.shield(
+        again = await asyncio.shield(
             _end_attempt(
                 pool,
                 job_id=job_id,
@@ -1366,7 +1377,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
         else:
             log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
-        restarted = await _end_attempt(
+        again = await _end_attempt(
             pool,
             job_id=job_id,
             user_id=user_id,
@@ -1376,7 +1387,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             token=token,
             cause=exc,
         )
-        if not restarted:
+        if not again:
             analytics.fire_and_forget(
                 analytics.track(
                     pool,
@@ -1389,6 +1400,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
     finally:
         lease.cancel()
         await checkpoint_job(ctx, "model_trace", {})
+        if not again:
+            memory.forget()
         # Terminal state reached (delivered, failed or canceled): drop the
         # working files, the downloaded source included, unless KEEP_SOURCES.
         finalize_attempt_files(
@@ -1501,12 +1514,8 @@ async def _render_candidate(
         hook_text=hook_overlay,
     )
     if ctx.on_trial:
-        await render_trial_preview(out_clip, _preview_path(out_clip))
+        await render_trial_preview(out_clip, preview_path(out_clip))
     return out_clip, delivered
-
-
-def _preview_path(out_clip: str) -> str:
-    return out_clip.removesuffix(".mp4") + ".preview.mp4"
 
 
 def _render_crashed(
@@ -1560,69 +1569,33 @@ async def _save_clip(
         {"clip_judge": verdict if verdict is not None else {"status": "disabled"}},
     )
 
-    clip_key = f"clips/{ctx.user_id}/{ctx.job_id}/{ctx.run_token}/{clip_idx}.mp4"
-    bytes_uploaded = await asyncio.to_thread(upload_file, out_clip, clip_key)
-    manifest_key = clip_key.removesuffix(".mp4") + ".manifest.json"
-    ctx.storage_bytes += await asyncio.to_thread(
-        upload_file, delivered.manifest_path, manifest_key, "application/json"
-    )
-    ctx.storage_bytes += bytes_uploaded
-    preview_key = None
-    if ctx.on_trial:
-        preview_key = clip_key.removesuffix(".mp4") + ".preview.mp4"
-        ctx.storage_bytes += await asyncio.to_thread(
-            upload_file, _preview_path(out_clip), preview_key
-        )
-
+    stored = await store_files(ctx, str(clip_idx), out_clip, delivered.manifest_path)
     start_seconds, end_seconds = _edited_span_seconds(cand)
     fields = {**(clip_fields or {})}
     if verdict is not None:
         fields["judge"] = verdict
-
-    async with pool.acquire() as conn:
-        saved = await conn.fetchval(
-            """
-            insert into clips
-              (job_id, user_id, idx, title, hook_text, rationale,
-               visual_summary, transcript_excerpt,
-               start_seconds, end_seconds, score_total, score_breakdown,
-               segments, rendered_duration_seconds,
-               r2_key, bytes, width, height, preview_r2_key)
-            select
-               $1, $2, $3, $4, $5, $6,
-               $7, $8,
-               $9, $10, $11, $12::jsonb,
-               $13::jsonb, $14,
-               $15, $16, 1080, 1920, $18
-            from jobs where id = $1 and worker_id = $17 and status = 'rendering'
-            returning id
-            """,
-            ctx.job_id,
-            ctx.user_id,
-            clip_idx,
-            cand.title,
-            cand.hook,
-            cand.rationale,
-            cand.visual_summary,
-            cand.transcript_excerpt,
-            start_seconds,
-            end_seconds,
-            cand.score_total,
-            json.dumps(cand.score_breakdown),
-            _segments_to_jsonb(cand, clip_fields=fields or None),
-            round(rendered_dur, 3),
-            clip_key,
-            bytes_uploaded,
-            ctx.run_token,
-            preview_key,
-        )
-        if saved is None:
-            raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")
+    version = ClipVersion(
+        hook_text=cand.hook,
+        rationale=cand.rationale,
+        transcript_excerpt=cand.transcript_excerpt,
+        start_seconds=start_seconds,
+        end_seconds=end_seconds,
+        segments=_segment_rows(cand, clip_fields=fields or None),
+        rendered_duration_seconds=round(rendered_dur, 3),
+        r2_key=stored.r2_key,
+        preview_r2_key=stored.preview_r2_key,
+        bytes=stored.bytes,
+    )
+    clip = Clip(
+        idx=clip_idx, title=cand.title, versions=[version], score_total=cand.score_total,
+        score_breakdown=cand.score_breakdown, visual_summary=cand.visual_summary,
+    )
+    await insert_clip(pool, ctx, clip)
     return {
         "candidate_index": candidate_idx,
         "status": "delivered",
         "clip_index": clip_idx,
-        "manifest_key": manifest_key,
+        "manifest_key": stored.manifest_key,
         "duration_seconds": rendered_dur,
         "judge": verdict,
     }
@@ -2531,6 +2504,40 @@ async def _run_montage(
                   structures=[m.edit.structure for m in ready])
     log_ctx.info("montage.done", clips=clips_saved, renders=renders, retouches=len(retouches))
     return clips_saved, outcomes
+
+
+# =============================================================
+# The editor (SELECTION_METHOD=v4, v4/product.py)
+# =============================================================
+
+
+async def _run_v4(
+    *,
+    pool: asyncpg.Pool,
+    ctx: JobContext,
+    primary: LLMProvider,
+    fallback: LLMProvider | None,
+    source_duration: float,
+    source_digest: str,
+    log_ctx,
+) -> tuple[int, list[dict]] | None:
+    """The editor asks its own models, and waits for them longer than the other methods do."""
+
+    async def follow(status: str, step: str) -> None:
+        async with pool.acquire() as conn:
+            await _set_status(
+                conn, ctx.job_id, token=ctx.run_token, status=status, current_step=step
+            )
+
+    try:
+        return await make_clips(
+            pool=pool, ctx=ctx, provider=OpenRouterProvider(timeout_seconds=door.TIMEOUT),
+            settings=get_settings(), source_digest=source_digest, follow=follow, log_ctx=log_ctx,
+        )
+    except NothingToEdit as exc:
+        raise PipelineFailure(
+            "no_clips_selected", "edit", "No scene of this video can stand alone."
+        ) from exc
 
 
 # =============================================================

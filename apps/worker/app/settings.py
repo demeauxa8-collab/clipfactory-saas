@@ -151,6 +151,9 @@ class Settings(BaseSettings):
     campaign_model: str = _locked("campaign")
     editor_model: str = _locked("editor")
     editor_opening_model: str = _locked("editor_opening")
+    # Pairs of real clips with the one that did better, which its judge reads before it decides.
+    # They quote other people's videos, kept out of this repository. Empty: it judges without.
+    editor_pairs_file: str = ""
     # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py). They
     # are licensed files, kept out of this repository. Empty: no clip has music.
     beats_dir: str = ""
