@@ -361,8 +361,10 @@ if __name__ == "__main__":
                                                worker_env.get("OPENROUTER_API_KEY", "")))
     check("OpenAI", openai_check)
     check("Local ASR", asr_check)
+    editor = worker_env.get("SELECTION_METHOD") == "v4"
     check("Face map", lambda: native_tool_state(
-        WORKER_DIR / "native/bin/facemap", run, "clips are framed without it"))
+        WORKER_DIR / "native/bin/facemap", run,
+        "the worker does not start" if editor else "clips are framed without it", required=editor))
     check("Sound map", lambda: native_tool_state(
         WORKER_DIR / "native/bin/soundmap", run, "the sound marks miss the laughs"))
     check("yt-dlp", yt_dlp_freshness_check)

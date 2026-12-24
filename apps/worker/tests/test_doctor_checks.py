@@ -131,3 +131,20 @@ def test_a_missing_or_broken_native_tool_warns_and_never_fails(tmp_path):
         raise checks.CheckError("command failed")
 
     assert "WARN" in checks.native_tool_state(tool, broken, "no faces")
+
+
+def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
+    tool = tmp_path / "facemap"
+
+    def state(answer):
+        return checks.native_tool_state(tool, answer, "no worker", required=True)
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    with pytest.raises(checks.CheckError, match="not built.*no worker"):
+        state(lambda *args: "ready\n")
+    tool.write_text("")
+    with pytest.raises(checks.CheckError, match="macOS does not answer it"):
+        state(broken)
+    assert state(lambda *args: "ready\n") == "ready"

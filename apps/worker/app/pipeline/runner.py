@@ -2522,7 +2522,7 @@ async def _run_v4(
     source_duration: float,
     source_digest: str,
     log_ctx,
-) -> tuple[int, list[dict]] | None:
+) -> tuple[int, list[dict]]:
     """The editor asks its own models, and waits for them longer than the other methods do."""
 
     async def follow(status: str, step: str) -> None:
