@@ -4,16 +4,17 @@ The API's health check and the customer's waiting page read one short-lived Redi
 key. It is refreshed while the loop turns or a video runs, so a stopped, stuck or
 cut-off worker lets it expire: silence is the signal.
 
-A video is only started when the model provider accepts our account. After an
-outage (the provider, our connection, a platform that turns our machine away) the next
-one waits a little longer each time: one customer's video tests the way, the others stay
-queued instead of failing one after the other.
+A video is only started when the model provider accepts our account and the disk has room
+for it. After an outage (the provider, our connection, a platform that turns our machine
+away) the next one waits a little longer each time: one customer's video tests the way,
+the others stay queued instead of failing one after the other.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -75,10 +76,22 @@ async def read_account() -> Account | None:
         return None
 
 
+def disk_is_low() -> bool:
+    """Too little room for a long video: its source, its renders, its clips."""
+    settings = get_settings()
+    try:
+        free = shutil.disk_usage(settings.worker_tmp_dir).free
+    except OSError as exc:
+        log.warning("worker.disk_check.error", error_type=type(exc).__name__)
+        return False
+    return free < settings.min_free_disk_gb * 1e9
+
+
 class WorkerStatus:
     def __init__(self, client) -> None:
         self._client = client
         self._account = Account()
+        self._disk_low = False
         self._next_check = 0.0
         self._outages = 0
         self._resume_at = 0.0
@@ -98,12 +111,17 @@ class WorkerStatus:
 
     @property
     def paused(self) -> bool:
-        return self._account.refused or time.monotonic() < self._resume_at
+        return (
+            self._account.refused or self._disk_low or time.monotonic() < self._resume_at
+        )
 
     async def turn(self) -> bool:
         """One healthy turn of the loop. True when a video may start."""
         if time.monotonic() >= self._next_check:
             await self._check_account()
+        if (low := disk_is_low()) != self._disk_low:
+            self._disk_low = low
+            log.error("worker.disk", low=low)
         self._turned_at = time.monotonic()
         if self._current() != self._announced:
             await self._publish()

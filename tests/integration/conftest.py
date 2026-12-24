@@ -9,6 +9,9 @@ import pytest
 import pytest_asyncio
 from apply_schema import apply_schema
 
+# The worker's loop waits when the disk is nearly full: not the one that runs the tests.
+os.environ["MIN_FREE_DISK_GB"] = "0"
+
 
 @pytest_asyncio.fixture
 async def db_pool(request):

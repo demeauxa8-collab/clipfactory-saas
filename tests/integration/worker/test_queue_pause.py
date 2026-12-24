@@ -112,6 +112,28 @@ async def test_videos_wait_while_our_account_is_refused_then_leave_alone(
     assert loop_bench.redis.states[-1] == "ready"
 
 
+async def test_videos_wait_while_the_disk_is_nearly_full_then_leave_alone(
+    db_pool, account, loop_bench, monkeypatch
+):
+    disk = SimpleNamespace(free=9e9)
+    monkeypatch.setattr(worker_status.shutil, "disk_usage", lambda _path: disk)
+    monkeypatch.setattr(worker_status, "get_settings", lambda: SimpleNamespace(
+        worker_tmp_dir="/tmp", min_free_disk_gb=10))
+    video = await queue_video(db_pool, account)
+    await loop_bench.turn(lambda: loop_bench.redis.states, seconds=0.3)
+    assert loop_bench.started == []
+    assert set(loop_bench.redis.states) == {"paused"}
+
+    def started_once_there_is_room():
+        if loop_bench.redis.states[-1:] == ["paused"]:
+            disk.free = 11e9
+        return loop_bench.started
+
+    await loop_bench.turn(started_once_there_is_room)
+    assert loop_bench.started == [video]
+    assert loop_bench.redis.states[-1] == "ready"
+
+
 async def test_one_outage_does_not_fail_the_whole_queue(
     db_pool, account, loop_bench, monkeypatch
 ):
