@@ -24,6 +24,8 @@ from .shot_writing import Words, words_of
 
 Span = tuple[float, float]
 
+BOTH, UNKNOWN = "les deux", "?"  # who is seen or heard, when it is not one known person
+
 # A person of a camera is measured in the shot from this many pictures on.
 LEAST_FACES = 3
 # Somebody seen for less than this share of what the camera shows is a mistake.
