@@ -11,8 +11,10 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant`, `upgrade_grant` et `payment_reversed` (remboursement ou litige) de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
 - `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
 - `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan ; `credit_ledger.stripe_invoice_id`, la facture payée derrière un crédit, ou derrière son retrait quand l'argent repart. Les crédits de la version précédente n'ont ni période ni facture : l'API les compte à la date de leur écriture la première fois qu'elle revoit l'abonnement, sans reprise à lancer.
+- `db/migrations/20261222130900_reporting_views.sql` — `clips_with_context` et `analytics_daily` suivent les droits de qui les lit, et aucun rôle client ne les lit : elles servent dans l'éditeur SQL. Appliquée le 2026-12-23.
 - `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
 - `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
+- `db/migrations/20261223161000_feedback_through_the_api.sql` — un avis s'écrit par l'API seulement, qui vérifie que le clip est à son auteur ; chacun lit les siens. Appliquée le 2026-12-23.
 
 ## Overview
 
@@ -145,7 +147,7 @@ create or replace view public.clips_with_context as
     join public.jobs j on j.id = c.job_id;
 ```
 
-Utilisée par les requêtes analytics (taux de feedback par campagne, par mode story vs simple) sans avoir à refaire le join à chaque fois.
+Utilisée par les requêtes analytics (taux de feedback par campagne, par mode story vs simple) sans avoir à refaire le join à chaque fois. Depuis l'éditeur SQL : les rôles clients ne la lisent pas.
 
 ---
 
