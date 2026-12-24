@@ -165,7 +165,8 @@ def deal(m: Material, clips: Mapping[str, Spans]) -> dict[str, list[Face]]:
                 hand.append(min(left, key=lambda f: (-f.stop, away[name](f))))
                 left.remove(hand[-1])
     others = {n: {f.id for k, hand in hands.items() if k != n for f in hand} for n in hands}
-    return {name: bank(m, spans, best=hands[name], never=others[name])
+    undealt = {face.id for face in left}  # more strong faces than hands hold: shown by nobody
+    return {name: bank(m, spans, best=hands[name], never=others[name] | undealt)
             for name, spans in clips.items()}
 
 

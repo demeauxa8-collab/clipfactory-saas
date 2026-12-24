@@ -208,6 +208,16 @@ def test_two_clips_of_a_batch_never_stop_the_thumb_with_the_same_face():
     assert {f.id for f in hands["a"]} >= {f"C{n}" for n in range(4)}
 
 
+def test_a_long_episode_has_more_strong_faces_than_hands_and_still_shows_none_twice():
+    m = material()
+    m.faces[:] = [
+        Face(f"S{n:02d}", "Bastien", n * 3.0, n * 3.0 + 2, "rit", CROP, stop=4)
+        for n in range(2 * dressing.STRONG + 4)
+    ]
+    first, second = dressing.deal(m, {"a": ((0, 20),), "b": ((40, 60),)}).values()
+    assert not {face.id for face in first} & {face.id for face in second}
+
+
 def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
     shown = dressing.plain(M, CUT)
     line = timeline.build(M, CUT, shown, M.faces, {})
