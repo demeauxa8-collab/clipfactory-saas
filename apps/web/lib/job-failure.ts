@@ -15,6 +15,10 @@ const FAILURES: Record<string, FailureCopy> = {
     title: "jobFailure.render_qc_failed.title",
     body: "jobFailure.render_qc_failed.body",
   },
+  video_not_finished: {
+    title: "jobFailure.video_not_finished.title",
+    body: "jobFailure.video_not_finished.body",
+  },
   download_failed: {
     title: "jobFailure.download_failed.title",
     body: "jobFailure.download_failed.body",

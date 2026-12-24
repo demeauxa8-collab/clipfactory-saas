@@ -10,7 +10,7 @@ from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
 from app.pipeline import runner, vision
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import YtDlpError
-from app.pipeline.job_state import MAX_RESTARTS
+from app.pipeline.job_state import MAX_RESTARTS, video_not_finished
 from app.pipeline.transcribe import TranscriptionHTTPError
 from app.providers import ProviderError
 from app.providers.base import ImageInput, LLMCallResult
@@ -32,7 +32,7 @@ def offline_pipeline(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(runner, "_validate_url", AsyncMock())
 
-    async def download(url, workdir):
+    async def download(url, workdir, *, max_minutes):
         path = Path(workdir) / "source.mp4"
         path.write_bytes(
             b"source fixture; media stages are mocked in this database test"
@@ -328,6 +328,7 @@ EMPTY_KEY = ProviderError(
             ),
             "download_failed",
         ),
+        ("yt_dlp_download", video_not_finished(), "video_not_finished"),
     ],
 )
 async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
@@ -441,7 +442,7 @@ async def test_montage_row_stores_edited_duration_and_arc_reasons(
 async def test_download_failure_category_reaches_the_job_error(
     db_pool, account, offline_pipeline, monkeypatch
 ):
-    async def refuse(url, workdir):
+    async def refuse(url, workdir, *, max_minutes):
         raise YtDlpError(
             "[login_required] yt-dlp: Sign in to confirm your age",
             category="login_required",
