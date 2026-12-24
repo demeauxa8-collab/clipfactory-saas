@@ -3,6 +3,7 @@
 import asyncio
 import json
 import random
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -80,6 +81,22 @@ def test_the_beginning_of_a_clip_has_its_own_model(open_door):
     assert (then["model"], then["effort"], then["searches"]) == ("maker/calm", "medium", 0)
     assert first["max_tokens"] == run.OPENING.max_tokens
     assert (first["system"], first["user"]) == ("the rules", "a clip")
+
+
+def test_a_writer_who_may_search_is_given_its_searches(open_door):
+    provider = Provider()
+    ask(open_door(provider), replace(run.IDEAS, web=True))
+    assert provider.asked[0]["searches"] > 0
+
+
+def test_an_answer_is_not_read_back_for_another_model(open_door, ctx, tmp_path):
+    provider = Provider()
+    before = ask(open_door(provider))
+    # between two attempts of a video, the editor was given another model
+    changed = SimpleNamespace(**{**vars(SETTINGS), "editor_model": "maker/new"})
+    after = ask(Door(ctx, JobMemory(tmp_path / "memory"), provider, changed))
+    assert [question["model"] for question in provider.asked] == ["maker/calm", "maker/new"]
+    assert after != before
 
 
 def test_the_campaign_reads_the_web_and_says_which_pages(open_door):
