@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ from ..models import Transcript, TranscriptSentence, TranscriptWord
 
 log = structlog.get_logger()
 
+FOLDER = "memory"
 SAME_VIDEO_SECONDS = 0.5  # two downloads of one video may differ by a few pictures
+LEFT_BEHIND_SECONDS = 2 * 86_400.0  # no video is still being tried after two days
 
 
 class JobMemory:
@@ -27,6 +30,11 @@ class JobMemory:
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
+
+    @classmethod
+    def beside(cls, workdir: str) -> JobMemory:
+        """In the folder of the video, next to the one of each attempt."""
+        return cls(Path(workdir).parent / FOLDER)
 
     def read(self, name: str) -> Any:
         try:
@@ -69,3 +77,14 @@ class JobMemory:
 
     def write_transcript(self, transcript: Transcript, duration: float) -> None:
         self.write("transcript", {"duration": duration, "transcript": asdict(transcript)})
+
+
+def sweep(root: str) -> None:
+    """Forget the videos whose worker was killed: nobody else will."""
+    for folder in Path(root).glob(f"*/{FOLDER}"):
+        try:
+            if time.time() - folder.stat().st_mtime > LEFT_BEHIND_SECONDS:
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.parent.rmdir()
+        except OSError:
+            continue

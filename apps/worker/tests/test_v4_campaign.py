@@ -241,3 +241,21 @@ def test_people_are_called_by_their_names_everywhere():
     assert after.speaker(1.0, 1.4) == "Odile Marchetti"
     assert after.speaker(12.0, 12.4) == "personne 2"
     assert named(before, {}) is before
+
+
+def test_the_video_is_read_once_however_many_facts_are_checked_against_it(monkeypatch):
+    """Three hours of words, read again for every line of the answer, stop everything else."""
+    tokens, read_whole = c._tokens, []
+
+    def counted(text):
+        if len(text) >= len(M.transcript.text):
+            read_whole.append(text)
+        return tokens(text)
+
+    monkeypatch.setattr(c, "_tokens", counted)
+    says = [f"Ils ont perdu dix mille euros, {n} fois." for n in (0, 1)]
+    facts = [{"says": line, "source": "video"} for line in says]
+    found = read({"people": [{**person(), "facts": facts}]})
+    assert [fact.says for fact in found.people[0].facts] == says
+    assert len(read_whole) == 1
+

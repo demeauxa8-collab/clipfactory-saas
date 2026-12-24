@@ -18,7 +18,7 @@ from .campaign import KNOWN_FACES
 from .ideas import Idea, _text
 from .material import Material, Spans
 from .scout import WINNERS, Moment
-from .voice import Piece, lay, pieces_from
+from .voice import Piece, lay, pieces_from, whole
 
 FORM = "droit"
 PER_CALL = 6  # places read together
@@ -91,10 +91,10 @@ def parse(payload: Any, m: Material, places: Sequence[tuple[Moment, Spans]]) -> 
     for raw in raw_cuts if isinstance(raw_cuts, list) else []:
         if not isinstance(raw, dict):
             continue
-        n = str(raw.get("place") or "").strip().upper().removeprefix("E")
-        if not n.isdigit() or not 1 <= int(n) <= len(places):
+        n = whole(str(raw.get("place") or "").strip().upper().removeprefix("E"))
+        if n is None or not 1 <= n <= len(places):
             continue
-        moment, spans = places[int(n) - 1]
+        moment, spans = places[n - 1]
         pieces: list[Piece] = pieces_from(raw.get("keep"), spans)
         in_order = all(a.last < b.first for a, b in itertools.pairwise(pieces))
         if not pieces or not in_order or len(pieces) > MAX_TRIMS + 1:

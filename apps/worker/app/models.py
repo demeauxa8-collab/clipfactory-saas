@@ -328,6 +328,7 @@ class JobContext:
     run_token: str = ""
     # Without a plan: the customer watches marked copies and never receives the clean file.
     on_trial: bool = False
+    sent_on: str = ""  # the day its owner sent the video, as year-month-day
 
     # Filled as the pipeline progresses
     source_path: str | None = None
@@ -344,6 +345,8 @@ class JobContext:
     face_map_failed: bool = False
     # ISO 639-1 code declared by the platform, handed to the ASR (None = auto).
     source_language: str | None = None
+    # What the public page of the video says of it (title, channel...); {} when it cannot be read.
+    page: dict[str, Any] = field(default_factory=dict)
     # Funnel of the editorial selection (rounds, rejections, repairs), when used.
     editorial_report: dict[str, Any] | None = None
     story_arcs: list[StoryArc] = field(default_factory=list)

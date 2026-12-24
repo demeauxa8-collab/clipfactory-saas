@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
-from app.pipeline import runner, vision
+from app.pipeline import clip_store, runner, vision
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.ffmpeg import YtDlpError
 from app.pipeline.job_state import MAX_RESTARTS
@@ -40,6 +40,7 @@ def offline_pipeline(monkeypatch, tmp_path):
         return str(path)
 
     monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value={}))
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
     monkeypatch.setattr(
         runner, "probe_duration_seconds", AsyncMock(return_value=121.0)
@@ -90,7 +91,7 @@ def offline_pipeline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(runner, "render_prepared_candidate", render)
     monkeypatch.setattr(
-        runner, "upload_file", lambda path, *args: Path(path).stat().st_size
+        clip_store, "upload_file", lambda path, *args: Path(path).stat().st_size
     )
     from app.pipeline import job_artifacts
 
@@ -184,7 +185,7 @@ async def test_only_a_trial_clip_is_published_with_its_preview(
     async def preview(clip_path, preview_path):
         Path(preview_path).write_bytes(b"marked: " + Path(clip_path).read_bytes())
 
-    monkeypatch.setattr(runner, "upload_file", store)
+    monkeypatch.setattr(clip_store, "upload_file", store)
     monkeypatch.setattr(runner, "render_trial_preview", preview)
     trial = await new_trial_account(db_pool, clips=trial_size)
     keys = {}

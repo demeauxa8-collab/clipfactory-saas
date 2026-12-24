@@ -10,7 +10,7 @@ from v4_story import material
 
 from app.pipeline.failures import account_refused, provider_unavailable
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import music, run, timeline
+from app.pipeline.v4 import ideas, music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
@@ -164,6 +164,12 @@ def _data(text):
     return json.loads(text[: text.rindex("}") + 1])
 
 
+def any_title(model, text):
+    """For a clip that no longer says the word its story is known by."""
+    clips = _data(text)["clips"]
+    return {"clips": [{"id": c["id"], "textes": [{"texte": t} for t in TITLES[0]]} for c in clips]}
+
+
 def edited(model, *, stories=2, versions=2, **more):
     papers = {}
     desk = run.Desk(M, model, {"sujet": "essai"}, keep=papers.__setitem__, **more)
@@ -235,6 +241,144 @@ def test_two_stories_of_a_batch_never_say_the_same_words():
     said = [{w.word for w in story.versions[0].cut.voice.spoken} for story in told]
     assert len(said) == 3
     assert not (said[0] & said[1] or said[1] & said[2] or said[0] & said[2])
+
+
+def test_a_writer_who_cuts_one_place_too_many_times_stops_nothing():
+    class Prolific(Model):
+        def plain(self, text):
+            place = _data(text)["endroits"][0]
+            story = int(place["de_quoi_ca_parle"][-1])
+            ends = [(first, last) for first in (0, 1) for last in range(first + 5, 12)]
+            return {"cuts": [{"place": place["place"], "title": "droit", "keep": [words(story, *e)]}
+                             for e in ends]}
+
+    told, papers = edited(Prolific())
+    assert len(told) == 2
+    plain = sorted(name for name in papers["scripts"] if name.startswith("d1"))
+    assert plain == [f"d1{letter}" for letter in "abcdefgh"]
+
+
+def test_an_opening_is_held_to_the_marks_it_was_accepted_with():
+    """Asked twice, a writer may name another answer the second time: the opening of the first
+    try keeps its own."""
+
+    class TwoTries(Model):
+        tries = ((6, 3, [[3], [0, 2], [4, 6]]), (9, 2, [[2], [0, 1], [3, 9]]))
+        opened = ()
+
+        def opening(self, text):
+            heard = _data(text)["clip_pour_l_instant"]["on_entend"]
+            story = next(n for n, name in enumerate(NAMES) if name in heard)
+            self.opened = (*self.opened, story)
+            answer, strong, voice = self.tries[self.opened.count(story) > 1]
+            return {"answer": words(story, answer), "strongest": [words(story, strong)],
+                    "openings": [{"kind": "début", "voice": [words(story, *x) for x in voice]}]}
+
+    told, _ = edited(TwoTries())
+    for story in told:
+        answers = {version.marks.answer for version in story.versions}
+        assert len(story.versions) == 2 and len(answers) == 2
+        for version in story.versions:
+            assert opening.said_at(version.cut.voice, version.marks.answer) is not None
+
+
+def test_a_second_cut_may_put_back_what_the_first_one_wrongly_took_out():
+    """What a cut may add is counted from the opening that won, not from the cut just refused."""
+
+    class Clumsy(Model):
+        def cut(self, text):
+            data = _data(text)
+            now = data["on_entend_pour_l_instant"].splitlines()[:-1]
+            first, middle, *last = ([int(n) for n in re.findall(r"(\d+)·", x)] for x in now)
+            if "refuse_parce_que" not in data:  # the first cut loses the answer
+                self.end = {**getattr(self, "end", {}), first[0]: last[0]}
+                return {"voice": [{"from": x[0], "to": x[-1]} for x in (first, middle)]}
+            end = self.end[first[0]]  # the second one gives it back, and trims a sentence
+            return {"voice": [{"from": x[0], "to": x[-1]} for x in (first, middle[:-6], end)]}
+
+    told, papers = edited(Clumsy())
+    for version in (v for story in told for v in story.versions):
+        assert len(version.cut.voice.spoken) == 36, papers[f"voice/{version.name}"][-1]["refused"]
+
+
+def test_an_opening_that_borrows_the_words_of_another_story_does_not_make_a_second_clip_of_them():
+    """A passage comes with some air around it, and the next story may live in that air."""
+
+    class Neighbour(Model):
+        def opening(self, text):
+            if NAMES[2] not in _data(text)["clip_pour_l_instant"]["on_entend"]:
+                return super().opening(text)
+            voice = [words(1, 6), words(1, 4, 5), words(1, 7, 9)]
+            return {"answer": words(1, 9), "strongest": [words(1, 6)],
+                    "openings": [{"kind": "emprunté", "voice": voice}]}
+
+        title = any_title
+
+    told, _ = edited(Neighbour())
+    assert len(told) == 2
+    first, second = ([v.cut.voice for v in story.versions] for story in told)
+    assert all(ideas.alike(a, b) <= ideas.MAX_SAME_WORDS for a in first for b in second)
+
+
+def test_the_stories_come_out_best_first_whatever_order_they_were_chosen_in():
+    """Two verdicts and a story: the second verdict is the last one chosen, and not the weakest."""
+    shortest = min(range(3), key=lambda n: len(" ".join(STORIES[n][:4])))
+
+    class TwoAlike(Model):
+        def ideas(self, text):
+            answer = super().ideas(text)
+            story = int(_data(text)["repere"]["scene"][-1])
+            answer["ideas"][0]["form"] = "histoire" if story == shortest else "verdict"
+            return answer
+
+    told, papers = edited(TwoAlike(silent=["plain"]), stories=3)
+    assert [story.name for story in told] != [chosen["id"] for chosen in papers["chosen"]]
+    assert [story.strength for story in told] == sorted((s.strength for s in told), reverse=True)
+
+
+def test_a_story_nobody_opened_again_is_told_as_it_was_written():
+    told, _ = edited(Model(silent=["opening"]))
+    assert len(told) == 2
+    for story in told:
+        assert [version.record()["opens_on"] for version in story.versions] == ["comme avant"]
+        assert story.versions[0].cut.pieces == story.idea.pieces
+
+
+def test_of_two_tries_at_the_pictures_the_one_with_less_to_fix_is_kept():
+    class WorseAgain(Model):
+        def dress(self, text):
+            answer = super().dress(text)
+            if "a_corriger" in _data(text):
+                answer["pictures"] = answer["pictures"][:1]  # one picture for the whole clip
+            else:
+                answer["rewind"] = "S9"  # a silence the clip does not have
+            return answer
+
+    told, _ = edited(WorseAgain())
+    for version in (v for story in told for v in story.versions):
+        assert len(version.dress.pictures) > 1 and len(version.left_to_fix) == 1
+
+
+def test_two_versions_that_begin_alike_once_they_are_cut_are_one_version():
+    """A cut may take out the very sentence that made an opening another one."""
+
+    class Levels(Model):
+        def cut(self, text):
+            answer = super().cut(text)
+            *_, last = answer["voice"]
+            if last["to"] - last["from"] == 23:  # the second opening: nothing but its end is kept
+                answer["voice"] = [last]
+            return answer
+
+        title = any_title
+
+    told, _ = edited(Levels())
+    assert len(told) == 2
+    for story in told:
+        voices = [version.cut.voice for version in story.versions]
+        assert voices and not any(
+            opening.same_start(a, b) for n, a in enumerate(voices) for b in voices[:n]
+        )
 
 
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():

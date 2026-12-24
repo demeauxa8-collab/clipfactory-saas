@@ -1,10 +1,13 @@
 """What a video keeps from one attempt to the next."""
 
+import os
+import time
+
 import pytest
 from structlog.testing import capture_logs
 
 from app.models import Transcript, TranscriptSentence, TranscriptWord
-from app.pipeline.job_memory import JobMemory
+from app.pipeline.job_memory import LEFT_BEHIND_SECONDS, JobMemory, sweep
 
 HEARD = Transcript(
     text="Le chien dort.",
@@ -54,6 +57,33 @@ def test_a_page_cut_in_half_was_never_written(tmp_path):
     memory.write("page", {"titre": "Le chien"})
     (memory.folder / "page.json").write_text('{"titre": "Le ch')
     assert memory.read("page") is None
+
+
+def test_only_the_videos_nobody_tries_any_more_are_swept(tmp_path):
+    """A worker that is killed never comes back to forget its video."""
+    old, fresh = (JobMemory.beside(str(tmp_path / job / "attempt")) for job in ("old", "fresh"))
+    for memory in (old, fresh):
+        memory.write("page", {"title": "x"})
+    kept = tmp_path / "kept-sources" / "old" / "source.mp4"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"a source its owner asked to keep")
+    long_ago = time.time() - LEFT_BEHIND_SECONDS - 60
+    os.utime(old.folder, (long_ago, long_ago))
+    os.utime(kept.parent, (long_ago, long_ago))
+    sweep(str(tmp_path))
+    assert not (tmp_path / "old").exists()
+    assert fresh.read("page") == {"title": "x"} and kept.exists()
+
+
+def test_a_sweep_leaves_the_folder_of_an_attempt_at_work(tmp_path):
+    memory = JobMemory.beside(str(tmp_path / "job" / "attempt"))
+    memory.write("page", {})
+    source = tmp_path / "job" / "attempt" / "source.mp4"
+    source.parent.mkdir()
+    source.write_bytes(b"downloading")
+    os.utime(memory.folder, (0, 0))
+    sweep(str(tmp_path))
+    assert source.exists() and not memory.folder.exists()
 
 
 @pytest.mark.parametrize(

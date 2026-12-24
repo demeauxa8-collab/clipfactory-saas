@@ -208,6 +208,25 @@ def test_two_clips_of_a_batch_never_stop_the_thumb_with_the_same_face():
     assert {f.id for f in hands["a"]} >= {f"C{n}" for n in range(4)}
 
 
+def test_a_long_episode_has_more_strong_faces_than_hands_and_still_shows_none_twice():
+    m = material()
+    m.faces[:] = [
+        Face(f"S{n:02d}", "Bastien", n * 3.0, n * 3.0 + 2, "rit", CROP, stop=4)
+        for n in range(2 * dressing.STRONG + 4)
+    ]
+    first, second = dressing.deal(m, {"a": ((0, 20),), "b": ((40, 60),)}).values()
+    assert not {face.id for face in first} & {face.id for face in second}
+
+
+def test_a_face_of_the_bank_is_shown_once_in_a_clip():
+    twice = plain()
+    twice["pictures"][1] = picture(7, "R1", who="Bastien")
+    twice["pictures"][3] = picture(19, "R1", who="Bastien")
+    assert any("R1 a déjà servi" in problem for problem in dressed(twice).problems)
+    twice["pictures"][3] = picture(19, "R2", who="Bastien")
+    assert not any("a déjà servi" in problem for problem in dressed(twice).problems)
+
+
 def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
     shown = dressing.plain(M, CUT)
     line = timeline.build(M, CUT, shown, M.faces, {})
@@ -495,6 +514,22 @@ def test_a_new_camera_brings_its_own_frame(at):
     ]
     shown = one_picture(replace(M, shots=shots), clip(Piece(0, 41)), size="medium")
     assert shown[-1]["crop"][0] == 0.8
+
+
+def test_a_camera_on_nobody_the_map_names_is_still_a_picture():
+    """An insert, the whole room: the map gives such a camera one set of frames and no name."""
+    cameras = {
+        "odile": {"who": "Odile", "crops": {"close": [0.6, 0.45, 2.0]}},
+        "room": {"who": "?", "crops": {"medium": [0.4, 0.5, 1.3], "close": [0.4, 0.5, 1.8]}},
+    }
+    shots = [
+        shot_from({"from": 0.0, "to": 5.0, "camera": "odile"}, cameras),
+        shot_from({"from": 5.0, "to": 60.0, "camera": "room"}, cameras),
+    ]
+    m, cut = replace(M, shots=shots), clip(Piece(0, 23))
+    assert [p["crop"] for p in one_picture(m, cut)] == [[0.6, 0.45, 2.0], [0.4, 0.5, 1.8]]
+    nobody_answered = timeline.build(m, cut, dressing.plain(m, cut), [], {})
+    assert not timeline.faults(nobody_answered)
 
 
 def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut():

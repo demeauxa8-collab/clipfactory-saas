@@ -19,7 +19,7 @@ from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from .campaign import KNOWN_FACES
 from .cut import Cut
 from .material import SIZES, Face, Material, Shot, Spans
-from .voice import Voice
+from .voice import Voice, seconds, whole
 
 MOVES = ("still", "push", "pull", "punch")
 LOOKS = ("none", "bw", "alarm")
@@ -139,6 +139,13 @@ def people(shot: Shot | None) -> list[str]:
     return [who for who in (shot.crops if shot else {}) if who != "?"]
 
 
+def shown(shot: Shot | None, who: str) -> str:
+    """Who a live picture shows when it asks for somebody: that person where the camera frames
+    them, otherwise whoever it frames. A camera on nobody the map names shows who was asked for."""
+    seen = people(shot)
+    return who if who in seen or not seen else seen[0]
+
+
 def _away(m: Material, spans: Spans) -> Callable[[Face], float]:
     """How many seconds a face is from the passages of a clip."""
     words = m.transcript.words
@@ -158,7 +165,8 @@ def deal(m: Material, clips: Mapping[str, Spans]) -> dict[str, list[Face]]:
                 hand.append(min(left, key=lambda f: (-f.stop, away[name](f))))
                 left.remove(hand[-1])
     others = {n: {f.id for k, hand in hands.items() if k != n for f in hand} for n in hands}
-    return {name: bank(m, spans, best=hands[name], never=others[name])
+    undealt = {face.id for face in left}  # more strong faces than hands hold: shown by nobody
+    return {name: bank(m, spans, best=hands[name], never=others[name] | undealt)
             for name, spans in clips.items()}
 
 
@@ -408,7 +416,7 @@ def _view(
             f"(on voit {' et '.join(seen)}). "
             "Prends un visage de la banque."
         )
-    return View("live", who if who in seen else (seen[0] if seen else who), size, mirror)
+    return View("live", shown(shot, who), size, mirror)
 
 
 def _shown_during(m: Material, voice: Voice, view: View, at: float, until: float) -> set[str]:
@@ -417,8 +425,7 @@ def _shown_during(m: Material, voice: Voice, view: View, at: float, until: float
         return {view.who}
     out, t = set(), at + 0.02
     while t < until:
-        seen = people(m.shot_at(voice.source_time(t)))
-        out.add(view.who if view.who in seen or not seen else seen[0])
+        out.add(shown(m.shot_at(voice.source_time(t)), view.who))
         t += CHECK_STEP
     return out
 
@@ -538,8 +545,7 @@ def _check_frames(
         while t < picture.until:
             here = voice.source_time(t)
             shot = m.shot_at(here)
-            seen = people(shot)
-            who = picture.view.who if picture.view.who in seen or not seen else seen[0]
+            who = shown(shot, picture.view.who)
             sizes = shot.crops.get(who, {}) if shot else {}
             if sizes and all(shot.leaves(who, size, here, here + CHECK_STEP) for size in sizes):
                 out.append(t)
@@ -620,9 +626,9 @@ def _rows(payload: dict[str, Any], name: str) -> list[dict[str, Any]]:
 
 
 def _word_span(raw: dict[str, Any], voice: Voice) -> tuple[int, int] | None:
-    a, b = str(raw.get("from")), str(raw.get("to"))
-    if a.isdigit() and b.isdigit() and 1 <= int(a) <= int(b) <= len(voice.spoken):
-        return int(a), int(b)
+    a, b = whole(raw.get("from")), whole(raw.get("to"))
+    if a is not None and b is not None and 1 <= a <= b <= len(voice.spoken):
+        return a, b
     return None
 
 
@@ -719,11 +725,9 @@ def parse(
     cards = _cards(payload, voice, strip, problems)
     blacks = []
     for raw in _rows(payload, "blacks")[:1]:
-        t, lasts = voice.position(raw.get("at")), raw.get("seconds")
-        if t is not None and isinstance(lasts, int | float) and t > strip:
-            blacks.append(
-                (t, min(voice.duration, t + max(BLACK_SECONDS[0], min(BLACK_SECONDS[1], lasts))))
-            )
+        t, lasts = voice.position(raw.get("at")), seconds(raw.get("seconds"), *BLACK_SECONDS)
+        if t is not None and lasts is not None and t > strip:
+            blacks.append((t, min(voice.duration, t + lasts)))
     _check_pictures(pictures, known, [*(card_times(c, voice) for c in cards), *blacks], problems)
     _check_frames(pictures, m, voice, problems)
     _check_stars(pictures, m, voice, faces, stars, problems)
@@ -743,7 +747,7 @@ def parse(
         pictures,
         strip,
         _notes(payload, voice, problems),
-        [int(n) for n in big if str(n).isdigit() and 1 <= int(n) <= len(voice.spoken)][:MAX_BIG],
+        [n for n in map(whole, big) if n is not None and 1 <= n <= len(voice.spoken)][:MAX_BIG],
         counter,
         sounds[:MAX_SOUNDS],
         cards,

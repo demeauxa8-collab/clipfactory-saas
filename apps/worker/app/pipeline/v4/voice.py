@@ -20,7 +20,11 @@ KEPT_PAUSE = 0.16  # what is left of a pause that was cut
 CUT_PAUSE = 0.30  # a longer pause is cut
 KEPT_WHEN_BREATHING = 1.2
 MAX_WAIT = 2.0
-_POSITION = re.compile(r"(?P<kind>[Ss])?(?P<n>\d+)\s*(?P<shift>[+-]\s*\d+(?:[.,]\d+)?)?")
+_WHOLE = re.compile(r"[0-9]{1,6}")
+_POSITION = re.compile(
+    r"(?P<silence>[Ss])?(?P<n>[0-9]{1,6})"
+    r"(?:\s*(?P<sign>[+-])\s*(?P<shift>[0-9]{1,3}(?:[.,][0-9]{1,3})?))?"
+)
 
 
 @dataclass(frozen=True)
@@ -84,13 +88,15 @@ class Voice:
         match = _POSITION.fullmatch(str(value).strip())
         if not match:
             return None
-        shift = float((match["shift"] or "0").replace(",", ".").replace(" ", ""))
+        shift = float((match["shift"] or "0").replace(",", "."))
         n = int(match["n"])
-        if match["kind"]:
+        if match["silence"]:
             at = next((s.at for s in self.silences if s.n == n), None)
         else:
             at = self.spoken[n - 1].at if 1 <= n <= len(self.spoken) else None
-        return None if at is None else min(max(0.0, at + shift), self.duration)
+        if at is None:
+            return None
+        return min(max(0.0, at - shift if match["sign"] == "-" else at + shift), self.duration)
 
 
 def lay(m: Material, pieces: Sequence[Piece]) -> Voice:
@@ -165,6 +171,21 @@ def heard(voice: Voice, spelling: Mapping[int, str] | None = None) -> str:
     return " ".join(out)
 
 
+def whole(value: Any) -> int | None:
+    """A whole number as a model writes it, in figures or between quotes. Nothing else is one: not
+    "²", not a truth value, not five thousand digits."""
+    if type(value) is int:
+        return value
+    return int(value) if isinstance(value, str) and _WHOLE.fullmatch(value) else None
+
+
+def seconds(value: Any, least: float, most: float) -> float | None:
+    """Seconds as a model writes them, kept between two bounds; None for what is not a number."""
+    if type(value) not in (int, float) or value != value:  # NaN is the one number unlike itself
+        return None
+    return float(max(least, min(most, value)))
+
+
 def pieces_from(raw: Any, spans: Spans) -> list[Piece]:
     """The model's pieces: whole numbers inside one of the passages it was given. Anything else is
     left out, so the caller sees a voice that is shorter than promised, never an invented word."""
@@ -181,15 +202,8 @@ def pieces_from(raw: Any, spans: Spans) -> list[Piece]:
             or not any(a <= first <= last <= b for a, b in spans)
         ):
             continue
-        wait = item.get("wait")
-        pieces.append(
-            Piece(
-                first,
-                last,
-                wait=max(0.0, min(MAX_WAIT, float(wait))) if isinstance(wait, int | float) else 0.0,
-                breathe=item.get("breathe") is True,
-            )
-        )
+        wait = seconds(item.get("wait"), 0.0, MAX_WAIT) or 0.0
+        pieces.append(Piece(first, last, wait=wait, breathe=item.get("breathe") is True))
     merged: list[Piece] = []
     for piece in pieces:
         before = merged[-1] if merged else None

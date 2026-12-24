@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptSentence, TranscriptWord
-from app.pipeline import editorial, runner
+from app.pipeline import clip_store, editorial, runner
 from app.pipeline.phrases import build_phrases
 from app.providers.base import LLMCallResult
 
@@ -85,6 +85,7 @@ def editorial_pipeline(monkeypatch, tmp_path):
         return str(path)
 
     monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value={}))
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
     monkeypatch.setattr(runner, "fetch_source_language", AsyncMock(return_value="fr"))
     monkeypatch.setattr(runner, "probe_duration_seconds", AsyncMock(return_value=150.0))
@@ -101,7 +102,7 @@ def editorial_pipeline(monkeypatch, tmp_path):
         return SimpleNamespace(rendered_duration_seconds=24.0, manifest_path=str(manifest))
 
     monkeypatch.setattr(runner, "render_prepared_candidate", render)
-    monkeypatch.setattr(runner, "upload_file", lambda path, *args: Path(path).stat().st_size)
+    monkeypatch.setattr(clip_store, "upload_file", lambda path, *args: Path(path).stat().st_size)
     from app.pipeline import job_artifacts
 
     checkpoints = {}
@@ -252,12 +253,12 @@ async def test_a_failed_first_selection_fails_the_job_with_its_own_code(
         runner, "transcribe", AsyncMock(return_value=_transcript())
     )
 
-    class Down(FakeModels):
+    class Cut(FakeModels):
         async def chat_json(self, **kwargs):
-            raise ProviderError("openrouter 503", kind="http", status_code=503)
+            raise ProviderError("the answer was cut", kind="truncated")
 
     editorial_pipeline.monkeypatch.setattr(
-        runner, "_provider_pair", lambda: (Down([], []), None)
+        runner, "_provider_pair", lambda: (Cut([], []), None)
     )
     job_id = await _job(db_pool, account)
     await runner.run_job(db_pool, job_id)
