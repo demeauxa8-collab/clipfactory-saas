@@ -23,6 +23,9 @@
 .top {
   position: relative;
   height: 92px;
+  /* Not inherited: the home module's `.page` also sets a colour, dark ink, and
+     loads after this file in production. */
+  color: var(--kit-text);
 }
 
 .locale {
