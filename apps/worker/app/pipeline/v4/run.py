@@ -64,6 +64,7 @@ Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, a
 SORT_ROUNDS, FIGHT_ROUNDS = 6, 5
 PLACES_PER_STORY, FEWEST_PLACES, MOST_PLACES = 6, 12, 24  # places that get plain cuts
 IDEAS_PER_STORY, MOST_IDEAS = 2, 8  # places that also get bolder ideas
+LETTERS = "abcdefgh"  # the scripts of one place; a writer who sends more is not read further
 SPARE_STORIES = 2
 VERSIONS = 2
 OPENING_TRIES = CUT_TRIES = TITLE_TRIES = DRESS_TRIES = 2
@@ -256,8 +257,9 @@ async def write(desk: Desk, places: Sequence[Moment], *, stories: int) -> dict[s
     scripts: dict[str, Idea] = {}
     for idea in (idea for group in found for idea in group):
         stem = f"{'d' if idea.form == straight.FORM else ''}{idea.moment + 1}"
-        letter = next(x for x in "abcdefgh" if f"{stem}{x}" not in scripts)
-        scripts[f"{stem}{letter}"] = idea
+        letter = next((x for x in LETTERS if f"{stem}{x}" not in scripts), None)
+        if letter:
+            scripts[f"{stem}{letter}"] = idea
     if not scripts:
         raise desk.nothing("no script could be written")
     desk.keep("scripts", {name: idea.record() for name, idea in scripts.items()})

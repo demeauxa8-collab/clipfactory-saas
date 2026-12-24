@@ -236,6 +236,21 @@ def test_two_stories_of_a_batch_never_say_the_same_words():
     assert not (said[0] & said[1] or said[1] & said[2] or said[0] & said[2])
 
 
+def test_a_writer_who_cuts_one_place_too_many_times_stops_nothing():
+    class Prolific(Model):
+        def plain(self, text):
+            place = _data(text)["endroits"][0]
+            story = int(place["de_quoi_ca_parle"][-1])
+            ends = [(first, last) for first in (0, 1) for last in range(first + 5, 12)]
+            return {"cuts": [{"place": place["place"], "title": "droit", "keep": [words(story, *e)]}
+                             for e in ends]}
+
+    told, papers = edited(Prolific())
+    assert len(told) == 2
+    plain = sorted(name for name in papers["scripts"] if name.startswith("d1"))
+    assert plain == [f"d1{letter}" for letter in "abcdefgh"]
+
+
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
     told, papers = edited(Model(refuses="verrous"))
     assert len(told) == 2

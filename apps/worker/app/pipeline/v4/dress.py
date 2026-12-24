@@ -19,7 +19,7 @@ from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from .campaign import KNOWN_FACES
 from .cut import Cut
 from .material import SIZES, Face, Material, Shot, Spans
-from .voice import Voice
+from .voice import Voice, seconds, whole
 
 MOVES = ("still", "push", "pull", "punch")
 LOOKS = ("none", "bw", "alarm")
@@ -625,9 +625,9 @@ def _rows(payload: dict[str, Any], name: str) -> list[dict[str, Any]]:
 
 
 def _word_span(raw: dict[str, Any], voice: Voice) -> tuple[int, int] | None:
-    a, b = str(raw.get("from")), str(raw.get("to"))
-    if a.isdigit() and b.isdigit() and 1 <= int(a) <= int(b) <= len(voice.spoken):
-        return int(a), int(b)
+    a, b = whole(raw.get("from")), whole(raw.get("to"))
+    if a is not None and b is not None and 1 <= a <= b <= len(voice.spoken):
+        return a, b
     return None
 
 
@@ -724,11 +724,9 @@ def parse(
     cards = _cards(payload, voice, strip, problems)
     blacks = []
     for raw in _rows(payload, "blacks")[:1]:
-        t, lasts = voice.position(raw.get("at")), raw.get("seconds")
-        if t is not None and isinstance(lasts, int | float) and t > strip:
-            blacks.append(
-                (t, min(voice.duration, t + max(BLACK_SECONDS[0], min(BLACK_SECONDS[1], lasts))))
-            )
+        t, lasts = voice.position(raw.get("at")), seconds(raw.get("seconds"), *BLACK_SECONDS)
+        if t is not None and lasts is not None and t > strip:
+            blacks.append((t, min(voice.duration, t + lasts)))
     _check_pictures(pictures, known, [*(card_times(c, voice) for c in cards), *blacks], problems)
     _check_frames(pictures, m, voice, problems)
     _check_stars(pictures, m, voice, faces, stars, problems)
@@ -748,7 +746,7 @@ def parse(
         pictures,
         strip,
         _notes(payload, voice, problems),
-        [int(n) for n in big if str(n).isdigit() and 1 <= int(n) <= len(voice.spoken)][:MAX_BIG],
+        [n for n in map(whole, big) if n is not None and 1 <= n <= len(voice.spoken)][:MAX_BIG],
         counter,
         sounds[:MAX_SOUNDS],
         cards,

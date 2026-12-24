@@ -69,7 +69,7 @@ def clause_label(index: int) -> str:
 
 
 def parse_label(value: Any, count: int) -> int | None:
-    match = re.fullmatch(r"\s*U?0*(\d+)\s*", str(value or ""), re.IGNORECASE)
+    match = re.fullmatch(r"\s*U?0*([0-9]{1,6})\s*", str(value or ""), re.IGNORECASE)
     if not match:
         return None
     index = int(match.group(1)) - 1
