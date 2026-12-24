@@ -2,9 +2,12 @@
 
 import asyncio
 import json
+import random
 from types import SimpleNamespace
 
 import pytest
+from structlog.testing import capture_logs
+from test_v4_run import M, Model
 
 from app.models import JobContext
 from app.pipeline.job_memory import JobMemory
@@ -153,3 +156,108 @@ def test_a_page_of_the_memory_cut_in_half_is_asked_again(open_door, tmp_path):
     page = next((tmp_path / "memory").glob("*.json"))
     page.write_text(json.dumps({"payload": 1})[:-4])
     assert ask(open_door(provider)) == {"n": 2}
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {},
+        [],
+        "an answer",
+        {"payload": {"n": 1}},
+        {"payload": {"n": 1}, "links": None, "tokens": 100, "cost_usd": 0.02},
+        {"payload": {"n": 1}, "links": [], "tokens": "many", "cost_usd": 0.02},
+        {"payload": {"n": 1}, "links": [], "tokens": 100, "cost_usd": None},
+    ],
+)
+def test_a_page_that_is_not_an_answer_is_asked_again_and_written_over(open_door, tmp_path, page):
+    """Kept by another version of the door, or damaged: it stops no attempt, and not every one."""
+    provider = Provider()
+    ask(open_door(provider))
+    next((tmp_path / "memory").glob("*.json")).write_text(json.dumps(page))
+    with capture_logs() as said:
+        assert ask(open_door(provider)) == {"n": 2}
+    assert [line["event"] for line in said] == ["v4.answer_not_read"]
+    assert ask(open_door(provider)) == {"n": 2} and len(provider.asked) == 2
+
+
+def test_an_answer_that_came_after_a_silence_is_the_one_the_next_attempt_reads(open_door):
+    """The editor asks the same words again when nobody answered. That answer is paid for once."""
+    provider = Provider(failure(kind="parse"))
+    door = open_door(provider)
+    with pytest.raises(ProviderError):
+        ask(door)
+    kept = ask(door)
+    assert ask(open_door(provider)) == kept and len(provider.asked) == 2
+
+
+def test_two_who_wait_for_the_same_words_get_an_answer_each_even_when_a_third_had_none(open_door):
+    class Slow(Provider):
+        async def think_json(self, **question):
+            mine = len(self.asked)
+            await asyncio.sleep(0.01 * (2 - mine))  # the first to ask is the last to be answered
+            return await super().think_json(**question)
+
+    async def three(door):
+        return await asyncio.gather(
+            *(door.editor(run.CUT, "the rules", "a clip", "1a") for _ in range(3)),
+            return_exceptions=True,
+        )
+
+    provider = Slow(None, failure(kind="parse"), None)
+    door = open_door(provider)
+    heard = [a for a in asyncio.run(three(door)) if not isinstance(a, ProviderError)]
+    assert len(heard) == 2
+    heard.append(ask(door))  # the editor asks again for the one who had none
+    assert len(provider.asked) == 4 and heard[2] not in heard[:2]
+    after = asyncio.run(three(open_door(provider)))
+    assert sorted(a["n"] for a in after) == sorted(a["n"] for a in heard)
+    assert len(provider.asked) == 4
+
+
+class Behind:
+    """A scripted editor behind the door. Its answers come back in an order drawn at random."""
+
+    name = "openrouter"
+
+    def __init__(self, seed, silent_once=None):
+        self.model, self.dice, self.silent_once = Model(), random.Random(seed), silent_once
+        self.steps, self.asked = {}, 0
+
+    async def think_json(self, *, system, user, **_):
+        self.asked += 1
+        step = self.steps[system, user]
+        await asyncio.sleep(self.dice.random() / 500)
+        if step.name == self.silent_once:
+            self.silent_once = None
+            raise failure(kind="parse", cost=0.01)
+        payload = await self.model(step, system, user, "")
+        return LLMCallResult(payload=payload, tokens_in=9, tokens_out=1, cost_usd=0.01)
+
+
+def attempt(open_door, provider):
+    door = open_door(provider)
+
+    async def send(step, system, text, about):
+        provider.steps[system, text] = step
+        return await door.editor(step, system, text, about)
+
+    told = asyncio.run(run.edit(run.Desk(M, send, {"sujet": "essai"}), stories=2))
+    return [version.timeline for story in told for version in story.versions]
+
+
+@pytest.mark.parametrize("silent_once", [None, "title", "check"])
+def test_the_next_attempt_at_an_episode_asks_nobody_in_whatever_order_the_answers_came(
+    open_door, ctx, silent_once
+):
+    """The whole editor, twice. One silence the first time: what was asked again is read too."""
+    first, second, third = Behind(1, silent_once), Behind(2), Behind(3)
+    attempt(open_door, first)
+    paid, ctx.analysis_cost_usd = ctx.analysis_cost_usd, 0
+    assert first.asked == pytest.approx(paid * 100) and paid > 0.3
+    clips = attempt(open_door, second)
+    known, ctx.analysis_cost_usd = ctx.analysis_cost_usd, 0
+    assert second.asked == 0 and 0.3 < known <= paid
+    assert attempt(open_door, third) == clips and third.asked == 0
+    assert ctx.analysis_cost_usd == pytest.approx(known)
+

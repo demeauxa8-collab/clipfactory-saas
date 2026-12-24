@@ -8,8 +8,9 @@ import asyncio
 import hashlib
 import json
 import time
-from collections import Counter
+from collections import defaultdict
 from collections.abc import Sequence
+from itertools import count
 from typing import Any
 
 import structlog
@@ -49,7 +50,7 @@ class Door:
         self._provider = provider
         self._settings = settings
         self._waits = tuple(waits)
-        self._asked: Counter[str] = Counter()
+        self._places: defaultdict[str, set[int]] = defaultdict(set)  # taken, for the same words
 
     async def editor(self, step: Step, system: str, text: str, about: str) -> Any:
         """What `run.Desk` sends its questions through."""
@@ -84,15 +85,22 @@ class Door:
 
     async def _answer(self, stage: str, step: str, about: str, **question: Any) -> dict[str, Any]:
         """The second time a question is asked in one attempt, it is because its first answer was
-        no good: it gets a second one, not the first again."""
+        no good: it gets a second one, not the first again. A question nobody answered leaves its
+        place to the next one that asks the same words: that answer is the one read back."""
         words = [question[part] for part in ("model", "effort", "searches", "system", "user")]
         key = hashlib.sha256(json.dumps(words).encode()).hexdigest()[:32]
-        self._asked[key] += 1
-        name = f"{step}-{key}-{self._asked[key]}"
-        answer = self._memory.read(name)
+        taken = self._places[key]
+        place = next(n for n in count(1) if n not in taken)
+        taken.add(place)
+        name = f"{step}-{key}-{place}"
+        answer = _kept(self._memory.read(name))
         if answer is None:
             provider = TracedProvider(self._provider, self._ctx, stage, step)
-            result = await self._think(provider, step, about, question)
+            try:
+                result = await self._think(provider, step, about, question)
+            except ProviderError:
+                taken.discard(place)
+                raise
             answer = {
                 "payload": result.payload,
                 "links": list(result.links),
@@ -122,3 +130,20 @@ class Door:
     def _pay(self, cost_usd: float, tokens: int) -> None:
         self._ctx.analysis_cost_usd += cost_usd
         self._ctx.analysis_tokens += tokens
+
+
+def _kept(page: Any) -> dict[str, Any] | None:
+    """A page of the memory, when it is an answer as this door writes them. One that another
+    version wrote, or that the disk damaged, cannot be read: it is asked again."""
+    if page is None:
+        return None
+    try:
+        return {
+            "payload": page["payload"],
+            "links": [str(link) for link in page["links"]],
+            "tokens": int(page["tokens"]),
+            "cost_usd": float(page["cost_usd"]),
+        }
+    except (KeyError, TypeError, ValueError) as exc:
+        log.warning("v4.answer_not_read", error=type(exc).__name__)
+        return None
