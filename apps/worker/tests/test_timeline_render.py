@@ -140,11 +140,12 @@ async def test_the_sidecar_names_the_music_and_not_its_folder(numbered, tmp_path
     music.parent.mkdir()
     await ffmpeg("-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=2",
                  str(music))
-    raw = clip(1000, picture(0, 1000, 1000), music={"file": str(music), "gain_db": -20})
+    piece = {"at": 0, "from": 0, "to": 1000, "under_db": 20, "alone_db": 6}
+    raw = clip(1000, picture(0, 1000, 1000), music={"file": str(music), "pieces": [piece]})
     done = await deliver(raw, numbered, tmp_path / "clip.mp4")
     written = Path(done.manifest_path).read_text()
     manifest = json.loads(written)
-    assert manifest["timeline"]["music"] == {"file": "bed.wav", "gain_db": -20}
+    assert manifest["timeline"]["music"] == {"file": "bed.wav", "pieces": [piece]}
     assert manifest["music_sha256"] == hashlib.sha256(music.read_bytes()).hexdigest()
     assert str(tmp_path) not in written and raw["music"]["file"] == str(music)
     with pytest.raises(ClipRejected, match="manifest_key_conflict:timeline"):
