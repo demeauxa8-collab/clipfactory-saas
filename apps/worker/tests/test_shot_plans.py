@@ -12,9 +12,8 @@ from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
-import interview_story
 import pytest
-from interview_story import CAMERAS, CLOTHES, HOST, Interview, made, talk
+from interview_story import CAMERAS, HOST, Interview, made, talk
 from structlog.testing import capture_logs
 
 from app.pipeline import shot_plans
@@ -59,23 +58,20 @@ def test_a_frame_looks_at_the_right_person(tmp_path):
                 assert 0.5 / zoom <= cy + 1e-3 <= 1 - 0.5 / zoom + 2e-3
 
 
-def test_a_camera_answers_the_same_way_in_all_its_shots(tmp_path, monkeypatch):
+def test_a_camera_answers_the_same_way_in_all_its_shots(tmp_path):
     """By name when it films several people, even while one of them is away. With the values
     themselves when it films one person, or strangers that have no name to be told by."""
-    monkeypatch.setattr(interview_story, "CLOTHES", (
-        *CLOTHES, ((90, 110, 150), (90, 112, 150), (90, 160, 100)),
-        ((160, 140, 110), (170, 140, 120), (110, 100, 170))))
-    crowd = {3: (0.3, 0.3), 4: (0.7, 0.3)}
-    for name, people in (("wide, guest away", {HOST: CAMERAS["wide"][HOST]}),
-                         ("crowd", crowd), ("crowd, one away", {3: crowd[3]})):
-        monkeypatch.setitem(CAMERAS, name, people)
     show = Interview([
         ("guest", 30, 0), ("wide", 8, 1), ("crowd", 1.4, 0), ("host", 20, 1), ("wide", 9, 0),
         ("crowd, one away", 1.4, 0), ("guest", 45, 0), ("wide, guest away", 8, 1),
-        ("guest", 60, 0), ("host", 6, 1)])
-    for name in ("wide", "crowd"):
-        for away in (n for n in CAMERAS if n.startswith(f"{name}, ")):
-            show.decors[away], show.tints[away] = show.decors[name], show.tints[name]
+        ("guest", 60, 0), ("host", 6, 1),
+    ], cameras={
+        "wide, guest away": {HOST: CAMERAS["wide"][HOST]},
+        "crowd": {3: (0.3, 0.3), 4: (0.7, 0.3)}, "crowd, one away": {3: (0.3, 0.3)},
+    }, clothes={
+        3: ((90, 110, 150), (90, 112, 150), (90, 160, 100)),
+        4: ((160, 140, 110), (170, 140, 120), (110, 100, 170)),
+    })
     plans = made(show, tmp_path)
     shots = {row[2]: shot for row, shot in zip(show.shots, plans["shots"], strict=True)}
     both, away = shots["wide"], shots["wide, guest away"]
