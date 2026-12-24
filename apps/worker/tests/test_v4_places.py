@@ -30,3 +30,14 @@ def test_the_scout_keeps_a_quarter_of_the_places_for_scenes_the_judge_did_not_pu
     assert [place.rank for place in places] == list(range(8))
     alone = passages.gather(M, sorted_, strength, [], wanted=8)
     assert [place.first for place in alone] == list(range(8))
+
+
+def test_a_passage_given_twice_is_sorted_once():
+    """A model that repeats itself to the end of its answer has the judge paid for every copy."""
+    rows = [{"from": "U0001", "to": "U0004", "what": "w"}] * 40
+    rows.append({"from": "U0005", "to": "U0008", "what": "w"})
+    assert [(p.id, p.first, p.last) for p in passages.parse({"passages": rows}, M)] == [
+        ("P01", 0, 3),
+        ("P02", 4, 7),
+    ]
+

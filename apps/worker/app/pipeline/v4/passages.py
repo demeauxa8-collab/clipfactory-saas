@@ -68,7 +68,7 @@ def parse(payload: Any, m: Material) -> list[Passage]:
             parse_label(item.get("from"), len(m.units)),
             parse_label(item.get("to"), len(m.units)),
         )
-        if a is None or b is None or b < a:
+        if a is None or b is None or b < a or any((p.first, p.last) == (a, b) for p in found):
             continue
         if not MIN_SECONDS <= m.units[b].end - m.units[a].start <= MOST_SECONDS:
             continue
