@@ -468,6 +468,9 @@ def who_speaks(
                if len(taught[who]) >= _LEAST_TAUGHT):
             break
         taught = again
+    if people > 1 and not any(map(any, rows)):
+        # No lips could be read: no voice has a face, and the first of them is not the speaker.
+        return _turns(heard, [-1] * len(path)), _doubts(heard, rows, path)
     turns = _turns(heard, [states[who] if states[who] != nobody else -1 for who in path])
     return turns, _doubts(heard, rows, path)
 

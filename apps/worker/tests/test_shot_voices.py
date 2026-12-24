@@ -2,6 +2,7 @@
 people who never sound quite the same twice, and a camera that does not always show them."""
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -119,6 +120,21 @@ def test_a_voice_that_nobody_seen_has_is_nobody():
     spoken = [index for index, who in enumerate(talk.said) if who is not None]
     right = sum(named.get(index) == who for index, who in zip(spoken, said, strict=True))
     assert right / len(spoken) > 0.95
+
+
+def test_two_people_whose_lips_cannot_be_read_have_no_voice():
+    talk = Talk([(0, 200), (None, 5), (1, 200), (None, 5)] * 3)
+    masked = [(ms, replace(face, mouth=None)) for ms, face in talk.faces(0, 0, len(talk.said))]
+    mouths = Mouths(talk.heard)
+    mouths.add(0, masked, 720)
+    mouths.add(1, masked, 720)
+    turns, doubts = who_speaks(talk.heard, mouths, 2)
+    assert {who for _, _, who in turns} == {-1}
+    assert sum(b - a for a, b in doubts) >= 0.95 * sum(b - a for a, b, _ in turns)
+    # Somebody who is alone in the video keeps their voice: there is nobody to mistake them for.
+    alone = Mouths(talk.heard)
+    alone.add(0, masked, 720)
+    assert {who for _, _, who in who_speaks(talk.heard, alone, 1)[0]} == {0}
 
 
 def test_the_same_voice_twice_is_not_two_people():
