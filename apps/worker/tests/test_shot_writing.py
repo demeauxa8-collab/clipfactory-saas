@@ -1,8 +1,11 @@
 """What is written in the picture, and whether it belongs to the scene
 (pipeline/shot_writing.py). Readings and faces are made by hand: no Mac, no video."""
 
+import random
+
 import pytest
 
+from app.pipeline import shot_writing
 from app.pipeline.face_map import Face
 from app.pipeline.shot_cameras import Sitter, View
 from app.pipeline.shot_writing import LAID, SCENE, WORN, read_writing, words_of
@@ -88,6 +91,22 @@ def test_subtitles_change_all_the_time_and_are_not_the_decor():
     pictures = {at * 2: [line(text, 0.3, 0.85, 0.3)] for at, text in enumerate(said * 3)}
     found = read([view(0, 36)], pictures)[0]
     assert {writing.kind for writing in found} == {LAID}
+
+
+def test_captions_cost_the_same_after_hours_of_them(monkeypatch):
+    """Each of them is new. The poster behind them, which is not always read the same way, stays
+    one poster."""
+    draw, compared, like = random.Random(5), [], shot_writing._Spelling.like
+    monkeypatch.setattr(shot_writing, "_LATELY", 30)
+    monkeypatch.setattr(shot_writing._Spelling, "like",
+                        lambda *asked: compared.append(asked) or like(*asked))
+    pictures = {at: [
+        line("EXPOSITION" if at % 10 else f"EXPO{at // 10}TION", 0.1, 0.1, 0.3),
+        line("".join(draw.choices("abcdefghijklmnop", k=14)), 0.3, 0.8, 0.4),
+    ] for at in range(0, 1200, 2)}
+    found = read([view(0, 1200)], pictures)[0]
+    assert [w.text for w in found if w.kind == SCENE] == ["EXPOSITION"]
+    assert len(found) > 500 and len(compared) <= 30 * 720
 
 
 def test_noise_is_not_writing():

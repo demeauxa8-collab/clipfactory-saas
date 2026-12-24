@@ -14,6 +14,7 @@ from interview_story import made, talk
 
 from app.pipeline import shot_plans
 from app.pipeline.shot_plans import BOTH, read_plans
+from app.pipeline.shot_reading import letter
 
 
 def test_the_map_of_an_interview_nobody_named(tmp_path):
@@ -107,6 +108,12 @@ def test_voices_told_apart_by_somebody_else_are_kept(tmp_path):
     plans = made(show, tmp_path, turns=turns)
     assert [who for _, _, who in plans["turns"]] == [
         f"personne {who + 1}" for *_, who in show.shots]
+
+
+def test_a_film_of_a_thousand_places_has_a_letter_for_each():
+    names = [letter(number) for number in range(20_000)]
+    assert names[:2] + names[24:27] + names[649:651] == ["A", "B", "Z", "AA", "AB", "ZZ", "AAA"]
+    assert len(set(names)) == len(names) and "T" not in "".join(names)
 
 
 # --- the board and the names ----------------------------------------------------

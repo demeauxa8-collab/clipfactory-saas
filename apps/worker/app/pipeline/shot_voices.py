@@ -448,11 +448,12 @@ def who_speaks(
                 rows.append([0.0] * len(states))
                 continue
             voice, seen = said[step], proofs.get(step, {})
-            rows.append([
-                _VOICE_WEIGHT * voice.get(who, _NO_VOICE if voice else 0.0)
-                + _LIPS_WEIGHT / _CUE_MOST * seen.get(who, 0.0)
-                for who in states
-            ])
+            unknown = _NO_VOICE if voice else 0.0
+            row = [_VOICE_WEIGHT * unknown] * len(states)
+            for who in voice.keys() | seen.keys():  # a film has hundreds of faces, two in a shot
+                row[who] = (_VOICE_WEIGHT * voice.get(who, unknown)
+                            + _LIPS_WEIGHT / _CUE_MOST * seen.get(who, 0.0))
+            rows.append(row)
         path = _path(rows, costs)
         # The second round is taught by all that the first one is sure of.
         again: dict[int, list[int]] = defaultdict(list)

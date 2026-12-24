@@ -44,10 +44,13 @@ _LEAST_CLOSED_MS, _EYES_GAP_MS = 80, 260
 
 
 def letter(number: int) -> str:
-    """A, B… without the T of the transitions, then AA, AB…"""
+    """A, B… without the T of the transitions, then AA, AB… as many letters as it takes."""
     letters = "ABCDEFGHIJKLMNOPQRSUVWXYZ"
-    return letters[number] if number < len(letters) else (
-        letters[number // len(letters) - 1] + letters[number % len(letters)])
+    name = ""
+    while number >= 0:
+        name = letters[number % len(letters)] + name
+        number = number // len(letters) - 1
+    return name
 
 
 # --- reading a report -----------------------------------------------------------
