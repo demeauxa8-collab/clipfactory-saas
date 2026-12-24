@@ -78,3 +78,82 @@ async def test_balance_view_honors_caller_and_other_profile_is_hidden(db_pool, a
         async with conn.transaction():
             await conn.execute("set local role anon")
             assert await conn.fetchval("select count(*) from credit_balances") == 0
+
+
+async def test_reporting_views_are_for_the_sql_editor(db_pool, account):
+    neighbor = uuid4()
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "insert into auth.users values ($1, 'neighbor@example.com')", neighbor
+        )
+        for owner in (account[0], neighbor):
+            await conn.execute(
+                "insert into analytics_events (user_id, event_name) values ($1, $2)",
+                owner, f"seen by {owner}",
+            )
+            job = await conn.fetchval(
+                """insert into jobs (user_id, source_url, target_clip_count,
+                   credits_estimated) values ($1, 'https://youtu.be/view', 1, 1)
+                   returning id""",
+                owner,
+            )
+            await conn.execute(
+                """insert into clips (job_id, user_id, idx, r2_key, start_seconds,
+                   end_seconds) values ($1, $2, 0, 'clips/0.mp4', 1, 20)""",
+                job, owner,
+            )
+        for view in ("clips_with_context", "analytics_daily"):
+            for role in ("anon", "authenticated"):
+                with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                    async with conn.transaction():
+                        await conn.execute(f"set local role {role}")
+                        await conn.execute(f"select * from {view}")
+        # Opened by mistake later, they would still show each reader their own rows only.
+        async with conn.transaction():
+            await conn.execute(
+                "grant select on clips_with_context, analytics_daily to authenticated"
+            )
+            await conn.execute("set local role authenticated")
+            await conn.fetchval(
+                "select set_config('request.jwt.claim.sub', $1, true)", str(account[0])
+            )
+            clips = await conn.fetch("select user_id from clips_with_context")
+            events = await conn.fetch("select event_name from analytics_daily")
+        assert [r["user_id"] for r in clips] == [account[0]]
+        assert [r["event_name"] for r in events] == [f"seen by {account[0]}"]
+
+
+async def test_feedback_is_read_by_its_author_and_written_by_the_api(db_pool, account):
+    neighbor = uuid4()
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "insert into auth.users values ($1, 'neighbor@example.com')", neighbor
+        )
+        clip = await conn.fetchval(
+            """with job as (insert into jobs (user_id, source_url, target_clip_count,
+                              credits_estimated) values ($1, 'https://youtu.be/note', 1, 1)
+                              returning id)
+               insert into clips (job_id, user_id, idx, r2_key, start_seconds, end_seconds)
+               select id, $1, 0, 'clips/0.mp4', 1, 20 from job returning id""",
+            account[0],
+        )
+        await conn.execute(
+            "insert into campaign_feedback (clip_id, user_id, kind) values ($1, $2, 'good')",
+            clip, account[0],
+        )
+        for reader, seen in ((account[0], 1), (neighbor, 0)):
+            async with conn.transaction():
+                await conn.execute("set local role authenticated")
+                await conn.fetchval(
+                    "select set_config('request.jwt.claim.sub', $1, true)", str(reader)
+                )
+                assert await conn.fetchval("select count(*) from campaign_feedback") == seen
+                for write in (
+                    f"insert into campaign_feedback (clip_id, user_id, kind) "
+                    f"values ('{clip}', '{reader}', 'bad')",
+                    "update campaign_feedback set kind = 'bad'",
+                    "delete from campaign_feedback",
+                ):
+                    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+                        async with conn.transaction():
+                            await conn.execute(write)
