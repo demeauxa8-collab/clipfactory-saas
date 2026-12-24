@@ -132,9 +132,10 @@ class Settings(BaseSettings):
     # "editorial" = method B1 (punctuated phrase IDs, separate audit,
     # re-selection rounds; pipeline/editorial.py). "montage" = scout the
     # moments, edit each one with a clipper's tools, watch the result, retouch
-    # (pipeline/moment_scout.py, montage_editor.py, clip_review.py).
-    # Stays "legacy" until the golden bench has decided.
-    selection_method: Literal["legacy", "editorial", "montage"] = "legacy"
+    # (pipeline/moment_scout.py, montage_editor.py, clip_review.py). "v4" = the editor: a
+    # campaign for each video, stories told in two versions, rendered from timelines
+    # (pipeline/v4/).
+    selection_method: Literal["legacy", "editorial", "montage", "v4"] = "legacy"
     # Montage method only; empty = the primary text model (viewer: the clip
     # judge's native-video model).
     montage_scout_model: str = ""
@@ -145,6 +146,14 @@ class Settings(BaseSettings):
     montage_viewer_model: str = ""
     # Second edits after watching, per clip asked for (0 = deliver the first).
     montage_retouches: int = Field(default=1, ge=0, le=2)
+    # The editor (SELECTION_METHOD=v4, pipeline/v4/): who looks up the people of the video, who
+    # reads, writes, cuts and judges, and who writes the first seconds.
+    campaign_model: str = _locked("campaign")
+    editor_model: str = _locked("editor")
+    editor_opening_model: str = _locked("editor_opening")
+    # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py). They
+    # are licensed files, kept out of this repository. Empty: no clip has music.
+    beats_dir: str = ""
 
     # ---------------- App ----------------
 

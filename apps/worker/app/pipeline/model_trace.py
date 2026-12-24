@@ -23,6 +23,9 @@ def initialize_trace(settings: Settings) -> dict[str, Any]:
         "vision_deep": ("primary", settings.primary_vision_deep_model),
         "vision_cheap": ("primary", settings.vision_cheap_model),
         "judge": ("openrouter", settings.clip_judge_model),
+        "campaign": ("openrouter", settings.campaign_model),
+        "editor": ("openrouter", settings.editor_model),
+        "editor_opening": ("openrouter", settings.editor_opening_model),
     }
     return {
         "schema_version": "1.0",
@@ -85,6 +88,9 @@ class TracedProvider(LLMProvider):
 
     async def chat_json(self, **kwargs):
         return await self._call("chat_json", kwargs)
+
+    async def think_json(self, **kwargs):
+        return await self._call("think_json", kwargs)
 
     async def vision_json(self, **kwargs):
         return await self._call("vision_json", kwargs)

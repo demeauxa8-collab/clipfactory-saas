@@ -68,6 +68,26 @@ provider = "openrouter"
 model = "google/gemini-3.8-flash"
 env = "CLIP_JUDGE_MODEL"
 
+[stages.campaign]
+# Who is in the video, whom its audience stops for, what already broke through (one web search).
+provider = "openrouter"
+model = "anthropic/claude-sonnet-5.6"
+env = "CAMPAIGN_MODEL"
+
+[stages.editor]
+# Reads the episode, writes the clips, cuts them, judges them and dresses them (pipeline/v4/).
+# Chosen on 2026-12-23: it told the better clip of 86 real pairs as often as Opus once it read
+# the same first lines, at half the price.
+provider = "openrouter"
+model = "anthropic/claude-sonnet-5.6"
+env = "EDITOR_MODEL"
+
+[stages.editor_opening]
+# The first seconds of a clip, the only place where the larger model is worth its price.
+provider = "openrouter"
+model = "anthropic/claude-opus-5.6"
+env = "EDITOR_OPENING_MODEL"
+
 # Per-model call handling. Only output budget and reasoning are tuned here;
 # prompts stay model-agnostic.
 #   min_output_tokens: floor applied to every call's max_tokens. Models that
@@ -88,6 +108,16 @@ min_output_tokens = 0
 reasoning_max_tokens = 0
 usd_per_mtok_input = 0.15
 usd_per_mtok_output = 0.60
+
+# Thinking is asked for call by call (providers/openrouter.py think_json), and what was billed
+# comes back with each answer: these prices only serve estimates.
+[models."anthropic/claude-sonnet-5.6"]
+usd_per_mtok_input = 2.00
+usd_per_mtok_output = 10.00
+
+[models."anthropic/claude-opus-5.6"]
+usd_per_mtok_input = 4.00
+usd_per_mtok_output = 20.00
 
 [models."claude-haiku-4-5-20251001"]
 min_output_tokens = 0

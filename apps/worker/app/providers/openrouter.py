@@ -19,6 +19,15 @@ log = structlog.get_logger()
 MAX_OUTPUT_TOKENS = 32_000
 # After an answer lost to endless thinking: one level lower, same budget.
 CALMER_EFFORT = {"xhigh": "high", "high": "medium", "medium": "low"}
+# The spending cap of our own key: OpenRouter answers 403, as it does for a forbidden request.
+KEY_LIMIT = "openrouter_key_limit"
+
+
+def _status_of(error: Any, status: Any) -> Any:
+    """402 when it is our account that cannot pay, whatever the status says."""
+    metadata = error.get("metadata") if isinstance(error, dict) else None
+    capped = isinstance(metadata, dict) and metadata.get("limit_source") == KEY_LIMIT
+    return 402 if capped else status
 
 
 def _apply_model_profile(body: dict[str, Any], model: str) -> dict[str, Any]:
@@ -82,10 +91,14 @@ class OpenRouterProvider(LLMProvider):
                 retry_after = min(10, max(0, retry_after)) if math.isfinite(retry_after) else None
             except ValueError:
                 retry_after = None
+            try:
+                error = resp.json()["error"]
+            except (ValueError, KeyError, TypeError):
+                error = None
             raise ProviderError(
                 f"openrouter {resp.status_code}: {resp.text[:300]}",
                 kind="http",
-                status_code=resp.status_code,
+                status_code=_status_of(error, resp.status_code),
                 retry_after=retry_after,
             )
 
@@ -98,7 +111,7 @@ class OpenRouterProvider(LLMProvider):
                 raise ProviderError(
                     str(error.get("message", "upstream error"))[:300],
                     kind="http",
-                    status_code=error.get("code"),
+                    status_code=_status_of(error, error.get("code")),
                 )
             return data
         except ValueError as exc:
@@ -126,6 +139,16 @@ class OpenRouterProvider(LLMProvider):
         usage = data.get("usage") or {}
         return int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
 
+    @staticmethod
+    def _extract_cost(data: dict[str, Any]) -> float:
+        return float((data.get("usage") or {}).get("cost") or 0)
+
+    @staticmethod
+    def _extract_links(data: dict[str, Any]) -> tuple[str, ...]:
+        notes = data["choices"][0]["message"].get("annotations") or []
+        found = [(note.get("url_citation") or {}).get("url") for note in notes]
+        return tuple(dict.fromkeys(url for url in found if url))
+
     async def _post_and_extract(
         self, body: dict[str, Any], model: str, label: str, attempts: int = 3
     ) -> LLMCallResult:
@@ -139,18 +162,21 @@ class OpenRouterProvider(LLMProvider):
         body = dict(body)
         last_exc: Exception | None = None
         total_in = total_out = 0
+        cost = 0.0
         for attempt in range(attempts):
             try:
                 data = await self._post_chat(body)
                 tin, tout = self._extract_usage(data)
                 total_in += tin
                 total_out += tout
+                cost += self._extract_cost(data)
                 text = self._extract_text(data)
                 payload = extract_json(text)
                 return LLMCallResult(
                     payload=payload, tokens_in=total_in, tokens_out=total_out,
                     model=data.get("model") or model,
                     model_source="response" if data.get("model") else "request",
+                    cost_usd=cost, links=self._extract_links(data),
                 )
             except (ProviderError, ValueError) as exc:
                 last_exc = exc
@@ -199,11 +225,13 @@ class OpenRouterProvider(LLMProvider):
                         delay = max(delay, min(10, max(0, exc.retry_after)))
                     await asyncio.sleep(delay)
         if isinstance(last_exc, ProviderError):
-            last_exc.tokens_in, last_exc.tokens_out = total_in, total_out
-            raise last_exc
-        error = ProviderError(f"{label} failed after {attempts} tries: {last_exc}", kind="parse")
-        error.tokens_in, error.tokens_out = total_in, total_out
-        raise error
+            failed = last_exc
+        else:
+            failed = ProviderError(
+                f"{label} failed after {attempts} tries: {last_exc}", kind="parse"
+            )
+        failed.tokens_in, failed.tokens_out, failed.cost_usd = total_in, total_out, cost
+        raise failed
 
     # ----- public API -----
 
@@ -240,6 +268,43 @@ class OpenRouterProvider(LLMProvider):
             # maps directly to thinkingLevel.
             body["reasoning"] = {"effort": reasoning_effort}
         return await self._post_and_extract(body, model, "parse")
+
+    async def think_json(
+        self,
+        *,
+        model: str,
+        system: str,
+        user: str,
+        effort: str,
+        max_tokens: int,
+        searches: int = 0,
+    ) -> LLMCallResult:
+        """A question to a model that thinks first (Claude). ``max_tokens`` holds its thinking and
+        its answer. ``searches``: how many times it may search the web, 0 for never.
+
+        No temperature and no ``response_format``: these models set the first themselves, and
+        the second is not documented next to a web search. The instructions come first and never
+        change from one video to the next, so they are read from the cache.
+        """
+        body: dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "reasoning": {"effort": effort},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": [
+                        {"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}
+                    ],
+                },
+                {"role": "user", "content": user},
+            ],
+        }
+        if searches:
+            body["tools"] = [
+                {"type": "openrouter:web_search", "parameters": {"max_uses": searches}}
+            ]
+        return await self._post_and_extract(body, model, "answer")
 
     async def vision_json(
         self,
