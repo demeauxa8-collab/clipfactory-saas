@@ -21,7 +21,7 @@ import math
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from itertools import combinations, pairwise
 from statistics import fmean, median, pstdev
 
@@ -69,6 +69,11 @@ _ALIKE = 1.15  # mean difference, in these units, under which two faces may be o
 # show. The same clothes are then nearly the same colours. Measured on three talks: under 0.55 for
 # the same person, over 0.75 for four archive pictures that had been given to somebody else.
 _ALIKE_ELSEWHERE, _ANSWERS = 0.6, 4  # the second one: cuts from one camera to the other
+# Two people of the same picture are two people: how different they are dressed says how much
+# alike two pictures of one person have to be in this video. In a talk where they both wear black,
+# the same person is under 0.57 from one camera to another, and the other one from 0.67 on.
+_LESS_THAN_TWO, _ALIKE_LEAST = 0.85, 0.45
+_BESIDE = 0.25  # a face this much smaller or rarer than the one next to it says nothing
 _UNSEEN = 1.5  # what it is worth when the colours of one of them were never measured
 # Somebody named is recognised by their clothes under this difference and within this time, when
 # everybody else is this many times further.
@@ -474,16 +479,15 @@ def find_people(
         (a.seat, b.seat) for views in cameras for view in views
         for a in view.sitters for b in view.sitters if a is not b
     }
-    answers = cuts_between(view for views in cameras for view in views)
     named = [list(group) for group in told or () if group]
     known = {index for group in named for index in group}
     left = [index for index, seat in enumerate(seats) if seat.sitters and index not in known]
     if named:
         left = _dressed_like(seats, named, left, together)
-    groups = [[index] for index in left]
 
+    @cache
     def between(a: int, b: int) -> tuple[float, float]:
-        """How different two seats are, times what this is worth."""
+        """How different two seats are, and what this is worth."""
         worth = float(max(1, min(seats[a].lasts, seats[b].lasts)))
         if (a, b) in together:
             return math.inf, worth
@@ -495,20 +499,59 @@ def find_people(
             return math.inf, worth
         if apart is not None and apart <= _SAME_VOICE:
             colours *= 0.6
-        one, other = seats[a].camera, seats[b].camera
-        if one != other and answers[min(one, other), max(one, other)] < _ANSWERS:
-            colours *= _ALIKE / _ALIKE_ELSEWHERE
-        return colours * worth, worth
+        return colours, worth
 
+    two = [gap for a, b in together if a < b and min(
+        seats[a].weight, seats[b].weight) > _BESIDE * max(seats[a].weight, seats[b].weight)
+        and (gap := unlike(seats[a].colours, seats[b].colours)) is not None]
+    alike = max(_ALIKE_LEAST, min(_ALIKE, _LESS_THAN_TWO * min(two, default=math.inf)))
+    # The cameras of a talk answer each other. One that is hardly ever seen is of the same talk
+    # when it shows somebody of it, dressed the same: the others who are there may be found by the
+    # same rule as everybody else.
+    answers = cuts_between(view for views in cameras for view in views)
+    near = [pair for pair, times in answers.items() if times >= _ANSWERS]
+    while True:
+        place = joined(len(cameras), near)
+        times: Counter[tuple[int, int]] = Counter()
+        for (one, other), cuts in answers.items():
+            times[min(place[one], place[other]), max(place[one], place[other])] += cuts
+        groups = _settle(seats, left, between, place, alike)
+        more = [pair for pair, cuts in times.items() if cuts >= _ANSWERS]
+        more += [(place[seats[a].camera], place[seats[b].camera])
+                 for group in groups for a, b in pairwise(group)]
+        if all(one == other for one, other in more):
+            break
+        near += more
+    groups = [*named, *groups]
+    groups.sort(key=lambda group: -sum(seats[index].lasts for index in group))
+    for person, group in enumerate(groups):
+        for index in group:
+            seats[index].person = person
+    return len(groups)
+
+
+def _settle(
+    seats: Sequence[Seat], left: Sequence[int],
+    between: Callable[[int, int], tuple[float, float]], place: Sequence[int], alike: float,
+) -> list[list[int]]:
+    """These seats, one group for each person. ``between``: how different two of them are, and
+    what this is worth. ``place``: where each camera is. ``alike``: the difference under which two
+    seats of the same place may be one person; elsewhere takes much more likeness."""
+    def gap(a: int, b: int) -> tuple[float, float]:
+        colours, worth = between(a, b)
+        same = place[seats[a].camera] == place[seats[b].camera]
+        return colours * worth / (alike if same else min(alike, _ALIKE_ELSEWHERE)), worth
+
+    groups = [[index] for index in left]
     # Between two groups: the sum over their seats, so that joining them is an addition.
-    gaps = {(i, j): between(groups[i][0], groups[j][0])
+    gaps = {(i, j): gap(groups[i][0], groups[j][0])
             for i, j in combinations(range(len(groups)), 2)}
     weights = {i: seats[group[0]].weight for i, group in enumerate(groups)}
     while options := [
         # The people seen the longest are settled first: a face of two seconds has to find its
         # place among them, and never takes the place of one of them.
         (-min(weights[i], weights[j]), cost / worth, i, j)
-        for (i, j), (cost, worth) in gaps.items() if cost <= _ALIKE * worth
+        for (i, j), (cost, worth) in gaps.items() if cost <= worth
     ]:
         heaviest = min(options)[0]
         _, i, j = min(option[1:] for option in options if option[0] <= 0.5 * heaviest)
@@ -520,12 +563,17 @@ def find_people(
                 one, other = gaps[min(i, k), max(i, k)], gaps.pop((min(j, k), max(j, k)))
                 gaps[min(i, k), max(i, k)] = one[0] + other[0], one[1] + other[1]
         gaps.pop((i, j))
-    groups = [group for group in (*named, *groups) if group]
-    groups.sort(key=lambda group: -sum(seats[index].lasts for index in group))
-    for person, group in enumerate(groups):
-        for index in group:
-            seats[index].person = person
-    return len(groups)
+    return [group for group in groups if group]
+
+
+def joined(size: int, pairs: Iterable[tuple[int, int]]) -> list[int]:
+    """A number for each of ``size`` things, the same one for both of every pair."""
+    lots = list(range(size))
+    for one, other in pairs:
+        first, second = lots[one], lots[other]
+        if first != second:
+            lots = [first if lot == second else lot for lot in lots]
+    return lots
 
 
 def cuts_between(views: Iterable[View]) -> Counter[tuple[int, int]]:

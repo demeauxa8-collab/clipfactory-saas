@@ -33,7 +33,7 @@ from statistics import fmean, median
 from typing import Any
 
 from .face_map import Face
-from .shot_cameras import Sitter, View, cuts_between, unlike
+from .shot_cameras import Sitter, View, cuts_between, joined, unlike
 from .shot_frames import Extent, Head, Picture, together
 from .shot_reading import LEAST_FACES, Reading, Span, closed_eyes, heads_of, letter, measure
 from .shot_writing import LAID, Writing
@@ -198,27 +198,21 @@ def find_scenes(reading: Reading) -> list[int]:
 
     They answer each other all the time, or show the same people dressed the same and come back
     to each other. Pictures of somebody taken elsewhere, in other clothes, are another scene."""
-    size = len(reading.cameras)
     seats: dict[int, dict[int, Any]] = defaultdict(dict)
     for seat in reading.seats:
         if seat.sitters and seat.person >= 0:
             seats[seat.camera][seat.person] = seat
-    home = list(range(size))
-
-    def root(camera: int) -> int:
-        while home[camera] != camera:
-            camera = home[camera]
-        return camera
-
+    pairs = []
     for (one, other), times in cuts_between(reading.views).items():
         gaps = [unlike(seats[one][who].colours, seats[other][who].colours)
                 for who in seats[one].keys() & seats[other].keys()]
         gap = min((gap for gap in gaps if gap is not None), default=1.5)
         # One cut is enough between two pictures of somebody whose clothes are the very same.
         if gap <= 2.0 and times >= (1 if gap <= 0.3 else 2 if gap <= 1.0 else 4):
-            home[root(other)] = root(one)
+            pairs.append((one, other))
     order: dict[int, int] = {}
-    return [order.setdefault(root(camera), len(order)) for camera in range(size)]
+    return [order.setdefault(place, len(order))
+            for place in joined(len(reading.cameras), pairs)]
 
 
 # --- silences -------------------------------------------------------------------
