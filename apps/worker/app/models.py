@@ -352,6 +352,8 @@ class JobContext:
     # Cost accounting
     transcription_cost_cents: int = 0
     analysis_tokens: int = 0
+    # What the provider billed for them, when it says so; 0 when it does not.
+    analysis_cost_usd: float = 0.0
     vision_frames_count: int = 0
     video_map_cost_cents: int = 0
     deep_vision_cost_cents: int = 0
