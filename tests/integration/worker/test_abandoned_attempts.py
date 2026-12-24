@@ -9,13 +9,13 @@ import pytest
 from app import main
 from app.attempt_journal import AttemptJournal
 from app.pipeline import job_state, runner
-from app.pipeline.job_state import claim_job, reserve_credits
+from app.pipeline.job_state import claim_job, reserve_clips
 
 pytestmark = pytest.mark.asyncio
 
 
 async def running_attempt(pool, account, *, silent_for: str) -> tuple[str, str]:
-    """A video in transcription, 4 credits reserved, last sign of life ``silent_for`` ago."""
+    """A video in transcription, 3 clips reserved, last sign of life ``silent_for`` ago."""
     token = str(uuid4())
     async with pool.acquire() as conn:
         job_id = str(
@@ -26,9 +26,7 @@ async def running_attempt(pool, account, *, silent_for: str) -> tuple[str, str]:
             )
         )
         await claim_job(conn, job_id, token=token)
-        await reserve_credits(
-            conn, job_id=job_id, user_id=str(account[0]), token=token, minutes=4
-        )
+        await reserve_clips(conn, job_id=job_id, user_id=str(account[0]), token=token, asked=3)
         await conn.execute("update jobs set status = 'transcribing' where id = $1", job_id)
         # The updated_at trigger would stamp the present time over the past one.
         await conn.execute("alter table jobs disable trigger trg_jobs_updated_at")
@@ -90,7 +88,7 @@ async def test_a_video_whose_journal_is_lost_is_refunded_once_and_restarted(
 ):
     # The machine restarted and the state directory did not survive.
     job_id, _ = await running_attempt(db_pool, account, silent_for="20 minutes")
-    assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 6, 0)
+    assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 7, 0)
 
     assert await turn_the_loop(db_pool, tmp_path, monkeypatch) == [job_id]
 
@@ -100,7 +98,7 @@ async def test_a_video_whose_journal_is_lost_is_refunded_once_and_restarted(
 async def test_attempt_seen_recently_is_left_alone(db_pool, account, tmp_path, monkeypatch):
     job_id, _ = await running_attempt(db_pool, account, silent_for="1 minute")
     assert await turn_the_loop(db_pool, tmp_path, monkeypatch) == []
-    assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 6, 0)
+    assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 7, 0)
 
 
 async def test_two_workers_sweeping_together_refund_once(db_pool, account):

@@ -18,7 +18,8 @@ import asyncpg
 ROOT = Path(__file__).resolve().parents[2]
 
 
-async def apply_schema(conn: asyncpg.Connection) -> None:
+async def apply_schema(conn: asyncpg.Connection, *, before: str | None = None) -> None:
+    """Every migration, or those that come ``before`` one, to test it on existing data."""
     for role in ("anon", "authenticated", "service_role"):
         if not await conn.fetchval("select 1 from pg_roles where rolname = $1", role):
             await conn.execute(f'create role "{role}"')
@@ -34,6 +35,8 @@ async def apply_schema(conn: asyncpg.Connection) -> None:
           to anon, authenticated, service_role;
     """)
     for migration in sorted((ROOT / "db" / "migrations").glob("*.sql")):
+        if before is not None and migration.name >= before:
+            break
         sql = migration.read_text()
         if os.environ.get("CLIPFACTORY_TEST_BUILTIN_UUID") == "1":
             # Optional runtime without contrib extensions. This affects baseline

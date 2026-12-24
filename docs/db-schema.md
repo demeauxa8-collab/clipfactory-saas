@@ -13,6 +13,7 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan ; `credit_ledger.stripe_invoice_id`, la facture payée derrière un crédit, ou derrière son retrait quand l'argent repart. Les crédits de la version précédente n'ont ni période ni facture : l'API les compte à la date de leur écriture la première fois qu'elle revoit l'abonnement, sans reprise à lancer.
 - `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
 - `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
+- `db/migrations/20261223180000_credit_reason_clip_conversion.sql` puis `20261223180100_plans_in_clips.sql` — les plans se comptent en clips : un crédit = un clip livré, 25 anciennes minutes = 1 clip, arrondi au clip supérieur. Arrêter l'API et le worker avant, démarrer les nouvelles versions après. Retour arrière : `db/rollbacks/20261223180100_plans_in_clips.sql`.
 
 ## Overview
 
@@ -48,24 +49,22 @@ stripe_events  (idempotency, no FK)
 - **Job status is a strict ENUM.** Worker transitions must follow `queued -> downloading -> transcribing -> analyzing -> rendering -> completed | failed | canceled`. No skipping.
 - **One profile per auth.users.** Created automatically via `on_auth_user_created` trigger.
 - **Source URL is required.** V1 does not support uploads. `source_kind` defaults to `'youtube'` for future-proofing.
-- **`credits_estimated` is charged at dequeue,** `credits_charged` is the final after run. Refund = positive ledger entry with `reason = 'job_refund'`.
+- **A credit is a clip delivered.** `credits_estimated` is what a video can expect, `credits_charged` what it delivered. Given back = positive ledger entry with `reason = 'job_refund'`.
+- **One story = one row of `clips`** (`unique (job_id, idx)`), however many versions of it exist: the row is what the customer pays. A version never adds one.
+- **`credit_ledger.unit`** is the unit a line was written in: `minute` before the switch to clips, `clip` since. Each account has one closing line in minutes and one opening line in clips (`clip_conversion`), so `sum(delta)` stays the balance. `in_clips` is what any line is worth in clips: what refunds and upgrades add up, across the switch.
 - **Un clip = liste ordonnée de segments** (depuis migration 0003). `clips.segments jsonb` est la source de vérité. `length == 1` = single-window (cas dégénéré, soit pipeline simple soit story-arc à un seul segment). `length > 1` = montage multi-segments. Les champs `start_seconds` / `end_seconds` sont conservés pour compat client mais valent désormais `segments[0].start` / `segments[-1].end` et ne décrivent plus une fenêtre continue dans la source.
 
 ## Credit math
 
-A user has credits if `credit_balances.balance > 0` for that `user_id`. Estimating credits for a job:
+A user has clips left if `credit_balances.balance > 0` for that `user_id`. For a job:
 
 ```
-estimated = max(1, ceil(duration_minutes))
+expected = min(target_clip_count, balance)                               # when it is sent
+reserved = min(target_clip_count, balance - series sources still queued) # after the download; none: it stops there
+charged  = rows of clips                                                 # at the end, 0 if none
 ```
 
-Charged after run:
-
-```
-charged = estimated  # V1: no overrun beyond max_video_minutes (enforced at submit)
-```
-
-If a job fails before render starts: full refund via `'job_refund'` entry.
+The full rule is in `api-contract.md`, « Clips, the unit of a plan ».
 
 ## RLS posture
 
@@ -79,9 +78,9 @@ their jobs. The worker claims one queued series job when all earlier jobs are
 terminal; each clip remains attached to the job for its source video.
 `plan_definitions.max_series_sources = 1` disables multi-video series for that
 plan; higher values permit up to five sources.
-Pro is seeded at 79 EUR/month, 1,000 credits/month and five sources, with
+Pro is seeded at 79 EUR/month, 36 clips/month and five sources, with
 `is_active = false` until its Stripe price is configured. Starter remains at
-29 EUR/month, 300 credits/month and one source. The migration grants
+29 EUR/month, 12 clips/month and one source. The migration grants
 authenticated users SELECT on their own series only; creation goes through
 the API using the service role.
 
@@ -93,7 +92,7 @@ L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout
 
 | Objet | Rôle |
 | --- | --- |
-| `plan_definitions` `trial` | Limites : 15 crédits, 15 min, 3 clips, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
+| `plan_definitions` `trial` | Limites : 1 clip au total (`credits_per_period`, le seul réglage de la taille de l'essai : `update plan_definitions set credits_per_period = 3 where code = 'trial'` donne 3 clips aux inscriptions suivantes), 15 min par vidéo, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
 | `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
 | `clips.preview_r2_key` | La copie marquée (720 × 1280, notre nom sur l'image) que le worker fabrique pour chaque clip d'un essai : la seule que l'API donne à un compte en essai, jamais `r2_key`. Vide pour un clip fait avec un plan. |
 | `trial_claims` | Un essai par adresse normalisée (minuscules, sans `+suffixe` ; Gmail sans points). Ne garde que l'empreinte SHA-256 de l'adresse, jamais l'adresse : conservée si le compte est supprimé, sans donnée personnelle. |

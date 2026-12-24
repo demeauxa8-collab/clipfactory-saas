@@ -1,4 +1,7 @@
-"""Atomic job ownership and ledger-backed credit reservation.
+"""Atomic job ownership and ledger-backed clip reservation.
+
+A credit is one clip delivered. A video holds what it may deliver from the moment its
+source is known to be usable, and ends charged for what it delivered, however it ended.
 
 Row locks work with transaction-mode connection poolers. A queue delivery can
 claim only a queued job; every mutation carries the attempt's fencing token.
@@ -11,7 +14,8 @@ left: any worker may end it.
 
 An attempt stopped by a failure of ours goes back to the queue, where the
 customer has nothing to do, and only fails once its restarts run out. A clip
-already rendered is never taken back: the next attempt makes the missing ones.
+already rendered is never taken back, and stays paid: the next attempt makes the
+missing ones.
 """
 
 from __future__ import annotations
@@ -36,8 +40,11 @@ class JobStateError(RuntimeError):
         self.step = step
 
 
-def billable_minutes(duration: float, max_minutes: int) -> int:
-    """Minutes started, on the length the customer reads: "30:00" often lasts 1800.04 s."""
+def source_minutes(duration: float, max_minutes: int) -> int:
+    """Minutes started, on the length the customer reads: "30:00" often lasts 1800.04 s.
+
+    Refuses a source over the plan's limit. The minutes only tell what it costs us.
+    """
     if not math.isfinite(duration) or duration <= 0:
         raise JobStateError(
             "probe_failed", "Source duration must be finite and positive.", step="probe"
@@ -130,78 +137,84 @@ async def _reserved(conn: asyncpg.Connection, job_id: str, user_id: str) -> int:
     )
 
 
-async def reserve_credits(
-    conn: asyncpg.Connection,
-    *,
-    job_id: str,
-    user_id: str,
-    token: str,
-    minutes: int,
-) -> int:
-    """Reserve the measured duration before paid analysis, exactly once."""
-    if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
-        raise ValueError("minutes must be a positive integer")
-    async with conn.transaction():
-        await _lock_attempt(conn, job_id, user_id, token)
-        reserved = await _reserved(conn, job_id, user_id)
-        if reserved < 0 or reserved > minutes:
-            raise JobStateError("credit_ledger_mismatch", "Unexpected reservation for this job.")
-        remaining = minutes - reserved
-        if not remaining:
-            return minutes
-        balance = int(
-            await conn.fetchval(
-                "select coalesce(sum(delta), 0) from credit_ledger where user_id = $1",
-                user_id,
-            )
-        )
-        if balance < remaining:
-            raise JobStateError(
-                "insufficient_credits",
-                f"Video needs {remaining} more credits; balance is {balance}.",
-                step="check_credits",
-            )
+async def _hold(
+    conn: asyncpg.Connection, job_id: str, user_id: str, clips: int, *, note: str
+) -> None:
+    """Bring what the video holds to ``clips``, from what the ledger says it holds."""
+    delta = await _reserved(conn, job_id, user_id) - clips
+    if delta:
         await conn.execute(
             """insert into credit_ledger (user_id, delta, reason, job_id, note)
-               values ($1, $2, 'job_debit', $3, 'reserve measured source duration')""",
+               values ($1, $2, $3::text::credit_reason, $4, $5)""",
             user_id,
-            -remaining,
+            delta,
+            "job_refund" if delta > 0 else "job_debit",
             job_id,
+            note,
         )
-    return minutes
 
 
-async def confirm_reservation(
-    conn: asyncpg.Connection,
-    *,
-    job_id: str,
-    user_id: str,
-    token: str,
-    minutes: int,
+async def reserve_clips(
+    conn: asyncpg.Connection, *, job_id: str, user_id: str, token: str, asked: int
+) -> int:
+    """Reserve the clips this video may deliver, before any paid analysis.
+
+    What was asked, or what the account has left when that is less. One clip stays for each
+    other source of the same series that is still waiting. The video says how many it got.
+    A restarted video that cannot add to its ready clips stops there: no analysis for nothing.
+    """
+    if isinstance(asked, bool) or not isinstance(asked, int) or asked < 1:
+        raise ValueError("asked must be a positive integer")
+    async with conn.transaction():
+        await _lock_attempt(conn, job_id, user_id, token)
+        held = await _reserved(conn, job_id, user_id)
+        row = await conn.fetchrow(
+            """select (select coalesce(sum(delta), 0) from credit_ledger
+                        where user_id = $2) as balance,
+                      (select count(*) from clips where job_id = $1) as ready,
+                      (select count(*) from jobs waiting join jobs this on this.id = $1
+                        where waiting.series_id = this.series_id
+                          and waiting.id <> this.id
+                          and waiting.status = 'queued') as waiting""",
+            job_id,
+            user_id,
+        )
+        available = int(row["balance"]) + held
+        if held < 0:
+            raise JobStateError("credit_ledger_mismatch", "Unexpected reservation for this job.")
+        clips = min(asked, available - row["waiting"])
+        if clips <= row["ready"]:
+            raise JobStateError(
+                "insufficient_credits",
+                f"No clip left for this video: balance {row['balance']}, "
+                f"{row['waiting']} more waiting in its series.",
+                step="check_credits",
+            )
+        await _hold(conn, job_id, user_id, clips, note=f"reserve {clips} of {asked} clips asked")
+        await conn.execute(
+            "update jobs set credits_estimated = $2 where id = $1", job_id, clips
+        )
+    return clips
+
+
+async def _settle(conn: asyncpg.Connection, job_id: str, user_id: str) -> int:
+    """Charge what was delivered and give the rest back.
+
+    One story is one row of clips, whatever the number of its versions.
+    """
+    delivered = int(await conn.fetchval("select count(*) from clips where job_id = $1", job_id))
+    await _hold(conn, job_id, user_id, delivered, note=f"{delivered} clips delivered")
+    return delivered
+
+
+async def settle_clips(
+    conn: asyncpg.Connection, *, job_id: str, user_id: str, token: str
 ) -> int:
     """Called inside the same transaction that publishes job completion."""
     if not conn.is_in_transaction():
         raise RuntimeError("finalization requires a transaction")
     await _lock_attempt(conn, job_id, user_id, token)
-    if await _reserved(conn, job_id, user_id) != minutes:
-        raise JobStateError("credit_ledger_mismatch", "Reserved credits changed before completion.")
-    return minutes
-
-
-async def _refund(
-    conn: asyncpg.Connection, job_id: str, user_id: str, *, step: str, message: str
-) -> None:
-    """Return the actual net debit; never create credits from an estimate."""
-    refund = max(0, await _reserved(conn, job_id, user_id))
-    if refund:
-        await conn.execute(
-            """insert into credit_ledger (user_id, delta, reason, job_id, note)
-               values ($1, $2, 'job_refund', $3, $4)""",
-            user_id,
-            refund,
-            job_id,
-            f"refund after {step}: {message[:200]}",
-        )
+    return await _settle(conn, job_id, user_id)
 
 
 async def _complete_with_ready_clips(
@@ -223,8 +236,6 @@ async def restart_job(
     job_id: str,
     user_id: str,
     token: str,
-    step: str,
-    message: str,
     patience_seconds: float | None = None,
 ) -> bool:
     """Put the video back in the queue; False when it has to fail instead.
@@ -238,23 +249,23 @@ async def restart_job(
         except JobStateError:
             return False
         job = await conn.fetchrow(
-            """select target_clip_count, retry_count,
+            """select credits_estimated, retry_count,
                       queued_at > now() - make_interval(secs => $2) as fresh,
                       (select count(*) from clips where job_id = jobs.id) as ready
                  from jobs where id = $1""",
             job_id,
             patience_seconds or 0.0,
         )
-        if job["ready"] >= job["target_clip_count"]:
+        if job["ready"] >= job["credits_estimated"]:
             # Stopped between the last clip and the end: everything is there.
             await _complete_with_ready_clips(
-                conn, job_id, charged=await _reserved(conn, job_id, user_id)
+                conn, job_id, charged=await _settle(conn, job_id, user_id)
             )
             return True
         counted = patience_seconds is None
         if job["retry_count"] >= MAX_RESTARTS if counted else not job["fresh"]:
             return False
-        await _refund(conn, job_id, user_id, step=step, message=message)
+        await _settle(conn, job_id, user_id)
         await conn.execute(
             """update jobs set status = 'queued', current_step = 'restarting',
                    worker_id = null, started_at = null,
@@ -276,20 +287,16 @@ async def fail_job(
     step: str,
     message: str,
 ) -> bool:
-    """End the video for good and refund it, once. Clips already rendered stay."""
+    """End the video for good. Clips already rendered stay, and only they are charged."""
     async with conn.transaction():
         try:
             await _lock_attempt(conn, job_id, user_id, token)
         except JobStateError:
             return False
-        await _refund(conn, job_id, user_id, step=step, message=message)
-        if await conn.fetchval(
-            "select exists (select 1 from clips where job_id = $1 and user_id = $2)",
-            job_id,
-            user_id,
-        ):
+        delivered = await _settle(conn, job_id, user_id)
+        if delivered:
             await _complete_with_ready_clips(
-                conn, job_id, charged=0, error_code="clips_missing"
+                conn, job_id, charged=delivered, error_code="clips_missing"
             )
             return True
         await conn.execute(
@@ -319,7 +326,7 @@ async def restart_or_fail(
     """End an attempt stopped by a failure of ours."""
     attempt = {"job_id": job_id, "user_id": user_id, "token": token}
     return await restart_job(
-        conn, **attempt, step=step, message=message, patience_seconds=patience_seconds
+        conn, **attempt, patience_seconds=patience_seconds
     ) or await fail_job(conn, **attempt, code=code, step=step, message=message)
 
 

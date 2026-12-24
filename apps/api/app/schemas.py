@@ -108,7 +108,9 @@ class JobOut(BaseModel):
     status: JobStatus
     current_step: str | None = None
     duration_seconds: int | None = None
+    # Clips this video can expect: fewer than target_clip_count when the account has fewer left.
     credits_estimated: int
+    # Clips it delivered.
     credits_charged: int | None = None
     error_code: str | None = None
     error_message: str | None = None

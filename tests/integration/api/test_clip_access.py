@@ -84,7 +84,7 @@ async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
     async with db_pool.acquire() as conn:
         await conn.execute(
             """insert into credit_ledger (user_id, delta, reason, subscription_id)
-               values ($1, 300, 'subscription_grant', $2)""",
+               values ($1, 12, 'subscription_grant', $2)""",
             trial_user, subscription_id,
         )
     download = await clips.download_clip(clip_id, user)

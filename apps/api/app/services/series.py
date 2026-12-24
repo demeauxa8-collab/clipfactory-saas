@@ -35,6 +35,18 @@ def _canonical_video_url(url: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
+def _share(balance: int, *, sources: int, asked: int) -> list[int]:
+    """Clips each source can expect, in order: one stays for every source after it.
+
+    The worker shares again when a source's turn comes, with what the others left.
+    """
+    shares = []
+    for waiting in reversed(range(sources)):
+        shares.append(min(asked, balance - waiting))
+        balance -= shares[-1]
+    return shares
+
+
 async def create_series(
     conn: asyncpg.Connection, *, user_id: str, payload: SeriesCreate
 ) -> SeriesOut:
@@ -71,10 +83,12 @@ async def create_series(
                 "concurrent_jobs_exceeded",
                 "Finish the current job or series before starting another.",
             )
-        if await credits_svc.get_balance(conn, user_id) < len(urls):
+        balance = await credits_svc.get_balance(conn, user_id)
+        if balance < len(urls):
             raise jobs_svc.JobError(
-                "insufficient_credits", "At least one credit per source is required to start."
+                "insufficient_credits", "At least one clip per source is required to start."
             )
+        await jobs_svc.refuse_after_empty_videos(conn, user_id)
 
         series = await conn.fetchrow(
             """
@@ -86,13 +100,14 @@ async def create_series(
             payload.campaign_id,
         )
         jobs = []
+        clips = _share(balance, sources=len(urls), asked=payload.target_clip_count)
         for position, url in enumerate(urls):
             row = await conn.fetchrow(
                 f"""
                 insert into jobs
                   (user_id, campaign_id, series_id, series_position, source_url,
                    target_clip_count, status, current_step, credits_estimated)
-                values ($1, $2, $3, $4, $5, $6, 'queued', 'queued', 1)
+                values ($1, $2, $3, $4, $5, $6, 'queued', 'queued', $7)
                 returning {jobs_svc._JOB_COLUMNS}
                 """,
                 user_id,
@@ -101,6 +116,7 @@ async def create_series(
                 position,
                 url,
                 payload.target_clip_count,
+                clips[position],
             )
             jobs.append(jobs_svc._row_to_job_out(row))
 

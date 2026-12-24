@@ -148,5 +148,12 @@ async def test_canceling_a_restarted_video_keeps_its_ready_clip(db_pool, account
                values ($1, $2, 0, 1, 20, 'clips/0.mp4')""",
             job_id, account[0],
         )
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, job_id)
+               values ($1, -2, 'job_debit', $2), ($1, 1, 'job_refund', $2)""",
+            account[0], job_id,
+        )
     job = await cancel(job_id, account[0])
-    assert (job.status, job.error_code, job.credits_charged) == ("completed", "clips_missing", 0)
+    assert (job.status, job.error_code, job.credits_charged) == ("completed", "clips_missing", 1)
+    async with db_pool.acquire() as conn:  # the clip it keeps stays paid
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 9

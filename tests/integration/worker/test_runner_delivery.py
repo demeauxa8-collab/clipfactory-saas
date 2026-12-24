@@ -134,7 +134,7 @@ async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
     async with db_pool.acquire() as conn:
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
         assert job["status"] == "completed", job["error_message"]
-        assert job["credits_charged"] == 3
+        assert (job["credits_estimated"], job["credits_charged"]) == (2, 2)
         assert job["duration_seconds"] == 121
         clips = await conn.fetch(
             "select * from clips where job_id = $1 order by idx", job_id
@@ -147,14 +147,18 @@ async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
                 float(clip["start_seconds"])
                 == call["prepared"].edl.shots[0].source_in_ms / 1000
             )
-        assert await conn.fetchval("select sum(delta) from credit_ledger") == 7
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 8
     await runner.run_job(db_pool, job_id)
     assert len(offline_pipeline) == 3
 
 
-async def new_trial_account(pool):
+async def new_trial_account(pool, *, clips=1):
     user_id = uuid4()
     async with pool.acquire() as conn:
+        # The one setting of the free trial's size.
+        await conn.execute(
+            "update plan_definitions set credits_per_period = $1 where code = 'trial'", clips
+        )
         await conn.execute(
             """insert into auth.users (id, email, email_confirmed_at)
                values ($1, 'trial.preview@tests.clipsfactory.app', now())""",
@@ -166,9 +170,11 @@ async def new_trial_account(pool):
     return user_id, campaign_id
 
 
+@pytest.mark.parametrize(("trial_size", "delivered"), [(1, 1), (3, 2)])
 async def test_only_a_trial_clip_is_published_with_its_preview(
-    db_pool, account, offline_pipeline, monkeypatch
+    db_pool, account, offline_pipeline, monkeypatch, trial_size, delivered
 ):
+    """The video asks for two clips; the trial makes as many as it was given."""
     stored: dict[str, bytes] = {}
 
     def store(path, key, *_args):
@@ -180,7 +186,7 @@ async def test_only_a_trial_clip_is_published_with_its_preview(
 
     monkeypatch.setattr(runner, "upload_file", store)
     monkeypatch.setattr(runner, "render_trial_preview", preview)
-    trial = await new_trial_account(db_pool)
+    trial = await new_trial_account(db_pool, clips=trial_size)
     keys = {}
     for owner in (trial, account):
         job_id = await new_job(db_pool, owner)
@@ -190,7 +196,7 @@ async def test_only_a_trial_clip_is_published_with_its_preview(
                 "select r2_key, preview_r2_key from clips where job_id = $1 order by idx", job_id
             )
         offline_pipeline.clear()
-    assert len(keys[trial]) == 2
+    assert (len(keys[trial]), len(keys[account])) == (delivered, 2)
     for clip in keys[trial]:
         assert clip["preview_r2_key"] == clip["r2_key"].removesuffix(".mp4") + ".preview.mp4"
         assert stored[clip["preview_r2_key"]] == b"marked: " + stored[clip["r2_key"]]
@@ -385,7 +391,7 @@ async def test_clips_nobody_could_look_at_are_not_sold(
         clips = await conn.fetchval("select count(*) from clips where job_id = $1", job_id)
         balance = await conn.fetchval("select sum(delta) from credit_ledger")
     if delivered:
-        assert (job["status"], clips, balance) == ("completed", 2, 7)
+        assert (job["status"], clips, balance) == ("completed", 2, 8)
     else:
         assert (job["status"], job["error_code"]) == ("failed", "provider_unavailable")
         assert (clips, balance) == (0, 10)
