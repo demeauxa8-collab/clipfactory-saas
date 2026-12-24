@@ -19,8 +19,11 @@ import gzip
 import inspect
 import json
 import os
+import tempfile
+import zlib
+from bisect import bisect_left
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from statistics import median
@@ -192,31 +195,35 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         for seat in {seat for rows in found.values() for seat in rows}
     }
 
-    def by_person(values: dict[int, Any]) -> Any:
-        """One person: the value itself. Several: by name."""
-        ranked = sorted(values, key=lambda seat: reading.seats[seat].lasts)
-        named_values = {names[reading.seats[seat].person]: values[seat] for seat in ranked}
-        return next(iter(named_values.values())) if len(named_values) == 1 else named_values
-
     cameras: dict[str, Any] = {}
     seats_of: dict[int, list[int]] = defaultdict(list)
     for index, seat in enumerate(reading.seats):
         if index in usual:
             seats_of[seat.camera].append(index)
+
+    def called(seat: int) -> str:
+        return names[reading.seats[seat].person]
+
+    def by_person(number: int, values: Mapping[int, Any]) -> Any:
+        """What was measured for the seats of a camera: the value itself when it only films one
+        person; by name, for those who have one, when it films several."""
+        # Two faces nobody knows have the same name: the one seen the longest keeps it.
+        ranked = sorted(values, key=lambda seat: reading.seats[seat].lasts)
+        alone = len({called(seat) for seat in seats_of[number]}) == 1
+        return values[ranked[-1]] if alone else {called(seat): values[seat] for seat in ranked}
+
     for number in range(len(reading.cameras)):
-        seats = sorted(seats_of[number],
-                       key=lambda index: median(s.x for s in reading.seats[index].sitters))
+        seats = seats_of[number]
         entry: dict[str, Any] = {
             "what": named.cameras.get(number) or _what(reading, number, names),
-            "who": names[reading.seats[seats[0]].person] if len(seats) == 1
-            else BOTH if seats else UNKNOWN,
+            "who": called(seats[0]) if len(seats) == 1 else BOTH if seats else UNKNOWN,
         }
         if number in named.unusable or not seats:
             entry["who"] = UNKNOWN
             entry["crops"] = {size: list(_WHOLE) for size in SIZES}
         else:
             for key in ("crops", "eyes_y", "face_y", "zoom_max"):
-                entry[key] = by_person({seat: usual[seat][key] for seat in seats})
+                entry[key] = by_person(number, {seat: usual[seat][key] for seat in seats})
         cameras[letter(number)] = entry
     if any(view.camera < 0 for view in reading.views):
         cameras[_TRANSITION] = {
@@ -247,19 +254,14 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         seats = seats_of[view.camera]
         rows = {seat: measured.get(seat) for seat in seats}
         if any(rows.values()):
-            shot["crops"] = by_person({
-                seat: (row or usual[seat])["crops"] for seat, row in rows.items()})
-            for key in ("eyes_y", "face_y", "zoom_max"):
-                shot[key] = by_person({
+            # Somebody hardly seen in this shot has the frames of the camera, but no room for a
+            # title: nobody measured where they are.
+            for key in ("crops", "eyes_y", "face_y", "zoom_max"):
+                shot[key] = by_person(view.camera, {
                     seat: (row or usual[seat])[key] for seat, row in rows.items()})
-            shot["titled"] = by_person({
-                seat: row["titled"] for seat, row in rows.items() if row} or {})
-            if gone := {seat: row["sort"] for seat, row in rows.items() if row and "sort" in row}:
-                shot["sort"] = by_person(gone) if len(seats) == 1 else {
-                    names[reading.seats[seat].person]: out for seat, out in gone.items()}
-            if len(seats) > 1 and len([row for row in rows.values() if row]) == 1:
-                only = next(seat for seat, row in rows.items() if row)
-                shot["titled"] = {names[reading.seats[only].person]: rows[only]["titled"]}
+            for key in ("titled", "sort"):
+                if own := {seat: row[key] for seat, row in rows.items() if row and key in row}:
+                    shot[key] = by_person(view.camera, own)
         if len(view.sitters) == 1 and len(seats) == 1 and id(view.sitters[0]) in heads:
             track = heads[id(view.sitters[0])]
             pieces = parts(track, view.start, view.end)
@@ -480,9 +482,11 @@ def _forget_portraits(reading: Reading, left_out: set[int], named: set[int]) -> 
 
 
 async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) -> Named:
-    neutral = Named(tuple(map(_neutral, range(reading.people))))
+    def neutral() -> Named:
+        return Named(tuple(map(_neutral, range(reading.people))))
+
     if ask is None or not reading.cameras:
-        return neutral
+        return neutral()
     try:
         pages, labels = await _boards(reading, source, workdir)
         call = (ask if inspect.iscoroutinefunction(ask) else
@@ -492,7 +496,7 @@ async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) 
         return _apply_names(reading, answer, labels)
     except Exception as exc:  # a name is never a reason to lose the map
         log.warning("shot_plans.not_named", reason=f"{type(exc).__name__}: {exc}"[:200])
-        return neutral
+        return neutral()  # counted again: the answer may have joined people before it failed
 
 
 # --- who speaks -----------------------------------------------------------------
@@ -528,6 +532,35 @@ def _by_voice_time(reading: Reading) -> None:
 # --- measuring ------------------------------------------------------------------
 
 
+def _kept(path: Path, asked: Mapping[str, Any]) -> dict[str, Any] | None:
+    """What the tool said the last time, when it was asked the same thing."""
+    if not path.exists():
+        return None
+    try:
+        with gzip.open(path, "rt") as file:
+            saved = json.load(file)
+    except (OSError, EOFError, ValueError, zlib.error) as exc:  # damaged: measured again
+        log.warning("shot_plans.kept_file_unreadable", reason=f"{type(exc).__name__}: {exc}"[:200])
+        return None
+    return saved["report"] if saved.get("asked") == asked else None
+
+
+def _keep(path: Path, saved: Mapping[str, Any]) -> None:
+    """In one move: a call that is stopped in the middle never leaves half a file."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as file:
+            temporary = Path(file.name)
+        with gzip.open(temporary, "wt") as file:
+            json.dump(saved, file)
+        os.replace(temporary, path)
+    except OSError as exc:  # a full disk: what was measured is there all the same
+        log.warning("shot_plans.not_kept", reason=str(exc)[:200])
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 async def _look(
     source: str, spans: Sequence[Span], workdir: Path, name: str, pace: float,
 ) -> dict[str, Any]:
@@ -536,11 +569,8 @@ async def _look(
     asked = {"spans": [[round(a, 2), round(b, 2)] for a, b in spans], "pace": pace, "read": read,
              "source": f"{Path(source).name}:{os.path.getsize(source)}"}
     kept = workdir / f"{name}.json.gz"
-    if kept.exists():
-        with gzip.open(kept, "rt") as file:
-            saved = json.load(file)
-        if saved.get("asked") == asked:
-            return saved["report"]
+    if report := await asyncio.to_thread(_kept, kept, asked):
+        return report
     settings = get_settings()
     seconds = sum(b - a for a, b in spans)
     command = [
@@ -556,8 +586,7 @@ async def _look(
         reason = errors.strip().splitlines()[-1] if errors.strip() else f"exit {code}"
         raise RuntimeError(f"the face tool failed: {reason[:200]}")
     report = json.loads(answer)
-    with gzip.open(kept, "wt") as file:
-        json.dump({"asked": asked, "report": report}, file)
+    await asyncio.to_thread(_keep, kept, {"asked": asked, "report": report})
     return report
 
 
@@ -579,7 +608,9 @@ def _closer(whole: dict[str, Any], close: dict[str, Any]) -> dict[str, Any]:
             elif rare := {key: frame[key] for key in ("tones", "text") if key in frame}:
                 # What is only measured now and then stays on the same picture: the light
                 # names its camera, and the writing may have been read this once.
-                at = min(range(len(times)), key=lambda i: abs(times[i] - frame["ms"]))
+                after = bisect_left(times, frame["ms"])
+                at = min(range(max(0, after - 1), min(len(times), after + 1)),
+                         key=lambda i: abs(times[i] - frame["ms"]))
                 if abs(times[at] - frame["ms"]) <= 1000 / _CLOSE_PACE:
                     seen[at] = {**rare, **seen[at]}
         windows.append(
@@ -588,39 +619,65 @@ def _closer(whole: dict[str, Any], close: dict[str, Any]) -> dict[str, Any]:
 
 
 async def read_plans(
-    source: str, *, workdir: str, spans: list[Span] | None = None, turns=None, ask=None,
-) -> dict:
-    """The shot map of ``source`` (see the module's docstring), as the editor reads it:
-    ``cameras``, ``shots``, ``turns`` and ``closed``, in seconds of the source.
+    source: str, *, workdir: str, spans: Sequence[Span] | None = None,
+    turns: Iterable[Sequence[Any]] | None = None, ask: Ask | None = None,
+) -> dict[str, Any]:
+    """The shot map of ``source``. Times are in seconds of the source, places in shares of the
+    picture. A frame is ``[x, y, zoom]``: the middle of a 9:16 frame, at zoom 1 when it is as
+    high as the picture.
 
-    ``spans``: the passages that matter, in seconds. Only they are measured, unless the whole
-    source already was in this ``workdir``: then the map stays whole, and is finer there.
-    ``turns``: ``(from, to, who)`` in seconds, when somebody already told the voices apart;
-    the lips say whose they are. ``ask(system, text, images=[path])`` shows a board to a
-    model and answers its text, or a dict that holds ``json`` or ``text``.
+    - ``cameras``: by letter, "T" for the transitions. ``what`` it shows, ``who``, and for the
+      sizes "wide", "medium" and "close": ``crops``, the frame; ``eyes_y`` and ``face_y``, where
+      the eyes, then the top of the face and the chin are, in shares of its height; ``zoom_max``,
+      how close one may come around its middle.
+    - ``shots``: ``from``, ``to``, ``camera``, ``speaks``, ``note`` and ``crops``, None when there
+      is nobody to frame. When there is something to say: ``scene``, the same number for the
+      cameras that film the same moment; ``eyes_y``, ``face_y``, ``zoom_max``; ``titled``, a frame
+      with room for a title; ``parts``, the places of somebody who moves, each with its frames;
+      ``sort``, when a face goes out of a frame, by size; ``ecrit`` and ``ecritures``, the
+      writing (shot_writing.py).
+    - ``turns``: [from, to, who]. ``doubts``: [from, to], when it is not clear who speaks.
+      ``closed``: {who: [[from, to]]}, their eyes. ``persons``: see ``shot_people.persons_of``.
+
+    "personne 1" is the one who speaks the most, "les deux" several people, "?" a face or a voice
+    nobody knows. A camera that films one person gives the values themselves, a camera that films
+    several gives them by name.
+
+    ``workdir`` keeps what was measured, for the next call. ``spans``: the passages that matter.
+    Only they are measured, unless the whole source already was in this ``workdir``: then the map
+    stays whole, and is finer there. ``turns``: ``(from, to, who)`` when somebody already told the
+    voices apart; the lips say whose they are. ``ask(system, text, images=[path])`` shows a board
+    to a model and answers its text, or a dict that holds ``json`` or ``text``.
+
+    Raises a ``RuntimeError`` that says why when the video cannot be read, or when the tool is
+    missing, fails or takes too long.
     """
     folder = Path(workdir)
     folder.mkdir(parents=True, exist_ok=True)
     media = await probe_media(source)
     duration = float(media.duration_seconds)
     whole: dict[str, Any] | None = None
-    if spans is None or (folder / "whole.json.gz").exists():
+    if not spans or (folder / "whole.json.gz").exists():
         whole = await _look(source, [(0.0, duration)], folder, "whole", _PACE)
     report = whole
-    if spans is not None:
+    if spans:
         wide = _merge((max(0.0, a - _AROUND_SPAN), min(duration, b + _AROUND_SPAN))
                       for a, b in spans)
         close = await _look(source, wide, folder, "close", _CLOSE_PACE)
         report = _closer(whole, close) if whole else close
     assert report is not None
+    if media.has_audio and not any(window.get("voice") for window in report["windows"]):
+        log.warning("shot_plans.no_sound")  # nobody will be heard, and nothing else says why
     return await plans_from(report, source=source, workdir=folder, turns=turns, ask=ask,
                             source_height=media.height, spans=spans)
 
 
 async def plans_from(
-    report: dict[str, Any], *, source: str = "", workdir: Path, turns=None,
-    ask: Ask | None = None, source_height: int | None = None, spans: list[Span] | None = None,
+    report: dict[str, Any], *, workdir: Path, source: str = "",
+    spans: Sequence[Span] | None = None, turns: Iterable[Sequence[Any]] | None = None,
+    ask: Ask | None = None, source_height: int | None = None,
 ) -> dict[str, Any]:
+    """The same map, from what the tool measured."""
     reading = await asyncio.to_thread(read_report, report, source_height=source_height)
     reading.wanted = [(start * 1000, end * 1000) for start, end in spans or []]
     await asyncio.to_thread(_listen, reading, turns)
