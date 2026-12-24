@@ -218,6 +218,15 @@ def test_a_long_episode_has_more_strong_faces_than_hands_and_still_shows_none_tw
     assert not {face.id for face in first} & {face.id for face in second}
 
 
+def test_a_face_of_the_bank_is_shown_once_in_a_clip():
+    twice = plain()
+    twice["pictures"][1] = picture(7, "R1", who="Bastien")
+    twice["pictures"][3] = picture(19, "R1", who="Bastien")
+    assert any("R1 a déjà servi" in problem for problem in dressed(twice).problems)
+    twice["pictures"][3] = picture(19, "R2", who="Bastien")
+    assert not any("a déjà servi" in problem for problem in dressed(twice).problems)
+
+
 def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
     shown = dressing.plain(M, CUT)
     line = timeline.build(M, CUT, shown, M.faces, {})

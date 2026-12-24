@@ -316,6 +316,45 @@ def test_an_opening_that_borrows_the_words_of_another_story_does_not_make_a_seco
     assert all(ideas.alike(a, b) <= ideas.MAX_SAME_WORDS for a in first for b in second)
 
 
+def test_the_stories_come_out_best_first_whatever_order_they_were_chosen_in():
+    """Two verdicts and a story: the second verdict is the last one chosen, and not the weakest."""
+    shortest = min(range(3), key=lambda n: len(" ".join(STORIES[n][:4])))
+
+    class TwoAlike(Model):
+        def ideas(self, text):
+            answer = super().ideas(text)
+            story = int(_data(text)["repere"]["scene"][-1])
+            answer["ideas"][0]["form"] = "histoire" if story == shortest else "verdict"
+            return answer
+
+    told, papers = edited(TwoAlike(silent=["plain"]), stories=3)
+    assert [story.name for story in told] != [chosen["id"] for chosen in papers["chosen"]]
+    assert [story.strength for story in told] == sorted((s.strength for s in told), reverse=True)
+
+
+def test_a_story_nobody_opened_again_is_told_as_it_was_written():
+    told, _ = edited(Model(silent=["opening"]))
+    assert len(told) == 2
+    for story in told:
+        assert [version.record()["opens_on"] for version in story.versions] == ["comme avant"]
+        assert story.versions[0].cut.pieces == story.idea.pieces
+
+
+def test_of_two_tries_at_the_pictures_the_one_with_less_to_fix_is_kept():
+    class WorseAgain(Model):
+        def dress(self, text):
+            answer = super().dress(text)
+            if "a_corriger" in _data(text):
+                answer["pictures"] = answer["pictures"][:1]  # one picture for the whole clip
+            else:
+                answer["rewind"] = "S9"  # a silence the clip does not have
+            return answer
+
+    told, _ = edited(WorseAgain())
+    for version in (v for story in told for v in story.versions):
+        assert len(version.dress.pictures) > 1 and len(version.left_to_fix) == 1
+
+
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
     told, papers = edited(Model(refuses="verrous"))
     assert len(told) == 2
