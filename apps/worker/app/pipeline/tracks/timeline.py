@@ -11,10 +11,13 @@ never repaired in silence, and never rendered wrong.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, Literal
+
+from . import looks
 
 WIDTH, HEIGHT = 1080, 1920
 LONGEST_CLIP_MS = 180_000
@@ -213,6 +216,8 @@ class Timeline:
     messages: tuple[Message, ...] = ()
     music: Music | None = None
     kept: Kept | None = None
+    look: str | None = None        # how it is written: one of looks.py. None: as described
+    accent: tuple[int, int, int] | None = None    # the colour of the campaign
 
     def covered(self, frame: int) -> bool:
         """A card has the screen for itself, a black has nothing, and a tape runs back without
@@ -299,6 +304,15 @@ class _Fields:
         if len(value) > longest:
             self.fail("text_too_long", f"{len(value)} characters, {longest} at most", field)
         return value
+
+    def colour(self, field: str) -> tuple[int, int, int] | None:
+        value = self.take(field, None)
+        if value is None:
+            return None
+        if not isinstance(value, str) or not re.fullmatch("#[0-9a-fA-F]{6}", value):
+            self.fail("not_a_colour", f"{value!r}, written #RRGGBB", field)
+            return None
+        return int(value[1:3], 16), int(value[3:5], 16), int(value[5:], 16)
 
     def one(self, field: str, build: Any) -> Any:
         """A single object, or nothing."""
@@ -508,6 +522,8 @@ def read_timeline(raw: object) -> Timeline:
         messages=tuple(top.items("messages", message)),
         music=top.one("music", music),
         kept=top.one("kept", kept),
+        look=top.choice("look", tuple(looks.LOOKS), "unknown_look", None),
+        accent=top.colour("accent"),
     )
     top.done()
     _check_voice(line, faults)

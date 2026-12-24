@@ -7,7 +7,7 @@ import pytest
 
 from app.pipeline.tracks import render_timeline
 from app.pipeline.tracks.lettering import width
-from app.pipeline.tracks.texts import _CARD_LEFT, _CARD_WIDE, card_layout
+from app.pipeline.tracks.texts import written
 from app.pipeline.tracks.timeline import read_timeline
 from app.pipeline.tracks.voice import decibels, power
 from tests.tracks_source import (
@@ -99,12 +99,14 @@ async def test_a_card_over_a_face_leaves_it_in_the_dark(numbered, tmp_path):
     tuple("on ne lui a jamais dit pourquoi elle est partie ce soir là sans un mot".split()),
 ])
 def test_a_card_is_large_and_stays_clear_of_the_buttons(words):
-    rows, size = card_layout(words)
+    (card,) = written(read_timeline(clip(
+        2000, picture(0, 2000, 0),
+        cards=[{"at": 0, "until": 2000, "words": [{"at": 0, "text": word} for word in words]}])))
+    rows, size = card.setting.rows, card.setting.size
     # One place for each word that is said: a number with a space in it is one word.
-    assert [word.replace("\u00a0", " ") for row in rows for word in row] == list(words)
+    assert [word.replace("\u00a0", " ") for word in " ".join(rows).split(" ")] == list(words)
     assert size >= (64 if len(words) > 1 else 40)
-    assert max(width(" ".join(row), "bold", size) for row in rows) <= _CARD_WIDE * 1.05
-    assert _CARD_LEFT + _CARD_WIDE <= 960
+    assert card.writing.left + 0.97 * max(width(row, "bold", size) for row in rows) <= 960
 
 
 # --- black: the voice alone, just before the word that hurts -------------------

@@ -32,9 +32,19 @@ every fault it has: `voice[1]: two_voices_at_once (at 1880 ms)`. Nothing is repa
 | `messages` | `at, until, who, words, sent, side, y` | A quoted sentence typed in a bubble, then sent. A drawing, never the look of a real application. |
 | `sounds` | `at, kind, gain_db` | `whoosh`, `impact`, `riser`, `rewind`, `pop`, `shutter`, `heartbeat`, `bleep`. Levels count from the voice. |
 | `music` | `file, from, gain_db, duck_db, silences[{at, until}], cut` | One bed. `gain_db` under the voice when nobody speaks, `duck_db` further down when somebody does, never closer than 14 dB to the voice of the moment. `cut` stops it dead. It goes round when it is short. |
+| `look`, `accent` | | How the texts are written: `brut`, `etiquettes` or `surligne`, in the `#RRGGBB` of a campaign, made lighter where it could not be read. |
 
 Captions are silent under a card, a black, a tape or a message. The clip comes out at −14 LUFS and
 −1 dBTP, 1080 × 1920, H.264.
+
+A `look` changes nothing but the texts. It has its own letters, sizes and rows. What is said stays
+under the chin, where the timeline writes it; the title, the count and the note pile up over the
+face; between two faces, one above the other, all of it is on neither. A caption with its `words`
+is cut again where the voice stops and the sentence breathes, whether or not the transcript has
+commas, and never gives away the word that hits or what a card is about to say. Without `words`,
+it is read as it comes, and a count between two faces is taken for a word that hits. A count
+leaves with the last word, whenever the timeline ends it. Without a `look`, texts are what the
+table above asks for, and nothing else. The looks are the table in `looks.py`.
 
 A mirrored view turns the writing on clothes and logos round. Say `writing: true` when something
 can be read in a view: it is drawn the right way round, and `done.pictures` says so.
