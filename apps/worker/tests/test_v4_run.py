@@ -275,6 +275,25 @@ def test_an_opening_is_held_to_the_marks_it_was_accepted_with():
             assert opening.said_at(version.cut.voice, version.marks.answer) is not None
 
 
+def test_a_second_cut_may_put_back_what_the_first_one_wrongly_took_out():
+    """What a cut may add is counted from the opening that won, not from the cut just refused."""
+
+    class Clumsy(Model):
+        def cut(self, text):
+            data = _data(text)
+            now = data["on_entend_pour_l_instant"].splitlines()[:-1]
+            first, middle, *last = ([int(n) for n in re.findall(r"(\d+)·", x)] for x in now)
+            if "refuse_parce_que" not in data:  # the first cut loses the answer
+                self.end = {**getattr(self, "end", {}), first[0]: last[0]}
+                return {"voice": [{"from": x[0], "to": x[-1]} for x in (first, middle)]}
+            end = self.end[first[0]]  # the second one gives it back, and trims a sentence
+            return {"voice": [{"from": x[0], "to": x[-1]} for x in (first, middle[:-6], end)]}
+
+    told, papers = edited(Clumsy())
+    for version in (v for story in told for v in story.versions):
+        assert len(version.cut.voice.spoken) == 36, papers[f"voice/{version.name}"][-1]["refused"]
+
+
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
     told, papers = edited(Model(refuses="verrous"))
     assert len(told) == 2

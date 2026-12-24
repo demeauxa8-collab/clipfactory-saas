@@ -395,7 +395,7 @@ async def cut_voice(desk: Desk, name: str, idea: Idea, marks: Marks | None) -> C
             cutting.request(now, text, brief=desk.brief, refused=refused),
             about=name,
         )
-        cut, refused = cutting.parse(answer, desk.m, now)
+        cut, refused = cutting.parse(answer, desk.m, idea)  # held to the opening that won
         if cut:
             refused = await _against(desk, name, cut, marks, first)
             now = replace(now, pieces=cut.pieces, voice=cut.voice)
