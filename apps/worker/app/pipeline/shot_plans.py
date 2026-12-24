@@ -449,7 +449,6 @@ def _apply_names(reading: Reading, answer: dict[str, Any], labels: dict[str, int
             used |= seats
     if told:
         _forget_portraits(reading, set(labels.values()) - used, used)
-        told = [[seat for seat in seats if reading.seats[seat].sitters] for seats in told]
         reading.people = find_people(reading.seats, reading.cameras, by_voice(reading), told)
     names = [_neutral(number) for number in range(reading.people)]
     taken: Counter[str] = Counter()
@@ -464,8 +463,7 @@ def _apply_names(reading: Reading, answer: dict[str, Any], labels: dict[str, int
             if text := " ".join(str(row.get("what") or "").split())[:120]:
                 what[number] = text
             if row.get("usable") is False and not any(
-                label.startswith(letter(number)) and seat in used for label, seat in labels.items()
-            ):
+                    reading.seats[seat].camera == number for seat in used):
                 unusable.add(number)
     return Named(tuple(names), what, frozenset(unusable))
 
@@ -489,9 +487,8 @@ async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) 
         return neutral()
     try:
         pages, labels = await _boards(reading, source, workdir)
-        call = (ask if inspect.iscoroutinefunction(ask) else
-                lambda *a, **k: asyncio.to_thread(ask, *a, **k))
-        answer = _object(await call(_SYSTEM, _QUESTION, images=[str(page) for page in pages]))
+        said = await asyncio.to_thread(ask, _SYSTEM, _QUESTION, images=list(map(str, pages)))
+        answer = _object(await said if inspect.isawaitable(said) else said)
         (workdir / "names.json").write_text(json.dumps(answer, ensure_ascii=False))
         return _apply_names(reading, answer, labels)
     except Exception as exc:  # a name is never a reason to lose the map
@@ -502,7 +499,7 @@ async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) 
 # --- who speaks -----------------------------------------------------------------
 
 
-def _listen(reading: Reading, turns: Iterable[Sequence[Any]] | None) -> None:
+def _listen(reading: Reading, turns: Sequence[Sequence[Any]] | None) -> None:
     """The turns of the people, heard here or taken from a diarization."""
     mouths = reading.mouths()
     if turns:
@@ -620,7 +617,7 @@ def _closer(whole: dict[str, Any], close: dict[str, Any]) -> dict[str, Any]:
 
 async def read_plans(
     source: str, *, workdir: str, spans: Sequence[Span] | None = None,
-    turns: Iterable[Sequence[Any]] | None = None, ask: Ask | None = None,
+    turns: Sequence[Sequence[Any]] | None = None, ask: Ask | None = None,
 ) -> dict[str, Any]:
     """The shot map of ``source``. Times are in seconds of the source, places in shares of the
     picture. A frame is ``[x, y, zoom]``: the middle of a 9:16 frame, at zoom 1 when it is as
@@ -632,10 +629,10 @@ async def read_plans(
       how close one may come around its middle.
     - ``shots``: ``from``, ``to``, ``camera``, ``speaks``, ``note`` and ``crops``, None when there
       is nobody to frame. When there is something to say: ``scene``, the same number for the
-      cameras that film the same moment; ``eyes_y``, ``face_y``, ``zoom_max``; ``titled``, a frame
-      with room for a title; ``parts``, the places of somebody who moves, each with its frames;
-      ``sort``, when a face goes out of a frame, by size; ``ecrit`` and ``ecritures``, the
-      writing (shot_writing.py).
+      cameras that film the same moment; ``eyes_y``, ``face_y``, ``zoom_max``; ``titled``, one more
+      frame, ``crop``, with room for a title, and the same three things about it; ``parts``, the
+      places of somebody who moves, each with its frames; ``sort``, when a face goes out of a
+      frame, by size; ``ecrit`` and ``ecritures``, the writing (shot_writing.py).
     - ``turns``: [from, to, who]. ``doubts``: [from, to], when it is not clear who speaks.
       ``closed``: {who: [[from, to]]}, their eyes. ``persons``: see ``shot_people.persons_of``.
 
@@ -649,13 +646,16 @@ async def read_plans(
     voices apart; the lips say whose they are. ``ask(system, text, images=[path])`` shows a board
     to a model and answers its text, or a dict that holds ``json`` or ``text``.
 
-    Raises a ``RuntimeError`` that says why when the video cannot be read, or when the tool is
-    missing, fails or takes too long.
+    Raises a ``RuntimeError`` that says why when the video cannot be read, when a passage starts
+    after its end, or when the tool is missing, fails or takes too long.
     """
     folder = Path(workdir)
     folder.mkdir(parents=True, exist_ok=True)
     media = await probe_media(source)
     duration = float(media.duration_seconds)
+    for start, _ in spans or ():
+        if start >= duration:
+            raise RuntimeError(f"a passage at {start:.1f} s, in a video of {duration:.1f} s")
     whole: dict[str, Any] | None = None
     if not spans or (folder / "whole.json.gz").exists():
         whole = await _look(source, [(0.0, duration)], folder, "whole", _PACE)
@@ -674,7 +674,7 @@ async def read_plans(
 
 async def plans_from(
     report: dict[str, Any], *, workdir: Path, source: str = "",
-    spans: Sequence[Span] | None = None, turns: Iterable[Sequence[Any]] | None = None,
+    spans: Sequence[Span] | None = None, turns: Sequence[Sequence[Any]] | None = None,
     ask: Ask | None = None, source_height: int | None = None,
 ) -> dict[str, Any]:
     """The same map, from what the tool measured."""
