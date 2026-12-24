@@ -82,9 +82,9 @@ async def render_timeline_candidate(
 
 async def keep_rushes(delivered: DeliveredClip, *, timeline: dict, source: str) -> str:
     """Writes the rushes of a clip (tracks/rushes.py) next to it, and in its sidecar what they
-    weigh, whether its voice is the one of the source, and the timeline that makes the clip again
-    from them. Raises ``FFmpegError`` when they cannot be kept: the clip and its sidecar are as
-    good as before."""
+    weigh, whether its voice was copied or encoded again, and the timeline that makes the clip
+    again from them. Raises ``FFmpegError`` when they cannot be kept, whatever the reason: the
+    clip and its sidecar are as good as before."""
     output, sidecar = Path(delivered.output_path), Path(delivered.manifest_path)
     try:
         with tempfile.TemporaryDirectory(dir=output.parent, prefix="rushes-") as folder:
@@ -92,14 +92,14 @@ async def keep_rushes(delivered: DeliveredClip, *, timeline: dict, source: str) 
             encoded = await uncompressed(source, get_settings().ffprobe_bin)
             kept = output.with_suffix(f".rushes{Path(packed).suffix}")
             written = write_manifest(
-                Path(folder, output.name), json.loads(sidecar.read_text()), {"rushes": {
+                Path(folder, output.name), json.loads(sidecar.read_text()) | {"rushes": {
                     "file": kept.name, "bytes": os.path.getsize(packed),
                     "voice": "re-encoded" if encoded else "copied",
                     "timeline": _portable(again),
-                }})
+                }}, None)
             os.replace(packed, kept)
             os.replace(written, sidecar)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:  # a full disk, a time that cannot be read
         raise FFmpegError(f"the rushes cannot be kept: {exc}") from exc
     return str(kept)
 

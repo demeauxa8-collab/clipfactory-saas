@@ -163,7 +163,8 @@ async def test_the_sidecar_has_what_makes_the_clip_again(numbered, tmp_path):
     job = tmp_path / "job"
     for name, source, voice in (("1", numbered, "copied"), ("2", str(camera), "re-encoded")):
         done = await deliver(raw, source, job / f"{name}.mp4")
-        kept = Path(await keep_rushes(done, timeline=raw, source=source))
+        for _ in range(2):                                  # asked again, it says the same
+            kept = Path(await keep_rushes(done, timeline=raw, source=source))
         assert kept == job / f"{name}.rushes{Path(source).suffix}"
         written = json.loads(Path(done.manifest_path).read_text())
         assert written["timeline"] == raw                   # the one of the episode stays
@@ -192,16 +193,16 @@ async def test_the_rushes_do_not_say_where_the_music_was(numbered, tmp_path, mon
     assert str(tmp_path) not in written
 
 
-@pytest.mark.parametrize("error", [FFmpegError, OSError])
+@pytest.mark.parametrize("error", [FFmpegError, OSError, ValueError])
 async def test_a_clip_stays_good_without_its_rushes(numbered, tmp_path, monkeypatch, error):
     raw = clip(1000, picture(0, 1000, 5000))
     done = await deliver(raw, numbered, tmp_path / "clip.mp4")
     before = Path(done.manifest_path).read_bytes()
 
-    async def full(*_):
+    async def fails(*_):
         raise error("No space left on device")
 
-    monkeypatch.setattr(rushes, "_copy", full)
+    monkeypatch.setattr(rushes, "_copy", fails)
     with pytest.raises(FFmpegError, match="No space left"):
         await keep_rushes(done, timeline=raw, source=numbered)
     assert Path(done.manifest_path).read_bytes() == before

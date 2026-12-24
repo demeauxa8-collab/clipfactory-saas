@@ -235,6 +235,16 @@ async def test_the_room_behind_a_voice_stays_the_room_when_a_cut_moves(tmp_path)
     assert levels[1] == pytest.approx(levels[0], abs=1.0) and levels[1] < -45
 
 
+async def test_rushes_of_rushes_are_the_same_rushes(episode, tmp_path):
+    """A clip made again is delivered like any other. Cut a second time, its rushes would promise
+    a second around each picture that the first ones may not have."""
+    kept, moved = await pack(everywhere(), episode, str(tmp_path))
+    (tmp_path / "again").mkdir()
+    twice, same = await pack(moved, kept, str(tmp_path / "again"))
+    assert same == moved and Path(twice).read_bytes() == Path(kept).read_bytes()
+    assert twice != kept
+
+
 @pytest.mark.parametrize("how", [
     ("-g", "3000", "-bf", "0"),                                # one key frame for the whole file
     ("-bf", "3", "-g", "48", "-vf", "fps=24000/1001", "-ar", "48000",
@@ -294,12 +304,16 @@ async def test_a_sound_that_is_not_compressed_is_encoded_once(tmp_path, sound):
     assert late == [0] * 5 and left < 0.01
 
 
-async def test_the_film_of_a_phone(tmp_path):
-    """Filmed upright, written lying down, with pictures that come when they can."""
+@pytest.mark.parametrize("turn", [
+    ("-display_rotation", "90"), ("-display_rotation", "90", "-display_hflip")],
+    ids=["upright", "in-a-mirror"])
+async def test_the_film_of_a_phone(tmp_path, turn):
+    """Filmed upright, written lying down, with pictures that come when they can. By the camera
+    of the screen, it may be written as in a mirror."""
     film, turned = str(tmp_path / "film.mp4"), str(tmp_path / "phone.mp4")
     await ffmpeg(*EPISODE, "-vf", "select='gt(random(1),0.25)'", "-fps_mode", "vfr",
                  "-bf", "2", "-g", "60", film)
-    await ffmpeg("-display_rotation", "90", "-i", film, "-c", "copy", turned)
+    await ffmpeg(*turn, "-i", film, "-c", "copy", turned)
     raw = everywhere()
     kept, moved = await pack(raw, turned, str(tmp_path))
     seen = await read_source(kept, ffprobe_bin="ffprobe")
@@ -316,9 +330,11 @@ async def test_what_is_missing_is_told_while_the_episode_is_still_there(
     copy, source = rushes._copy, str(tmp_path / "episode.mov")
     await ffmpeg("-i", episode, "-c", "copy", "-c:a", sound, source)
 
-    async def forgets(source, out, seen, heard, *others):
-        await copy(source, out, seen[:-1] if what == "picture" else seen,
-                   heard[:-1] if what == "sound" else heard, *others)
+    async def forgets(film, out, seen, heard, *others):
+        spans = {"picture": seen, "sound": heard}
+        *before, (first, last) = spans[what]
+        spans[what] = [*before, (first, last - 2)]
+        await copy(film, out, *spans.values(), *others)
 
     monkeypatch.setattr(rushes, "_copy", forgets)
     with pytest.raises(FFmpegError, match=f"the {what} at .* is not in the rushes"):
@@ -330,12 +346,22 @@ async def test_rushes_that_do_not_begin_like_the_episode_are_told(episode, tmp_p
     begins = rushes._begins
 
     async def sooner(path, ffprobe_bin):
-        at, turned = await begins(path, ffprobe_bin)
-        return at if path == episode else at - 0.064, turned
+        return await begins(path, ffprobe_bin) - (0 if path == episode else 0.064)
 
     monkeypatch.setattr(rushes, "_begins", sooner)
     with pytest.raises(FFmpegError, match=r"begin at -0\.064 s and not at 0\.000 s"):
         await pack(everywhere(), episode, str(tmp_path))
+
+
+async def test_a_clip_may_come_from_very_many_places(tmp_path):
+    source = str(tmp_path / "long.mp4")
+    await ffmpeg("-f", "lavfi", "-i", "testsrc2=size=64x36:rate=5:duration=660",
+                 "-f", "lavfi", "-i", "sine=sample_rate=8000:duration=660",
+                 "-c:v", "libx264", "-preset", "ultrafast", "-g", "5", "-c:a", "aac", source)
+    raw = clip(22_000, *(picture(200 * n, 200 * n + 200, 6_000 * n) for n in range(110)),
+               voice=[{"at": 0, "from": 0, "to": 1000}])
+    _, moved = await pack(raw, source, str(tmp_path))
+    assert len(moved["kept"]["pictures"]) == 110
 
 
 def test_passages_move_by_whole_seconds_and_never_meet():

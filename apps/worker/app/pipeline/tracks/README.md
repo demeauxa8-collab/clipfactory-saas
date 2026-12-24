@@ -64,13 +64,15 @@ voice is: the renderer refuses what is asked elsewhere, `pictures[0]: not_in_the
 | Uncompressed sound, as a camera writes it | The pictures are the same. The voice is encoded once, AAC 256 kb/s, in the same place: the sidecar says `"voice": "re-encoded"`. |
 
 They weigh what the source weighs, over two to five times the length of the clip: a passage starts
-at the key frame before it. No clip is refused for that. What protects the disk is time: rushes
-are for 30 days, the finished clip stays. Nothing here deletes them. Store them under a prefix of
-their own and not next to the clips, since the rules of a bucket go by prefix. The sidecar has
-their weight, `rushes.bytes`.
+at the key frame before it. For a clip of 40 s, 5 MB from an episode at 0.4 Mb/s (720p), 33 MB at
+1.9 Mb/s (1080p) and 81 MB at 6.5 Mb/s (4K), on average. No clip is refused for that. What
+protects the disk is time: rushes are for 30 days, the finished clip stays. Nothing here deletes
+them. Store them under a prefix of their own and not next to the clips, since the rules of a
+bucket go by prefix. The sidecar has their weight, `rushes.bytes`.
 
 Music is not in them, and the sidecar only has the name of its file: give its path back. When
 `keep_rushes` raises, the clip and its sidecar are as good as before: it only cannot be made again.
+It does so for a film with less than five pictures a second, a recorded screen where nothing moves.
 
 Tests: `tests/test_tracks_*.py`. They render a source whose frames carry their own number, and read
 it back on every frame of the clip.

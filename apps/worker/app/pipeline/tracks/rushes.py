@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import math
 import os
+import shutil
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -42,7 +43,7 @@ _OPENING_S = 0.2
 # With frames out of order, a picture is decoded this long before it is shown, at most.
 _LEAD_S = 0.5
 # A container takes back what it held: its codecs, and its times to the tick. Any other is an mp4.
-_CONTAINERS = {".mov": (".mov", "mov"), ".mkv": (".mkv", "matroska"), ".webm": (".mkv", "matroska")}
+_CONTAINERS = {".mov": ".mov", ".mkv": ".mkv", ".webm": ".mkv"}
 # For a sound that was never compressed.
 _ENCODED = ("-c:a", "aac", "-b:a", "256k")
 _UNKNOWN = ("", "N/A")
@@ -50,6 +51,8 @@ _UNKNOWN = ("", "N/A")
 _FAR = 10**12
 
 Span = tuple[float, float]
+# A path, and the time of its first packet: FFmpeg counts from there.
+File = tuple[str, float]
 
 
 @dataclass(frozen=True)
@@ -66,9 +69,12 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
     times in that file, and what it holds: the renderer refuses to look elsewhere. Raises
     ``TimelineRefused`` like the renderer, and ``FFmpegError`` when a packet the clip needs is not
     in the rushes."""
-    line = read_timeline(timeline)
-    bins = get_settings()
-    (begins, turned), encoded = await together(
+    line, bins = read_timeline(timeline), get_settings()
+    out = os.path.join(folder, "rushes" + _CONTAINERS.get(Path(source).suffix.lower(), ".mp4"))
+    if line.kept:  # they are rushes already: cut again, they would promise what is not in them
+        shutil.copyfile(source, out)
+        return out, copy.deepcopy(dict(timeline))
+    begins, encoded = await together(
         _begins(source, bins.ffprobe_bin), uncompressed(source, bins.ffprobe_bin))
     seen, heard = ([(max(0.0, a - _BACK_S), b + _AHEAD_S) for a, b in spans]
                    for spans in (_shown(line), _said(line)))
@@ -78,18 +84,14 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
     seen = _joined((min(a, keys[a]), b) for a, b in seen)
     heard = _joined([(min(a, keys[a]), b) for a, b in heard] + seen, _APART_S + _GAP_S)
     passages = _laid_out(heard)
-    suffix, container = _CONTAINERS.get(Path(source).suffix.lower(), (".mp4", "mp4"))
-    out = os.path.join(folder, f"rushes{suffix}")
     # What an encoder adds before its first sample is only hidden in a file that begins at zero.
     starts = 0.0 if encoded else begins
-    await _copy(source, out, seen, heard, passages, begins, starts, turned, encoded, folder,
-                container, bins.ffmpeg_bin)
-    (there, _), *_ = await together(
+    film, rushes = (source, begins), (out, starts)
+    await _copy(film, rushes, seen, heard, passages, encoded, bins.ffmpeg_bin)
+    there, *_ = await together(
         _begins(out, bins.ffprobe_bin),
-        _nothing_missing("v", seen, passages, (source, begins), (out, starts), False,
-                         bins.ffprobe_bin),
-        _nothing_missing("a", heard, passages, (source, begins), (out, starts), encoded,
-                         bins.ffprobe_bin))
+        _nothing_missing("v", film, rushes, seen, passages, False, bins.ffprobe_bin),
+        _nothing_missing("a", film, rushes, heard, passages, encoded, bins.ffprobe_bin))
     if abs(there - starts) > 0.0005:  # every time in them would mean another one
         raise FFmpegError(f"the rushes begin at {there:.3f} s and not at {starts:.3f} s")
     first, last = room_place(line.voice)
@@ -185,15 +187,9 @@ async def uncompressed(path: str, ffprobe_bin: str) -> bool:
     return bool(codec) and codec[0][0].startswith("pcm_")
 
 
-async def _begins(path: str, ffprobe_bin: str) -> tuple[float, list[str]]:
-    """The time of the first packet of a file, FFmpeg counts from there. And how it is turned to
-    be seen, which a playlist forgets: a phone films upright and writes it lying down."""
-    start, turned = await together(
-        _probe(path, "format=start_time", ffprobe_bin),
-        _probe(path, "stream_side_data=rotation", ffprobe_bin, "-select_streams", "v:0"))
-    turned = [value for row in turned for value in row if value not in _UNKNOWN]
-    return (float(start[0][0]) if start and start[0][0] not in _UNKNOWN else 0.0,
-            ["-display_rotation", turned[0]] if turned else [])
+async def _begins(path: str, ffprobe_bin: str) -> float:
+    rows = await _probe(path, "format=start_time", ffprobe_bin)
+    return float(rows[0][0]) if rows and rows[0][0] not in _UNKNOWN else 0.0
 
 
 async def _keyframes(
@@ -203,27 +199,27 @@ async def _keyframes(
     rows = await _probe(
         source, "packet=pts_time,dts_time", ffprobe_bin, "-select_streams", "v:0",
         "-read_intervals", ",".join(f"{begins + instant:.6f}%+#1" for instant in instants))
-    if len(rows) != len(instants):
-        raise FFmpegError(f"{len(rows)} key frames found for {len(instants)} passages")
-    return {
-        instant: max(0.0, float(next(value for value in row if value not in _UNKNOWN)) - begins)
-        for instant, row in zip(instants, rows, strict=True)
-    }
+    # A film without the time of its pictures has at least when they are decoded.
+    times = [next((float(value) for value in row if value not in _UNKNOWN), None) for row in rows]
+    if len(times) != len(instants) or None in times:
+        raise FFmpegError(f"{len(times)} key frames found for {len(instants)} passages: {times}")
+    return {instant: max(0.0, time - begins)
+            for instant, time in zip(instants, times, strict=True)}
 
 
 async def _copy(
-    source: str, out: str, seen: Sequence[Span], heard: Sequence[Span],
-    passages: Sequence[Passage], begins: float, starts: float, turned: Sequence[str],
-    encoded: bool, folder: str, container: str, ffmpeg_bin: str,
+    source: File, rushes: File, seen: Sequence[Span], heard: Sequence[Span],
+    passages: Sequence[Passage], encoded: bool, ffmpeg_bin: str,
 ) -> None:
     """One pass over a playlist of the passages."""
+    (path, begins), (out, starts) = source, rushes
     seen, heard = (_joined([(0.0, _OPENING_S), *spans]) for spans in (seen, heard))
     # Asked at its key frame, a passage may come without its first packets, or with their time
     # guessed: it is asked before.
     asked = [max(0.0, first - _LEAD_S) for first, _ in heard]
     places = [first - _shift(second, passages)
               for first, (second, _) in zip(asked, heard, strict=True)]
-    name = os.path.abspath(source).replace("'", "'\\''")
+    name = os.path.abspath(path).replace("'", "'\\''")
     rows = ["ffconcat version 1.0"]
     for n, (_, last) in enumerate(heard):
         rows += [f"file '{name}'", f"outpoint {begins + last + _APART_S:.6f}"]
@@ -231,13 +227,14 @@ async def _copy(
             rows.append(f"inpoint {begins + asked[n]:.6f}")
         if n + 1 < len(heard):
             rows.append(f"duration {places[n + 1] - places[n]:.6f}")
-    script = os.path.join(folder, "rushes.txt")
-    Path(script).write_text("\n".join(rows) + "\n")
+    script = Path(out).with_suffix(".txt")
+    script.write_text("\n".join(rows) + "\n")
 
     def within(spans: Sequence[Span], clock: str = "dts*tb") -> str:
-        return "+".join(
-            f"between({clock},{first - shift - _LEAD_S:.6f},{last - shift:.6f})"
-            for first, last in spans for shift in (_shift(first, passages),))
+        terms = [f"between({clock},{first - shift - _LEAD_S:.6f},{last - shift:.6f})"
+                 for first, last in spans for shift in (_shift(first, passages),)]
+        # FFmpeg refuses to add up more than a hundred terms in a row.
+        return "+".join(f"({'+'.join(terms[n:n + 50])})" for n in range(0, len(terms), 50))
 
     def only(kept: str, clock: str) -> str:
         """What is read too early or too late is dropped. So is what falls back into the passage
@@ -253,14 +250,14 @@ async def _copy(
     else:
         sound = ["-bsf:a", f"noise=drop='not({only(within(heard), 'dts')})'"]
     code, _, errors = await _run([
-        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-copyts", *turned,
-        "-f", "concat", "-safe", "0", "-auto_convert", "0", "-i", script,
+        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-copyts",
+        "-f", "concat", "-safe", "0", "-auto_convert", "0", "-i", str(script),
         "-map", "0:v:0", "-map", "0:a:0", "-c", "copy",
         "-bsf:v", f"noise=drop='not({pictures})'", *sound,
         "-map_metadata", "-1", "-map_chapters", "-1",
         # A source may begin late: from another start, a sound cut half way between two samples
         # would be rounded to the other one.
-        *(["-output_ts_offset", f"{starts:.6f}"] if starts else []), "-f", container, out,
+        *(["-output_ts_offset", f"{starts:.6f}"] if starts else []), out,
     ], what="rushes", timeout_seconds=time_limit(
         sum(b - a for a, b in heard), base=120.0, per_second=2.0))
     if code != 0:
@@ -268,12 +265,12 @@ async def _copy(
 
 
 async def _nothing_missing(
-    kind: str, spans: Sequence[Span], passages: Sequence[Passage], source: tuple[str, float],
-    rushes: tuple[str, float], encoded: bool, ffprobe_bin: str,
+    kind: str, source: File, rushes: File, spans: Sequence[Span], passages: Sequence[Passage],
+    encoded: bool, ffprobe_bin: str,
 ) -> None:
     """The source is about to be deleted: nobody could tell later. Every packet the clip needs is
     looked for in the rushes, at its time and with its size. When they were encoded, the new ones
-    must be there at that time. Each file comes with the time it begins at."""
+    must be there at that time."""
     async def packets(
         path: str, begins: float, *options: str,
     ) -> list[tuple[Fraction, Fraction, str]]:
@@ -293,13 +290,12 @@ async def _nothing_missing(
     def found(time: Fraction, size: str) -> bool:
         return any(a <= time < b for a, b in covered) if encoded else (time, size) in exact
 
-    for first, last in spans:
-        shift, zero = _shift(first, passages), source[1]
-        for time, _, size in await packets(
-            *source, "-read_intervals", f"{zero + first:.6f}%{zero + last:.6f}",
-        ):
-            # Asked at a rounded time, a file is sometimes read from the key frame before.
-            if time >= first - 0.00001 and not found(time - shift, size):
-                raise FFmpegError(
-                    f"the {'picture' if kind == 'v' else 'sound'} at {float(time):.3f} s of the "
-                    "source is not in the rushes")
+    zero = source[1]
+    asked = ",".join(f"{zero + first:.6f}%{zero + last:.6f}" for first, last in spans)
+    for time, _, size in await packets(*source, "-read_intervals", asked):
+        second = float(time)
+        # Asked at a rounded time, a file is sometimes read from the key frame before.
+        if any(first - 0.00001 <= second <= last for first, last in spans) and not found(
+                time - _shift(second, passages), size):
+            raise FFmpegError(f"the {'picture' if kind == 'v' else 'sound'} at {second:.3f} s "
+                              "of the source is not in the rushes")
