@@ -156,7 +156,7 @@ class Campaign:
     works: tuple[Fact, ...] = ()
     words: tuple[str, ...] = ()
     avoid: tuple[str, ...] = ()
-    said: str = ""  # the page and the start of the video: what a text at the top may rely on
+    said: str = ""  # the page and the words of the video: what a text at the top may rely on
 
     @property
     def names(self) -> dict[str, str]:
@@ -180,9 +180,9 @@ class Campaign:
     def about(self) -> str:
         """Who one listens to, for the text at the top: names, and only what the page, the video or
         the owner says. What was read elsewhere on the web helps to choose, not to publish."""
-        lines = []
+        lines, said = [], _Said(self.said)
         for person in self.people:
-            told = [person.known_for] if _grounded(person.known_for, self.said) else []
+            told = [person.known_for] if said.grounds(person.known_for) else []
             told += [fact.says for fact in person.facts if fact.source in (PAGE, VIDEO, OWNER)]
             who = " · ".join(x for x in (person.name, _ROLES.get(person.role)) if x)
             lines.append(f"{who} : {' ; '.join(told)}" if told else who)
@@ -300,14 +300,21 @@ def _capitals(text: str) -> list[str]:
     return re.findall(r"(?<=[ '\u2019])[A-ZÀ-Þ][\wÀ-ÿ]+", text)
 
 
-def _grounded(line: str, said: str) -> bool:
-    """The names and the figures of a line are all in what is said: the rest is only wording."""
-    words = set(_tokens(said))
-    return (
-        bool(line)
-        and numbers_in(line) <= numbers_in(said) | {0.0, 1.0}
-        and all(_named(name, words) for name in _capitals(line))
-    )
+class _Said:
+    """What the page and the video say, read once: three hours of words are not read again for
+    every line that is checked against them."""
+
+    def __init__(self, text: str) -> None:
+        self.words = set(_tokens(text))
+        self.figures = numbers_in(text) | {0.0, 1.0}
+
+    def grounds(self, line: str) -> bool:
+        """The names and the figures of a line are all in what is said: the rest is only wording."""
+        return (
+            bool(line)
+            and numbers_in(line) <= self.figures
+            and all(_named(name, self.words) for name in _capitals(line))
+        )
 
 
 def _address(url: str) -> str:
@@ -321,7 +328,7 @@ def _address(url: str) -> str:
     return f"{at.hostname.removeprefix('www.')}{at.path.rstrip('/')}".casefold()
 
 
-def _facts(raw: Any, said: str, pages: Mapping[str, str], *, most: int) -> tuple[Fact, ...]:
+def _facts(raw: Any, said: _Said, pages: Mapping[str, str], *, most: int) -> tuple[Fact, ...]:
     """The facts whose source holds: a page that was found, or words that are really there."""
     out: list[Fact] = []
     for item in raw if isinstance(raw, list) else []:
@@ -330,7 +337,7 @@ def _facts(raw: Any, said: str, pages: Mapping[str, str], *, most: int) -> tuple
         says, source = _line(item.get("says"), LINE), str(item.get("source") or "")
         kind = source.strip().casefold()
         if kind in (PAGE, VIDEO):
-            source = kind if _grounded(says, said) else ""
+            source = kind if said.grounds(says) else ""
         else:
             source = pages.get(_address(source), "")
         if says and source and all(says != fact.says for fact in out):
@@ -345,13 +352,13 @@ def parse(
     addresses the search really brought back."""
     if not isinstance(payload, dict) or not isinstance(payload.get("people"), list):
         return None
-    said = f"{json.dumps(page.record(), ensure_ascii=False)} {m.transcript.text}"
-    words = set(_tokens(said))
+    text = f"{json.dumps(page.record(), ensure_ascii=False)} {m.transcript.text}"
+    said = _Said(text)
     pages = {_address(link): link for link in links if _address(link)}
     free, people = labels(m), []
     for raw in payload["people"]:
         name = sanitize_text(raw.get("name"), max_len=60) if isinstance(raw, dict) else ""
-        if not _named(name, words) or any(_same(name, other.name) for other in people):
+        if not _named(name, said.words) or any(_same(name, other.name) for other in people):
             continue
         voice = str(raw.get("voice") or "").strip()
         if voice in free:
@@ -379,7 +386,7 @@ def parse(
         works=_facts(payload.get("works"), said, pages, most=MAX_WORKS),
         words=_lines(payload.get("words"), most=MAX_WORDS, chars=40),
         avoid=_lines(payload.get("avoid"), most=MAX_AVOID, chars=LINE),
-        said=said,
+        said=text,
     )
 
 

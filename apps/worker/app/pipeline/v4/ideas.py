@@ -251,9 +251,9 @@ def text_of(idea: Idea) -> str:
     return " ".join(word.text for word in idea.voice.spoken)
 
 
-def alike(a: Idea, b: Idea) -> float:
+def alike(a: Voice, b: Voice) -> float:
     """The share of the shorter clip that the other one also says."""
-    mine, other = {w.word for w in a.voice.spoken}, {w.word for w in b.voice.spoken}
+    mine, other = {w.word for w in a.spoken}, {w.word for w in b.spoken}
     return len(mine & other) / max(1, min(len(mine), len(other)))
 
 
@@ -273,7 +273,8 @@ def batch(ideas: dict[str, Idea], strength: dict[str, float], *, count: int) -> 
                 continue
             others = [ideas[k] for k in kept]
             if any(
-                alike(idea, o) > MAX_SAME_WORDS or _opening(idea) == _opening(o) for o in others
+                alike(idea.voice, o.voice) > MAX_SAME_WORDS or _opening(idea) == _opening(o)
+                for o in others
             ):
                 continue
             if strict and idea.form not in PLAIN and any(o.form == idea.form for o in others):

@@ -67,6 +67,7 @@ Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, a
 SORT_ROUNDS, FIGHT_ROUNDS = 6, 5
 PLACES_PER_STORY, FEWEST_PLACES, MOST_PLACES = 6, 12, 24  # places that get plain cuts
 IDEAS_PER_STORY, MOST_IDEAS = 2, 8  # places that also get bolder ideas
+LETTERS = "abcdefgh"  # the scripts of one place; a writer who sends more is not read further
 SPARE_STORIES = 2
 VERSIONS = 2
 OPENING_TRIES = CUT_TRIES = TITLE_TRIES = DRESS_TRIES = 2
@@ -208,13 +209,27 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
         found = await together(
             *(tell(desk, n, scripts[n], strength[n], hands[n], versions=versions) for n in batch)
         )
-        told += [story for story in found if story.versions]
+        for story in found:
+            story.versions = [clip for clip in story.versions if not _repeats(clip, told)]
+            if story.versions:
+                told.append(story)
     if not told:
         raise desk.nothing("no voice was accepted")
     told.sort(key=lambda s: -s.strength)
     await desk.enter("present")
     await present(desk, [story.versions for story in told], who=who)
     return told
+
+
+def _repeats(clip: Version, told: Sequence[Story]) -> bool:
+    """It says what a story already told says. The scripts of a batch were chosen apart from one
+    another, but an opening may fetch its words in the air around its passage, where the next
+    story lives."""
+    return any(
+        ideas.alike(clip.cut.voice, other.cut.voice) > ideas.MAX_SAME_WORDS
+        for story in told
+        for other in story.versions
+    )
 
 
 # --- read -----------------------------------------------------------------------
@@ -278,8 +293,9 @@ async def write(desk: Desk, places: Sequence[Moment], *, stories: int) -> dict[s
     scripts: dict[str, Idea] = {}
     for idea in (idea for group in found for idea in group):
         stem = f"{'d' if idea.form == straight.FORM else ''}{idea.moment + 1}"
-        letter = next(x for x in "abcdefgh" if f"{stem}{x}" not in scripts)
-        scripts[f"{stem}{letter}"] = idea
+        letter = next((x for x in LETTERS if f"{stem}{x}" not in scripts), None)
+        if letter:
+            scripts[f"{stem}{letter}"] = idea
     if not scripts:
         raise desk.nothing("no script could be written")
     desk.keep("scripts", {name: idea.record() for name, idea in scripts.items()})
@@ -336,8 +352,8 @@ async def tell(
     desk: Desk, name: str, idea: Idea, strength: float, faces: list[Face], *, versions: int
 ) -> Story:
     """The voices of one story, the favourite first."""
-    clips, power, marks = await openings(desk, name, idea)
-    made = await voiced(desk, name, clips, power, marks, faces, versions=versions)
+    clips, power, _ = await openings(desk, name, idea)
+    made = await voiced(desk, name, clips, power, faces, versions=versions)
     return Story(name, idea, strength, made)
 
 
@@ -346,7 +362,6 @@ async def voiced(
     name: str,
     clips: Mapping[str, opening.Opening],
     power: Mapping[str, float],
-    marks: Marks | None,
     faces: list[Face],
     *,
     versions: int,
@@ -357,24 +372,21 @@ async def voiced(
     made: list[Version] = []
     while order and len(made) < versions:
         batch = [order.pop(0) for _ in range(min(len(order), versions - len(made)))]
-        cuts = await together(
-            *(cut_voice(desk, f"{name}-{k}", clips[k].idea, marks) for k in batch)
-        )
-        made += [
-            Version(
-                f"{name}-{k}", clips[k].kind, clips[k].asks, power.get(k, 0.0), cut, marks, faces
-            )
-            for k, cut in zip(batch, cuts, strict=True)
-            if cut
-        ]
+        chosen = [(f"{name}-{k}", clips[k], power.get(k, 0.0)) for k in batch]
+        cuts = await together(*(cut_voice(desk, n, o.idea, o.marks) for n, o, _ in chosen))
+        for (n, o, strength), cut in zip(chosen, cuts, strict=True):
+            # a cut may take out the very sentence that made an opening another one
+            if cut and not any(opening.same_start(cut.voice, v.cut.voice) for v in made):
+                made.append(Version(n, o.kind, o.asks, strength, cut, o.marks, faces))
     return made
 
 
 async def openings(
     desk: Desk, name: str, idea: Idea
 ) -> tuple[dict[str, opening.Opening], dict[str, float], Marks | None]:
-    """The same story begun several ways, and how strong each whole clip is. The code refuses the
-    ones that come too late or say too much; the judge only chooses between those that pass."""
+    """The same story begun several ways, how strong each whole clip is, and the marks named last.
+    The code refuses the ones that come too late or say too much; the judge only chooses between
+    those that pass."""
     text = extract_text(desk.m, idea.spans, doubtful=desk.doubtful)
     kept: list[opening.Opening] = []
     marks, refused = None, []
@@ -392,7 +404,7 @@ async def openings(
     clips = {f"o{k}": o for k, o in enumerate(kept, 1)}
     # the clip as it was stays in the race when nothing is wrong with it, or when it is all we have
     if not clips or (marks and not opening.faults(idea, marks)):
-        clips["o0"] = opening.Opening("comme avant", idea)
+        clips["o0"] = opening.Opening("comme avant", idea, marks=marks)
     words = {k: ideas.text_of(o.idea) for k, o in clips.items()}
     power = (await duel.compare(words, desk.judge)).strengths() if len(words) > 1 else {}
     desk.keep(
@@ -418,7 +430,7 @@ async def cut_voice(desk: Desk, name: str, idea: Idea, marks: Marks | None) -> C
             cutting.request(now, text, brief=desk.brief, refused=refused),
             about=name,
         )
-        cut, refused = cutting.parse(answer, desk.m, now)
+        cut, refused = cutting.parse(answer, desk.m, idea)  # held to the opening that won
         if cut:
             refused = await _against(desk, name, cut, marks, first)
             now = replace(now, pieces=cut.pieces, voice=cut.voice)
