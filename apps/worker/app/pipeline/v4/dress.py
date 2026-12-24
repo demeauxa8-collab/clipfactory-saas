@@ -139,6 +139,13 @@ def people(shot: Shot | None) -> list[str]:
     return [who for who in (shot.crops if shot else {}) if who != "?"]
 
 
+def shown(shot: Shot | None, who: str) -> str:
+    """Who a live picture shows when it asks for somebody: that person where the camera frames
+    them, otherwise whoever it frames. A camera on nobody the map names shows who was asked for."""
+    seen = people(shot)
+    return who if who in seen or not seen else seen[0]
+
+
 def _away(m: Material, spans: Spans) -> Callable[[Face], float]:
     """How many seconds a face is from the passages of a clip."""
     words = m.transcript.words
@@ -408,7 +415,7 @@ def _view(
             f"(on voit {' et '.join(seen)}). "
             "Prends un visage de la banque."
         )
-    return View("live", who if who in seen else (seen[0] if seen else who), size, mirror)
+    return View("live", shown(shot, who), size, mirror)
 
 
 def _shown_during(m: Material, voice: Voice, view: View, at: float, until: float) -> set[str]:
@@ -417,8 +424,7 @@ def _shown_during(m: Material, voice: Voice, view: View, at: float, until: float
         return {view.who}
     out, t = set(), at + 0.02
     while t < until:
-        seen = people(m.shot_at(voice.source_time(t)))
-        out.add(view.who if view.who in seen or not seen else seen[0])
+        out.add(shown(m.shot_at(voice.source_time(t)), view.who))
         t += CHECK_STEP
     return out
 
@@ -538,8 +544,7 @@ def _check_frames(
         while t < picture.until:
             here = voice.source_time(t)
             shot = m.shot_at(here)
-            seen = people(shot)
-            who = picture.view.who if picture.view.who in seen or not seen else seen[0]
+            who = shown(shot, picture.view.who)
             sizes = shot.crops.get(who, {}) if shot else {}
             if sizes and all(shot.leaves(who, size, here, here + CHECK_STEP) for size in sizes):
                 out.append(t)

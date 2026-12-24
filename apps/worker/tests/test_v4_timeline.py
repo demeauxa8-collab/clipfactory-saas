@@ -486,6 +486,22 @@ def test_a_new_camera_brings_its_own_frame(at):
     assert shown[-1]["crop"][0] == 0.8
 
 
+def test_a_camera_on_nobody_the_map_names_is_still_a_picture():
+    """An insert, the whole room: the map gives such a camera one set of frames and no name."""
+    cameras = {
+        "odile": {"who": "Odile", "crops": {"close": [0.6, 0.45, 2.0]}},
+        "room": {"who": "?", "crops": {"medium": [0.4, 0.5, 1.3], "close": [0.4, 0.5, 1.8]}},
+    }
+    shots = [
+        shot_from({"from": 0.0, "to": 5.0, "camera": "odile"}, cameras),
+        shot_from({"from": 5.0, "to": 60.0, "camera": "room"}, cameras),
+    ]
+    m, cut = replace(M, shots=shots), clip(Piece(0, 23))
+    assert [p["crop"] for p in one_picture(m, cut)] == [[0.6, 0.45, 2.0], [0.4, 0.5, 1.8]]
+    nobody_answered = timeline.build(m, cut, dressing.plain(m, cut), [], {})
+    assert not timeline.faults(nobody_answered)
+
+
 def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut():
     """Two or three frames of the old picture on the new sound read as a mistake."""
     line = built(plain())
