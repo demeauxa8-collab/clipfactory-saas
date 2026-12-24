@@ -142,7 +142,7 @@ def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
     def broken(*args):
         raise checks.CheckError("command failed")
 
-    with pytest.raises(checks.CheckError, match="not built.*no worker"):
+    with pytest.raises(checks.CheckError, match=r"not built.*no worker"):
         state(lambda *args: "ready\n")
     tool.write_text("")
     with pytest.raises(checks.CheckError, match="macOS does not answer it"):

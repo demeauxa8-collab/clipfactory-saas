@@ -35,7 +35,7 @@ async def test_a_tool_that_answers_lets_the_worker_start(machine):
 
 async def test_a_missing_tool_says_how_to_build_it(machine):
     _, start = machine
-    with pytest.raises(RuntimeError, match="no face tool.*build_native.sh"):
+    with pytest.raises(RuntimeError, match=r"no face tool.*build_native\.sh"):
         await start()
 
 
