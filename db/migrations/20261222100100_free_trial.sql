@@ -26,14 +26,7 @@ insert into public.plan_definitions
   (code, name, price_eur_cents, credits_per_period, max_video_minutes,
    max_clips_per_video, max_concurrent_jobs, max_series_sources, stripe_price_id, is_active)
 values ('trial', 'Trial', 0, 15, 15, 3, 1, 1, null, true)
-on conflict (code) do update
-  set price_eur_cents = excluded.price_eur_cents,
-      credits_per_period = excluded.credits_per_period,
-      max_video_minutes = excluded.max_video_minutes,
-      max_clips_per_video = excluded.max_clips_per_video,
-      max_concurrent_jobs = excluded.max_concurrent_jobs,
-      max_series_sources = excluded.max_series_sources,
-      stripe_price_id = null;
+on conflict (code) do nothing;  -- its size and whether it is open are settings, kept
 
 -- -------------------------------------------------------------
 -- 2. Grant marker. Clients keep update rights on full_name only
@@ -288,8 +281,9 @@ $$;
 
 revoke all on function public.handle_user_email_confirmed() from public, anon, authenticated;
 
-drop trigger if exists on_auth_user_email_confirmed on auth.users;
-create trigger on_auth_user_email_confirmed
+-- Replaced, never dropped: the role that plays this may add a trigger to auth.users, and
+-- does not own it.
+create or replace trigger on_auth_user_email_confirmed
   after update of email_confirmed_at on auth.users
   for each row
   when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
