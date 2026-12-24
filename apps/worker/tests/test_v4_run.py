@@ -8,10 +8,10 @@ import pytest
 from montage_story import EPISODE
 from v4_story import material
 
-from app.pipeline.failures import account_refused, provider_unavailable
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import ideas, music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
+from app.pipeline.v4.door import Away
 from app.providers.base import ProviderError
 
 # Three invented stories, twelve sentences of six words each.
@@ -63,8 +63,8 @@ def words(story, first, last=None):
 
 
 class Model:
-    """Answers every step the way a careful editor would. `silent`: steps that never answer;
-    `refuses`: a word the second reader refuses to see in a clip."""
+    """Answers every step the way a careful editor would. `silent`: steps whose answer is of no
+    use; `refuses`: a word the second reader refuses to see in a clip."""
 
     def __init__(self, *, silent=(), refuses=None):
         self.silent, self.refuses, self.asked = set(silent), refuses, []
@@ -74,7 +74,7 @@ class Model:
         self.asked.append((step.name, about))
         self.told.setdefault(step.name, set()).add(system.split("\n\n")[0])
         if step.name in self.silent:
-            raise ProviderError("nobody there", kind="timeout")
+            raise ProviderError("half an answer", kind="truncated")
         return getattr(self, step.name)(text)
 
     def scout(self, text):
@@ -481,19 +481,19 @@ def test_an_episode_is_only_called_empty_when_everybody_answered():
     for silent in (["scout", "split"], ["duel"], ["plain", "ideas"], ["check"]):
         with pytest.raises(run.Unanswered) as stopped:
             edited(Model(silent=silent))
-        assert provider_unavailable(stopped.value)  # the job may be tried again later
+        assert isinstance(stopped.value.__cause__, ProviderError)
 
 
-def test_a_refused_account_stops_everything_instead_of_a_clip_without_its_text():
-    class Unpaid(Model):
-        async def __call__(self, step, system, text, about):
-            if step.name == "title":
-                raise ProviderError("no credit left", kind="http", status_code=402)
-            return await super().__call__(step, system, text, about)
+@pytest.mark.parametrize("step", ["scout", "opening", "title", "dress"])
+def test_a_provider_that_went_away_stops_everything_instead_of_half_a_clip(step):
+    class Alone(Model):
+        async def __call__(self, asked, system, text, about):
+            if asked.name == step:
+                raise Away("nobody there")
+            return await super().__call__(asked, system, text, about)
 
-    with pytest.raises(ProviderError) as stopped:
-        edited(Unpaid())
-    assert account_refused(stopped.value)
+    with pytest.raises(Away):
+        edited(Alone())
 
 
 def test_whoever_follows_the_work_hears_each_part_once_in_order():

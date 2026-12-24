@@ -10,11 +10,12 @@ from structlog.testing import capture_logs
 from test_v4_run import M, Model
 
 from app.models import JobContext
+from app.pipeline.failures import account_refused, provider_unavailable
 from app.pipeline.job_memory import JobMemory
 from app.pipeline.model_trace import initialize_trace
 from app.pipeline.v4 import door as doors
 from app.pipeline.v4 import run
-from app.pipeline.v4.door import Door
+from app.pipeline.v4.door import Away, Door
 from app.providers.base import LLMCallResult, ProviderError
 from app.settings import get_settings
 
@@ -115,21 +116,31 @@ def test_a_provider_that_comes_back_costs_a_wait_not_an_answer(open_door, ctx):
     assert ctx.analysis_cost_usd == pytest.approx(0.03), "a failed try is billed too"
 
 
-@pytest.mark.parametrize(
-    ("refusal", "tries"),
-    [(failure(402), 1), (failure(400), 1), (failure(kind="parse"), 1), (failure(503), 4)],
-)
-def test_a_refusal_is_not_asked_again_and_an_outage_not_forever(open_door, refusal, tries):
-    provider = Provider(*[refusal] * 9)
+@pytest.mark.parametrize("useless", [failure(400), failure(kind="parse")])
+def test_an_answer_of_no_use_is_not_asked_again(open_door, useless):
+    provider = Provider(useless)
     with pytest.raises(ProviderError):
         ask(open_door(provider))
+    assert len(provider.asked) == 1
+
+
+@pytest.mark.parametrize(
+    ("gone", "tries"), [(failure(402), 1), (failure(503), 4), (failure(kind="timeout"), 4)]
+)
+def test_a_provider_that_stays_away_stops_the_attempt(open_door, gone, tries):
+    """The job reads the cause: it knows that the video can be tried again, and for how long."""
+    provider = Provider(*[gone] * 9)
+    with pytest.raises(Away) as stopped:
+        ask(open_door(provider))
     assert len(provider.asked) == tries
+    assert provider_unavailable(stopped.value)
+    assert account_refused(stopped.value) is (gone.status_code == 402)
 
 
 def test_a_question_does_not_wait_past_its_patience(open_door, monkeypatch):
     monkeypatch.setattr(doors, "PATIENCE", 5.0)
     provider = Provider(*[failure(503)] * 9)
-    with pytest.raises(ProviderError):
+    with pytest.raises(Away):
         ask(open_door(provider, waits=(0, 60)))
     assert len(provider.asked) == 2
 

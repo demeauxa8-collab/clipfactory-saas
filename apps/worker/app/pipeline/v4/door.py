@@ -32,6 +32,11 @@ PATIENCE = 900.0  # seconds after which one question is not asked again
 CAMPAIGN_EFFORT, CAMPAIGN_TOKENS = "medium", 20_000
 
 
+class Away(Exception):
+    """The provider is out of reach, or refuses our account. The attempt stops there: without this
+    answer a clip would go out with a part missing, and the next attempt buys nothing twice."""
+
+
 class Door:
     """Every question of the editor and of the campaign, to the model that answers it. The price of
     an answer is counted on the video even when it is read back: it was paid for."""
@@ -114,16 +119,19 @@ class Door:
     async def _think(
         self, provider: LLMProvider, step: str, about: str, question: dict[str, Any]
     ) -> LLMCallResult:
-        """A provider that went away is asked again for a while. One that refuses is not."""
+        """A provider that went away is asked again for a while. One that refuses is not. An answer
+        that cannot be used is a ProviderError: whoever asked may go on without it."""
         started, waits = time.monotonic(), list(self._waits)
         while True:
             try:
                 return await provider.think_json(**question)
             except ProviderError as exc:
                 self._pay(exc.cost_usd, exc.tokens_in + exc.tokens_out)
-                gone = provider_unavailable(exc) and not account_refused(exc)
-                if not gone or not waits or time.monotonic() - started + waits[0] > PATIENCE:
+                if not provider_unavailable(exc):
                     raise
+                late = not waits or time.monotonic() - started + waits[0] > PATIENCE
+                if late or account_refused(exc):
+                    raise Away(f"{step}: {exc}") from exc
                 log.warning("v4.asked_again", step=step, about=about, wait=waits[0], why=exc.kind)
             await asyncio.sleep(waits.pop(0))
 

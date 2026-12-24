@@ -44,13 +44,14 @@ class Provider:
     name = "openrouter"
 
     def __init__(self):
-        self.model, self.asked, self.gone = Model(), [], ()
+        self.model, self.asked, self.answered, self.gone = Model(), [], [], ()
 
     async def think_json(self, *, model, system, user, **_):
         step = STEP.get()
         self.asked.append(step)
         if step in self.gone:
             raise ProviderError("away", kind="http", status_code=503)
+        self.answered.append((step, user))
         payload = FOUND if step == "campaign" else getattr(self.model, step)(user)
         return LLMCallResult(
             payload=payload, tokens_in=900, tokens_out=100, model=model, cost_usd=PRICE
@@ -231,15 +232,23 @@ async def test_an_interrupted_video_starts_again_without_buying_anything_twice(
     assert not (studio.folder / job_id).exists()
 
 
-async def test_models_that_went_away_put_the_video_back_in_the_queue(db_pool, account, studio):
-    studio.provider.gone = ("scout", "split")
+@pytest.mark.parametrize("step", ["campaign", "split", "opening", "title", "dress"])
+async def test_models_that_went_away_put_the_video_back_in_the_queue(
+    db_pool, account, studio, step
+):
+    """At any moment: a clip never goes out without its text or its second version for it."""
+    studio.provider.gone = (step,)
     job_id = await new_job(db_pool, account)
     assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
     job, clips, _ = await result(db_pool, job_id)
     assert (job["status"], clips) == ("queued", []) and await credits(db_pool) == 10
     studio.provider.gone = ()
     assert await runner.run_job(db_pool, job_id) is None
-    assert studio.provider.asked.count("campaign") == 1, "what was answered stays answered"
+    answered = studio.provider.answered
+    assert len(set(answered)) == len(answered), "what was answered stays answered"
+    _, clips, _ = await result(db_pool, job_id)
+    assert [len(json.loads(clip["versions"])) for clip in clips] == [2, 2]
+    assert all(clip["hook_text"] for clip in clips)
 
 
 async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, account, studio):

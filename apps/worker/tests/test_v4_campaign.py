@@ -194,7 +194,7 @@ def prepared(*answers, **more):
 
 
 def test_a_clip_never_waits_for_the_web():
-    silence = ProviderError("nobody there", kind="timeout")
+    silence = ProviderError("half an answer", kind="truncated")
     made, asked = prepared(ANSWER)
     assert made.stars and [web for web, *_ in asked] == [True]
     made, asked = prepared(silence, ANSWER)

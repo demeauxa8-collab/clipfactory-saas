@@ -20,7 +20,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ...providers.base import ProviderError
-from ..failures import account_refused
 from . import cut as cutting
 from . import dress as dressing
 from . import duel, headline, ideas, music, opening, passages, scout, straight, timeline
@@ -78,7 +77,7 @@ class NothingToEdit(Exception):
 
 
 class Unanswered(Exception):
-    """A model stayed silent: nobody can say whether the episode is worth a clip."""
+    """An answer could not be used: nobody can say whether the episode is worth a clip."""
 
 
 def _forget(name: str, value: Any) -> None:
@@ -108,7 +107,7 @@ class Desk:
     web: bool = False  # the writer may search the web
     seed: int = 7
     at_once: int = 8
-    silences: list[ProviderError] = field(default_factory=list, init=False)  # never answered
+    silences: list[ProviderError] = field(default_factory=list, init=False)  # answers of no use
 
     def __post_init__(self) -> None:
         self._slots = asyncio.Semaphore(self.at_once)
@@ -118,14 +117,12 @@ class Desk:
         return self.m.transcript.language
 
     async def ask(self, step: Step, system: str, text: str, about: str = "") -> Any:
-        """The answer as JSON, or None when the model gives none: the caller goes on without it.
-        An account that is refused is no silence: every question after this one would be too."""
+        """The answer as JSON, or None when it cannot be used: the caller goes on without it. A
+        provider that went away is not one of these silences: it stops everything (door.Away)."""
         async with self._slots:
             try:
                 return await self.send(step, trusted(system), text, about)
             except ProviderError as exc:
-                if account_refused(exc):
-                    raise
                 self.silences.append(exc)
                 self.keep(f"silence/{step.name}-{about or 'all'}", f"{exc.kind}: {exc}"[:300])
                 return None
@@ -138,7 +135,7 @@ class Desk:
         return self.unanswered(why) if self.silences else NothingToEdit(why)
 
     def unanswered(self, why: str) -> Unanswered:
-        """It carries the last silence: whoever runs the job knows whether to ask again later."""
+        """It carries the last silence, for whoever reads the journal."""
         exc = Unanswered(why)
         exc.__cause__ = self.silences[-1] if self.silences else None
         return exc
