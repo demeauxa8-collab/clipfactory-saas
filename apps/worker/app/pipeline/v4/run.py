@@ -352,11 +352,10 @@ async def voiced(
         batch = [order.pop(0) for _ in range(min(len(order), versions - len(made)))]
         chosen = [(f"{name}-{k}", clips[k], power.get(k, 0.0)) for k in batch]
         cuts = await together(*(cut_voice(desk, n, o.idea, o.marks) for n, o, _ in chosen))
-        made += [
-            Version(n, o.kind, o.asks, strength, cut, o.marks, faces)
-            for (n, o, strength), cut in zip(chosen, cuts, strict=True)
-            if cut
-        ]
+        for (n, o, strength), cut in zip(chosen, cuts, strict=True):
+            # a cut may take out the very sentence that made an opening another one
+            if cut and not any(opening.same_start(cut.voice, v.cut.voice) for v in made):
+                made.append(Version(n, o.kind, o.asks, strength, cut, o.marks, faces))
     return made
 
 

@@ -163,6 +163,12 @@ def _data(text):
     return json.loads(text[: text.rindex("}") + 1])
 
 
+def any_title(model, text):
+    """For a clip that no longer says the word its story is known by."""
+    clips = _data(text)["clips"]
+    return {"clips": [{"id": c["id"], "textes": [{"texte": t} for t in TITLES[0]]} for c in clips]}
+
+
 def edited(model, *, stories=2, versions=2, **more):
     papers = {}
     desk = run.Desk(M, model, {"sujet": "essai"}, keep=papers.__setitem__, **more)
@@ -305,10 +311,7 @@ def test_an_opening_that_borrows_the_words_of_another_story_does_not_make_a_seco
             return {"answer": words(1, 9), "strongest": [words(1, 6)],
                     "openings": [{"kind": "emprunté", "voice": voice}]}
 
-        def title(self, text):
-            clips = _data(text)["clips"]
-            return {"clips": [{"id": c["id"], "textes": [{"texte": t} for t in TITLES[0]]}
-                              for c in clips]}
+        title = any_title
 
     told, _ = edited(Neighbour())
     assert len(told) == 2
@@ -353,6 +356,28 @@ def test_of_two_tries_at_the_pictures_the_one_with_less_to_fix_is_kept():
     told, _ = edited(WorseAgain())
     for version in (v for story in told for v in story.versions):
         assert len(version.dress.pictures) > 1 and len(version.left_to_fix) == 1
+
+
+def test_two_versions_that_begin_alike_once_they_are_cut_are_one_version():
+    """A cut may take out the very sentence that made an opening another one."""
+
+    class Levels(Model):
+        def cut(self, text):
+            answer = super().cut(text)
+            *_, last = answer["voice"]
+            if last["to"] - last["from"] == 23:  # the second opening: nothing but its end is kept
+                answer["voice"] = [last]
+            return answer
+
+        title = any_title
+
+    told, _ = edited(Levels())
+    assert len(told) == 2
+    for story in told:
+        voices = [version.cut.voice for version in story.versions]
+        assert voices and not any(
+            opening.same_start(a, b) for n, a in enumerate(voices) for b in voices[:n]
+        )
 
 
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
