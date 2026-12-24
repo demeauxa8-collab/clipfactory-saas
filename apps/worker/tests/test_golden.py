@@ -230,6 +230,24 @@ async def test_openrouter_transcription_is_reserved_then_settled_on_its_cost(tmp
         duration_context.reset(token)
 
 
+async def test_a_long_source_reserves_one_chunk_per_request(tmp_path):
+    # 83 minutes at the whole-source bound would reserve $0.50 for each chunk.
+    budget = Budget("0.20", tmp_path / "ledger.json", {})
+    token = duration_context.set(4985)
+    replies = httpx.MockTransport(
+        lambda _: httpx.Response(200, json={"usage": {"seconds": 1500, "cost": 0.0113}}))
+    try:
+        async with httpx.AsyncClient(transport=replies) as client:
+            with budget.intercept():
+                for _ in range(4):
+                    await client.post(
+                        "https://openrouter.ai/api/v1/audio/transcriptions", content=b"chunk")
+        assert {entry["reserved_usd"] for entry in budget.entries} == {"0.1513"}
+        assert budget.committed == Decimal("0.0452")
+    finally:
+        duration_context.reset(token)
+
+
 async def test_openrouter_transcription_without_cost_keeps_its_reservation(tmp_path):
     budget = Budget("0.05", tmp_path / "ledger.json", {})
     token = duration_context.set(60)

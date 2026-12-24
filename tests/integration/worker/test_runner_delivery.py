@@ -501,3 +501,54 @@ async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(
     assert first["publishable"] is False and first["status"] == "ok"
     assert second == {"mode": "observation_only", "status": "failed",
                       "error_type": "ClipJudgeError"}
+
+
+async def test_transcription_failure_has_its_own_code_and_refunds(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    monkeypatch.setattr(
+        runner, "transcribe",
+        AsyncMock(side_effect=RuntimeError("openrouter_transcription_http_503")),
+    )
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    await runner.run_job(db_pool, job_id)  # the queue delivers it twice: one refund
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        ledger = await conn.fetch(
+            "select delta, reason from credit_ledger where job_id = $1 order by created_at", job_id
+        )
+    assert (job["status"], job["error_code"], job["failed_step"]) == (
+        "failed", "transcription_failed", "transcribe")
+    assert "http_503" in job["error_message"]
+    assert job["credits_charged"] == 0
+    assert sorted(r["reason"] for r in ledger) == ["job_debit", "job_refund"]
+    assert sum(r["delta"] for r in ledger) == 0
+
+
+async def test_a_ninety_minute_source_on_a_sixty_minute_plan_costs_nothing(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    paid = AsyncMock(side_effect=AssertionError("no paid step above the plan limit"))
+    monkeypatch.setattr(runner, "transcribe", paid)
+    monkeypatch.setattr(runner, "probe_duration_seconds", AsyncMock(return_value=5400.0))
+    job_id = await new_job(db_pool, account)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """update plan_definitions set max_video_minutes = 60 where code =
+               (select plan_code from subscriptions where user_id = $1 limit 1)""", account[0])
+    try:
+        await runner.run_job(db_pool, job_id)
+        async with db_pool.acquire() as conn:
+            job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+            entries = await conn.fetchval(
+                "select count(*) from credit_ledger where job_id = $1", job_id)
+    finally:
+        async with db_pool.acquire() as conn:
+            await conn.execute(
+                """update plan_definitions set max_video_minutes = 30 where code =
+                   (select plan_code from subscriptions where user_id = $1 limit 1)""", account[0])
+    # The job page reads the limit from this exact sentence.
+    assert job["error_code"] == "video_too_long"
+    assert job["error_message"] == "Video exceeds the 60 minute plan limit."
+    assert entries == 0 and paid.await_count == 0

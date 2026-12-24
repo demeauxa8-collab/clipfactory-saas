@@ -1084,6 +1084,11 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             raise PipelineFailure(
                 "no_speech", "transcribe", "Nobody speaks in this video."
             ) from exc
+        except Exception as exc:
+            # Its own code: the page says what failed, and that it was our side.
+            raise PipelineFailure(
+                "transcription_failed", "transcribe", f"{type(exc).__name__}: {exc}"[:500]
+            ) from exc
         memory.write_transcript(ctx.transcript, dur)
         ctx.transcription_cost_cents = (
             0 if ctx.transcript.asr_backend == "mlx_whisper"
