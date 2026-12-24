@@ -316,8 +316,8 @@ async def tell(
     desk: Desk, name: str, idea: Idea, strength: float, faces: list[Face], *, versions: int
 ) -> Story:
     """The voices of one story, the favourite first."""
-    clips, power, marks = await openings(desk, name, idea)
-    made = await voiced(desk, name, clips, power, marks, faces, versions=versions)
+    clips, power, _ = await openings(desk, name, idea)
+    made = await voiced(desk, name, clips, power, faces, versions=versions)
     return Story(name, idea, strength, made)
 
 
@@ -326,7 +326,6 @@ async def voiced(
     name: str,
     clips: Mapping[str, opening.Opening],
     power: Mapping[str, float],
-    marks: Marks | None,
     faces: list[Face],
     *,
     versions: int,
@@ -337,14 +336,11 @@ async def voiced(
     made: list[Version] = []
     while order and len(made) < versions:
         batch = [order.pop(0) for _ in range(min(len(order), versions - len(made)))]
-        cuts = await together(
-            *(cut_voice(desk, f"{name}-{k}", clips[k].idea, marks) for k in batch)
-        )
+        chosen = [(f"{name}-{k}", clips[k], power.get(k, 0.0)) for k in batch]
+        cuts = await together(*(cut_voice(desk, n, o.idea, o.marks) for n, o, _ in chosen))
         made += [
-            Version(
-                f"{name}-{k}", clips[k].kind, clips[k].asks, power.get(k, 0.0), cut, marks, faces
-            )
-            for k, cut in zip(batch, cuts, strict=True)
+            Version(n, o.kind, o.asks, strength, cut, o.marks, faces)
+            for (n, o, strength), cut in zip(chosen, cuts, strict=True)
             if cut
         ]
     return made
@@ -353,8 +349,9 @@ async def voiced(
 async def openings(
     desk: Desk, name: str, idea: Idea
 ) -> tuple[dict[str, opening.Opening], dict[str, float], Marks | None]:
-    """The same story begun several ways, and how strong each whole clip is. The code refuses the
-    ones that come too late or say too much; the judge only chooses between those that pass."""
+    """The same story begun several ways, how strong each whole clip is, and the marks named last.
+    The code refuses the ones that come too late or say too much; the judge only chooses between
+    those that pass."""
     text = extract_text(desk.m, idea.spans, doubtful=desk.doubtful)
     kept: list[opening.Opening] = []
     marks, refused = None, []
@@ -372,7 +369,7 @@ async def openings(
     clips = {f"o{k}": o for k, o in enumerate(kept, 1)}
     # the clip as it was stays in the race when nothing is wrong with it, or when it is all we have
     if not clips or (marks and not opening.faults(idea, marks)):
-        clips["o0"] = opening.Opening("comme avant", idea)
+        clips["o0"] = opening.Opening("comme avant", idea, marks=marks)
     words = {k: ideas.text_of(o.idea) for k, o in clips.items()}
     power = (await duel.compare(words, desk.judge)).strengths() if len(words) > 1 else {}
     desk.keep(

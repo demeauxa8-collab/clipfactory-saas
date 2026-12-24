@@ -84,6 +84,7 @@ class Opening:
     kind: str
     idea: Idea
     asks: str = ""
+    marks: Marks | None = None  # what it was accepted against, and is held to once it is cut
 
     def record(self) -> dict[str, Any]:
         return {"kind": self.kind, "asks": self.asks, **self.idea.record()}
@@ -232,7 +233,7 @@ def parse(
         if wrong:
             refused.append(f"{name} : {' ; '.join(wrong)}.")
             continue
-        kept.append((k, Opening(_text(raw.get("kind"), 60), new, _text(raw.get("asks")))))
+        kept.append((k, Opening(_text(raw.get("kind"), 60), new, _text(raw.get("asks")), marks)))
     best = payload.get("best")
     kept.sort(key=lambda x: (x[0] != best, x[0]))
     return marks, [opening for _, opening in kept], refused

@@ -9,7 +9,7 @@ from montage_story import EPISODE
 from v4_story import material
 
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import music, run, timeline
+from app.pipeline.v4 import music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
@@ -249,6 +249,30 @@ def test_a_writer_who_cuts_one_place_too_many_times_stops_nothing():
     assert len(told) == 2
     plain = sorted(name for name in papers["scripts"] if name.startswith("d1"))
     assert plain == [f"d1{letter}" for letter in "abcdefgh"]
+
+
+def test_an_opening_is_held_to_the_marks_it_was_accepted_with():
+    """Asked twice, a writer may name another answer the second time: the opening of the first
+    try keeps its own."""
+
+    class TwoTries(Model):
+        tries = ((6, 3, [[3], [0, 2], [4, 6]]), (9, 2, [[2], [0, 1], [3, 9]]))
+        opened = ()
+
+        def opening(self, text):
+            heard = _data(text)["clip_pour_l_instant"]["on_entend"]
+            story = next(n for n, name in enumerate(NAMES) if name in heard)
+            self.opened = (*self.opened, story)
+            answer, strong, voice = self.tries[self.opened.count(story) > 1]
+            return {"answer": words(story, answer), "strongest": [words(story, strong)],
+                    "openings": [{"kind": "début", "voice": [words(story, *x) for x in voice]}]}
+
+    told, _ = edited(TwoTries())
+    for story in told:
+        answers = {version.marks.answer for version in story.versions}
+        assert len(story.versions) == 2 and len(answers) == 2
+        for version in story.versions:
+            assert opening.said_at(version.cut.voice, version.marks.answer) is not None
 
 
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
