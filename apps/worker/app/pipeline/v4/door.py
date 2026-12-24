@@ -89,7 +89,7 @@ class Door:
         key = hashlib.sha256(json.dumps(words).encode()).hexdigest()[:32]
         self._asked[key] += 1
         name = f"{step}-{key}-{self._asked[key]}"
-        answer = self._memory.read(name)
+        answer = _kept(self._memory.read(name))
         if answer is None:
             provider = TracedProvider(self._provider, self._ctx, stage, step)
             result = await self._think(provider, step, about, question)
@@ -122,3 +122,20 @@ class Door:
     def _pay(self, cost_usd: float, tokens: int) -> None:
         self._ctx.analysis_cost_usd += cost_usd
         self._ctx.analysis_tokens += tokens
+
+
+def _kept(page: Any) -> dict[str, Any] | None:
+    """A page of the memory, when it is an answer as this door writes them. One that another
+    version wrote, or that the disk damaged, cannot be read: it is asked again."""
+    if page is None:
+        return None
+    try:
+        return {
+            "payload": page["payload"],
+            "links": [str(link) for link in page["links"]],
+            "tokens": int(page["tokens"]),
+            "cost_usd": float(page["cost_usd"]),
+        }
+    except (KeyError, TypeError, ValueError) as exc:
+        log.warning("v4.answer_not_read", error=type(exc).__name__)
+        return None

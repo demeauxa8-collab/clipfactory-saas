@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from structlog.testing import capture_logs
 
 from app.models import JobContext
 from app.pipeline.job_memory import JobMemory
@@ -153,3 +154,26 @@ def test_a_page_of_the_memory_cut_in_half_is_asked_again(open_door, tmp_path):
     page = next((tmp_path / "memory").glob("*.json"))
     page.write_text(json.dumps({"payload": 1})[:-4])
     assert ask(open_door(provider)) == {"n": 2}
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {},
+        [],
+        "an answer",
+        {"payload": {"n": 1}},
+        {"payload": {"n": 1}, "links": None, "tokens": 100, "cost_usd": 0.02},
+        {"payload": {"n": 1}, "links": [], "tokens": "many", "cost_usd": 0.02},
+        {"payload": {"n": 1}, "links": [], "tokens": 100, "cost_usd": None},
+    ],
+)
+def test_a_page_that_is_not_an_answer_is_asked_again_and_written_over(open_door, tmp_path, page):
+    """Kept by another version of the door, or damaged: it stops no attempt, and not every one."""
+    provider = Provider()
+    ask(open_door(provider))
+    next((tmp_path / "memory").glob("*.json")).write_text(json.dumps(page))
+    with capture_logs() as said:
+        assert ask(open_door(provider)) == {"n": 2}
+    assert [line["event"] for line in said] == ["v4.answer_not_read"]
+    assert ask(open_door(provider)) == {"n": 2} and len(provider.asked) == 2

@@ -31,7 +31,10 @@ class JobMemory:
     def read(self, name: str) -> Any:
         try:
             return json.loads((self.folder / f"{name}.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            log.warning("pipeline.memory_not_read", name=name, error=type(exc).__name__)
             return None
 
     def write(self, name: str, value: Any) -> None:
@@ -48,17 +51,21 @@ class JobMemory:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     def read_transcript(self, duration: float) -> Transcript | None:
+        """None when it was kept for a video of another length, or in a shape this version does
+        not write: the video is transcribed again."""
         kept = self.read("transcript")
-        if not kept or abs(kept["duration"] - duration) > SAME_VIDEO_SECONDS:
+        if kept is None:
             return None
-        raw = kept["transcript"]
-        return Transcript(
-            text=raw["text"],
-            words=[TranscriptWord(**word) for word in raw["words"]],
-            language=raw["language"],
-            sentences=[TranscriptSentence(**sentence) for sentence in raw["sentences"]],
-            asr_backend=raw["asr_backend"],
-        )
+        try:
+            if abs(kept["duration"] - duration) > SAME_VIDEO_SECONDS:
+                return None
+            raw = kept["transcript"]
+            words = [TranscriptWord(**word) for word in raw["words"]]
+            sentences = [TranscriptSentence(**sentence) for sentence in raw["sentences"]]
+            return Transcript(**{**raw, "words": words, "sentences": sentences})
+        except (KeyError, TypeError) as exc:
+            log.warning("pipeline.memory_not_read", name="transcript", error=type(exc).__name__)
+            return None
 
     def write_transcript(self, transcript: Transcript, duration: float) -> None:
         self.write("transcript", {"duration": duration, "transcript": asdict(transcript)})
