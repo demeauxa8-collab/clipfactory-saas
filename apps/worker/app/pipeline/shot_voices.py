@@ -54,6 +54,8 @@ _PASSING = 0.02  # somebody seen for a smaller share than this is not one of the
 # doubt. Measured on two talks checked by eye: six of the seven places where the wrong person was
 # named, or where nobody could tell, are under it, with 2 to 5 % of the speech.
 _DOUBT, _DOUBT_STEPS, _DOUBT_GAP_MS = 4.0, 8, 500
+# How well the voice of somebody who is never seen has to be told from each of the others.
+_ANOTHER_VOICE = 0.75
 _SURE = 1.5  # how much a voice leads, in log-odds, on a step that may teach
 _CUE_LEAST, _CUE_MOST = 40, 3.0  # steps that teach small lips; the most one proof is worth
 
@@ -62,7 +64,6 @@ class Heard:
     """The sound of the source: at every step whether somebody speaks, and how it sounds."""
 
     def __init__(self, windows: Iterable[tuple[float, Sequence[Sequence[float]]]]) -> None:
-        self._windows = [(start, len(rows)) for start, rows in windows if len(rows)]
         rows_of = [(start, rows) for start, rows in windows if len(rows)]
         levels = sorted(row[0] for _, rows in rows_of for row in rows)
         low, high = (levels[int((len(levels) - 1) * share)] if levels else 0.0
@@ -424,13 +425,10 @@ def who_speaks(
             elif set(talk) <= set(quiet):
                 taught[nobody].append(step)
     if nobody in taught:
-        # Lips that were not well seen look silent too: another voice has to be heard.
-        apart = max((
-            told_apart(heard, taught[nobody], taught[who]) or 0.0 for who in range(people)
-            if taught[who]), default=0.0)
+        # Lips that were not well seen look silent too: it has to be a voice none of them has.
         others = [told_apart(heard, taught[nobody], taught[who]) or 0.0
                   for who in range(people) if taught[who]]
-        if not others or min(others) < 0.75 or apart < 0.75:
+        if min(others, default=0.0) < _ANOTHER_VOICE:
             del taught[nobody]
     states = [*range(people), *([nobody] if nobody in taught else [])]
     costs = _changes(heard, cuts)

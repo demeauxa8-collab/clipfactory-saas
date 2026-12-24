@@ -10,13 +10,10 @@ seem to be.
 The faces are measured by ``native/facemap``, once for the whole source at a few pictures a
 second, then at every picture inside the passages that will be cut (``spans``). What was
 measured stays in ``workdir``: a second call only measures what is new.
-
-``python -m app.pipeline.shot_plans VIDEO --out plans.json`` does the same from a terminal.
 """
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import gzip
 import inspect
@@ -36,13 +33,7 @@ from ..settings import get_settings
 from .face_map import Face, _merge
 from .ffmpeg import _run, probe_media
 from .shot_cameras import find_people
-from .shot_frames import (
-    SIZES,
-    Crop,
-    Head,
-    Picture,
-    parts,
-)
+from .shot_frames import SIZES, Crop, Head, Picture, parts
 from .shot_people import find_scenes, persons_of, who_matters
 from .shot_reading import (
     LEAST_FACES,
@@ -138,7 +129,7 @@ def _speaks(turns: Sequence[tuple[float, float, str]], start: float, end: float)
     if len(ranked) > 1 and UNKNOWN not in (ranked[0][0], ranked[1][0]) \
             and ranked[1][1] >= max(_SECOND_VOICE, _SECOND_SHARE * total):
         return BOTH
-    return ranked[0][0] if ranked[0][1] >= 0.5 * total or len(ranked) > 1 else UNKNOWN
+    return ranked[0][0]
 
 
 def _neutral(number: int) -> str:
@@ -323,7 +314,7 @@ def _picture(ms: float) -> float:
 
 
 def _note(shot: dict[str, Any], camera: dict[str, Any], turns: Sequence[tuple]) -> str:
-    if shot["speaks"] in (UNKNOWN, BOTH, "") or camera["who"] in (BOTH, UNKNOWN):
+    if shot["speaks"] in (UNKNOWN, BOTH) or camera["who"] in (BOTH, UNKNOWN):
         return ""
     return "" if shot["speaks"] == camera["who"] else f"on entend {shot['speaks']}, hors champ"
 
@@ -494,7 +485,6 @@ async def _named(reading: Reading, source: str, workdir: Path, ask: Ask | None) 
         return neutral
     try:
         pages, labels = await _boards(reading, source, workdir)
-        (workdir / "cameras.json").write_text(json.dumps(labels))
         call = (ask if inspect.iscoroutinefunction(ask) else
                 lambda *a, **k: asyncio.to_thread(ask, *a, **k))
         answer = _object(await call(_SYSTEM, _QUESTION, images=[str(page) for page in pages]))
@@ -639,20 +629,3 @@ async def plans_from(
     if ask is not None:  # the people may have been joined otherwise
         await asyncio.to_thread(_listen, reading, turns)
     return await asyncio.to_thread(write_plans, reading, named)
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="The shot map of a video, as plans.json")
-    parser.add_argument("video")
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--workdir")
-    parser.add_argument("--span", action="append", metavar="FROM:TO", help="seconds")
-    options = parser.parse_args()
-    spans = [tuple(map(float, span.split(":"))) for span in options.span or []] or None
-    folder = options.workdir or f"{options.out}.work"
-    plans = asyncio.run(read_plans(options.video, workdir=folder, spans=spans))
-    Path(options.out).write_text(json.dumps(plans, ensure_ascii=False, indent=0))
-
-
-if __name__ == "__main__":
-    main()

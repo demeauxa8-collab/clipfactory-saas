@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from functools import lru_cache
 from typing import Any
@@ -114,7 +114,7 @@ def sentences_of(words: Transcript | Iterable[Any]) -> list[Sentence]:
                 here.append(Piece(letters, said, start, end, shown.isupper(), "", joined, quoted))
                 joined = ""
         if mark and here:
-            here[-1] = Piece(**{**here[-1].__dict__, "mark": mark})
+            here[-1] = replace(here[-1], mark=mark)
         if "»" in text or "”" in text:
             quoted = False
         if mark and _ENDS.search(mark):
@@ -304,15 +304,6 @@ _OPENERS = {
     "aujourd", "hui", "du", "coup", "first", "so", "well", "and", "but", "now", "right", "yes",
     "no", "yeah", "listen", "look", "tell", "me", "ca", "va", "comment", "vas", "y",
 }
-_COMPLEMENTS = {
-    "de", "d", "du", "des", "à", "au", "avec", "chez", "pour", "par", "sur", "sans", "contre",
-    "comme", "que", "qu", "ou", "le", "la", "les", "l", "un", "une", "ce", "cet", "cette", "son",
-    "sa", "notre", "votre", "leur", "petit", "petite", "grand", "grande", "jeune", "vieux", "est",
-    "appelle", "appelles", "appelait", "appelé", "appelée", "nommé", "nommée", "prénom", "vu",
-    "connais", "connaît", "connaissez", "connaissais", "entre", "selon", "via", "dont",
-    "of", "with", "by", "for", "the", "about", "named", "called", "from", "than", "like", "is",
-    "was", "know", "met",
-}
 _ABOUT_THEM = {"il", "elle", "ils", "elles", "lui", "qui", "que", "dont", "he", "she", "who",
                "they", "his", "her"}
 _THEIR_VERBS = {"a", "est", "était", "avait", "fait", "va", "is", "was", "has", "had", "did"}
@@ -467,8 +458,6 @@ def calls(
             continue
         if not (last.mark or not ahead) or not _calls_out(sentence, found):
             continue
-        if previous is not None and previous.said in _COMPLEMENTS and not _opens(behind):
-            continue
         if ahead and ahead[0].said in _THEIR_VERBS and not (
                 len(ahead) > 1 and ahead[1].joined == "-"):
             continue  # "Paul, est venu", not "Paul, est-ce que…"
@@ -479,16 +468,6 @@ def calls(
             near += after[:_AROUND - len(near)]
         if _speaks_to(near) or (ahead and ahead[0].plain in _ASKED_TO):
             yield call(CALLED, 0.8)
-
-
-def _opens(behind: Sequence[Piece]) -> bool:
-    """Only opening words since the last mark."""
-    clause = []
-    for piece in reversed(behind):
-        if piece.mark:
-            break
-        clause.append(piece.plain)
-    return all(word in _OPENERS for word in clause)
 
 
 def _listed(sentence: Sentence, found: Found) -> bool:
