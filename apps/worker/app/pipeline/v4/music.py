@@ -31,7 +31,7 @@ from .voice import MAX_WAIT, Voice, lay
 CATALOGUE = "catalogue.json"
 TAIL = 1.5  # seconds: at least that much of it after the last word
 ONE_BREATH = 2.0  # seconds: an answer said faster than this is heard bare
-LEAST_BARS = 4  # a shorter loop is heard as a loop
+SHORTEST_LOOP = 7.0  # seconds: a shorter one is heard as a loop
 SHORTEST = 0.3  # seconds: under this, a piece of music is a noise
 HUSH = 0.15  # seconds: a silence that ends this near the answer is the one before it
 
@@ -183,10 +183,10 @@ def under(
 
 
 def _best_fall(beat: Beat, hit: float) -> float:
-    """The first place of the file with enough music before it, or enough bars to go round."""
+    """The first place of the file with enough music before it, or enough whole bars to go round."""
     for fall in beat.falls:
         room = fall - beat.begins
-        if room >= hit or room / beat.bar + 1e-3 >= LEAST_BARS:
+        if room >= hit or math.floor(room / beat.bar + 1e-3) * beat.bar >= SHORTEST_LOOP:
             return fall
     return max(beat.falls)
 
