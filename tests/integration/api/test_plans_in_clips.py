@@ -6,6 +6,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 from app.services import billing, credits
+from apply_schema import play_migrations
 from test_billing_webhooks import (  # noqa: F401
     P1,
     P2,
@@ -37,8 +38,7 @@ pytestmark = [
 
 async def run(pool, files):
     async with pool.acquire() as conn:
-        for file in files:
-            await conn.execute(file.read_text())
+        await play_migrations(conn, files)
 
 
 async def account(pool, *grants, confirmed=False):
