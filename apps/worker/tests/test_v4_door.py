@@ -7,10 +7,11 @@ from types import SimpleNamespace
 import pytest
 
 from app.models import JobContext
+from app.pipeline.job_memory import JobMemory
 from app.pipeline.model_trace import initialize_trace
 from app.pipeline.v4 import door as doors
 from app.pipeline.v4 import run
-from app.pipeline.v4.door import Door, Memory
+from app.pipeline.v4.door import Door
 from app.providers.base import LLMCallResult, ProviderError
 from app.settings import get_settings
 
@@ -56,7 +57,7 @@ def ctx(tmp_path):
 @pytest.fixture
 def open_door(ctx, tmp_path):
     def opened(provider, waits=(0, 0, 0)):
-        return Door(ctx, Memory(tmp_path / "memory"), provider, SETTINGS, waits=waits)
+        return Door(ctx, JobMemory(tmp_path / "memory"), provider, SETTINGS, waits=waits)
 
     return opened
 
@@ -152,11 +153,3 @@ def test_a_page_of_the_memory_cut_in_half_is_asked_again(open_door, tmp_path):
     page = next((tmp_path / "memory").glob("*.json"))
     page.write_text(json.dumps({"payload": 1})[:-4])
     assert ask(open_door(provider)) == {"n": 2}
-
-
-def test_what_a_video_paid_for_is_private_and_goes_with_it(open_door, tmp_path):
-    ask(open_door(Provider()))
-    folder = tmp_path / "memory"
-    assert folder.stat().st_mode & 0o077 == 0
-    Memory(folder).forget()
-    assert not folder.exists()

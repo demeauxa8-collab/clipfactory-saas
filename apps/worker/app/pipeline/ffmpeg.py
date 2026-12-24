@@ -1036,6 +1036,48 @@ async def fetch_audience_heatmap(url: str, out_dir: str) -> list[dict[str, float
     return points
 
 
+# ---------------- download: what the page of the video says ----------------
+
+_PAGE_FIELDS = (
+    "title,channel,uploader,channel_follower_count,upload_date,description,chapters,"
+    "language,heatmap"
+)
+
+
+async def fetch_page_info(url: str, out_dir: str) -> dict[str, Any]:
+    """What the page of the video says of it: title, channel, description, chapters. {} when it
+    cannot be read, like everything that is only a bonus here.
+
+    One question to YouTube instead of three: the curve and the language come with it, and are left
+    where ``fetch_audience_heatmap`` and ``fetch_source_language`` look before they ask. A failure
+    leaves nothing there, and each of them then asks for itself.
+    """
+    settings = get_settings()
+    cmd = [settings.yt_dlp_bin, "--skip-download", "--no-playlist", "--quiet", "--no-warnings",
+           "--print", f"%(.{{{_PAGE_FIELDS}}})j"]
+    if settings.yt_dlp_cookies_from_browser:
+        cmd += ["--cookies-from-browser", settings.yt_dlp_cookies_from_browser]
+    try:
+        code, stdout, _ = await _run([*cmd, url], timeout_seconds=HEATMAP_TIMEOUT_SECONDS)
+        info = json.loads(stdout) if code == 0 else None
+    except (FFmpegError, ValueError):
+        info = None
+    if not isinstance(info, dict):
+        return {}
+    curve, language = info.pop("heatmap", None), info.pop("language", None)
+    for name, found in (
+        (HEATMAP_CACHE_FILENAME, {"points": curve if isinstance(curve, list) else None}),
+        (LANGUAGE_CACHE_FILENAME, {"language": normalize_language_code(language)}),
+    ):
+        cache = Path(out_dir) / name
+        if not cache.exists():
+            try:
+                cache.write_text(json.dumps(found), encoding="utf-8")
+            except OSError:
+                pass
+    return info
+
+
 # ---------------- download: spoken language (ASR hint) ----------------
 
 LANGUAGE_CACHE_FILENAME = "language.json"

@@ -1,21 +1,15 @@
-"""The editor's one door to the models, and the memory of what a video already paid for.
-
-An attempt can stop half way: the worker restarts, a provider goes away. The next one starts from
-the same transcript, so it asks the same questions in the same words. Every answer is kept until the
-video ends for good, and read back instead of being bought twice.
-"""
+"""The editor's one door to the models. What a video paid for is never bought twice: the next
+attempt starts from the same transcript, asks the same questions in the same words, and reads its
+answers back from the memory of the job."""
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
 import json
-import os
-import shutil
 import time
 from collections import Counter
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
 import structlog
@@ -24,6 +18,7 @@ from ...models import JobContext
 from ...providers.base import LLMCallResult, LLMProvider, ProviderError
 from ...settings import Settings
 from ..failures import account_refused, provider_unavailable
+from ..job_memory import JobMemory
 from ..model_trace import TracedProvider
 from .campaign import SEARCHES
 from .run import OPENING, Step
@@ -36,33 +31,6 @@ PATIENCE = 900.0  # seconds after which one question is not asked again
 CAMPAIGN_EFFORT, CAMPAIGN_TOKENS = "medium", 20_000
 
 
-class Memory:
-    """The papers of one video, kept from one attempt to the next. A disk that fails costs money,
-    never the video: what cannot be read is asked again."""
-
-    def __init__(self, folder: Path) -> None:
-        self.folder = folder
-
-    def read(self, name: str) -> Any:
-        try:
-            return json.loads((self.folder / f"{name}.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
-
-    def write(self, name: str, value: Any) -> None:
-        path = self.folder / f"{name}.json"
-        half = path.with_suffix(".half")
-        try:
-            self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-            half.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-            os.replace(half, path)
-        except (OSError, ValueError) as exc:
-            log.warning("v4.memory_not_written", name=name, error=type(exc).__name__)
-
-    def forget(self) -> None:
-        shutil.rmtree(self.folder, ignore_errors=True)
-
-
 class Door:
     """Every question of the editor and of the campaign, to the model that answers it. The price of
     an answer is counted on the video even when it is read back: it was paid for."""
@@ -70,7 +38,7 @@ class Door:
     def __init__(
         self,
         ctx: JobContext,
-        memory: Memory,
+        memory: JobMemory,
         provider: LLMProvider,
         settings: Settings,
         *,
