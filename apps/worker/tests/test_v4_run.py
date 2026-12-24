@@ -9,7 +9,7 @@ from montage_story import EPISODE
 from v4_story import material
 
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import music, opening, run, timeline
+from app.pipeline.v4 import ideas, music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.providers.base import ProviderError
 
@@ -292,6 +292,28 @@ def test_a_second_cut_may_put_back_what_the_first_one_wrongly_took_out():
     told, papers = edited(Clumsy())
     for version in (v for story in told for v in story.versions):
         assert len(version.cut.voice.spoken) == 36, papers[f"voice/{version.name}"][-1]["refused"]
+
+
+def test_an_opening_that_borrows_the_words_of_another_story_does_not_make_a_second_clip_of_them():
+    """A passage comes with some air around it, and the next story may live in that air."""
+
+    class Neighbour(Model):
+        def opening(self, text):
+            if NAMES[2] not in _data(text)["clip_pour_l_instant"]["on_entend"]:
+                return super().opening(text)
+            voice = [words(1, 6), words(1, 4, 5), words(1, 7, 9)]
+            return {"answer": words(1, 9), "strongest": [words(1, 6)],
+                    "openings": [{"kind": "emprunté", "voice": voice}]}
+
+        def title(self, text):
+            clips = _data(text)["clips"]
+            return {"clips": [{"id": c["id"], "textes": [{"texte": t} for t in TITLES[0]]}
+                              for c in clips]}
+
+    told, _ = edited(Neighbour())
+    assert len(told) == 2
+    first, second = ([v.cut.voice for v in story.versions] for story in told)
+    assert all(ideas.alike(a, b) <= ideas.MAX_SAME_WORDS for a in first for b in second)
 
 
 def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():

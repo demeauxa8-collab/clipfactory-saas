@@ -188,12 +188,26 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
         found = await together(
             *(tell(desk, n, scripts[n], strength[n], hands[n], versions=versions) for n in batch)
         )
-        told += [story for story in found if story.versions]
+        for story in found:
+            story.versions = [clip for clip in story.versions if not _repeats(clip, told)]
+            if story.versions:
+                told.append(story)
     if not told:
         raise desk.nothing("no voice was accepted")
     told.sort(key=lambda s: -s.strength)
     await present(desk, [story.versions for story in told], who=who)
     return told
+
+
+def _repeats(clip: Version, told: Sequence[Story]) -> bool:
+    """It says what a story already told says. The scripts of a batch were chosen apart from one
+    another, but an opening may fetch its words in the air around its passage, where the next
+    story lives."""
+    return any(
+        ideas.alike(clip.cut.voice, other.cut.voice) > ideas.MAX_SAME_WORDS
+        for story in told
+        for other in story.versions
+    )
 
 
 # --- read -----------------------------------------------------------------------
