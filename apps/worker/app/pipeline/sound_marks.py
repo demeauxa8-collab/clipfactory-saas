@@ -48,7 +48,7 @@ _RUMBLE_HZ = 90
 _SILENT = 1e-10  # power of digital silence: -100 dB, the zero of the envelope
 
 
-async def _decode(source: str, workdir: str) -> str:
+async def decode_sound(source: str, workdir: str) -> str:
     """The whole source in 16-bit mono samples, on disk. The caller removes the file."""
     descriptor, path = tempfile.mkstemp(suffix=".wav", prefix="sound_", dir=workdir)
     os.close(descriptor)
@@ -66,7 +66,7 @@ async def _decode(source: str, workdir: str) -> str:
         raise
 
 
-def _envelope(path: str) -> bytes:
+def envelope_of(path: str) -> bytes:
     """One byte per 10 ms, (dB + 100) * 2: 0 is digital silence, 200 is full scale."""
     out = bytearray()
     with wave.open(path, "rb") as sound:
@@ -86,9 +86,9 @@ async def read_envelope(source: str, workdir: str) -> bytes:
 
     Raises FFmpegError when the source has no readable sound: there is nothing to edit then.
     """
-    path = await _decode(source, workdir)
+    path = await decode_sound(source, workdir)
     try:
-        return await asyncio.to_thread(_envelope, path)
+        return await asyncio.to_thread(envelope_of, path)
     finally:
         Path(path).unlink(missing_ok=True)
 
@@ -759,7 +759,7 @@ def _write(kept: list[tuple[_Moment, float]], people: int) -> list[dict]:
 def _marks(
     path: str, transcript: Transcript, heard: _Heard, limit: int
 ) -> list[dict]:
-    data = _envelope(path)
+    data = envelope_of(path)
     envelope, threshold = np.frombuffer(data, np.uint8).astype(int), Loudness(data).threshold
     breaths = _breaths(envelope, threshold)
     if not breaths or limit < 1:
@@ -788,7 +788,7 @@ async def read_marks(
         return []
     path = None
     try:
-        path = await _decode(source, workdir)
+        path = await decode_sound(source, workdir)
         heard = await _hear(path, workdir, limit // 3)
         return await asyncio.to_thread(_marks, path, transcript, heard, limit)
     except (FFmpegError, OSError, ValueError, ArithmeticError, wave.Error) as exc:

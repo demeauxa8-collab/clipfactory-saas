@@ -2,8 +2,10 @@
 # Builds the worker's native tools into native/bin, which git ignores. macOS only.
 #   facemap    where the faces are, with Apple's Vision framework
 #   soundmap   where somebody laughs, with Apple's SoundAnalysis framework
+#   wordmap    when each word is said, with Apple's Speech framework (macOS 26)
 # Nothing depends on them to run: without facemap, clips are framed as before; without
-# soundmap, the sound marks of an episode miss its laughs.
+# soundmap, the sound marks of an episode miss its laughs; without wordmap, words keep the
+# times of the transcription, set right by the sound alone.
 set -euo pipefail
 
 worker="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,7 +22,7 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 failed=0
-for tool in facemap soundmap; do
+for tool in facemap soundmap wordmap; do
   source="$worker/native/$tool/main.swift"
   target="$worker/native/bin/$tool"
   if [ -x "$target" ] && [ "$target" -nt "$source" ] && [ "$target" -nt "$0" ]; then

@@ -365,6 +365,8 @@ if __name__ == "__main__":
         WORKER_DIR / "native/bin/facemap", run, "clips are framed without it"))
     check("Sound map", lambda: native_tool_state(
         WORKER_DIR / "native/bin/soundmap", run, "the sound marks miss the laughs"))
+    check("Word map", lambda: native_tool_state(
+        WORKER_DIR / "native/bin/wordmap", run, "clips are cut on the times of the transcription"))
     check("yt-dlp", yt_dlp_freshness_check)
     check("YouTube", youtube_check)
     check("Services", services_check)
