@@ -30,12 +30,13 @@ from ..clip_store import (
     shown_again,
     store_files,
 )
+from ..dossier import keep_dossier, known_before
 from ..editorial import campaign_brief
 from ..ffmpeg import FFmpegError
 from ..job_memory import JobMemory
 from ..timeline_render import render_timeline_candidate
 from ..trial_preview import render_trial_preview
-from .campaign import Page, prepare
+from .campaign import Page, corrected, prepare
 from .door import Door
 from .episode import doubtful, read_episode, recognised
 from .material import Material, named
@@ -80,11 +81,18 @@ async def make_clips(
 
     door = Door(ctx, memory, provider, settings)
     await follow("analyzing", "edit_research")
+    known, by_owner = await known_before(pool, ctx, memory)
     campaign = await prepare(
-        m, Page.from_info(ctx.page), campaign_brief(ctx.campaign), door.campaign, today=ctx.sent_on
+        m,
+        Page.from_info(ctx.page),
+        campaign_brief(ctx.campaign),
+        door.campaign,
+        today=ctx.sent_on,
+        known=known,
     )
-    campaign = recognised(campaign, persons, m.transcript)
+    campaign = recognised(corrected(campaign, by_owner), persons, m.transcript)
     report["campaign"] = campaign.record()
+    await keep_dossier(pool, ctx, campaign)
 
     def keep(name: str, value: Any) -> None:
         if not name.startswith("timeline/"):  # those go with their clips, in the manifests

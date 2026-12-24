@@ -160,6 +160,48 @@ def test_what_is_kept_reads_back_the_same():
     assert read(kept, links=[*sources, *(w["source"] for w in kept["works"])]) == found
 
 
+def test_what_is_kept_is_built_again_without_being_checked_again():
+    found = read()
+    kept = json.loads(json.dumps(found.record()))
+    assert c.Campaign.from_record(kept) == replace(found, said="")
+    for broken in ({}, {**kept, "people": [{"name": "Odile", "nickname": "?"}]}):
+        with pytest.raises((KeyError, TypeError)):
+            c.Campaign.from_record(broken)
+
+
+def test_the_next_video_of_the_channel_starts_from_what_does_not_belong_to_this_one():
+    owner = {"people": [{"name": "Basile Quéré", "role": "host", "voice": "personne 2",
+                         "facts": [{"says": "Il a tenu une boutique."}]},
+                        {**ANSWER["people"][1], "facts": []}]}
+    known = c.corrected(read(), owner).beyond_this_video()
+    assert [p.voice for p in known.people] == ["", ""]
+    assert [f.source for p in known.people for f in p.facts] == [c.OWNER]
+    assert read().beyond_this_video().people[1].facts == (
+        c.Fact("Elle a revendu sa maison.", READ),
+    )  # what the page and the video say is left with them
+
+
+def test_what_an_earlier_search_found_holds_without_being_found_again():
+    known = c.Campaign(
+        people=(c.Person("Basile Quéré", facts=(
+            c.Fact("Il a tenu une boutique.", c.OWNER), c.Fact("Il vit à Brest.", READ))),),
+        works=(c.Fact("Le jour où l'huissier a sonné.", "https://exemple.test/autre"),),
+    )
+    answer = {
+        "people": [person(facts=[
+            {"says": "Il a tenu une boutique.", "source": "owner"},
+            {"says": "Il vit à Brest.", "source": READ},
+            {"says": "Il a tout inventé.", "source": "owner"},
+        ])],
+        "works": [{"says": "L'huissier.", "source": "https://exemple.test/autre"}],
+    }
+    found = c.parse(answer, page=PAGE, m=M, given={}, known=known)
+    assert found.people[0].facts == known.people[0].facts  # nobody speaks for the owner
+    assert [work.says for work in found.works] == ["L'huissier."]
+    alone = c.parse(answer, page=PAGE, m=M, given={})
+    assert alone.people[0].facts == () == alone.works
+
+
 @pytest.mark.parametrize(
     "answer", [None, [], "x", {}, {"people": None}, {"people": {"name": "Basile Quéré"}}]
 )
@@ -213,7 +255,7 @@ def test_a_bug_or_a_cancelled_job_is_not_a_silence():
 
 
 def test_the_question_holds_the_page_the_voices_and_what_is_already_known():
-    _, asked = prepared(ANSWER, known={"people": ["Basile Quéré"]})
+    _, asked = prepared(ANSWER, known=read())
     text = asked[0][2]
     assert text["page_de_la_video"]["chaine"] == "Basile Quéré"
     assert text["etiquettes"] == ["Odile", "personne 1", "personne 2"]

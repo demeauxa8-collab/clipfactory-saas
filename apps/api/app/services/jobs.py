@@ -11,6 +11,7 @@ from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import queue as queue_svc
 from . import trial as trial_svc
+from . import video_links
 
 log = structlog.get_logger()
 
@@ -108,6 +109,17 @@ async def refuse_after_empty_videos(conn: asyncpg.Connection, user_id: str) -> N
         )
 
 
+async def campaign_for(
+    conn: asyncpg.Connection, *, user_id: str, campaign_id: str | None, source_url: str
+) -> str:
+    """The campaign the owner chose, else the one of the video itself."""
+    if campaign_id is None:
+        return await campaigns_svc.of_video(conn, user_id=user_id, source_url=source_url)
+    if await campaigns_svc.get_campaign(conn, user_id=user_id, campaign_id=campaign_id) is None:
+        raise JobError("campaign_not_found", "Campaign not found or not owned by you.")
+    return campaign_id
+
+
 def _row_to_job_out(row: asyncpg.Record) -> JobOut:
     return JobOut(
         id=str(row["id"]),
@@ -115,6 +127,8 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
         series_id=str(row["series_id"]) if row["series_id"] else None,
         series_position=row["series_position"],
         source_url=row["source_url"],
+        source_title=row["source_title"],
+        source_channel=row["source_channel"],
         target_clip_count=row["target_clip_count"],
         status=row["status"],
         current_step=row["current_step"],
@@ -139,7 +153,7 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
 
 _JOB_COLUMNS = """
     id, user_id, campaign_id, series_id, series_position, source_url,
-    target_clip_count, status, current_step,
+    source_title, source_channel, target_clip_count, status, current_step,
     duration_seconds, credits_estimated, credits_charged,
     error_code, error_message, failed_step, retry_count,
     transcription_cost_cents, analysis_tokens, vision_frames_count,
@@ -171,11 +185,10 @@ async def create_job(
                 f"Your plan allows up to {sub['max_clips_per_video']} clips per video.",
             )
 
-        campaign = await campaigns_svc.get_campaign(
-            conn, user_id=user_id, campaign_id=payload.campaign_id
+        source_url = video_links.plain(str(payload.source_url))
+        campaign_id = await campaign_for(
+            conn, user_id=user_id, campaign_id=payload.campaign_id, source_url=source_url
         )
-        if campaign is None:
-            raise JobError("campaign_not_found", "Campaign not found or not owned by you.")
 
         if await _concurrent_jobs(conn, user_id) >= int(sub["max_concurrent_jobs"]):
             raise JobError(
@@ -199,8 +212,8 @@ async def create_job(
             returning {_JOB_COLUMNS}
             """,
             user_id,
-            payload.campaign_id,
-            str(payload.source_url),
+            campaign_id,
+            source_url,
             payload.target_clip_count,
             # Announced now, reserved by the worker once the source is known to be usable.
             min(payload.target_clip_count, balance),

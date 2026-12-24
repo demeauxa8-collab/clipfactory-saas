@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -84,6 +84,8 @@ class Campaign(BaseModel):
     goal: str
     avoid_topics: list[str]
     example_hooks: list[str]
+    # "video": made for a video sent without a campaign, and named after it.
+    origin: Literal["owner", "video"]
     created_at: datetime
 
 
@@ -93,7 +95,7 @@ class Campaign(BaseModel):
 
 
 class JobCreate(BaseModel):
-    campaign_id: str
+    campaign_id: str | None = None  # without one, the video gets its own
     source_url: HttpUrl
     target_clip_count: int = Field(default=3, ge=1, le=3)
 
@@ -104,6 +106,9 @@ class JobOut(BaseModel):
     series_id: str | None = None
     series_position: int | None = None
     source_url: str
+    # Read on the page of the video once its turn has come.
+    source_title: str | None = None
+    source_channel: str | None = None
     target_clip_count: int
     status: JobStatus
     current_step: str | None = None
@@ -127,8 +132,37 @@ class JobOut(BaseModel):
     finished_at: datetime | None = None
 
 
+class DossierFact(BaseModel):
+    says: str = Field(min_length=1, max_length=260)
+
+
+class DossierPerson(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    role: Literal["host", "guest", "other"] = "other"
+    voice: str = Field(default="", max_length=60)  # what the map of the video calls them
+    known_for: str = Field(default="", max_length=90)
+    facts: list[DossierFact] = Field(default_factory=list, max_length=5)
+
+
+class DossierChanges(BaseModel):
+    """What the owner of a video puts right in what was found about it. The limits are those of
+    the worker (pipeline/v4/campaign.py); a field left out stays as it was."""
+
+    people: list[DossierPerson] | None = Field(default=None, max_length=5)
+    stars: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(
+        default=None, max_length=2
+    )
+    audience: str | None = Field(default=None, max_length=400)
+    words: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(
+        default=None, max_length=12
+    )
+    avoid: list[Annotated[str, Field(min_length=1, max_length=260)]] | None = Field(
+        default=None, max_length=8
+    )
+
+
 class SeriesCreate(BaseModel):
-    campaign_id: str
+    campaign_id: str | None = None
     source_urls: list[HttpUrl] = Field(min_length=2, max_length=5)
     target_clip_count: int = Field(default=3, ge=1, le=3)
 
