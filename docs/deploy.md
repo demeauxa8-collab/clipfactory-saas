@@ -168,6 +168,19 @@ Supabase → **Authentication → URL Configuration** → add to the redirect al
 
 Without this, the magic-link callback returns "Invalid redirect" in prod.
 
+**Site URL** is the address of the site, with no path and no final slash. The two sign-in
+e-mails (**Authentication → Email Templates → Magic link or OTP**, and **Confirm sign up**,
+which a new address receives) both link to:
+
+```html
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&next={{ .RedirectTo }}">
+```
+
+The link then opens in any browser, the one inside a mail app included. With
+`{{ .ConfirmationURL }}` it only signs in the browser that asked for it. Put the site online
+first, then change the templates: a callback that does not know `token_hash` refuses the link.
+To go back, put `{{ .ConfirmationURL }}` in again; the callback still accepts it.
+
 ### Step 7.c — Sign-up protection (before the trial opens)
 
 The trial is granted when an address is confirmed (`on_auth_user_email_confirmed`),

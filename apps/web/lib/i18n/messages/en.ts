@@ -495,6 +495,13 @@ export const en: Messages = {
       },
     },
   },
+  login: {
+    linkExpired:
+      "This link no longer works: it can be used once, within an hour. Give us your email again and we'll send you a new one.",
+    failed: "We couldn't sign you in. Try again, or ask for an email link.",
+    emailNotSent:
+      "We can't send the email right now. Sign in with Google, or try again in a few minutes.",
+  },
   errors: {
     network: "ClipFactory cannot be reached. Check your connection, then try again.",
     session: "Your session expired. Sign in again, then try again.",
