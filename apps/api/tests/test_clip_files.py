@@ -44,7 +44,7 @@ def clip_row(monkeypatch: pytest.MonkeyPatch):
     state = {"row": owned_row(), "tracked": []}
 
     class Connection:
-        async def fetchrow(self, sql, clip_id, user_id):
+        async def fetchrow(self, sql, clip_id, user_id, version):
             assert "c.user_id = $2" in sql
             assert "trial_entitlements" in sql
             return state["row"]

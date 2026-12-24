@@ -1,14 +1,16 @@
 import re
 import unicodedata
+from typing import Annotated
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..schemas import ClipDownloadUrl, ClipPreviewUrl
+from ..schemas import VERSIONS_MAX, ClipDownloadUrl, ClipOut, ClipPreviewUrl, ClipVersionChoice
 from ..services import analytics
+from ..services import clips as clips_svc
 from ..services.storage import presigned_get_url
 
 router = APIRouter(prefix="/clips", tags=["clips"])
@@ -17,19 +19,26 @@ DOWNLOAD_TTL_SECONDS = 600
 PREVIEW_TTL_SECONDS = 600
 DOWNLOAD_NAME_MAX = 80
 
-# A clip owned by the caller, with what its file name and the trial lock need. Its
-# row exists once the file is rendered, checked and stored, so it can be watched
-# while the video's other clips are still being made.
+VersionNumber = Annotated[int | None, Query(ge=1, le=VERSIONS_MAX)]
+
+# A clip owned by the caller, with what its file name and the trial lock need: in the
+# version in use, or in the one asked for. Its row exists once the file is rendered,
+# checked and stored, so it can be watched while the video's other clips are still being made.
 # An account on the trial (trial_entitlements) is only ever given links to the marked
 # copy of its clips: whatever a link plays, it also saves.
 _OWNED_CLIP_SQL = """
-    select c.r2_key, c.preview_r2_key, c.idx, c.title, cp.name as campaign_name,
+    select case when $3::int is null then c.r2_key
+                else asked.version ->> 'r2_key' end as r2_key,
+           case when $3::int is null then c.preview_r2_key
+                else asked.version ->> 'preview_r2_key' end as preview_r2_key,
+           c.idx, c.title, cp.name as campaign_name,
            exists (select 1 from trial_entitlements t where t.user_id = c.user_id)
              as trial_locked
       from clips c
       join jobs j on j.id = c.job_id
       left join campaigns cp on cp.id = j.campaign_id
-     where c.id = $1 and c.user_id = $2
+     cross join lateral (select c.versions -> ($3::int - 1) as version) asked
+     where c.id = $1 and c.user_id = $2 and ($3::int is null or asked.version is not null)
 """
 
 
@@ -38,21 +47,29 @@ def _slug(text: str | None, limit: int) -> str:
     return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:limit].strip("-")
 
 
-def download_filename(campaign_name: str | None, idx: int, title: str | None) -> str:
-    """clipsfactory-<campaign>-<NN>-<title>.mp4: ASCII, 80 characters at most."""
-    parts = ["clipsfactory", _slug(campaign_name, 24), f"{idx + 1:02d}"]
+def download_filename(
+    campaign_name: str | None, idx: int, title: str | None, version: int | None = None
+) -> str:
+    """clipsfactory-<campaign>-<NN>-<title>.mp4: ASCII, 80 characters at most. A version that
+    was asked for says so (<NN>-v2): both can sit in one folder."""
+    number = f"{idx + 1:02d}" + (f"-v{version}" if version else "")
+    parts = ["clipsfactory", _slug(campaign_name, 24), number]
     stem = "-".join(part for part in parts if part)
     room = DOWNLOAD_NAME_MAX - len(stem) - len("-.mp4")
     title_slug = _slug(title, room)
     return f"{stem}-{title_slug}.mp4" if title_slug else f"{stem}.mp4"
 
 
-async def _owned_clip(clip_id: UUID | str, user_id: str) -> asyncpg.Record:
+def _not_found() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
+
+
+async def _owned_clip(clip_id: UUID | str, user_id: str, version: int | None) -> asyncpg.Record:
     pool = get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(_OWNED_CLIP_SQL, str(clip_id), user_id)
+        row = await conn.fetchrow(_OWNED_CLIP_SQL, str(clip_id), user_id, version)
     if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="clip_not_found")
+        raise _not_found()
     return row
 
 
@@ -65,11 +82,11 @@ def _upgrade_required(message: str) -> HTTPException:
 
 @router.get("/{clip_id}/preview", response_model=ClipPreviewUrl)
 async def preview_clip(
-    clip_id: UUID, user: CurrentUser = Depends(current_user)
+    clip_id: UUID, user: CurrentUser = Depends(current_user), version: VersionNumber = None
 ) -> ClipPreviewUrl:
     """Inline playback for every owner, of the marked copy on the trial. Not a download:
     the file is served without an attachment header and no clip_download is tracked."""
-    row = await _owned_clip(clip_id, user.user_id)
+    row = await _owned_clip(clip_id, user.user_id, version)
     key = row["preview_r2_key"] if row["trial_locked"] else row["r2_key"]
     if key is None:  # made on a plan, whose payment has gone back since
         raise _upgrade_required("This clip was made on a paid plan.")
@@ -79,16 +96,18 @@ async def preview_clip(
 
 @router.get("/{clip_id}/download", response_model=ClipDownloadUrl)
 async def download_clip(
-    clip_id: UUID, user: CurrentUser = Depends(current_user)
+    clip_id: UUID, user: CurrentUser = Depends(current_user), version: VersionNumber = None
 ) -> ClipDownloadUrl:
-    row = await _owned_clip(clip_id, user.user_id)
+    row = await _owned_clip(clip_id, user.user_id, version)
     if row["trial_locked"]:
         raise _upgrade_required("Downloads come with a paid plan. The preview stays free.")
 
     url = presigned_get_url(
         row["r2_key"],
         expires_in=DOWNLOAD_TTL_SECONDS,
-        download_filename=download_filename(row["campaign_name"], row["idx"], row["title"]),
+        download_filename=download_filename(
+            row["campaign_name"], row["idx"], row["title"], version
+        ),
     )
     analytics.fire_and_forget(
         analytics.track_with_pool(
@@ -96,7 +115,35 @@ async def download_clip(
             event_name="clip_download",
             source="api",
             user_id=user.user_id,
-            properties={"clip_id": str(clip_id)},
+            properties={"clip_id": str(clip_id), "version": version},
         )
     )
     return ClipDownloadUrl(url=url, expires_in_seconds=DOWNLOAD_TTL_SECONDS)
+
+
+@router.post("/{clip_id}/version", response_model=ClipOut)
+async def choose_version(
+    clip_id: UUID, choice: ClipVersionChoice, user: CurrentUser = Depends(current_user)
+) -> ClipOut:
+    """Keep one of the versions of a clip. The others stay: the owner can change their mind."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        clip = await clips_svc.choose_version(
+            conn, user_id=user.user_id, clip_id=str(clip_id), version=choice.version
+        )
+    if clip is None:
+        raise _not_found()
+    analytics.fire_and_forget(
+        analytics.track_with_pool(
+            pool,
+            event_name="clip_version_chosen",
+            source="api",
+            user_id=user.user_id,
+            properties={
+                "clip_id": str(clip_id),
+                "version": choice.version,
+                "of": len(clip.versions),
+            },
+        )
+    )
+    return clip
