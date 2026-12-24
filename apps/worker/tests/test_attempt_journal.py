@@ -106,7 +106,7 @@ async def test_queued_database_job_runs_without_redis_delivery(monkeypatch):
     monkeypatch.setattr(main.redis_async, "from_url", lambda *a, **k: client)
     monkeypatch.setattr(main, "end_abandoned_attempts", AsyncMock(return_value=[]))
     monkeypatch.setattr(main, "claim_next_series_job", AsyncMock(return_value=None))
-    monkeypatch.setattr(worker_status, "disk_is_low", lambda: False)
+    monkeypatch.setattr(worker_status.DiskRoom, "is_low", AsyncMock(return_value=False))
 
     async def run(pool_arg, received, stop_arg, journal_arg):
         assert (pool_arg, received, stop_arg, journal_arg) == (pool, str(job_id), stop, journal)
