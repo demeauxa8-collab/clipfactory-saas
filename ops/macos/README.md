@@ -24,12 +24,18 @@ that port.
 - After a power loss: if FileVault prevents automatic login, unlock the Mac,
   then run `ops/macos/doctor.sh`.
 
-Full disk: with less than `MIN_FREE_DISK_GB` free, videos wait in the queue and
-`/health` turns `degraded`; they start again by themselves once there is room.
-Under twice as much, the worker first removes what finished videos left in its
-own folders (the closed list is `apps/worker/app/disk_room.py`), and nothing
-else. For the rest, `python3 ops/macos/disk_report.py` says in five lines what
-takes the room and what can be made again. It cannot write or remove anything.
+Several videos at once: `WORKER_CONCURRENCY=2` in `apps/worker/.env`, then restart the
+worker. It stays one service, which keeps one process per video, starts again the
+one that crashes and stops them all with it. Their logs share the same files.
+
+Full disk: with less than `MIN_FREE_DISK_GB` free for each video made at once,
+videos wait in the queue and `/health` turns `degraded`; they start again by
+themselves once there is room.
+`python3 ops/macos/disk_report.py` says in five lines what takes the room and
+what can be made again. It cannot write or remove anything: a person decides.
+With `DISK_CLEANING_ENABLED=true`, off by default, the worker makes room before
+that: under twice the floor it removes what finished videos left in its own
+folders (the closed list is `apps/worker/app/disk_room.py`), and nothing else.
 
 Delivered clips live in `STORAGE_LOCAL_DIR`. Keep at least 40 GB free. No
 automatic retention or backup is installed; connect an external disk and

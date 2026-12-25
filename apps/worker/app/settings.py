@@ -90,13 +90,17 @@ class Settings(BaseSettings):
 
     # ---------------- Worker ----------------
 
-    worker_concurrency: int = 1
+    # Videos made at once, each by its own process (side_by_side.py).
+    worker_concurrency: int = Field(default=1, ge=1)
     worker_tmp_dir: str = "/tmp/clipfactory"
     worker_state_dir: str = ""
     worker_poll_interval: int = 2
-    # With less free room than this, no video is started: a long one takes several GB,
-    # and a full disk would lose them one after the other.
+    # With less free room than this for each video made at once, none is started: a long one
+    # takes several GB, and a full disk would lose them one after the other.
     min_free_disk_gb: float = Field(default=10.0, ge=0)
+    # On: under twice that room, the worker removes the closed list of disk_room.py.
+    # Off: it removes nothing, a person decides (ops/macos/disk_report.py says what is there).
+    disk_cleaning_enabled: bool = False
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     # Defaults to the yt-dlp pinned in this environment (requirements.lock), so

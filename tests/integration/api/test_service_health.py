@@ -32,15 +32,18 @@ def service(db_pool, monkeypatch):
     return redis
 
 
-async def video(pool, account, status, error_code=None, *, ended="1 minute", queued="2 minutes"):
+async def video(pool, account, status, error_code=None, *, ended="1 minute", queued="2 minutes",
+                started=None):
+    over = status in ("completed", "failed", "canceled")
     async with pool.acquire() as conn:
         await conn.execute(
             """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
-                                 credits_estimated, status, error_code, queued_at, finished_at)
+                                 credits_estimated, status, error_code, queued_at, finished_at,
+                                 started_at)
                values ($1, $2, 'https://youtu.be/test', 3, 1, $3::job_status, $4,
-                       now() - $5::text::interval,
-                       case when $3 = 'queued' then null else now() - $6::text::interval end)""",
-            *account, status, error_code, queued, ended,
+                       now() - $5::text::interval, now() - $6::text::interval,
+                       now() - $7::text::interval)""",
+            *account, status, error_code, queued, ended if over else None, started,
         )
 
 
@@ -104,6 +107,23 @@ async def test_a_video_waiting_for_an_hour_turns_health_red(service, db_pool, ac
     assert await health.health() == {
         "status": "degraded", "worker": "ready", "videos": "late", "credit": "ok",
     }
+
+
+@pytest.mark.parametrize(
+    ("ahead", "videos"),
+    [
+        (("rendering", {"started": "30 minutes"}), "ok"),
+        (("completed", {"started": "80 minutes", "ended": "40 minutes"}), "ok"),
+        (("rendering", {"started": "61 minutes"}), "late"),
+        (("completed", {"started": "2 hours", "ended": "61 minutes"}), "late"),
+        (("canceled", {"ended": "5 minutes"}), "late"),  # its owner gave up: nobody worked
+    ],
+)
+async def test_a_long_queue_that_moves_is_not_an_outage(service, db_pool, account, ahead, videos):
+    status, times = ahead
+    await video(db_pool, account, status, queued="4 hours", **times)
+    await video(db_pool, account, "queued", queued="3 hours")
+    assert (await health.health())["videos"] == videos
 
 
 async def test_a_database_out_of_reach_turns_health_red(service, monkeypatch):

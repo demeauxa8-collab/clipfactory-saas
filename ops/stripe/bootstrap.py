@@ -174,7 +174,7 @@ class Bootstrap:
         return {
             "name": "ClipFactory",
             "business_profile": {
-                "privacy_policy_url": f"{self.web_base_url}/legal/privacy",
+                "privacy_policy_url": f"{self.web_base_url}/confidentialite",
                 "terms_of_service_url": f"{self.web_base_url}/cgv",
             },
             "default_return_url": f"{self.web_base_url}/app/billing",

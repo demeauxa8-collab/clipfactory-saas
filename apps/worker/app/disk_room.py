@@ -1,6 +1,7 @@
-"""Room on the disk, made before the videos have to wait.
+"""Room on the disk. Without enough of it the videos wait; with DISK_CLEANING_ENABLED, the worker
+makes some before that.
 
-A closed list, of what the worker itself wrote in its own folders and nobody will read again:
+It takes a closed list, of what it wrote itself in its own folders and nobody will read again:
 
     <WORKER_TMP_DIR>/<video>/<attempt>    the source, sound and renders of an attempt
     <WORKER_TMP_DIR>/<video>/memory       what an attempt leaves to the next one
@@ -90,13 +91,15 @@ class DiskRoom:
         self._next_cleaning = 0.0
 
     async def is_low(self) -> bool:
-        floor = get_settings().min_free_disk_gb * 1e9
+        settings = get_settings()
+        floor = settings.min_free_disk_gb * settings.worker_concurrency * 1e9
         try:
             free = self._free()
         except OSError as exc:
             log.warning("worker.disk.unreadable", error_type=type(exc).__name__)
             return False
-        if free < CLEAN_UNDER * floor and time.monotonic() >= self._next_cleaning:
+        due = free < CLEAN_UNDER * floor and time.monotonic() >= self._next_cleaning
+        if settings.disk_cleaning_enabled and due:
             self._next_cleaning = time.monotonic() + CLEANING_EVERY_SECONDS
             try:
                 await self._clean(CLEAN_UNDER * floor)

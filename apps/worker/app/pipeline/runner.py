@@ -900,7 +900,10 @@ async def _read_page(ctx: JobContext, memory: JobMemory) -> None:
 
 
 async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> str | None:
-    """Run one queued video to its end; returns its error code, None when delivered."""
+    """Run one queued video to its end; returns its error code, None when delivered.
+
+    "not_queued" is no ending: another worker has it, or it left the queue.
+    """
     settings = get_settings()
     log_ctx = log.bind(job_id=job_id)
     log_ctx.info("pipeline.start")
@@ -915,7 +918,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         job_row = await claim_job(conn, job_id, token=token)
     if job_row is None:
         log_ctx.info("pipeline.delivery_skipped", reason="not_queued")
-        return None
+        return "not_queued"
     user_id = str(job_row["user_id"])
     token = job_row["worker_id"]
     workdir = os.path.join(settings.worker_tmp_dir, job_id, token)

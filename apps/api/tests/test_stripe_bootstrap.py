@@ -159,7 +159,10 @@ def test_fresh_account_gets_plans_portal_and_webhook():
     assert features["subscription_cancel"]["mode"] == "at_period_end"
     assert features["invoice_history"] == {"enabled": True}
     assert portal["default_return_url"] == "https://www.example.com/app/billing"
-    assert portal["business_profile"]["terms_of_service_url"] == "https://www.example.com/cgv"
+    assert portal["business_profile"] == {  # the two French pages, for customers in France
+        "terms_of_service_url": "https://www.example.com/cgv",
+        "privacy_policy_url": "https://www.example.com/confidentialite",
+    }
 
     [endpoint] = fake.endpoints
     assert endpoint["url"] == "https://api.example.com/stripe/webhook"

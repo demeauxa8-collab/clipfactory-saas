@@ -334,7 +334,7 @@ Colonnes dans `jobs` (déjà créées en migration 0002 + ajouts 0003) :
 ## Concurrence et limites
 
 - Starter : 1 job concurrent par user
-- Worker : `WORKER_CONCURRENCY=1`
+- Worker : `WORKER_CONCURRENCY` vidéos à la fois (1 par défaut), un processus chacune
 - Retry budget par étape externe : **1** (LLM, vision), **2** par requête de transcription (après 2 s puis 10 s, pannes passagères seulement)
 - Pipeline story sur vidéo 30 min : cible totale **< 8 minutes wall-time** (transcription dominant)
 - Source téléchargée : supprimée avec le dossier de travail à la fin de chaque tentative (livrée ou échouée), sauf `KEEP_SOURCES=true` (déplacée dans `KEPT_SOURCES_DIR`)

@@ -58,7 +58,8 @@ async def worker_status() -> dict[str, str]:
 
 
 async def _videos() -> str:
-    """failing: one was lost by our fault. late: one has been waiting for an hour."""
+    """failing: one was lost by our fault. late: one has been waiting for an hour, and nothing
+    has moved since. A long queue that moves is a good day, not an outage."""
 
     async def lookup() -> tuple[bool, bool]:
         async with get_pool().acquire() as conn:
@@ -71,7 +72,12 @@ async def _videos() -> str:
                           exists (
                               select 1 from jobs
                                where status = 'queued'
-                                 and queued_at < now() - interval '1 hour') as late""",
+                                 and queued_at < now() - interval '1 hour')
+                          and not exists (
+                              select 1 from jobs
+                               where status <> 'canceled'
+                                 and greatest(started_at, finished_at)
+                                     > now() - interval '1 hour') as late""",
                 list(CUSTOMER_CAUSES),
             )
             return row["failing"], row["late"]

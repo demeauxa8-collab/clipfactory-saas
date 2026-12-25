@@ -31,6 +31,7 @@ def home(tmp_path, monkeypatch):
                 for folder in folders}
 
     monkeypatch.setattr(disk_report, "weigh", weigh)
+    monkeypatch.setattr(disk_report, "WORKER_ENV", tmp_path / "no.env")
     monkeypatch.setattr(disk_report.shutil, "disk_usage",
                         lambda _path: SimpleNamespace(free=9e9, total=500e9))
     return tmp_path
@@ -77,6 +78,19 @@ def test_five_lines_the_biggest_first_and_no_advice_on_what_nobody_can_vouch_for
     assert "films (40 Go), Library/Application Support/Editor (20 Go), tools (3 Go)" in last
     seen, not_looked_at = behind.split("Pas regardé : ")
     assert "films" not in seen and "Documents" not in lines + seen and "Documents" in not_looked_at
+
+
+@pytest.mark.parametrize(("written", "said"), [
+    ("", 10),
+    ("# WORKER_CONCURRENCY=3\nWORKER_CONCURRENCY=2\n", 20),
+    ("MIN_FREE_DISK_GB='15'\nWORKER_CONCURRENCY=2\n", 30),
+    ("MIN_FREE_DISK_GB=\nWORKER_CONCURRENCY=\n", 10),
+])
+def test_it_says_the_room_the_worker_really_keeps(home, monkeypatch, tmp_path, written, said):
+    env = tmp_path / "worker.env"
+    env.write_text(written)
+    monkeypatch.setattr(disk_report, "WORKER_ENV", env)
+    assert f"Sous {said} Go, les vidéos" in disk_report.report(home, busy="")
 
 
 def test_with_nothing_to_advise_it_says_so(home):

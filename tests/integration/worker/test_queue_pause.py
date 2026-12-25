@@ -131,7 +131,9 @@ async def test_videos_wait_while_the_disk_is_nearly_full_then_leave_alone(
     disk = SimpleNamespace(free=9e9)
     monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: disk)
     monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
-        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10,
+        worker_concurrency=1,
+        disk_cleaning_enabled=True))
     video = await queue_video(db_pool, account)
     await loop_bench.turn(lambda: loop_bench.redis.states, seconds=0.3)
     assert loop_bench.started == []
@@ -157,7 +159,9 @@ async def test_what_a_finished_video_left_makes_room_for_the_next_one(
     monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: SimpleNamespace(
         free=5e9 if left.exists() else 25e9))
     monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
-        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10,
+        worker_concurrency=1,
+        disk_cleaning_enabled=True))
     await loop_bench.turn(lambda: loop_bench.started)
     assert loop_bench.started == [video] and not left.exists()
     assert "paused" not in loop_bench.redis.states
@@ -233,6 +237,24 @@ async def test_an_empty_queue_asks_nothing_and_is_not_paused(
     await loop_bench.turn(another_one_left)
     assert loop_bench.started == [first, await sent[0]]
     assert loop_bench.asked == 2  # the next video is the one that asks: a silence, then an answer
+
+
+async def test_a_video_sent_right_after_the_look_at_the_queue_waits_for_the_answer_too(
+    db_pool, account, loop_bench, monkeypatch
+):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    first = await queue_video(db_pool, account)
+    loop_bench.outcomes = ["provider_unavailable"]
+    look, sent = worker_status.WorkerStatus._ask_the_provider, []
+
+    async def then_somebody_arrives(status):
+        await look(status)
+        if not sent:
+            sent.append(await queue_video(db_pool, account))
+
+    monkeypatch.setattr(worker_status.WorkerStatus, "_ask_the_provider", then_somebody_arrives)
+    await loop_bench.turn(lambda: len(loop_bench.started) == 2)
+    assert loop_bench.started == [first, *sent] and loop_bench.asked == 1
 
 
 async def test_only_an_outage_of_the_provider_is_asked_about(
