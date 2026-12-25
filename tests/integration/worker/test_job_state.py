@@ -10,6 +10,7 @@ from app.pipeline.job_state import (
     fail_job,
     renew_lease,
     reserve_clips,
+    restart_job,
     settle_clips,
 )
 from app.pipeline.runner import _set_status, run_job
@@ -183,6 +184,46 @@ async def test_only_delivered_clips_are_charged(db_pool, account, delivered):
     # Settled twice, charged once.
     assert await settle(db_pool, job_id, account[0], token) == delivered
     assert await balance(db_pool, account[0]) == 10 - delivered
+
+
+async def test_a_restarted_video_still_gets_all_it_asked(db_pool, account):
+    """The clip it made is paid: its share is that clip and what the account has left."""
+    await leave(db_pool, account[0], 3)
+    job_id = await new_job(db_pool, account)
+    token = (await claim(db_pool, job_id))["worker_id"]
+    assert await reserve(db_pool, job_id, account[0], token) == 3
+    await deliver(db_pool, job_id, account[0], 0)
+    async with db_pool.acquire() as conn:
+        assert await restart_job(conn, job_id=job_id, user_id=str(account[0]), token=token)
+    assert await balance(db_pool, account[0]) == 2
+    token = (await claim(db_pool, job_id))["worker_id"]
+    assert await reserve(db_pool, job_id, account[0], token) == 3
+    assert await balance(db_pool, account[0]) == 0
+
+
+async def test_clips_offered_for_a_video_are_not_taken_back_by_its_end(db_pool, account):
+    """Written by hand while it runs, with its id: they are not part of what it holds."""
+    job_id = await new_job(db_pool, account)
+    token = (await claim(db_pool, job_id))["worker_id"]
+    await reserve(db_pool, job_id, account[0], token)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, job_id)
+               values ($1, 2, 'manual_adjustment', $2)""",
+            account[0], job_id,
+        )
+    await deliver(db_pool, job_id, account[0], 0)
+    assert await settle(db_pool, job_id, account[0], token) == 1
+    assert await balance(db_pool, account[0]) == 10 + 2 - 1
+
+
+async def test_a_video_is_charged_only_with_the_transaction_that_ends_it(db_pool, account):
+    """Alone, the charge would stay when the end of the video is not written."""
+    job_id = await new_job(db_pool, account)
+    token = (await claim(db_pool, job_id))["worker_id"]
+    async with db_pool.acquire() as conn:
+        with pytest.raises(RuntimeError, match="transaction"):
+            await settle_clips(conn, job_id=job_id, user_id=str(account[0]), token=token)
 
 
 async def test_one_story_is_one_clip_whatever_its_versions(db_pool, account):
