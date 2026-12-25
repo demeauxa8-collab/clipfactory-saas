@@ -157,3 +157,38 @@ async def test_feedback_is_read_by_its_author_and_written_by_the_api(db_pool, ac
                     with pytest.raises(asyncpg.InsufficientPrivilegeError):
                         async with conn.transaction():
                             await conn.execute(write)
+
+
+async def test_what_a_client_reaches_without_the_api_is_this_list_and_nothing_else(db_pool):
+    """Supabase opens each new table and view to whoever holds the public key of the site. A table
+    is closed by its row rules, a view by reading with the rights of its reader."""
+    async with db_pool.acquire() as conn:
+        tables = await conn.fetch(
+            """select relname, relrowsecurity as by_row,
+                      (select string_agg(polcmd::text, '' order by polcmd)
+                         from pg_policy where polrelid = c.oid) as rules
+                 from pg_class c
+                where relnamespace = 'public'::regnamespace and relkind in ('r', 'p')"""
+        )
+        views = await conn.fetch(
+            """select relname from pg_class c
+                where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')
+                  and reloptions @> '{security_invoker=true}' is not true
+                  and (has_table_privilege('anon', oid, 'select')
+                       or has_table_privilege('authenticated', oid, 'select'))"""
+        )
+    assert [table["relname"] for table in tables if not table["by_row"]] == []
+    # r: read, a: add, w: change, d: delete. Their rows only, but for the plans.
+    assert {table["relname"]: table["rules"] for table in tables if table["rules"]} == {
+        "analytics_events": "ar",
+        "campaign_feedback": "r",
+        "campaigns": "adrw",
+        "clip_series": "r",
+        "clips": "r",
+        "credit_ledger": "r",
+        "jobs": "r",
+        "plan_definitions": "r",
+        "profiles": "rw",
+        "subscriptions": "r",
+    }
+    assert [view["relname"] for view in views] == ["public_stats"]
