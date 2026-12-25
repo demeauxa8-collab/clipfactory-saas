@@ -19,7 +19,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 from pathlib import Path
 
-from ..ffmpeg import FFmpegError, _run, time_limit
+from ..ffmpeg import FFmpegError, _run, time_limit, together
 from .timeline import VoicePiece
 
 RATE = 48_000
@@ -238,12 +238,12 @@ async def voice_track(
         if piece.tone is None:
             return await heard()
         tone = _TONES[piece.tone]
-        sound, *ear = await asyncio.gather(heard(tone), heard(_EAR), heard(f"{tone},{_EAR}"))
+        sound, *ear = await together(heard(tone), heard(_EAR), heard(f"{tone},{_EAR}"))
         plain, changed = map(heard_as, ear)
         gain = 10 ** ((plain - changed) / 20)
         return array("f", [x * gain for x in sound])
 
-    *sounds, room = await asyncio.gather(
+    *sounds, room = await together(
         *map(one, pieces), _room(pieces, source=source, workdir=workdir, ffmpeg_bin=ffmpeg_bin))
     room_db = decibels(power(room))
     if room:

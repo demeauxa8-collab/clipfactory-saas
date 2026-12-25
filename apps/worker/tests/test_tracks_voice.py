@@ -1,5 +1,6 @@
 """A cut of the voice is not heard, and moves nothing but its own edge."""
 
+import asyncio
 import math
 import random
 import shutil
@@ -9,6 +10,8 @@ from itertools import pairwise
 
 import pytest
 
+from app.pipeline.ffmpeg import FFmpegError
+from app.pipeline.tracks import voice
 from app.pipeline.tracks.sound import loudness
 from app.pipeline.tracks.timeline import VoicePiece
 from app.pipeline.tracks.voice import (
@@ -178,3 +181,27 @@ async def test_a_voice_on_the_phone_loses_its_lows_and_not_its_loudness(speech, 
     usual = max(steps[1300 * 48:1700 * 48] + steps[300 * 48:700 * 48])
     for edge in (1000, 2000):
         assert max(steps[(edge - 60) * 48:(edge + 60) * 48]) < 1.5 * usual
+
+
+@pytest.mark.parametrize(("tone", "through"), [(None, ""), ("phone", voice._EAR)])
+async def test_a_piece_that_cannot_be_read_stops_the_others(monkeypatch, tmp_path, tone, through):
+    """Left alone, they would still write in the folder of the clip while it is deleted."""
+    begun, put_away = [], []
+
+    async def decode(_source, *, start_s, through="", **_options):
+        begun.append((start_s, through))
+        try:
+            if (start_s, through) == broken:
+                raise FFmpegError("this piece cannot be read")
+            await asyncio.sleep(60)
+        finally:
+            await asyncio.sleep(0.01)
+            put_away.append((start_s, through))
+
+    monkeypatch.setattr(voice, "decode", decode)
+    pieces = [VoicePiece(0, 1000, 2000), VoicePiece(1000, 5000, 6000, tone=tone)]
+    broken = (4.88, through)
+    with pytest.raises(FFmpegError, match="cannot be read"):
+        await voice_track(pieces, source="source.mp4", frames=2 * RATE, workdir=str(tmp_path),
+                          ffmpeg_bin="ffmpeg")
+    assert broken in begun and sorted(put_away) == sorted(begun)
