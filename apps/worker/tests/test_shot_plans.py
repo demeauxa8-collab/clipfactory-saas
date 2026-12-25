@@ -5,15 +5,19 @@ one is in Swift and is not covered here.
 """
 
 import asyncio
+import gzip
 import json
+import os
 from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
-from interview_story import made, talk
+from interview_story import CAMERAS, HOST, Interview, made, talk
+from structlog.testing import capture_logs
 
 from app.pipeline import shot_plans
-from app.pipeline.shot_plans import BOTH, read_plans
+from app.pipeline.shot_plans import read_plans
+from app.pipeline.shot_reading import BOTH, letter
 
 
 def test_the_map_of_an_interview_nobody_named(tmp_path):
@@ -51,6 +55,34 @@ def test_a_frame_looks_at_the_right_person(tmp_path):
             for cx, cy, zoom in crops.values():
                 assert zoom >= 1 and 81 / 512 / zoom <= cx + 1e-3 <= 1 - 81 / 512 / zoom + 2e-3
                 assert 0.5 / zoom <= cy + 1e-3 <= 1 - 0.5 / zoom + 2e-3
+
+
+def test_a_camera_answers_the_same_way_in_all_its_shots(tmp_path):
+    """By name when it films several people, even while one of them is away. With the values
+    themselves when it films one person, or strangers that have no name to be told by."""
+    show = Interview([
+        ("guest", 30, 0), ("wide", 8, 1), ("crowd", 1.4, 0), ("host", 20, 1), ("wide", 9, 0),
+        ("crowd, one away", 1.4, 0), ("guest", 45, 0), ("wide, guest away", 8, 1),
+        ("guest", 60, 0), ("host", 6, 1),
+    ], cameras={
+        "wide, guest away": {HOST: CAMERAS["wide"][HOST]},
+        "crowd": {3: (0.3, 0.3), 4: (0.7, 0.3)}, "crowd, one away": {3: (0.3, 0.3)},
+    }, clothes={
+        3: ((90, 110, 150), (90, 112, 150), (90, 160, 100)),
+        4: ((160, 140, 110), (170, 140, 120), (110, 100, 170)),
+    })
+    plans = made(show, tmp_path)
+    shots = {row[2]: shot for row, shot in zip(show.shots, plans["shots"], strict=True)}
+    both, away = shots["wide"], shots["wide, guest away"]
+    assert away["camera"] == both["camera"]
+    for key in ("crops", "eyes_y", "face_y", "zoom_max"):
+        assert set(away[key]) == set(both[key]) == {"personne 1", "personne 2"}
+    # A title needs to know where they are, and nobody saw the guest during that shot.
+    assert (set(both["titled"]), set(away["titled"])) == (set(both["crops"]), {"personne 2"})
+    assert shots["crowd"]["camera"] == shots["crowd, one away"]["camera"]
+    for name in ("guest", "crowd", "crowd, one away"):
+        assert set(shots[name]["crops"]) == {"wide", "medium", "close"}
+        assert set(shots[name]["titled"]) == {"crop", "eyes_y", "face_y", "zoom_max"}
 
 
 def test_the_sun_that_moves_does_not_make_a_new_camera(tmp_path):
@@ -109,47 +141,10 @@ def test_voices_told_apart_by_somebody_else_are_kept(tmp_path):
         f"personne {who + 1}" for *_, who in show.shots]
 
 
-# --- the board and the names ----------------------------------------------------
-
-
-def undrawn():
-    """A board that nobody draws: only its labels matter to the names."""
-    async def boards(reading, source, folder):
-        labels = {}
-        for number in shot_plans._worth_showing(reading):
-            _, faces = shot_plans._shown(reading, number)
-            ranked = sorted(faces, key=lambda row: row[1].center_x)
-            labels |= {f"{shot_plans.letter(number)}{k + 1}": seat
-                       for k, (seat, _) in enumerate(ranked)}
-        return [folder / "cameras.jpg"], labels
-    return boards
-
-
-def test_a_model_names_the_people_once(tmp_path, monkeypatch):
-    monkeypatch.setattr(shot_plans, "_boards", undrawn())
-    calls = []
-
-    def ask(system, text, images=()):
-        calls.append(images)
-        return json.dumps({
-            "people": [{"name": "Invité", "faces": ["A1", "C2"]},
-                       {"name": "animateur", "faces": ["B1", "C1"]}],
-            "cameras": {"C": {"what": "les deux dans leurs fauteuils", "usable": True}}})
-
-    plans = made(talk(), tmp_path, ask=ask)
-    assert len(calls) == 1
-    assert plans["cameras"]["A"]["who"] == "invité"
-    assert plans["cameras"]["C"]["what"] == "les deux dans leurs fauteuils"
-    assert {shot["speaks"] for shot in plans["shots"]} <= {"invité", "animateur", "?"}
-    assert set(plans["cameras"]["C"]["crops"]) == {"invité", "animateur"}
-
-
-@pytest.mark.parametrize("answer", ["not json", "{}", '{"people": [{"faces": ["Z9"]}]}'])
-def test_a_model_that_answers_badly_does_not_lose_the_map(tmp_path, monkeypatch, answer):
-    monkeypatch.setattr(shot_plans, "_boards", undrawn())
-    plans = made(talk(), tmp_path, ask=lambda *a, **k: answer)
-    assert plans["cameras"]["A"]["who"] == "personne 1"
-    assert len(plans["shots"]) == 12
+def test_a_film_of_a_thousand_places_has_a_letter_for_each():
+    names = [letter(number) for number in range(20_000)]
+    assert names[:2] + names[24:27] + names[649:651] == ["A", "B", "Z", "AA", "AB", "ZZ", "AAA"]
+    assert len(set(names)) == len(names) and "T" not in "".join(names)
 
 
 # --- measuring only what matters ------------------------------------------------
@@ -168,7 +163,7 @@ def tool(tmp_path, monkeypatch):
         return 0, json.dumps(show.report(windows, pace)), ""
 
     async def probe(source):
-        return SimpleNamespace(duration_seconds=show.lasts, height=720)
+        return SimpleNamespace(duration_seconds=show.lasts, height=720, has_audio=True)
 
     monkeypatch.setattr(shot_plans, "_run", run)
     monkeypatch.setattr(shot_plans, "probe_media", probe)
@@ -196,6 +191,79 @@ def test_a_whole_source_already_measured_stays_whole_and_gets_finer(tool):
     assert again == finer
     assert [s["camera"] for s in finer["shots"]] == [s["camera"] for s in whole["shots"]]
     assert finer["shots"][-1]["to"] == whole["shots"][-1]["to"]
+
+
+def test_a_passage_after_the_end_is_refused(tool):
+    with pytest.raises(RuntimeError, match="a passage at 500"):
+        asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[(80, 90), (500, 510)]))
+    assert tool.calls == []
+
+
+def test_no_passage_is_the_whole_source(tool):
+    asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[]))
+    assert tool.calls == [(6, [(0.0, pytest.approx(tool.show.lasts))])]
+
+
+@pytest.mark.parametrize("damage", [
+    lambda kept: kept[:-20],  # the machine stopped while it was written
+    lambda kept: b"",
+    lambda kept: b"something else",
+    lambda kept: kept[:60] + bytes(40) + kept[100:],
+    lambda kept: gzip.compress(b'{"asked": '),
+])
+def test_a_measure_that_was_damaged_is_made_again(tool, tmp_path, damage):
+    def look():
+        return asyncio.run(shot_plans._look(tool.source, [(0.0, 9.0)], tmp_path, "whole", 6))
+
+    first, kept = look(), tmp_path / "whole.json.gz"
+    assert look() == first and len(tool.calls) == 1
+    kept.write_bytes(damage(kept.read_bytes()))
+    with capture_logs() as said:
+        again = look()
+    assert [row["event"] for row in said] == ["shot_plans.kept_file_unreadable"]
+    assert look() == again and len(tool.calls) == 2  # and the new one is kept
+
+
+def test_a_write_that_stops_in_the_middle_leaves_what_was_there(tmp_path, monkeypatch):
+    """The worker is killed while it writes: the next one must not trip over half a file."""
+    def killed(_, file):
+        file.write('{"asked": 1, "rep')
+        file.flush()
+        raise KeyboardInterrupt
+
+    kept = tmp_path / "whole.json.gz"
+    shot_plans._keep(kept, {"asked": 1, "report": "the first"})
+    monkeypatch.setattr(json, "dump", killed)
+    for path in (kept, tmp_path / "never.json.gz"):
+        with pytest.raises(KeyboardInterrupt):
+            shot_plans._keep(path, {"asked": 1, "report": "the second"})
+    assert shot_plans._kept(kept, 1) == "the first"
+    assert os.listdir(tmp_path) == ["whole.json.gz"]
+
+
+def test_a_full_disk_does_not_lose_the_map(tool, monkeypatch):
+    def full(*_):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(json, "dump", full)
+    with capture_logs() as said:
+        assert asyncio.run(read_plans(tool.source, workdir=tool.workdir))["shots"]
+    assert [row["event"] for row in said] == ["shot_plans.not_kept"]
+    assert os.listdir(tool.workdir) == []  # not even half a file
+
+
+def test_a_sound_nobody_could_read_is_said(tool, monkeypatch):
+    report = tool.show.report
+
+    def mute(*asked):
+        found = report(*asked)
+        return found | {"windows": [window | {"voice": []} for window in found["windows"]]}
+
+    monkeypatch.setattr(tool.show, "report", mute)
+    with capture_logs() as said:
+        plans = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
+    assert {shot["speaks"] for shot in plans["shots"]} == {"?"} and plans["turns"] == []
+    assert [row["event"] for row in said] == ["shot_plans.no_sound"]
 
 
 def test_a_tool_that_fails_says_why(tool, monkeypatch):

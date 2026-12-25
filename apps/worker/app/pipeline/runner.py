@@ -1075,13 +1075,18 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             )
         try:
             ctx.transcript = memory.read_transcript(dur) or await transcribe(
-                ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+                ctx.source_path, trace_ctx=ctx, language=ctx.source_language, memory=memory
             )
             if not ctx.transcript.words:
                 raise NoSpeechError
         except NoSpeechError as exc:
             raise PipelineFailure(
                 "no_speech", "transcribe", "Nobody speaks in this video."
+            ) from exc
+        except Exception as exc:
+            # Its own code: the page says what failed, and that it was our side.
+            raise PipelineFailure(
+                "transcription_failed", "transcribe", f"{type(exc).__name__}: {exc}"[:500]
             ) from exc
         memory.write_transcript(ctx.transcript, dur)
         ctx.transcription_cost_cents = (

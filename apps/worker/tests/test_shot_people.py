@@ -5,11 +5,12 @@ against it. Under somebody else's words, a picture of somebody whose lips say so
 """
 
 import random
+from collections import Counter
 from itertools import pairwise
 from types import SimpleNamespace
 
 import pytest
-from interview_story import CAMERAS, GUEST, HOST, Interview, made, talk
+from interview_story import CAMERAS, CLOTHES, GUEST, HOST, Interview, made, talk
 
 from app.pipeline import shot_plans, shot_voices
 from app.pipeline.shot_names import name_them
@@ -19,6 +20,7 @@ from app.pipeline.shot_voices import Heard
 from app.pipeline.shot_writing import LAID, Writing
 
 IDS = {GUEST: "personne 1", HOST: "personne 2"}
+GUEST_ELSEWHERE, PASSER_BY = 5, 6  # the guest in another light, and somebody behind
 
 
 @pytest.fixture(scope="module")
@@ -81,6 +83,52 @@ def test_an_archive_picture_is_nobody_of_the_talk(show, plans):
     assert shot["note"] == ""  # it does not say that somebody is out of the picture
     for row in plans["persons"]:
         assert not any(a["from"] < end - 0.1 and a["to"] > start + 0.1 for a in row["shots"])
+
+
+def brighter(who, more):
+    """Their clothes on a camera that sees more light."""
+    return tuple((light + more, *tints) for light, *tints in CLOTHES[who])
+
+
+@pytest.mark.parametrize(("shots", "more"), [
+    # A close camera that came back twice only, and sees more light: still the guest.
+    ([("guest", 30.1, GUEST), ("host", 8, HOST), ("close", 6, HOST), ("guest", 20, GUEST),
+      ("wide", 7, HOST), ("host", 6, HOST), ("close", 5, HOST), ("guest", 15, GUEST)],
+     {"clothes": {GUEST_ELSEWHERE: brighter(GUEST, 40)},
+      "cameras": {"close": {GUEST_ELSEWHERE: (0.48, 0.42)}}}),
+    # A camera seen once: the host is the same in it, so it is of the talk, and the other one is
+    # the guest.
+    ([("guest", 30.1, GUEST), ("host", 12, HOST), ("guest", 20, GUEST), ("wide", 7, HOST),
+      ("guest", 15, GUEST), ("host", 9, HOST), ("second", 8, HOST), ("guest", 10, GUEST)],
+     {"clothes": {GUEST_ELSEWHERE: brighter(GUEST, 40)},
+      "cameras": {"second": {HOST: (0.3, 0.2), GUEST_ELSEWHERE: (0.72, 0.2)}}}),
+    # Both in black, for less than a minute: too short to know their voices.
+    ([("guest", 17.1, GUEST), ("wide", 5, HOST), ("host", 11, HOST), ("guest", 8, GUEST),
+      ("host", 7, HOST), ("guest", 6, GUEST)],
+     {"clothes": {GUEST: ((60, 128, 128), (140, 118, 146), (40, 126, 130)),
+                  HOST: ((25, 128, 128), (118, 120, 141), (24, 130, 126))}}),
+    # Somebody far behind the guest, dressed nearly like them, says nothing of how much two people
+    # differ here.
+    ([("guest", 12.1, GUEST), ("guest, passer-by", 6, GUEST), ("guest", 20, GUEST),
+      ("host", 8, HOST), ("wide", 7, HOST), ("close", 9, HOST), ("guest", 12, GUEST),
+      ("close", 9, HOST), ("host", 6, HOST), ("close", 8, HOST)],
+     {"clothes": {PASSER_BY: brighter(GUEST, 22), GUEST_ELSEWHERE: brighter(GUEST, 32)},
+      "cameras": {"guest, passer-by": {GUEST: (0.55, 0.30), PASSER_BY: (0.15, 0.15)},
+                  "close": {GUEST_ELSEWHERE: (0.48, 0.42)}}}),
+    # Somebody dressed the same sits next to the guest: they stay two, however alike they are.
+    ([("guest", 30.1, GUEST), ("host", 8, HOST), ("second", 9, HOST), ("guest", 20, GUEST),
+      ("host", 7, HOST), ("second", 8, HOST), ("guest", 10, GUEST)],
+     {"clothes": {GUEST_ELSEWHERE: brighter(GUEST, 8), PASSER_BY: brighter(GUEST, 24)},
+      "cameras": {"second": {GUEST_ELSEWHERE: (0.3, 0.2), PASSER_BY: (0.72, 0.2)}}}),
+], ids=["a camera seen twice", "a camera seen once", "both in black", "somebody behind", "twins"])
+def test_a_short_video_has_the_people_it_shows(tmp_path, shots, more):
+    show = Interview(shots, **more)
+    seen = Counter()
+    for start, end, camera, _ in show.shots:
+        for who in show.cameras[camera]:
+            seen[{**IDS, GUEST_ELSEWHERE: IDS[GUEST], PASSER_BY: "personne 3"}[who]] += end - start
+    found = {row["id"]: row["seen"] for row in made(show, tmp_path)["persons"]}
+    assert found == pytest.approx(dict(seen), abs=0.2)
 
 
 def test_a_host_who_is_never_filmed_is_a_voice_and_nobody_gets_their_name(tmp_path):

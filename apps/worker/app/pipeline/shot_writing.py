@@ -21,7 +21,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
-from itertools import pairwise
+from itertools import islice, pairwise
 from statistics import median
 
 from .shot_cameras import Sitter, View
@@ -36,6 +36,9 @@ _LEAST_LETTERS, _LEAST_TALL, _LEAST_SURE = 2, 0.018, 0.3
 _LEAST_WIDE = 0.2  # width of a letter, in heights
 # Two readings of the same words: the tool mixes letters up, and a fold hides some.
 _ALIKE, _ALIKE_IN_PLACE = 0.7, 0.55
+# Captions are new words all the time. Words that come back were read not long before: compared
+# with this many spellings, ten minutes of captions, three hours of them take a minute.
+_LATELY = 1000
 # A few letters read where lasting words are, are what a fold or a hand left of them.
 _PIECE, _PIECE_REACH = 6, 0.6
 # Words that are there for this share of a camera belong to what it films, once the camera
@@ -145,35 +148,40 @@ def _share(one: Box, other: Box) -> float:
                    + (other[2] - other[0]) * (other[3] - other[1]) - area)
 
 
-def _alike(one: Words, other: Words) -> bool:
-    a, b = _letters(one.text), _letters(other.text)
-    if a == b:
-        return True
-    if min(len(a), len(b)) < 3:
-        return False
-    least = _ALIKE_IN_PLACE if _share(one.box, other.box) > 0.3 else _ALIKE
-    return SequenceMatcher(None, a, b, autojunk=False).ratio() >= least
+class _Spelling:
+    """One way some words were read."""
+
+    def __init__(self, words: Words, letters: str, family: int) -> None:
+        self.words, self.letters, self.family = words, letters, family
+        self._match = SequenceMatcher(None, "", letters, autojunk=False)
+
+    def like(self, words: Words, letters: str) -> bool:
+        """Are these the same words, read a little otherwise?"""
+        if min(len(letters), len(self.letters)) < 3:
+            return False
+        least = _ALIKE_IN_PLACE if _share(words.box, self.words.box) > 0.3 else _ALIKE
+        self._match.set_seq1(letters)
+        # The first two are never lower than the real one, and ten times faster.
+        return (self._match.real_quick_ratio() >= least and self._match.quick_ratio() >= least
+                and self._match.ratio() >= least)
 
 
 def _families(seen: Sequence[tuple[int, float, Words]]) -> list[_Family]:
-    """Readings of the same words together, by what each one is compared with first: the
-    ways they were already read."""
+    """Readings of the same words together: each one joins the first family it was already read
+    in, letter for letter or nearly."""
     families: list[_Family] = []
-    ways: list[dict[str, Words]] = []  # the different spellings of each family
+    known: dict[str, _Spelling] = {}  # by their letters, the last ones that were read at the end
     for row in seen:
-        words = row[2]
-        key = _letters(words.text)
-        home = next((index for index, spelled in enumerate(ways) if key in spelled), None)
-        if home is None:
-            home = next((
-                index for index, spelled in enumerate(ways)
-                if any(_alike(words, other) for other in spelled.values())), None)
-        if home is None:
-            families.append(_Family([row]))
-            ways.append({key: words})
-        else:
-            families[home].seen.append(row)
-            ways[home].setdefault(key, words)
+        letters = _letters(row[2].text)
+        spelling = known.pop(letters, None)
+        if spelling is None:
+            lately = sorted(islice(reversed(known.values()), _LATELY), key=lambda s: s.family)
+            home = next((s.family for s in lately if s.like(row[2], letters)), len(families))
+            spelling = _Spelling(row[2], letters, home)
+            if home == len(families):
+                families.append(_Family([]))
+        known[letters] = spelling
+        families[spelling.family].seen.append(row)
     return families
 
 
@@ -197,13 +205,18 @@ def read_writing(
         (index, ms, words) for index, rows in looked.items()
         for ms, found in rows for words in found
     ])
+    total: Counter[int] = Counter()  # how long each camera was looked at
+    for index, rows in weights.items():
+        total[views[index].camera] += sum(rows.values())
     for family in families:
-        _name_kind(family, views, weights, person)
+        _name_kind(family, views, weights, total, person)
     families = _with_pieces(families, views)
     out: dict[int, list[Writing]] = {index: [] for index in looked}
     for family in families:
-        for index in sorted({index for index, _, _ in family.seen}):
-            seen = [(ms, words) for at, ms, words in family.seen if at == index]
+        by_view: dict[int, list[tuple[float, Words]]] = defaultdict(list)
+        for index, ms, words in family.seen:
+            by_view[index].append((ms, words))
+        for index, seen in sorted(by_view.items(), key=lambda item: item[0]):
             out[index] += _in_view(family, views[index], seen, [ms for ms, _ in looked[index]])
         if family.kind == WORN:
             for index, view in enumerate(views):
@@ -226,13 +239,10 @@ def _weights(view: View, rows: Sequence[tuple[float, Sequence[Words]]]) -> dict[
 
 def _name_kind(
     family: _Family, views: Sequence[View], weights: dict[int, dict[float, float]],
-    person: Callable[[Sitter], int],
+    total: Counter[int], person: Callable[[Sitter], int],
 ) -> None:
     """Scene, clothes, or laid over the picture."""
-    total: Counter[int] = Counter()
     here: Counter[int] = Counter()
-    for index, rows in weights.items():
-        total[views[index].camera] += sum(rows.values())
     for index, ms in {(index, ms) for index, ms, _ in family.seen}:
         here[views[index].camera] += weights[index][ms]
     lasting = {
@@ -259,23 +269,22 @@ def _name_kind(
 def _with_pieces(families: Sequence[_Family], views: Sequence[View]) -> list[_Family]:
     """The lasting words, with the pieces of them that were read as something else."""
     lasting = [family for family in families if family.kind != LAID]
-    places = {
-        id(family): {
-            camera: [words for index, _, words in family.seen if views[index].camera == camera]
-            for camera in {views[index].camera for index, _, _ in family.seen}
-        } for family in lasting
-    }
+    longest, places = [], []  # letters of a piece of each of them, and where they are by camera
+    for family in lasting:
+        longest.append(min(_PIECE, len(_letters(family.text)) + 2))
+        places.append(by_camera := defaultdict(list))
+        for index, _, words in family.seen:
+            by_camera[views[index].camera].append(words)
     out = list(lasting)
     for family in families:
         if family.kind != LAID:
             continue
         rest = []
         for index, ms, words in family.seen:
+            size, camera = len(_letters(words.text)), views[index].camera
             home = next((
-                other for other in lasting
-                if len(_letters(words.text)) <= min(_PIECE, len(_letters(other.text)) + 2)
-                and any(_over(words, whole)
-                        for whole in places[id(other)].get(views[index].camera, []))
+                other for other, most, by_camera in zip(lasting, longest, places, strict=True)
+                if size <= most and any(_over(words, whole) for whole in by_camera[camera])
             ), None)
             if home is None:
                 rest.append((index, ms, words))

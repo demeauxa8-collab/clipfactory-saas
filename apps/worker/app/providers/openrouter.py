@@ -19,14 +19,16 @@ log = structlog.get_logger()
 MAX_OUTPUT_TOKENS = 32_000
 # After an answer lost to endless thinking: one level lower, same budget.
 CALMER_EFFORT = {"xhigh": "high", "high": "medium", "medium": "low"}
-# The spending cap of our own key: OpenRouter answers 403, as it does for a forbidden request.
-KEY_LIMIT = "openrouter_key_limit"
+# Spending caps of our own: OpenRouter answers 403, as it does for a forbidden request.
+OUR_CAPS = frozenset({
+    "openrouter_key_limit", "openrouter_workspace_budget", "openrouter_guardrail_budget",
+})
 
 
-def _status_of(error: Any, status: Any) -> Any:
+def refusal_status(error: Any, status: Any) -> Any:
     """402 when it is our account that cannot pay, whatever the status says."""
     metadata = error.get("metadata") if isinstance(error, dict) else None
-    capped = isinstance(metadata, dict) and metadata.get("limit_source") == KEY_LIMIT
+    capped = isinstance(metadata, dict) and metadata.get("limit_source") in OUR_CAPS
     return 402 if capped else status
 
 
@@ -98,7 +100,7 @@ class OpenRouterProvider(LLMProvider):
             raise ProviderError(
                 f"openrouter {resp.status_code}: {resp.text[:300]}",
                 kind="http",
-                status_code=_status_of(error, resp.status_code),
+                status_code=refusal_status(error, resp.status_code),
                 retry_after=retry_after,
             )
 
@@ -111,7 +113,7 @@ class OpenRouterProvider(LLMProvider):
                 raise ProviderError(
                     str(error.get("message", "upstream error"))[:300],
                     kind="http",
-                    status_code=_status_of(error, error.get("code")),
+                    status_code=refusal_status(error, error.get("code")),
                 )
             return data
         except ValueError as exc:

@@ -309,18 +309,34 @@ EMPTY_KEY = ProviderError(
 )
 
 
+def nothing_internal_in(*said):
+    """jobs.error_message and the ledger notes are readable by the customer."""
+    readable = " ".join(str(text) for text in said).lower()
+    for internal in ("openrouter", "http", "yt-dlp", "/users/", "402", "401", "503", "timeout"):
+        assert internal not in readable
+
+
+async def after_its_last_attempt(db_pool, account):
+    """The job, its number of clips, the credits left and the notes of the ledger."""
+    job_id = await new_job_on_its_last_attempt(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        return (
+            await conn.fetchrow("select * from jobs where id = $1", job_id),
+            await conn.fetchval("select count(*) from clips where job_id = $1", job_id),
+            await conn.fetchval("select sum(delta) from credit_ledger"),
+            await conn.fetchval("select string_agg(note, ' ') from credit_ledger"),
+        )
+
+
+SILENT_TOO_LONG = ProviderError("timeout: 90 s", kind="timeout")
+
+
 @pytest.mark.parametrize(
     ("stage", "error", "code"),
     [
-        ("transcribe", TranscriptionHTTPError(402), "provider_unavailable"),
         ("transcribe", TranscriptionHTTPError(503), "provider_unavailable"),
-        ("_run_simple_path", EMPTY_KEY, "provider_unavailable"),
-        (
-            "_run_simple_path",
-            ProviderError("openrouter 401: revoked", kind="http", status_code=401),
-            "provider_unavailable",
-        ),
-        ("_run_simple_path", ProviderError("timeout: 90 s", kind="timeout"), "provider_unavailable"),
+        ("_run_simple_path", SILENT_TOO_LONG, "provider_unavailable"),
         ("_run_simple_path", RuntimeError("no such file: /Users/someone/work"), "internal_error"),
         (
             "yt_dlp_download",
@@ -336,40 +352,62 @@ EMPTY_KEY = ProviderError(
 async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
     db_pool, account, offline_pipeline, monkeypatch, stage, error, code
 ):
-    """jobs.error_message and the ledger notes are readable by the customer."""
+    """The provider answers the others: whatever happened comes from this video."""
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=True))
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
-    job_id = await new_job_on_its_last_attempt(db_pool, account)
-    await runner.run_job(db_pool, job_id)
-    async with db_pool.acquire() as conn:
-        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
-        assert (job["status"], job["error_code"]) == ("failed", code)
-        assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
-        notes = await conn.fetchval("select string_agg(note, ' ') from credit_ledger")
-    readable = f"{job['error_message']} {notes}".lower()
-    for internal in ("openrouter", "http", "yt-dlp", "/users/", "402", "timeout"):
-        assert internal not in readable
+    job, clips, balance, notes = await after_its_last_attempt(db_pool, account)
+    assert (job["status"], job["error_code"]) == ("failed", code)
+    assert (clips, balance) == (0, 10)
+    nothing_internal_in(job["error_message"], notes)
 
 
 @pytest.mark.parametrize(
-    ("answers", "delivered"),
+    ("stage", "error"),
     [
-        pytest.param([EMPTY_KEY], False, id="key-empty"),
-        pytest.param([None, EMPTY_KEY], False, id="key-empties-halfway"),
-        pytest.param(
-            [ProviderError("openrouter 503", kind="http", status_code=503)], False, id="outage"
+        ("transcribe", TranscriptionHTTPError(402)),
+        ("transcribe", TranscriptionHTTPError(503)),
+        ("_run_simple_path", EMPTY_KEY),
+        (
+            "_run_simple_path",
+            ProviderError("openrouter 401: revoked", kind="http", status_code=401),
         ),
+        ("_run_simple_path", SILENT_TOO_LONG),
+    ],
+)
+async def test_a_video_that_waits_for_the_provider_costs_nothing_and_says_nothing_of_it(
+    db_pool, account, offline_pipeline, monkeypatch, stage, error
+):
+    """The provider answers nobody: the video stays in the queue, even on its last attempt."""
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=False))
+    monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
+    job, clips, balance, notes = await after_its_last_attempt(db_pool, account)
+    assert (job["status"], job["error_code"], job["credits_charged"]) == ("queued", None, None)
+    assert (clips, balance) == (0, 10)
+    nothing_internal_in(job["error_message"], notes)
+
+
+OUTAGE = ProviderError("openrouter 503", kind="http", status_code=503)
+
+
+@pytest.mark.parametrize(
+    ("answers", "to_others", "end"),
+    [
+        # An unpaid key needs no question: nobody is answered.
+        pytest.param([EMPTY_KEY], True, "queued", id="key-empty"),
+        pytest.param([None, EMPTY_KEY], True, "queued", id="key-empties-halfway"),
+        pytest.param([OUTAGE], False, "queued", id="outage"),
+        pytest.param([OUTAGE], True, "failed", id="no-answer-for-this-video-only"),
+        pytest.param([OUTAGE, None], True, "completed", id="one-call-lost"),
         pytest.param(
-            [ProviderError("openrouter 503", kind="http", status_code=503), None],
-            True,
-            id="one-call-lost",
+            [ProviderError("not JSON", kind="parse")], True, "completed", id="unusable-answers"
         ),
-        pytest.param([ProviderError("not JSON", kind="parse")], True, id="unusable-answers"),
     ],
 )
 async def test_clips_nobody_could_look_at_are_not_sold(
-    db_pool, account, offline_pipeline, monkeypatch, answers, delivered
+    db_pool, account, offline_pipeline, monkeypatch, answers, to_others, end
 ):
     """Framing and doubled captions depend on this look at the picture."""
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=to_others))
     seen = []
 
     async def look(**_kwargs):
@@ -387,17 +425,11 @@ async def test_clips_nobody_could_look_at_are_not_sold(
     monkeypatch.setattr(
         runner, "_provider_pair", lambda: (SimpleNamespace(name="offline", vision_json=look), None)
     )
-    job_id = await new_job_on_its_last_attempt(db_pool, account)
-    await runner.run_job(db_pool, job_id)
-    async with db_pool.acquire() as conn:
-        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
-        clips = await conn.fetchval("select count(*) from clips where job_id = $1", job_id)
-        balance = await conn.fetchval("select sum(delta) from credit_ledger")
-    if delivered:
-        assert (job["status"], clips, balance) == ("completed", 2, 8)
-    else:
-        assert (job["status"], job["error_code"]) == ("failed", "provider_unavailable")
-        assert (clips, balance) == (0, 10)
+    job, clips, balance, notes = await after_its_last_attempt(db_pool, account)
+    assert job["status"] == end
+    assert (clips, balance) == ((2, 8) if end == "completed" else (0, 10))
+    assert job["error_code"] == ("provider_unavailable" if end == "failed" else None)
+    nothing_internal_in(job["error_message"], notes)
 
 
 async def test_montage_row_stores_edited_duration_and_arc_reasons(
@@ -501,3 +533,54 @@ async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(
     assert first["publishable"] is False and first["status"] == "ok"
     assert second == {"mode": "observation_only", "status": "failed",
                       "error_type": "ClipJudgeError"}
+
+
+async def test_transcription_failure_has_its_own_code_and_refunds(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    monkeypatch.setattr(
+        runner, "transcribe",
+        AsyncMock(side_effect=RuntimeError("openrouter_transcription_http_503")),
+    )
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    await runner.run_job(db_pool, job_id)  # the queue delivers it twice: one refund
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        ledger = await conn.fetch(
+            "select delta, reason from credit_ledger where job_id = $1 order by created_at", job_id
+        )
+    assert (job["status"], job["error_code"], job["failed_step"]) == (
+        "failed", "transcription_failed", "transcribe")
+    assert "http_503" in job["error_message"]
+    assert job["credits_charged"] == 0
+    assert sorted(r["reason"] for r in ledger) == ["job_debit", "job_refund"]
+    assert sum(r["delta"] for r in ledger) == 0
+
+
+async def test_a_ninety_minute_source_on_a_sixty_minute_plan_costs_nothing(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    paid = AsyncMock(side_effect=AssertionError("no paid step above the plan limit"))
+    monkeypatch.setattr(runner, "transcribe", paid)
+    monkeypatch.setattr(runner, "probe_duration_seconds", AsyncMock(return_value=5400.0))
+    job_id = await new_job(db_pool, account)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """update plan_definitions set max_video_minutes = 60 where code =
+               (select plan_code from subscriptions where user_id = $1 limit 1)""", account[0])
+    try:
+        await runner.run_job(db_pool, job_id)
+        async with db_pool.acquire() as conn:
+            job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+            entries = await conn.fetchval(
+                "select count(*) from credit_ledger where job_id = $1", job_id)
+    finally:
+        async with db_pool.acquire() as conn:
+            await conn.execute(
+                """update plan_definitions set max_video_minutes = 30 where code =
+                   (select plan_code from subscriptions where user_id = $1 limit 1)""", account[0])
+    # The job page reads the limit from this exact sentence.
+    assert job["error_code"] == "video_too_long"
+    assert job["error_message"] == "Video exceeds the 60 minute plan limit."
+    assert entries == 0 and paid.await_count == 0

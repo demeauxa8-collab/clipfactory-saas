@@ -58,10 +58,10 @@ class JobMemory:
     def forget(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    def read_transcript(self, duration: float) -> Transcript | None:
-        """None when it was kept for a video of another length, or in a shape this version does
-        not write: the video is transcribed again."""
-        kept = self.read("transcript")
+    def read_transcript(self, duration: float, name: str = "transcript") -> Transcript | None:
+        """None when it was kept for a sound of another length, or in a shape this version does
+        not write: it is transcribed again."""
+        kept = self.read(name)
         if kept is None:
             return None
         try:
@@ -72,11 +72,13 @@ class JobMemory:
             sentences = [TranscriptSentence(**sentence) for sentence in raw["sentences"]]
             return Transcript(**{**raw, "words": words, "sentences": sentences})
         except (KeyError, TypeError) as exc:
-            log.warning("pipeline.memory_not_read", name="transcript", error=type(exc).__name__)
+            log.warning("pipeline.memory_not_read", name=name, error=type(exc).__name__)
             return None
 
-    def write_transcript(self, transcript: Transcript, duration: float) -> None:
-        self.write("transcript", {"duration": duration, "transcript": asdict(transcript)})
+    def write_transcript(
+        self, transcript: Transcript, duration: float, name: str = "transcript"
+    ) -> None:
+        self.write(name, {"duration": duration, "transcript": asdict(transcript)})
 
 
 def sweep(root: str) -> None:

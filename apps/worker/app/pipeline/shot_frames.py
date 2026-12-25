@@ -41,6 +41,7 @@ _CHIN, _TITLED_CHIN = 0.66, 0.70
 # In a camera that is already close, a closer size takes the air above the hair and brings
 # the chin nearer to the captions. It never takes the hair.
 _SNUG_TOP, _SNUG_CHIN = 0.035, 0.70
+_LOWEST_CHIN = 0.74  # an editor who comes closer never pushes the chin under this
 # Two sizes that differ by less look like a mistake. When the pixels of the source stop the
 # closest one, the others stay this far behind it.
 _STEP, _BEHIND = 1.12, {"wide": 1.42, "medium": 1.19, "close": 1.0}
@@ -88,7 +89,6 @@ class Extent:
     right: float
     face: tuple[float, float]
     crown: float
-    forehead: float
     chin: float
     middle: float
     eyes: float
@@ -103,8 +103,7 @@ class Extent:
         return cls(
             tail([h.left for h in heads], False), tail([h.right for h in heads], True),
             (tail([h.face[0] for h in heads], False), tail([h.face[1] for h in heads], True)),
-            tail([h.crown for h in heads], False), tail([h.forehead for h in heads], False),
-            tail([h.chin for h in heads], True),
+            tail([h.crown for h in heads], False), tail([h.chin for h in heads], True),
             median(h.middle for h in heads), median(h.eyes for h in heads),
             median(h.chin - h.crown for h in heads),
         )
@@ -260,8 +259,7 @@ def together(extents: Sequence[Extent], picture: Picture) -> Crop | None:
     left, right = min(e.left for e in extents), max(e.right for e in extents)
     whole = Extent(
         left, right, (min(e.face[0] for e in extents), max(e.face[1] for e in extents)),
-        min(e.crown for e in extents), min(e.forehead for e in extents),
-        max(e.chin for e in extents), (left + right) / 2,
+        min(e.crown for e in extents), max(e.chin for e in extents), (left + right) / 2,
         median(e.eyes for e in extents), max(e.height for e in extents))
     zoom = _zoom_that_holds(
         whole, picture, top=_SNUG_TOP, chin=_SNUG_CHIN, crown=whole.crown, back=1.0)
@@ -277,7 +275,7 @@ def closest(extent: Extent, frame: Crop, picture: Picture) -> float:
     cx, cy, zoom = frame
     first, last = extent.sides(0.0)
     room = [
-        0.5 / max(0.01, cy - extent.crown), 0.24 / max(0.01, extent.chin - cy),
+        0.5 / max(0.01, cy - extent.crown), (_LOWEST_CHIN - 0.5) / max(0.01, extent.chin - cy),
         picture.width / 2 / max(0.01, cx - first), picture.width / 2 / max(0.01, last - cx),
     ]
     return round(max(zoom, min(room)), 3)
@@ -314,19 +312,6 @@ def heights(heads: Sequence[Head], frame: Crop) -> tuple[float, tuple[float, flo
     tops, chins = sorted(h.forehead for h in heads), sorted(h.chin for h in heads)
     tail = len(heads) // 10
     return place(median(h.eyes for h in heads)), (place(tops[tail]), place(chins[-1 - tail]))
-
-
-def held(heads: Sequence[Head], frame: Crop, picture: Picture, *, hair: bool = False) -> float:
-    """Share of the instants where the frame shows the whole face, or the whole head."""
-    cx, cy, zoom = frame
-    half, tall = picture.width / zoom / 2, 0.5 / zoom
-    inside = sum(
-        (h.crown if hair else h.forehead) >= cy - tall - 1e-3 and h.chin <= cy + tall + 1e-3
-        and h.middle - 0.35 * (h.right - h.left) >= cx - half
-        and h.middle + 0.35 * (h.right - h.left) <= cx + half
-        for h in heads
-    )
-    return inside / len(heads)
 
 
 def parts(heads: Sequence[Head], start: float, end: float) -> list[tuple[float, float]]:

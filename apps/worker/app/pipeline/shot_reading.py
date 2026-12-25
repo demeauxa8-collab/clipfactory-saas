@@ -24,6 +24,8 @@ from .shot_writing import Words, words_of
 
 Span = tuple[float, float]
 
+BOTH, UNKNOWN = "les deux", "?"  # who is seen or heard, when it is not one known person
+
 # A person of a camera is measured in the shot from this many pictures on.
 LEAST_FACES = 3
 # Somebody seen for less than this share of what the camera shows is a mistake.
@@ -44,10 +46,13 @@ _LEAST_CLOSED_MS, _EYES_GAP_MS = 80, 260
 
 
 def letter(number: int) -> str:
-    """A, B… without the T of the transitions, then AA, AB…"""
+    """A, B… without the T of the transitions, then AA, AB… as many letters as it takes."""
     letters = "ABCDEFGHIJKLMNOPQRSUVWXYZ"
-    return letters[number] if number < len(letters) else (
-        letters[number // len(letters) - 1] + letters[number % len(letters)])
+    name = ""
+    while number >= 0:
+        name = letters[number % len(letters)] + name
+        number = number // len(letters) - 1
+    return name
 
 
 # --- reading a report -----------------------------------------------------------

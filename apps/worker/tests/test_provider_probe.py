@@ -28,7 +28,7 @@ def provider(monkeypatch):
 
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/audio/transcriptions"):
-            bench.sounds.append(len(request.content))
+            bench.sounds.append(request.content)
             reply = bench.sound
         else:
             question = json.loads(request.content)
@@ -67,7 +67,10 @@ def provider(monkeypatch):
 async def test_every_service_a_video_needs_is_asked_once(provider):
     assert await provider_answers()
     assert sorted(provider.models) == ["opener", "writer"]
-    assert len(provider.sounds) == 1 and provider.sounds[0] < 20_000  # one second, compressed
+    (sound,) = provider.sounds
+    assert len(sound) < 20_000  # one second, compressed
+    # Whoever may transcribe a video may answer: the first one busy is not an outage.
+    assert b'{"only": ["deepinfra", "together"], "allow_fallbacks": true}' in sound
 
 
 @pytest.mark.parametrize("asked", ["words", "sound"])
@@ -85,12 +88,14 @@ async def test_every_service_a_video_needs_is_asked_once(provider):
         (httpx.ReadTimeout("slow"), False),
         # A question it does not like is still somebody who answers.
         (httpx.Response(400), True),
-        (httpx.Response(200, text="<html>"), True),
+        (httpx.Response(200, json={}), True),
     ],
 )
 async def test_only_a_refusal_or_a_silence_is_an_outage(provider, asked, reply, answers):
     setattr(provider, asked, reply)
     assert await provider_answers() is answers
+    # Asked once: the patience a video deserves would last longer than this question may.
+    assert len(provider.sounds) == 1 and len(provider.models) == 2
 
 
 async def test_an_outage_told_inside_a_fine_answer_is_one(provider):
@@ -123,18 +128,14 @@ async def test_one_who_leaves_does_not_take_the_answer_from_the_others(provider)
         await leaves
 
 
-async def test_what_is_made_elsewhere_is_not_asked(provider, monkeypatch):
-    heard = []
-
-    async def transcribed(path):
-        heard.append(path)
-
-    monkeypatch.setattr(provider_probe, "transcribe", transcribed)
+async def test_what_is_made_elsewhere_is_not_asked(provider):
+    provider.sound = httpx.Response(503)
     provider.set_up(asr_backend="mlx_whisper")  # this machine transcribes
-    assert await provider_answers() and not heard
+    assert await provider_answers()
     provider.set_up(has_full_fallback=True)  # another provider makes the videos meanwhile
     provider.words = httpx.Response(503)
-    assert await provider_answers() and not heard
+    assert await provider_answers()
+    assert not provider.sounds
 
 
 async def test_a_breakdown_of_ours_never_accuses_the_provider(provider):
