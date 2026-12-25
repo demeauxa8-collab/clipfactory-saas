@@ -99,6 +99,30 @@ async def test_series_preclaim_becomes_one_fenced_attempt_in_order(db_pool, acco
     assert await claim_next_series_job(db_pool) == second
 
 
+async def test_two_workers_that_look_together_take_one_source_of_a_series(db_pool, account):
+    """The other one is taking the first source: the second still waits for it to end."""
+    first, _ = await new_series(db_pool, account, 2)
+    async with db_pool.acquire() as other, other.transaction():
+        await other.execute("select 1 from jobs where id = $1 for update", first)
+        assert await claim_next_series_job(db_pool) is None
+    assert await claim_next_series_job(db_pool) == first
+
+
+async def test_a_series_waits_for_the_other_video_of_its_account(db_pool, account):
+    """An account has one video made at a time, whatever the number of workers."""
+    [source] = await new_series(db_pool, account, 1)
+    async with db_pool.acquire() as conn:
+        other = await conn.fetchval(
+            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
+                                 credits_estimated, status)
+               values ($1, $2, 'https://youtu.be/alone', 3, 1, 'rendering') returning id""",
+            *account,
+        )
+        assert await claim_next_series_job(db_pool) is None
+        await conn.execute("update jobs set status = 'completed' where id = $1", other)
+    assert await claim_next_series_job(db_pool) == source
+
+
 @pytest.mark.parametrize(
     ("left", "delivered", "reserved"),
     [

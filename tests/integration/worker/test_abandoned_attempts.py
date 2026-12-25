@@ -110,6 +110,18 @@ async def test_two_workers_sweeping_together_refund_once(db_pool, account):
     assert await account_state(db_pool, account[0], job_id) == ("queued", None, 10, 1)
 
 
+async def test_an_attempt_back_in_time_keeps_its_video(db_pool, account):
+    """Found silent by another worker, then alive again before that one could end it."""
+    job_id, token = await running_attempt(db_pool, account, silent_for="20 minutes")
+    async with db_pool.acquire() as alive, alive.transaction():
+        assert await job_state.renew_lease(alive, job_id=job_id, token=token)
+        other = asyncio.create_task(job_state.end_abandoned_attempts(db_pool))
+        await asyncio.sleep(0.3)
+        assert not other.done()  # it has found the video, and waits for its row
+    assert await other == []
+    assert await account_state(db_pool, account[0], job_id) == ("transcribing", None, 7, 0)
+
+
 async def test_a_long_stage_keeps_renewing_its_lease(db_pool, account, tmp_path, monkeypatch):
     """One stage can outlast the lease (a long transcription): it must stay owned."""
     settings = runner.get_settings().model_copy(update={"worker_tmp_dir": str(tmp_path)})
