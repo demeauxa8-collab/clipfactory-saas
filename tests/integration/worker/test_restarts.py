@@ -265,18 +265,20 @@ async def test_what_would_fail_again_fails_at_once(
 async def test_an_outage_never_costs_a_video_one_of_its_restarts(
     db_pool, account, offline_pipeline, monkeypatch, stage, error, outcome, asks  # noqa: F811
 ):
-    """It may last a night, and meet a video that was already waiting since the day before."""
+    """It may last a night, and meet a video sent the day before that has no restart left."""
     working, answers = getattr(runner, stage), AsyncMock(return_value=False)
     monkeypatch.setattr(runner, "provider_answers", answers)
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
     job_id = await new_job(db_pool, account)
+    spent = job_state.MAX_RESTARTS
     await db_pool.execute(
-        "update jobs set queued_at = now() - interval '1 day' where id = $1", job_id
+        "update jobs set queued_at = now() - interval '1 day', retry_count = $2 where id = $1",
+        job_id, spent,
     )
-    for _ in range(job_state.MAX_RESTARTS + 3):
+    for _ in range(3):
         assert await runner.run_job(db_pool, job_id) == outcome
         job, balance, _ = await video(db_pool, job_id)
-        assert (job["status"], job["retry_count"], balance) == ("queued", 0, 10)
+        assert (job["status"], job["retry_count"], balance) == ("queued", spent, 10)
     assert bool(answers.await_count) is asks
 
     monkeypatch.setattr(runner, stage, working)
