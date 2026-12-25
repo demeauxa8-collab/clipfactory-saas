@@ -38,7 +38,8 @@ def loop_bench(db_pool, tmp_path, monkeypatch):
     """The real loop on the real database; ``run`` stands for the pipeline."""
     redis = Redis()
     started = []
-    bench = SimpleNamespace(redis=redis, started=started, outcomes=[], refused=False)
+    bench = SimpleNamespace(redis=redis, started=started, outcomes=[], refused=False,
+                            silences=0, asked=0)
 
     async def run(_pool, job_id, *, attempt_journal=None):
         started.append(job_id)
@@ -53,10 +54,18 @@ def loop_bench(db_pool, tmp_path, monkeypatch):
     async def account():
         return worker_status.Account(refused=bench.refused, low=False)
 
+    async def provider_answers():
+        """It stays silent as many times as the test says, then answers."""
+        bench.asked += 1
+        bench.silences -= 1
+        return bench.silences < 0
+
     monkeypatch.setattr(main, "run_job", run)
     monkeypatch.setattr(main, "get_pool", lambda: db_pool)
     monkeypatch.setattr(main.redis_async, "from_url", lambda *_a, **_k: redis)
     monkeypatch.setattr(worker_status, "read_account", account)
+    monkeypatch.setattr(worker_status, "provider_answers", provider_answers)
+    monkeypatch.setattr(worker_status, "PROBE_EVERY_SECONDS", 0.05)
     monkeypatch.setattr(worker_status, "BEAT_SECONDS", 0.05)
     monkeypatch.setattr(worker_status, "REFUSED_CHECK_SECONDS", 0.05)
     monkeypatch.setattr(worker_status, "PAUSED_TURN_SECONDS", 0.02)
@@ -167,6 +176,86 @@ async def test_one_outage_does_not_fail_the_whole_queue(
     await loop_bench.turn(second_left)
     assert paused_with and all(started == [first] for started in paused_with)
     assert loop_bench.started == [first, second]
+
+
+@pytest.mark.parametrize("outage", ["provider_unavailable", "network_unavailable"])
+async def test_no_video_leaves_before_the_provider_answers(
+    db_pool, account, loop_bench, monkeypatch, outage
+):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    first, second = [await queue_video(db_pool, account) for _ in range(2)]
+    loop_bench.outcomes, loop_bench.silences = [outage], 3
+    seen = []
+
+    def second_left():
+        if loop_bench.started == [first]:
+            seen.append((loop_bench.asked, loop_bench.redis.states[-1:]))
+        return len(loop_bench.started) == 2
+
+    await loop_bench.turn(second_left)
+    assert loop_bench.started == [first, second] and loop_bench.asked == 4
+    # "ready" is only said once it answered: the health check must not look fine meanwhile.
+    assert {state for asked, (state,) in seen if 0 < asked < 4} == {"paused"}
+
+
+async def test_a_provider_that_stays_away_is_asked_once_a_minute(
+    db_pool, account, loop_bench, monkeypatch
+):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    monkeypatch.setattr(worker_status, "PROBE_EVERY_SECONDS", 60.0)
+    first, _ = [await queue_video(db_pool, account) for _ in range(2)]
+    loop_bench.outcomes, loop_bench.silences = ["provider_unavailable"], 1000
+    await loop_bench.turn(lambda: loop_bench.asked, seconds=0.5)
+    assert (loop_bench.started, loop_bench.asked) == ([first], 1)
+    assert loop_bench.redis.states[-1] == "paused"
+
+
+async def test_an_empty_queue_asks_nothing_and_is_not_paused(
+    db_pool, account, loop_bench, monkeypatch
+):
+    """Nobody waits for the provider: no question to pay, and no alarm for us."""
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    first = await queue_video(db_pool, account)
+    loop_bench.outcomes, loop_bench.silences = ["provider_unavailable"], 1
+    sent = []
+
+    def another_one_left():
+        states = loop_bench.redis.states
+        if not sent and "paused" in states and states[-1] == "ready":
+            assert loop_bench.asked == 0
+            sent.append(asyncio.ensure_future(queue_video(db_pool, account)))
+        return len(loop_bench.started) == 2
+
+    await loop_bench.turn(another_one_left)
+    assert loop_bench.started == [first, await sent[0]]
+    assert loop_bench.asked == 2  # the next video is the one that asks: a silence, then an answer
+
+
+async def test_only_an_outage_of_the_provider_is_asked_about(
+    db_pool, account, loop_bench, monkeypatch
+):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    videos = [await queue_video(db_pool, account) for _ in range(3)]
+    loop_bench.outcomes = ["source_blocked", "no_clips_selected"]
+    await loop_bench.turn(lambda: len(loop_bench.started) == 3)
+    assert loop_bench.started == videos and loop_bench.asked == 0
+
+
+async def test_a_refused_account_is_read_not_asked(db_pool, account, loop_bench, monkeypatch):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.05,))
+    first, second = [await queue_video(db_pool, account) for _ in range(2)]
+    loop_bench.outcomes, loop_bench.refused = ["provider_unavailable"], False
+    turns = []
+
+    def second_left():
+        if loop_bench.started == [first]:
+            loop_bench.refused = len(turns) < 40  # then somebody pays the bill
+            turns.append(loop_bench.asked)
+        return len(loop_bench.started) == 2
+
+    await loop_bench.turn(second_left)
+    assert loop_bench.started == [first, second]
+    assert turns[:40] == [0] * 40 and loop_bench.asked == 1
 
 
 async def test_an_ordinary_failure_does_not_slow_the_queue(db_pool, account, loop_bench):
