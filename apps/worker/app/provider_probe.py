@@ -8,13 +8,11 @@ one, whatever stopped the video comes from the video.
 from __future__ import annotations
 
 import asyncio
-import tempfile
-import wave
 
 import structlog
 
 from .pipeline.failures import provider_unavailable
-from .pipeline.transcribe import transcribe
+from .pipeline.transcribe import hear_a_silence
 from .providers import OpenRouterProvider
 from .settings import get_settings
 
@@ -52,7 +50,7 @@ async def _ask_everybody() -> bool:
         return True  # another provider makes the videos meanwhile
     questions = {model: _say_yes(model) for model in settings.needed_models}
     if settings.asr_backend == "openrouter":
-        questions[settings.openrouter_transcribe_model] = _hear_a_silence()
+        questions[settings.openrouter_transcribe_model] = hear_a_silence()
     answers = await asyncio.gather(
         *(asyncio.wait_for(question, ANSWER_SECONDS) for question in questions.values()),
         return_exceptions=True,
@@ -69,15 +67,3 @@ async def _ask_everybody() -> bool:
 
 async def _say_yes(model: str) -> None:
     await OpenRouterProvider(timeout_seconds=ANSWER_SECONDS).ping(model)
-
-
-async def _hear_a_silence() -> None:
-    """One second of it, through the same door as the sound of a video."""
-    with tempfile.NamedTemporaryFile(suffix=".wav") as sound:
-        with wave.open(sound, "wb") as silence:
-            silence.setnchannels(1)
-            silence.setsampwidth(2)
-            silence.setframerate(16_000)
-            silence.writeframes(bytes(2 * 16_000))
-        sound.flush()
-        await transcribe(sound.name)

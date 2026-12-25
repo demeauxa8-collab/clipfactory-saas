@@ -194,8 +194,8 @@ async def test_a_restarted_video_stops_at_what_it_made_when_nothing_is_left(
     ("stage", "error", "outcome"),
     [
         ("transcribe", TranscriptionHTTPError(503), "provider_unavailable"),
-        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "internal_error"),
-        ("transcribe", ConnectionResetError("pooler"), "internal_error"),
+        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "transcription_failed"),
+        ("transcribe", ConnectionResetError("pooler"), "transcription_failed"),
         ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
          "network_unavailable"),
         ("yt_dlp_download", YtDlpError("[bot_check] sign in", category="bot_check"),
@@ -255,7 +255,7 @@ async def test_what_would_fail_again_fails_at_once(
     ("stage", "error", "outcome", "asks"),
     [
         ("transcribe", TranscriptionHTTPError(503), "provider_unavailable", True),
-        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "internal_error", True),
+        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "transcription_failed", True),
         ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
          "network_unavailable", True),
         # Our bill is unpaid: there is nothing to ask.
