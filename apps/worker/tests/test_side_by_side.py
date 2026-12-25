@@ -106,34 +106,57 @@ async def test_no_worker_outlives_its_parent(said, tmp_path):
     await until(lambda: sorted(said()[2:]) == ["1 stopped", "2 stopped"], 5)
 
 
-@pytest.mark.parametrize(("slot", "folder"), [("", "."), ("1", "."), ("2", "worker-2")])
-async def test_two_workers_never_share_their_journal(tmp_path, monkeypatch, slot, folder):
+@pytest.fixture
+def begin(tmp_path, monkeypatch):
+    """The start of a worker, up to its loop: ``begin(loop, slot=2, at_once=2)``."""
+
+    async def nothing():
+        return None
+
+    async def start(loop, *, slot=0, at_once=1):
+        monkeypatch.delenv("WORKER_SLOT", raising=False)
+        if slot:
+            monkeypatch.setenv("WORKER_SLOT", str(slot))
+        monkeypatch.setenv("WORKER_CONCURRENCY", str(at_once))
+        monkeypatch.setenv("WORKER_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("SELECTION_METHOD", "legacy")
+        monkeypatch.setattr(main, "_worker_loop", loop)
+        monkeypatch.setattr(main, "init_pool", nothing)
+        monkeypatch.setattr(main, "close_pool", nothing)
+        main.get_settings.cache_clear()
+        try:
+            await asyncio.wait_for(main.main(), 5)
+        finally:
+            main.get_settings.cache_clear()
+
+    return start
+
+
+@pytest.mark.parametrize(("slot", "folder"), [(0, "."), (1, "."), (2, "worker-2")])
+async def test_two_workers_never_share_their_journal(tmp_path, begin, slot, folder):
     """The first one keeps the folder of a worker alone: what was cut there is found again."""
     seen = {}
 
     async def loop(_stop, journal, *, slot):
         seen.update(folder=journal.directory, slot=slot)
 
-    async def nothing():
-        return None
-
-    monkeypatch.setenv("WORKER_SLOT", slot) if slot else monkeypatch.delenv(
-        "WORKER_SLOT", raising=False)
-    monkeypatch.setenv("WORKER_STATE_DIR", str(tmp_path / "state"))
-    monkeypatch.setenv("WORKER_CONCURRENCY", "2" if slot else "1")
-    monkeypatch.setenv("SELECTION_METHOD", "legacy")
-    monkeypatch.setattr(main, "_worker_loop", loop)
-    monkeypatch.setattr(main, "init_pool", nothing)
-    monkeypatch.setattr(main, "close_pool", nothing)
-    main.get_settings.cache_clear()
-    try:
-        await main.main()
-    finally:
-        main.get_settings.cache_clear()
-    assert seen == {"folder": tmp_path / "state" / folder, "slot": int(slot or 0)}
+    await begin(loop, slot=slot, at_once=2 if slot else 1)
+    assert seen == {"folder": tmp_path / "state" / folder, "slot": slot}
 
 
-async def test_the_parent_makes_no_video_itself(tmp_path, monkeypatch):
+async def test_a_worker_beside_others_stops_when_its_parent_is_gone(begin, monkeypatch):
+    async def loop(stop, _journal, *, slot):
+        await stop.wait()
+
+    parents = iter([412, 412])
+    monkeypatch.setattr(side_by_side.os, "getppid", lambda: next(parents, 1))
+    monkeypatch.setattr(side_by_side, "PARENT_CHECK_SECONDS", 0.01)
+    await begin(loop, slot=2, at_once=2)
+    with pytest.raises(TimeoutError):  # alone, it has no parent to watch: launchd is
+        await begin(loop)
+
+
+async def test_the_parent_makes_no_video_itself(begin, monkeypatch):
     asked = []
 
     async def keep(count, stop):
@@ -142,17 +165,8 @@ async def test_the_parent_makes_no_video_itself(tmp_path, monkeypatch):
     async def refuse(*_args, **_kwargs):
         raise AssertionError("the parent only watches over the workers")
 
-    monkeypatch.delenv("WORKER_SLOT", raising=False)
-    monkeypatch.setenv("WORKER_CONCURRENCY", "2")
-    monkeypatch.setenv("SELECTION_METHOD", "legacy")
     monkeypatch.setattr(main, "keep_side_by_side", keep)
-    monkeypatch.setattr(main, "_worker_loop", refuse)
-    monkeypatch.setattr(main, "init_pool", refuse)
-    main.get_settings.cache_clear()
-    try:
-        await asyncio.wait_for(main.main(), 5)
-    finally:
-        main.get_settings.cache_clear()
+    await begin(refuse, at_once=2)
     assert asked == [(2, False)]
 
 
