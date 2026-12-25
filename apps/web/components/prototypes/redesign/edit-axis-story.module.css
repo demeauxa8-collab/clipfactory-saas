@@ -1887,8 +1887,8 @@
 
 .closingAction > p span,
 .closingAction small {
-  color: #74747a;
-  font-size: 0.68rem;
+  color: #515157;
+  font-size: 0.8125rem;
 }
 
 .closingAction > a {
@@ -1976,19 +1976,21 @@
 .footerNav > div {
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .footerNav span {
-  margin-bottom: 5px;
+  margin-bottom: 8px;
   color: var(--story-dim);
-  font-size: 0.59rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
 .footerNav a {
+  padding-block: 4px;
   color: var(--story-muted);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   transition: color 150ms ease-out;
 }
 
@@ -2008,13 +2010,13 @@
 .footerNote span {
   max-width: 180px;
   color: rgba(255, 255, 255, 0.7);
-  font-size: 0.73rem;
+  font-size: 0.8125rem;
   line-height: 1.4;
 }
 
 .footerNote small {
   color: var(--story-dim);
-  font-size: 0.58rem;
+  font-size: 0.75rem;
 }
 
 .rest :focus-visible {
