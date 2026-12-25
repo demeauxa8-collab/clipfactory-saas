@@ -886,16 +886,20 @@ async def subscribed_until_a_minute_ago(pool, customer, stripe_now) -> int:
     return ended
 
 
+@pytest.mark.parametrize("lost", ["every message", "the payment alone"])
 async def test_a_renewal_whose_webhook_is_lost_is_credited_when_the_subscriber_comes(
-    db_pool, customer, stripe_now, monkeypatch
+    db_pool, customer, stripe_now, monkeypatch, lost
 ):
     ended = await subscribed_until_a_minute_ago(db_pool, customer, stripe_now)
+    renewed = subscription("price_starter", start=ended, end=ended + MONTH)
     stripe_now["sub_1"] = {
-        **subscription("price_starter", start=ended, end=ended + MONTH),
+        **renewed,
         "latest_invoice": {**invoice("in_2", "subscription_cycle",
                                      line("price_starter", ended, ended + MONTH, 2900)),
                            "status": "paid"},
     }
+    if lost == "the payment alone":  # the new month is known here, and not that it was paid
+        await deliver(db_pool, signed("customer.subscription.updated", renewed))
     await billing.refresh_if_behind(db_pool, user_id=str(customer))
     both = [(12, "subscription_grant"), (12, "subscription_renewal")]
     assert await ledger(db_pool, customer) == both
