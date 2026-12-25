@@ -11,12 +11,13 @@ to verified local files.  The orchestration never silently drops an operation.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from ..models import Transcript
 from .audio_assets import AudioAssetError, AudioAssetRegistry
-from .audio_render_plan import AudioRenderPlanError, resolve_audio_render_plan
+from .audio_render_plan import AudioRenderPlan, AudioRenderPlanError, resolve_audio_render_plan
 from .editorial_qc import EditorialQCPolicy, EditorialQCReport, evaluate_editorial_qc
 from .edl import (
     CompiledEDL,
@@ -40,6 +41,8 @@ class PreparedV2Edit:
     edl: CompiledEDL
     qc: EditorialQCReport
     captions: CaptionPlan
+    # Verified files of the editing tools' sounds, when the edit plays any.
+    audio_plan: AudioRenderPlan | None = None
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,7 @@ def prepare_v2_edit(
     height: int = 1920,
     fps: int = 30,
     allow_fallback_preview: bool = False,
+    sound_seconds: Mapping[str, float] | None = None,
 ) -> PreparedV2Edit:
     """Compile and editorially validate a plan without invoking FFmpeg."""
 
@@ -85,6 +89,7 @@ def prepare_v2_edit(
             allowed_music_asset_ids=allowed_music_asset_ids,
             allowed_sfx_asset_ids=allowed_sfx_asset_ids,
             edit_scope=edit_scope,
+            sound_seconds=sound_seconds,
         )
     except EDLValidationError as exc:
         raise EditorV2Error(f"edit intent rejected: {exc}") from exc

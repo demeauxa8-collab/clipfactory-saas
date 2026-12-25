@@ -25,6 +25,7 @@ class ProviderError(RuntimeError):
         self.retry_after = retry_after
         self.tokens_in = 0
         self.tokens_out = 0
+        self.cost_usd = 0.0
 
 
 @dataclass
@@ -36,6 +37,8 @@ class LLMCallResult:
     tokens_out: int = 0
     model: str = ""
     model_source: str = "request"
+    cost_usd: float = 0.0  # what the provider billed, every try included; 0 when it does not say
+    links: tuple[str, ...] = ()  # the web pages the model was really given
 
     @property
     def tokens_total(self) -> int:
@@ -74,8 +77,12 @@ class LLMProvider(ABC):
         user: str,
         max_tokens: int = 4096,
         temperature: float = 0.2,
+        reasoning_effort: str | None = None,
     ) -> LLMCallResult:
         """Send a text-only message, expect JSON in the response.
+        ``reasoning_effort`` (minimal, low, medium, high) sets a reasoning
+        model's thinking level for this call; providers without the notion
+        ignore it.
         Implementations MUST parse the JSON and raise ProviderError(kind='parse')
         if parsing fails. They MUST raise ProviderError(kind='http'|'timeout') on
         transport errors. They MUST return the parsed object in .payload.

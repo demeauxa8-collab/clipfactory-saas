@@ -3,11 +3,17 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from app.models import ArcSegmentSpec, StoryArc, Transcript, TranscriptWord
-from app.pipeline import runner
+from app.pipeline import clip_store, runner, vision
 from app.pipeline.clip_render import ClipRejected
+from app.pipeline.ffmpeg import YtDlpError
+from app.pipeline.job_state import MAX_RESTARTS, video_not_finished
+from app.pipeline.transcribe import TranscriptionHTTPError
+from app.providers import ProviderError
+from app.providers.base import ImageInput, LLMCallResult
 
 pytestmark = pytest.mark.asyncio
 
@@ -26,7 +32,7 @@ def offline_pipeline(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(runner, "_validate_url", AsyncMock())
 
-    async def download(url, workdir):
+    async def download(url, workdir, *, max_minutes):
         path = Path(workdir) / "source.mp4"
         path.write_bytes(
             b"source fixture; media stages are mocked in this database test"
@@ -34,9 +40,11 @@ def offline_pipeline(monkeypatch, tmp_path):
         return str(path)
 
     monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value={}))
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
+    monkeypatch.setattr(runner, "fetch_source_language", AsyncMock(return_value=None))
     monkeypatch.setattr(
-        runner, "probe_duration_seconds", AsyncMock(return_value=120.01)
+        runner, "probe_duration_seconds", AsyncMock(return_value=121.0)
     )
     words = [TranscriptWord(f"word{i}", i * 0.5, i * 0.5 + 0.45) for i in range(180)]
     transcript = Transcript(" ".join(word.word for word in words), words)
@@ -84,7 +92,7 @@ def offline_pipeline(monkeypatch, tmp_path):
 
     monkeypatch.setattr(runner, "render_prepared_candidate", render)
     monkeypatch.setattr(
-        runner, "upload_file", lambda path, *args: Path(path).stat().st_size
+        clip_store, "upload_file", lambda path, *args: Path(path).stat().st_size
     )
     from app.pipeline import job_artifacts
 
@@ -106,6 +114,18 @@ async def new_job(pool, account):
         )
 
 
+async def new_job_on_its_last_attempt(pool, account):
+    """Restarts used up and sent long ago: whatever happens next is final."""
+    job_id = await new_job(pool, account)
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """update jobs set retry_count = $2, queued_at = now() - interval '2 hours'
+                where id = $1""",
+            job_id, MAX_RESTARTS,
+        )
+    return job_id
+
+
 async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
     db_pool,
     account,
@@ -116,7 +136,7 @@ async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
     async with db_pool.acquire() as conn:
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
         assert job["status"] == "completed", job["error_message"]
-        assert job["credits_charged"] == 3
+        assert (job["credits_estimated"], job["credits_charged"]) == (2, 2)
         assert job["duration_seconds"] == 121
         clips = await conn.fetch(
             "select * from clips where job_id = $1 order by idx", job_id
@@ -129,9 +149,79 @@ async def test_runner_backfills_rejection_saves_final_windows_and_charges_once(
                 float(clip["start_seconds"])
                 == call["prepared"].edl.shots[0].source_in_ms / 1000
             )
-        assert await conn.fetchval("select sum(delta) from credit_ledger") == 7
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 8
     await runner.run_job(db_pool, job_id)
     assert len(offline_pipeline) == 3
+
+
+async def new_trial_account(pool, *, clips=1):
+    user_id = uuid4()
+    async with pool.acquire() as conn:
+        # The one setting of the free trial's size.
+        await conn.execute(
+            "update plan_definitions set credits_per_period = $1 where code = 'trial'", clips
+        )
+        await conn.execute(
+            """insert into auth.users (id, email, email_confirmed_at)
+               values ($1, 'trial.preview@tests.clipsfactory.app', now())""",
+            user_id,
+        )
+        campaign_id = await conn.fetchval(
+            "insert into campaigns (user_id, name) values ($1, 'Trial') returning id", user_id
+        )
+    return user_id, campaign_id
+
+
+@pytest.mark.parametrize(("trial_size", "delivered"), [(1, 1), (3, 2)])
+async def test_only_a_trial_clip_is_published_with_its_preview(
+    db_pool, account, offline_pipeline, monkeypatch, trial_size, delivered
+):
+    """The video asks for two clips; the trial makes as many as it was given."""
+    stored: dict[str, bytes] = {}
+
+    def store(path, key, *_args):
+        stored[key] = Path(path).read_bytes()
+        return len(stored[key])
+
+    async def preview(clip_path, preview_path):
+        Path(preview_path).write_bytes(b"marked: " + Path(clip_path).read_bytes())
+
+    monkeypatch.setattr(clip_store, "upload_file", store)
+    monkeypatch.setattr(runner, "render_trial_preview", preview)
+    trial = await new_trial_account(db_pool, clips=trial_size)
+    keys = {}
+    for owner in (trial, account):
+        job_id = await new_job(db_pool, owner)
+        await runner.run_job(db_pool, job_id)
+        async with db_pool.acquire() as conn:
+            keys[owner] = await conn.fetch(
+                "select r2_key, preview_r2_key from clips where job_id = $1 order by idx", job_id
+            )
+        offline_pipeline.clear()
+    assert (len(keys[trial]), len(keys[account])) == (delivered, 2)
+    for clip in keys[trial]:
+        assert clip["preview_r2_key"] == clip["r2_key"].removesuffix(".mp4") + ".preview.mp4"
+        assert stored[clip["preview_r2_key"]] == b"marked: " + stored[clip["r2_key"]]
+    assert [clip["preview_r2_key"] for clip in keys[account]] == [None, None]
+
+
+async def test_a_trial_clip_without_its_preview_is_not_published(
+    db_pool, offline_pipeline, monkeypatch
+):
+    """Nobody could watch it; and it is our failure, so the trial is not used."""
+    monkeypatch.setattr(
+        runner, "render_trial_preview", AsyncMock(side_effect=RuntimeError("no preview"))
+    )
+    user_id, campaign_id = await new_trial_account(db_pool)
+    job_id = await new_job(db_pool, (user_id, campaign_id))
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", "internal_error")
+        assert await conn.fetchval("select count(*) from clips") == 0
+        assert await conn.fetchval(
+            "select trial_used from trial_entitlements where user_id = $1", user_id
+        ) is False
 
 
 async def test_all_rejected_renders_refund_full_reservation(
@@ -150,7 +240,43 @@ async def test_all_rejected_renders_refund_full_reservation(
         assert await conn.fetchval("select count(*) from clips") == 0
 
 
-async def test_canceled_attempt_refunds_and_propagates(
+async def test_a_bug_on_one_passage_does_not_cost_the_whole_video(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    render = runner.render_prepared_candidate
+
+    async def broken_on_the_second_passage(**kwargs):
+        if kwargs["out_path"].endswith("clip_1.mp4"):
+            raise KeyError("a case nobody met before")
+        return await render(**kwargs)
+
+    offline_pipeline.append("the fixture rejects its first render; not this time")
+    monkeypatch.setattr(runner, "render_prepared_candidate", broken_on_the_second_passage)
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetch("select idx from clips where job_id = $1 order by idx", job_id)
+    assert (job["status"], job["error_code"]) == ("completed", None)
+    assert [clip["idx"] for clip in clips] == [0, 1]
+
+
+async def test_our_bug_is_not_blamed_on_the_quality_of_the_video(
+    db_pool, account, offline_pipeline, monkeypatch
+):
+    """render_qc_failed counts against a free trial, internal_error does not."""
+    monkeypatch.setattr(
+        runner, "render_prepared_candidate", AsyncMock(side_effect=KeyError("ours"))
+    )
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", "internal_error")
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+async def test_canceled_attempt_refunds_requeues_and_propagates(
     db_pool, account, offline_pipeline, monkeypatch
 ):
     started = asyncio.Event()
@@ -162,16 +288,116 @@ async def test_canceled_attempt_refunds_and_propagates(
     monkeypatch.setattr(runner, "transcribe", stalled_transcription)
     job_id = await new_job(db_pool, account)
     task = asyncio.create_task(runner.run_job(db_pool, job_id))
-    await asyncio.wait_for(started.wait(), 3)
+    reached = asyncio.create_task(started.wait())
+    # No clock here: a busy machine takes more than three seconds to get this far.
+    await asyncio.wait({task, reached}, return_when=asyncio.FIRST_COMPLETED)
+    reached.cancel()
+    assert started.is_set(), "the video ended before its transcription began"
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
     async with db_pool.acquire() as conn:
-        assert (
-            await conn.fetchval("select error_code from jobs where id = $1", job_id)
-            == "worker_interrupted"
-        )
+        assert await conn.fetchval("select status::text from jobs where id = $1", job_id) == "queued"
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+EMPTY_KEY = ProviderError(
+    'openrouter 402: {"error": {"message": "Insufficient credits. Add more using '
+    'https://openrouter.ai/settings/credits", "code": 402}}',
+    kind="http",
+    status_code=402,
+)
+
+
+@pytest.mark.parametrize(
+    ("stage", "error", "code"),
+    [
+        ("transcribe", TranscriptionHTTPError(402), "provider_unavailable"),
+        ("transcribe", TranscriptionHTTPError(503), "provider_unavailable"),
+        ("_run_simple_path", EMPTY_KEY, "provider_unavailable"),
+        (
+            "_run_simple_path",
+            ProviderError("openrouter 401: revoked", kind="http", status_code=401),
+            "provider_unavailable",
+        ),
+        ("_run_simple_path", ProviderError("timeout: 90 s", kind="timeout"), "provider_unavailable"),
+        ("_run_simple_path", RuntimeError("no such file: /Users/someone/work"), "internal_error"),
+        (
+            "yt_dlp_download",
+            YtDlpError(
+                "[unknown] yt-dlp: unable to write /Users/someone/work/source.mp4",
+                category="unknown",
+            ),
+            "download_failed",
+        ),
+        ("yt_dlp_download", video_not_finished(), "video_not_finished"),
+    ],
+)
+async def test_a_failure_is_refunded_and_keeps_its_details_in_the_log(
+    db_pool, account, offline_pipeline, monkeypatch, stage, error, code
+):
+    """jobs.error_message and the ledger notes are readable by the customer."""
+    monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
+    job_id = await new_job_on_its_last_attempt(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        assert (job["status"], job["error_code"]) == ("failed", code)
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+        notes = await conn.fetchval("select string_agg(note, ' ') from credit_ledger")
+    readable = f"{job['error_message']} {notes}".lower()
+    for internal in ("openrouter", "http", "yt-dlp", "/users/", "402", "timeout"):
+        assert internal not in readable
+
+
+@pytest.mark.parametrize(
+    ("answers", "delivered"),
+    [
+        pytest.param([EMPTY_KEY], False, id="key-empty"),
+        pytest.param([None, EMPTY_KEY], False, id="key-empties-halfway"),
+        pytest.param(
+            [ProviderError("openrouter 503", kind="http", status_code=503)], False, id="outage"
+        ),
+        pytest.param(
+            [ProviderError("openrouter 503", kind="http", status_code=503), None],
+            True,
+            id="one-call-lost",
+        ),
+        pytest.param([ProviderError("not JSON", kind="parse")], True, id="unusable-answers"),
+    ],
+)
+async def test_clips_nobody_could_look_at_are_not_sold(
+    db_pool, account, offline_pipeline, monkeypatch, answers, delivered
+):
+    """Framing and doubled captions depend on this look at the picture."""
+    seen = []
+
+    async def look(**_kwargs):
+        answer = answers[min(len(seen), len(answers) - 1)]
+        seen.append(answer)
+        if answer is not None:
+            raise answer
+        return LLMCallResult(payload={"decor": "studio", "person_visible": True})
+
+    monkeypatch.setattr(runner, "deep_vision_for_arc", vision.deep_vision_for_arc)
+    monkeypatch.setattr(
+        vision, "_extract_segment_frames", AsyncMock(return_value=["frame.jpg"])
+    )
+    monkeypatch.setattr(vision, "_load_images", lambda _paths: [ImageInput(bytes_jpeg=b"jpeg")])
+    monkeypatch.setattr(
+        runner, "_provider_pair", lambda: (SimpleNamespace(name="offline", vision_json=look), None)
+    )
+    job_id = await new_job_on_its_last_attempt(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select * from jobs where id = $1", job_id)
+        clips = await conn.fetchval("select count(*) from clips where job_id = $1", job_id)
+        balance = await conn.fetchval("select sum(delta) from credit_ledger")
+    if delivered:
+        assert (job["status"], clips, balance) == ("completed", 2, 8)
+    else:
+        assert (job["status"], job["error_code"]) == ("failed", "provider_unavailable")
+        assert (clips, balance) == (0, 10)
 
 
 async def test_montage_row_stores_edited_duration_and_arc_reasons(
@@ -218,9 +444,7 @@ async def test_montage_row_stores_edited_duration_and_arc_reasons(
 async def test_download_failure_category_reaches_the_job_error(
     db_pool, account, offline_pipeline, monkeypatch
 ):
-    from app.pipeline.ffmpeg import YtDlpError
-
-    async def refuse(url, workdir):
+    async def refuse(url, workdir, *, max_minutes):
         raise YtDlpError(
             "[login_required] yt-dlp: Sign in to confirm your age",
             category="login_required",
@@ -234,7 +458,7 @@ async def test_download_failure_category_reaches_the_job_error(
         job = await conn.fetchrow("select * from jobs where id = $1", job_id)
     assert job["status"] == "failed"
     assert job["error_code"] == "download_failed"
-    assert job["error_message"].startswith("[login_required] yt-dlp:")
+    assert job["error_message"].startswith("[login_required] ")
 
 
 async def test_judge_verdict_is_stored_with_the_clip_and_never_blocks(

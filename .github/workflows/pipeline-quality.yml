@@ -6,13 +6,24 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ['apps/worker/**', 'apps/api/**', 'db/**', 'tests/integration/**', '.github/workflows/pipeline-quality.yml']
+    paths: ['apps/worker/**', 'apps/api/**', 'apps/web/**', 'db/**', 'tests/integration/**', '.github/workflows/pipeline-quality.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  app-themes:
+    # Every token in every theme, contrasts, and no colour written elsewhere.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Theme tests
+        run: npm test --prefix apps/web
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -60,9 +71,9 @@ jobs:
         run: |
           apps/worker/.venv/bin/ruff check apps/worker/app apps/worker/tests apps/worker/scripts/benchmark_clipping.py apps/worker/scripts/golden_*.py tests/integration
           apps/worker/.venv/bin/python -m pytest apps/worker/tests -q
-      - name: API admission lint
+      - name: API lint
         if: matrix.app == 'api'
-        run: apps/api/.venv/bin/ruff check apps/api/app/services/jobs.py apps/api/app/routers/jobs.py apps/api/app/routers/clips.py
+        run: apps/api/.venv/bin/ruff check apps/api
       - name: API unit and series PostgreSQL tests
         if: matrix.app == 'api'
         run: |
@@ -70,3 +81,19 @@ jobs:
           apps/api/.venv/bin/python -m pytest apps/api/tests -q
       - name: PostgreSQL integration and permissions
         run: apps/${{ matrix.app }}/.venv/bin/python -m pytest tests/integration/${{ matrix.app }} -q
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm test

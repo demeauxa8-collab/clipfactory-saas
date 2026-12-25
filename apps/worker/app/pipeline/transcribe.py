@@ -186,6 +186,56 @@ def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
     return out
 
 
+# --- Lone signs ----------------------------------------------------------------
+_OPENING_SIGNS = "«“„([{¿¡"
+_NO_SPACE_BEFORE = ".,…)]}”’\"'"  # noqa: RUF001 (curly quotes are intentional data)
+_THOUSANDS = re.compile(r"(?<!\d)\d{1,3} \d{3}\W*$")
+_TOUCHING_SECONDS = 0.3
+
+
+def attach_lone_signs(words: list[TranscriptWord]) -> list[TranscriptWord]:
+    """Put "?", "»", "%" or the "000" of "10 000" with the word they belong to.
+
+    French writes a space before "? ! : » %", after "«" and between thousands, so
+    ASRs time them as words: 248 lone signs among the 18,782 words of the 83-minute
+    reference source. Captions opened on them, and so did a delivered clip. An
+    opening sign joins the next word, the rest the previous one, and the text reads
+    as it did. The sign's time goes to the previous word when they touch: what
+    counts as speech or as silence does not change. Pure function.
+    """
+    out: list[TranscriptWord] = []
+    opening = ""
+    for word in words:
+        text = word.word.strip()
+        sign = not any(ch.isalnum() for ch in text)
+        before = out[-1] if out else None
+        touching = before is not None and word.start - before.end <= _TOUCHING_SECONDS
+        if sign and text[-1:] in _OPENING_SIGNS:
+            opening += text
+            if touching:
+                before.end = max(before.end, word.end)
+            continue
+        if before is None and sign:
+            continue
+        if before is not None and (sign or not opening):
+            tight = text[0] in _NO_SPACE_BEFORE or (text[0] == "»" and before.word[-1] in ".!?…")
+            joined = f"{before.word}{'' if tight else ' '}{text}"
+            if len(joined) <= MAX_JOINED_CHARS and (
+                sign or (touching and _THOUSANDS.search(joined))
+            ):
+                before.word = joined
+                if touching:
+                    before.end = max(before.end, word.end)
+                continue
+        if opening:
+            joined = f"{opening}{' ' if opening[-1] == '«' else ''}{text}"
+            text = joined if len(joined) <= MAX_JOINED_CHARS else text
+            opening = ""
+        out.append(TranscriptWord(word=text, start=word.start, end=word.end,
+                                  probability=word.probability))
+    return out or list(words)
+
+
 # --- Hallucinated opening ------------------------------------------------------
 # Whisper invents captions over music or silence at the start of a video. Real
 # whisper-large-v3 output of the October reference source opened on "...",
@@ -407,6 +457,7 @@ def build_transcript(
     if removed:
         log.warning("transcribe.hallucinated_head_removed", backend=backend,
                     segments=len(removed), texts=[text[:60] for text in removed])
+    words = attach_lone_signs(words)
     log.info("transcribe.done", backend=backend, words=len(words),
              sentences=len(sentences), language=language)
     if not sentences:
@@ -429,6 +480,19 @@ async def _transcribe_openai(audio_path: str, settings: object) -> Transcript:
                             raw_words=getattr(resp, "words", None),
                             raw_segments=getattr(resp, "segments", None),
                             language=getattr(resp, "language", None), backend="openai")
+
+
+class NoSpeechError(RuntimeError):
+    """The ASR heard nobody: neither text nor words came back."""
+
+    def __init__(self) -> None:
+        super().__init__("transcription_no_speech")
+
+
+class TranscriptionHTTPError(RuntimeError):
+    def __init__(self, status_code: int) -> None:
+        super().__init__(f"openrouter_transcription_http_{status_code}")
+        self.status_code = status_code
 
 
 async def _transcribe_openrouter(
@@ -455,7 +519,7 @@ async def _transcribe_openrouter(
                 files={"file": (os.path.basename(audio_path), fh, "audio/mpeg")},
             )
     if resp.status_code != 200:
-        raise RuntimeError(f"openrouter_transcription_http_{resp.status_code}")
+        raise TranscriptionHTTPError(resp.status_code)
     payload = resp.json()
     returned = payload.get("language")
     if language and returned and str(returned).lower()[:2] != language[:2]:
@@ -464,6 +528,9 @@ async def _transcribe_openrouter(
     if not raw_words and isinstance(payload.get("segments"), list):
         raw_words = [w for s in payload["segments"] for w in (s.get("words") or [])]
     if not raw_words:
+        text = payload.get("text")
+        if text is not None and not text.strip():
+            raise NoSpeechError
         raise RuntimeError("openrouter_transcription_no_word_timestamps")
     return build_transcript(text=payload.get("text") or "", raw_words=raw_words,
                             raw_segments=payload.get("segments"),
@@ -517,6 +584,8 @@ async def transcribe(
                     "openrouter", settings.openrouter_transcribe_model,
                     lambda: _transcribe_openrouter(audio_path, settings, language),
                 )
+            except NoSpeechError:
+                raise  # an answer, not a failure: whisper-1 would bill the same silence
             except Exception as exc:
                 if not can_fall_back("openrouter", exc):
                     raise

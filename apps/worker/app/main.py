@@ -14,13 +14,32 @@ import structlog
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
+from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
+from .pipeline.v4.ready import require_face_tool
 from .series_queue import claim_next_series_job
 from .settings import get_settings
+from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
 
 log = structlog.get_logger()
 
 JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
+# A Redis that takes the connection and never answers must not hold the videos waiting in
+# Postgres.
+REDIS_TIMEOUT_SECONDS = 5.0
+
+# Customers with a paid plan first: a burst of free trials must not make them wait.
+# Then first come, first served, except a video already restarted twice: it may be
+# what stops the worker, so the others go first.
+NEXT_SINGLE_JOB_SQL = """
+    select j.id from jobs j
+     where j.status = 'queued' and j.series_id is null
+     order by exists (
+         select 1 from subscriptions s
+          where s.user_id = j.user_id and s.status in ('trialing', 'active')
+       ) desc, j.retry_count > 1, j.queued_at, j.id
+     limit 1
+"""
 
 
 def _configure_logging(level: str) -> None:
@@ -36,7 +55,10 @@ def _configure_logging(level: str) -> None:
     )
 
 
-async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=None) -> None:
+async def _run_until_stop(
+    pool, job_id: str, stop_event: asyncio.Event, journal=None
+) -> str | None:
+    """The error code the video ended with, None when it was delivered."""
     job = asyncio.create_task(
         run_job(pool, job_id) if journal is None else run_job(pool, job_id, attempt_journal=journal)
     )
@@ -44,11 +66,11 @@ async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=
     try:
         done, _ = await asyncio.wait({job, stopping}, return_when=asyncio.FIRST_COMPLETED)
         if job in done:
+            return await job
+        job.cancel()
+        with suppress(asyncio.CancelledError):
             await job
-        else:
-            job.cancel()
-            with suppress(asyncio.CancelledError):
-                await job
+        return None
     finally:
         # Cancellation must reach the pipeline's refund handler and its child
         # process cleanup before connections are closed.
@@ -62,16 +84,34 @@ async def _run_until_stop(pool, job_id: str, stop_event: asyncio.Event, journal=
 async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> None:
     settings = get_settings()
     pool = get_pool()
-    client = redis_async.from_url(settings.redis_url, decode_responses=True)
+    client = redis_async.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
+        socket_timeout=settings.worker_poll_interval + REDIS_TIMEOUT_SECONDS,
+    )
+    status = WorkerStatus(client, pool)
+
+    async def run(job_id: str) -> None:
+        with status.working():
+            outcome = await _run_until_stop(pool, job_id, stop_event, journal)
+        await status.finished(outcome)
+
     log.info("worker.ready", concurrency=1)
     try:
+        await status.start()
         while not stop_event.is_set():
             try:
                 if await journal.recover(pool):
                     log.info("worker.attempt_journal.resolved")
+                for abandoned_id in await end_abandoned_attempts(pool):
+                    log.warning("worker.attempt_abandoned", job_id=abandoned_id)
             except Exception as exc:
                 log.warning("worker.attempt_recovery.error", error_type=type(exc).__name__)
                 await asyncio.sleep(2)
+                continue
+            if not await status.turn():
+                await asyncio.sleep(PAUSED_TURN_SECONDS)
                 continue
             # Series sources are ordered and claimed in Postgres (SKIP LOCKED),
             # ahead of the Redis queue for ordinary single-source jobs.
@@ -82,7 +122,7 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 series_job_id = None
             if series_job_id:
                 try:
-                    await _run_until_stop(pool, series_job_id, stop_event, journal)
+                    await run(series_job_id)
                 except Exception as exc:
                     log.exception("worker.run_job.crash", job_id=series_job_id, err=str(exc))
                 continue
@@ -91,12 +131,9 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
             # delivery or a Redis outage cannot strand a queued single-source job.
             try:
                 async with pool.acquire() as conn:
-                    queued_id = await conn.fetchval(
-                        "select id from jobs where status = 'queued' and series_id is null "
-                        "order by queued_at, id limit 1"
-                    )
+                    queued_id = await conn.fetchval(NEXT_SINGLE_JOB_SQL)
                 if queued_id is not None:
-                    await _run_until_stop(pool, str(queued_id), stop_event, journal)
+                    await run(str(queued_id))
                     continue
             except Exception as exc:
                 log.warning("worker.queued_job.error", error_type=type(exc).__name__)
@@ -124,10 +161,11 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
                 log.warning("worker.bad_payload", error_type=type(exc).__name__)
                 continue
             try:
-                await _run_until_stop(pool, job_id, stop_event, journal)
+                await run(job_id)
             except Exception as exc:
                 log.exception("worker.run_job.crash", job_id=job_id, err=str(exc))
     finally:
+        await status.stop()
         await client.aclose()
 
 
@@ -147,6 +185,8 @@ async def main() -> None:
         except NotImplementedError:
             pass
 
+    if settings.selection_method == "v4":
+        await require_face_tool(settings)
     state_dir = settings.worker_state_dir or os.path.join(settings.worker_tmp_dir, ".state")
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:

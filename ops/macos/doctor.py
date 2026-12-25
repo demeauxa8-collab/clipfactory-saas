@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 
@@ -20,7 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
+    native_tool_state,
     pinned_yt_dlp_version,
+    service_health,
+    stripe_mode,
     web_origin,
     yt_dlp_freshness,
 )
@@ -122,10 +126,18 @@ def redis_check():
 
 
 def health(url: str):
-    response = httpx.get(url, timeout=10, follow_redirects=False)
-    if response.status_code != 200 or response.json().get("status") != "ok":
-        raise CheckError("health failed")
-    return "status ok"
+    # Right after an update the services need a few seconds to announce themselves.
+    deadline = time.monotonic() + 45
+    while True:
+        try:
+            response = httpx.get(url, timeout=10, follow_redirects=False)
+            if response.status_code != 200:
+                raise CheckError(f"HTTP {response.status_code}")
+            return service_health(response.json())
+        except (CheckError, httpx.HTTPError):
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(3)
 
 
 def public_health():
@@ -183,7 +195,7 @@ def storage_check():
         partial = httpx.get(url, headers={"Range": "bytes=0-3"}, timeout=20)
         if partial.status_code != 206 or partial.content != b"clip":
             raise CheckError("public media seeking failed")
-        download = httpx.get(url + "&download=1", timeout=20)
+        download = httpx.get(presigned_get_url(key, download_filename="doctor.mp4"), timeout=20)
         if "attachment" not in download.headers.get("content-disposition", ""):
             raise CheckError("attachment download failed")
         expired = httpx.get(presigned_get_url(key, expires_in=-1), timeout=20)
@@ -192,6 +204,42 @@ def storage_check():
     finally:
         path.unlink(missing_ok=True)
     return "signed public download and expiry verified"
+
+
+async def stripe_database_state() -> asyncpg.Record:
+    conn = await asyncpg.connect(require_settings().database_url, statement_cache_size=0,
+                                 timeout=10)
+    try:
+        return await conn.fetchrow(
+            """select (select stripe_price_id from plan_definitions where code = 'starter') as price,
+                      (select count(*) from stripe_events where processed_at is null) as waiting"""
+        )
+    finally:
+        await conn.close()
+
+
+def stripe_check():
+    s = require_settings()
+    mode = stripe_mode(
+        secret_key=s.stripe_secret_key, webhook_secret=s.stripe_webhook_secret,
+        starter_price=s.stripe_starter_price_id,
+        portal_configuration=s.stripe_portal_configuration_id,
+    )
+    if mode == "off":
+        return "no key yet, nobody can pay WARN"
+    # Read-only: the key works and the Starter price exists in the same mode.
+    price = httpx.get(f"https://api.stripe.com/v1/prices/{s.stripe_starter_price_id}",
+                      auth=(s.stripe_secret_key, ""), timeout=10)
+    if price.status_code != 200 or not price.json().get("active"):
+        raise CheckError("key rejected, or the Starter price is closed or in the other mode")
+    state = asyncio.run(stripe_database_state())
+    if state["price"] and state["price"] != s.stripe_starter_price_id:
+        raise CheckError("plan_definitions and STRIPE_STARTER_PRICE_ID name different prices")
+    if state["waiting"]:
+        raise CheckError(f"{state['waiting']} Stripe event(s) not applied: read "
+                         "stripe_events.error, fix, then Resend them in the Dashboard")
+    detail = f"{mode} mode, Starter price open, every event applied"
+    return f"{detail} WARN: no real payment" if mode == "test" and s.env == "prod" else detail
 
 
 def provider_check(url: str, token: str):
@@ -308,10 +356,17 @@ if __name__ == "__main__":
     check("CORS", cors_check)
     check("Database", lambda: (asyncio.run(database_check_async()), "select 1")[1])
     check("Storage", storage_check)
+    check("Stripe", stripe_check)
     check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",
                                                worker_env.get("OPENROUTER_API_KEY", "")))
     check("OpenAI", openai_check)
     check("Local ASR", asr_check)
+    editor = worker_env.get("SELECTION_METHOD") == "v4"
+    check("Face map", lambda: native_tool_state(
+        WORKER_DIR / "native/bin/facemap", run,
+        "the worker does not start" if editor else "clips are framed without it", required=editor))
+    check("Sound map", lambda: native_tool_state(
+        WORKER_DIR / "native/bin/soundmap", run, "the sound marks miss the laughs"))
     check("yt-dlp", yt_dlp_freshness_check)
     check("YouTube", youtube_check)
     check("Services", services_check)

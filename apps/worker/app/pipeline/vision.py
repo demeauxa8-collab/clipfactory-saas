@@ -15,6 +15,7 @@ from ..models import ArcSegmentSpec, SegmentVision, StoryArc, VisionResult
 from ..prompts import DEEP_VISION_SYSTEM_PROMPT, deep_vision_user_prompt
 from ..providers import LLMProvider, ProviderError
 from ..providers.base import ImageInput
+from .failures import account_refused, provider_unavailable
 from .ffmpeg import FFmpegError, extract_frame
 
 log = structlog.get_logger()
@@ -104,9 +105,12 @@ async def deep_vision_for_arc(
 ) -> tuple[list[SegmentVision], int, int]:
     """Run deep vision on each segment of an arc.
 
-    Returns (per_segment_vision, total_frames_used, total_tokens_used).
+    Returns (per_segment_vision, total_frames_used, total_tokens_used). One lost
+    call leaves its segment without vision. Raises ProviderError when the provider
+    refuses our account, or was out of reach for every segment.
     """
     segment_results: list[SegmentVision] = []
+    outage: ProviderError | None = None
     total_frames = 0
     total_tokens = 0
     for s_idx, segment in enumerate(arc.segments):
@@ -141,6 +145,10 @@ async def deep_vision_for_arc(
                 seg_idx=s_idx,
                 err=str(exc),
             )
+            if account_refused(exc):
+                raise
+            if provider_unavailable(exc):
+                outage = exc
             segment_results.append(
                 SegmentVision(segment_idx=s_idx, frames_used=len(images), vision=None)
             )
@@ -159,6 +167,8 @@ async def deep_vision_for_arc(
         total_frames += len(images)
         total_tokens += result.tokens_total
 
+    if outage is not None and all(result.vision is None for result in segment_results):
+        raise outage
     return segment_results, total_frames, total_tokens
 
 

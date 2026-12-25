@@ -1,354 +1,156 @@
 import Link from "next/link";
 import type { Route } from "next";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Clapperboard,
-  Play,
-  Plus,
-  Target,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  ProductEmptyState,
-  ProductPageIntro,
-  ProductPanel,
-  ProductSectionTitle,
-  ProductStatus,
-} from "@/components/product/product-primitives";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { PlusIcon } from "lucide-react";
+import { Page } from "@/components/workspace/page";
+import { Badge, ButtonLink, PageTitle, VideoStatus } from "@/components/workspace/parts";
+import { PageHeader } from "@/components/workspace/shell";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
+import { UpgradeWall } from "@/components/workspace/upgrade-wall";
+import { formatRelative } from "@/lib/i18n/format";
+import { getI18n } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n/translate";
+import { RUNNING_STATUSES } from "@/lib/job-status";
+import { requireAccount, type Account } from "@/lib/workspace/account";
+import { clipCount, listCampaigns, type CampaignSummary } from "@/lib/workspace/queries";
 
-export const metadata = { title: "Workspace" };
+export async function generateMetadata() {
+  const { t } = await getI18n();
+  return { title: t("ws.home.metaTitle") };
+}
 
-type CampaignRow = {
-  id: string;
-  name: string;
-  audience: string | null;
-  niche: string | null;
-  goal: string | null;
-  created_at: string;
-};
-
-type JobRow = {
-  id: string;
-  source_url: string;
-  status: string;
-  target_clip_count: number;
-  campaign_id: string | null;
-  queued_at: string;
-};
-
-const RUNNING = new Set([
-  "queued",
-  "downloading",
-  "transcribing",
-  "analyzing",
-  "rendering",
-]);
-
-export default async function AppHome() {
-  const supabase = await createSupabaseServerClient();
-  const [campaignResult, jobResult, ledgerResult] = await Promise.all([
-    supabase
-      .from("campaigns")
-      .select("id, name, audience, niche, goal, created_at")
-      .order("created_at", { ascending: false })
-      .limit(8),
-    supabase
-      .from("jobs")
-      .select(
-        "id, source_url, status, target_clip_count, campaign_id, queued_at",
-      )
-      .order("queued_at", { ascending: false })
-      .limit(12),
-    supabase.from("credit_ledger").select("delta"),
-  ]);
-
-  const campaigns = (campaignResult.data ?? []) as CampaignRow[];
-  const jobs = (jobResult.data ?? []) as JobRow[];
-  const balance = (ledgerResult.data ?? []).reduce(
-    (total, entry) =>
-      total + (typeof entry.delta === "number" ? entry.delta : 0),
-    0,
-  );
-  const hasDataError = Boolean(
-    campaignResult.error || jobResult.error || ledgerResult.error,
-  );
-  const activeJob = jobs.find((job) => RUNNING.has(job.status));
-  const readyJob = jobs.find((job) => job.status === "completed");
-  const latestCampaign = campaigns[0];
-  const primary = getPrimaryAction({ activeJob, readyJob, latestCampaign });
-  const jobCountByCampaign = new Map<string, number>();
-  for (const job of jobs) {
-    if (job.campaign_id) {
-      jobCountByCampaign.set(
-        job.campaign_id,
-        (jobCountByCampaign.get(job.campaign_id) ?? 0) + 1,
-      );
-    }
-  }
+export default async function CampaignsPage() {
+  const [{ locale, t }, account, campaigns] = await Promise.all([getI18n(), requireAccount(), listCampaigns()]);
+  const rows = campaigns.map(summarize).sort((a, b) => b.activity.localeCompare(a.activity));
+  const hasClips = rows.some((row) => row.clips > 0);
 
   return (
-    <div className="cf-page">
-      <ProductPageIntro
-        eyebrow="Workspace"
-        title="Continue the edit."
-        description="Your brief, source and selected moments stay on one thread. Pick up at the next useful decision."
-        actions={
-          <Button asChild>
-            <Link href="/app/campaigns/new">
-              <Plus aria-hidden="true" />
-              New campaign
-            </Link>
-          </Button>
-        }
-      />
-
-      {hasDataError ? (
-        <ProductPanel
-          tone="signal"
-          className="cf-inline-notice cf-workspace-notice"
-        >
-          <AlertTriangle aria-hidden="true" />
-          <div>
-            <strong>Part of your workspace could not be loaded.</strong>
-            <p>
-              Nothing has been changed. Refresh before starting a new analysis.
-            </p>
-          </div>
-        </ProductPanel>
-      ) : null}
-
-      <ProductPanel className="cf-next-action cf-enter-delay">
-        <div className="cf-thread-rail" aria-hidden="true">
-          <span />
-        </div>
-        <div className="cf-next-action__copy">
-          <ProductStatus tone={primary.tone} pulse={primary.pulse}>
-            {primary.status}
-          </ProductStatus>
-          <p className="cf-next-action__kicker">Next on your source thread</p>
-          <h2>{primary.title}</h2>
-          <p>{primary.description}</p>
-          <div className="cf-next-action__actions">
-            <Button asChild size="lg">
-              <Link href={primary.href as Route}>
-                {primary.icon === "play" ? (
-                  <Play aria-hidden="true" />
-                ) : (
-                  <ArrowUpRight aria-hidden="true" />
-                )}
-                {primary.cta}
-              </Link>
-            </Button>
-            <span>{balance} credits available</span>
-          </div>
-        </div>
-        <div className="cf-next-action__visual" aria-hidden="true">
-          <div className="cf-source-frame">
-            <span>9:16</span>
-            <div className="cf-source-frame__subject" />
-            <div className="cf-source-frame__caption">
-              The proof arrives before the promise.
-            </div>
-          </div>
-          <div className="cf-source-thread-mini">
-            <span />
-            <span className="is-active" />
-            <span />
-          </div>
-        </div>
-      </ProductPanel>
-
-      <div className="cf-workspace-grid">
-        <ProductPanel className="cf-list-panel">
-          <ProductSectionTitle
-            eyebrow="Campaigns"
-            title="Briefs in motion"
-            description="Every source is evaluated against one campaign lens."
-            action={
-              <Button asChild variant="secondary" size="sm">
-                <Link href="/app/campaigns/new">New brief</Link>
-              </Button>
-            }
-          />
-          {campaigns.length === 0 ? (
-            <ProductEmptyState
-              icon={Target}
-              title="Build your first campaign lens"
-              description="Tell ClipFactory what the audience should feel and do before adding a source."
-              action={
-                <Button asChild>
-                  <Link href="/app/campaigns/new">Create the brief</Link>
-                </Button>
+    <>
+      <PageHeader crumbs={[{ label: t("ws.home.title") }]} />
+      <Page>
+        {rows.length === 0 ? (
+          <FirstCampaign account={account} t={t} />
+        ) : (
+          <>
+            <PageTitle
+              title={t("ws.home.title")}
+              meta={t("ws.home.total", { count: rows.length })}
+              actions={
+                <ButtonLink href="/app/campaigns/new" className="max-md:w-full">
+                  <PlusIcon aria-hidden="true" />
+                  {t("ws.shell.newCampaign")}
+                </ButtonLink>
               }
             />
-          ) : (
-            <ul className="cf-work-list">
-              {campaigns.map((campaign) => (
-                <li key={campaign.id}>
-                  <Link href={`/app/campaigns/${campaign.id}`}>
-                    <span className="cf-work-list__icon">
-                      <Target aria-hidden="true" />
-                    </span>
-                    <span className="cf-work-list__main">
-                      <strong>{campaign.name}</strong>
-                      <span>
-                        {campaign.goal ||
-                          campaign.audience ||
-                          "Campaign brief ready"}
-                      </span>
-                    </span>
-                    <span className="cf-work-list__meta">
-                      {jobCountByCampaign.get(campaign.id) ?? 0} sources
-                    </span>
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </ProductPanel>
-
-        <ProductPanel className="cf-list-panel">
-          <ProductSectionTitle
-            eyebrow="Sources"
-            title="Recent analyses"
-            description="Live work and delivered cuts, without a wall of empty metrics."
-          />
-          {jobs.length === 0 ? (
-            <ProductEmptyState
-              icon={Clapperboard}
-              title="No source on the thread yet"
-              description="Open a campaign when its brief is ready, then paste a public YouTube or Vimeo URL."
-            />
-          ) : (
-            <ul className="cf-work-list">
-              {jobs.slice(0, 7).map((job) => (
-                <li key={job.id}>
-                  <Link href={`/app/jobs/${job.id}`}>
-                    <span className="cf-work-list__icon">
-                      <Clapperboard aria-hidden="true" />
-                    </span>
-                    <span className="cf-work-list__main">
-                      <strong>{readableSource(job.source_url)}</strong>
-                      <span>
-                        {job.target_clip_count} requested clips ·{" "}
-                        {relativeDate(job.queued_at)}
-                      </span>
-                    </span>
-                    <ProductStatus
-                      tone={
-                        job.status === "completed"
-                          ? "success"
-                          : job.status === "failed"
-                            ? "danger"
-                            : "neutral"
-                      }
-                      pulse={RUNNING.has(job.status)}
-                    >
-                      {readableStatus(job.status)}
-                    </ProductStatus>
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </ProductPanel>
-      </div>
-    </div>
+            {account.downloadsLocked && account.starter && hasClips ? (
+              <div className="mt-6">
+                <UpgradeWall plan={account.starter} />
+              </div>
+            ) : null}
+            <div className="mt-6">
+              <Table>
+                <TableHeader className="max-md:sr-only">
+                  <TableRow>
+                    <TableHead>{t("ws.home.columns.campaign")}</TableHead>
+                    <TableHead className="w-[88px] text-right max-md:hidden">{t("ws.home.columns.videos")}</TableHead>
+                    <TableHead className="w-[88px] text-right max-md:hidden">{t("ws.home.columns.clips")}</TableHead>
+                    <TableHead className="w-[168px] pl-8 max-md:hidden">{t("ws.home.columns.activity")}</TableHead>
+                    <TableHead className="w-[176px] max-md:w-[136px]">{t("ws.home.columns.state")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.id} className="relative">
+                      <TableCell>
+                        <Link
+                          href={`/app/campaigns/${row.id}` as Route}
+                          title={row.name}
+                          className="line-clamp-2 rounded-sm text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {row.name}
+                        </Link>
+                        {row.goal ? (
+                          <span className="mt-0.5 block truncate text-muted-foreground max-md:hidden" title={row.goal}>
+                            {row.goal}
+                          </span>
+                        ) : null}
+                        <span className="mt-0.5 block text-muted-foreground md:hidden">
+                          {t("common.videos", { count: row.videos })} · {t("common.clips", { count: row.clips })}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums max-md:hidden">{row.videos}</TableCell>
+                      <TableCell className="text-right tabular-nums max-md:hidden">{row.clips}</TableCell>
+                      <TableCell className="pl-8 max-md:hidden">
+                        {row.videos > 0
+                          ? formatRelative(row.activity, locale)
+                          : t("ws.home.created", { when: formatRelative(row.activity, locale) })}
+                      </TableCell>
+                      {/* Without its header the first row sets the widths on a phone. */}
+                      <TableCell className="max-md:w-[140px] max-md:text-right">
+                        {row.status ? (
+                          <VideoStatus status={row.status} t={t} />
+                        ) : (
+                          <Badge>{t(row.videos ? "ws.home.state.ready" : "ws.home.state.empty")}</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        )}
+      </Page>
+    </>
   );
 }
 
-function getPrimaryAction({
-  activeJob,
-  readyJob,
-  latestCampaign,
-}: {
-  activeJob?: JobRow;
-  readyJob?: JobRow;
-  latestCampaign?: CampaignRow;
-}) {
-  if (activeJob) {
-    return {
-      status: readableStatus(activeJob.status),
-      tone: "action" as const,
-      pulse: true,
-      title: "Your source is becoming a cut.",
-      description:
-        "ClipFactory is keeping the transcript, frames and campaign reasoning locked to the same moments.",
-      href: `/app/jobs/${activeJob.id}`,
-      cta: "Open live analysis",
-      icon: "play" as const,
-    };
-  }
-  if (readyJob) {
-    return {
-      status: "Cuts ready",
-      tone: "success" as const,
-      pulse: false,
-      title: "Review why these moments made the cut.",
-      description:
-        "Compare each selected moment against the campaign brief, then download the strongest vertical edit.",
-      href: `/app/jobs/${readyJob.id}`,
-      cta: "Review delivered cuts",
-      icon: "play" as const,
-    };
-  }
-  if (latestCampaign) {
-    return {
-      status: "Brief ready",
-      tone: "success" as const,
-      pulse: false,
-      title: "Add the first source to your campaign.",
-      description: `“${latestCampaign.name}” is ready to evaluate a public YouTube or Vimeo source.`,
-      href: `/app/campaigns/${latestCampaign.id}`,
-      cta: "Add a source",
-      icon: "arrow" as const,
-    };
-  }
+function summarize(campaign: CampaignSummary) {
+  const videos = [...(campaign.jobs ?? [])].sort((a, b) => b.queued_at.localeCompare(a.queued_at));
+  const running = videos.find((video) => RUNNING_STATUSES.has(video.status) && video.status !== "queued");
+  const waiting = videos.find((video) => video.status === "queued");
+  const last = videos[0];
   return {
-    status: "Ready to begin",
-    tone: "action" as const,
-    pulse: false,
-    title: "Start with the campaign, not the video.",
-    description:
-      "Set the promise, audience and boundaries first. Starter is only requested once a source is ready to enter processing.",
-    href: "/app/campaigns/new",
-    cta: "Create campaign brief",
-    icon: "arrow" as const,
+    id: campaign.id,
+    name: campaign.name,
+    goal: campaign.goal,
+    videos: videos.length,
+    clips: videos.reduce((sum, video) => sum + clipCount(video), 0),
+    activity: last?.queued_at ?? campaign.created_at,
+    /** What deserves a look: work in progress, else a last video that failed. */
+    status: running?.status ?? waiting?.status ?? (last?.status === "failed" ? "failed" : null),
   };
 }
 
-function readableStatus(status: string) {
-  const labels: Record<string, string> = {
-    queued: "Queued",
-    downloading: "Reading source",
-    transcribing: "Anchoring words",
-    analyzing: "Mapping story",
-    rendering: "Rendering cuts",
-    completed: "Ready",
-    failed: "Needs attention",
-    canceled: "Canceled",
-  };
-  return labels[status] ?? status.replaceAll("_", " ");
-}
+const STEPS = ["brief", "video", "clips"] as const;
 
-function readableSource(source: string) {
-  try {
-    const url = new URL(source);
-    return url.hostname.replace("www.", "") + url.pathname.slice(0, 28);
-  } catch {
-    return source;
-  }
-}
-
-function relativeDate(value: string) {
-  const elapsed = Date.now() - new Date(value).getTime();
-  const minutes = Math.max(1, Math.round(elapsed / 60_000));
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+function FirstCampaign({ account, t }: { account: Account; t: Translator }) {
+  const trial = account.admission.trial;
+  return (
+    <div className="max-w-[720px] pt-6 max-md:pt-0">
+      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">{t("ws.home.first.title")}</h1>
+      <p className="mt-2 max-w-[60ch] text-[16px] leading-relaxed text-muted-foreground">
+        {trial && !trial.used
+          ? t("ws.home.first.trial", { minutes: trial.maxVideoMinutes, clips: trial.maxClips })
+          : t("ws.home.first.plain")}
+      </p>
+      <ButtonLink href="/app/campaigns/new" size="lg" className="mt-6 max-md:w-full">
+        {t("ws.home.first.action")}
+      </ButtonLink>
+      <ol className="mt-8 divide-y divide-border rounded-md border border-border bg-surface">
+        {STEPS.map((step, index) => (
+          <li key={step} className="flex gap-4 px-5 py-4">
+            <span className="w-4 shrink-0 text-[14px] leading-6 font-semibold text-primary tabular-nums">
+              {index + 1}
+            </span>
+            <div>
+              <p className="text-[15px] leading-6 font-semibold">{t(`ws.home.first.steps.${step}.title`)}</p>
+              <p className="mt-0.5 text-[14px] leading-relaxed text-muted-foreground">
+                {t(`ws.home.first.steps.${step}.body`)}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }

@@ -39,5 +39,6 @@ Tailwind v4 (CSS-first, no `tailwind.config.js`). Tokens are defined in `app/glo
 
 ```bash
 npm run typecheck   # TS strict
+npm test            # *.test.ts beside the code they check; Node 24's own runner
 npm run build       # Next.js prod build
 ```

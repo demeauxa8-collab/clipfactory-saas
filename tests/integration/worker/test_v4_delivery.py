@@ -1,0 +1,340 @@
+"""SELECTION_METHOD=v4 from the queue to the clips on PostgreSQL, with a scripted model.
+
+The questions, the memory of the job, the credits and the rows are the real ones. The download, the
+measures and the renders are mocked; no paid call is made.
+"""
+
+import asyncio
+import json
+import sys
+from contextvars import ContextVar
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from app.pipeline import clip_store, job_artifacts, runner
+from app.pipeline.clip_render import ClipRejected
+from app.pipeline.v4 import door, product, run
+from app.providers.base import LLMCallResult, ProviderError
+from test_runner_delivery import new_trial_account
+
+# The invented episode and the careful editor of the unit tests.
+sys.path.insert(0, str(Path(__file__).parents[3] / "apps/worker/tests"))
+from test_v4_run import M, Model  # noqa: E402
+
+pytestmark = pytest.mark.asyncio
+
+STEP = ContextVar("step", default="campaign")
+PRICE = 0.01
+PAGE = {"title": "Odile Marchetti raconte trois villages", "channel": "Les petits patrons"}
+FOUND = {"people": [{"name": "Odile Marchetti", "role": "guest", "voice": ""}]}
+
+
+class Door(door.Door):
+    """The real one. It also tells the scripted model which question it is being asked."""
+
+    async def editor(self, step, system, text, about):
+        STEP.set(step.name)
+        return await super().editor(step, system, text, about)
+
+
+class Provider:
+    name = "openrouter"
+
+    def __init__(self):
+        self.model, self.asked, self.answered, self.gone = Model(), [], [], ()
+
+    async def think_json(self, *, model, system, user, **_):
+        step = STEP.get()
+        self.asked.append(step)
+        if step in self.gone:
+            raise ProviderError("away", kind="http", status_code=503)
+        self.answered.append((step, user))
+        payload = FOUND if step == "campaign" else getattr(self.model, step)(user)
+        return LLMCallResult(
+            payload=payload, tokens_in=900, tokens_out=100, model=model, cost_usd=PRICE
+        )
+
+
+@pytest.fixture
+def studio(monkeypatch, tmp_path):
+    settings = runner.get_settings().model_copy(
+        update={"worker_tmp_dir": str(tmp_path), "selection_method": "v4"}
+    )
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda coroutine: coroutine.close())
+    monkeypatch.setattr(runner, "_provider_pair", lambda: (SimpleNamespace(name="openrouter"), None))
+    monkeypatch.setattr(runner, "_validate_url", AsyncMock())
+
+    async def download(url, workdir, *, max_minutes):
+        path = Path(workdir) / "source.mp4"
+        path.write_bytes(b"source fixture")
+        return str(path)
+
+    monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value=PAGE))
+    monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
+    monkeypatch.setattr(runner, "fetch_source_language", AsyncMock(return_value="fr"))
+    monkeypatch.setattr(runner, "probe_duration_seconds", AsyncMock(return_value=150.0))
+    transcribe = AsyncMock(return_value=M.transcript)
+    monkeypatch.setattr(runner, "transcribe", transcribe)
+
+    here = SimpleNamespace(
+        provider=Provider(), transcribe=transcribe, renders=[], refuses=lambda clip: False,
+        steps=[], stored={}, checkpoints={}, folder=tmp_path, monkeypatch=monkeypatch,
+    )
+    monkeypatch.setattr(runner, "OpenRouterProvider", lambda **_: here.provider)
+    monkeypatch.setattr(product, "Door", partial(Door, waits=()))
+    monkeypatch.setattr(product, "read_episode", AsyncMock(return_value=(M, [])))
+
+    async def render(*, timeline, source, out_path, source_sha256, extra_manifest):
+        here.renders.append(extra_manifest["editor"]["name"])
+        if here.refuses(here.renders[-1]):
+            raise ClipRejected("render_qc:test")
+        Path(out_path).write_bytes(b"clip " + here.renders[-1].encode())
+        manifest = Path(out_path).with_suffix(".manifest.json")
+        manifest.write_text("{}")
+        return SimpleNamespace(rendered_duration_seconds=30.0, manifest_path=str(manifest))
+
+    async def preview(clip, marked):
+        Path(marked).write_bytes(b"marked " + Path(clip).read_bytes())
+
+    def store(path, key, *_):
+        here.stored[key] = Path(path).read_bytes()
+        return len(here.stored[key])
+
+    async def checkpoint(ctx, stage, payload):
+        here.checkpoints[stage] = json.loads(json.dumps(payload))
+
+    status = runner._set_status
+
+    async def follow(*args, **kwargs):
+        here.steps.append((kwargs["status"], kwargs["current_step"]))
+        await status(*args, **kwargs)
+
+    monkeypatch.setattr(product, "render_timeline_candidate", render)
+    monkeypatch.setattr(product, "render_trial_preview", preview)
+    monkeypatch.setattr(clip_store, "upload_file", store)
+    monkeypatch.setattr(job_artifacts, "upload_file", store)
+    monkeypatch.setattr(runner, "checkpoint_job", checkpoint)
+    monkeypatch.setattr(runner, "_set_status", follow)
+    return here
+
+
+async def new_job(pool, account, clips=2):
+    return str(
+        await pool.fetchval(
+            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
+                                 credits_estimated)
+               values ($1, $2, 'https://youtu.be/abcdefghijk', $3, 1) returning id""",
+            *account,
+            clips,
+        )
+    )
+
+
+async def result(pool, job_id):
+    job = await pool.fetchrow("select * from jobs where id = $1", job_id)
+    clips = await pool.fetch("select * from clips where job_id = $1 order by idx", job_id)
+    return job, clips, [json.loads(clip["versions"]) for clip in clips]
+
+
+async def credits(pool):
+    return await pool.fetchval("select sum(delta) from credit_ledger")
+
+
+async def test_a_video_becomes_clips_in_two_versions(db_pool, account, studio):
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    job, clips, versions = await result(db_pool, job_id)
+    assert job["status"] == "completed" and job["credits_charged"] == 2
+    assert await credits(db_pool) == 8
+    assert [clip["idx"] for clip in clips] == [0, 1]
+    assert [len(both) for both in versions] == [2, 2] and len(studio.renders) == 4
+    for clip, (first, second) in zip(clips, versions, strict=True):
+        # the row is the first version, and nobody has chosen yet
+        assert clip["chosen_version"] is None and clip["version_chosen_at"] is None
+        assert (clip["r2_key"], clip["hook_text"]) == (first["r2_key"], first["hook_text"])
+        assert json.loads(clip["segments"]) == first["segments"]
+        assert float(clip["duration_seconds"]) == pytest.approx(30.0)
+        assert clip["title"] and 0 < clip["score_total"] < 100
+        # they begin on other words, and each has its own file
+        assert first["segments"][0]["start"] != second["segments"][0]["start"]
+        assert first["opens_on"] != second["opens_on"]
+        assert studio.stored[first["r2_key"]] != studio.stored[second["r2_key"]]
+        assert [first["preview_r2_key"], second["preview_r2_key"]] == [None, None]
+        roles = [part["role"] for part in first["segments"]]
+        assert roles[0] == "setup" and roles[-1] == "payoff" and set(roles[1:-1]) <= {"transition"}
+
+
+async def test_its_owner_follows_the_work_and_the_report_says_what_it_cost(
+    db_pool, account, studio
+):
+    job_id = await new_job(db_pool, account)
+    await runner.run_job(db_pool, job_id)
+    parts = ("watch", "research", "read", "write", "fight", "tell", "present")
+    assert [step for step in studio.steps if step[0] != "downloading"] == [
+        ("transcribing", "transcribe"),
+        *(("analyzing", f"edit_{part}") for part in parts),
+        ("rendering", "render"),
+    ]
+    job, _, _ = await result(db_pool, job_id)
+    asked = len(studio.provider.asked)
+    heard = round(3 * runner.get_settings().cost_transcribe_cents_per_min)
+    assert job["total_cost_estimate_cents"] == heard + round(100 * PRICE * asked)
+    assert job["analysis_tokens"] == 1000 * asked
+    report = studio.checkpoints["editorial"]["report"]
+    assert report["method"] == "v4" and report["campaign"]["people"][0]["name"] == "Odile Marchetti"
+    assert {"scripts", "duels", "chosen", "titles"} <= set(report["papers"])
+    assert not any(name.startswith("timeline/") for name in report["papers"])
+    assert not (studio.folder / job_id).exists(), "nothing of a finished video stays on the disk"
+
+
+async def test_an_interrupted_video_starts_again_without_buying_anything_twice(
+    db_pool, account, studio
+):
+    job_id = await new_job(db_pool, account)
+    rendering, delivered = product.render_timeline_candidate, asyncio.Event()
+
+    async def stops(**kwargs):
+        if len(studio.renders) == 2:  # the first clip is saved
+            delivered.set()
+            await asyncio.Event().wait()
+        return await rendering(**kwargs)
+
+    studio.monkeypatch.setattr(product, "render_timeline_candidate", stops)
+    task = asyncio.create_task(runner.run_job(db_pool, job_id))
+    reached = asyncio.create_task(delivered.wait())
+    await asyncio.wait({task, reached}, return_when=asyncio.FIRST_COMPLETED)
+    assert delivered.is_set(), "the video ended before its first clip"
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    job, before, _ = await result(db_pool, job_id)
+    assert (job["status"], len(before)) == ("queued", 1)
+    assert (studio.folder / job_id / "memory").is_dir()
+
+    asked, spent = len(studio.provider.asked), PRICE * len(studio.provider.asked)
+    studio.monkeypatch.setattr(product, "render_timeline_candidate", rendering)
+    # the page changes its numbers all day long: the job keeps the one it began with
+    studio.monkeypatch.setattr(
+        runner, "fetch_page_info", AsyncMock(return_value={**PAGE, "channel_follower_count": 9})
+    )
+    assert await runner.run_job(db_pool, job_id) is None
+    job, after, versions = await result(db_pool, job_id)
+    assert len(studio.provider.asked) == asked and studio.transcribe.await_count == 1
+    assert job["status"] == "completed" and job["total_cost_estimate_cents"] >= round(100 * spent)
+    assert [clip["id"] for clip in after][:1] == [before[0]["id"]]
+    assert [len(both) for both in versions] == [2, 2] and len(set(studio.renders)) == 4
+    assert await credits(db_pool) == 8
+    assert not (studio.folder / job_id).exists()
+
+
+@pytest.mark.parametrize("step", ["campaign", "split", "opening", "title", "dress"])
+async def test_models_that_went_away_put_the_video_back_in_the_queue(
+    db_pool, account, studio, step
+):
+    """At any moment: a clip never goes out without its text or its second version for it."""
+    studio.provider.gone = (step,)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
+    job, clips, _ = await result(db_pool, job_id)
+    assert (job["status"], clips) == ("queued", []) and await credits(db_pool) == 10
+    studio.provider.gone = ()
+    assert await runner.run_job(db_pool, job_id) is None
+    answered = studio.provider.answered
+    assert len(set(answered)) == len(answered), "what was answered stays answered"
+    _, clips, _ = await result(db_pool, job_id)
+    assert [len(json.loads(clip["versions"])) for clip in clips] == [2, 2]
+    assert all(clip["hook_text"] for clip in clips)
+
+
+async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, account, studio):
+    seen = {}
+
+    def refuses(name):
+        story = name.rpartition("-")[0]
+        seen.setdefault(story, []).append(name)
+        return len(seen[story]) == 1  # the first version of every story
+
+    studio.refuses = refuses
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, clips, versions = await result(db_pool, job_id)
+    assert [len(kept) for kept in versions] == [1, 1]
+    assert all(clip["r2_key"] == kept[0]["r2_key"] for clip, kept in zip(clips, versions, strict=True))
+    outcomes = studio.checkpoints["render_outcomes"]["outcomes"]
+    assert [list(outcome["refused"].values()) for outcome in outcomes] == [["render_qc:test"]] * 2
+
+
+@pytest.mark.parametrize("why", ["refused", "ours"])
+async def test_a_video_nobody_could_render_is_refunded(db_pool, account, studio, why):
+    async def broken(**_):
+        raise ClipRejected("render_qc:test") if why == "refused" else KeyError("a case nobody met")
+
+    studio.monkeypatch.setattr(product, "render_timeline_candidate", broken)
+    job_id = await new_job(db_pool, account)
+    code = "render_qc_failed" if why == "refused" else "internal_error"
+    assert await runner.run_job(db_pool, job_id) == code
+    job, clips, _ = await result(db_pool, job_id)
+    assert (job["status"], clips) == ("failed", []) and await credits(db_pool) == 10
+
+
+async def test_a_video_where_no_scene_stands_alone_is_refunded_and_says_so(
+    db_pool, account, studio
+):
+    studio.monkeypatch.setattr(product, "edit", AsyncMock(side_effect=run.NothingToEdit("none")))
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "no_clips_selected"
+    job, _, _ = await result(db_pool, job_id)
+    assert (job["status"], job["failed_step"]) == ("failed", "edit")
+    assert await credits(db_pool) == 10
+
+
+async def test_on_the_trial_every_version_is_watched_marked(db_pool, studio):
+    owner = await new_trial_account(db_pool, clips=1)
+    job_id = await new_job(db_pool, owner)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, clips, versions = await result(db_pool, job_id)
+    assert len(clips) == 1 and clips[0]["preview_r2_key"] == versions[0][0]["preview_r2_key"]
+    for version in versions[0]:
+        assert version["preview_r2_key"].endswith(".preview.mp4")
+        clean = studio.stored[version["r2_key"]]
+        assert studio.stored[version["preview_r2_key"]] == b"marked " + clean
+
+
+async def test_a_measure_that_failed_once_is_taken_again(db_pool, account, studio):
+    measure = AsyncMock(side_effect=[RuntimeError("the face tool failed"), (M, [])])
+    studio.monkeypatch.setattr(product, "read_episode", measure)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, clips, _ = await result(db_pool, job_id)
+    assert len(clips) == 2
+
+
+async def test_a_video_that_cannot_be_measured_is_never_edited_blind(db_pool, account, studio):
+    measure = AsyncMock(side_effect=RuntimeError("the face tool failed"))
+    studio.monkeypatch.setattr(product, "read_episode", measure)
+    older = AsyncMock()
+    studio.monkeypatch.setattr(runner, "_run_simple_path", older)
+    before = await credits(db_pool)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "internal_error"
+    job, clips, _ = await result(db_pool, job_id)
+    assert (job["status"], clips) == ("failed", [])
+    assert await credits(db_pool) == before
+    assert measure.await_count == 2 and studio.provider.asked == []
+    older.assert_not_awaited()
+
+
+async def test_a_version_that_does_not_exist_cannot_be_chosen(db_pool, account, studio):
+    job_id = await new_job(db_pool, account, clips=1)
+    await runner.run_job(db_pool, job_id)
+    _, (clip,), _ = await result(db_pool, job_id)
+    choose = "update clips set chosen_version = $2 where id = $1"
+    await db_pool.execute(choose, clip["id"], 2)
+    for missing in (0, 3):
+        with pytest.raises(Exception, match="clips_chosen_version_exists"):
+            await db_pool.execute(choose, clip["id"], missing)

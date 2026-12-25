@@ -1,210 +1,157 @@
 "use client";
 
 import * as React from "react";
-
-import {
-  ProductCheck,
-  ProductCheckList,
-  ProductStatus,
-} from "@/components/product/product-primitives";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CheckIcon } from "lucide-react";
+import { useBillingRedirect } from "@/components/product/use-billing-redirect";
+import { Button } from "@/components/workspace/ui/button";
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@/components/workspace/ui/dialog";
+import type { PaywallReason } from "@/lib/api-errors";
+import { useI18n } from "@/lib/i18n/client";
+import { formatEuros } from "@/lib/i18n/format";
+import { shortSource } from "@/lib/workspace/video";
 
-import styles from "./paywall-dialog.module.css";
+export type { PaywallReason };
 
-export type PaywallReason =
-  "no_subscription" | "insufficient_credits" | "past_due";
-
-export type PaywallSourceContext =
-  | string
-  | {
-      title: string;
-      detail?: string;
-    };
-
-export interface PaywallDialogProps {
-  reason: PaywallReason;
-  trigger: React.ReactElement;
-  sourceContext?: PaywallSourceContext;
-  availableCredits?: number;
-  requiredCredits?: number;
-  checkoutHref: string;
-}
-
-const reasonCopy: Record<
-  PaywallReason,
-  {
-    status: string;
-    tone: "action" | "warning" | "danger";
-    title: string;
-    description: string;
-    action: string;
-    support: string;
-  }
-> = {
-  no_subscription: {
-    status: "Starter required",
-    tone: "action",
-    title: "Your source is ready. Unlock the processing run.",
-    description:
-      "The campaign brief and source setup are already done. Activate Starter to run the real analysis and create up to three campaign-ready clips.",
-    action: "Continue to secure checkout",
-    support:
-      "Stripe processes the payment securely. Your source draft stays in this browser tab.",
-  },
-  insufficient_credits: {
-    status: "Credits required",
-    tone: "warning",
-    title: "This source needs more credits.",
-    description:
-      "ClipFactory uses one credit per minute of source video. Your source stays ready while you review billing.",
-    action: "Review billing",
-    support: "No credits are charged until processing starts.",
-  },
-  past_due: {
-    status: "Payment needs attention",
-    tone: "danger",
-    title: "Update billing to keep processing.",
-    description:
-      "Your Starter payment could not be completed. Resolve billing before starting another analysis.",
-    action: "Review billing",
-    support: "Your existing campaigns and finished clips remain available.",
-  },
+/** The plan the dialog offers, read from plan_definitions by the page. */
+export type PaywallPlan = {
+  code: "starter" | "pro";
+  name: string;
+  price_eur_cents: number;
+  credits_per_period: number;
+  max_video_minutes: number;
+  max_clips_per_video: number;
 };
 
-const creditFormatter = new Intl.NumberFormat("en-US");
-
-function normalizeSourceContext(sourceContext?: PaywallSourceContext) {
-  if (!sourceContext) {
-    return {
-      title: "Your source is ready to enter processing.",
-      detail: undefined,
-    };
-  }
-
-  if (typeof sourceContext === "string") {
-    return { title: sourceContext, detail: undefined };
-  }
-
-  return sourceContext;
-}
+// Billing problems go to the billing page (portal); everything else to Checkout.
+const OPENS_BILLING: ReadonlySet<PaywallReason> = new Set(["insufficient_credits", "past_due"]);
 
 export function PaywallDialog({
   reason,
-  trigger,
+  plan,
+  open,
+  onOpenChange,
   sourceContext,
   availableCredits,
-  requiredCredits,
-  checkoutHref,
-}: PaywallDialogProps) {
-  const checkoutButtonRef = React.useRef<HTMLButtonElement>(null);
-  const copy = reasonCopy[reason];
-  const source = normalizeSourceContext(sourceContext);
-  const hasCreditContext =
-    typeof availableCredits === "number" || typeof requiredCredits === "number";
-
-  function continueToBilling() {
-    window.location.assign(checkoutHref);
-  }
+}: {
+  reason: PaywallReason;
+  plan: PaywallPlan;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Link of the video the person was about to launch. */
+  sourceContext?: string;
+  availableCredits?: number;
+}) {
+  const { locale, t } = useI18n();
+  const router = useRouter();
+  const billing = useBillingRedirect();
+  const actionRef = React.useRef<HTMLButtonElement>(null);
+  const copy = `paywall.reasons.${reason}` as const;
+  const opensBilling = OPENS_BILLING.has(reason);
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={styles.dialog}
+        closeLabel={t("common.close")}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          checkoutButtonRef.current?.focus();
+          actionRef.current?.focus();
         }}
       >
-        <div className={styles.layout}>
-          <section className={styles.main}>
-            <div className={styles.status}>
-              <ProductStatus tone={copy.tone}>{copy.status}</ProductStatus>
-            </div>
+        <DialogTitle className="text-[20px]">{t(`${copy}.title`)}</DialogTitle>
+        <DialogDescription className="mt-2">
+          {t(`${copy}.description`, { clips: plan.max_clips_per_video })}
+        </DialogDescription>
 
-            <DialogTitle className={styles.title}>{copy.title}</DialogTitle>
-            <DialogDescription className={styles.description}>
-              {copy.description}
-            </DialogDescription>
+        {sourceContext || availableCredits !== undefined ? (
+          <dl className="mt-4 space-y-1 text-[14px]">
+            {sourceContext ? (
+              <div className="flex gap-2">
+                <dt className="shrink-0 text-muted-foreground">{t("paywall.readyLabel")}</dt>
+                <dd className="min-w-0 truncate font-medium">{shortSource(sourceContext)}</dd>
+              </div>
+            ) : null}
+            {availableCredits !== undefined ? (
+              <div className="flex gap-2">
+                <dt className="text-muted-foreground">{t("billing.plan.creditsLabel")}</dt>
+                <dd className="font-medium tabular-nums">{availableCredits}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
 
-            <div className={styles.source}>
-              <p className={styles.sourceLabel}>Ready to process</p>
-              <p className={styles.sourceTitle}>{source.title}</p>
-              {source.detail ? (
-                <p className={styles.sourceDetail}>{source.detail}</p>
-              ) : null}
-
-              {hasCreditContext ? (
-                <div
-                  className={styles.creditGrid}
-                  aria-label="Credit requirement"
-                >
-                  <div>
-                    <span>Available</span>
-                    <strong>
-                      {typeof availableCredits === "number"
-                        ? creditFormatter.format(availableCredits)
-                        : "—"}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Required</span>
-                    <strong>
-                      {typeof requiredCredits === "number"
-                        ? creditFormatter.format(requiredCredits)
-                        : "—"}
-                    </strong>
-                  </div>
-                </div>
-              ) : null}
-            </div>
+        {/* A plan is only shown when the button leads to buying it. */}
+        {opensBilling ? null : (
+          <section
+            aria-label={t("paywall.planAria", { plan: plan.name })}
+            className="mt-5 rounded-md border border-border bg-background p-4"
+          >
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-[15px] font-semibold">{plan.name}</span>
+              <span>
+                <span className="text-[20px] font-semibold tracking-[-0.01em]">
+                  {formatEuros(plan.price_eur_cents, locale)}
+                </span>{" "}
+                <span className="text-muted-foreground">{t("common.perMonth")}</span>
+              </span>
+            </p>
+            <ul className="mt-3 space-y-1.5 text-[14px]">
+              {[
+                t("billing.plans.credits", { credits: plan.credits_per_period }),
+                t("billing.plans.minutes", { minutes: plan.max_video_minutes }),
+                t("billing.plans.clips", { clips: plan.max_clips_per_video }),
+                t("billing.plans.download"),
+              ].map((line) => (
+                <li key={line} className="flex gap-2">
+                  <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {line}
+                </li>
+              ))}
+            </ul>
           </section>
+        )}
 
-          <aside className={styles.plan} aria-label="Starter plan">
-            <div>
-              <p className={styles.planLabel}>ClipFactory plan</p>
-              <div className={styles.planHead}>
-                <p className={styles.planName}>Starter</p>
-                <p className={styles.price}>
-                  €29 <span>/ month</span>
-                </p>
-              </div>
-
-              <div className={styles.checks}>
-                <ProductCheckList>
-                  <ProductCheck>300 credits each month</ProductCheck>
-                  <ProductCheck>Up to 30 minutes per source</ProductCheck>
-                  <ProductCheck>Up to 3 clips per source</ProductCheck>
-                </ProductCheckList>
-              </div>
-            </div>
-
-            <div className={styles.actions}>
-              <Button
-                ref={checkoutButtonRef}
-                size="lg"
-                type="button"
-                onClick={continueToBilling}
-              >
-                {copy.action}
-              </Button>
-              <DialogClose asChild>
-                <Button variant="ghost" type="button">
-                  Not now
-                </Button>
-              </DialogClose>
-              <p className={styles.support}>{copy.support}</p>
-            </div>
-          </aside>
+        <div className="mt-5 flex flex-wrap gap-2 max-md:flex-col">
+          <Button
+            ref={actionRef}
+            size="lg"
+            onClick={() => {
+              if (opensBilling) router.push("/app/billing");
+              else void billing.checkout(plan.code);
+            }}
+            disabled={billing.busy !== null}
+          >
+            {billing.busy ? t("billing.plans.busy") : t(`${copy}.action`)}
+          </Button>
+          <DialogClose asChild>
+            <Button variant="ghost" size="lg">
+              {t("common.notNow")}
+            </Button>
+          </DialogClose>
         </div>
+        {billing.error ? (
+          <p className="mt-3 text-[14px] text-destructive" role="alert">
+            {billing.error}
+          </p>
+        ) : null}
+        <p className="mt-3 text-[13px] text-muted-foreground">{t(`${copy}.support`)}{" "}
+          {opensBilling ? null : (
+            <Link
+              href="/app/billing"
+              onClick={() => onOpenChange(false)}
+              className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("job.upgrade.secondary")}
+            </Link>
+          )}
+        </p>
       </DialogContent>
     </Dialog>
   );

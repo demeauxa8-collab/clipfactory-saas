@@ -40,11 +40,11 @@ docs/
 
 Single plan to start, others enabled later.
 
-| Plan | Price | Credits | Limits |
+| Plan | Price | Clips | Limits |
 | --- | ---: | ---: | --- |
-| Starter | 29 EUR/mo | 300 | 30 min/video, 3 clips/video, 1 concurrent job |
+| Starter | 29 EUR/mo | 12 | 30 min/video, 3 clips/video, 1 concurrent job |
 
-`1 credit = 1 minute of source video`. Charged against the user's monthly bucket as the worker consumes minutes.
+`1 credit = 1 clip delivered`, whatever the length of the source and the number of versions. A video without a clip is free.
 
 ## V1 scope (MVP — must ship)
 

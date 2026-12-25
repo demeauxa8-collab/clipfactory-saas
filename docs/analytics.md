@@ -44,6 +44,8 @@ Worker         ── pipeline stage events ──────┘        │
 | `checkout_started` | api | `plan_code` |
 | `billing_webhook` | api | `type` (Stripe event type) |
 | `clip_download` | api | `clip_id` |
+| `app_theme_shown` | api | `theme`: the first-visit question appeared |
+| `app_theme_chosen` | api | `theme`, `from` (`first_run` \| `dismissed` \| `menu`) |
 | `clip_feedback` | api | `clip_id`, `kind` |
 | `job_started` | worker | `job_id`, `target_clip_count`, `primary_provider` |
 | `job_completed` | worker | `clips`, `mode`, `duration_seconds`, `cost_cents`, `credits_charged`, `fallback_used` |
@@ -55,6 +57,9 @@ that is the "track everything" layer with no manual instrumentation.
 ## Reading the data
 
 - SQL: query `public.analytics_events` or the `public.analytics_daily` rollup view.
+- Which theme wins: `select app_theme, count(*) from profiles group by 1` for what people
+  use; `app_theme_chosen` with `from <> 'dismissed'` for what they picked. The default is
+  stored when the question is shown, so a closed question counts as `montage` in the first.
 - API: `GET /admin/analytics?days=14` (admin-only) returns event volume + unique users.
 - PostHog: funnels, retention, session replay (when the key is configured).
 

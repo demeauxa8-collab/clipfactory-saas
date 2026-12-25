@@ -1,9 +1,17 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
-from app.schemas import JobCreate
-from app.services import jobs
+from app.auth import current_user
+from app.rate_limit import limiter
+from app.routers import jobs as jobs_router
+from app.routers import series as series_router
+from app.schemas import JobCreate, SeriesCreate
+from app.services import jobs, series
+from fastapi import FastAPI
 
 pytestmark = pytest.mark.asyncio
 
@@ -40,24 +48,26 @@ async def test_simultaneous_admissions_respect_concurrency_limit(
     enqueue.assert_awaited_once()
 
 
-async def test_enqueue_failure_does_not_leave_queued_job_or_debit(
-    db_pool, account, monkeypatch
-):
+async def test_a_video_is_accepted_while_redis_is_down(db_pool, account, monkeypatch):
+    """The worker reads the queue in Postgres; Redis only wakes it up sooner."""
     monkeypatch.setattr(
         jobs.queue_svc, "enqueue_job", AsyncMock(side_effect=OSError("offline"))
     )
-    with pytest.raises(jobs.JobError, match="could not be queued"):
-        await create(db_pool, account)
+    job = await create(db_pool, account)
+    assert (job.status, job.error_code) == ("queued", None)
     async with db_pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "select status, error_code, credits_charged from jobs"
-        )
-        assert dict(row) == {
-            "status": "failed",
-            "error_code": "queue_unavailable",
-            "credits_charged": 0,
-        }
+        assert await conn.fetchval("select status::text from jobs") == "queued"
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+async def test_a_silent_redis_does_not_hold_the_customer(db_pool, account, monkeypatch):
+    async def never(job_id):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", never)
+    monkeypatch.setattr(jobs, "ENQUEUE_TIMEOUT_SECONDS", 0.05, raising=False)
+    job = await asyncio.wait_for(create(db_pool, account), 5)
+    assert job.status == "queued"
 
 
 async def test_lost_queue_response_does_not_fail_already_claimed_job(
@@ -73,3 +83,146 @@ async def test_lost_queue_response_does_not_fail_already_claimed_job(
     monkeypatch.setattr(jobs.queue_svc, "enqueue_job", enqueue_then_timeout)
     job = await create(db_pool, account)
     assert job.status == "downloading"
+
+
+async def leave(pool, account, clips):
+    """The account has this many clips left (the shared fixture gives it ten)."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, $2, 'manual_adjustment')""",
+            account[0], clips - 10,
+        )
+
+
+@pytest.fixture
+def quiet_queue(monkeypatch):
+    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", AsyncMock())
+
+
+@pytest.mark.parametrize(("left", "announced"), [(10, 3), (3, 3), (2, 2), (1, 1)])
+async def test_a_video_announces_the_clips_it_can_expect(
+    db_pool, account, quiet_queue, left, announced
+):
+    await leave(db_pool, account, left)
+    job = await create(db_pool, account)
+    assert (job.target_clip_count, job.credits_estimated) == (3, announced)
+    async with db_pool.acquire() as conn:  # announced, not taken
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == left
+
+
+async def test_a_video_is_refused_without_a_clip_left(db_pool, account, quiet_queue):
+    await leave(db_pool, account, 0)
+    with pytest.raises(jobs.JobError) as refused:
+        await create(db_pool, account)
+    assert refused.value.code == "insufficient_credits"
+
+
+async def create_series(pool, account, sources):
+    payload = SeriesCreate(
+        campaign_id=str(account[1]),
+        source_urls=[f"https://youtu.be/source{i:05}" for i in range(sources)],
+    )
+    async with pool.acquire() as conn:
+        # Series belong to Pro, which this account does not have.
+        await conn.execute("update subscriptions set plan_code = 'pro'")
+        return await series.create_series(conn, user_id=str(account[0]), payload=payload)
+
+
+@pytest.mark.parametrize(
+    ("left", "sources", "announced"),
+    [
+        (10, 3, [3, 3, 3]),
+        # One clip stays for every source that waits.
+        (4, 3, [2, 1, 1]),
+        (7, 3, [3, 3, 1]),
+        (3, 3, [1, 1, 1]),
+        (2, 3, None),
+    ],
+)
+async def test_a_series_shares_the_clips_left(
+    db_pool, account, quiet_queue, left, sources, announced
+):
+    await leave(db_pool, account, left)
+    if announced is None:
+        with pytest.raises(jobs.JobError) as refused:
+            await create_series(db_pool, account, sources)
+        assert refused.value.code == "insufficient_credits"
+        return
+    created = await create_series(db_pool, account, sources)
+    assert [job.credits_estimated for job in created.jobs] == announced
+
+
+async def ended(pool, account, code, *hours_ago, status="failed"):
+    async with pool.acquire() as conn:
+        for hours in hours_ago:
+            await conn.execute(
+                """insert into jobs (user_id, source_url, target_clip_count, credits_estimated,
+                                     status, error_code, finished_at)
+                   values ($1, 'https://youtu.be/test', 3, 3, $2, $3,
+                           now() - $4 * interval '1 hour')""",
+                account[0], status, code, hours,
+            )
+
+
+async def test_five_videos_without_a_clip_ask_for_a_pause(db_pool, account, quiet_queue):
+    await ended(db_pool, account, "no_speech", 30, 23, 10)
+    await ended(db_pool, account, "no_clips_selected", 5)
+    await ended(db_pool, account, "render_qc_failed", 2)
+    async with db_pool.acquire() as conn:
+        fifth = await create(db_pool, account)  # four in the last 24 hours
+        await conn.execute(
+            """update jobs set status = 'failed', error_code = 'no_speech', finished_at = now()
+                where id = $1""",
+            fifth.id,
+        )
+        for refuse in (create(db_pool, account), create_series(db_pool, account, 2)):
+            with pytest.raises(jobs.JobError) as refused:
+                await refuse
+            assert refused.value.code == "too_many_empty_videos"
+            # When the first of the five is a day old.
+            wait = refused.value.retry_at - datetime.now(UTC)
+            assert timedelta(minutes=59) < wait <= timedelta(hours=1)
+        await conn.execute("update jobs set finished_at = finished_at - interval '61 minutes'")
+    assert (await create(db_pool, account)).status == "queued"
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["internal_error", "provider_unavailable", "network_unavailable", "source_blocked",
+     "worker_interrupted", "download_failed", "invalid_url", "insufficient_credits"],
+)
+async def test_other_failures_never_ask_for_a_pause(db_pool, account, quiet_queue, code):
+    """Ours are not the customer's, and a link that leads nowhere costs nothing."""
+    await ended(db_pool, account, code, *range(1, 9))
+    await ended(db_pool, account, None, *range(1, 9), status="completed")
+    assert (await create(db_pool, account)).status == "queued"
+
+
+@pytest.mark.parametrize("path", ["/jobs", "/series"])
+async def test_the_refusal_says_when_to_come_back(
+    db_pool, account, quiet_queue, monkeypatch, path
+):
+    await ended(db_pool, account, "no_speech", 23, 4, 3, 2, 1)
+    async with db_pool.acquire() as conn:
+        await conn.execute("update subscriptions set plan_code = 'pro'")
+        expected = await conn.fetchval(
+            "select min(finished_at) + interval '24 hours' from jobs"
+        )
+    app = FastAPI()
+    app.state.limiter = limiter
+    monkeypatch.setattr(limiter, "enabled", False)
+    for router in (jobs_router, series_router):
+        monkeypatch.setattr(router, "get_pool", lambda: db_pool)
+        app.include_router(router.router)
+    app.dependency_overrides[current_user] = lambda: SimpleNamespace(user_id=str(account[0]))
+    links = ["https://youtu.be/abcdefghijk", "https://youtu.be/bcdefghijkl"]
+    source = {"/jobs": {"source_url": links[0]}, "/series": {"source_urls": links}}[path]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api"
+    ) as client:
+        answer = await client.post(path, json={"campaign_id": str(account[1]), **source})
+    detail = answer.json()["detail"]
+    assert (answer.status_code, detail["code"]) == (422, "too_many_empty_videos")
+    assert datetime.fromisoformat(detail["retry_at"]) == expected
+    assert f"{expected:%H:%M} UTC" in detail["message"]

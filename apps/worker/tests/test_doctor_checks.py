@@ -33,6 +33,39 @@ def test_unusable_web_url_is_a_check_failure(url):
         checks.web_origin(url)
 
 
+STRIPE = {
+    "secret_key": "sk_test_" + "x" * 24,
+    "webhook_secret": "whsec_" + "x" * 24,
+    "starter_price": "price_" + "x" * 24,
+    "portal_configuration": "bpc_" + "x" * 24,
+}
+
+
+def test_stripe_mode_is_read_from_the_key():
+    assert checks.stripe_mode(**STRIPE) == "test"
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": "sk_live_" + "x" * 24}) == "live"
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": "rk_live_" + "x" * 24}) == "live"
+
+
+@pytest.mark.parametrize("key", ["", "sk_test_xxxx", "x"])
+def test_stripe_without_a_real_key_is_off(key):
+    assert checks.stripe_mode(**{**STRIPE, "secret_key": key}) == "off"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "name"),
+    [
+        ("webhook_secret", "whsec_xxxx", "STRIPE_WEBHOOK_SECRET"),
+        ("starter_price", "", "STRIPE_STARTER_PRICE_ID"),
+        ("portal_configuration", "", "STRIPE_PORTAL_CONFIGURATION_ID"),
+    ],
+)
+def test_a_half_filled_stripe_configuration_fails_by_name_only(field, value, name):
+    with pytest.raises(checks.CheckError) as failure:
+        checks.stripe_mode(**{**STRIPE, field: value})
+    assert name in str(failure.value) and STRIPE["secret_key"] not in str(failure.value)
+
+
 def test_yt_dlp_release_date_reads_stable_and_nightly_versions():
     assert checks.yt_dlp_release_date("2026.12.12") == date(2026, 12, 12)
     assert checks.yt_dlp_release_date("2026.12.18.232715") == date(2026, 12, 18)
@@ -54,3 +87,64 @@ def test_pinned_version_is_read_from_the_worker_lock():
     assert pinned == "2026.12.12"
     pyproject = (ROOT / "apps/worker/pyproject.toml").read_text()
     assert f'"yt-dlp=={pinned}"' in pyproject
+
+
+@pytest.mark.parametrize(
+    ("answer", "detail"),
+    [
+        (
+            {"status": "ok", "worker": "ready", "videos": "ok", "credit": "ok"},
+            "worker ready, videos ok, model credit ok",
+        ),
+        # A video lost before the update must not make the update look failed.
+        (
+            {"status": "degraded", "worker": "ready", "videos": "failing", "credit": "low"},
+            "WARN worker ready, videos failing, model credit low",
+        ),
+    ],
+)
+def test_service_health_reads_the_health_answer(answer, detail):
+    assert checks.service_health(answer) == detail
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {},
+        {"status": "degraded", "worker": "silent", "videos": "ok", "credit": "unknown"},
+        {"status": "degraded", "worker": "paused", "videos": "ok", "credit": "low"},
+        {"status": "degraded", "worker": "ready", "videos": "unknown", "credit": "ok"},
+    ],
+)
+def test_service_health_refuses_a_service_that_cannot_work(answer):
+    with pytest.raises(checks.CheckError):
+        checks.service_health(answer)
+
+
+def test_a_missing_or_broken_native_tool_warns_and_never_fails(tmp_path):
+    tool = tmp_path / "facemap"
+    assert "WARN: not built" in checks.native_tool_state(tool, lambda *args: "ready\n", "no faces")
+    tool.write_text("")
+    assert checks.native_tool_state(tool, lambda *args: "ready\n", "no faces") == "ready"
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    assert "WARN" in checks.native_tool_state(tool, broken, "no faces")
+
+
+def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
+    tool = tmp_path / "facemap"
+
+    def state(answer):
+        return checks.native_tool_state(tool, answer, "no worker", required=True)
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    with pytest.raises(checks.CheckError, match=r"not built.*no worker"):
+        state(lambda *args: "ready\n")
+    tool.write_text("")
+    with pytest.raises(checks.CheckError, match="macOS does not answer it"):
+        state(broken)
+    assert state(lambda *args: "ready\n") == "ready"

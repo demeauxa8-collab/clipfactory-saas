@@ -17,8 +17,12 @@ out/
 build/
 *.log
 clips/
+!apps/web/app/app/clips/
 temp/
 
 # redis dump
 dump.rdb
 *.rdb
+
+# compiled by apps/worker/scripts/build_native.sh
+apps/worker/native/bin/

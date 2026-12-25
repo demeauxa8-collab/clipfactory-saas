@@ -37,7 +37,9 @@ def test_signed_media_and_range(client):
     assert len(response.content) == 100
     assert response.headers["content-type"].startswith("video/mp4")
     assert "content-disposition" not in response.headers
-    assert "attachment" in http.get(url + "&download=1").headers["content-disposition"]
+    # An unsigned flag cannot turn a preview into a download (review F10): only
+    # the name signed by GET /clips/{id}/download does (test_clip_files.py).
+    assert "content-disposition" not in http.get(url + "&download=1").headers
 
 
 def test_local_media_can_use_public_site_proxy(client, monkeypatch):
@@ -51,7 +53,8 @@ def test_local_media_can_use_public_site_proxy(client, monkeypatch):
     assert url.startswith("https://site.example/api/backend/media/sample.mp4?")
     query = parse_qs(urlparse(url).query)
     http, _ = client
-    assert http.get("/media/sample.mp4", params={k: v[0] for k, v in query.items()}).status_code == 200
+    signed = {name: values[0] for name, values in query.items()}
+    assert http.get("/media/sample.mp4", params=signed).status_code == 200
 
 
 def test_signature_expiry_tamper_and_missing(client):
@@ -100,10 +103,13 @@ def test_local_storage_configuration_validation(tmp_path: Path, monkeypatch: pyt
 async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, monkeypatch):
     class FakeConnection:
         def __init__(self):
-            self.row = {"r2_key": "clips/owned.mp4"}
+            self.row = {
+                "r2_key": "clips/owned.mp4", "idx": 0, "title": "Owned clip",
+                "campaign_name": "Launch", "trial_locked": False,
+            }
 
-        async def fetchrow(self, sql, clip_id, user_id):
-            assert "c.user_id = $2" in sql and "j.status = 'completed'" in sql
+        async def fetchrow(self, sql, clip_id, user_id, version):
+            assert "c.user_id = $2" in sql
             assert (clip_id, user_id) == ("clip-1", "user-1")
             return self.row
 
