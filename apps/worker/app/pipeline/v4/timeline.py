@@ -14,6 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ..tracks import looks
 from ..wording import is_weak_word
 from .cut import Cut
 from .dress import Dress, Picture, View, card_times, shown
@@ -679,8 +680,10 @@ def build(
     dress: Dress,
     faces: Sequence[Face],
     music: dict[str, Any] | None = None,
+    look: str | None = None,
 ) -> dict[str, Any]:
-    """`music`: the beat, as music.py laid it."""
+    """`music`: the beat, as music.py laid it. `look`: how its owner wants it written, if they
+    said."""
     voice = cut.voice
     frames = math.ceil(voice.duration * FPS - 1e-6)
     duration = frames / FPS
@@ -699,6 +702,7 @@ def build(
         if dress.rewind
         else [],
         "music": music,
+        "look": look or looks.DEFAULT,
     }
 
 

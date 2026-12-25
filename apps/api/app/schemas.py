@@ -94,10 +94,16 @@ class Campaign(BaseModel):
 # =============================================================
 
 
+# How everything is written on the clips of a video: the looks the worker knows
+# (pipeline/tracks/looks.py), and the only ones the column takes.
+Look = Literal["brut", "etiquettes", "surligne"]
+
+
 class JobCreate(BaseModel):
     campaign_id: str | None = None  # without one, the video gets its own
     source_url: HttpUrl
     target_clip_count: int = Field(default=3, ge=1, le=3)
+    look: Look | None = None  # without one, the worker takes its default
 
 
 class JobOut(BaseModel):
@@ -110,6 +116,7 @@ class JobOut(BaseModel):
     source_title: str | None = None
     source_channel: str | None = None
     target_clip_count: int
+    look: Look | None = None  # None: nobody chose
     status: JobStatus
     current_step: str | None = None
     duration_seconds: int | None = None
@@ -165,6 +172,7 @@ class SeriesCreate(BaseModel):
     campaign_id: str | None = None
     source_urls: list[HttpUrl] = Field(min_length=2, max_length=5)
     target_clip_count: int = Field(default=3, ge=1, le=3)
+    look: Look | None = None  # of every video of the series
 
 
 class SeriesOut(BaseModel):

@@ -16,6 +16,9 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
 - `db/migrations/20261223161000_feedback_through_the_api.sql` — un avis s'écrit par l'API seulement, qui vérifie que le clip est à son auteur ; chacun lit les siens. Appliquée le 2026-12-23.
 - `db/migrations/20261223180000_credit_reason_clip_conversion.sql` puis `20261223180100_plans_in_clips.sql` — les plans se comptent en clips : un crédit = un clip livré, 25 anciennes minutes = 1 clip, arrondi au clip supérieur. Arrêter l'API et le worker avant, démarrer les nouvelles versions après. Retour arrière : `db/rollbacks/20261223180100_plans_in_clips.sql`.
+- `db/migrations/20261225100000_clip_versions.sql` — un clip garde toutes ses versions et celle que son propriétaire choisit ; sa ligne décrit celle qui sert.
+- `db/migrations/20261225110000_campaign_of_each_video.sql` — une campagne est créée avec chaque vidéo envoyée sans campagne ; le titre, la chaîne et le dossier trouvés restent avec la vidéo.
+- `db/migrations/20261225230000_look_of_each_video.sql` — `jobs.look`, le style d'écriture choisi pour les clips d'une vidéo (vide : le style par défaut du worker). À jouer avant de démarrer l'API et le worker, qui lisent la colonne. Retour arrière : `db/rollbacks/20261225230000_look_of_each_video.sql`.
 
 ## Overview
 

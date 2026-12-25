@@ -91,9 +91,16 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_url": "https://...",
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
+
+`look` is optional, here and in `SeriesCreate`, where it is the one of every video: how
+everything is written on the clips, in all their versions. An unknown one is refused with
+422 before the video exists. Without it, `Job.look` is null and the worker takes its
+default, `DEFAULT` in `apps/worker/app/pipeline/tracks/looks.py`: send the look that is
+shown as chosen. Only the editor (`SELECTION_METHOD=v4`) writes in a look.
 
 ### SeriesCreate
 
@@ -101,7 +108,8 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_urls": ["https://www.youtube.com/watch?v=...", "https://youtu.be/..."],
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
 

@@ -149,6 +149,9 @@ LOOKS: dict[str, Look] = {
         together=9,
     ),
 }
+# For a clip whose owner chose none. The renderer never takes it by itself: the editor writes it in
+# its timelines (v4/timeline.py).
+DEFAULT = "brut"
 
 
 # --- the colour of the campaign -------------------------------------------------------
