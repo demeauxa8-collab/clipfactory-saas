@@ -6,9 +6,9 @@ wrong side of a silence. A cut made there eats a syllable, or keeps a piece of t
 
 So the sound is heard again, by the two speech models built into macOS (native/wordmap). They
 know the words less well and the times better, and they are not wrong at the same places. Each
-hearing is lined up on the words of the transcript; each word then takes, among the times it was
-heard at, the one that suits the sound best: on a voice and not on a silence, as long as such a
-word lasts, after the word before it, and with no voice left unexplained between the two.
+hearing is lined up on the words of the transcript. Every ear then has its say on where each word
+starts and where it ends, for what it is worth: how often it is wrong, and which way, has been
+measured. The sound settles where a voice begins and stops.
 
 The words, their number and their text never change. Nothing is paid, nothing is downloaded, and
 no video is lost here: without the tool, without the language or without a readable sound, the
@@ -19,16 +19,18 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import unicodedata
 from bisect import bisect_left, bisect_right
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
-from itertools import accumulate, pairwise
+from itertools import pairwise, product
 from pathlib import Path
-from typing import NamedTuple
+from statistics import median
+from typing import Any, NamedTuple
 
 import structlog
 
@@ -58,10 +60,15 @@ class Time(NamedTuple):
     doubt: float
 
 
+class _Unheard(Exception):
+    """Why an ear is of no use for this video."""
+
+
 # --- the words of a hearing, lined up on those of the transcript ------------------
 
 _ALONE = 0.62  # what a word costs when only one of the two heard it; a pair costs less than two
 _REACH = 3.5  # seconds: no clock seen so far is further off than this
+_ENOUGH = 0.25  # of the words are the same: 0.45 in a noisy street, 0.08 with another video
 _DRIFT = 0.06  # what each second between the two times of a pair costs
 _SAID = re.compile(r"\d+|[^\W\d_]+|[%€$£¥]")  # "70%," is "70" and "%": a sign is said aloud
 
@@ -145,115 +152,157 @@ def _line_up(ours: Sequence[_Part], theirs: Sequence[_Part]) -> list[tuple[int, 
     return pairs[::-1]
 
 
-def _recognised(words: Sequence[Word], heard: Sequence[Word], doubt: float) -> dict[int, Time]:
-    """When another ear heard each word. One it only understood in part has no time here."""
+def _recognised(words: Sequence[Word], heard: Sequence[Word]) -> dict[int, Word]:
+    """What another ear heard for each word. One it only understood in part has no time here.
+
+    Raises _Unheard when it hardly understood the same words."""
     ours, theirs = _parts(words), _parts(heard)
-    pairs: dict[int, list[tuple[_Part, _Part]]] = {}
+    whole, pairs = Counter(part.word for part in ours), defaultdict(list)
     for i, j in _line_up(ours, theirs):
-        pairs.setdefault(ours[i].word, []).append((ours[i], theirs[j]))
-    whole, out = Counter(part.word for part in ours), {}
+        pairs[ours[i].word].append((ours[i].text, theirs[j]))
+    out, same = {}, 0
     for word, found in pairs.items():
         if len(found) == whole[word]:
-            otherwise = max(_difference(mine.text, other.text) for mine, other in found)
-            start, end = found[0][1].start, found[-1][1].end
-            out[word] = Time(start, end, doubt + _OTHERWISE * otherwise)
+            text = " ".join(other.text for _, other in found)
+            out[word] = Word(text, found[0][1].start, found[-1][1].end)
+            same += all(mine == other.text for mine, other in found)
+    if same < _ENOUGH * len(words):
+        raise _Unheard(f"only {same} of {len(words)} words are the same")
     return out
 
 
-# --- the time that suits the sound best -------------------------------------------
+# --- the times that suit best what every ear heard -------------------------------
 
 _SHORTEST_WORD = 0.04  # seconds
-# What a doubtful time costs, in the same unit: seconds, more or less, that sound wrong.
-_OTHERWISE = 0.3  # the ear understood another word there
-_ONE_SIDE = 0.03  # the word is on one side only of a pause it was stretched over
-_MISFIT = 1.6  # per second a word is too long, or too short, for its letters
-_SILENT = 1.0  # per second of silence inside a word
-_UNEXPLAINED = 1.2  # per second of voice between two words: somebody is saying something there
-_SHARED = 3.0  # per second given to two words at once
-_BACKWARDS = 5.0  # a word before the one it follows
+
+
+class _Ear(NamedTuple):
+    """How an ear goes wrong. What it costs to believe that it did is minus the logarithm of how
+    often it does: 4 is one word in fifty-five, 6 one in four hundred. Counted on two episodes,
+    29,000 words, where the two other ears agree against it."""
+
+    late: float  # seconds it adds to the times of a word
+    blur: float  # seconds it is usually wrong by, once those are taken away
+    starts_early: float  # it counted the pause before the word, most of the time
+    starts_late: float
+    ends_early: float
+    ends_late: float  # it counted the pause after the word
+    elsewhere: float  # the word was not said there at all
+
+    def doubts(self, heard: tuple[float, float], start: float, end: float) -> float:
+        """What it costs to say from start to end, when this ear heard the word there."""
+        first, last = heard[0] - start, heard[1] - end
+        near_start, near_end = abs(first) / self.blur, abs(last) / self.blur
+        return min(
+            near_start + near_end,
+            (self.starts_early if first < 0 else self.starts_late) + near_end,
+            (self.ends_early if last < 0 else self.ends_late) + near_start,
+            self.elsewhere,
+        )
+
+
+_TRANSCRIPTION = _Ear(-0.09, 0.06, 4, 5.5, 5, 6, 6.5)
+# The one that places the words best comes first.
+_EARS = {
+    "dictation": _Ear(0.015, 0.04, 5, 5.5, 6.5, 4, 6),
+    "transcriber": _Ear(0.1, 0.1, 3.5, 6, 5, 4, 6.5),
+}
+_SAME_PLACE = 0.3  # seconds: two ears further apart did not hear the word at the same place
+_AROUND = 100  # words before and after one, enough to know how late the transcription is there
+_PAUSE = 5.0  # a pause inside a word: one in 150 of those all the ears agree on
+_USUAL = 0.47  # what a word lasts in running speech, for one said on its own
+_SPREAD = 0.47  # and how much that varies: the logarithm of its length is spread like this
+_SHARED = 25.0  # per second given to two words at once
+_BACKWARDS = 50.0  # a word before the one it follows: never
 
 
 class _Voice:
-    """Where a voice is heard, every 10 ms."""
+    """Where a voice is heard, every 10 ms, and where it stops."""
 
     def __init__(self, loud: Loudness) -> None:
-        self._loud = loud
         self._heard = [value >= loud.threshold for value in loud.data]
-        self._so_far = [0, *accumulate(self._heard)]
+        pauses = loud.silences(0, len(loud.data) * STEP)
+        solid = [pause for pause in pauses if pause[1] - pause[0] >= SOLID_PAUSE - 1e-9]
+        self._stops, self._starts = [a for a, _ in solid], [b for _, b in solid]
 
     def _place(self, t: float) -> int:
         return max(0, min(len(self._heard), round(t / STEP)))
 
-    def seconds(self, start: float, end: float) -> float:
-        a, b = self._place(start), self._place(end)
-        return (self._so_far[b] - self._so_far[a]) * STEP if b > a else 0.0
-
     def within(self, start: float, end: float) -> tuple[float, float]:
         """The same stretch without the silence at its two ends."""
         a, b, least = self._place(start), self._place(end), round(_SHORTEST_WORD / STEP)
-        if b == len(self._heard):  # the sound stops before the words do: nothing is known there
-            return start, end
+        if a + least > len(self._heard):  # the sound stops before this word: nothing is known
+            return start, max(end, start + _SHORTEST_WORD)
         while b - a > least and not self._heard[a]:
             a += 1
         while b - a > least and not self._heard[b - 1]:
             b -= 1
         return a * STEP, max(b, a + least) * STEP
 
-    def sides(self, start: float, end: float) -> list[tuple[float, float]]:
-        """What is on each side of the pauses of a word: it was said on one of them only."""
-        pauses = [p for p in self._loud.silences(start, end) if p[1] - p[0] >= SOLID_PAUSE - 1e-9]
+    def _pauses(self, start: float, end: float) -> range:
+        return range(bisect_left(self._stops, start), bisect_right(self._starts, end))
+
+    def pauses(self, start: float, end: float) -> int:
+        return len(self._pauses(start, end))
+
+    def edges(self, start: float, end: float) -> tuple[list[float], list[float]]:
+        """Where a word heard there may start, and where it may end: when the ear counted a pause
+        with it, the word was said before that pause or after it."""
+        pauses = self._pauses(start, end)
         if not pauses:
-            return []
-        edges = [start, *(t for pause in pauses for t in pause), end]
-        spans = zip(edges[::2], edges[1::2], strict=True)
-        return [(a, b) for a, b in spans if b - a > _SHORTEST_WORD]
+            return [start], [end]
+        return [start, self._starts[pauses[-1]]], [self._stops[pauses[0]], end]
 
 
-def _weigh(word: str, heard: Iterable[Time], voice: _Voice) -> list[Time]:
-    """The times a word may take, set on the voice; the doubt says how badly each one suits it."""
-    doubts: dict[tuple[float, float], float] = {}
-    for start, end, doubt in heard:
-        spans = [(start, end, doubt)]
-        spans += [(a, b, doubt + _ONE_SIDE) for a, b in voice.sides(start, end)]
-        for a, b, price in spans:
-            span = voice.within(a, b)
-            doubts[span] = min(price, doubts.get(span, price))
-    usual, out = spoken_seconds(word), []
-    for (start, end), doubt in doubts.items():
-        lasts = end - start
-        doubt += _MISFIT * max(0.0, lasts - 1.5 * usual, 0.45 * usual - lasts)
-        doubt += _SILENT * (lasts - voice.seconds(start, end))
+def _unusual(word: str, seconds: float) -> float:
+    """What it costs to believe that a word lasted this long."""
+    apart = math.log(seconds / (_USUAL * spoken_seconds(word))) / _SPREAD
+    return apart * apart / 2
+
+
+def _choices(
+    word: str, heard: Sequence[tuple[_Ear, float, float]], voice: _Voice
+) -> list[Time]:
+    """The times this word may take: any start with any end."""
+    spans = [(ear, voice.within(start - ear.late, end - ear.late)) for ear, start, end in heard]
+    starts, ends = set(), set()
+    for _, span in spans:
+        first, last = voice.edges(*span)
+        starts.update(first)
+        ends.update(last)
+    out = []
+    for start, end in product(sorted(starts), sorted(ends)):
+        if end - start < _SHORTEST_WORD - 1e-9:
+            continue
+        doubt = sum(ear.doubts(span, start, end) for ear, span in spans)
+        doubt += _unusual(word, end - start) + _PAUSE * voice.pauses(start, end)
         out.append(Time(start, end, doubt))
     return out
 
 
-def _follow(times: Sequence[Sequence[Time]], voice: _Voice) -> list[Time]:
-    """One time per word, so that the whole episode is as little doubtful as it can be."""
-    costs, ways = [time.doubt for time in times[0]], []
-    for before, now in pairwise(times):
+def _follow(choices: Sequence[Sequence[Time]]) -> list[Time]:
+    """One time for each word, so that the whole episode is as little doubtful as it can be."""
+    costs, ways = [time.doubt for time in choices[0]], []
+    for before, now in pairwise(choices):
         row, way = [], []
         for time in now:
-            best, chosen = float("inf"), 0
-            for k, last in enumerate(before):
-                price = costs[k]
-                if price >= best:
-                    continue
-                price += _SHARED * max(0.0, last.end - time.start)
-                price += _UNEXPLAINED * voice.seconds(last.end, time.start)
-                if time.start < last.start + 0.02 or time.end < last.end - 0.02:
-                    price += _BACKWARDS
-                if price < best:
-                    best, chosen = price, k
+            prices = [
+                cost
+                + _SHARED * max(0.0, last.end - time.start)
+                + _BACKWARDS * (time.start < last.start + 0.02 or time.end < last.end - 0.02)
+                for cost, last in zip(costs, before, strict=True)
+            ]
+            best = min(prices)
             row.append(best + time.doubt)
-            way.append(chosen)
+            way.append(prices.index(best))
         costs = row
         ways.append(way)
     k = costs.index(min(costs))
-    chosen_times = [times[-1][k]]
-    for before, way in zip(reversed(times[:-1]), reversed(ways), strict=True):
+    chosen = [choices[-1][k]]
+    for before, way in zip(reversed(choices[:-1]), reversed(ways), strict=True):
         k = way[k]
-        chosen_times.append(before[k])
-    return chosen_times[::-1]
+        chosen.append(before[k])
+    return chosen[::-1]
 
 
 def _apart(times: Sequence[Time]) -> list[tuple[float, float]]:
@@ -269,54 +318,87 @@ def _apart(times: Sequence[Time]) -> list[tuple[float, float]]:
     return out
 
 
+def _own_lateness(
+    words: Sequence[Word], hearings: Mapping[str, Mapping[int, Word]]
+) -> list[float]:
+    """How late the transcription is around each word, against the best of the other ears.
+
+    Theirs never changes. That of the transcription went from 0.12 s early to 0.03 s late on
+    nine videos, and the chunks of a long one do not all come from the same provider."""
+    for name, heard in hearings.items():
+        apart = [
+            (i, (words[i].start + words[i].end - said.start - said.end) / 2)
+            for i, said in sorted(heard.items())
+        ]
+        known = [(i, late) for i, late in apart if abs(late) < _SAME_PLACE]
+        if not known:
+            continue
+        lates, places = [late for _, late in known], (
+            bisect_left(known, (i,)) for i in range(len(words)))
+        return [
+            _EARS[name].late + median(lates[max(0, k - _AROUND):k + _AROUND]) for k in places]
+    return [_TRANSCRIPTION.late] * len(words)
+
+
 def set_times(
-    words: Sequence[Word], hearings: Mapping[str, dict[int, Time]], loud: Loudness
+    words: Sequence[Word], hearings: Mapping[str, Mapping[int, Word]], loud: Loudness
 ) -> list[tuple[float, float]]:
-    """The best start and end of every word, among the times it was heard at."""
-    voice, times = _Voice(loud), []
-    for i, word in enumerate(words):
-        heard = [Time(word.start, word.end, _OWN_DOUBT)]
-        heard += [hearing[i] for hearing in hearings.values() if i in hearing]
-        times.append(_weigh(word.text, heard, voice))
-    return _apart(_follow(times, voice))
+    """The best start and end of every word, among those the ears gave, the best ear first."""
+    voice, choices = _Voice(loud), []
+    for i, (word, late) in enumerate(zip(words, _own_lateness(words, hearings), strict=True)):
+        heard = [(_TRANSCRIPTION._replace(late=late), word.start, word.end)]
+        for name, hearing in hearings.items():
+            if i in hearing:
+                heard.append((_EARS[name], hearing[i].start, hearing[i].end))
+        choices.append(_choices(word.text, heard, voice))
+    return _apart(_follow(choices))
 
 
 # --- the two ears of macOS --------------------------------------------------------
 
-# What it costs to believe each of them: dictation places the words best.
-_EARS = {"dictation": 0.0, "transcriber": 0.07}
-_OWN_DOUBT = 0.03  # the time the transcription gave is one more to choose from
-_ENOUGH = 0.5  # of the words are the same, or another video or another language was heard
 _PATIENCE = (60, 0.15)  # seconds to wait, and as many more for each second of sound
-
-
-class _Unheard(Exception):
-    """Why an ear is of no use for this video."""
 
 
 async def _hear(
     model: str, sound: str, language: str, seconds: float, memory: JobMemory
 ) -> list[Word]:
     """What one of the models of macOS hears, or heard the last time this folder was used."""
-    name = f"heard_{model}_{language}"
+    name = f"heard_{model}"
     kept = memory.read(name)
-    if not kept or abs(kept["seconds"] - seconds) > SAME_VIDEO_SECONDS:
-        code, answer, errors = await _run(
-            [get_settings().wordmap_bin, "--language", language, "--model", model, sound],
-            timeout_seconds=_PATIENCE[0] + _PATIENCE[1] * seconds, what="word map",
+    if kept is not None:
+        try:
+            same = abs(kept["seconds"] - seconds) <= SAME_VIDEO_SECONDS
+            if same and kept["language"] == language:
+                return _said(kept)
+        except (_Unheard, KeyError, TypeError):
+            log.warning("word_clock.memory_of_another_shape", name=name)  # it is heard again
+    code, answer, errors = await _run(
+        [get_settings().wordmap_bin, "--language", language, "--model", model, sound],
+        timeout_seconds=_PATIENCE[0] + _PATIENCE[1] * seconds, what="word map",
+    )
+    if code:
+        raise _Unheard(errors.strip()[-200:] or f"exit {code}")
+    heard = json.loads(answer)
+    words = _said(heard)
+    memory.write(name, {"seconds": seconds, "language": language, "pieces": heard["pieces"]})
+    return words
+
+
+def _said(answer: Mapping[str, Any]) -> list[Word]:
+    try:
+        return _whole(
+            Word(str(piece["text"]), float(piece["start"]), float(piece["end"]))
+            for piece in answer["pieces"]
         )
-        if code:
-            raise _Unheard(errors.strip()[-200:] or f"exit {code}")
-        kept = {"seconds": seconds, **json.loads(answer)}
-        memory.write(name, kept)
-    return _whole(Word(p["text"], p["start"], p["end"]) for p in kept["pieces"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise _Unheard(f"an answer of another shape: {type(exc).__name__} {exc}") from exc
 
 
 def _whole(pieces: Iterable[Word]) -> list[Word]:
     """macOS may cut a number in two, "5" then "00": one word again."""
     out: list[Word] = []
     for piece in pieces:
-        if out and out[-1].text[-1:].isalnum() and piece.text[:1].isalnum():
+        if out and out[-1].text[-1:].isdigit() and piece.text[:1].isdigit():
             piece = Word(out[-1].text + piece.text, out[-1].start, piece.end)
             out.pop()
         out.append(piece)
@@ -325,23 +407,19 @@ def _whole(pieces: Iterable[Word]) -> list[Word]:
 
 async def _listen(
     sound: str, words: Sequence[Word], language: str | None, seconds: float, memory: JobMemory
-) -> tuple[dict[str, dict[int, Time]], dict[str, str]]:
-    """When each ear heard each word, and why an ear is missing.
+) -> tuple[dict[str, dict[int, Word]], dict[str, str]]:
+    """What each ear heard for each word, and why an ear is missing.
 
     One after the other: they share one chip, and together they take longer.
     """
     hearings, missing = {}, {}
-    for model, doubt in _EARS.items():
+    for model in _EARS:
         try:
             if not language:
                 raise _Unheard("the transcription does not say the language")
             heard = await _hear(model, sound, language, seconds, memory)
-            hearing = await asyncio.to_thread(_recognised, words, heard, doubt)
-            same = sum(time.doubt == doubt for time in hearing.values())
-            if same < _ENOUGH * len(words):
-                raise _Unheard(f"only {same} of {len(words)} words are the same")
-            hearings[model] = hearing
-        except (_Unheard, FFmpegError, ValueError, KeyError, TypeError) as exc:
+            hearings[model] = await asyncio.to_thread(_recognised, words, heard)
+        except (_Unheard, FFmpegError, ValueError) as exc:
             missing[model] = str(exc)[:200] or type(exc).__name__
     return hearings, missing
 
