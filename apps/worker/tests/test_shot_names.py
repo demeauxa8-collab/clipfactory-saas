@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.pipeline.shot_calls import Name, calls, find_name, sentences_of, sounds
+from app.pipeline.shot_calls import Name, calls, find_name, sentences_of, sounds, text_of
 from app.pipeline.shot_names import SURE, call_by_name, name_them
 
 HOST = {"name": "Solenne Kermadec", "role": "host"}
@@ -110,8 +110,86 @@ def test_a_name_heard_with_another_spelling_is_the_same_name():
 
 def test_a_banner_names_the_one_who_is_alone_under_it():
     banner = (ONE, "IDRISS VALCOURT Créateur de lampes", 8.0, 12.0)
-    assert interview(texts=[banner]).names("Idriss Valcourt", "Maud Verlinden") == {
-        ONE: "Idriss Valcourt", TWO: ""}
+    both = "Idriss Valcourt", "Maud Verlinden"
+    named = {ONE: "Idriss Valcourt", TWO: ""}
+    assert interview(texts=[banner]).names(*both) == named
+    # It stays a moment too long, over the next shot; as long over both, it is a title.
+    assert interview(texts=[banner, (TWO, banner[1], 12.0, 12.6)]).names(*both) == named
+    assert not any(interview(texts=[banner, (TWO, banner[1], 12.0, 14.0)]).names(*both).values())
+    # Never sure on its own as when people also say it.
+    link = name_them(interview(texts=[banner]).persons, both, interview().words)[ONE]
+    assert SURE <= link["confidence"] < 0.98
+    assert link["proofs"][0]["says"] == (
+        "le nom est écrit à l'image pendant que personne 1 y est seul")
+
+
+def test_every_proof_can_be_read_and_checked():
+    thanks = (ONE, "Merci de m'avoir invité, vraiment, ça me touche.")
+    talk = interview((TWO, "Merci Idriss."), first=[thanks])
+    links = name_them(talk.persons, [HOST, GUEST], talk.words)
+
+    def said(who, kind):
+        return [(proof["says"], proof["text"], proof["at"]) for proof in links[who]["proofs"]
+                if proof["kind"] == kind]
+
+    def when(text):
+        return round(next(start for _, start, _, line in talk.lines if text in line), 2)
+
+    first = "Comment est-ce que tout a commencé ?"
+    assert said(TWO, "questions") == [
+        ("pose 4 des 4 questions auxquelles l'autre répond", first, when(first))]
+    assert said(ONE, "questions") == [
+        ("répond : personne 2 pose 4 des 4 questions", first, when(first))]
+    welcome = "Bienvenue sur la chaîne, on parle de lumière aujourd'hui."
+    assert said(TWO, "welcome") == [("parle en hôte", welcome, when(welcome))]
+    assert said(ONE, "welcome") == [("remercie de l'invitation", thanks[1], when(thanks[1]))]
+    assert said(ONE, "page") == [
+        ("la page donne à Idriss Valcourt le rôle « invité »", "", None)]
+    assert said(ONE, "first_name") == [(
+        "personne 2 l'appelle par son nom, et c'est l'autre qui écoute", "Merci Idriss.",
+        pytest.approx(when("Merci Idriss") + 0.3))]
+
+
+def test_what_speaks_for_somebody_else_is_said_too():
+    talk = interview(*CALLED_TWICE, (ONE, "Et toi, Idriss, tu dormais où ?"), (TWO, "Chez moi."))
+    link = name_them(talk.persons, [HOST, GUEST], talk.words)[ONE]
+    assert [proof["says"] for proof in link["against"]] == [
+        "personne 1 dit ce nom à quelqu'un d'autre"]
+    assert len([proof for proof in link["proofs"] if proof["kind"] == "first_name"]) == 2
+
+
+def test_who_is_the_guest_is_only_said_when_the_host_is_known():
+    links = name_them(interview().persons, [HOST, GUEST], interview().words)
+    assert (links[TWO]["role"], links[ONE]["role"]) == ("host", "guest")
+    three = Talk((ONE, "Il a plu toute la nuit, tu as vu ?"), (TWO, "Oui, partout."),
+                 (THREE, "Chez moi aussi, tu sais."), (ONE, "Tu habites loin ?"), (TWO, "Non."))
+    assert {link["role"] for link in name_them(three.persons, [], three.words).values()} == {None}
+
+
+def test_only_the_people_who_talk_are_weighed():
+    """A street film has twenty faces: weighing every way to name them all would take hours."""
+    passers = [f"personne {n}" for n in range(4, 24)]
+    talk = Talk(*THREE_PEOPLE, *((who, "Je passais par là.") for who in passers))
+    people = HOST, GUEST, MAUD, *(f"Inconnu Numéro{n}" for n in range(12))
+    names = talk.names(*people)
+    assert names[TWO] == "Solenne Kermadec" and names[ONE] in ("Idriss Valcourt", "")
+    assert names[THREE] in ("Maud Verlinden", "") and not any(names[who] for who in passers)
+    link = name_them(talk.persons, people, talk.words)["personne 9"]
+    assert link == {"name": "", "confidence": 0.0, "role": None, "proofs": []}
+
+
+def test_a_presentation_counts_at_the_opening_only():
+    """Later on, "je reçois" may be about any other day."""
+    present = (TWO, "Aujourd'hui je reçois Idriss Valcourt."), (ONE, "Bonjour à tous.")
+    long = [line for _ in range(14) for line in ASKED]  # more than five minutes
+
+    def proofs(*lines):
+        talk = Talk(*lines)
+        link = name_them(talk.persons, [HOST, GUEST], talk.words)[ONE]
+        return [proof["says"] for proof in link["proofs"] if proof["kind"] == "introduction"]
+
+    assert proofs(*present, *long) == ["personne 2 le présente"]
+    assert proofs(*long, *present) == []
 
 
 # --- the traps ------------------------------------------------------------------
@@ -222,7 +300,8 @@ def test_two_voices_taken_for_one_name_nobody():
     lines = [(ONE, text) for _, text in (
         (TWO, "Bienvenue sur la chaîne, je suis ravie de te recevoir."), *ASKED, *CALLED_TWICE,
         (TWO, "Abonnez-vous, on se retrouve la semaine prochaine."))]
-    for talk in (Talk(*lines), Talk(*lines, texts=[(TWO, "ATELIER", 3.0, 4.0)])):
+    for talk in (Talk(*lines), Talk(*lines, texts=[(TWO, "ATELIER", 3.0, 4.0)]),
+                 Talk(*lines, (OFF, "Voilà."))):  # one word of a technician
         for people in ((HOST, GUEST), (HOST,), (GUEST,)):
             assert set(talk.names(*people).values()) == {""}
     # What is written over the picture still counts.
@@ -281,6 +360,11 @@ def test_nothing_is_proved_while_nobody_knows_who_speaks():
     lines = *CALLED_TWICE, (TWO, "Merci Idriss."), (ONE, "Merci à toi.")
     assert interview(*lines).names("Idriss Valcourt")[ONE] == "Idriss Valcourt"
     assert interview(*lines, doubts=("Idriss",)).names("Idriss Valcourt") == {ONE: "", TWO: ""}
+    # A doubt of an instant is not one about the whole sentence.
+    talk = interview(*lines)
+    for person in talk.persons:
+        person["doubts"] = [[start, start + 0.1] for start, _ in person["turns"]]
+    assert talk.names("Idriss Valcourt")[ONE] == "Idriss Valcourt"
 
 
 @pytest.mark.parametrize("said", [
@@ -323,6 +407,19 @@ def test_nobody_is_named_without_people_or_without_words():
 # --- how a name is said ---------------------------------------------------------
 
 
+def spoken(text):
+    return sentences_of([{"word": word, "start": k * 0.3, "end": k * 0.3 + 0.2}
+                         for k, word in enumerate(text.split())])
+
+
+def said_of(name, text, **more):
+    """Every time this name puts its owner in the room."""
+    sentences = spoken(text)
+    return [call for before, sentence, after in zip(
+        ((), *sentences), sentences, (*sentences[1:], ()), strict=False)
+        for call in calls(sentence, Name.of(name), before=before, after=after, **more)]
+
+
 @pytest.mark.parametrize(("text", "kinds"), [
     ("Merci Nora.", ["called"]),
     ("Alors Nora, tu as commencé quand ?", ["called"]),
@@ -340,15 +437,106 @@ def test_nobody_is_named_without_people_or_without_words():
     ("Nora ?", []),
     ("Le livre s'appelle Nora, tu l'as lu ?", []),
     ("Nora, si tu nous regardes, bravo.", []),
+    ("Nora, un bisou. J'espère que tu nous écoutes.", []),
+    # Thanked or greeted, and not only quoted.
+    ("Merci beaucoup à toi, ma chère Nora.", ["called"]),
+    ("Merci à Nora.", []),
+    ("Merci Nora pour ce livre.", []),
+    ("Merci Nora pour ton livre.", ["called"]),
+    ("Merci Nora, c'est fini.", ["called"]),
+    ("Et voilà, on arrive au bout de ces deux heures, merci beaucoup Nora.", ["called"]),
+    ("Bonjour Nora on commence.", ["called"]),
+    ("Bon Merci Nora.", ["called"]),
+    # Another first name, another last name, half of a double one.
+    ("Merci Nora-Lise.", []),
+    ("Je reçois Anne Nora.", []),
+    ("Anne Nora, tu viens ?", []),
+    ("Bonjour Nora Quillivic Directrice des ponts.", ["called"]),
+    # Spoken to: "tu", or something asked of her, not too far from her name.
+    ("Nora, raconte.", ["called"]),
+    ("Nora, il pleut.", []),
+    ("Nora, je t'écoute.", ["called"]),
+    ("Nora, y a-t-il du pain ?", []),
+    ("Nora, tu vois, il pleut.", []),
+    ("Nora, est-ce que tu viens ?", ["called"]),
+    ("Nora, est venue hier avec toi.", []),
+    ("Nora, une question. Tu viens d'où ?", ["called"]),
+    ("Nora, une question. Il vient d'où ?", []),
+    ("Nora, une question sur le prix du pain et celui des légumes frais au marché, tu vois où ?",
+     []),
+    ("Et toi, Nora ?", ["called"]),
+    # Only words that open a sentence come before her name, and not too many of them.
+    ("Bon ben alors donc et Nora, tu viens ?", ["called"]),
+    ("Bon ben alors oui donc et Nora, tu viens ?", []),
+    ("Alors, Nora, vous venez ?", ["called"]),
+    ("Ton livre Nora, tu le vends ?", []),
+    ("Bon, Idriss, Nora, vous venez ?", []),
+    ("Bon, Nora, Idriss, vous venez ?", []),
+    # Words that somebody repeats, and words that only look like it.
+    ("Elle me dit, Nora, tu exagères.", []),
+    ("Il te dit, Nora, tu exagères.", []),
+    ("Genre, Nora, tu exagères.", []),
+    ("Elle a écrit « Nora, tu exagères » hier.", []),
+    ("Ton livre « Les ponts » est beau, Nora, tu restes ?", ["called"]),
+    ("Elle me disait. Nora, tu exagères.", []),
+    ("Elle me disait souvent ces choses. Nora, tu exagères.", ["called"]),
+    ("Elle me dit. Bon alors et donc Nora, tu viens ?", ["called"]),
+    ("Ça veut dire quoi, Nora, tu restes ?", ["called"]),
+    ("Je te l'ai dit, Nora, tu travailles trop.", ["called"]),
+    # Presented.
+    ("Nora est avec nous ce soir.", ["presented"]),
+    ("Voici Nora Quillivic.", ["presented"]),
+    ("Voici Nora.", []),
+    # Without a capital anywhere, and with one that is missing here only.
+    ("merci nora.", ["called"]),
+    ("Merci nora.", []),
 ])
 def test_a_name_is_only_a_proof_when_its_owner_is_there(text, kinds):
-    words = [{"word": word, "start": k * 0.3, "end": k * 0.3 + 0.2}
-             for k, word in enumerate(text.split())]
-    sentences = sentences_of(words)
-    found = [call for before, sentence, after in zip(
-        ((), *sentences), sentences, (*sentences[1:], ()), strict=False)
-        for call in calls(sentence, Name.of("Nora Quillivic"), before=before, after=after)]
-    assert [call.kind for call in found] == kinds
+    assert [call.kind for call in said_of("Nora Quillivic", text)] == kinds
+
+
+def test_how_sure_a_call_is():
+    def sure(text):
+        (call,) = said_of("Nora Quillivic", text)
+        return call.sure, call.asks
+
+    assert sure("Merci Nora.") == (1.0, False)
+    assert sure("Merci Norah.") == (0.5, False)  # heard, not written as expected
+    assert sure("Nora, tu exagères.") == (0.8, False)
+    assert sure("Nora, tu exagères ?") == sure("Nora, dis-moi.") == (0.8, True)
+    assert sure("Voici Nora Quillivic.") == (0.6, False)
+    assert sure("Aujourd'hui je reçois Nora.") == (1.0, False)
+    # Later than the opening, somebody who is presented may be anybody.
+    assert said_of("Nora Quillivic", "Aujourd'hui je reçois Nora.", opening=False) == []
+
+
+@pytest.mark.parametrize(("name", "text", "times"), [
+    ("Jean-Luc Quillivic", "Merci Jeanluc.", 1),
+    ("Mathilde Quillivic", "Merci Mat hilde.", 1),
+    ("Dr. Nora Quillivic", "Merci Nora.", 1),
+    ("Anne Lise Quillivic", "Merci Anne Lise.", 1),
+    ("Léo Quillivic", "Merci Léa.", 0),
+    ("Julien Quillivic", "Merci Julie.", 0),
+    ("Paul Quillivic", "Merci Paula.", 0),
+    ("Clémentine Quillivic", "Merci Blémentine.", 0),
+    ("Emmanuelle Quillivic", "Merci Emanuelle.", 1),
+])
+def test_a_name_is_found_as_it_is_heard(name, text, times):
+    assert len(said_of(name, text)) == times
+
+
+def test_a_sentence_ends_with_its_mark_or_with_a_silence():
+    words = [("C'est", 0.0), ("là,", 0.3), ("peut-être", 0.6), ("bien", 3.0), ("sûr.", 3.3),
+             ("Oui", 3.6)]
+    sentences = sentences_of([{"word": w, "start": at, "end": at + 0.2} for w, at in words])
+    assert [text_of(sentence) for sentence in sentences] == ["C'est là, peut-être", "bien sûr.",
+                                                             "Oui"]
+    long = spoken("un deux trois quatre cinq six sept huit neuf dix onze Nora treize quatorze "
+                  "quinze seize dix-sept dix-huit dix-neuf vingt vingt-et-un vingt-deux")[0]
+    (found,) = find_name(long, Name.of("Nora Quillivic"))
+    assert text_of(long, found.first, found.after) == (
+        "… deux trois quatre cinq six sept huit neuf dix onze Nora treize quatorze quinze seize "
+        "dix-sept dix-huit dix-neuf vingt vingt …")
 
 
 def test_a_common_word_is_not_a_name():

@@ -20,13 +20,19 @@ CAMERAS = {"guest": {GUEST: (0.55, 0.30)}, "host": {HOST: (0.42, 0.30)},
 
 
 class Interview:
-    """``shots``: camera, seconds, who speaks."""
+    """``shots``: camera, seconds, who speaks. ``cameras`` and ``clothes``: more of them, or
+    others, for this show only. A camera "wide, …" stands where the camera "wide" does."""
 
-    def __init__(self, shots, *, seed=4, sun=0.0):
+    def __init__(self, shots, *, seed=4, sun=0.0, cameras=None, clothes=None):
         self.draw = random.Random(seed)
+        self.cameras = CAMERAS | (cameras or {})
+        self.clothes = dict(enumerate(CLOTHES)) | (clothes or {})
         self.decors = {name: [self.draw.uniform(40, 200) for _ in range(144)]
-                       for name in CAMERAS}
-        self.tints = {name: [self.draw.uniform(120, 136) for _ in range(24)] for name in CAMERAS}
+                       for name in self.cameras}
+        self.tints = {name: [self.draw.uniform(120, 136) for _ in range(24)]
+                      for name in self.cameras}
+        for place in (self.decors, self.tints):
+            place.update({name: place[name.split(",")[0]] for name in place})
         self.shots, at = [], 0.0
         for camera, lasts, speaks in shots:
             self.shots.append((at, at + lasts, camera, speaks))
@@ -88,7 +94,7 @@ class Interview:
                 "pupils": [[x + side * wide + glance, eyes] for side in (-0.2, 0.2)],
                 "brows": [[x - 0.2 * wide, brows], [x + 0.2 * wide, brows]]},
             "head": [x - 0.6 * wide, top - 0.45 * tall, x + 0.6 * wide],
-            "colours": [list(part) for part in CLOTHES[who]],
+            "colours": [list(part) for part in self.clothes[who]],
             **({"stir": [6.0 if speaks else 0.6, 0.6]} if both else {}),
         }
 
@@ -100,7 +106,7 @@ class Interview:
             while ms < end * 1000 - 1:
                 _, _, camera, speaks = next(
                     shot for shot in self.shots if shot[0] <= ms / 1000 < shot[1])
-                people = CAMERAS[camera]
+                people = self.cameras[camera]
                 sun = self.sun * ms / 1000 / self.lasts
                 faces = [self.face(who, ms, x, tall, who == speaks, len(people) > 1)
                          for who, (x, tall) in people.items()]

@@ -97,11 +97,16 @@ def yt_dlp_freshness(
     return detail + (" WARN: " + "; ".join(warnings) if warnings else "")
 
 
-def native_tool_state(tool: Path, run: Callable[..., str], without: str) -> str:
-    """Detail for the doctor. The worker does without these tools, so it only warns."""
-    if not tool.is_file():
-        return f"WARN: not built (apps/worker/scripts/build_native.sh), {without}"
+def native_tool_state(
+    tool: Path, run: Callable[..., str], without: str, *, required: bool = False
+) -> str:
+    """Detail for the doctor. It only warns about a tool the worker does without."""
     try:
-        return run(str(tool), "--check").strip()
+        if tool.is_file():
+            return run(str(tool), "--check").strip()
+        missing = "not built (apps/worker/scripts/build_native.sh)"
     except Exception:  # noqa: BLE001 - whatever the reason, the answer is the same
-        return f"WARN: built but macOS does not answer it, {without}"
+        missing = "built but macOS does not answer it"
+    if required:
+        raise CheckError(f"{missing}, {without}")
+    return f"WARN: {missing}, {without}"

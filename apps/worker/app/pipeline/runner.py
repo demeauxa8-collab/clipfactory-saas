@@ -91,6 +91,7 @@ from .clip_store import (
     shown_again,
     store_files,
 )
+from .dossier import name_video
 from .editorial import (
     EditorialCandidate,
     call_audit,
@@ -954,8 +955,11 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 )
             max_minutes = int(plan["max_video_minutes"])
             if job_row["campaign_id"]:
+                # The name of a campaign made for the video is a link, then its title: its owner
+                # did not write it, and the page already says it.
                 campaign = await conn.fetchrow(
-                    """select name, audience, niche, tone, goal, avoid_topics, example_hooks
+                    """select case when origin = 'owner' then name end as name,
+                              audience, niche, tone, goal, avoid_topics, example_hooks
                        from campaigns where id = $1 and user_id = $2""",
                     job_row["campaign_id"],
                     user_id,
@@ -1012,6 +1016,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
 
         # Step 2b — what the public page says of it (bonus, never blocking)
         await _read_page(ctx, memory)
+        await name_video(pool, ctx)
         curve = ctx.audience_heatmap
         log_ctx.info(
             "pipeline.page",
@@ -2521,7 +2526,7 @@ async def _run_v4(
     source_duration: float,
     source_digest: str,
     log_ctx,
-) -> tuple[int, list[dict]] | None:
+) -> tuple[int, list[dict]]:
     """The editor asks its own models, and waits for them longer than the other methods do."""
 
     async def follow(status: str, step: str) -> None:

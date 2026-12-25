@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -29,12 +30,13 @@ from ..clip_store import (
     shown_again,
     store_files,
 )
+from ..dossier import keep_dossier, known_before
 from ..editorial import campaign_brief
 from ..ffmpeg import FFmpegError
 from ..job_memory import JobMemory
 from ..timeline_render import render_timeline_candidate
 from ..trial_preview import render_trial_preview
-from .campaign import Page, prepare
+from .campaign import Page, corrected, prepare
 from .door import Door
 from .episode import doubtful, read_episode, recognised
 from .material import Material, named
@@ -56,30 +58,41 @@ async def make_clips(
     source_digest: str,
     follow: Follow,
     log_ctx: Any,
-) -> tuple[int, list[dict[str, Any]]] | None:
-    """How many clips the video has, and what became of each story. None when its picture or its
-    sound cannot be measured: the job goes on with the previous method, and the report says why."""
+) -> tuple[int, list[dict[str, Any]]]:
+    """How many clips the video has, and what became of each story."""
     memory = JobMemory.beside(ctx.workdir)
     papers: dict[str, Any] = {}
     report = ctx.editorial_report = {"method": "v4", "papers": papers}
 
     await follow("analyzing", "edit_watch")
+    measure = partial(
+        read_episode,
+        ctx.source_path,
+        ctx.transcript,
+        heatmap=ctx.audience_heatmap,
+        workdir=memory.folder,
+    )
     try:
-        m, persons = await read_episode(
-            ctx.source_path, ctx.transcript, heatmap=ctx.audience_heatmap, workdir=memory.folder
-        )
+        m, persons = await measure()
     except RuntimeError as exc:  # FFmpegError is one
-        report["fallback"] = f"legacy:{type(exc).__name__}: {exc}"[:300]
-        log_ctx.error("v4.not_measured", reason=report["fallback"])
-        return None
+        # What was already measured is kept: the second try goes on from there.
+        log_ctx.warning("v4.measured_again", reason=f"{type(exc).__name__}: {exc}"[:300])
+        m, persons = await measure()
 
     door = Door(ctx, memory, provider, settings)
     await follow("analyzing", "edit_research")
+    known, by_owner = await known_before(pool, ctx, memory)
     campaign = await prepare(
-        m, Page.from_info(ctx.page), campaign_brief(ctx.campaign), door.campaign, today=ctx.sent_on
+        m,
+        Page.from_info(ctx.page),
+        campaign_brief(ctx.campaign),
+        door.campaign,
+        today=ctx.sent_on,
+        known=known,
     )
-    campaign = recognised(campaign, persons, m.transcript)
+    campaign = recognised(corrected(campaign, by_owner), persons, m.transcript)
     report["campaign"] = campaign.record()
+    await keep_dossier(pool, ctx, campaign)
 
     def keep(name: str, value: Any) -> None:
         if not name.startswith("timeline/"):  # those go with their clips, in the manifests
@@ -110,7 +123,7 @@ async def make_clips(
     for story in stories:
         if saved >= ctx.target_clip_count:
             break
-        if shown_again(_spans(story.versions[0]), ready):
+        if saved_already(story, ready):
             outcomes.append({"story": story.name, "status": "already_delivered"})
             continue
         outcome = await _deliver(pool, ctx, m, story, saved, source_digest, log_ctx)
@@ -118,6 +131,12 @@ async def make_clips(
         saved += outcome["status"] == "delivered"
     log_ctx.info("v4.done", clips=saved, stories=len(stories), cost_usd=ctx.analysis_cost_usd)
     return saved, outcomes
+
+
+def saved_already(story: Story, ready: list[Spans]) -> bool:
+    """The row of a clip shows one of its versions, and not always the first: the first one that
+    could be rendered, then the one its owner prefers."""
+    return any(shown_again(_spans(version), ready) for version in story.versions)
 
 
 def _real_pairs(settings: Settings) -> str:

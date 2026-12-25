@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
 from ..rate_limit import LIMIT_JOBS_CREATE, limiter
-from ..schemas import JobCreate, JobOut, JobWaiting, JobWithClips
-from ..services import analytics, service_state
+from ..schemas import DossierChanges, JobCreate, JobOut, JobWaiting, JobWithClips
+from ..services import analytics, dossiers, service_state
 from ..services import billing as billing_svc
 from ..services import clips as clips_svc
 from ..services import jobs as jobs_svc
@@ -77,6 +77,29 @@ async def get_job(job_id: UUID, user: CurrentUser = Depends(current_user)) -> Jo
         worker = await service_state.worker_status()
         waiting = JobWaiting(ahead=ahead, service=worker["state"])  # type: ignore[arg-type]
     return JobWithClips(job=job, clips=clips, waiting=waiting)
+
+
+@router.patch("/{job_id}/dossier", response_model=DossierChanges)
+async def correct_dossier(
+    job_id: UUID, changes: DossierChanges, user: CurrentUser = Depends(current_user)
+) -> DossierChanges:
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        kept = await dossiers.correct(
+            conn, user_id=user.user_id, job_id=str(job_id), changes=changes
+        )
+    if kept is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="dossier_not_found")
+    analytics.fire_and_forget(
+        analytics.track_with_pool(
+            pool,
+            event_name="dossier_corrected",
+            source="api",
+            user_id=user.user_id,
+            properties={"job_id": str(job_id), "fields": sorted(changes.model_fields_set)},
+        )
+    )
+    return kept
 
 
 @router.post("/{job_id}/cancel", response_model=JobOut)

@@ -305,19 +305,28 @@ async def test_on_the_trial_every_version_is_watched_marked(db_pool, studio):
         assert studio.stored[version["preview_r2_key"]] == b"marked " + clean
 
 
-async def test_a_picture_that_cannot_be_measured_leaves_the_video_to_the_previous_method(
-    db_pool, account, studio
-):
-    studio.monkeypatch.setattr(
-        product, "read_episode", AsyncMock(side_effect=RuntimeError("the face tool failed"))
-    )
-    before = AsyncMock(return_value=[])
-    studio.monkeypatch.setattr(runner, "_run_simple_path", before)
+async def test_a_measure_that_failed_once_is_taken_again(db_pool, account, studio):
+    measure = AsyncMock(side_effect=[RuntimeError("the face tool failed"), (M, [])])
+    studio.monkeypatch.setattr(product, "read_episode", measure)
     job_id = await new_job(db_pool, account)
-    assert await runner.run_job(db_pool, job_id) == "no_clips_selected"
-    before.assert_awaited_once()
-    assert "the face tool failed" in studio.checkpoints["editorial"]["report"]["fallback"]
-    assert studio.provider.asked == []
+    assert await runner.run_job(db_pool, job_id) is None
+    _, clips, _ = await result(db_pool, job_id)
+    assert len(clips) == 2
+
+
+async def test_a_video_that_cannot_be_measured_is_never_edited_blind(db_pool, account, studio):
+    measure = AsyncMock(side_effect=RuntimeError("the face tool failed"))
+    studio.monkeypatch.setattr(product, "read_episode", measure)
+    older = AsyncMock()
+    studio.monkeypatch.setattr(runner, "_run_simple_path", older)
+    before = await credits(db_pool)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "internal_error"
+    job, clips, _ = await result(db_pool, job_id)
+    assert (job["status"], clips) == ("failed", [])
+    assert await credits(db_pool) == before
+    assert measure.await_count == 2 and studio.provider.asked == []
+    older.assert_not_awaited()
 
 
 async def test_a_version_that_does_not_exist_cannot_be_chosen(db_pool, account, studio):

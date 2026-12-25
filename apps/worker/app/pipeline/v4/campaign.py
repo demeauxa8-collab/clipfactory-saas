@@ -211,6 +211,37 @@ class Campaign:
             "avoid": list(self.avoid),
         }
 
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> Campaign:
+        """What `record` kept. KeyError or TypeError when another version wrote it otherwise."""
+
+        def facts(rows: Sequence[Mapping[str, str]]) -> tuple[Fact, ...]:
+            return tuple(Fact(row["says"], row["source"]) for row in rows)
+
+        return cls(
+            people=tuple(
+                Person(**{**person, "facts": facts(person["facts"])}) for person in record["people"]
+            ),
+            stars=tuple(record["stars"]),
+            audience=record["audience"],
+            works=facts(record["works"]),
+            words=tuple(record["words"]),
+            avoid=tuple(record["avoid"]),
+        )
+
+    def beyond_this_video(self) -> Campaign:
+        """What stays true for another video of the same people: nothing that only this one or its
+        page says, and no label of its map."""
+
+        def lasting(facts: Sequence[Fact]) -> tuple[Fact, ...]:
+            return tuple(fact for fact in facts if fact.source not in (PAGE, VIDEO))
+
+        return replace(
+            self,
+            people=tuple(replace(p, voice="", facts=lasting(p.facts)) for p in self.people),
+            works=lasting(self.works),
+        )
+
 
 _ROLES = {HOST: "reçoit", GUEST: "invité"}
 
@@ -245,16 +276,16 @@ def request(
     given: Mapping[str, Any],
     *,
     today: str,
-    known: Mapping[str, Any] | None = None,
+    known: Campaign | None = None,
 ) -> str:
-    """`known`: the campaign of another video of the same channel, so as not to pay twice."""
+    """`known`: what was found for another video of the same channel, so as not to look twice."""
     return (
         json.dumps(
             {
                 "nous_sommes_le": today,
                 "page_de_la_video": page.record(),
                 "fiche_du_client": {k: v for k, v in given.items() if v},
-                **({"deja_su": known} if known else {}),
+                **({"deja_su": known.record()} if known else {}),
                 "etiquettes": labels(m),
                 "debut_de_la_video": episode_text(m, until=START_SECONDS),
             },
@@ -328,33 +359,48 @@ def _address(url: str) -> str:
     return f"{at.hostname.removeprefix('www.')}{at.path.rstrip('/')}".casefold()
 
 
-def _facts(raw: Any, said: _Said, pages: Mapping[str, str], *, most: int) -> tuple[Fact, ...]:
-    """The facts whose source holds: a page that was found, or words that are really there."""
+def _facts(raw: Any, source_of: Callable[[str, str], str], *, most: int) -> tuple[Fact, ...]:
+    """The facts whose source holds. `source_of` (a line, the source it claims) -> its source."""
     out: list[Fact] = []
     for item in raw if isinstance(raw, list) else []:
         if not isinstance(item, dict):
             continue
-        says, source = _line(item.get("says"), LINE), str(item.get("source") or "")
-        kind = source.strip().casefold()
-        if kind in (PAGE, VIDEO):
-            source = kind if said.grounds(says) else ""
-        else:
-            source = pages.get(_address(source), "")
+        says = _line(item.get("says"), LINE)
+        source = source_of(says, str(item.get("source") or ""))
         if says and source and all(says != fact.says for fact in out):
             out.append(Fact(says, source))
     return tuple(out[:most])
 
 
 def parse(
-    payload: Any, *, page: Page, m: Material, given: Mapping[str, Any], links: Sequence[str] = ()
+    payload: Any,
+    *,
+    page: Page,
+    m: Material,
+    given: Mapping[str, Any],
+    links: Sequence[str] = (),
+    known: Campaign | None = None,
 ) -> Campaign | None:
     """The campaign, without what cannot be checked. None when this is not an answer. `links`: the
-    addresses the search really brought back."""
+    addresses the search really brought back. `known`: the facts of an earlier search, which hold
+    as they did then."""
     if not isinstance(payload, dict) or not isinstance(payload.get("people"), list):
         return None
     text = f"{json.dumps(page.record(), ensure_ascii=False)} {m.transcript.text}"
     said = _Said(text)
-    pages = {_address(link): link for link in links if _address(link)}
+    before = [fact for p in known.people for fact in p.facts] + [*known.works] if known else []
+    found = [*links, *(fact.source for fact in before)]
+    pages = {_address(link): link for link in found if _address(link)}
+    told = {fact.says for fact in before if fact.source == OWNER}
+
+    def source_of(says: str, claimed: str) -> str:
+        kind = claimed.strip().casefold()
+        if kind in (PAGE, VIDEO):
+            return kind if said.grounds(says) else ""
+        if kind == OWNER:
+            return OWNER if says in told else ""
+        return pages.get(_address(claimed), "")
+
     free, people = labels(m), []
     for raw in payload["people"]:
         name = sanitize_text(raw.get("name"), max_len=60) if isinstance(raw, dict) else ""
@@ -372,7 +418,7 @@ def parse(
                 role if role in _ROLES else OTHER,
                 voice,
                 _line(raw.get("known_for"), KNOWN_CHARS),
-                _facts(raw.get("facts"), said, pages, most=MAX_FACTS),
+                _facts(raw.get("facts"), source_of, most=MAX_FACTS),
             )
         )
     people = people[:MAX_PEOPLE]
@@ -383,7 +429,7 @@ def parse(
         people=tuple(people),
         stars=tuple(dict.fromkeys(stars))[:MAX_STARS],
         audience=_line(payload.get("audience"), 400),
-        works=_facts(payload.get("works"), said, pages, most=MAX_WORKS),
+        works=_facts(payload.get("works"), source_of, most=MAX_WORKS),
         words=_lines(payload.get("words"), most=MAX_WORDS, chars=40),
         avoid=_lines(payload.get("avoid"), most=MAX_AVOID, chars=LINE),
         said=text,
@@ -431,7 +477,7 @@ async def prepare(
     ask: Ask,
     *,
     today: str,
-    known: Mapping[str, Any] | None = None,
+    known: Campaign | None = None,
     web: bool = True,
 ) -> Campaign:
     """The campaign of a video, whatever happens: with the web, else with the page and the video,
@@ -443,7 +489,7 @@ async def prepare(
             payload, links = await ask(system, text, searching)
         except ProviderError:
             continue
-        found = parse(payload, page=page, m=m, given=given, links=links)
+        found = parse(payload, page=page, m=m, given=given, links=links, known=known)
         if found:
             return found
     return Campaign(given=given)

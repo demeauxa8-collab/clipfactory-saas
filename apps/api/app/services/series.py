@@ -2,37 +2,25 @@
 
 from __future__ import annotations
 
-import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 import asyncpg
 
 from ..schemas import SeriesCreate, SeriesOut
-from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import jobs as jobs_svc
-
-YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
+from . import video_links
 
 
 def _canonical_video_url(url: str) -> str:
-    parsed = urlparse(url)
-    if parsed.hostname not in YOUTUBE_HOSTS or parsed.username or parsed.password:
+    if urlparse(url).hostname not in video_links.YOUTUBE_HOSTS:
         raise jobs_svc.JobError("unsupported_source", "Use YouTube video URLs for every source.")
-    path = parsed.path.strip("/").split("/")
-    video_id = ""
-    if parsed.hostname == "youtu.be" and len(path) == 1:
-        video_id = path[0]
-    elif parsed.path == "/watch":
-        video_id = parse_qs(parsed.query).get("v", [""])[0]
-    elif len(path) == 2 and path[0] in {"shorts", "live", "embed"}:
-        video_id = path[1]
-    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+    if video_links.youtube_id(url) is None:
         raise jobs_svc.JobError(
             "unsupported_source",
             "Use links to individual YouTube videos, not channels or playlists.",
         )
-    return f"https://www.youtube.com/watch?v={video_id}"
+    return video_links.plain(url)
 
 
 def _share(balance: int, *, sources: int, asked: int) -> list[int]:
@@ -73,11 +61,9 @@ async def create_series(
                 "clip_count_exceeded",
                 f"Your plan allows up to {sub['max_clips_per_video']} clips per video.",
             )
-        campaign = await campaigns_svc.get_campaign(
-            conn, user_id=user_id, campaign_id=payload.campaign_id
+        campaign_id = await jobs_svc.campaign_for(
+            conn, user_id=user_id, campaign_id=payload.campaign_id, source_url=urls[0]
         )
-        if campaign is None:
-            raise jobs_svc.JobError("campaign_not_found", "Campaign not found or not owned by you.")
         if await jobs_svc._concurrent_jobs(conn, user_id):
             raise jobs_svc.JobError(
                 "concurrent_jobs_exceeded",
@@ -97,7 +83,7 @@ async def create_series(
             returning id, campaign_id, created_at
             """,
             user_id,
-            payload.campaign_id,
+            campaign_id,
         )
         jobs = []
         clips = _share(balance, sources=len(urls), asked=payload.target_clip_count)
@@ -111,7 +97,7 @@ async def create_series(
                 returning {jobs_svc._JOB_COLUMNS}
                 """,
                 user_id,
-                payload.campaign_id,
+                campaign_id,
                 series["id"],
                 position,
                 url,

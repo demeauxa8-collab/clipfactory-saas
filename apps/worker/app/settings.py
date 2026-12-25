@@ -205,6 +205,8 @@ class Settings(BaseSettings):
              self.r2_secret_access_key, self.r2_endpoint_url)
         ):
             raise ValueError("R2 credentials are required for R2 storage")
+        if self.editor_pairs_file and not Path(self.editor_pairs_file).is_file():
+            raise ValueError("EDITOR_PAIRS_FILE does not exist")
         if self.cost_transcribe_cents_per_min is None:
             self.cost_transcribe_cents_per_min = models_lock.transcribe_cents_per_minute(
                 self.openrouter_transcribe_model
