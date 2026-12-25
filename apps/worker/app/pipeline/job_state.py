@@ -13,7 +13,8 @@ did not survive. An attempt silent for ``ATTEMPT_LEASE_SECONDS`` has no worker
 left: any worker may end it.
 
 An attempt stopped by a failure of ours goes back to the queue, where the
-customer has nothing to do, and only fails once its restarts run out. A clip
+customer has nothing to do, and only fails once its restarts run out. One that
+nobody could have finished, our provider being away, does not count. A clip
 already rendered is never taken back, and stays paid: the next attempt makes the
 missing ones.
 """
@@ -247,12 +248,12 @@ async def restart_job(
     job_id: str,
     user_id: str,
     token: str,
-    patience_seconds: float | None = None,
+    counted: bool = True,
 ) -> bool:
     """Put the video back in the queue; False when it has to fail instead.
 
-    With ``patience_seconds`` the failure cannot come from the video: only the time
-    since it was sent counts, not the number of restarts.
+    An attempt nobody could have finished is not ``counted``: the video waits, for as long
+    as it takes, with all its restarts.
     """
     async with conn.transaction():
         try:
@@ -261,11 +262,9 @@ async def restart_job(
             return False
         job = await conn.fetchrow(
             """select credits_estimated, retry_count,
-                      queued_at > now() - make_interval(secs => $2) as fresh,
                       (select count(*) from clips where job_id = jobs.id) as ready
                  from jobs where id = $1""",
             job_id,
-            patience_seconds or 0.0,
         )
         if job["ready"] >= job["credits_estimated"]:
             # Stopped between the last clip and the end: everything is there.
@@ -273,8 +272,7 @@ async def restart_job(
                 conn, job_id, charged=await _settle(conn, job_id, user_id)
             )
             return True
-        counted = patience_seconds is None
-        if job["retry_count"] >= MAX_RESTARTS if counted else not job["fresh"]:
+        if counted and job["retry_count"] >= MAX_RESTARTS:
             return False
         await _settle(conn, job_id, user_id)
         await conn.execute(
@@ -332,13 +330,12 @@ async def restart_or_fail(
     code: str,
     step: str,
     message: str,
-    patience_seconds: float | None = None,
 ) -> bool:
     """End an attempt stopped by a failure of ours."""
     attempt = {"job_id": job_id, "user_id": user_id, "token": token}
-    return await restart_job(
-        conn, **attempt, patience_seconds=patience_seconds
-    ) or await fail_job(conn, **attempt, code=code, step=step, message=message)
+    return await restart_job(conn, **attempt) or await fail_job(
+        conn, **attempt, code=code, step=step, message=message
+    )
 
 
 async def end_abandoned_attempts(
