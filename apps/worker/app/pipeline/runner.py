@@ -1076,7 +1076,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             )
         try:
             ctx.transcript = memory.read_transcript(dur) or await transcribe(
-                ctx.source_path, trace_ctx=ctx, language=ctx.source_language
+                ctx.source_path, trace_ctx=ctx, language=ctx.source_language, memory=memory
             )
             if not ctx.transcript.words:
                 raise NoSpeechError

@@ -12,6 +12,7 @@ import pytest
 from app.models import Transcript, TranscriptSentence, TranscriptWord
 from app.pipeline import asr_chunks, transcribe
 from app.pipeline.asr_chunks import OVERLAP_SECONDS, Chunk, Cut
+from app.pipeline.job_memory import JobMemory
 
 
 def _speech(sentences, *, start=0.0, word=0.3, pause=0.5):
@@ -217,7 +218,6 @@ async def test_the_last_chunk_keeps_seconds_of_its_own(monkeypatch):
 def _long_source(monkeypatch, tmp_path, handler, *, seconds=3000.0, cut=1300.0):
     """A 50-minute file whose chunks are answered by ``handler(index, request)``."""
     audio = tmp_path / "audio.mp3"
-    audio.write_bytes(b"0" * int(seconds * transcribe.AUDIO_BYTES_PER_SECOND))
     settings = SimpleNamespace(
         asr_backend="openrouter", ffmpeg_bin="ffmpeg", openrouter_api_key="k",
         openrouter_base_url="https://openrouter.test/api/v1", openai_api_key="",
@@ -226,6 +226,7 @@ def _long_source(monkeypatch, tmp_path, handler, *, seconds=3000.0, cut=1300.0):
     calls = []
 
     async def extract(*_):
+        audio.write_bytes(b"0" * int(seconds * transcribe.AUDIO_BYTES_PER_SECOND))
         return str(audio)
 
     async def duration(_):
@@ -318,6 +319,48 @@ async def test_a_lost_chunk_fails_the_transcription(
     with pytest.raises(RuntimeError, match="openrouter_transcription_http_"):
         await transcribe.transcribe("unused", language="fr")
     assert len(calls) == expected_calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", [FIRST, SILENT])  # hearing nobody was paid for as well
+async def test_a_second_attempt_only_pays_for_the_chunk_that_was_lost(
+    monkeypatch, tmp_path, first
+):
+    memory = JobMemory(tmp_path / "memory")
+    replies = [first, BUSY, BUSY, BUSY, SECOND]
+    # Two chunks of one length: only their place tells them apart.
+    calls = _long_source(monkeypatch, tmp_path, lambda i, _: replies[i], seconds=2600.0)
+    with pytest.raises(transcribe.TranscriptionHTTPError):
+        await transcribe.transcribe("unused", memory=memory)
+
+    async def elsewhere(*_):
+        return [Cut(1400.0, 1.0, -60.0)]
+
+    # Another cut would make the chunk already paid for useless.
+    monkeypatch.setattr(asr_chunks, "plan_cuts", elsewhere)
+    result = await transcribe.transcribe("unused", memory=memory)
+    assert [w.word for w in result.words] == "Merci. On coupe ici. Puis la suite.".split()
+    assert result.words[-1].start == pytest.approx(1294 + 3 + 6 * 0.4)
+    assert len(calls) == len(replies)
+    if first is FIRST:  # and the language it was heard in still holds for the others
+        assert b'name="language"\r\n\r\nfr' in calls[-1].content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kept", [
+    {"duration": 2400.0, "cuts": [{"at": 900.0, "silence_seconds": 1.0, "level_db": -60.0}]},
+    {"duration": 3000.0, "cuts": [{"seconds": 900.0}]},
+    {"cuts": []},
+    [900.0],
+])
+async def test_cuts_kept_for_another_sound_or_in_another_shape_are_made_again(
+    monkeypatch, tmp_path, kept
+):
+    memory = JobMemory(tmp_path / "memory")
+    memory.write("asr_cuts", kept)
+    _long_source(monkeypatch, tmp_path, lambda i, _: (FIRST, SECOND)[i])
+    assert len((await transcribe.transcribe("unused", memory=memory)).words) == 7
+    assert memory.read("asr_cuts")["cuts"][0]["at"] == 1300.0
 
 
 @pytest.mark.asyncio
