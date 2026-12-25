@@ -144,6 +144,21 @@ async def test_running_it_again_changes_nothing(db_pool):
     assert await everything(db_pool) == state
 
 
+async def test_an_account_is_converted_once_whatever_runs(db_pool):
+    """The file finds that it has already run. Whatever else is played, the ledger refuses."""
+    converted = await account(db_pool, 300)
+    await run(db_pool, SWITCH)
+    async with db_pool.acquire() as conn:
+        for delta, unit in ((-300, "minute"), (12, "clip")):
+            with pytest.raises(asyncpg.UniqueViolationError):
+                await conn.execute(
+                    """insert into credit_ledger (user_id, delta, unit, reason)
+                       values ($1, $2, $3, 'clip_conversion')""",
+                    converted, delta, unit,
+                )
+    assert await balance(db_pool, converted) == 12
+
+
 async def test_plans_give_clips(db_pool):
     await run(db_pool, SWITCH)
     async with db_pool.acquire() as conn:
