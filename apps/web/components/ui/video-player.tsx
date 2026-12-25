@@ -37,6 +37,10 @@ export type VideoPlayerProps = {
   /** Watch only: no "Save video as", no download button, no picture-in-picture.
    * Deters casual saving of a clip whose download is locked; it is not DRM. */
   watchOnly?: boolean;
+  /** Gives the page the media element, to move the playhead from outside. */
+  mediaRef?: React.RefObject<HTMLVideoElement | null>;
+  onTime?: (seconds: number, duration: number) => void;
+  onPlay?: () => void;
 };
 
 export function VideoPlayer({
@@ -46,15 +50,18 @@ export function VideoPlayer({
   poster,
   onPlaybackError,
   watchOnly = false,
+  mediaRef,
+  onTime,
+  onPlay,
 }: VideoPlayerProps) {
   const { t } = useI18n();
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const videoRef = React.useRef<HTMLVideoElement>(null);
+  const ownRef = React.useRef<HTMLVideoElement>(null);
+  const videoRef = mediaRef ?? ownRef;
   const instructionsId = React.useId();
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [currentTime, setCurrentTime] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
-  const [volume, setVolume] = React.useState(1);
   const [isMuted, setIsMuted] = React.useState(false);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
   const [canFullscreen, setCanFullscreen] = React.useState(true);
@@ -69,7 +76,7 @@ export function VideoPlayer({
     setDuration(0);
     setAnnouncement("");
     video.load();
-  }, [src]);
+  }, [src, videoRef]);
 
   React.useEffect(() => {
     const root = rootRef.current;
@@ -108,7 +115,7 @@ export function VideoPlayer({
         handleWebkitFullscreenEnd,
       );
     };
-  }, []);
+  }, [videoRef]);
 
   async function togglePlayback() {
     const video = videoRef.current;
@@ -164,15 +171,6 @@ export function VideoPlayer({
 
     video.muted = true;
     setAnnouncement(t("video.soundMuted"));
-  }
-
-  function handleVolumeChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const nextVolume = Number(event.currentTarget.value);
-    video.volume = nextVolume;
-    video.muted = nextVolume === 0;
   }
 
   async function toggleFullscreen() {
@@ -242,18 +240,15 @@ export function VideoPlayer({
   const safeDuration = Number.isFinite(duration) ? Math.max(duration, 0) : 0;
   const progress =
     safeDuration > 0 ? Math.min(currentTime / safeDuration, 1) : 0;
-  const audibleVolume = isMuted ? 0 : volume;
   const seekStyle = {
     "--video-progress": `${progress * 100}%`,
-  } as ProgressStyle;
-  const volumeStyle = {
-    "--video-progress": `${audibleVolume * 100}%`,
   } as ProgressStyle;
 
   return (
     <div
       ref={rootRef}
       className={cn(styles.root, className)}
+      data-playing={isPlaying}
       role="region"
       tabIndex={0}
       aria-label={t("video.region", { title })}
@@ -286,17 +281,20 @@ export function VideoPlayer({
             : 0;
           setDuration(nextDuration);
         }}
-        onTimeUpdate={(event) =>
-          setCurrentTime(event.currentTarget.currentTime)
-        }
-        onPlay={() => setIsPlaying(true)}
+        onTimeUpdate={(event) => {
+          setCurrentTime(event.currentTarget.currentTime);
+          onTime?.(event.currentTarget.currentTime, event.currentTarget.duration);
+        }}
+        onPlay={() => {
+          setIsPlaying(true);
+          onPlay?.();
+        }}
         onPause={() => setIsPlaying(false)}
         onEnded={() => {
           setIsPlaying(false);
           setAnnouncement(t("video.ended"));
         }}
         onVolumeChange={(event) => {
-          setVolume(event.currentTarget.volume);
           setIsMuted(
             event.currentTarget.muted || event.currentTarget.volume === 0,
           );
@@ -310,98 +308,56 @@ export function VideoPlayer({
         {t("video.unsupported")}
       </video>
 
-      <div
-        className={styles.pausedMarker}
-        data-visible={!isPlaying}
-        aria-hidden="true"
-      >
-        <Play />
-      </div>
-
       <div className={styles.controls}>
-        <div className={styles.seekRow}>
-          <span className={styles.time}>{formatTime(currentTime)}</span>
-          <input
-            className={styles.range}
-            type="range"
-            min="0"
-            max={safeDuration || 0}
-            step="0.01"
-            value={Math.min(currentTime, safeDuration || 0)}
-            disabled={safeDuration <= 0}
-            style={seekStyle}
-            aria-label={t("video.seek")}
-            aria-valuetext={t("video.seekValue", {
-              current: describeTime(currentTime, t),
-              total: describeTime(safeDuration, t),
-            })}
-            onChange={(event) => seekTo(Number(event.currentTarget.value))}
-          />
-          <span className={styles.time}>{formatTime(safeDuration)}</span>
-        </div>
-
-        <div className={styles.transportRow}>
-          <button
-            className={styles.iconButton}
-            type="button"
-            aria-label={t(isPlaying ? "video.pause" : "video.play")}
-            aria-keyshortcuts="Space K"
-            onClick={() => void togglePlayback()}
-          >
-            {isPlaying ? (
-              <Pause aria-hidden="true" />
-            ) : (
-              <Play aria-hidden="true" />
-            )}
-          </button>
-
-          <div className={styles.volumeGroup}>
-            <button
-              className={styles.iconButton}
-              type="button"
-              aria-label={t(isMuted || volume === 0 ? "video.unmute" : "video.mute")}
-              aria-keyshortcuts="M"
-              aria-pressed={isMuted || volume === 0}
-              onClick={toggleMuted}
-            >
-              {isMuted || volume === 0 ? (
-                <VolumeX aria-hidden="true" />
-              ) : (
-                <Volume2 aria-hidden="true" />
-              )}
-            </button>
-            <input
-              className={cn(styles.range, styles.volumeRange)}
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={audibleVolume}
-              style={volumeStyle}
-              aria-label={t("video.volume")}
-              aria-valuetext={t("video.volumeValue", {
-                percent: Math.round(audibleVolume * 100),
-              })}
-              onChange={handleVolumeChange}
-            />
-          </div>
-
-          <button
-            className={styles.iconButton}
-            type="button"
-            aria-label={t(isFullscreen ? "video.exitFullscreen" : "video.enterFullscreen")}
-            aria-keyshortcuts="F"
-            aria-pressed={isFullscreen}
-            disabled={!canFullscreen}
-            onClick={() => void toggleFullscreen()}
-          >
-            {isFullscreen ? (
-              <Minimize2 aria-hidden="true" />
-            ) : (
-              <Maximize2 aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        <button
+          className={cn(styles.iconButton, styles.playButton)}
+          type="button"
+          aria-label={t(isPlaying ? "video.pause" : "video.play")}
+          aria-keyshortcuts="Space K"
+          onClick={() => void togglePlayback()}
+        >
+          {isPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+        </button>
+        <input
+          className={styles.range}
+          type="range"
+          min="0"
+          max={safeDuration || 0}
+          step="0.01"
+          value={Math.min(currentTime, safeDuration || 0)}
+          disabled={safeDuration <= 0}
+          style={seekStyle}
+          aria-label={t("video.seek")}
+          aria-valuetext={t("video.seekValue", {
+            current: describeTime(currentTime, t),
+            total: describeTime(safeDuration, t),
+          })}
+          onChange={(event) => seekTo(Number(event.currentTarget.value))}
+        />
+        <span className={styles.time}>
+          {formatTime(currentTime)} / {formatTime(safeDuration)}
+        </span>
+        <button
+          className={styles.iconButton}
+          type="button"
+          aria-label={t(isMuted ? "video.unmute" : "video.mute")}
+          aria-keyshortcuts="M"
+          aria-pressed={isMuted}
+          onClick={toggleMuted}
+        >
+          {isMuted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+        </button>
+        <button
+          className={styles.iconButton}
+          type="button"
+          aria-label={t(isFullscreen ? "video.exitFullscreen" : "video.enterFullscreen")}
+          aria-keyshortcuts="F"
+          aria-pressed={isFullscreen}
+          disabled={!canFullscreen}
+          onClick={() => void toggleFullscreen()}
+        >
+          {isFullscreen ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+        </button>
       </div>
 
       <p id={instructionsId} className={styles.srOnly}>

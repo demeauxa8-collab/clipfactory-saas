@@ -142,8 +142,8 @@ class WorkerStatus:
         self._turned_at = time.monotonic()
         if self._current() != self._announced:
             await self._publish()
-        # Nobody waited when it looked: whoever arrives now waits for the answer as well.
-        return not self.paused and not self._ask_first
+        # With an empty queue nobody was asked yet: a video arriving now waits for the next turn.
+        return not (self.paused or self._ask_first)
 
     @contextmanager
     def working(self) -> Iterator[None]:
