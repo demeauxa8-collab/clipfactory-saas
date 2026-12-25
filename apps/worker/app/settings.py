@@ -180,6 +180,13 @@ class Settings(BaseSettings):
     cost_text_cents_per_1k_tokens: float | None = None
 
     @property
+    def needed_models(self) -> frozenset[str]:
+        """The models without which the chosen method makes no clip."""
+        if self.selection_method == "v4":
+            return frozenset({self.campaign_model, self.editor_model, self.editor_opening_model})
+        return frozenset({self.primary_text_model})
+
+    @property
     def has_full_fallback(self) -> bool:
         """Another provider can both transcribe and analyze when the main one refuses."""
         return bool(

@@ -7,7 +7,9 @@ cut-off worker lets it expire: silence is the signal.
 A video is only started when the model provider accepts our account and the disk has room
 for it. After an outage (the provider, our connection, a platform that turns our machine
 away) the next one waits a little longer each time: one customer's video tests the way,
-the others stay queued instead of failing one after the other.
+the others stay queued instead of failing one after the other. A provider that went away is
+asked first, with a question of a few words (provider_probe.py): no video leaves before it
+answers.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import httpx
 import structlog
 
 from .disk_room import DiskRoom
+from .provider_probe import provider_answers
 from .settings import get_settings
 
 log = structlog.get_logger()
@@ -41,6 +44,9 @@ REFUSED_CHECK_SECONDS = 20.0
 LOW_CREDIT_DOLLARS = 2.0
 PAUSES_AFTER_OUTAGE_SECONDS = (60.0, 180.0, 600.0)
 OUTAGES = frozenset({"provider_unavailable", "network_unavailable", "source_blocked"})
+# Of these, the ones a question to the provider can say are over.
+PROBED = OUTAGES - {"source_blocked"}
+PROBE_EVERY_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -79,12 +85,15 @@ async def read_account() -> Account | None:
 class WorkerStatus:
     def __init__(self, client, pool) -> None:
         self._client = client
+        self._pool = pool
         self._disk = DiskRoom(pool)
         self._account = Account()
         self._disk_low = False
         self._next_check = 0.0
         self._outages = 0
         self._resume_at = 0.0
+        self._ask_first = False  # the provider went away: no video before it answers
+        self._away = False  # and a video waits for it
         self._turned_at: float | None = None
         self._announced: dict[str, str] | None = None
         self._working = False
@@ -101,6 +110,10 @@ class WorkerStatus:
 
     @property
     def paused(self) -> bool:
+        return self._held or self._away
+
+    @property
+    def _held(self) -> bool:
         return (
             self._account.refused or self._disk_low or time.monotonic() < self._resume_at
         )
@@ -112,6 +125,8 @@ class WorkerStatus:
         if (low := await self._disk.is_low()) != self._disk_low:
             self._disk_low = low
             log.error("worker.disk", low=low)
+        if self._ask_first and not self._held:
+            await self._ask_the_provider()
         self._turned_at = time.monotonic()
         if self._current() != self._announced:
             await self._publish()
@@ -137,9 +152,25 @@ class WorkerStatus:
         ]
         self._outages += 1
         self._resume_at = time.monotonic() + pause
+        self._ask_first = self._away = error_code in PROBED
         self._next_check = 0.0
         log.error("worker.paused", reason=error_code, seconds=pause)
         await self._publish()
+
+    async def _ask_the_provider(self) -> None:
+        """Only for a video that waits: an empty queue costs nothing, and is not a paused one."""
+        try:
+            waiting = await self._pool.fetchval(
+                "select exists (select 1 from jobs where status = 'queued')"
+            )
+        except Exception as exc:
+            log.warning("worker.queue_check.error", error_type=type(exc).__name__)
+            return  # the loop is about to meet the same database, and waits for it
+        self._away = waiting and not await provider_answers()
+        if self._away:
+            self._resume_at = time.monotonic() + PROBE_EVERY_SECONDS
+        elif waiting:
+            self._ask_first = False
 
     async def _check_account(self) -> None:
         before = self._account
