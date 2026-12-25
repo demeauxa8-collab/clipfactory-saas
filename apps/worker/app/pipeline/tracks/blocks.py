@@ -125,9 +125,9 @@ def set_in(
     side = writing.plate.side if writing.plate else 0.0
     dressed = writing.spelling is not None
 
-    def long(row: str) -> float:
+    def long(row: str, at: int = size) -> float:
         """In shares of the room there is."""
-        return (width(row, writing.face, size, writing.tracking) + 2 * side * size) / wide
+        return (width(row, writing.face, at, writing.tracking) + 2 * side * at) / wide
 
     def on(rows: int, words: list[str]) -> Sequence[str]:
         if dressed:
@@ -151,7 +151,11 @@ def set_in(
         breaks = [n for n, text in enumerate(lines) if (dressed or longest[n] > writing.squeeze)
                   and rows_of[n] < min(writing.rows, len(text.split(" ")))]
         if not breaks:
-            return Setting(best.rows, max(_SMALLEST, best.size))
+            fit = max(_SMALLEST, best.size)
+            # Where each letter is rounded to a pixel, small ones are wider than in proportion.
+            while dressed and fit > _SMALLEST and max(long(row, fit) for row in best.rows) > 1:
+                fit -= 1
+            return Setting(best.rows, fit)
         rows_of[max(breaks, key=longest.__getitem__)] += 1
 
 

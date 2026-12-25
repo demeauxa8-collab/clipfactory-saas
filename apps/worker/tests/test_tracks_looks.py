@@ -1,5 +1,6 @@
 """The looks of a clip: what a person chooses, and what no choice can break."""
 
+import math
 import random
 import shutil
 from dataclasses import fields
@@ -396,6 +397,21 @@ def test_the_longest_word_of_french_gets_smaller(look, two):
         assert text.kind == kind and len(text.setting.rows) == 1 and clear(text), text
 
 
+@pytest.mark.parametrize("look", LOOKS.values(), ids=LOOKS)
+def test_a_row_fits_where_each_letter_is_rounded_to_a_pixel(monkeypatch, typewriter, look):
+    """As on a machine without Raqm: small letters are wider than in proportion."""
+    def rounded(text, face, size, tracking):
+        return len(text) * math.ceil(size / 2)
+
+    monkeypatch.setattr(blocks, "width", rounded)
+    for writing, room in product((look.title, look.hit, look.card), range(700, 960, 10)):
+        (row,), size = vars(set_in(("anticonstitutionnellement",), writing, writing.size,
+                                   room)).values()
+        long = rounded(row, "bold", size, 0)
+        long += 2 * writing.plate.side * size if writing.plate else 0
+        assert long <= room and (size == writing.size or long > 0.9 * room)
+
+
 @pytest.mark.parametrize("two", [False, True])
 @pytest.mark.parametrize("look", LOOKS)
 def test_texts_never_touch_and_stay_clear_of_the_buttons(look, two):
@@ -459,14 +475,22 @@ def test_a_note_is_as_large_as_a_title(look):
     assert look.note.size >= look.title.size
 
 
+@pytest.mark.parametrize("y", [1370, 1500])
 @pytest.mark.parametrize("look", LOOKS)
-def test_when_nobody_speaks_a_note_is_where_the_words_would_be(look):
-    timeline, things = dressed(look, 2000, captions=[NOTE, COUNT])
+def test_when_nobody_speaks_a_note_is_where_the_words_would_be(look, y):
+    words = saying(["enfin"], at=2500, y=y)
+    timeline, things = dressed(look, 4000, captions=[NOTE, COUNT, *words])
     (note,) = (text for text in there(things, timeline, 20) if text.kind == "note")
     top, bottom = box(note)
     assert 1230 < top <= bottom <= 1520
-    (alone,) = dressed(look, 2000, [picture(0, 2000, 0, **TWO_FACES)], captions=[NOTE])[1]
-    assert alone.y == 960
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_between_two_faces_a_note_alone_is_where_the_pictures_meet(look):
+    pictures = [picture(0, 2000, 0, **TWO_FACES)]
+    (alone,) = dressed(look, 2000, pictures, captions=[NOTE])[1]
+    count, under = dressed(look, 2000, pictures, captions=[NOTE, COUNT])[1]
+    assert alone.y == count.y == 960 < under.y
 
 
 def one_two_one(*captions, look):
