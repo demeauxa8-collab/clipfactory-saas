@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from app.pipeline import runner
 from app.pipeline.job_state import (
     JobStateError,
     claim_job,
@@ -145,3 +146,22 @@ async def test_a_short_series_leaves_a_clip_to_every_source_still_waiting(
                 await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
     assert held == reserved
     assert await balance(db_pool, user_id) == left - sum(delivered)
+
+
+@pytest.mark.parametrize("plan", ["canceled", "past_due"])
+async def test_the_end_of_the_plan_ends_the_videos_still_waiting(
+    db_pool, account, monkeypatch, tmp_path, plan
+):
+    """Each gets the answer of a single video, and none stays "next in a few seconds" for good."""
+    settings = runner.get_settings().model_copy(update={"worker_tmp_dir": str(tmp_path)})
+    monkeypatch.setattr(runner, "get_settings", lambda: settings)
+    monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda coroutine: coroutine.close())
+    first, *waiting = await new_series(db_pool, account, 3)
+    async with db_pool.acquire() as conn:
+        await conn.execute("update jobs set status = 'completed' where id = $1", first)
+        await conn.execute("update subscriptions set status = $1", plan)
+    for job_id in waiting:
+        assert await claim_next_series_job(db_pool) == job_id
+        assert await runner.run_job(db_pool, job_id) == "no_active_subscription"
+    assert await claim_next_series_job(db_pool) is None
+    assert await balance(db_pool, account[0]) == 10
