@@ -19,6 +19,10 @@ def _bundled_tool(name: str) -> str:
     return str(candidate) if candidate.is_file() else name
 
 
+# apps/worker/native/bin: compiled on each Mac by scripts/build_native.sh.
+_NATIVE_BIN = Path(__file__).resolve().parents[1] / "native" / "bin"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -96,6 +100,11 @@ class Settings(BaseSettings):
     # an unset YT_DLP_BIN runs the reviewed version rather than whatever the
     # system PATH happens to carry. YT_DLP_BIN still overrides it.
     yt_dlp_bin: str = Field(default_factory=lambda: _bundled_tool("yt-dlp"))
+    # Faces are measured on the chosen shots to centre the 9:16 crop on who speaks
+    # (pipeline/face_map.py). Off, or without the tool, the crop is centred where the
+    # vision model says.
+    face_map_enabled: bool = True
+    facemap_bin: str = str(_NATIVE_BIN / "facemap")
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge
@@ -118,9 +127,21 @@ class Settings(BaseSettings):
     story_pipeline_threshold_seconds: int = 300
     # Moment selection. "legacy" = the story-arc / simple selectors above.
     # "editorial" = method B1 (punctuated phrase IDs, separate audit,
-    # re-selection rounds; pipeline/editorial.py). Stays "legacy" until the
-    # golden bench has decided.
-    selection_method: Literal["legacy", "editorial"] = "legacy"
+    # re-selection rounds; pipeline/editorial.py). "montage" = scout the
+    # moments, edit each one with a clipper's tools, watch the result, retouch
+    # (pipeline/moment_scout.py, montage_editor.py, clip_review.py).
+    # Stays "legacy" until the golden bench has decided.
+    selection_method: Literal["legacy", "editorial", "montage"] = "legacy"
+    # Montage method only; empty = the primary text model (viewer: the clip
+    # judge's native-video model).
+    montage_scout_model: str = ""
+    montage_editor_model: str = ""
+    montage_editor_effort: Literal["low", "medium", "high"] = "medium"
+    montage_retouch_model: str = ""  # second edits; empty = the editor's
+    montage_judge_model: str = ""
+    montage_viewer_model: str = ""
+    # Second edits after watching, per clip asked for (0 = deliver the first).
+    montage_retouches: int = Field(default=1, ge=0, le=2)
 
     # ---------------- App ----------------
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..settings import get_settings
+from .treatment_graph import ShotLight
 
 if TYPE_CHECKING:
     from ..models import Transcript
@@ -32,6 +33,11 @@ LOUDNORM_TARGET_I = -14.0
 LOUDNORM_TARGET_TP = -1.0
 LOUDNORM_TARGET_LRA = 11.0
 LOUDNORM_FILTER = "loudnorm=I=-14:TP=-1:LRA=11"
+# Sounds added on top of a finished voice: caught by a limiter working at four
+# times the sample rate, a little under the ceiling the AAC encoder overshoots.
+TOOL_MIX_LIMIT_DB = -1.5
+TOOL_SOUND_CUT_FADE_SECONDS = 0.03
+LIGHT_PROBE_SECONDS = 6.0  # enough frames of a shot to know how bright it is
 OUTPUT_VIDEO_FPS = 30.0
 OUTPUT_AUDIO_SAMPLE_RATE = 48_000
 # Delivery encode of the EDL renderer. Platforms re-encode whatever they get, so
@@ -1621,6 +1627,108 @@ def _resolved_audio_mix_graph(
     return asset_input_args, graph
 
 
+async def _measure_lights(
+    edl: CompiledEDL, *, source: str, ffmpeg_bin: str
+) -> dict[str, ShotLight]:
+    """How bright each shot that asks for a look is, measured on its own frames."""
+    from .edl_render import shot_light_filter
+
+    lights: dict[str, ShotLight] = {}
+    for shot in edl.shots:
+        if shot.treatment is None or shot.treatment.look == "none":
+            continue
+        window = shot.treatment.picture or shot
+        seconds = min((window.source_out_ms - window.source_in_ms) / 1000, LIGHT_PROBE_SECONDS)
+        rc, stdout, stderr = await _run([
+            ffmpeg_bin, "-hide_banner", "-nostats", "-loglevel", "error",
+            "-ss", f"{window.source_in_ms / 1000:.3f}", "-t", f"{seconds:.3f}", "-i", source,
+            "-map", "0:v:0", "-vf", shot_light_filter(shot), "-f", "null", "-",
+        ])
+        if rc != 0:
+            raise FFmpegError(f"light measurement failed (rc={rc}): {stderr.strip()[-300:]}")
+        levels = []
+        for name in ("YLOW", "YAVG", "YHIGH"):
+            values = [float(v) for v in re.findall(rf"signalstats\.{name}=([\d.]+)", stdout)]
+            if not values:
+                raise FFmpegError("light measurement returned nothing")
+            levels.append(round(sum(values) / len(values)))
+        lights[shot.shot_id] = ShotLight(*levels)
+    return lights
+
+
+def _tool_mix_graph(
+    *,
+    edl: CompiledEDL,
+    audio_plan: AudioRenderPlan,
+    first_input_index: int,
+    dialogue_label: str,
+    source_has_audio: bool,
+    loudnorm_filter: str | None,
+) -> tuple[list[str], list[str]]:
+    """The voice at its delivery level, the tools' sounds on top, then a limiter.
+
+    The voice is normalised alone: a sound never changes how loud it plays. The
+    sounds keep fixed levels, and the limiter only ever catches their peaks.
+    """
+    if tuple(item.sound for item in audio_plan.tools) != edl.sounds:
+        raise FFmpegError("resolved sounds do not match the compiled EDL")
+    if audio_plan.music or audio_plan.sfx or edl.music or edl.sfx:
+        raise FFmpegError("tool sounds cannot be mixed with catalogue music or SFX")
+    stereo = (
+        f"aresample={OUTPUT_AUDIO_SAMPLE_RATE},aformat=sample_rates=48000:channel_layouts=stereo"
+    )
+    voice = f"{loudnorm_filter or LOUDNORM_FILTER}," if source_has_audio else ""
+    graph = [f"[{dialogue_label}]{voice}{stereo}[a_voice]"]
+    # A mono file keeps its level on both sides; FFmpeg's own upmix takes 3 dB off.
+    both_sides = f"aresample={OUTPUT_AUDIO_SAMPLE_RATE},pan=stereo|FL=FL+FC|FR=FR+FC"
+    args: list[str] = []
+    labels = ["[a_voice]"]
+    for index, item in enumerate(audio_plan.tools):
+        if not item.asset.path.is_file():
+            raise FFmpegError("resolved sound file is missing")
+        args.extend(("-i", str(item.asset.path)))
+        sound, asset = item.sound, item.asset.asset
+        seconds, skip = sound.duration_ms / 1000, sound.skip_ms / 1000
+        played = _ffmpeg_number(seconds, label="sound length")
+        length = asset.duration_seconds
+        chain = f"[{first_input_index + index}:a]"
+        if skip + seconds > length + 0.001:
+            # Only a steady tone may play longer than its file: loop its middle.
+            if sound.kind != "bleep":
+                raise FFmpegError("a sound is asked to outlast its file")
+            chain += (
+                "atrim=start=0.1:duration=1,asetpts=PTS-STARTPTS,"
+                f"aloop=loop=-1:size={OUTPUT_AUDIO_SAMPLE_RATE},atrim=duration={played},"
+            )
+        else:
+            start = _ffmpeg_number(skip, label="sound start")
+            chain += f"atrim=start={start}:duration={played},"
+        cut_short = sound.kind != "bleep" and skip + seconds < length - 0.001
+        fade_in = asset.mix.fade_in_ms / 1000
+        fade_out = min(
+            seconds / 2, TOOL_SOUND_CUT_FADE_SECONDS if cut_short else asset.mix.fade_out_ms / 1000
+        )
+        chain += (
+            f"asetpts=PTS-STARTPTS,{both_sides},"
+            f"volume={_ffmpeg_number(item.gain_db, label='gain')}dB,"
+            f"afade=t=in:st=0:d={_ffmpeg_number(fade_in, label='fade in')},"
+            f"afade=t=out:st={_ffmpeg_number(seconds - fade_out, label='fade out start')}:"
+            f"d={_ffmpeg_number(fade_out, label='fade out')},"
+            f"adelay=delays={sound.timeline_in_ms}:all=1[a_tool_{index}]"
+        )
+        graph.append(chain)
+        labels.append(f"[a_tool_{index}]")
+    intended = f"{edl.duration_frames / edl.fps:.6f}"
+    limit = _ffmpeg_number(10 ** (TOOL_MIX_LIMIT_DB / 20), label="limit")
+    graph.append(
+        f"{''.join(labels)}amix=inputs={len(labels)}:duration=first:dropout_transition=0:"
+        f"normalize=0,aresample={4 * OUTPUT_AUDIO_SAMPLE_RATE},"
+        f"alimiter=limit={limit}:attack=2:release=60:level=false:latency=true,{stereo},"
+        f"apad=pad_dur={intended},atrim=duration={intended},asetpts=PTS-STARTPTS[a_edl_out]"
+    )
+    return args, graph
+
+
 async def _measure_dialogue_loudness(
     plan, *, source: str, ffmpeg_bin: str
 ) -> tuple[LoudnessMeasurement | None, str]:
@@ -1679,6 +1787,9 @@ async def render_compiled_edl(
     source_probe = await probe_media(source, ffprobe_bin=ffprobe_bin)
     if not source_probe.has_video:
         raise FFmpegError("EDL source has no video stream")
+    lights = await _measure_lights(edl, source=source, ffmpeg_bin=ffmpeg_bin)
+    if lights and render_log is not None:
+        render_log["lights"] = {shot_id: asdict(light) for shot_id, light in lights.items()}
     if subtitles_path is not None and not Path(subtitles_path).is_file():
         raise FFmpegError(f"EDL subtitles file does not exist: {subtitles_path}")
 
@@ -1687,6 +1798,11 @@ async def render_compiled_edl(
             edl,
             transcript,
             source_has_audio=source_probe.has_audio,
+            source_aspect=(
+                source_probe.width / source_probe.height
+                if source_probe.width and source_probe.height else None
+            ),
+            lights=lights,
         )
     except EDLRenderError as exc:
         raise FFmpegError(f"EDL render plan is invalid: {exc}") from exc
@@ -1694,10 +1810,13 @@ async def render_compiled_edl(
         raise FFmpegError(
             "EDL contains unresolved audio catalogue assets; resolve them before rendering"
         )
+    tool_sounds = audio_plan is not None and bool(audio_plan.tools)
+    if edl.sounds and not tool_sounds:
+        raise FFmpegError("EDL contains unresolved tool sounds; resolve them before rendering")
 
     loudnorm_filter = None
     loudness_log: dict = {"mode": "none" if not source_probe.has_audio else "single_pass"}
-    if source_probe.has_audio and audio_plan is None:
+    if source_probe.has_audio and (audio_plan is None or tool_sounds):
         measure_started = time.monotonic()
         measured, reason = await _measure_dialogue_loudness(
             plan, source=source, ffmpeg_bin=ffmpeg_bin
@@ -1720,7 +1839,8 @@ async def render_compiled_edl(
         graph_parts.append(f"[{plan.video_label}]subtitles='{escaped}'[v_edl_out]")
         video_map = "[v_edl_out]"
 
-    asset_input_args, audio_graph = _resolved_audio_mix_graph(
+    mix_graph = _tool_mix_graph if tool_sounds else _resolved_audio_mix_graph
+    asset_input_args, audio_graph = mix_graph(
         edl=edl,
         audio_plan=audio_plan,
         first_input_index=len(plan.inputs),

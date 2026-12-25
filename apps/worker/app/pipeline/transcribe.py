@@ -25,8 +25,19 @@ log = structlog.get_logger()
 #   the first one: "quelqu'", "un".
 # We stitch them back with the typographic apostrophe so the LLM prompt text
 # and the burned-in captions read "C'est", not "C 'EST" or "QUELQU UN".
+#
+# Whisper's own word splitter does the same at hyphens, "%" and decimals: " peut"
+# + "-être", " C" + "'est" + "-à" + "-dire", " 70" + "%", " 4" + ",9". It opens
+# every real word with a space, so a token without one goes on with the word
+# before it (_continues_word). Providers that do not mark word starts that way
+# (Together, Groq) do not split words either.
 _APOSTROPHE = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
 _APOSTROPHES = "'’"  # noqa: RUF001
+_HYPHENS = "-\u2010\u2011"
+_UNITS = "%€$£°"
+# edl_captions refuses a longer token, and the whole clip with it.
+MAX_JOINED_CHARS = 25
+_LAST_LETTERS = re.compile(r"[^\W\d_]*$")
 _ELIDED_TOKENS = frozenset(
     {"j", "l", "d", "c", "s", "n", "m", "t", "qu", "jusqu", "puisqu", "lorsqu",
      "quelqu", "presqu"}
@@ -43,15 +54,37 @@ def _elision_starts_with_vowel(word: str) -> bool:
 
 
 def _merge_two(a: TranscriptWord, b: TranscriptWord) -> TranscriptWord:
-    left = a.word.strip().rstrip(_APOSTROPHES)
-    right = b.word.strip().lstrip(_APOSTROPHES)
     return TranscriptWord(
-        word=f"{left}{_APOSTROPHE}{right}",
+        word=_joined(a.word, b.word),
         start=a.start,
         end=b.end,
         probability=min(p for p in (a.probability, b.probability) if p is not None)
         if a.probability is not None or b.probability is not None else None,
     )
+
+
+def _joined(cur: str, nxt: str) -> str:
+    left, right = cur.strip(), nxt.strip()
+    if right[0] in _HYPHENS + _UNITS + ".,":
+        return left + right
+    return f"{left.rstrip(_APOSTROPHES)}{_APOSTROPHE}{right.lstrip(_APOSTROPHES)}"
+
+
+def _continues_word(cur: str, nxt: str) -> bool:
+    """Does ``nxt`` go on with ``cur``, in a reply that opens words with a space?
+
+    Never two numbers read out one after the other: "10" + "-12", "2" + "-3h".
+    """
+    left, right = cur.strip(), nxt.strip()
+    if nxt[:1].isspace() or not left or not right:
+        return False
+    if right[0] in _HYPHENS:
+        if right[1:2].isdigit():  # "Covid" + "-19"
+            return left[-1].isalpha() and not any(ch.isdigit() for ch in left)
+        return right[1:2].isalpha() and left[-1].isalnum()
+    if right[0] in ".,":
+        return right[1:2].isdigit() and left[-1].isdigit()
+    return right[0] in _UNITS and left[-1].isdigit()
 
 
 def _joins_elision(cur: str, nxt: str) -> bool:
@@ -60,21 +93,23 @@ def _joins_elision(cur: str, nxt: str) -> bool:
     if not left or not right:
         return False
     bare_left = left.rstrip(_APOSTROPHES).lower()
+    # What the apostrophe follows: "c" in "- C", "aujourd" in "qu'aujourd".
+    last = _LAST_LETTERS.search(bare_left).group()
     if right[0] in _APOSTROPHES:
         clitic = right.lstrip(_APOSTROPHES)
         if not clitic or not clitic[0].isalpha():
             return False
         # "C" + "'est", "d" + "'arriver", "aujourd" + "'hui", "it" + "'s".
         return (
-            bare_left in _ELIDED_TOKENS
-            or bare_left == "aujourd"
-            or (clitic.lower() in _ENGLISH_CLITICS and left[-1].isalpha())
+            last in _ELIDED_TOKENS
+            or last == "aujourd"
+            or (clitic.lower().rstrip(".,?!…") in _ENGLISH_CLITICS and left[-1].isalpha())
         )
     if left[-1] in _APOSTROPHES:
         # "quelqu'" + "un", "l'" + "homme".
-        return bare_left in _ELIDED_TOKENS or bare_left == "aujourd"
+        return last in _ELIDED_TOKENS or last == "aujourd"
     # "J" + "ai", "quelqu" + "un", "aujourd" + "hui" (no apostrophe at all).
-    if bare_left == "aujourd":
+    if last == "aujourd":
         return right.lower() == "hui"
     return bare_left in _ELIDED_TOKENS and _elision_starts_with_vowel(right)
 
@@ -124,26 +159,81 @@ def repair_word_clock(
 
 
 def merge_french_elisions(words: list[TranscriptWord]) -> list[TranscriptWord]:
-    """Rebuild the elisions (and English clitics) that ASRs split.
+    """Rebuild the words that ASRs split: elisions, clitics, compounds, decimals.
 
     Pure function: returns a new list; the input words are never mutated. An
     elidable token ("j", "l", "qu", "quelqu", …) is fused with the next token
     when it continues the same word — vowel-initial without apostrophe
     ("J" + "ai"), or carrying the apostrophe on either side ("C" + "'est",
     "quelqu'" + "un") — always with U+2019. "aujourd" + "hui" becomes
-    "aujourd'hui". The merged word spans [start_a, end_b].
+    "aujourd'hui". In a reply that opens every word with a space, a hyphenated
+    token without one is fused too ("peut" + "-être"). The merged word spans
+    [start of the first token, end of the last one].
+    """
+    marked = any(w.word[:1].isspace() for w in words)
+    out: list[TranscriptWord] = []
+    for word in words:
+        if (
+            out
+            and (_joins_elision(out[-1].word, word.word)
+                 or (marked and _continues_word(out[-1].word, word.word)))
+            and len(_joined(out[-1].word, word.word)) <= MAX_JOINED_CHARS
+        ):
+            out[-1] = _merge_two(out[-1], word)
+        else:
+            out.append(TranscriptWord(word=word.word.strip(), start=word.start, end=word.end,
+                                      probability=word.probability))
+    return out
+
+
+# --- Lone signs ----------------------------------------------------------------
+_OPENING_SIGNS = "«“„([{¿¡"
+_NO_SPACE_BEFORE = ".,…)]}”’\"'"  # noqa: RUF001 (curly quotes are intentional data)
+_THOUSANDS = re.compile(r"(?<!\d)\d{1,3} \d{3}\W*$")
+_TOUCHING_SECONDS = 0.3
+
+
+def attach_lone_signs(words: list[TranscriptWord]) -> list[TranscriptWord]:
+    """Put "?", "»", "%" or the "000" of "10 000" with the word they belong to.
+
+    French writes a space before "? ! : » %", after "«" and between thousands, so
+    ASRs time them as words: 248 lone signs among the 18,782 words of the 83-minute
+    reference source. Captions opened on them, and so did a delivered clip. An
+    opening sign joins the next word, the rest the previous one, and the text reads
+    as it did. The sign's time goes to the previous word when they touch: what
+    counts as speech or as silence does not change. Pure function.
     """
     out: list[TranscriptWord] = []
-    i, n = 0, len(words)
-    while i < n:
-        cur = words[i]
-        if i + 1 < n and _joins_elision(cur.word, words[i + 1].word):
-            out.append(_merge_two(cur, words[i + 1]))
-            i += 2
+    opening = ""
+    for word in words:
+        text = word.word.strip()
+        sign = not any(ch.isalnum() for ch in text)
+        before = out[-1] if out else None
+        touching = before is not None and word.start - before.end <= _TOUCHING_SECONDS
+        if sign and text[-1:] in _OPENING_SIGNS:
+            opening += text
+            if touching:
+                before.end = max(before.end, word.end)
             continue
-        out.append(cur)
-        i += 1
-    return out
+        if before is None and sign:
+            continue
+        if before is not None and (sign or not opening):
+            tight = text[0] in _NO_SPACE_BEFORE or (text[0] == "»" and before.word[-1] in ".!?…")
+            joined = f"{before.word}{'' if tight else ' '}{text}"
+            if len(joined) <= MAX_JOINED_CHARS and (
+                sign or (touching and _THOUSANDS.search(joined))
+            ):
+                before.word = joined
+                if touching:
+                    before.end = max(before.end, word.end)
+                continue
+        if opening:
+            joined = f"{opening}{' ' if opening[-1] == '«' else ''}{text}"
+            text = joined if len(joined) <= MAX_JOINED_CHARS else text
+            opening = ""
+        out.append(TranscriptWord(word=text, start=word.start, end=word.end,
+                                  probability=word.probability))
+    return out or list(words)
 
 
 # --- Hallucinated opening ------------------------------------------------------
@@ -350,14 +440,14 @@ def build_transcript(
         try:
             probability = _field(entry, "probability")
             words.append(TranscriptWord(
-                word=str(_field(entry, "word") or "").strip(),
+                word=str(_field(entry, "word") or ""),
                 start=float(_field(entry, "start")),  # type: ignore[arg-type]
                 end=float(_field(entry, "end")),  # type: ignore[arg-type]
                 probability=float(probability) if probability is not None else None,
             ))
         except (TypeError, ValueError):
             continue
-    words, clock = repair_word_clock([w for w in words if w.word])
+    words, clock = repair_word_clock([w for w in words if w.word.strip()])
     if clock["trimmed_ends"] or clock["moved_starts"]:
         log.warning("transcribe.word_clock_repaired", backend=backend, words=len(words),
                     **clock)
@@ -367,6 +457,7 @@ def build_transcript(
     if removed:
         log.warning("transcribe.hallucinated_head_removed", backend=backend,
                     segments=len(removed), texts=[text[:60] for text in removed])
+    words = attach_lone_signs(words)
     log.info("transcribe.done", backend=backend, words=len(words),
              sentences=len(sentences), language=language)
     if not sentences:

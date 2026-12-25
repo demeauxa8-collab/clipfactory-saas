@@ -1,0 +1,347 @@
+"""The editor V4 from the episode to its timelines, with a scripted model. No network."""
+
+import asyncio
+import json
+import re
+
+import pytest
+from montage_story import EPISODE
+from v4_story import material
+
+from app.pipeline.v4 import dress as dressing
+from app.pipeline.v4 import run, timeline
+from app.providers.base import ProviderError
+
+# Three invented stories, twelve sentences of six words each.
+DOG = [
+    "Ma grand-mère vivait seule au village.",
+    "Chaque soir elle fermait trois verrous.",
+    "Un matin la porte était ouverte.",
+    "Il y avait du sang partout.",
+    "Mon père a appelé les gendarmes.",
+    "Ils ont fouillé toute la maison.",
+    "Un chien blessé dormait sous l'évier.",
+    "Elle l'avait recueilli pendant la nuit.",
+    "Il est resté chez elle ensuite.",
+    "Dix ans couché devant sa porte.",
+    "Elle ne fermait plus ses verrous.",
+    "Le village en parle encore aujourd'hui.",
+]
+DEBT = [
+    "Mon premier patron dormait au bureau.",
+    "Il devait quarante mille euros partout.",
+    "Un huissier a sonné un lundi.",
+    "Il a pris nos trois ordinateurs.",
+    "On a travaillé sur du papier.",
+    "Une cliente a tout vu passer.",
+    "Elle a payé la dette entière.",
+    "Personne n'a compris pourquoi elle payait.",
+    "C'était la propre femme de l'huissier.",
+    "Ils ont divorcé six mois après.",
+    "Elle dirige la boîte avec lui.",
+    "Il dort encore souvent au bureau.",
+]
+STORIES = (EPISODE, DOG, DEBT)
+NAMES = ("boutique", "grand-mère", "patron")
+TITLES = (
+    ["Leur boutique a failli couler", "Bastien vend de la porcelaine", "Odile garde la boutique",
+     "Deux associés sans un client"],
+    ["Trois verrous pour une grand-mère", "Du sang chez une grand-mère",
+     "Les gendarmes fouillent un village", "La porte ouverte de grand-mère"],
+    ["Patron ruiné à 40.000 euros", "Un huissier embarque trois ordinateurs",
+     "Le patron qui dort au bureau", "Trois ordinateurs saisis un lundi"],
+)
+M = material([line for story in STORIES for line in story])
+
+
+def words(story, first, last=None):
+    """From one sentence of a story to another, as word numbers of the episode."""
+    last = first if last is None else last
+    return {"from": 72 * story + 6 * first, "to": 72 * story + 6 * last + 5}
+
+
+class Model:
+    """Answers every step the way a careful editor would. `silent`: steps that never answer;
+    `refuses`: a word the second reader refuses to see in a clip."""
+
+    def __init__(self, *, silent=(), refuses=None):
+        self.silent, self.refuses, self.asked = set(silent), refuses, []
+
+    async def __call__(self, step, system, text, about):
+        self.asked.append((step.name, about))
+        if step.name in self.silent:
+            raise ProviderError("nobody there", kind="timeout")
+        return getattr(self, step.name)(text)
+
+    def scout(self, text):
+        return {
+            "moments": [
+                {
+                    "from": f"U{12 * n + 1:04d}",
+                    "to": f"U{12 * n + 12:04d}",
+                    "scene": f"scène {n}",
+                    "form": "histoire",
+                    "force": 9 - n,
+                }
+                for n in range(3)
+            ]
+        }
+
+    def split(self, text):
+        rows = self.scout(text)["moments"]
+        return {"passages": [{**row, "what": row["scene"]} for row in rows]}
+
+    def duel(self, text):
+        rows = re.findall(r"### Paire (\d+)\nA : (.*)\n\nB : (.*)", text)
+        return {
+            "pairs": [
+                {"n": int(n), "won": "A" if len(a) >= len(b) else "B", "sure": 2}
+                for n, a, b in rows
+            ]
+        }
+
+    def plain(self, text):
+        cuts = []
+        for place in _data(text)["endroits"]:
+            story = int(place["de_quoi_ca_parle"][-1])
+            cuts.append({"place": place["place"], "title": "droit", "keep": [words(story, 0, 6)]})
+        return {"cuts": cuts}
+
+    def ideas(self, text):
+        story = int(_data(text)["repere"]["scene"][-1])
+        return {"ideas": [{"form": "verdict", "title": "idée",
+                           "voice": [words(story, 3), words(story, 0, 2)]}]}
+
+    def opening(self, text):
+        heard = _data(text)["clip_pour_l_instant"]["on_entend"]
+        story = next(n for n, name in enumerate(NAMES) if name in heard)
+        voices = [[words(story, 3), words(story, 0, 2), words(story, 4, 6)],
+                  [words(story, 2), words(story, 0, 1), words(story, 3, 6)]]
+        return {
+            "answer": words(story, 6),
+            "strongest": [words(story, 3), words(story, 2)],
+            "openings": [{"kind": f"début {k}", "voice": voice} for k, voice in enumerate(voices)],
+        }
+
+    def cut(self, text):
+        now = _data(text)["on_entend_pour_l_instant"]
+        numbers = [re.findall(r"(\d+)·", line) for line in now.splitlines()]
+        return {"voice": [{"from": int(n[0]), "to": int(n[-1])} for n in numbers if n]}
+
+    def check(self, text):
+        fine = not (self.refuses and self.refuses in _data(text)["clip"])
+        return {"true": fine, "clear": True, "joins": True, "problem": "faux"}
+
+    def title(self, text):
+        # a line of their own story, never the sentence the clip begins with
+        rows = []
+        for clip in _data(text)["clips"]:
+            story = next(n for n, name in enumerate(NAMES) if name in clip["on_entend"])
+            rows.append({"id": clip["id"], "textes": [{"texte": t} for t in TITLES[story]]})
+        return {"clips": rows}
+
+    def pick(self, text):
+        clips = _data(text)["clips"]
+        return {"clips": [{"id": c["id"], "faux": [], "machine": [], "ordre": sorted(c["textes"])}
+                          for c in clips]}
+
+    def dress(self, text):
+        numbers = [int(n) for n in re.findall(r"(?<!\d)(\d+)·", _data(text)["clip"])]
+        return {
+            "pictures": [
+                {"at": str(n), "show": "live", "size": ("medium", "close")[k % 2], "move": "push"}
+                for k, n in enumerate(numbers[::6])
+            ],
+            "strip_until": "6",
+        }
+
+
+def _data(text):
+    return json.loads(text[: text.rindex("}") + 1])
+
+
+def edited(model, *, stories=2, **more):
+    papers = {}
+    desk = run.Desk(M, model, {"sujet": "essai"}, keep=papers.__setitem__, **more)
+    return asyncio.run(run.edit(desk, stories=stories)), papers
+
+
+def test_an_episode_becomes_stories_with_two_versions_each():
+    told, papers = edited(Model())
+    assert len(told) == 2
+    for story in told:
+        assert len(story.versions) == 2
+        first, second = (v.cut.voice.spoken[0].word for v in story.versions)
+        assert first != second
+        for version in story.versions:
+            assert timeline.faults(version.timeline) == [] and version.left_to_fix == []
+            assert version.record()["opens_on"].startswith("début")
+    assert {"places", "scripts", "duels", "chosen"} <= set(papers)
+    assert sum(name.startswith("timeline/") for name in papers) == 4
+
+
+def test_two_stories_of_a_batch_never_say_the_same_words():
+    told, _ = edited(Model(), stories=3)
+    said = [{w.word for w in story.versions[0].cut.voice.spoken} for story in told]
+    assert len(said) == 3
+    assert not (said[0] & said[1] or said[1] & said[2] or said[0] & said[2])
+
+
+def test_a_story_nobody_vouches_for_leaves_its_place_to_the_next():
+    told, papers = edited(Model(refuses="verrous"))
+    assert len(told) == 2
+    assert not any("verrous" in v.record()["heard"] for story in told for v in story.versions)
+    refused = [papers[name] for name in papers if name.startswith("voice/")]
+    assert any(log[-1]["refused"] == "faux" for log in refused)
+
+
+def test_a_cut_that_never_comes_leaves_the_opening_as_it_was_written():
+    told, _ = edited(Model(silent=["cut"]))
+    assert [len(story.versions) for story in told] == [2, 2]
+
+
+def test_a_clip_whose_pictures_never_come_still_has_some():
+    told, _ = edited(Model(silent=["dress"]))
+    for version in (v for story in told for v in story.versions):
+        assert timeline.faults(version.timeline) == []
+        assert max(p.seconds for p in version.dress.pictures) <= dressing.PLAIN_SECONDS[1] + 1
+
+
+def test_every_clip_wears_its_own_text_written_once_all_the_voices_are_known():
+    model = Model()
+    told, papers = edited(model, stories=3)
+    worn = [v.cut.strip for story in told for v in story.versions]
+    assert len(worn) == len(set(worn)) == 6 and all(worn)
+    names = [name for name, _ in model.asked]
+    assert names.count("title") == names.count("pick") == 1  # six clips, one question
+    assert max(n for n, name in enumerate(names) if name == "check") < names.index("title")
+    assert names.index("pick") < names.index("dress")
+    first = told[0].versions[0]
+    assert first.timeline["bands"][0]["text"] == first.cut.strip
+    assert first.cut.strip.replace("\n", " ") in first.titles and len(first.titles) == 4
+    assert set(papers["titles"]["chosen"]) == {v.name for story in told for v in story.versions}
+
+
+def test_the_text_at_the_top_may_name_who_the_episode_presents_in_its_own_words():
+    given = []
+
+    class Host(Model):
+        def scout(self, text):
+            return {**super().scout(text), "who": [{"from": "U0004", "to": "U0005"},
+                                                   {"from": "U0002", "to": "U0001"}, "Odile"]}
+
+        def title(self, text):
+            given.extend(clip["ce_qu_on_sait"] for clip in _data(text)["clips"])
+            return super().title(text)
+
+    desk = run.Desk(M, Host(), {}, about="Deux marchands racontent")
+    asyncio.run(run.edit(desk, stories=2))
+    said = " ".join(M.units[n].text for n in (3, 4))
+    assert set(given) == {f"Deux marchands racontent\n{said}"}
+
+
+def test_a_text_nobody_wrote_or_checked_is_not_worn():
+    for step in ("title", "pick"):
+        told, _ = edited(Model(silent=[step]))
+        for version in (v for story in told for v in story.versions):
+            assert version.cut.strip == "" and version.timeline["bands"] == []
+            assert timeline.faults(version.timeline) == [] and version.left_to_fix == []
+
+
+def test_a_writer_whose_texts_are_refused_is_told_why_and_asked_again():
+    asked = []
+
+    class Machine(Model):
+        def title(self, text):
+            asked.append(_data(text)["clips"])
+            answer = super().title(text)
+            if len(asked) == 1:
+                for clip in answer["clips"]:
+                    clip["textes"] = [{"texte": "Personne ne s'y attendait"}]
+            return answer
+
+    told, _ = edited(Machine())
+    assert len(asked) == 2 and all(v.cut.strip for story in told for v in story.versions)
+    assert "textes_refuses" not in asked[0][0]
+    assert all("usé" in clip["textes_refuses"][0] for clip in asked[1])
+
+
+def test_the_scout_or_the_split_alone_is_enough():
+    for one in ("scout", "split"):
+        told, _ = edited(Model(silent=[one]), stories=1)
+        assert len(told) == 1
+
+
+def test_an_episode_is_only_called_empty_when_everybody_answered():
+    class Bored(Model):
+        def scout(self, text):
+            return {"moments": []}
+
+        def split(self, text):
+            return {"passages": []}
+
+    with pytest.raises(run.NothingToEdit):
+        edited(Bored())
+    with pytest.raises(run.NothingToEdit):
+        edited(Model(refuses="e"))  # a letter of every clip
+    for silent in (["scout", "split"], ["duel"], ["plain", "ideas"], ["check"]):
+        with pytest.raises(run.Unanswered):
+            edited(Model(silent=silent))
+
+
+def test_a_question_that_breaks_stops_the_others_and_is_not_swallowed():
+    stopped = []
+
+    class Broken(Model):
+        async def __call__(self, step, system, text, about):
+            if step.name == "split":
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    stopped.append(step.name)
+                    raise
+            if step.name == "scout":
+                await asyncio.sleep(0)
+                raise RuntimeError("a bug, not a silence")
+
+    with pytest.raises(RuntimeError):
+        edited(Broken())
+    assert stopped == ["split"]
+
+
+def test_a_job_that_is_cancelled_stops_asking():
+    waiting = []
+
+    class Slow(Model):
+        async def __call__(self, step, system, text, about):
+            waiting.append(step.name)
+            try:
+                await asyncio.sleep(60)
+            finally:
+                waiting.remove(step.name)
+
+    async def job():
+        desk = run.Desk(M, Slow(), {})
+        work = asyncio.create_task(run.edit(desk, stories=1))
+        while len(waiting) < 2:
+            await asyncio.sleep(0)
+        work.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await work
+        assert waiting == []
+
+    asyncio.run(job())
+
+
+def test_only_a_writer_with_the_web_is_told_to_search():
+    seen = []
+
+    class Watched(Model):
+        async def __call__(self, step, system, text, about):
+            if step.name == "ideas":
+                seen.append((step.web, "CHERCHE SUR LE WEB" in system))
+            return await super().__call__(step, system, text, about)
+
+    edited(Watched(), stories=1)
+    edited(Watched(), stories=1, web=True)
+    assert set(seen) == {(False, False), (True, True)}

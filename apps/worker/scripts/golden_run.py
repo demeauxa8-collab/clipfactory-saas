@@ -33,7 +33,7 @@ def main():
     parser.add_argument(
         "--selection-methods",
         default="legacy",
-        help="Comma-separated: legacy,editorial. Variants share one ASR pass per source",
+        help="Comma-separated: legacy,editorial,montage. Variants share one ASR pass per source",
     )
     parser.add_argument("--target", type=int, default=5, help="Clips requested per source")
     parser.add_argument("--judge", action=argparse.BooleanOptionalAction, default=True)

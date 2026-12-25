@@ -30,7 +30,7 @@ from .review import generate_review
 from .sources import read_sources, sha256, verify_source
 
 ROOT = Path(__file__).resolve().parents[4]
-SELECTION_METHODS = ("legacy", "editorial")
+SELECTION_METHODS = ("legacy", "editorial", "montage")
 # Price announced for 2027-01-01: gemini-3.8-flash at 1.50 / 7.50 $/Mtok, to
 # be confirmed on OpenRouter. Costs are also reported at that price, as the
 # ratio to today's OpenRouter catalog price (0.825 / 4.125, same ratio for
@@ -206,7 +206,7 @@ def export_source(directory, metadata, job, rows, *, variant="legacy", relative_
                 "transcript_excerpt": " … ".join(s["quote"] for s in segments),
                 "link_reason": first_row.get("link_reason"),
                 "campaign_fit_reason": first_row.get("campaign_fit_reason"),
-                "editorial": first_row.get("editorial"),
+                "editorial": first_row.get("editorial") or first_row.get("montage"),
                 "leads": render.get("leads"),
                 "metrics": clip_metrics(render, transcript, heatmap, metadata["duration"]),
                 "boundary": boundary_diagnostic(render, transcript, marks) if transcript else None,

@@ -17,6 +17,8 @@ log = structlog.get_logger()
 
 # Ceiling for the automatic budget increase after a truncated answer.
 MAX_OUTPUT_TOKENS = 32_000
+# After an answer lost to endless thinking: one level lower, same budget.
+CALMER_EFFORT = {"xhigh": "high", "high": "medium", "medium": "low"}
 
 
 def _apply_model_profile(body: dict[str, Any], model: str) -> dict[str, Any]:
@@ -172,11 +174,19 @@ class OpenRouterProvider(LLMProvider):
                     body.pop("reasoning")
                     log.info("openrouter.reasoning_required", model=model)
                 elif isinstance(exc, ProviderError) and exc.kind == "truncated":
-                    body["max_tokens"] = min(
-                        MAX_OUTPUT_TOKENS, max(int(body.get("max_tokens") or 0) * 2, 1024)
-                    )
+                    effort = (body.get("reasoning") or {}).get("effort")
+                    if effort in CALMER_EFFORT:
+                        # The model thought in circles (measured: 15.4k thinking
+                        # tokens out of 16k). A larger budget buys more of the
+                        # same; one level lower answers.
+                        body["reasoning"] = {"effort": CALMER_EFFORT[effort]}
+                    else:
+                        body["max_tokens"] = min(
+                            MAX_OUTPUT_TOKENS, max(int(body.get("max_tokens") or 0) * 2, 1024)
+                        )
                     log.info(
-                        "openrouter.truncated_retry", model=model, max_tokens=body["max_tokens"]
+                        "openrouter.truncated_retry", model=model,
+                        max_tokens=body["max_tokens"], reasoning=body.get("reasoning"),
                     )
                 elif isinstance(exc, ProviderError) and exc.status_code is not None:
                     if exc.status_code not in {408, 409, 429} and not (
