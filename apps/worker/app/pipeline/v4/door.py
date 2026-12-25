@@ -16,6 +16,7 @@ from typing import Any
 import structlog
 
 from ...models import JobContext
+from ...provider_probe import provider_answers
 from ...providers.base import LLMCallResult, LLMProvider, ProviderError
 from ...settings import Settings
 from ..failures import account_refused, provider_unavailable
@@ -29,12 +30,15 @@ log = structlog.get_logger()
 TIMEOUT = 300.0  # seconds for one answer: the longest ones seen took two minutes
 WAITS = (20.0, 60.0, 120.0)  # seconds between two tries of a question nobody answers
 PATIENCE = 900.0  # seconds after which one question is not asked again
+FORBIDDEN = 403  # this question, or everything we ask: only another question can tell
 CAMPAIGN_EFFORT, CAMPAIGN_TOKENS = "medium", 20_000
 
 
 class Away(Exception):
-    """The provider is out of reach, or refuses our account. The attempt stops there: without this
+    """The provider answers nobody, or refuses our account. The attempt stops there: without this
     answer a clip would go out with a part missing, and the next attempt buys nothing twice."""
+
+    status_code = 503  # an outage, for whoever ends the attempt (failures.py), even behind a 403
 
 
 class Door:
@@ -119,19 +123,26 @@ class Door:
     async def _think(
         self, provider: LLMProvider, step: str, about: str, question: dict[str, Any]
     ) -> LLMCallResult:
-        """A provider that went away is asked again for a while. One that refuses is not. An answer
-        that cannot be used is a ProviderError: whoever asked may go on without it."""
+        """A provider that went away is asked again for a while. One that refuses our account is
+        not. When it answers others and not this question, or when the answer cannot be used, it is
+        a ProviderError: whoever asked may go on without it."""
         started, waits = time.monotonic(), list(self._waits)
         while True:
             try:
                 return await provider.think_json(**question)
             except ProviderError as exc:
                 self._pay(exc.cost_usd, exc.tokens_in + exc.tokens_out)
-                if not provider_unavailable(exc):
+                forbidden = exc.status_code == FORBIDDEN
+                if not (forbidden or provider_unavailable(exc)):
                     raise
                 late = not waits or time.monotonic() - started + waits[0] > PATIENCE
-                if late or account_refused(exc):
+                if account_refused(exc) or (
+                    (forbidden or late) and not await provider_answers()
+                ):
                     raise Away(f"{step}: {exc}") from exc
+                if forbidden or late:
+                    log.warning("v4.left_out", step=step, about=about, why=exc.kind)
+                    raise
                 log.warning("v4.asked_again", step=step, about=about, wait=waits[0], why=exc.kind)
             await asyncio.sleep(waits.pop(0))
 

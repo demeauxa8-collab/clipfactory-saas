@@ -66,6 +66,19 @@ def open_door(ctx, tmp_path):
     return opened
 
 
+@pytest.fixture(autouse=True)
+def others(monkeypatch):
+    """Whether the provider answers a question of a few words, and how often it was asked one."""
+    seen = SimpleNamespace(answered=False, asked=0)
+
+    async def provider_answers():
+        seen.asked += 1
+        return seen.answered
+
+    monkeypatch.setattr(doors, "provider_answers", provider_answers)
+    return seen
+
+
 def ask(door, step=run.CUT, text="a clip"):
     return asyncio.run(door.editor(step, "the rules", text, "1a"))
 
@@ -125,9 +138,10 @@ def test_an_answer_of_no_use_is_not_asked_again(open_door, useless):
 
 
 @pytest.mark.parametrize(
-    ("gone", "tries"), [(failure(402), 1), (failure(503), 4), (failure(kind="timeout"), 4)]
+    ("gone", "tries"),
+    [(failure(402), 1), (failure(403), 1), (failure(503), 4), (failure(kind="timeout"), 4)],
 )
-def test_a_provider_that_stays_away_stops_the_attempt(open_door, gone, tries):
+def test_a_provider_that_answers_nobody_stops_the_attempt(open_door, gone, tries):
     """The job reads the cause: it knows that the video can be tried again, and for how long."""
     provider = Provider(*[gone] * 9)
     with pytest.raises(Away) as stopped:
@@ -135,6 +149,25 @@ def test_a_provider_that_stays_away_stops_the_attempt(open_door, gone, tries):
     assert len(provider.asked) == tries
     assert provider_unavailable(stopped.value)
     assert account_refused(stopped.value) is (gone.status_code == 402)
+
+
+@pytest.mark.parametrize(
+    ("left_out", "tries"), [(failure(403), 1), (failure(503), 4), (failure(kind="timeout"), 4)]
+)
+def test_a_question_that_alone_gets_no_answer_is_left_out(open_door, others, left_out, tries):
+    others.answered = True
+    provider = Provider(*[left_out] * 9)
+    with pytest.raises(ProviderError):
+        ask(open_door(provider))
+    assert (len(provider.asked), others.asked) == (tries, 1)
+
+
+def test_an_unpaid_bill_is_never_a_question_left_out(open_door, others):
+    """The few words of the other question may still be within what the account can pay."""
+    others.answered = True
+    with pytest.raises(Away):
+        ask(open_door(Provider(failure(402))))
+    assert others.asked == 0
 
 
 def test_a_question_does_not_wait_past_its_patience(open_door, monkeypatch):
