@@ -61,7 +61,8 @@ export function VideoList({
                     {video.source_title ?? shortSource(video.source_url)}
                   </Link>
                 </h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                {/* "4 min ago" may be 5 by the time the browser takes over: the server's word stands. */}
+                <p suppressHydrationWarning className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
                   {[
                     video.source_channel,
                     video.duration_seconds ? formatLength(Number(video.duration_seconds)) : null,
