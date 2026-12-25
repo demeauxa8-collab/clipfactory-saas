@@ -321,11 +321,11 @@ async def test_weaker_moments_fill_what_the_first_batch_left_out(
 async def test_a_failed_scouting_fails_the_job_with_its_own_code(
     db_pool, account, montage_pipeline
 ):
-    class Down(FakeModels):
+    class Cut(FakeModels):
         async def chat_json(self, **kwargs):
-            raise ProviderError("openrouter 503", kind="http", status_code=503)
+            raise ProviderError("the answer was cut", kind="truncated")
 
-    job, _ = await _run(db_pool, account, montage_pipeline, Down([], {}), target=2)
+    job, _ = await _run(db_pool, account, montage_pipeline, Cut([], {}), target=2)
     assert (job["status"], job["error_code"]) == ("failed", "montage_scout_failed")
 
 

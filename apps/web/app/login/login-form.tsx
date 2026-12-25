@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { track } from "@/lib/analytics";
 import { safeProtectedPath } from "@/lib/auth/redirect";
+import { useI18n } from "@/lib/i18n/client";
 import styles from "./login.module.css";
 
 const API_URL = "/api/backend";
@@ -42,6 +43,7 @@ export function LoginForm({
 }: {
   searchParams: { next?: string; error?: string; auth?: string };
 }) {
+  const { locale, t } = useI18n();
   const [email, setEmail] = React.useState("");
   const [status, setStatus] = React.useState<
     "idle" | "verifying" | "sending" | "sent" | "error"
@@ -52,6 +54,7 @@ export function LoginForm({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [turnstileReady, setTurnstileReady] = React.useState(false);
   const emailInputRef = React.useRef<HTMLInputElement | null>(null);
+  const errorRef = React.useRef<HTMLParagraphElement | null>(null);
   const focusEmailOnIdleRef = React.useRef(false);
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetIdRef = React.useRef<TurnstileWidgetId | null>(null);
@@ -173,12 +176,12 @@ export function LoginForm({
       });
       if (error) {
         setGoogleStatus("error");
-        setErrorMessage(error.message);
+        setErrorMessage(t("login.failed"));
       }
       // On success, Supabase redirects the page; no UI state to update here.
-    } catch (err) {
+    } catch {
       setGoogleStatus("error");
-      setErrorMessage(err instanceof Error ? err.message : "Unexpected error");
+      setErrorMessage(t("login.failed"));
     }
   }
 
@@ -200,14 +203,14 @@ export function LoginForm({
 
       if (error) {
         setStatus("error");
-        setErrorMessage(error.message);
+        setErrorMessage(t("login.emailNotSent"));
         return;
       }
 
       setStatus("sent");
-    } catch (err) {
+    } catch {
       setStatus("error");
-      setErrorMessage(err instanceof Error ? err.message : "Unexpected error");
+      setErrorMessage(t("login.emailNotSent"));
     }
   }
 
@@ -219,11 +222,25 @@ export function LoginForm({
   }
 
   const initialErrorMessage = initialError
-    ? initialError === "auth_callback_failed"
-      ? "We couldn’t finish signing you in. Nothing was changed. Please try again."
-      : "We couldn’t sign you in. Please try again."
+    ? t(initialError === "link_expired" ? "login.linkExpired" : "login.failed")
     : null;
   const visibleError = errorMessage ?? initialErrorMessage;
+  // Why the visitor landed here goes above the form, where a phone shows it without
+  // scrolling. The answer to a click goes under the button, and is brought into view.
+  const errorNote = visibleError && (
+    <p
+      ref={errorRef}
+      id="login-error"
+      lang={locale}
+      className={styles.errorMessage}
+      role="alert"
+    >
+      {visibleError}
+    </p>
+  );
+  React.useEffect(() => {
+    if (errorMessage) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [errorMessage]);
   const swapInitial = shouldReduceMotion
     ? { opacity: 0 }
     : { opacity: 0, filter: "blur(2px)" };
@@ -321,6 +338,8 @@ export function LoginForm({
               </div>
             )}
 
+            {!errorMessage && errorNote}
+
             <Button
               type="button"
               onClick={handleGoogle}
@@ -394,11 +413,7 @@ export function LoginForm({
               </Button>
             </form>
 
-            {visibleError && (
-              <p id="login-error" className={styles.errorMessage} role="alert">
-                {visibleError}
-              </p>
-            )}
+            {errorMessage && errorNote}
           </motion.div>
         )}
       </AnimatePresence>

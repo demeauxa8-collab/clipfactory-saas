@@ -26,3 +26,15 @@ export function safeProtectedPath(value?: string | null): string {
     return "/app";
   }
 }
+
+/**
+ * Where a finished sign-in leads. A link received by e-mail carries the whole address the
+ * login page asked Supabase to come back to, "https://…/auth/callback?next=/app/…", or the
+ * bare site when Supabase chose it: only the page named inside counts.
+ */
+export function signInDestination(next?: string | null): string {
+  if (next && URL.canParse(next)) {
+    return safeProtectedPath(new URL(next).searchParams.get("next"));
+  }
+  return safeProtectedPath(next);
+}

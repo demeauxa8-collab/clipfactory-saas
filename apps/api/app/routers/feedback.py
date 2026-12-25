@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..auth import CurrentUser, current_user
@@ -17,7 +19,7 @@ router = APIRouter(tags=["feedback"])
 @limiter.limit(LIMIT_FEEDBACK_CREATE)
 async def post_clip_feedback(
     request: Request,
-    clip_id: str,
+    clip_id: UUID,
     payload: FeedbackCreate,
     user: CurrentUser = Depends(current_user),
 ) -> Feedback:
@@ -57,7 +59,7 @@ async def post_clip_feedback(
             source="api",
             user_id=user.user_id,
             properties={
-                "clip_id": clip_id,
+                "clip_id": str(clip_id),
                 "kind": payload.kind,
                 "has_note": bool(payload.note),
             },

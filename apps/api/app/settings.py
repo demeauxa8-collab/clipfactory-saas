@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     stripe_secret_key: str
     stripe_webhook_secret: str
     stripe_starter_price_id: str
+    # Customer portal configuration created by ops/stripe/bootstrap.py (bpc_...).
+    # Empty: Stripe's default portal configuration.
+    stripe_portal_configuration_id: str = ""
 
     # R2
     storage_backend: Literal["r2", "local"] = "r2"

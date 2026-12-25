@@ -45,11 +45,14 @@ export async function apiFetch<T>(
   });
 
   if (!res.ok) {
-    let detail: unknown;
+    // A body reads once: reading it as JSON, then as text, threw a TypeError, and our own outage
+    // (the proxy answers in HTML) was told as a problem with the customer's connection.
+    const text = await res.text();
+    let detail: unknown = text;
     try {
-      detail = await res.json();
+      detail = JSON.parse(text);
     } catch {
-      detail = await res.text();
+      // Not JSON: the text is the detail.
     }
     const code =
       typeof detail === "object" && detail !== null && "detail" in (detail as Record<string, unknown>)

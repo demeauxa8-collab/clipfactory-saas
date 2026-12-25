@@ -18,10 +18,10 @@ from app.golden.metrics import (
 )
 from app.golden.review import generate_review
 from app.golden.sources import sha256, verify_source
-from app.pipeline.ffmpeg import _read_cached_heatmap
+from app.pipeline.job_memory import JobMemory
 
 
-def test_preload_verifies_immutable_media_and_caches_absent_curve(tmp_path):
+def test_preload_verifies_immutable_media_and_remembers_an_absent_curve(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
     media = source / "source.mp4"
@@ -31,7 +31,7 @@ def test_preload_verifies_immutable_media_and_caches_absent_curve(tmp_path):
     work = tmp_path / "work"
     PreloadJournal(source, work).start("job", "token")
     assert (work / "job/token/source.mp4").read_bytes() == b"frozen source"
-    assert _read_cached_heatmap(work / "job/token/heatmap.json") == (True, None)
+    assert JobMemory(work / "job/memory").read("page")["curve"] is None
     media.write_bytes(b"tampered")
     with pytest.raises(ValueError, match="hash mismatch"):
         verify_source(source)
@@ -226,6 +226,24 @@ async def test_openrouter_transcription_is_reserved_then_settled_on_its_cost(tmp
         assert entry["reserved_usd"] == "0.0121"
         assert entry["accounting"] == "provider_reported"
         assert budget.committed == Decimal("0.0009")
+    finally:
+        duration_context.reset(token)
+
+
+async def test_a_long_source_reserves_one_chunk_per_request(tmp_path):
+    # 83 minutes at the whole-source bound would reserve $0.50 for each chunk.
+    budget = Budget("0.20", tmp_path / "ledger.json", {})
+    token = duration_context.set(4985)
+    replies = httpx.MockTransport(
+        lambda _: httpx.Response(200, json={"usage": {"seconds": 1500, "cost": 0.0113}}))
+    try:
+        async with httpx.AsyncClient(transport=replies) as client:
+            with budget.intercept():
+                for _ in range(4):
+                    await client.post(
+                        "https://openrouter.ai/api/v1/audio/transcriptions", content=b"chunk")
+        assert {entry["reserved_usd"] for entry in budget.entries} == {"0.1513"}
+        assert budget.committed == Decimal("0.0452")
     finally:
         duration_context.reset(token)
 
@@ -545,8 +563,7 @@ def test_preload_hands_the_frozen_language_to_the_worker(tmp_path):
     (source / "meta.json").write_text(json.dumps({"sha256": sha256(media), "language": "en-US"}))
     (source / "heatmap.json").write_text("null")
     PreloadJournal(source, tmp_path / "work").start("job", "token")
-    cached = json.loads((tmp_path / "work/job/token/language.json").read_text())
-    assert cached == {"language": "en-US"}
+    assert JobMemory(tmp_path / "work/job/memory").read("page")["language"] == "en"
 
 
 def test_boundary_diagnostic_measures_the_distance_to_the_sentence_end():

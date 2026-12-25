@@ -31,7 +31,7 @@ every fault it has: `voice[1]: two_voices_at_once (at 1880 ms)`. Nothing is repa
 | `rewinds` | `at, until, to` | What was seen runs back on tape down to `to` (0: the first image), 0.2 to 1.2 s, with its sound. Leave a hole in the voice, and let a picture run under it. |
 | `messages` | `at, until, who, words, sent, side, y` | A quoted sentence typed in a bubble, then sent. A drawing, never the look of a real application. |
 | `sounds` | `at, kind, gain_db` | `whoosh`, `impact`, `riser`, `rewind`, `pop`, `shutter`, `heartbeat`, `bleep`. Levels count from the voice. |
-| `music` | `file, from, gain_db, duck_db, silences[{at, until}], cut` | One bed. `gain_db` under the voice when nobody speaks, `duck_db` further down when somebody does, never closer than 14 dB to the voice of the moment. `cut` stops it dead. It goes round when it is short. |
+| `music` | `file, pieces[{at, from, to, under_db, alone_db, thin}]` | One file, laid in pieces. `under_db` is how far under the voice the ear finds it while somebody speaks, `alone_db` when nobody does: 0 is as loud as the voice, however loud the file is. `thin: true` takes its lows out: it waits, and the next piece hits. Two pieces that touch meet without a seam, on the first beat of the second. Off in the dark and while a tape runs back. |
 
 Captions are silent under a card, a black, a tape or a message. The clip comes out at −14 LUFS and
 −1 dBTP, 1080 × 1920, H.264.

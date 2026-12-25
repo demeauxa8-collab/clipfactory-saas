@@ -25,7 +25,9 @@ limiter = Limiter(key_func=_key, default_limits=[])
 LIMIT_JOBS_CREATE = "10/minute"
 LIMIT_CAMPAIGNS_CREATE = "30/hour"
 LIMIT_FEEDBACK_CREATE = "60/minute"
-LIMIT_BILLING_CHECKOUT = "5/hour"
+# A buyer who hesitates comes and goes: five an hour shut the door on a sale.
+LIMIT_BILLING_CHECKOUT = "20/hour"
+LIMIT_BILLING_SYNC = "120/hour"  # a late activation keeps asking, every 10 s
 LIMIT_STRIPE_WEBHOOK = "120/minute"  # IP-based, generous for retries
 LIMIT_TURNSTILE_VERIFY = "30/minute"
 LIMIT_EVENTS = "300/minute"  # client analytics is high-volume by design

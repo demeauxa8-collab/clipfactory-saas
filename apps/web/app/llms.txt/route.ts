@@ -5,8 +5,8 @@ import { SITE } from "@/lib/site";
 const url = (path: string) => `${SITE.url}${path}`;
 
 const TRIAL = SITE.trialEnabled
-  ? "- A free trial is available: 15 credits, one video of at most 15 minutes, a preview of the clips. Downloading files requires a paid plan."
-  : "- A free trial (15 credits, one video of at most 15 minutes, preview only) is being prepared and is not available yet.";
+  ? "- A free trial is available: 15 credits, one video of at most 15 minutes, a watermarked preview of the clips. Downloading the files, without watermark, requires a paid plan."
+  : "- A free trial (15 credits, one video of at most 15 minutes, watermarked preview only) is being prepared and is not available yet.";
 
 const CONTENT = `# ${SITE.name}
 
