@@ -92,8 +92,8 @@ async def create_series(
                 f"""
                 insert into jobs
                   (user_id, campaign_id, series_id, series_position, source_url,
-                   target_clip_count, status, current_step, credits_estimated)
-                values ($1, $2, $3, $4, $5, $6, 'queued', 'queued', $7)
+                   target_clip_count, look, status, current_step, credits_estimated)
+                values ($1, $2, $3, $4, $5, $6, $7, 'queued', 'queued', $8)
                 returning {jobs_svc._JOB_COLUMNS}
                 """,
                 user_id,
@@ -102,6 +102,7 @@ async def create_series(
                 position,
                 url,
                 payload.target_clip_count,
+                payload.look,
                 clips[position],
             )
             jobs.append(jobs_svc._row_to_job_out(row))

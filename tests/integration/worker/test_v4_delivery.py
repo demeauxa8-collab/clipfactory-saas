@@ -6,6 +6,7 @@ measures and the renders are mocked; no paid call is made.
 
 import asyncio
 import json
+import re
 import sys
 from contextvars import ContextVar
 from functools import partial
@@ -16,6 +17,7 @@ from unittest.mock import AsyncMock
 import pytest
 from app.pipeline import clip_store, job_artifacts, runner
 from app.pipeline.clip_render import ClipRejected
+from app.pipeline.tracks import looks, read_timeline
 from app.pipeline.v4 import door, product, run
 from app.providers.base import LLMCallResult, ProviderError
 from test_runner_delivery import new_trial_account
@@ -82,7 +84,8 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "transcribe", transcribe)
 
     here = SimpleNamespace(
-        provider=Provider(), transcribe=transcribe, renders=[], refuses=lambda clip: False,
+        provider=Provider(), transcribe=transcribe, renders=[], looks=[],
+        refuses=lambda clip: False,
         steps=[], stored={}, checkpoints={}, folder=tmp_path, monkeypatch=monkeypatch,
     )
     monkeypatch.setattr(runner, "OpenRouterProvider", lambda **_: here.provider)
@@ -91,6 +94,7 @@ def studio(monkeypatch, tmp_path):
 
     async def render(*, timeline, source, out_path, source_sha256, extra_manifest):
         here.renders.append(extra_manifest["editor"]["name"])
+        here.looks.append(read_timeline(timeline).look)
         if here.refuses(here.renders[-1]):
             raise ClipRejected("render_qc:test")
         Path(out_path).write_bytes(b"clip " + here.renders[-1].encode())
@@ -167,6 +171,27 @@ async def test_a_video_becomes_clips_in_two_versions(db_pool, account, studio):
         assert [first["preview_r2_key"], second["preview_r2_key"]] == [None, None]
         roles = [part["role"] for part in first["segments"]]
         assert roles[0] == "setup" and roles[-1] == "payoff" and set(roles[1:-1]) <= {"transition"}
+
+
+@pytest.mark.parametrize("chosen", [None, *looks.LOOKS])
+async def test_both_versions_are_written_in_the_look_its_owner_chose(
+    db_pool, account, studio, chosen
+):
+    """Without one, as in a video sent before there was a choice, in the default look."""
+    job_id = await new_job(db_pool, account)
+    if chosen:
+        await db_pool.execute("update jobs set look = $2 where id = $1", job_id, chosen)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, _, versions = await result(db_pool, job_id)
+    assert [len(both) for both in versions] == [2, 2]
+    assert studio.looks == [chosen or looks.DEFAULT] * 4
+
+
+async def test_the_worker_writes_every_look_an_owner_can_choose(db_pool):
+    rule = await db_pool.fetchval(
+        "select pg_get_constraintdef(oid) from pg_constraint where conname = 'jobs_look_known'"
+    )
+    assert re.findall(r"'(\w+)'", rule) == list(looks.LOOKS)
 
 
 async def test_its_owner_follows_the_work_and_the_report_says_what_it_cost(
