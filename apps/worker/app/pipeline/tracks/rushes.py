@@ -82,6 +82,7 @@ async def pack(timeline: Mapping[str, Any], source: str, folder: str) -> tuple[s
     # A picture can only be decoded from the key frame before it. From another one, in the passage
     # before, some films show anything until the next key frame.
     seen = _joined((min(a, keys[a]), b) for a, b in seen)
+    # Passages this close are one: what is between them is kept, and may be asked too.
     heard = _joined([(min(a, keys[a]), b) for a, b in heard] + seen, _APART_S + _GAP_S)
     passages = _laid_out(heard)
     # What an encoder adds before its first sample is only hidden in a file that begins at zero.
@@ -162,7 +163,7 @@ def _moved(timeline: Mapping[str, Any], passages: Sequence[Passage]) -> dict[str
     for picture in out["pictures"]:
         for view in picture.get("stack") or [picture]:
             view["from"] -= 1000 * _shift(view["from"] / 1000, passages)
-        if picture.get("stack"):  # the time of the picture itself is not shown
+        if picture.get("stack"):  # not shown, unless its views are one again
             picture["from"] = picture["stack"][0]["from"]
     return out
 
@@ -242,8 +243,8 @@ async def _copy(
         now = f"{clock}+{_FAR}"
         return f"({kept})*gt({now},ld(0))+0*st(0,max({now},ld(0)))"
 
-    # A sound is decoded from the key frame before it. Started from elsewhere, its first
-    # samples are not quite the same: the key frames stay where nothing else is seen.
+    # A sound is decoded, and resampled, from the key frame before it: started from elsewhere, no
+    # sample is quite the same. The key frames stay where nothing else is seen.
     pictures = only(f"{within(seen)}+key*({within(heard)})", "dts")
     if encoded:
         sound = [*_ENCODED, "-af", f"aselect='{only(within(heard, 't'), 'pts')}'"]
@@ -254,7 +255,8 @@ async def _copy(
         "-f", "concat", "-safe", "0", "-auto_convert", "0", "-i", str(script),
         "-map", "0:v:0", "-map", "0:a:0", "-c", "copy",
         "-bsf:v", f"noise=drop='not({pictures})'", *sound,
-        "-map_metadata", "-1", "-map_chapters", "-1",
+        # The clock of a camera would be written again, and be false after the first passage.
+        "-map_metadata", "-1",
         # A source may begin late: from another start, a sound cut half way between two samples
         # would be rounded to the other one.
         *(["-output_ts_offset", f"{starts:.6f}"] if starts else []), out,

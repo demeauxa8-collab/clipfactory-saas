@@ -59,8 +59,7 @@ voice is: the renderer refuses what is asked elsewhere, `pictures[0]: not_in_the
 
 | The source | What changes |
 |---|---|
-| mp4, mov | Nothing: the clip is the same file. |
-| Matroska, WebM | The pictures are the same. The voice is in the same place, to a millisecond. |
+| mp4, mov, Matroska, WebM | Nothing: the clip is the same file. |
 | Uncompressed sound, as a camera writes it | The pictures are the same. The voice is encoded once, AAC 256 kb/s, in the same place: the sidecar says `"voice": "re-encoded"`. |
 
 They weigh what the source weighs, over two to five times the length of the clip: a passage starts

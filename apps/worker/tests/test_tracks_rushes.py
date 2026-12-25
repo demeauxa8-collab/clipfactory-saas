@@ -35,7 +35,7 @@ OUT_OF_ORDER = ("-bf", "3", "-g", "150", "-x264-params", "open-gop=1:scenecut=0"
 @pytest.fixture(scope="module")
 async def episode(tmp_path_factory) -> str:
     out = tmp_path_factory.mktemp("rushes") / "it's an episode.mp4"
-    await ffmpeg(*EPISODE, *OUT_OF_ORDER, str(out))
+    await ffmpeg(*EPISODE, *OUT_OF_ORDER, "-timecode", "10:00:00:00", str(out))
     return str(out)
 
 
@@ -46,8 +46,8 @@ def everywhere() -> dict:
         picture(0, 1000, 0, punch=0.06),
         picture(1000, 2000, 71_234, speed=1.5, zoom_to=1.2),
         picture(2000, 2600, 8_020, freeze=True),
-        picture(2600, 3600, 40_000, stack=[
-            {"from": 55_555, "crop": [0.5, 0.5, 1.4], "share": 0.4},
+        picture(2600, 3600, 87_010, stack=[
+            {"from": 87_010, "crop": [0.5, 0.5, 1.4], "share": 0.4},
             {"from": 12_345, "crop": [0.3, 0.5, 1], "share": 0.6, "mirror": True}]),
         picture(3600, 4600, 30_001, speed=0.5, look="bw"),
         picture(4600, 6000, 88_500),
@@ -56,6 +56,13 @@ def everywhere() -> dict:
                {"at": 5300, "from": 88_000, "to": 88_700}],
         rewinds=[{"at": 3000, "until": 3500, "to": 0}],
         sounds=[{"at": 1000, "kind": "impact", "gain_db": -11}])
+
+
+def far_apart() -> dict:
+    """Places where the sound read before a passage would fall on the end of the one before."""
+    places = (81_644, 33_481, 46_993, 85_463)
+    return clip(4000, *(picture(1000 * n, 1000 * n + 1000, at) for n, at in enumerate(places)),
+                voice=[{"at": 0, "from": 33_481, "to": 34_381}])
 
 
 async def made(raw, source, out) -> bytes:
@@ -92,7 +99,7 @@ async def test_the_clip_made_from_its_rushes_is_the_same_file(episode, tmp_path)
     for one, other in zip(raw["voice"], moved["voice"], strict=True):
         assert (one["from"] - other["from"]) % 1000 == 0
         assert one["to"] - one["from"] == other["to"] - other["from"]
-    assert moved.pop("kept")
+    assert len(moved.pop("kept")["voice"]) == 3          # passages that nearly touch are one
     assert {**moved, "voice": 0, "pictures": 0} == {**raw, "voice": 0, "pictures": 0}
 
 
@@ -103,6 +110,7 @@ async def test_the_clip_can_be_dressed_again_without_the_episode(episode, tmp_pa
     for line in (raw, moved):
         line["pictures"][0] |= {"crop": [0.2, 0.5, 1.5], "look": "bw", "punch": 0}
         line["pictures"][2] |= {"freeze": False, "from": line["pictures"][2]["from"] - 600}
+        del line["pictures"][3]["stack"]            # its first view, alone
         line["bands"] = [{"at": 0, "until": 900, "text": "un autre titre", "y": 430}]
         line["voice"][1]["to"] += 90                # a word that was cut too short
         line["sounds"], line["rewinds"] = [], []
@@ -114,7 +122,7 @@ async def test_a_still_can_move_again_and_nothing_else_is_made_up(episode, tmp_p
     """Between two passages of the rushes there is nothing: a picture asked there would stay on
     its last frame, or show another scene. It is refused, and so is a voice."""
     raw = clip(6000, picture(0, 3000, 20_000, freeze=True), picture(3000, 6000, 50_000, speed=0.5),
-               voice=[{"at": 0, "from": 5_500, "to": 6_500}, {"at": 1000, "from": 70_000,
+               voice=[{"at": 0, "from": 8_500, "to": 9_500}, {"at": 1000, "from": 70_000,
                                                               "to": 75_000}])
     kept, moved = await pack(raw, episode, str(tmp_path))
     for line in (raw, moved):
@@ -141,8 +149,8 @@ async def test_a_clip_that_ends_with_its_episode_is_the_same_too(episode, tmp_pa
 
 
 async def test_a_voice_heard_over_other_pictures_is_the_same_too(episode, tmp_path):
-    """To decode a sound, FFmpeg starts from the key frame of the pictures before it: started
-    from elsewhere, the first samples of a piece that follows it closely are not the same."""
+    """To decode a sound, FFmpeg starts from the key frame of the pictures before it, and
+    resamples it from there: started from elsewhere, no sample is quite the same."""
     keys = [round(1000 * n * 150 * 1001 / 30_000) for n in range(1, 12)]
     raw = clip(6000, picture(0, 6000, 70_000), voice=[
         {"at": 700 * n, "from": key + 260 + 3 * n, "to": key + 860} for n, key in
@@ -157,6 +165,9 @@ async def test_only_what_the_clip_uses_is_kept(episode, tmp_path):
                voice=[{"at": 0, "from": 70_000, "to": 71_000}])
     kept, _ = await pack(raw, episode, str(tmp_path))
     assert os.path.getsize(kept) < 0.25 * os.path.getsize(episode)
+    # Nor the clock of a camera, which only the first passage would follow.
+    tracks = [await rushes._probe(path, "stream=codec_type", "ffprobe") for path in (episode, kept)]
+    assert tracks == [[["video"], ["audio"], ["data"]], [["video"], ["audio"]]]
 
 
 @pytest.mark.parametrize("kind", ["v", "a"])
@@ -168,14 +179,15 @@ async def test_nothing_else_is_in_the_rushes(episode, tmp_path, kind):
         tick = Fraction(rows.pop()[0])
         return [(int(pts) * tick, int(dts) * tick, size) for pts, dts, size, *_ in rows]
 
-    kept, _ = await pack(everywhere(), episode, str(tmp_path))
+    kept, _ = await pack(far_apart(), episode, str(tmp_path))
     whole = {(pts % 1, dts - pts, size) for pts, dts, size in await packets(episode)}
     there = await packets(kept)
     assert not [p for p in there if (p[0] % 1, p[1] - p[0], p[2]) not in whole]
     assert len({pts for pts, _, _ in there}) == len(there)
     # Nor does one come from the passage that follows: it would not wait for its turn.
     turn = Fraction(1001, 30_000) if kind == "v" else Fraction(1024, 44_100)
-    assert min(after[1] - before[1] for before, after in pairwise(there)) >= turn
+    steps = [after[1] - before[1] for before, after in pairwise(there)]
+    assert min(steps) >= turn and max(steps) > 1       # and there is one that follows
 
 
 @pytest.mark.parametrize("container", ["mp4", "mkv"])
@@ -203,12 +215,7 @@ async def test_a_cut_may_go_to_the_very_edge_of_what_is_kept(episode, tmp_path, 
         said = [{"at": 1000 * k, "from": at[1 - n], "to": at[1 - n] + 1000}
                 for k, at in enumerate(edges["voice"] + edges["voice"][:2])]
         await made(clip(6000, *shots, voice=said), path, outs[n])
-    if container == "mp4":
-        assert outs[0].read_bytes() == outs[1].read_bytes()
-    one, other = [await ffmpeg("-i", str(out), "-map", "0:v", "-f", "md5", "-") for out in outs]
-    assert one == other
-    late, left = await voices_apart(*outs)
-    assert max(map(abs, late)) <= 48 and left < 0.02
+    assert outs[0].read_bytes() == outs[1].read_bytes()
 
 
 async def test_the_room_behind_a_voice_stays_the_room_when_a_cut_moves(tmp_path):
@@ -216,20 +223,20 @@ async def test_the_room_behind_a_voice_stays_the_room_when_a_cut_moves(tmp_path)
     piece is the longest: around that one, the rushes have other scenes."""
     source = str(tmp_path / "speaks.mp4")
     speaks = "if(lt(mod(t,7),6.2),0.3*sin(2*PI*(200+20*floor(t/10))*t),0)+0.004*(random(0)-0.5)"
-    await ffmpeg("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=180", "-f", "lavfi",
-                 "-i", f"aevalsrc='{speaks}':s=44100:d=180", "-c:v", "libx264", "-preset",
-                 "ultrafast", "-g", "90", "-c:a", "aac", "-b:a", "128k", source)
-    raw = clip(8000, picture(0, 8000, 100_000), voice=[
-        {"at": 0, "from": 61_000, "to": 64_100}, {"at": 5000, "from": 141_000, "to": 144_000}])
+    await ffmpeg("-f", "lavfi", "-i", "testsrc2=size=64x36:rate=25:duration=160", "-f", "lavfi",
+                 "-i", f"aevalsrc='{speaks}':s=16000:d=160", "-c:v", "libx264", "-preset",
+                 "ultrafast", "-g", "75", "-c:a", "aac", "-b:a", "96k", source)
+    raw = clip(5000, picture(0, 5000, 100_000), voice=[
+        {"at": 0, "from": 61_000, "to": 63_100}, {"at": 3000, "from": 141_000, "to": 143_000}])
     kept, moved = await pack(raw, source, str(tmp_path))
     late = raw["voice"][0]["from"] - moved["voice"][0]["from"]
-    assert late and moved["kept"]["room"] == {"from": 41_000 - late, "to": 84_100 - late}
+    assert late and moved["kept"]["room"] == {"from": 41_000 - late, "to": 83_100 - late}
     levels = []
     for line, path in ((raw, source), (moved, kept)):
         line["voice"][0]["to"] -= 500
         out = tmp_path / f"{len(levels)}.mp4"
         await made(line, path, out)
-        hole = array("h", await ffmpeg("-ss", "3.2", "-t", "1.4", "-i", str(out), "-map", "0:a",
+        hole = array("h", await ffmpeg("-ss", "1.8", "-t", "1", "-i", str(out), "-map", "0:a",
                                        "-ac", "1", "-f", "s16le", "-"))
         levels.append(decibels(power(hole) / 32768 ** 2))
     assert levels[1] == pytest.approx(levels[0], abs=1.0) and levels[1] < -45
@@ -260,40 +267,30 @@ async def test_whatever_the_episode_is_written_like(how, tmp_path):
     assert await made(moved, kept, tmp_path / "b.mp4") == first
 
 
-async def test_a_container_takes_back_what_it_held(tmp_path):
-    """A Matroska counts in milliseconds: the pictures are the same, and the voice is in the same
-    place to a millisecond, which nobody hears."""
+@pytest.mark.parametrize("raw", [everywhere(), far_apart()], ids=["everywhere", "far-apart"])
+async def test_a_matroska_is_a_matroska_again(episode, tmp_path, raw):
+    """It rounds the time of each packet to a millisecond, and FFmpeg counts the samples from the
+    first one it reads: the sound is the same if that one is the same."""
     source = str(tmp_path / "episode.mkv")
-    await ffmpeg(*EPISODE, *OUT_OF_ORDER, source)
-    raw = everywhere()
+    await ffmpeg("-i", episode, "-c", "copy", source)
     kept, moved = await pack(raw, source, str(tmp_path))
-    outs = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
-    await made(raw, source, outs[0])
-    os.unlink(source)
-    await made(moved, kept, outs[1])
-    one, other = [await ffmpeg("-i", str(out), "-map", "0:v", "-f", "md5", "-") for out in outs]
-    assert one == other
-    late, left = await voices_apart(*outs)
-    assert max(map(abs, late)) <= 48 and left < 0.02
+    assert await made(moved, kept, tmp_path / "b.mp4") == await made(
+        raw, source, tmp_path / "a.mp4")
 
 
 @pytest.mark.parametrize("sound", [
     ("-c:a", "pcm_s16le"),
     ("-c:a", "pcm_s24le", "-ar", "16000", "-ac", "1", "-output_ts_offset", "7.3"),
 ], ids=["camera", "small-and-late"])
-async def test_a_sound_that_is_not_compressed_is_encoded_once(tmp_path, sound):
+async def test_a_sound_that_is_not_compressed_is_encoded_once(episode, tmp_path, sound):
     """A camera writes its sound as it is, and FFmpeg never cuts it twice into the same packets:
     nothing could tell that one is missing. It is encoded, and stays in its place to the sample."""
     source = str(tmp_path / "camera.mov")
-    await ffmpeg(*EPISODE, *OUT_OF_ORDER, *sound, source)
+    await ffmpeg("-i", episode, "-c:v", "copy", *sound, source)
     raw = everywhere()
     kept, moved = await pack(raw, source, str(tmp_path))
-    *packets, (codec, *_) = await rushes._probe(
-        kept, "packet=pts_time:stream=codec_name", "ffprobe", "-select_streams", "a:0")
-    assert codec == "aac"
-    # What is read from the key frame before a passage does not fall into the passage before.
-    times = [float(row[0]) for row in packets]
-    assert min(after - time for time, after in pairwise(times)) > 1000 / 48_000
+    assert await rushes._probe(kept, "stream=codec_name", "ffprobe", "-select_streams", "a:0") == [
+        ["aac"]]
     outs = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
     await made(raw, source, outs[0])
     os.unlink(source)
@@ -304,16 +301,35 @@ async def test_a_sound_that_is_not_compressed_is_encoded_once(tmp_path, sound):
     assert late == [0] * 5 and left < 0.01
 
 
+@pytest.mark.parametrize("container", ["mov", "mkv"])
+async def test_an_encoded_sound_does_not_begin_too_early(episode, tmp_path, container):
+    """A passage is read from the key frame before it: the rest must not be encoded."""
+    source = str(tmp_path / f"camera.{container}")
+    await ffmpeg("-i", episode, "-c:v", "copy", "-c:a", "pcm_s16le", source)
+    kept, _ = await pack(far_apart(), source, str(tmp_path))
+    times = [float(row[0]) for row in await rushes._probe(
+        kept, "packet=pts_time", "ffprobe", "-select_streams", "a:0")]
+    steps = [after - before for before, after in pairwise(times)]
+    assert min(steps) > 0.9 * 1024 / 44_100 and max(steps) > 1
+
+
+@pytest.fixture(scope="module")
+async def uneven(tmp_path_factory) -> str:
+    """Pictures that come when they can."""
+    out = str(tmp_path_factory.mktemp("phone") / "film.mp4")
+    await ffmpeg(*EPISODE, "-vf", "select='gt(random(1),0.25)'", "-fps_mode", "vfr",
+                 "-bf", "2", "-g", "60", out)
+    return out
+
+
 @pytest.mark.parametrize("turn", [
     ("-display_rotation", "90"), ("-display_rotation", "90", "-display_hflip")],
     ids=["upright", "in-a-mirror"])
-async def test_the_film_of_a_phone(tmp_path, turn):
-    """Filmed upright, written lying down, with pictures that come when they can. By the camera
-    of the screen, it may be written as in a mirror."""
-    film, turned = str(tmp_path / "film.mp4"), str(tmp_path / "phone.mp4")
-    await ffmpeg(*EPISODE, "-vf", "select='gt(random(1),0.25)'", "-fps_mode", "vfr",
-                 "-bf", "2", "-g", "60", film)
-    await ffmpeg(*turn, "-i", film, "-c", "copy", turned)
+async def test_the_film_of_a_phone(uneven, tmp_path, turn):
+    """Filmed upright, written lying down. By the camera of the screen, it may be written as in
+    a mirror."""
+    turned = str(tmp_path / "phone.mp4")
+    await ffmpeg(*turn, "-i", uneven, "-c", "copy", turned)
     raw = everywhere()
     kept, moved = await pack(raw, turned, str(tmp_path))
     seen = await read_source(kept, ffprobe_bin="ffprobe")
@@ -353,7 +369,17 @@ async def test_rushes_that_do_not_begin_like_the_episode_are_told(episode, tmp_p
         await pack(everywhere(), episode, str(tmp_path))
 
 
+async def test_a_film_without_the_time_of_its_key_frames_is_told(monkeypatch):
+    async def probe(*_):
+        return [["N/A", "12.5"], ["N/A", "N/A"]]
+
+    monkeypatch.setattr(rushes, "_probe", probe)
+    with pytest.raises(FFmpegError, match=r"for 2 passages: \[12\.5, None\]"):
+        await rushes._keyframes([13.0, 40.0], 0.0, "film.avi", "ffprobe")
+
+
 async def test_a_clip_may_come_from_very_many_places(tmp_path):
+    """FFmpeg does not add up more than a hundred terms in a row."""
     source = str(tmp_path / "long.mp4")
     await ffmpeg("-f", "lavfi", "-i", "testsrc2=size=64x36:rate=5:duration=660",
                  "-f", "lavfi", "-i", "sine=sample_rate=8000:duration=660",
