@@ -33,16 +33,64 @@ Verify with `select count(*) from information_schema.tables where table_schema =
 
 ## Step 2 — Stripe (≈ 15 min)
 
+Since 22/12/2026, steps 2 to 6 are done by `ops/stripe/bootstrap.py` (idempotent,
+same in test and live mode, never prints a secret; run it with `--dry-run` first):
+
+```bash
+# STRIPE_SECRET_KEY, API_BASE_URL and WEB_BASE_URL come from the API's .env: a key
+# typed on the command line would stay in the shell history.
+apps/api/.venv/bin/dotenv -f apps/api/.env run -- \
+  apps/api/.venv/bin/python ops/stripe/bootstrap.py --webhook-secret-file /path/outside/repo
+```
+
+- A live key (`sk_live_`, `rk_live_`) writes nothing without `--live`.
+- The signing secret file must be outside the repository (it is public).
+- Pro stays out of the customer portal unless `--sell-pro` is given. Open Pro in
+  the app (`plan_definitions.is_active`) and run the script with `--sell-pro` in the
+  same session, never one without the other.
+- An endpoint the script created for another API address is reported, not
+  touched: disable it in the Dashboard if that address is gone.
+- The portal configuration is rewritten on every run, so a second `--dry-run` still
+  says `would update portal configuration`; everything else must say `ok`.
+- With a test key in production, only accounts with `profiles.is_admin` can open a
+  Checkout. Remove the test purchases from the database before switching to live.
+- To change a price, create the new one **on the same product**. Existing
+  subscribers keep the previous price, and their renewals are credited through the
+  product.
+
+It prints the values to report (`STRIPE_STARTER_PRICE_ID`,
+`STRIPE_PORTAL_CONFIGURATION_ID`, the `plan_definitions` updates). Then, in the
+Dashboard, in each mode:
+
+- **Settings → Public details → Terms of service**: `${WEB_BASE_URL}/cgv` (Checkout
+  refuses consent collection without it).
+- **Settings → Checkout and Payment Links → Subscriptions**
+  (`dashboard.stripe.com/settings/checkout#subscriptions`): redirect customers who
+  already have an active subscription to the customer portal. Stripe then sends a
+  returning subscriber to the portal instead of a second checkout; the API also
+  blocks it (lock, open sessions expired). It works only while the no-code
+  customer portal link is on (**Settings → Billing → Customer portal**), and that
+  link uses the Dashboard's default portal configuration, not the one this script
+  writes: keep plan switching off there while Pro is closed.
+- **Settings → Payment methods**: cards and wallets only at launch. Credits wait
+  for the paid invoice, so a SEPA debit would leave a new subscriber without
+  credits for days.
+
+The manual steps below remain as reference.
+
 1. Create an FR Stripe account at `https://dashboard.stripe.com`.
 2. **Products** → create "Starter" with a **recurring price** of 29 EUR / month (no trial in V1).
 3. Copy the `price_…` ID into `STRIPE_STARTER_PRICE_ID`.
 4. Update DB: `update plan_definitions set stripe_price_id = 'price_...' where code = 'starter';`
-5. **Developers → Webhooks** → add endpoint `https://api.clipfactory.app/stripe/webhook` and select events:
+5. **Developers → Webhooks** → add endpoint `${API_BASE_URL}/stripe/webhook` (the API's own public address) and select events:
    - `checkout.session.completed`
    - `invoice.paid`
    - `customer.subscription.updated`
    - `customer.subscription.created`
    - `customer.subscription.deleted`
+   - `charge.refunded`
+   - `charge.dispute.created`, `charge.dispute.funds_withdrawn`,
+     `charge.dispute.funds_reinstated`, `charge.dispute.closed`
 6. Copy the `whsec_…` signing secret into `STRIPE_WEBHOOK_SECRET`.
 7. Get publishable + secret keys from **Developers → API keys**.
 
@@ -120,6 +168,35 @@ Supabase → **Authentication → URL Configuration** → add to the redirect al
 
 Without this, the magic-link callback returns "Invalid redirect" in prod.
 
+**Site URL** is the address of the site, with no path and no final slash. The two sign-in
+e-mails (**Authentication → Email Templates → Magic link or OTP**, and **Confirm sign up**,
+which a new address receives) both link to:
+
+```html
+<a href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&next={{ .RedirectTo }}">
+```
+
+The link then opens in any browser, the one inside a mail app included. With
+`{{ .ConfirmationURL }}` it only signs in the browser that asked for it. Put the site online
+first, then change the templates: a callback that does not know `token_hash` refuses the link.
+To go back, put `{{ .ConfirmationURL }}` in again; the callback still accepts it.
+
+### Step 7.c — Sign-up protection (before the trial opens)
+
+The trial is granted when an address is confirmed (`on_auth_user_email_confirmed`),
+so **Authentication → Providers → Email → Confirm email** must stay on. Then:
+
+1. Ship a sign-in form that sends its Turnstile token to Supabase
+   (`options: { captchaToken }` on `signInWithOtp`) instead of verifying it
+   through our API first: a Turnstile token is single-use.
+2. **Authentication → Attack Protection → Enable CAPTCHA protection**, provider
+   Cloudflare Turnstile, with the Turnstile secret key. Supabase then refuses
+   any sign-up or sign-in that does not carry a valid token.
+3. Check: a sign-in from the site still works; the same request without a token
+   is refused.
+
+Doing 2 before 1 breaks sign-in.
+
 ## Step 7.b — Google OAuth (sign-in with Google)
 
 The login page has a "Continue with Google" button. To activate it:
@@ -175,10 +252,11 @@ See `docs/handoff-codex.md` section "Smoke test". To validate the full flow befo
 
 If a deploy breaks prod:
 
-1. Cloudflare Pages: revert to the previous deployment in the **Deployments** tab — instant.
-2. API: `git checkout <previous-tag> && systemctl restart clipfactory-api clipfactory-worker`.
-3. DB: migrations are forward-only. To "undo" 0004 (`is_admin`), write `0005_revert_admin.sql` rather than editing 0004.
-4. Stripe: webhook events are idempotent thanks to `stripe_events.event_id` PK — replays are safe.
+1. Stop selling, without a deployment: `update plan_definitions set is_active = false where code = 'starter';` Renewals and existing subscribers are not affected.
+2. Web: Vercel → **Deployments** → the previous production deployment → **Instant Rollback**.
+3. API and worker, in the production clone of the Mac Studio: `git switch --detach <previous commit>`, then `ops/macos/install.sh` and `ops/macos/doctor.sh`. Back to normal: `git switch main`, then `ops/macos/update.sh`. Never go back to a version older than the free trial (#32) once a real payment exists: it cannot read current Stripe events.
+4. DB: migrations are forward-only. To "undo" 0004 (`is_admin`), write `0005_revert_admin.sql` rather than editing 0004.
+5. Stripe: events are applied once (`stripe_events.event_id`), replays are safe. Stripe retries for three days what the API could not receive.
 
 ## Cost budget at 7 Starter customers
 

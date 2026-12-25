@@ -10,13 +10,13 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..wording import is_weak_word
 from .cut import Cut
-from .dress import Dress, Picture, View, card_times, people
+from .dress import Dress, Picture, View, card_times, shown
 from .material import SIZES, Crop, Face, Material, Part, Shot, held
 from .voice import Spoken, Voice
 
@@ -40,9 +40,8 @@ BLINK = 120  # milliseconds: a text that comes or goes for less than this only f
 _LETTER = 0.43  # width of a bold letter, in shares of its line: the renderer measures the rest
 _MARK = re.compile(r"\s*[.,;:?!…]+$")
 MAX_GAIN = 5.0
-# Under the voice, when nobody speaks and while somebody does. The clips we take as a model keep
-# their music 11 to 18 dB under the voice; at 22 nobody noticed ours.
-MUSIC_DB, MUSIC_DUCK_DB = -11, -4
+# Two of the sounds have a rhythm of their own: they fight with the beat of a music.
+BEATEN = ("impact", "heartbeat")
 SOUND_GAIN = {
     "impact": -11,
     "pop": -13,
@@ -170,7 +169,7 @@ def framing(
         return lowered(face.crop, face.eyes) if titled and face.eyes else face.crop
     if not shot or not shot.crops:
         return Crop(0.5, 0.5, 1.0)
-    who = _shown_in(shot, view)
+    who = _whose_frames(shot, view)
     one = _framed(shot, who, view.size, start, end, titled)
     if one:
         return one
@@ -179,9 +178,11 @@ def framing(
     return _frame_of(shot, longest, who, view.size, start, end, titled)
 
 
-def _shown_in(shot: Shot | None, view: View) -> str:
-    seen = people(shot)
-    return view.who if view.who in seen or not seen else seen[0]
+def _whose_frames(shot: Shot, view: View) -> str:
+    """Whose frames a view takes in a shot that has some. A camera on nobody the map names (an
+    insert, the whole room) has one set of them, under no name."""
+    who = shown(shot, view.who)
+    return who if who in shot.crops else next(iter(shot.crops))
 
 
 def _followed(piece: _Live, view: View, titled: bool) -> list[_Live]:
@@ -193,7 +194,7 @@ def _followed(piece: _Live, view: View, titled: bool) -> list[_Live]:
     def second(f: int) -> float:
         return (piece.source + f - piece.first) / FPS
 
-    who, starts = _shown_in(shot, view), [piece.first]
+    who, starts = _whose_frames(shot, view), [piece.first]
     for place in shot.places(second(piece.first), second(piece.last))[1:]:
         cut = piece.first + _frame(place.start) - piece.source
         long_enough = min(cut - starts[-1], piece.last - cut) >= SHORT_FRAMES
@@ -302,8 +303,8 @@ def _track(
         elif before is not None and piece.shot is not before.shot:
             jump = 0
         before = piece
-        shown = View("live", _shown_in(piece.shot, view), view.size, view.mirror)
-        for part in [piece] if freeze else _followed(piece, shown, titled):
+        seen = replace(view, who=shown(piece.shot, view.who))
+        for part in [piece] if freeze else _followed(piece, seen, titled):
             out.append(
                 {
                     "first": part.first,
@@ -311,7 +312,7 @@ def _track(
                     "source": out[0]["source"] if freeze and out else part.source / FPS,
                     "speed": 1.0,
                     "freeze": freeze or part.frozen,
-                    "view": shown,
+                    "view": seen,
                     "face": None,
                     "shot": part.shot,
                     "jump": jump,
@@ -624,10 +625,11 @@ def _speech(part: bytes) -> float:
     return sum(top) / len(top) / 2 - 100
 
 
-def _sounds(dress: Dress) -> list[dict[str, Any]]:
+def _sounds(dress: Dress, beaten: bool) -> list[dict[str, Any]]:
     return [
         {"at": ms(t), "kind": kind, "gain_db": SOUND_GAIN.get(kind, -14)}
         for t, kind in dress.sounds
+        if not (beaten and kind in BEATEN)
     ]
 
 
@@ -671,34 +673,14 @@ def _blacks(dress: Dress, pictures: Sequence[dict[str, Any]]) -> list[dict[str, 
     return [{"at": at, "until": until} for at, until in edges]
 
 
-@dataclass(frozen=True)
-class Bed:
-    """Music that may lie under the voice."""
-
-    file: str
-    cuts: tuple[float, ...] = ()  # seconds of the file where it stops best: the top of a rise
-
-
-def _music(dress: Dress, beds: Mapping[str, Bed]) -> dict[str, Any] | None:
-    """The bed begins where it must for its best moment to fall on the word it stops at."""
-    if not dress.music or dress.music[0] not in beds:
-        return None
-    bed, stop = beds[dress.music[0]], dress.music[1]
-    level = {"file": bed.file, "gain_db": MUSIC_DB, "duck_db": MUSIC_DUCK_DB}
-    if not stop:
-        return level
-    begins = min((c - stop for c in bed.cuts if c >= stop), default=0.0)
-    return {**level, "from": ms(begins), "cut": ms(stop)}
-
-
 def build(
     m: Material,
     cut: Cut,
     dress: Dress,
     faces: Sequence[Face],
-    beds: Mapping[str, Bed] | None = None,
+    music: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """`beds`: the music that may be laid, by name."""
+    """`music`: the beat, as music.py laid it."""
     voice = cut.voice
     frames = math.ceil(voice.duration * FPS - 1e-6)
     duration = frames / FPS
@@ -710,13 +692,13 @@ def build(
         "pictures": pictures,
         "bands": _bands(cut, dress, pictures),
         "captions": _captions(m, cut, dress, pictures, duration),
-        "sounds": _sounds(dress),
+        "sounds": _sounds(dress, music is not None),
         "cards": _cards(m, cut, dress, pictures),
         "blacks": _blacks(dress, pictures),
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
         if dress.rewind
         else [],
-        "music": _music(dress, beds or {}),
+        "music": music,
     }
 
 

@@ -15,7 +15,6 @@ from app.pipeline.v4.voice import Piece, lay
 
 M = material()
 ALL = ((0, 71),)
-BEDS = {"calme": "tout va bien"}
 
 
 def clip(*pieces, strip="Ils vendent leur boutique"):
@@ -48,12 +47,11 @@ def plain(**more):
 
 
 def dressed(payload, cut=CUT, faces=None):
-    return dressing.parse(payload, M, cut, M.faces if faces is None else faces, BEDS)
+    return dressing.parse(payload, M, cut, M.faces if faces is None else faces)
 
 
-def built(payload, cut=CUT):
-    beds = {"calme": timeline.Bed("/m/calme.wav", (4.0, 40.0, 80.0))}
-    return timeline.build(M, cut, dressed(payload, cut), M.faces, beds)
+def built(payload, cut=CUT, music=None):
+    return timeline.build(M, cut, dressed(payload, cut), M.faces, music)
 
 
 def test_the_pictures_cover_the_whole_clip_without_a_hole():
@@ -164,18 +162,13 @@ def test_nothing_climbs_over_the_voice():
     assert "riser" not in dressing.system_prompt()
 
 
-def test_only_music_that_exists_is_laid_and_it_stops_where_asked():
-    line = built(plain(music={"bed": "calme", "stop": "25"}))
-    stop = CUT.voice.spoken[24].at
-    assert line["music"] == {
-        "file": "/m/calme.wav",
-        "gain_db": timeline.MUSIC_DB,
-        "duck_db": timeline.MUSIC_DUCK_DB,
-        "from": timeline.ms(40.0 - stop),  # its best moment falls on the word it stops at
-        "cut": timeline.ms(stop),
-    }
-    assert built(plain(music={"bed": "tube de l'été", "stop": None}))["music"] is None
-    assert built(plain())["music"] is None
+def test_what_has_its_own_rhythm_is_silent_under_a_beat():
+    asked = plain(sounds=[{"at": "13", "kind": "heartbeat"}, {"at": "19", "kind": "pop"},
+                          {"at": "25", "kind": "impact"}])
+    assert [x["kind"] for x in built(asked)["sounds"]] == ["heartbeat", "pop", "impact"]
+    beat = {"file": "/m/beat.mp3", "pieces": []}
+    line = built(asked, music=beat)
+    assert [x["kind"] for x in line["sounds"]] == ["pop"] and line["music"] is beat
 
 
 def test_a_telephone_is_heard_on_its_words_only():
@@ -213,6 +206,25 @@ def test_two_clips_of_a_batch_never_stop_the_thumb_with_the_same_face():
     assert strong["a"] | strong["b"] == {f"S{n}" for n in range(5)}
     assert hands["a"][0].id == "S0"  # among equals, the nearest to its words
     assert {f.id for f in hands["a"]} >= {f"C{n}" for n in range(4)}
+
+
+def test_a_long_episode_has_more_strong_faces_than_hands_and_still_shows_none_twice():
+    m = material()
+    m.faces[:] = [
+        Face(f"S{n:02d}", "Bastien", n * 3.0, n * 3.0 + 2, "rit", CROP, stop=4)
+        for n in range(2 * dressing.STRONG + 4)
+    ]
+    first, second = dressing.deal(m, {"a": ((0, 20),), "b": ((40, 60),)}).values()
+    assert not {face.id for face in first} & {face.id for face in second}
+
+
+def test_a_face_of_the_bank_is_shown_once_in_a_clip():
+    twice = plain()
+    twice["pictures"][1] = picture(7, "R1", who="Bastien")
+    twice["pictures"][3] = picture(19, "R1", who="Bastien")
+    assert any("R1 a déjà servi" in problem for problem in dressed(twice).problems)
+    twice["pictures"][3] = picture(19, "R2", who="Bastien")
+    assert not any("a déjà servi" in problem for problem in dressed(twice).problems)
 
 
 def test_without_an_editor_the_pictures_still_change_and_cover_the_clip():
@@ -435,16 +447,18 @@ def test_the_tape_runs_back_in_the_silence_after_the_opening():
 # --- somebody who moves ---------------------------------------------------------
 
 
-def moving(here, there, *, at=5.0):
-    """One camera on Odile, who sits somewhere until `at`, and elsewhere after it."""
+def moving(here, there, *, at=5.0, most=None):
+    """One camera on Odile, who sits somewhere until `at`, and elsewhere after it. `most`: the zoom
+    at which the map says that her face begins to be cut."""
 
     def crops(x):
         return {"wide": [x, 0.5, 1.0], "medium": [x, 0.45, 1.12], "close": [x, 0.45, 1.25]}
 
-    parts = [
-        {"from": 0.0, "to": at, "crops": crops(here)},
-        {"from": at, "to": 60.0, "crops": crops(there)},
-    ]
+    def place(start, end, x):
+        limits = {"zoom_max": dict.fromkeys(crops(x), most)} if most else {}
+        return {"from": start, "to": end, "crops": crops(x), **limits}
+
+    parts = [place(0.0, at, here), place(at, 60.0, there)]
     cameras = {"odile": {"who": "Odile", "crops": crops(here)}}
     raw = {"from": 0.0, "to": 60.0, "camera": "odile", "speaks": "Odile", "parts": parts}
     return replace(M, shots=[shot_from(raw, cameras)])
@@ -471,6 +485,15 @@ def test_somebody_who_leans_inside_a_picture_stays_whole_in_it():
         assert sides(shown[0])(0.63) >= 0 and sides(shown[0])(0.53) >= 0, move
 
 
+def test_a_head_that_sways_keeps_the_width_it_was_measured_at():
+    cut, most = clip(Piece(0, 23)), 1.3
+    for move in ("still", "push", "pull"):
+        shown = one_picture(moving(0.63, 0.59, most=most), cut, move=move)
+        assert len(shown) == 1
+        side = sides(shown[0], head=81 / 256 / most)
+        assert side(0.63) >= -1e-3 and side(0.59) >= -1e-3, move
+
+
 def test_somebody_who_moves_too_far_for_one_frame_is_followed_by_a_cut():
     cut = clip(Piece(0, 23))
     shown = one_picture(moving(0.75, 0.25), cut)
@@ -491,6 +514,22 @@ def test_a_new_camera_brings_its_own_frame(at):
     ]
     shown = one_picture(replace(M, shots=shots), clip(Piece(0, 41)), size="medium")
     assert shown[-1]["crop"][0] == 0.8
+
+
+def test_a_camera_on_nobody_the_map_names_is_still_a_picture():
+    """An insert, the whole room: the map gives such a camera one set of frames and no name."""
+    cameras = {
+        "odile": {"who": "Odile", "crops": {"close": [0.6, 0.45, 2.0]}},
+        "room": {"who": "?", "crops": {"medium": [0.4, 0.5, 1.3], "close": [0.4, 0.5, 1.8]}},
+    }
+    shots = [
+        shot_from({"from": 0.0, "to": 5.0, "camera": "odile"}, cameras),
+        shot_from({"from": 5.0, "to": 60.0, "camera": "room"}, cameras),
+    ]
+    m, cut = replace(M, shots=shots), clip(Piece(0, 23))
+    assert [p["crop"] for p in one_picture(m, cut)] == [[0.6, 0.45, 2.0], [0.4, 0.5, 1.8]]
+    nobody_answered = timeline.build(m, cut, dressing.plain(m, cut), [], {})
+    assert not timeline.faults(nobody_answered)
 
 
 def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut():

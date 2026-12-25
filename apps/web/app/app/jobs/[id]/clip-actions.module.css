@@ -31,6 +31,47 @@
   color: var(--cf-success);
 }
 
+.note {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.note label {
+  color: var(--cf-quiet);
+  font-size: 0.75rem;
+}
+
+.note textarea {
+  background: color-mix(in srgb, var(--color-foreground) 3%, var(--color-background));
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  min-height: 4rem;
+  padding: 0.5rem 0.75rem;
+  resize: vertical;
+  width: 100%;
+}
+
+.note textarea:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.noteFooter {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+}
+
+.noteFooter small {
+  color: var(--cf-faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 520px) {
   .actions {
     display: grid;

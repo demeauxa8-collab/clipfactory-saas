@@ -1,14 +1,18 @@
 // facemap: where the faces are in chosen windows of a video, as one JSON object.
 //
 //   facemap [--fps 6] [--ffmpeg PATH] [--decoder auto|avfoundation|ffmpeg]
-//           [--width 1280] [--hands] [--text SECONDS] [--tones SECONDS]
+//           [--width 1280] [--hands] [--text SECONDS] [--tones SECONDS] [--heads SECONDS]
 //           --window START_MS:END_MS [--window START_MS:END_MS ...] VIDEO
 //   facemap --check        is Vision usable on this machine, in this session?
 //
 // --width    pictures are looked at this wide at most: more for faces far from the camera
 // --hands    also where the hands are (a gesture, a hand on a face)
-// --text     also the writing in the picture, after each change and every SECONDS
-// --tones    also the colours of the whole picture, as often: which camera this is
+// --text     also the writing in the picture, a moment after each change, then less and less
+//            often, every SECONDS at least
+// --tones    also the colours of the whole picture, at each change and every SECONDS: which
+//            camera this is
+// --heads    also where each head ends, hair and hat included, and the colours of the
+//            person, as often
 //
 // It only measures. Which face matters, what counts as a cut and where the crop
 // goes are decided in app/pipeline/face_map.py, where they are tested without a Mac.
@@ -62,6 +66,13 @@ struct Face: Encodable {
     // pixel to its neighbours, then to pixels twice as far. A soft face loses the first.
     var detail: [Double]?
     var light: Double?       // mean brightness of the face, 0 to 255
+    // Only on the pictures --heads chose. The left, the top and the right of the whole
+    // head: a face box stops in the middle of the forehead, the outline of the person does
+    // not. Then the colours (brightness and two colour signals, 0 to 255) of the hair, of
+    // the skin and of the clothes, empty where they are out of the picture: they tell two
+    // people of the same video apart, and nothing more.
+    var head: [Double]?
+    var colours: [[Double]]?
 }
 
 /// The points of a face that an expression moves. Places like everything else; pairs
@@ -101,6 +112,7 @@ struct Wanted {
     var hands = false
     var text = false
     var tones = false
+    var heads = false
 }
 
 /// A frame that does not look like the one before it.
@@ -286,10 +298,10 @@ final class PipedSource: PictureSource {
             let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, plane)
             let rows = CVPixelBufferGetHeightOfPlane(pixels, plane)
             if stride == width {
-                guard readFully(input, base, rows * width) else { return false }
+                guard readFully(input, base, rows * width) == rows * width else { return false }
             } else {
                 for row in 0..<rows {
-                    guard readFully(input, base + row * stride, width) else { return false }
+                    guard readFully(input, base + row * stride, width) == width else { return false }
                 }
             }
         }
@@ -297,15 +309,16 @@ final class PipedSource: PictureSource {
     }
 }
 
-func readFully(_ input: Int32, _ base: UnsafeMutableRawPointer, _ count: Int) -> Bool {
+/// How many bytes were read: fewer than ``count`` only at the end of the pipe.
+func readFully(_ input: Int32, _ base: UnsafeMutableRawPointer, _ count: Int) -> Int {
     var done = 0
     while done < count {
         let got = Darwin.read(input, base + done, count - done)
         if got < 0 && errno == EINTR { continue }
-        if got <= 0 { return false }
+        if got <= 0 { break }
         done += got
     }
-    return true
+    return done
 }
 
 /// The time and the size of each frame ffmpeg is about to write, read off its log.
@@ -332,15 +345,19 @@ final class FrameLog: @unchecked Sendable {
 
     func start() {
         Thread.detachNewThread { [self] in
-            var pending = Data()
-            while true {
-                let chunk = handle.availableData
-                pending.append(chunk)
-                while let end = pending.firstIndex(of: 0x0A) {
-                    take(String(decoding: pending[pending.startIndex..<end], as: UTF8.self))
-                    pending.removeSubrange(pending.startIndex...end)
+            var pending = Data(), more = true
+            while more {
+                // A thread has no pool of its own: without this one, every chunk would stay in
+                // memory until the end, 20 KB for each picture of the video.
+                more = autoreleasepool {
+                    let chunk = handle.availableData
+                    pending.append(chunk)
+                    while let end = pending.firstIndex(of: 0x0A) {
+                        take(String(decoding: pending[pending.startIndex..<end], as: UTF8.self))
+                        pending.removeSubrange(pending.startIndex...end)
+                    }
+                    return !chunk.isEmpty
                 }
-                if chunk.isEmpty { break }
             }
             condition.lock()
             ended = true
@@ -500,6 +517,89 @@ func detail(of pixels: CVPixelBuffer, in box: [Double]) -> (detail: [Double], li
             rounded(Double(sum) / pixelsSeen, 10))
 }
 
+/// Where a head ends: from its face, up and to both sides for as long as the outline of the
+/// people lasts, down to the mouth. Nil when the face is not on anybody.
+func head(of box: [Double], in people: CVPixelBuffer) -> [Double]? {
+    CVPixelBufferLockBaseAddress(people, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(people, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(people) else { return nil }
+    let mask = base.assumingMemoryBound(to: UInt8.self)
+    let stride = CVPixelBufferGetBytesPerRow(people)
+    let width = CVPixelBufferGetWidth(people), height = CVPixelBufferGetHeight(people)
+    func column(_ x: Double) -> Int { min(width - 1, max(0, Int(x * Double(width)))) }
+    func row(_ y: Double) -> Int { min(height - 1, max(0, Int(y * Double(height)))) }
+    func inside(_ x: Int, _ y: Int) -> Bool { mask[y * stride + x] > 127 }
+    let (x, y, w, h) = (box[0], box[1], box[2], box[3])
+    // Somebody may stand behind: a head is never this much larger than its face.
+    let highest = row(y - 1.2 * h), first = column(x - w), last = column(x + 2 * w)
+    let middle = column(x + w / 2), brow = row(y + 0.15 * h)
+    guard inside(middle, brow) else { return nil }
+    var top = brow
+    for column in column(x + 0.2 * w)...column(x + 0.8 * w) where inside(column, brow) {
+        var y = brow
+        while y > highest && inside(column, y - 1) { y -= 1 }
+        top = min(top, y)
+    }
+    var left = middle, right = middle
+    for y in top...max(top, row(y + 0.75 * h)) where inside(middle, y) {
+        var x = middle
+        while x > first && inside(x - 1, y) { x -= 1 }
+        left = min(left, x)
+        x = middle
+        while x < last && inside(x + 1, y) { x += 1 }
+        right = max(right, x)
+    }
+    return [rounded(Double(left) / Double(width)), rounded(Double(top) / Double(height)),
+            rounded(Double(right + 1) / Double(width))]
+}
+
+/// The mean colours of the hair, of the skin and of the clothes of somebody, taken inside
+/// the outline of the people only.
+func colours(
+    of box: [Double], under crown: Double, in people: CVPixelBuffer, _ pixels: CVPixelBuffer
+) -> [[Double]] {
+    CVPixelBufferLockBaseAddress(people, .readOnly)
+    CVPixelBufferLockBaseAddress(pixels, .readOnly)
+    defer {
+        CVPixelBufferUnlockBaseAddress(pixels, .readOnly)
+        CVPixelBufferUnlockBaseAddress(people, .readOnly)
+    }
+    guard CVPixelBufferGetPlaneCount(pixels) > 1,
+          let outline = CVPixelBufferGetBaseAddress(people)?.assumingMemoryBound(to: UInt8.self),
+          let luma = CVPixelBufferGetBaseAddressOfPlane(pixels, 0)?.assumingMemoryBound(to: UInt8.self),
+          let chroma = CVPixelBufferGetBaseAddressOfPlane(pixels, 1)?.assumingMemoryBound(to: UInt8.self)
+    else { return [] }
+    let outlineRow = CVPixelBufferGetBytesPerRow(people)
+    let lumaRow = CVPixelBufferGetBytesPerRowOfPlane(pixels, 0)
+    let chromaRow = CVPixelBufferGetBytesPerRowOfPlane(pixels, 1)
+    let across = Double(CVPixelBufferGetWidth(people)), down = Double(CVPixelBufferGetHeight(people))
+    let width = Double(CVPixelBufferGetWidth(pixels)), height = Double(CVPixelBufferGetHeight(pixels))
+    let (x, y, w, h) = (box[0], box[1], box[2], box[3])
+    func mean(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> [Double] {
+        let steps = 24
+        var sum = (0, 0, 0), count = 0
+        for i in 0..<steps {
+            for j in 0..<steps {
+                let u = left + (right - left) * (Double(j) + 0.5) / Double(steps)
+                let v = top + (bottom - top) * (Double(i) + 0.5) / Double(steps)
+                guard u > 0, u < 1, v > 0, v < 1,
+                      outline[Int(v * down) * outlineRow + Int(u * across)] > 200 else { continue }
+                let px = Int(u * width), py = Int(v * height)
+                let at = (py / 2) * chromaRow + (px / 2) * 2
+                sum.0 += Int(luma[py * lumaRow + px])
+                sum.1 += Int(chroma[at])
+                sum.2 += Int(chroma[at + 1])
+                count += 1
+            }
+        }
+        guard count >= steps * steps / 5 else { return [] }
+        return [sum.0, sum.1, sum.2].map { rounded(Double($0) / Double(count), 10) }
+    }
+    return [mean(x + 0.15 * w, crown, x + 0.85 * w, max(crown + 0.1 * h, y - 0.1 * h)),
+            mean(x + 0.3 * w, y + 0.4 * h, x + 0.7 * w, y + 0.7 * h),
+            mean(x - 0.3 * w, y + 1.4 * h, x + 1.3 * w, y + 2.4 * h)]
+}
+
 /// Spots the frames that break with the ones around them.
 struct ChangeSeries {
     // Below this, two pictures of the same shot; and how far above its neighbours a
@@ -604,6 +704,10 @@ final class FaceFinder: @unchecked Sendable {
         var requests: [VNRequest] = [request]
         if wanted.hands { requests.append(hands) }
         if wanted.text { requests.append(text) }
+        let outline = VNGeneratePersonSegmentationRequest()
+        outline.qualityLevel = .balanced
+        outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        if wanted.heads { requests.append(outline) }
         try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
         var size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
         if [.left, .right].contains(orientation) { size = CGSize(width: size.height, height: size.width) }
@@ -611,6 +715,7 @@ final class FaceFinder: @unchecked Sendable {
         // The pixels of a turned picture are not where its faces are said to be.
         let upright = orientation == .up
         let compared = found.count > 1 && upright ? trail + [pixels] : []
+        let people = wanted.heads ? outline.results?.first?.pixelBuffer : nil
         let faces = found.map { observation -> Face in
             var face = measure(observation, in: size)
             let lips = observation.landmarks?.outerLips.flatMap { center($0, size) }
@@ -619,8 +724,15 @@ final class FaceFinder: @unchecked Sendable {
                 face.detail = seen.detail
                 face.light = seen.light
             }
+            if let people, let head = head(of: face.box, in: people) {
+                face.head = head
+                if upright { face.colours = colours(of: face.box, under: head[1], in: people, pixels) }
+            }
             return face
-        }.sorted { $0.box[2] * $0.box[3] > $1.box[2] * $1.box[3] }
+        }.sorted { a, b in  // the largest first; of two that are as large, the one on the left
+            let (first, second) = (a.box[2] * a.box[3], b.box[2] * b.box[3])
+            return first == second ? a.box[0] < b.box[0] : first > second
+        }
         var sample = Sample(ms: milliseconds(picture.time), faces: faces)
         if upright { sample.detail = detail(of: pixels, in: [0, 0, 1, 1])?.detail }
         if wanted.hands { sample.hands = (hands.results ?? []).compactMap(hand) }
@@ -870,21 +982,36 @@ struct VoiceMeter {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return [] }
-        let bytes = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        var sound = [Float](repeating: 0, count: bytes.count / MemoryLayout<Float>.size)
-        _ = sound.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
-        guard sound.count > Self.length else { return [] }
-        // Voices lose their high notes with distance: put them back.
-        for index in stride(from: sound.count - 1, to: 0, by: -1) { sound[index] -= 0.97 * sound[index - 1] }
+        let input = pipe.fileHandleForReading.fileDescriptor
         let hops = Int(Self.stepSeconds * Double(Self.rate)) / Self.hop
-        let spectra = (0...(sound.count - Self.length) / Self.hop).map { spectrum(sound, at: $0 * Self.hop) }
-        return stride(from: 0, to: spectra.count, by: hops).map { first in
-            let step = spectra[first..<min(first + hops, spectra.count)]
-            return (0...Self.shapes).map { column in
-                rounded(Double(step.reduce(0) { $0 + $1[column] }) / Double(step.count), 100)
-            }
+        var rows: [[Double]] = [], sums = [Float](repeating: 0, count: Self.shapes + 1), added = 0
+        func close() {
+            rows.append(sums.map { rounded(Double($0) / Double(added), 100) })
+            (sums, added) = ([Float](repeating: 0, count: sums.count), 0)
         }
+        // One minute at a time: three hours of sound are more than a gigabyte.
+        var minute = [Float](repeating: 0, count: 60 * Self.rate), sound: [Float] = []
+        var before: Float = 0, read = minute.count
+        while read == minute.count {
+            read = minute.withUnsafeMutableBytes { readFully(input, $0.baseAddress!, $0.count) }
+                / MemoryLayout<Float>.size
+            // Voices lose their high notes with distance: put them back.
+            for value in minute[..<read] {
+                sound.append(value - 0.97 * before)
+                before = value
+            }
+            var start = 0
+            while start + Self.length <= sound.count {
+                for (column, value) in spectrum(sound, at: start).enumerated() { sums[column] += value }
+                added += 1
+                if added == hops { close() }
+                start += Self.hop
+            }
+            sound.removeFirst(start)
+        }
+        if added > 0 { close() }
+        process.waitUntilExit()
+        return rows
     }
 
     private func spectrum(_ sound: [Float], at start: Int) -> [Float] {
@@ -919,6 +1046,11 @@ func reason(_ error: Error?) -> String {
     return "\(detail.domain) \(detail.code)"
 }
 
+/// Seconds between a cut and the first picture read for its writing, and between that one
+/// and the next. The gap doubles each time, up to what --text says: a title comes with a cut
+/// more often than in the middle of a long shot.
+let textDelay = 0.4, firstTextGap = 2.0
+
 func survey(
     _ windows: [Window], of source: PictureSource, options: Options, voice: (Window) -> [[Double]]
 ) throws -> ([WindowReport], CGSize) {
@@ -930,7 +1062,8 @@ func survey(
         var previous: (picture: Picture, print: Thumbprint, looked: Bool)?
         var tick = 0
         var trail: [Picture] = []
-        var lastText = -Double.infinity, lastTones = -Double.infinity
+        var nextText = window.start, textGap = firstTextGap
+        var lastTones = -Double.infinity, lastHeads = -Double.infinity
         try source.read(window) { picture in
             autoreleasepool {
                 let thumbprint = Thumbprint(picture.pixels)
@@ -943,13 +1076,22 @@ func survey(
                 if broken { trail = [] }
                 if due || broken {
                     var wanted = Wanted(hands: options.hands)
-                    if options.text > 0, broken || picture.time - lastText >= options.text {
-                        wanted.text = true
-                        lastText = picture.time
+                    if options.text > 0 {
+                        // A title slides in: the picture right after a cut is too early.
+                        if broken { (nextText, textGap) = (picture.time + textDelay, firstTextGap) }
+                        if picture.time >= nextText {
+                            wanted.text = true
+                            nextText = picture.time + min(textGap, options.text)
+                            textGap *= 2
+                        }
                     }
                     if options.tones > 0, broken || picture.time - lastTones >= options.tones {
                         wanted.tones = true
                         lastTones = picture.time
+                    }
+                    if options.heads > 0, broken || picture.time - lastHeads >= options.heads {
+                        wanted.heads = true
+                        lastHeads = picture.time
                     }
                     finder.find(in: picture, after: trail, wanted, thumbprint)
                     trail = []
@@ -990,6 +1132,19 @@ func checkVision() throws {
     _ = try finder.finish()
 }
 
+/// Stops this tool as soon as the program that started it is gone: a worker killed at once has
+/// no time to stop what it was waiting for, and nobody would read the answer. ffmpeg stops too,
+/// at the first picture it cannot hand over.
+func stopWithParent() -> DispatchSourceProcess? {
+    let parent = getppid()
+    guard parent > 1 else { return nil }
+    let watch = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit)
+    watch.setEventHandler { _exit(1) }
+    watch.resume()
+    if getppid() != parent { _exit(1) }  // gone before the watch began
+    return watch
+}
+
 struct Options {
     var video = ""
     var windows: [Window] = []
@@ -999,6 +1154,7 @@ struct Options {
     var hands = false
     var text = 0.0   // seconds between two pictures read for their writing, 0: never
     var tones = 0.0  // the same for the colours of the picture
+    var heads = 0.0  // the same for the outline of the heads
 
     init(_ arguments: [String]) throws {
         var rest = arguments[...]
@@ -1015,11 +1171,15 @@ struct Options {
                 self.fps = fps
             case "--ffmpeg": ffmpeg = try value(argument)
             case "--hands": hands = true
-            case "--text", "--tones":
+            case "--text", "--tones", "--heads":
                 guard let seconds = Double(try value(argument)), seconds >= 0 else {
                     throw Failure("\(argument) needs a number of seconds")
                 }
-                if argument == "--text" { text = seconds } else { tones = seconds }
+                switch argument {
+                case "--text": text = seconds
+                case "--tones": tones = seconds
+                default: heads = seconds
+                }
             case "--width":
                 guard let width = Int(try value(argument)), (320...3840).contains(width) else {
                     throw Failure("--width must be between 320 and 3840")
@@ -1045,7 +1205,7 @@ struct Options {
         }
         guard !video.isEmpty, !windows.isEmpty else {
             throw Failure("usage: facemap [--fps N] [--ffmpeg PATH] [--decoder NAME] [--width N] "
-                + "[--hands] [--text SECONDS] [--tones SECONDS] "
+                + "[--hands] [--text SECONDS] [--tones SECONDS] [--heads SECONDS] "
                 + "--window START_MS:END_MS [...] VIDEO")
         }
         guard FileManager.default.isReadableFile(atPath: video) else {
@@ -1061,6 +1221,8 @@ do {
         exit(0)
     }
     let options = try Options(Array(CommandLine.arguments.dropFirst()))
+    let watch = stopWithParent()
+    defer { watch?.cancel() }
     let meter = VoiceMeter()
     let voice = { meter.rows(of: options.video, $0, ffmpeg: options.ffmpeg) }
     var report: Report?

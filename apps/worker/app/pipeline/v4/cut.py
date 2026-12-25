@@ -25,7 +25,7 @@ from .ideas import (
     moves,
 )
 from .material import Material
-from .voice import MAX_WAIT, Piece, Voice, heard, lay, pieces_from
+from .voice import MAX_WAIT, Piece, Voice, heard, lay, pieces_from, whole
 
 MOVES_ADDED = 1  # a plain cut may still find its first sentence elsewhere, nothing more
 WORDS_ADDED = 6  # enough to mend the edge of a sentence, not to explain the story
@@ -175,9 +175,9 @@ def parse(payload: Any, m: Material, idea: Idea) -> tuple[Cut | None, str]:
     spelling: dict[int, str] = {}
     raw = payload.get("spelling")
     for key, value in raw.items() if isinstance(raw, dict) else ():
-        if not str(key).isdigit() or not isinstance(value, str) or not value.strip():
+        i = whole(key)
+        if i is None or not isinstance(value, str) or not value.strip():
             continue
-        i = int(key)
         if not any(a <= i <= b for a, b in idea.spans):
             continue
         old = m.transcript.words[i].word.strip()

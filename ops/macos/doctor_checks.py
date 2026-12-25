@@ -25,6 +25,49 @@ def web_origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
+def service_health(answer: dict) -> str:
+    """Can the service work now? Reads the API's /health answer.
+
+    Videos lost or late are worth a warning, not a failed update: they may be the
+    very reason for it.
+    """
+    worker, videos = answer.get("worker"), answer.get("videos")
+    if worker != "ready" or videos in (None, "unknown"):
+        raise CheckError(f"worker {worker}, videos {videos}")
+    credit = answer.get("credit")
+    detail = f"worker ready, videos {videos}, model credit {credit}"
+    return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
+
+
+def stripe_mode(
+    *, secret_key: str, webhook_secret: str, starter_price: str, portal_configuration: str
+) -> str:
+    """Mode of the API's Stripe configuration: off, test or live.
+
+    A half-filled configuration fails: Checkout would take payments whose webhooks
+    are refused. The reason names the variables, never their values.
+    """
+    if not _looks_real(secret_key, "sk_test_", "sk_live_", "rk_test_", "rk_live_"):
+        return "off"
+    missing = [
+        name
+        for name, value, prefix in (
+            ("STRIPE_WEBHOOK_SECRET", webhook_secret, "whsec_"),
+            ("STRIPE_STARTER_PRICE_ID", starter_price, "price_"),
+            ("STRIPE_PORTAL_CONFIGURATION_ID", portal_configuration, "bpc_"),
+        )
+        if not _looks_real(value, prefix)
+    ]
+    if missing:
+        raise CheckError("missing or placeholder: " + ", ".join(missing))
+    return "live" if secret_key.startswith(("sk_live_", "rk_live_")) else "test"
+
+
+def _looks_real(value: str, *prefixes: str) -> bool:
+    """Right kind of identifier, and longer than the placeholders of .env.example."""
+    return value.startswith(prefixes) and len(value) >= 16
+
+
 def yt_dlp_release_date(version: str) -> date:
     """yt-dlp versions are release dates: 2026.12.12 (or 2026.12.18.232715 nightly)."""
     match = re.match(r"^(\d{4})\.(\d{1,2})\.(\d{1,2})", (version or "").strip())
@@ -54,11 +97,16 @@ def yt_dlp_freshness(
     return detail + (" WARN: " + "; ".join(warnings) if warnings else "")
 
 
-def native_tool_state(tool: Path, run: Callable[..., str], without: str) -> str:
-    """Detail for the doctor. The worker does without these tools, so it only warns."""
-    if not tool.is_file():
-        return f"WARN: not built (apps/worker/scripts/build_native.sh), {without}"
+def native_tool_state(
+    tool: Path, run: Callable[..., str], without: str, *, required: bool = False
+) -> str:
+    """Detail for the doctor. It only warns about a tool the worker does without."""
     try:
-        return run(str(tool), "--check").strip()
+        if tool.is_file():
+            return run(str(tool), "--check").strip()
+        missing = "not built (apps/worker/scripts/build_native.sh)"
     except Exception:  # noqa: BLE001 - whatever the reason, the answer is the same
-        return f"WARN: built but macOS does not answer it, {without}"
+        missing = "built but macOS does not answer it"
+    if required:
+        raise CheckError(f"{missing}, {without}")
+    return f"WARN: {missing}, {without}"

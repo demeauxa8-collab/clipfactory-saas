@@ -710,8 +710,8 @@ def offered(ranked: Sequence[str], worn: str, stars: Sequence[str] = ()) -> list
     out = list(dict.fromkeys([worn, *ranked]))[:OFFERED]
     for star in _forgotten(out, stars):
         named = next((text for text in ranked if not _forgotten([text], [star])), None)
-        if named and _forgotten(out, [star]):
-            spare = next(k for k in reversed(range(len(out))) if not _needed(out, k, stars))
+        spare = next((k for k in reversed(range(len(out))) if not _needed(out, k, stars)), None)
+        if named and spare is not None and _forgotten(out, [star]):
             out[spare] = named
     return out
 

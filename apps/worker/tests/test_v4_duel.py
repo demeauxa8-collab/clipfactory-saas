@@ -133,3 +133,12 @@ def test_a_cut_is_refused_only_when_the_judge_is_sure_twice():
         return {"pairs": [{"n": 1, "won": "A", "sure": 5, "why": "le premier"}]}
 
     assert asyncio.run(duel.lost_by(short, long, first_read_wins)) == ""
+
+
+def test_a_judge_who_is_sure_twice_and_gives_no_reason_still_refuses_the_cut():
+    async def sure_and_mute(system, text):
+        first, second = re.findall(r"^[AB] : (.*)$", text, re.M)
+        return {"pairs": [{"n": 1, "won": "A" if len(first) > len(second) else "B", "sure": 5}]}
+
+    assert asyncio.run(duel.lost_by("un deux", "un deux trois quatre", sure_and_mute))
+

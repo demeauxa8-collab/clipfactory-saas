@@ -10,41 +10,22 @@ import {
   ProductPanel,
   ProductStatus,
 } from "@/components/product/product-primitives";
-import { apiFetch } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { ApiError, apiFetch } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
+import { useI18n } from "@/lib/i18n/client";
+import type { MessageKey, Translator } from "@/lib/i18n/translate";
+import { describeWait, type JobWaiting } from "@/lib/job-wait";
 
 import styles from "./job-monitor.module.css";
 
 const PHASES = [
-  {
-    key: "queued",
-    label: "Queued",
-    description: "Waiting for an available worker",
-  },
-  {
-    key: "downloading",
-    label: "Source",
-    description: "Copying and checking the public video",
-  },
-  {
-    key: "transcribing",
-    label: "Words",
-    description: "Locking transcript words to source time",
-  },
-  {
-    key: "analyzing",
-    label: "Story",
-    description: "Finding setup, proof, payoff and campaign fit",
-  },
-  {
-    key: "rendering",
-    label: "Render",
-    description: "Building vertical edits and running quality checks",
-  },
-  {
-    key: "completed",
-    label: "Ready",
-    description: "Cuts and reasoning are available for review",
-  },
+  "queued",
+  "downloading",
+  "transcribing",
+  "analyzing",
+  "rendering",
+  "completed",
 ] as const;
 
 const PHASE_POSITIONS = [3, 22, 42, 62, 82, 97] as const;
@@ -63,9 +44,13 @@ type JobView = {
     error_code: string | null;
     error_message: string | null;
   };
+  clips: unknown[];
+  waiting: JobWaiting | null;
 };
 
 const POLL_INTERVAL_MS = 5000;
+// SWR's own retries back off to twenty minutes: long after we are back, the page would not know.
+const RETRY_INTERVAL_MS = 10000;
 const TIMELINE_TRANSITION = {
   type: "spring" as const,
   stiffness: 250,
@@ -77,32 +62,45 @@ export function JobMonitor({
   jobId,
   initialStatus,
   initialStep,
+  initialReady,
+  clipCount,
 }: {
   jobId: string;
   initialStatus: string;
   initialStep: string | null;
+  /** Clips the page already shows. */
+  initialReady: number;
+  clipCount: number;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const reduceMotion = Boolean(useReducedMotion());
   const isTerminal = (status: string) =>
     ["completed", "failed", "canceled"].includes(status);
-  const { data, error, isLoading } = useSWR<JobView>(
+  const { data, error, isLoading, mutate } = useSWR<JobView>(
     isTerminal(initialStatus) ? null : `/jobs/${jobId}`,
     (path: string) => apiFetch<JobView>(path),
     {
       refreshInterval: (latest) =>
         isTerminal(latest?.job.status ?? initialStatus) ? 0 : POLL_INTERVAL_MS,
       revalidateOnFocus: false,
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
+        window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
+      },
     },
   );
 
   const status = data?.job.status ?? initialStatus;
   const step = data?.job.current_step ?? initialStep;
-  const failed = status === "failed" || status === "canceled";
+  const canceled = status === "canceled";
+  const failed = status === "failed" || canceled;
+  const queued = status === "queued";
+  const ready = data?.clips.length ?? initialReady;
+  const serverDown = error instanceof ApiError && error.status >= 500;
   const activeKey = failed ? phaseForStep(step) : status;
   const activeIndex = Math.max(
     0,
-    PHASES.findIndex((phase) => phase.key === activeKey),
+    PHASES.findIndex((phase) => phase === activeKey),
   );
   const activePhase = PHASES[activeIndex] ?? PHASES[0];
   const progress = status === "completed" ? 100 : PHASE_POSITIONS[activeIndex];
@@ -115,19 +113,59 @@ export function JobMonitor({
     }
   }, [status, router]);
 
+  // A clip can be watched while the others are being made.
+  const shownReady = React.useRef(initialReady);
+  React.useEffect(() => {
+    if (ready > shownReady.current) {
+      shownReady.current = ready;
+      router.refresh();
+    }
+  }, [ready, router]);
+
+  const [canceling, setCanceling] = React.useState(false);
+  const [cancelError, setCancelError] = React.useState<string | null>(null);
+  async function cancel() {
+    setCanceling(true);
+    setCancelError(null);
+    try {
+      await apiFetch(`/jobs/${jobId}/cancel`, { method: "POST" });
+    } catch (caught) {
+      setCancelError(describeApiError(caught, t).message);
+    }
+    await mutate();
+    setCanceling(false);
+  }
+
+  const detail = queued
+    ? describeWait({ step, waiting: data?.waiting, unreachable: serverDown }, t)
+    : {
+        title: failed
+          ? t("monitor.stopped")
+          : t(`monitor.phases.${activePhase}.description`),
+        detail: canceled
+          ? t("job.canceled.body")
+          : status === "rendering" && ready > 0
+            ? t("monitor.readyClips", { count: ready, total: clipCount })
+            : step
+              ? humanizeStep(step, t)
+              : t("monitor.waitingStep"),
+      };
+
   const transition = reduceMotion ? { duration: 0 } : TIMELINE_TRANSITION;
 
   return (
     <ProductPanel className={styles.monitor}>
       <div className={styles.header}>
         <div>
-          <p>Live source timeline</p>
+          <p>{t("monitor.kicker")}</p>
           <h2>
-            {failed
-              ? "This source needs attention."
-              : status === "completed"
-                ? "The cuts are ready."
-                : "Building evidence before the edit."}
+            {canceled
+              ? t("job.canceled.title")
+              : failed
+                ? t("monitor.titleFailed")
+                : status === "completed"
+                  ? t("monitor.titleDone")
+                  : t(queued ? "monitor.titleQueued" : "monitor.titleRunning")}
           </h2>
         </div>
         <ProductStatus
@@ -136,11 +174,15 @@ export function JobMonitor({
           }
           pulse={!failed && status !== "completed"}
         >
-          {failed ? "Stopped" : status === "completed" ? "Ready" : "Live"}
+          {failed
+            ? t("monitor.pillStopped")
+            : status === "completed"
+              ? t("monitor.pillReady")
+              : t("monitor.pillLive")}
         </ProductStatus>
       </div>
 
-      <section className={styles.stage} aria-label="Analysis stages">
+      <section className={styles.stage} aria-label={t("monitor.stagesLabel")}>
         <div className={styles.ambient} aria-hidden="true" />
         <div className={styles.waveform} aria-hidden="true">
           {WAVEFORM.map((height, index) => (
@@ -186,7 +228,7 @@ export function JobMonitor({
 
             return (
               <li
-                key={phase.key}
+                key={phase}
                 data-state={state}
                 style={
                   {
@@ -198,9 +240,11 @@ export function JobMonitor({
                 <span className={styles.marker} aria-hidden="true">
                   {done ? <Check /> : stopped ? <CircleAlert /> : <span />}
                 </span>
-                <span className={styles.phaseLabel}>{phase.label}</span>
+                <span className={styles.phaseLabel}>
+                  {t(`monitor.phases.${phase}.label`)}
+                </span>
                 <span className={styles.srOnly}>
-                  {phase.label}: {state}
+                  {t(`monitor.phases.${phase}.label`)}: {t(`monitor.state.${state}`)}
                 </span>
               </li>
             );
@@ -211,7 +255,7 @@ export function JobMonitor({
       <div className={styles.liveDetail} aria-live="polite" aria-atomic="true">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={`${status}:${step ?? "idle"}`}
+            key={`${status}:${detail.title}:${detail.detail}`}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
@@ -225,46 +269,54 @@ export function JobMonitor({
               {String(PHASES.length).padStart(2, "0")}
             </span>
             <div>
-              <strong>
-                {failed ? "Processing stopped" : activePhase.description}
-              </strong>
-              <p>
-                {step
-                  ? humanizeStep(step)
-                  : "Waiting for the next confirmed worker event"}
-              </p>
+              <strong>{detail.title}</strong>
+              <p>{detail.detail}</p>
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
 
       <div className={styles.footer}>
-        {error ? (
+        {cancelError ? (
+          <p role="alert">
+            <CircleAlert aria-hidden="true" /> {cancelError}
+          </p>
+        ) : error ? (
           <p role="status">
-            <CircleAlert aria-hidden="true" /> Live updates are interrupted. The
-            last confirmed state is still shown.
+            <CircleAlert aria-hidden="true" />{" "}
+            {t(
+              serverDown
+                ? "monitor.footerDown"
+                : error instanceof TypeError
+                  ? "monitor.footerOffline"
+                  : "monitor.footerError",
+            )}
           </p>
         ) : isLoading && !data ? (
           <p>
-            <Radio aria-hidden="true" /> Reconnecting to the analysis log…
+            <Radio aria-hidden="true" /> {t("monitor.footerReconnecting")}
           </p>
         ) : status === "completed" ? (
           <p>
-            <Check aria-hidden="true" /> Transcript, selected words and
-            delivered cuts are ready below.
+            <Check aria-hidden="true" /> {t("monitor.footerDone")}
           </p>
         ) : failed ? (
           <p>
-            <CircleAlert aria-hidden="true" /> Return to the campaign to submit
-            a new source.
+            <CircleAlert aria-hidden="true" /> {t("monitor.footerFailed")}
           </p>
         ) : (
           <p>
-            <Radio aria-hidden="true" /> You can leave this page. ClipFactory
-            will keep processing.
+            <Radio aria-hidden="true" />{" "}
+            {t(queued ? "monitor.footerQueued" : "monitor.footerRunning")}
           </p>
         )}
-        <span>No invented percentage or completion estimate.</span>
+        {queued ? (
+          <Button variant="secondary" size="sm" onClick={() => void cancel()} disabled={canceling}>
+            {t(canceling ? "monitor.canceling" : "monitor.cancel")}
+          </Button>
+        ) : (
+          <span>{t("monitor.honesty")}</span>
+        )}
       </div>
     </ProductPanel>
   );
@@ -292,22 +344,27 @@ function phaseForStep(step: string | null) {
   return "queued";
 }
 
-function humanizeStep(step: string) {
-  const labels: Record<string, string> = {
-    validate_url: "Checking the source address",
-    download: "Copying the public source",
-    probe: "Reading duration and format",
-    check_credits: "Confirming plan and credit balance",
-    transcribe: "Transcribing source words",
-    select_arcs: "Finding candidate story arcs",
-    video_map: "Mapping visible moments",
-    story_arcs: "Connecting setup and payoff",
-    anchor_arcs: "Anchoring selected words to time",
-    verify_arcs: "Verifying candidate evidence",
-    snap_segments: "Snapping the edit to transcript boundaries",
-    deep_vision: "Inspecting visual proof",
-    render: "Rendering vertical clips",
-    render_qc: "Checking the final renders",
-  };
-  return labels[step] ?? step.replaceAll("_", " ");
+const STEP_KEYS: Record<string, MessageKey> = {
+  validate_url: "monitor.steps.validate_url",
+  download: "monitor.steps.download",
+  probe: "monitor.steps.probe",
+  check_credits: "monitor.steps.check_credits",
+  transcribe: "monitor.steps.transcribe",
+  select_arcs: "monitor.steps.select_arcs",
+  video_map: "monitor.steps.video_map",
+  story_arcs: "monitor.steps.story_arcs",
+  anchor_arcs: "monitor.steps.anchor_arcs",
+  verify_arcs: "monitor.steps.verify_arcs",
+  snap_segments: "monitor.steps.snap_segments",
+  deep_vision: "monitor.steps.deep_vision",
+  render: "monitor.steps.render",
+  render_qc: "monitor.steps.render_qc",
+  series_claimed: "monitor.steps.series_claimed",
+  completed: "monitor.steps.completed",
+  restarting: "monitor.steps.restarting",
+};
+
+function humanizeStep(step: string, t: Translator) {
+  const key = STEP_KEYS[step];
+  return key ? t(key) : step.replaceAll("_", " ");
 }

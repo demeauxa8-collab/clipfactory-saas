@@ -53,7 +53,9 @@ class AnthropicProvider(LLMProvider):
         except APITimeoutError as exc:
             raise ProviderError(f"anthropic timeout: {exc}", kind="timeout") from exc
         except APIStatusError as exc:
-            raise ProviderError(f"anthropic {exc.status_code}: {exc}", kind="http") from exc
+            raise ProviderError(
+                f"anthropic {exc.status_code}: {exc}", kind="http", status_code=exc.status_code
+            ) from exc
         except APIError as exc:
             raise ProviderError(f"anthropic error: {exc}", kind="http") from exc
 
@@ -111,7 +113,9 @@ class AnthropicProvider(LLMProvider):
         except APITimeoutError as exc:
             raise ProviderError(f"anthropic timeout: {exc}", kind="timeout") from exc
         except APIStatusError as exc:
-            raise ProviderError(f"anthropic {exc.status_code}: {exc}", kind="http") from exc
+            raise ProviderError(
+                f"anthropic {exc.status_code}: {exc}", kind="http", status_code=exc.status_code
+            ) from exc
         except APIError as exc:
             raise ProviderError(f"anthropic error: {exc}", kind="http") from exc
 

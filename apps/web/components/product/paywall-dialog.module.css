@@ -199,3 +199,11 @@
     margin-top: 1.1rem;
   }
 }
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  margin-top: 0.75rem;
+  text-align: center;
+}

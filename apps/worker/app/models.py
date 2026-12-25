@@ -326,6 +326,9 @@ class JobContext:
     target_clip_count: int
     workdir: str
     run_token: str = ""
+    # Without a plan: the customer watches marked copies and never receives the clean file.
+    on_trial: bool = False
+    sent_on: str = ""  # the day its owner sent the video, as year-month-day
 
     # Filled as the pipeline progresses
     source_path: str | None = None
@@ -342,6 +345,8 @@ class JobContext:
     face_map_failed: bool = False
     # ISO 639-1 code declared by the platform, handed to the ASR (None = auto).
     source_language: str | None = None
+    # What the public page of the video says of it (title, channel...); {} when it cannot be read.
+    page: dict[str, Any] = field(default_factory=dict)
     # Funnel of the editorial selection (rounds, rejections, repairs), when used.
     editorial_report: dict[str, Any] | None = None
     story_arcs: list[StoryArc] = field(default_factory=list)
@@ -350,6 +355,8 @@ class JobContext:
     # Cost accounting
     transcription_cost_cents: int = 0
     analysis_tokens: int = 0
+    # What the provider billed for them, when it says so; 0 when it does not.
+    analysis_cost_usd: float = 0.0
     vision_frames_count: int = 0
     video_map_cost_cents: int = 0
     deep_vision_cost_cents: int = 0
@@ -359,6 +366,8 @@ class JobContext:
     # Provider tracking
     primary_provider: str = ""
     fallback_used: bool = False
+    # The last bug met on one passage; raised when no other passage could be delivered.
+    crash: Exception | None = None
     model_trace: dict[str, Any] = field(default_factory=dict)
 
 

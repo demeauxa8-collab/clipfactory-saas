@@ -25,6 +25,7 @@ class ProviderError(RuntimeError):
         self.retry_after = retry_after
         self.tokens_in = 0
         self.tokens_out = 0
+        self.cost_usd = 0.0
 
 
 @dataclass
@@ -36,6 +37,8 @@ class LLMCallResult:
     tokens_out: int = 0
     model: str = ""
     model_source: str = "request"
+    cost_usd: float = 0.0  # what the provider billed, every try included; 0 when it does not say
+    links: tuple[str, ...] = ()  # the web pages the model was really given
 
     @property
     def tokens_total(self) -> int:

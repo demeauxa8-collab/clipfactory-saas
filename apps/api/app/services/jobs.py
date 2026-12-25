@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime
+
 import asyncpg
 import structlog
 
@@ -7,17 +10,36 @@ from ..schemas import JobCreate, JobOut
 from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import queue as queue_svc
+from . import trial as trial_svc
+from . import video_links
 
 log = structlog.get_logger()
 
+ENQUEUE_TIMEOUT_SECONDS = 3.0
+
+# Watched or listened to in full, and nothing to make a clip of. A wrong link costs us
+# nothing, and a failure of ours is not the customer's: neither counts.
+EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed")
+EMPTY_VIDEOS_PER_DAY = 5
+
 
 class JobError(Exception):
-    """Domain error used to short-circuit job creation with a stable code."""
+    """Domain error used to short-circuit job creation with a stable code.
 
-    def __init__(self, code: str, message: str) -> None:
+    ``retry_at`` is when the same request will be accepted, when we know it.
+    """
+
+    def __init__(self, code: str, message: str, *, retry_at: datetime | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
+        self.retry_at = retry_at
+
+    def detail(self) -> dict[str, str]:
+        detail = {"code": self.code, "message": self.message}
+        if self.retry_at is not None:
+            detail["retry_at"] = self.retry_at.isoformat()
+        return detail
 
 
 async def _active_subscription(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
@@ -35,6 +57,21 @@ async def _active_subscription(conn: asyncpg.Connection, user_id: str) -> asyncp
     )
 
 
+async def _trial_plan(conn: asyncpg.Connection, user_id: str) -> asyncpg.Record | None:
+    """Trial limits for an account without a paid plan; refuses once its video is used."""
+    trial = await trial_svc.trial_entitlement(conn, user_id)
+    if trial is None and await trial_svc.grant_trial(conn, user_id) == "granted":
+        # The signup trigger grants the trial; this repairs a grant that failed there.
+        log.warning("job.trial_granted_late", user_id=user_id)
+        trial = await trial_svc.trial_entitlement(conn, user_id)
+    if trial is not None and trial["trial_used"]:
+        raise JobError(
+            "trial_used",
+            "Your free video has been used. Choose a plan to keep creating clips.",
+        )
+    return trial
+
+
 async def _concurrent_jobs(conn: asyncpg.Connection, user_id: str) -> int:
     row = await conn.fetchrow(
         """
@@ -48,6 +85,41 @@ async def _concurrent_jobs(conn: asyncpg.Connection, user_id: str) -> int:
     return int(row["n"]) if row else 0
 
 
+async def refuse_after_empty_videos(conn: asyncpg.Connection, user_id: str) -> None:
+    """A video that gives nothing is free, and still takes its turn from everyone else's."""
+    retry_at = await conn.fetchval(
+        """
+        select finished_at + interval '24 hours'
+          from jobs
+         where user_id = $1 and status = 'failed' and error_code = any($2::text[])
+           and finished_at > now() - interval '24 hours'
+         order by finished_at desc
+        offset $3 limit 1
+        """,
+        user_id,
+        list(EMPTY_VIDEO_CODES),
+        EMPTY_VIDEOS_PER_DAY - 1,
+    )
+    if retry_at is not None:
+        raise JobError(
+            "too_many_empty_videos",
+            f"{EMPTY_VIDEOS_PER_DAY} videos gave no clip in the last 24 hours. "
+            f"You can send another one on {retry_at:%d %B at %H:%M} UTC.",
+            retry_at=retry_at,
+        )
+
+
+async def campaign_for(
+    conn: asyncpg.Connection, *, user_id: str, campaign_id: str | None, source_url: str
+) -> str:
+    """The campaign the owner chose, else the one of the video itself."""
+    if campaign_id is None:
+        return await campaigns_svc.of_video(conn, user_id=user_id, source_url=source_url)
+    if await campaigns_svc.get_campaign(conn, user_id=user_id, campaign_id=campaign_id) is None:
+        raise JobError("campaign_not_found", "Campaign not found or not owned by you.")
+    return campaign_id
+
+
 def _row_to_job_out(row: asyncpg.Record) -> JobOut:
     return JobOut(
         id=str(row["id"]),
@@ -55,6 +127,8 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
         series_id=str(row["series_id"]) if row["series_id"] else None,
         series_position=row["series_position"],
         source_url=row["source_url"],
+        source_title=row["source_title"],
+        source_channel=row["source_channel"],
         target_clip_count=row["target_clip_count"],
         status=row["status"],
         current_step=row["current_step"],
@@ -79,7 +153,7 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
 
 _JOB_COLUMNS = """
     id, user_id, campaign_id, series_id, series_position, source_url,
-    target_clip_count, status, current_step,
+    source_title, source_channel, target_clip_count, status, current_step,
     duration_seconds, credits_estimated, credits_charged,
     error_code, error_message, failed_step, retry_count,
     transcription_cost_cents, analysis_tokens, vision_frames_count,
@@ -94,14 +168,12 @@ async def create_job(
     user_id: str,
     payload: JobCreate,
 ) -> JobOut:
-    # Display estimate only. The worker reserves the measured duration atomically;
-    # no credits are debited merely by creating a queued job.
-    estimated = 1
-
     async with conn.transaction():
         # Match series creation so two submissions cannot both pass the queue limit.
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
         sub = await _active_subscription(conn, user_id)
+        if sub is None:
+            sub = await _trial_plan(conn, user_id)
         if sub is None:
             raise JobError(
                 "no_active_subscription", "You need an active subscription to create a job."
@@ -113,11 +185,10 @@ async def create_job(
                 f"Your plan allows up to {sub['max_clips_per_video']} clips per video.",
             )
 
-        campaign = await campaigns_svc.get_campaign(
-            conn, user_id=user_id, campaign_id=payload.campaign_id
+        source_url = video_links.plain(str(payload.source_url))
+        campaign_id = await campaign_for(
+            conn, user_id=user_id, campaign_id=payload.campaign_id, source_url=source_url
         )
-        if campaign is None:
-            raise JobError("campaign_not_found", "Campaign not found or not owned by you.")
 
         if await _concurrent_jobs(conn, user_id) >= int(sub["max_concurrent_jobs"]):
             raise JobError(
@@ -128,8 +199,9 @@ async def create_job(
         balance = await credits_svc.get_balance(conn, user_id)
         if balance <= 0:
             raise JobError(
-                "insufficient_credits", "You have no credits left for this billing period."
+                "insufficient_credits", "You have no clips left for this billing period."
             )
+        await refuse_after_empty_videos(conn, user_id)
 
         row = await conn.fetchrow(
             f"""
@@ -140,30 +212,21 @@ async def create_job(
             returning {_JOB_COLUMNS}
             """,
             user_id,
-            payload.campaign_id,
-            str(payload.source_url),
+            campaign_id,
+            source_url,
             payload.target_clip_count,
-            estimated,
+            # Announced now, reserved by the worker once the source is known to be usable.
+            min(payload.target_clip_count, balance),
         )
 
     try:
-        await queue_svc.enqueue_job(str(row["id"]))
-    except Exception as exc:
-        # A successful push with a lost response may already be owned by a worker.
-        # Only a still-queued job can be failed here; it has no debit to refund.
-        failed = await conn.fetchval(
-            """update jobs set status = 'failed', error_code = 'queue_unavailable',
-                   error_message = 'Job could not be queued. Please try again.',
-                   failed_step = 'enqueue', credits_charged = 0,
-                   finished_at = now(), updated_at = now()
-               where id = $1 and status = 'queued' returning id""",
-            row["id"],
+        await asyncio.wait_for(
+            queue_svc.enqueue_job(str(row["id"])), ENQUEUE_TIMEOUT_SECONDS
         )
-        if failed is not None:
-            log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
-            raise JobError(
-                "queue_unavailable", "Job could not be queued. Please try again."
-            ) from exc
+    except Exception as exc:
+        # The worker reads its queue in Postgres: Redis only wakes it up sooner. The push
+        # may also have been delivered before its answer was lost, so read the row again.
+        log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
         row = await conn.fetchrow(f"select {_JOB_COLUMNS} from jobs where id = $1", row["id"])
     return _row_to_job_out(row)
 
@@ -196,3 +259,59 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
     if row is None:
         return None
     return _row_to_job_out(row)
+
+
+async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
+    """How many videos go before this one, in the order the worker follows.
+
+    One is made at a time: the current one, then the sources of series, then single
+    videos (paid accounts first, those restarted too often last, oldest first).
+    """
+    ahead = await conn.fetchval(
+        """
+        with line as (
+          select j.id,
+                 row_number() over (
+                   order by j.status = 'queued',
+                            j.series_id is null,
+                            j.series_id is null and not exists (
+                              select 1 from subscriptions s
+                               where s.user_id = j.user_id
+                                 and s.status in ('trialing', 'active')),
+                            j.series_id is null and j.retry_count > 1,
+                            j.queued_at, j.series_position, j.id) - 1 as ahead
+            from jobs j
+           where j.status in
+             ('queued', 'downloading', 'transcribing', 'analyzing', 'rendering')
+        )
+        select ahead from line where id = $1
+        """,
+        job_id,
+    )
+    return int(ahead or 0)
+
+
+async def cancel_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut | None:
+    """Take a waiting video out of the queue; None when the worker already has it.
+
+    A queued video holds the clips made before a restart, and nothing else: the worker
+    reserves after the download. They stay with their owner, who has paid for them.
+    """
+    row = await conn.fetchrow(
+        f"""
+        update jobs j
+           set status = (case when made.any_clip then 'completed' else 'canceled' end)::job_status,
+               current_step = case when made.any_clip then 'completed' else 'canceled' end,
+               error_code = case when made.any_clip then 'clips_missing' end,
+               credits_charged = made.charged, finished_at = now(), updated_at = now()
+          from (select exists (select 1 from clips where job_id = $1) as any_clip,
+                       (select coalesce(-sum(delta), 0) from credit_ledger
+                         where job_id = $1 and reason in ('job_debit', 'job_refund')) as charged
+               ) made
+         where j.id = $1 and j.user_id = $2 and j.status = 'queued'
+        returning {_JOB_COLUMNS}
+        """,
+        job_id,
+        user_id,
+    )
+    return _row_to_job_out(row) if row else None
