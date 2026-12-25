@@ -7,6 +7,7 @@ from uuid import uuid4
 import pytest
 from app import disk_room
 from app.disk_room import DiskRoom
+from app.settings import Settings
 from structlog.testing import capture_logs
 
 pytestmark = pytest.mark.asyncio
@@ -51,7 +52,9 @@ class Mac:
 def mac(db_pool, account, tmp_path, monkeypatch):
     work = tmp_path / "work"
     work.mkdir()
-    settings = SimpleNamespace(worker_tmp_dir=str(work), kept_sources_dir="", min_free_disk_gb=0.01)
+    settings = SimpleNamespace(
+        worker_tmp_dir=str(work), kept_sources_dir="", min_free_disk_gb=0.01,
+        disk_cleaning_enabled=True)
     bench = Mac(db_pool, account, work, settings)
     monkeypatch.setattr(disk_room, "get_settings", lambda: settings)
     monkeypatch.setattr(
@@ -128,6 +131,16 @@ async def test_with_room_nothing_is_touched_nor_asked(mac):
     mac.leave(20)
     with capture_logs() as told:
         assert await DiskRoom(None).is_low() is False
+    assert left.exists() and told == []
+
+
+async def test_nothing_goes_until_somebody_switches_the_cleaning_on(mac):
+    assert Settings.model_fields["disk_cleaning_enabled"].default is False
+    mac.settings.disk_cleaning_enabled = False
+    left = mac.file(await mac.video("completed"), str(uuid4()), "source.mp4")
+    mac.leave(5)
+    with capture_logs() as told:
+        assert await DiskRoom(None).is_low() is True  # the videos wait all the same
     assert left.exists() and told == []
 
 

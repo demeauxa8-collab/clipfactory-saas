@@ -131,7 +131,8 @@ async def test_videos_wait_while_the_disk_is_nearly_full_then_leave_alone(
     disk = SimpleNamespace(free=9e9)
     monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: disk)
     monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
-        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10,
+        disk_cleaning_enabled=True))
     video = await queue_video(db_pool, account)
     await loop_bench.turn(lambda: loop_bench.redis.states, seconds=0.3)
     assert loop_bench.started == []
@@ -157,7 +158,8 @@ async def test_what_a_finished_video_left_makes_room_for_the_next_one(
     monkeypatch.setattr(disk_room.shutil, "disk_usage", lambda _path: SimpleNamespace(
         free=5e9 if left.exists() else 25e9))
     monkeypatch.setattr(disk_room, "get_settings", lambda: SimpleNamespace(
-        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10))
+        worker_tmp_dir=str(tmp_path / "work"), kept_sources_dir="", min_free_disk_gb=10,
+        disk_cleaning_enabled=True))
     await loop_bench.turn(lambda: loop_bench.started)
     assert loop_bench.started == [video] and not left.exists()
     assert "paused" not in loop_bench.redis.states

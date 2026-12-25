@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     # With less free room than this, no video is started: a long one takes several GB,
     # and a full disk would lose them one after the other.
     min_free_disk_gb: float = Field(default=10.0, ge=0)
+    # On: under twice that room, the worker removes the closed list of disk_room.py.
+    # Off: it removes nothing, a person decides (ops/macos/disk_report.py says what is there).
+    disk_cleaning_enabled: bool = False
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     # Defaults to the yt-dlp pinned in this environment (requirements.lock), so
