@@ -37,7 +37,7 @@ export default async function AdminUsersPage() {
               <th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Plan</th>
               <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Credits</th>
+              <th className="px-4 py-3 text-right">Clips left</th>
               <th className="px-4 py-3 text-right">Jobs</th>
               <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3">Admin</th>
