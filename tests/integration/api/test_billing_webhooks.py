@@ -362,6 +362,24 @@ async def test_another_sale_on_the_invoice_does_not_hide_the_plan(
         ) == P3
 
 
+async def test_the_plan_is_read_beyond_the_first_lines_of_an_invoice(
+    db_pool, customer, stripe_now, monkeypatch
+):
+    """An event carries ten lines at most, and says that there are more."""
+    stripe_now["sub_1"] = subscription("price_starter")
+    lines = [line("price_service", P1, P1 + 60, 100) for _ in range(10)]
+    lines.append(line("price_starter", P1, P2, 2900))
+    first = invoice("in_1", "subscription_create", *lines[:10])
+    first["lines"]["has_more"] = True
+    monkeypatch.setattr(stripe.Invoice, "list_lines", lambda invoice_id, limit: SimpleNamespace(
+        auto_paging_iter=lambda: iter(
+            stripe.InvoiceLineItem.construct_from(each, "sk_test_fixture") for each in lines
+        )
+    ) if invoice_id == "in_1" else pytest.fail(invoice_id))
+    assert await deliver(db_pool, signed("invoice.paid", first)) == "processed"
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
+
+
 async def test_a_late_creation_snapshot_cannot_undo_a_paid_checkout(
     db_pool, customer, stripe_now
 ):
@@ -617,6 +635,23 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
             assert ok.status_code == 200 and ok.json() == {"received": True}
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select count(*) from subscriptions") == 1
+
+
+@pytest.mark.parametrize("named_by", ["the checkout", "the subscription"])
+async def test_a_payment_finds_its_account_without_the_customer_saved_on_the_profile(
+    db_pool, customer, stripe_now, named_by
+):
+    """The profile may hold another Stripe customer: a deleted one is replaced."""
+    async with db_pool.acquire() as conn:
+        await conn.execute("update profiles set stripe_customer_id = 'cus_newer'")
+    stripe_now["sub_1"] = subscription(
+        "price_starter", user_id=customer if named_by == "the subscription" else None
+    )
+    await deliver(db_pool, checkout_completed(
+        customer if named_by == "the checkout" else "not-an-account"
+    ))
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select user_id from subscriptions") == customer
 
 
 async def test_a_subscription_that_names_an_account_since_deleted_goes_to_its_customer(
