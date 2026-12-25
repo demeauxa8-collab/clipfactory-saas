@@ -24,7 +24,7 @@ from test_runner_delivery import new_trial_account
 
 # The invented episode and the careful editor of the unit tests.
 sys.path.insert(0, str(Path(__file__).parents[3] / "apps/worker/tests"))
-from test_v4_run import M, Model  # noqa: E402
+from test_v4_run import Distracted, M, Model, silent_about_o2  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
 
@@ -257,7 +257,7 @@ async def test_an_interrupted_video_starts_again_without_buying_anything_twice(
     assert not (studio.folder / job_id).exists()
 
 
-@pytest.mark.parametrize("step", ["campaign", "split", "opening", "title", "dress"])
+@pytest.mark.parametrize("step", ["campaign", "split", "opening", "title", "pick", "dress"])
 async def test_models_that_went_away_put_the_video_back_in_the_queue(
     db_pool, account, studio, step
 ):
@@ -292,6 +292,22 @@ async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, acco
     assert all(clip["r2_key"] == kept[0]["r2_key"] for clip, kept in zip(clips, versions, strict=True))
     outcomes = studio.checkpoints["render_outcomes"]["outcomes"]
     assert [list(outcome["refused"].values()) for outcome in outcomes] == [["render_qc:test"]] * 2
+
+
+async def test_a_version_whose_text_nobody_checked_is_delivered_without_one(
+    db_pool, account, studio
+):
+    studio.provider.model = Distracted(silent_about_o2, times=9)
+    job_id = await new_job(db_pool, account, clips=1)
+    assert await runner.run_job(db_pool, job_id) is None
+    job, (clip,), (both,) = await result(db_pool, job_id)
+    assert job["status"] == "completed" and clip["hook_text"] == both[0]["hook_text"]
+    texts = {name[-2:]: v["hook_text"] for name, v in zip(studio.renders, both, strict=True)}
+    others = {name[-2:]: v["other_texts"] for name, v in zip(studio.renders, both, strict=True)}
+    assert texts["o1"] and others["o1"] and (texts["o2"], others["o2"]) == (None, [])
+    # the reader was asked again once, and the video knows what it cost
+    assert studio.provider.asked.count("pick") == 2
+    assert job["analysis_tokens"] == 1000 * len(studio.provider.asked)
 
 
 @pytest.mark.parametrize("why", ["refused", "ours"])

@@ -69,7 +69,7 @@ IDEAS_PER_STORY, MOST_IDEAS = 2, 8  # places that also get bolder ideas
 LETTERS = "abcdefgh"  # the scripts of one place; a writer who sends more is not read further
 SPARE_STORIES = 2
 VERSIONS = 2
-OPENING_TRIES = CUT_TRIES = TITLE_TRIES = DRESS_TRIES = 2
+OPENING_TRIES = CUT_TRIES = TITLE_TRIES = PICK_TRIES = DRESS_TRIES = 2
 
 
 class NothingToEdit(Exception):
@@ -515,30 +515,47 @@ async def title(desk: Desk, stories: Sequence[Sequence[Version]], *, who: str) -
                 texts[name] = list(dict.fromkeys([*found, *texts[name]]))[: headline.KEPT]
                 if texts[name] and (forgot := headline.unnamed(texts[name], desk.stars)):
                     refused.setdefault(name, []).append(forgot)
-    groups = _groups([clip for clip in asked if texts[clip.id]])
-    answers = await together(
-        *(
-            desk.ask(
-                PICK,
-                headline.pick_prompt(),
-                headline.pick_request(texts, group, seed=desk.seed, stars=desk.stars),
-                about=group[0].id,
-            )
-            for group in groups
-        )
-    )
-    ranked: dict[str, list[str]] = {}
-    for group, answer in zip(groups, answers, strict=True):
-        if answer is not None:
-            mine = {clip.id: texts[clip.id] for clip in group}
-            ranked |= headline.pick_parse(answer, mine, seed=desk.seed)
+    ranked, unread = await _checked(desk, asked, texts)
     names = [[clip.name for clip in versions] for versions in stories]
     chosen = headline.choose(ranked, stories=names, stars=desk.stars)
     for clip in clips:
         worn = chosen.get(clip.name, "")
         clip.titles = headline.offered(ranked[clip.name], worn, desk.stars) if worn else []
         clip.cut = replace(clip.cut, strip=headline.lines(worn))
-    desk.keep("titles", {"ranked": ranked, "chosen": chosen, "refused": refused})
+    desk.keep(
+        "titles", {"ranked": ranked, "chosen": chosen, "refused": refused, "unread": unread}
+    )
+
+
+async def _checked(
+    desk: Desk, clips: Sequence[headline.Clip], texts: Mapping[str, list[str]]
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """The texts of each clip that a reader vouches for, the best first, and those it never judged.
+    When a clip is left with none, the reader is asked once more, in one question whatever the
+    number of these clips, and only for what it forgot of them."""
+    ranked: dict[str, list[str]] = {}
+    unread = dict(texts)
+    groups = _groups([clip for clip in clips if texts[clip.id]])
+    for _ in range(PICK_TRIES):
+        answers = await together(
+            *(
+                desk.ask(
+                    PICK,
+                    headline.pick_prompt(),
+                    headline.pick_request(unread, group, seed=desk.seed, stars=desk.stars),
+                    about=group[0].id,
+                )
+                for group in groups
+            )
+        )
+        for group, answer in zip(groups, answers, strict=True):
+            mine = {clip.id: unread[clip.id] for clip in group}
+            good, forgotten = headline.pick_parse(answer, mine, seed=desk.seed)
+            ranked |= good
+            unread |= forgotten
+        left = [clip for clip in clips if unread[clip.id] and not ranked[clip.id]]
+        groups = [left] if left else []
+    return ranked, unread
 
 
 def _groups(clips: Sequence[headline.Clip]) -> list[Sequence[headline.Clip]]:
