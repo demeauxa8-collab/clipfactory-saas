@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import ssl
 from dataclasses import dataclass
 from functools import lru_cache
@@ -13,6 +14,7 @@ from .settings import get_settings
 
 # As long as the signature it makes (RFC 7518): anybody can guess an empty one.
 SHARED_SECRET_BYTES = 32
+KEYS_TIMEOUT_SECONDS = 5
 
 
 @lru_cache(maxsize=1)
@@ -25,7 +27,7 @@ def _jwk_client() -> PyJWKClient:
     settings = get_settings()
     jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
     ssl_context = ssl.create_default_context(cafile=certifi.where())
-    return PyJWKClient(jwks_url, ssl_context=ssl_context)
+    return PyJWKClient(jwks_url, ssl_context=ssl_context, timeout=KEYS_TIMEOUT_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,8 @@ def verify_supabase_jwt(token: str) -> CurrentUser:
 
 async def current_user(request: Request) -> CurrentUser:
     token = _extract_bearer(request)
-    user = verify_supabase_jwt(token)
+    # In a thread: the keys of the project come over the network, and would hold everybody.
+    user = await asyncio.to_thread(verify_supabase_jwt, token)
     # Stash for rate limiter key_func (per-user limits instead of per-IP).
     request.state.user_id = user.user_id
     return user

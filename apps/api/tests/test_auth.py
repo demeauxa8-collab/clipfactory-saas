@@ -1,5 +1,6 @@
 """Who a request speaks for: nothing but Supabase may say it."""
 
+import asyncio
 import time
 from types import SimpleNamespace
 
@@ -63,6 +64,24 @@ def test_a_project_without_a_shared_secret_takes_no_token_signed_with_one(projec
     project.supabase_jwt_secret = secret
     refused(token(secret, "HS256"))
     assert auth.verify_supabase_jwt(token(OURS, "ES256")).user_id == "someone"
+
+
+@pytest.mark.asyncio
+async def test_the_others_are_answered_while_supabase_gives_its_keys(monkeypatch):
+    def slowly(_token):
+        time.sleep(0.3)
+        return SimpleNamespace(key=OURS.public_key())
+
+    monkeypatch.setattr(
+        auth, "_jwk_client", lambda: SimpleNamespace(get_signing_key_from_jwt=slowly)
+    )
+    request = SimpleNamespace(
+        headers={"authorization": f"Bearer {token(OURS, 'ES256')}"}, state=SimpleNamespace()
+    )
+    asked = asyncio.create_task(auth.current_user(request))
+    await asyncio.sleep(0.05)
+    assert not asked.done()
+    assert (await asked).user_id == request.state.user_id == "someone"
 
 
 def refused(signed: str) -> None:
