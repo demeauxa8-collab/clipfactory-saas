@@ -1,67 +1,66 @@
-import { SITE_ROUTES, SEO_ROUTES } from "@/content/pages";
-import { GUIDES } from "@/content/doc";
+import { listedPages } from "@/content/articles";
+import { fillText, siteFacts } from "@/content/fill";
+import { getPages, LEGAL_ROUTE_KEYS, SITE_ROUTES, type SiteRouteKey } from "@/content/pages";
 import { SITE } from "@/lib/site";
 
-const url = (path: string) => `${SITE.url}${path}`;
+const link = (title: string, path: string) => `[${title}](${SITE.url}${path})`;
 
-const TRIAL = SITE.trialEnabled
-  ? "- A free trial is available: 15 credits, one video of at most 15 minutes, a watermarked preview of the clips. Downloading the files, without watermark, requires a paid plan."
-  : "- A free trial (15 credits, one video of at most 15 minutes, watermarked preview only) is being prepared and is not available yet.";
+/** A page in both languages: "- [Tarifs](…) · [Pricing](…)". */
+const pair = (key: SiteRouteKey, name: "how" | "who" | "pricing" | "compare" | "faq" | "about") =>
+  `- ${link(getPages("fr").nav[name], SITE_ROUTES[key].fr)} · ${link(getPages("en").nav[name], SITE_ROUTES[key].en)}`;
 
-const CONTENT = `# ${SITE.name}
-
-> ${SITE.longDescription}
-
-## What ClipFactory does
-
-- The user writes a short campaign brief (audience, goal, tone, topics to avoid) and pastes the link of a public YouTube video.
-- ClipFactory transcribes the whole video word by word, looks at the images, picks the moments that serve the brief, and cuts each clip on the words actually spoken, so a clip starts on a word and ends on a finished sentence.
-- It delivers up to three vertical clips (MP4, 1080 × 1920, 12 to 60 seconds) with burned-in captions and no watermark. Each clip comes with a score out of 100 and the reason it was chosen.
-- Languages: French and English.
-- Fewer than three clips are delivered when the video does not contain enough good moments.
-
-## Plans and credits
-
-- 1 credit = 1 started minute of source video. If an analysis fails, its credits are returned.
-- Starter: €29 per month, 300 credits per month, videos up to 30 minutes.
-- Pro: €79 per month, 1,000 credits per month, videos up to 60 minutes (listed on the pricing page; check there whether it is open).
-- Agency: on quote.
-${TRIAL}
-- Subscriptions are monthly, paid by card through Stripe, and can be cancelled at the end of the period from the billing portal.
-
-## Limits
-
-- Source: public YouTube links only. No file upload, no other video platform.
-- No built-in video editor and no automatic publishing: the user downloads the files and posts them.
-- ClipFactory does not guarantee views, virality, revenue from clipping campaigns, or a fixed number of usable clips. The score is a ranking aid, not a prediction.
-- The user must hold the rights to the videos they submit.
-
-## Pages (French is the master language)
-
-- [Accueil](${url("/")}) · [Home (English)](${url("/en")})
-- [Fonctionnement](${url(SITE_ROUTES.how.fr)}) · [How it works](${url(SITE_ROUTES.how.en)})
-- [Pour qui](${url(SITE_ROUTES.who.fr)}) · [Who it is for](${url(SITE_ROUTES.who.en)})
-- [Tarifs](${url(SITE_ROUTES.pricing.fr)}) · [Pricing](${url(SITE_ROUTES.pricing.en)})
-- [Comparatif](${url(SITE_ROUTES.compare.fr)}) · [Compare](${url(SITE_ROUTES.compare.en)})
-- [Questions fréquentes](${url(SITE_ROUTES.faq.fr)}) · [FAQ](${url(SITE_ROUTES.faq.en)})
-- [Outil de clipping IA](${url(SEO_ROUTES.clippingIa)}): what AI clipping is, for whom, what it costs (French).
-- [Outils de clipping IA : comparer](${url(SEO_ROUTES.clippingTools)}): a method to compare clipping tools (French).
-- [Clipping guides](${url(SEO_ROUTES.guides)}) (English):
-${GUIDES.guides.map((guide) => `  - [${guide.meta.title}](${url(`${SEO_ROUTES.guides}/${guide.slug}`)})`).join("\n")}
-- Legal: [Mentions légales](${url(SITE_ROUTES.notice.fr)}), [CGU](${url(SITE_ROUTES.terms.fr)}), [CGV](${url(SITE_ROUTES.sales.fr)}), [Confidentialité](${url(SITE_ROUTES.privacy.fr)}) (English versions under /en/legal/).
-
-## Contact
-
-- Brand: ${SITE.name}
-- Support: ${SITE.contactEmail}
-
-## Source note
-
-This file is a short factual aid for agents and readers. The visible pages, the pricing page and the legal pages are the authoritative sources when details change. Last reviewed: 2026-12-21.
-`;
+// Same facts, same switches as the pages: a line about a feature that is off disappears.
+const LINES = [
+  `# ${SITE.name}`,
+  "",
+  `> ${SITE.name} turns the link of a YouTube video into vertical, captioned clips for TikTok, Reels and Shorts.{{#twoVersions}} Each clip arrives in two versions, and the customer keeps one.{{/twoVersions}}`,
+  "",
+  "## What it does",
+  "",
+  "- The customer pastes the link of a public YouTube video they have the right to use.",
+  "- {{#autoCampaign}}A sheet about the video fills itself in: who speaks, what is publicly known about the guests, who the video is for.{{/autoCampaign}}",
+  "- It listens to the whole video, keeps the stories that make sense on their own, puts a strong moment first and the answer last.",
+  "- {{#twoVersions}}Each story is edited twice, with two different openings.{{/twoVersions}}{{#threeStyles}} There are three caption looks: Brut, Étiquettes, Surligné.{{/threeStyles}}",
+  "- {{#topTexts}}Titles for the top of the clip are proposed, ready to copy.{{/topTexts}}",
+  "- Files are vertical MP4, 1080 × 1920, with burned-in captions. Languages: French and English.",
+  "",
+  "## Price",
+  "",
+  "- One credit is one clip delivered{{#twoVersions}}, both versions included{{/twoVersions}}. A video that gives no clip costs nothing.",
+  "- {{starterName}}: {{starterPrice}} a month, {{starterClips}} clips.",
+  "- {{proName}}: {{proPrice}} a month, {{proClips}} clips.{{^proOpen}} Announced, not on sale yet.{{/proOpen}}",
+  "- {{#trial}}Free trial: {{trialOffer}}. Files without the ClipFactory name need a paid plan.{{/trial}}",
+  "- Monthly, paid by card through Stripe, cancelled by the customer from the billing page.",
+  "",
+  "## What it does not do",
+  "",
+  "- No file upload and no other platform than YouTube, no built-in editor, no scheduling or automatic posting.",
+  "- It promises neither views nor income.",
+  "- It gives no right on a video: the customer needs the rights, or the permission of whoever holds them.",
+  "",
+  "## Pages",
+  "",
+  `- ${link("Accueil", SITE_ROUTES.home.fr)} · ${link("Home", SITE_ROUTES.home.en)}`,
+  pair("how", "how"),
+  pair("who", "who"),
+  pair("pricing", "pricing"),
+  pair("compare", "compare"),
+  pair("faq", "faq"),
+  pair("about", "about"),
+  "",
+  "## Guides",
+  "",
+  ...listedPages().map(({ path, locale, meta }) => `- ${link(meta.title, path)} (${locale === "fr" ? "French" : "English"}): ${meta.description}`),
+  "",
+  "## Legal and contact",
+  "",
+  `- ${LEGAL_ROUTE_KEYS.map((key) => `${SITE.url}${SITE_ROUTES[key].en}`).join(" · ")}`,
+  `- ${SITE.contactEmail}`,
+  "",
+];
 
 export function GET() {
-  return new Response(CONTENT, {
-    headers: { "Content-Type": "text/plain; charset=utf-8" },
-  });
+  const facts = siteFacts("en");
+  const text = LINES.map((line) => (line ? fillText(line, facts) : line)).filter((line) => line !== null && line !== "-");
+  return new Response(text.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
