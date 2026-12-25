@@ -9,7 +9,6 @@ import gzip
 import json
 import os
 from itertools import pairwise
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -212,16 +211,34 @@ def test_no_passage_is_the_whole_source(tool):
     lambda kept: kept[:60] + bytes(40) + kept[100:],
     lambda kept: gzip.compress(b'{"asked": '),
 ])
-def test_a_measure_that_was_damaged_is_made_again(tool, damage):
-    whole = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
-    kept = Path(tool.workdir, "whole.json.gz")
+def test_a_measure_that_was_damaged_is_made_again(tool, tmp_path, damage):
+    def look():
+        return asyncio.run(shot_plans._look(tool.source, [(0.0, 9.0)], tmp_path, "whole", 6))
+
+    first, kept = look(), tmp_path / "whole.json.gz"
+    assert look() == first and len(tool.calls) == 1
     kept.write_bytes(damage(kept.read_bytes()))
     with capture_logs() as said:
-        again = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
-    assert [s["camera"] for s in again["shots"]] == [s["camera"] for s in whole["shots"]]
+        again = look()
     assert [row["event"] for row in said] == ["shot_plans.kept_file_unreadable"]
-    asyncio.run(read_plans(tool.source, workdir=tool.workdir))
-    assert len(tool.calls) == 2  # and the new one is kept
+    assert look() == again and len(tool.calls) == 2  # and the new one is kept
+
+
+def test_a_write_that_stops_in_the_middle_leaves_what_was_there(tmp_path, monkeypatch):
+    """The worker is killed while it writes: the next one must not trip over half a file."""
+    def killed(_, file):
+        file.write('{"asked": 1, "rep')
+        file.flush()
+        raise KeyboardInterrupt
+
+    kept = tmp_path / "whole.json.gz"
+    shot_plans._keep(kept, {"asked": 1, "report": "the first"})
+    monkeypatch.setattr(json, "dump", killed)
+    for path in (kept, tmp_path / "never.json.gz"):
+        with pytest.raises(KeyboardInterrupt):
+            shot_plans._keep(path, {"asked": 1, "report": "the second"})
+    assert shot_plans._kept(kept, 1) == "the first"
+    assert os.listdir(tmp_path) == ["whole.json.gz"]
 
 
 def test_a_full_disk_does_not_lose_the_map(tool, monkeypatch):
