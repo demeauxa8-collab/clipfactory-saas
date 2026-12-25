@@ -1,5 +1,6 @@
 """Free trial rules as the database enforces them (20261222100100_free_trial.sql)."""
 
+import asyncio
 import hashlib
 from pathlib import Path
 from uuid import uuid4
@@ -306,6 +307,20 @@ async def test_disabling_the_trial_plan_stops_new_grants_only(db_pool):
     assert (await trial_state(db_pool, late))["granted"] is False
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select grant_trial($1)", late) == "trial_disabled"
+
+
+async def test_two_grants_at_the_same_moment_give_one_trial(db_pool):
+    """A link clicked twice, or clicked while the first video is sent."""
+    async with db_pool.acquire() as first, db_pool.acquire() as second:
+        await first.execute("update plan_definitions set is_active = false where code = 'trial'")
+        user = await signup(db_pool, "clicks.twice@tests.clipsfactory.app")
+        await first.execute("update plan_definitions set is_active = true where code = 'trial'")
+        async with first.transaction():
+            assert await first.fetchval("select grant_trial($1)", user) == "granted"
+            other = asyncio.create_task(second.fetchval("select grant_trial($1)", user))
+            assert not (await asyncio.wait([other], timeout=0.3))[0]
+        assert await other == "already_granted"
+    assert (await trial_state(db_pool, user))["balance"] == 1
 
 
 async def test_confirmation_survives_a_failing_grant(db_pool):
