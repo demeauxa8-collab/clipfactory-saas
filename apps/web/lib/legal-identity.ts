@@ -30,7 +30,8 @@ export type IdentityKey =
   | "mediatorWebsite"
   | "retentionSources"
   | "retentionClips"
-  | "retentionAccount";
+  | "retentionAccount"
+  | "unusedClips";
 
 export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   /** Company name, or first and last name of the individual seller. */
@@ -65,6 +66,9 @@ export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   retentionSources: null,
   retentionClips: null,
   retentionAccount: null,
+  /** What happens to the clips left at the end of a paid month (« restent sur le compte »).
+   *  The product keeps them; the terms used to say they were lost. */
+  unusedClips: null,
 };
 
 export type Locale = "fr" | "en";
@@ -88,6 +92,7 @@ const LABELS: Record<IdentityKey, Record<Locale, string>> = {
   retentionSources: { fr: "durée de conservation des vidéos sources", en: "source video retention period" },
   retentionClips: { fr: "durée de conservation des clips", en: "clip retention period" },
   retentionAccount: { fr: "durée de conservation du compte après clôture", en: "account retention period after closure" },
+  unusedClips: { fr: "ce que deviennent les clips non utilisés", en: "what happens to unused clips" },
 };
 
 export const IDENTITY_KEYS = Object.keys(LEGAL_IDENTITY) as IdentityKey[];
