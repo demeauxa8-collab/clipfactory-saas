@@ -96,3 +96,20 @@ async def test_a_redis_that_never_answers_does_not_hold_the_videos(monkeypatch):
     async with server:
         await asyncio.wait_for(main._worker_loop(stop, journal), 6)
     assert stop.is_set()
+
+
+async def test_a_video_that_reaches_an_empty_queue_after_an_outage_waits_for_the_provider(
+    monkeypatch,
+):
+    monkeypatch.setattr(worker_status, "PAUSES_AFTER_OUTAGE_SECONDS", (0.0,))
+    monkeypatch.setattr(worker_status, "read_account", AsyncMock(return_value=None))
+    monkeypatch.setattr(worker_status.DiskRoom, "is_low", AsyncMock(return_value=False))
+    provider = AsyncMock(return_value=True)
+    monkeypatch.setattr(worker_status, "provider_answers", provider)
+    queue = SimpleNamespace(fetchval=AsyncMock(side_effect=[False, True]))
+    status = worker_status.WorkerStatus(AsyncMock(), queue)
+
+    await status.finished("provider_unavailable")
+    # Nobody waits: nothing to pay for a question, no alarm, and no way out either.
+    assert not await status.turn() and not status.paused and provider.await_count == 0
+    assert await status.turn() and provider.await_count == 1
