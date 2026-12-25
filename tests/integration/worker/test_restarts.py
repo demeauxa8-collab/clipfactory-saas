@@ -204,9 +204,11 @@ async def test_a_restarted_video_stops_at_what_it_made_when_nothing_is_left(
          "source_blocked"),
     ],
 )
-async def test_a_passing_outage_restarts_the_video_then_gives_up(
+async def test_a_failure_of_ours_restarts_the_video_then_gives_up(
     db_pool, account, offline_pipeline, monkeypatch, stage, error, outcome  # noqa: F811
 ):
+    """The provider answers meanwhile: it is this video that does not go through."""
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=True))
     working = getattr(runner, stage)
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
     job_id = await new_job(db_pool, account)
@@ -218,7 +220,7 @@ async def test_a_passing_outage_restarts_the_video_then_gives_up(
     assert await runner.run_job(db_pool, job_id) is None
     assert (await video(db_pool, job_id))[0]["status"] == "completed"
 
-    # The same outage, but it lasts.
+    # The same failure, but it lasts.
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
     lasting = await new_job(db_pool, account)
     for _ in range(job_state.MAX_RESTARTS + 1):
@@ -249,23 +251,55 @@ async def test_what_would_fail_again_fails_at_once(
     assert (job["status"], job["error_code"], balance) == ("failed", code, 10)
 
 
-async def test_an_empty_key_keeps_the_video_waiting_for_an_hour_then_says_so(
+@pytest.mark.parametrize(
+    ("stage", "error", "outcome", "asks"),
+    [
+        ("transcribe", TranscriptionHTTPError(503), "provider_unavailable", True),
+        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "internal_error", True),
+        ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
+         "network_unavailable", True),
+        # Our bill is unpaid: there is nothing to ask.
+        ("transcribe", TranscriptionHTTPError(402), "provider_unavailable", False),
+    ],
+)
+async def test_an_outage_never_costs_a_video_one_of_its_restarts(
+    db_pool, account, offline_pipeline, monkeypatch, stage, error, outcome, asks  # noqa: F811
+):
+    """It may last a night, and meet a video sent the day before that has no restart left."""
+    working, answers = getattr(runner, stage), AsyncMock(return_value=False)
+    monkeypatch.setattr(runner, "provider_answers", answers)
+    monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
+    job_id = await new_job(db_pool, account)
+    spent = job_state.MAX_RESTARTS
+    await db_pool.execute(
+        "update jobs set queued_at = now() - interval '1 day', retry_count = $2 where id = $1",
+        job_id, spent,
+    )
+    for _ in range(3):
+        assert await runner.run_job(db_pool, job_id) == outcome
+        job, balance, _ = await video(db_pool, job_id)
+        assert (job["status"], job["retry_count"], balance) == ("queued", spent, 10)
+    assert bool(answers.await_count) is asks
+
+    monkeypatch.setattr(runner, stage, working)
+    assert await runner.run_job(db_pool, job_id) is None
+    assert (await video(db_pool, job_id))[0]["status"] == "completed"
+
+
+async def test_a_video_canceled_during_an_outage_stays_canceled(
     db_pool, account, offline_pipeline, monkeypatch  # noqa: F811
 ):
-    """Our unpaid bill is never the video's fault: restarts are not counted, time is."""
-    monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=TranscriptionHTTPError(402)))
+    """Its owner gives up while we ask the provider: it must not come back to the queue."""
     job_id = await new_job(db_pool, account)
-    for _ in range(job_state.MAX_RESTARTS + 3):
-        assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
-        job, balance, _ = await video(db_pool, job_id)
-        assert (job["status"], job["retry_count"], balance) == ("queued", 0, 10)
-    async with db_pool.acquire() as conn:
-        await conn.execute(
-            "update jobs set queued_at = now() - interval '61 minutes' where id = $1", job_id
-        )
-    assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
-    job, balance, _ = await video(db_pool, job_id)
-    assert (job["status"], job["error_code"], balance) == ("failed", "provider_unavailable", 10)
+
+    async def canceled_meanwhile():
+        await db_pool.execute("update jobs set status = 'canceled' where id = $1", job_id)
+        return False
+
+    monkeypatch.setattr(runner, "provider_answers", canceled_meanwhile)
+    monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=TranscriptionHTTPError(503)))
+    await runner.run_job(db_pool, job_id)
+    assert (await video(db_pool, job_id))[0]["status"] == "canceled"
 
 
 @pytest.mark.parametrize("damage", ["cut off", "unreadable"])

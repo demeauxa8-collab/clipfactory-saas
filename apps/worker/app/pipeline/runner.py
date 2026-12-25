@@ -39,6 +39,7 @@ from ..models import (
     VisionResult,
     is_long_video,
 )
+from ..provider_probe import provider_answers
 from ..providers import (
     AnthropicProvider,
     LLMProvider,
@@ -363,11 +364,6 @@ async def _hold_lease(pool: asyncpg.Pool, *, job_id: str, token: str) -> None:
             )
 
 
-# An unpaid bill on our side never comes from the video: it waits this long in the
-# queue, then fails with a clear sentence.
-_ACCOUNT_REFUSED_PATIENCE_SECONDS = 3600.0
-
-
 async def _end_attempt(
     pool: asyncpg.Pool,
     *,
@@ -384,21 +380,19 @@ async def _end_attempt(
     Otherwise it failed and was refunded. No ``cause`` means the worker was stopped.
     """
     attempt = {"job_id": job_id, "user_id": user_id, "token": token}
-    patience = None
-    restart = cause is None
+    restart = counted = True
     if cause is not None:
-        restart = (
-            provider_unavailable(cause)
-            or network_down(cause)
-            or connection_lost(cause)
-            # A stalled download already took a quarter of an hour: not three times.
-            or (source_blocked(cause) and not download_timed_out(cause))
-        )
-        if account_refused(cause):
-            patience = _ACCOUNT_REFUSED_PATIENCE_SECONDS
+        away = provider_unavailable(cause) or network_down(cause) or connection_lost(cause)
+        # A stalled download already took a quarter of an hour: not three times.
+        restart = away or (source_blocked(cause) and not download_timed_out(cause))
+        # Our bill is unpaid, or nobody answers us at all: no video could be made meanwhile,
+        # and this one does not pay for it with an attempt.
+        counted = not (away and (account_refused(cause) or not await provider_answers()))
     async with pool.acquire() as conn:
-        if restart and await restart_job(conn, **attempt, patience_seconds=patience):
-            log.warning("pipeline.restarted", job_id=job_id, code=code, step=step)
+        if restart and await restart_job(conn, **attempt, counted=counted):
+            log.warning(
+                "pipeline.restarted", job_id=job_id, code=code, step=step, counted=counted
+            )
             return True
         await fail_job(conn, **attempt, code=code, step=step, message=message)
     return False

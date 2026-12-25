@@ -119,6 +119,14 @@ class OpenRouterProvider(LLMProvider):
         except ValueError as exc:
             raise ProviderError(f"non-json response: {exc}", kind="parse") from exc
 
+    async def ping(self, model: str) -> None:
+        """A few words, to know whether anybody answers. It raises like any other question."""
+        await self._post_chat({
+            "model": model,
+            "max_tokens": 16,
+            "messages": [{"role": "user", "content": "Answer with the word yes."}],
+        })
+
     @staticmethod
     def _extract_text(data: dict[str, Any]) -> str:
         choices = data.get("choices") or []
