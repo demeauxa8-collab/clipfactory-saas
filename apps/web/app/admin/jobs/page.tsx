@@ -69,7 +69,7 @@ export default async function AdminJobsPage({
               <th className="px-3 py-3">Source</th>
               <th className="px-3 py-3">Status</th>
               <th className="px-3 py-3 text-right">Dur</th>
-              <th className="px-3 py-3 text-right">Credits</th>
+              <th className="px-3 py-3 text-right">Clips</th>
               <th className="px-3 py-3 text-right">Cost</th>
               <th className="px-3 py-3">Notes</th>
             </tr>

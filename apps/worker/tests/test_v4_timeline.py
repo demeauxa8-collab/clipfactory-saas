@@ -6,6 +6,7 @@ from itertools import pairwise
 import pytest
 from v4_story import CROP, material
 
+from app.pipeline.tracks import looks, read_timeline
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
@@ -59,6 +60,12 @@ def test_the_pictures_cover_the_whole_clip_without_a_hole():
     assert timeline.faults(line) == []
     assert line["pictures"][0]["at"] == 0 and line["pictures"][-1]["until"] == line["duration"]
     assert all(a["until"] == b["at"] for a, b in pairwise(line["pictures"]))
+
+
+@pytest.mark.parametrize("chosen", [None, *looks.LOOKS])
+def test_a_clip_is_written_in_the_look_its_owner_chose_or_in_the_default_one(chosen):
+    line = timeline.build(M, CUT, dressed(plain()), M.faces, None, chosen)
+    assert read_timeline(line).look == (chosen or looks.DEFAULT)
 
 
 def test_a_face_that_does_not_exist_is_told_to_the_editor():

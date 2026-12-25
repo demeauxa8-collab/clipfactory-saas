@@ -16,6 +16,7 @@ import asyncpg
 from ..models import JobContext
 from ..storage import upload_file
 from .job_state import JobStateError
+from .poster import upload_poster
 
 Spans = Sequence[tuple[float, float]]  # seconds of the video, from and to
 SAME_MOMENTS = 0.5  # of what a clip shows is already in the saved ones: it repeats them
@@ -62,6 +63,7 @@ async def store_files(ctx: JobContext, name: str, clip: str, manifest: str) -> S
     ctx.storage_bytes += size + await asyncio.to_thread(
         upload_file, manifest, manifest_key, "application/json"
     )
+    ctx.storage_bytes += await upload_poster(clip, f"{stem}.mp4")
     preview_key = None
     if ctx.on_trial:
         preview_key = f"{stem}.preview.mp4"

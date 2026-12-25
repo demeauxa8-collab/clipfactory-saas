@@ -130,6 +130,7 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
         source_title=row["source_title"],
         source_channel=row["source_channel"],
         target_clip_count=row["target_clip_count"],
+        look=row["look"],
         status=row["status"],
         current_step=row["current_step"],
         duration_seconds=row["duration_seconds"],
@@ -153,7 +154,7 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
 
 _JOB_COLUMNS = """
     id, user_id, campaign_id, series_id, series_position, source_url,
-    source_title, source_channel, target_clip_count, status, current_step,
+    source_title, source_channel, target_clip_count, look, status, current_step,
     duration_seconds, credits_estimated, credits_charged,
     error_code, error_message, failed_step, retry_count,
     transcription_cost_cents, analysis_tokens, vision_frames_count,
@@ -206,15 +207,16 @@ async def create_job(
         row = await conn.fetchrow(
             f"""
             insert into jobs
-              (user_id, campaign_id, source_url, target_clip_count,
+              (user_id, campaign_id, source_url, target_clip_count, look,
                status, current_step, credits_estimated)
-            values ($1, $2, $3, $4, 'queued', 'queued', $5)
+            values ($1, $2, $3, $4, $5, 'queued', 'queued', $6)
             returning {_JOB_COLUMNS}
             """,
             user_id,
             campaign_id,
             source_url,
             payload.target_clip_count,
+            payload.look,
             # Announced now, reserved by the worker once the source is known to be usable.
             min(payload.target_clip_count, balance),
         )

@@ -39,7 +39,7 @@ export default async function AdminOverviewPage() {
             <Card title="Jobs running" value={data.jobs_running.toString()} hint={`${data.jobs_total} total`} />
             <Card title="Failed 30d" value={data.jobs_failed_30d.toString()} hint={`${data.fallback_used_30d} used fallback`} />
             <Card title="Clips generated" value={data.clips_generated.toString()} hint="lifetime" />
-            <Card title="Credits outstanding" value={data.credits_outstanding.toString()} hint="all users sum" />
+            <Card title="Clips still owed" value={data.credits_outstanding.toString()} hint="what every client has left" />
           </div>
 
           <section className="pro-card mt-10 rounded-lg p-6">
