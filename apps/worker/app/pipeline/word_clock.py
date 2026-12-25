@@ -452,8 +452,12 @@ async def true_clock(source: str, transcript: Transcript, *, workdir: str) -> Tr
         max(abs(start - word.start), abs(end - word.end)) > 0.15
         for word, (start, end) in zip(words, times, strict=True)
     )
-    tell = log.info if hearings else log.warning
-    tell("word_clock.set", words=len(words), moved=moved, heard=sorted(hearings), missing=missing)
+    # In most languages macOS has the dictation only. Without it the times are less good.
+    tell = log.info if "dictation" in hearings else log.warning
+    tell(
+        "word_clock.set", words=len(words), moved=moved, missing=missing,
+        heard={name: round(len(heard) / len(words), 2) for name, heard in hearings.items()},
+    )
     return replace(
         transcript,
         words=[

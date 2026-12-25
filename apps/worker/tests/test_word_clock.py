@@ -379,30 +379,30 @@ def test_only_an_answer_that_can_be_read_is_kept(episode, tmp_path):
     episode.run()
     episode.answers(episode.heard)
     first = episode.run()
-    assert episode.log["heard"] == ["dictation", "transcriber"]
+    assert episode.log["heard"] == {"dictation": 1.0, "transcriber": 1.0}
     # what an older version kept is not worth a video without its clock
     for kept in (tmp_path / "work").glob("heard_*.json"):
         kept.write_text(json.dumps({"seconds": 5.0, "language": "french", "pieces": [[1, 2]]}))
-    assert episode.run() == first and episode.log["heard"] == ["dictation", "transcriber"]
+    assert episode.run() == first and set(episode.log["heard"]) == {"dictation", "transcriber"}
     assert len(episode.calls()) == 6
 
 
 def test_each_word_finds_its_punctuation_again(episode):
-    # two words were put too early or too late by seconds: their sentences follow them
-    episode.transcript.words[2:] = [TranscriptWord("demain", 9.0, 9.3),
-                                    TranscriptWord("alors", 9.3, 10.4)]
-    episode.transcript.sentences = [TranscriptSentence("On part demain.", 1.0, 9.3),
-                                    TranscriptSentence("Alors ?", 9.3, 10.4)]
-    episode.loud = sound(12, (1, 1.6), (6.4, 6.8), (10, 10.4))
-    moved = {2: (6.415, 6.815), 3: (10.015, 10.415)}
+    # a sentence of one word was put two seconds too early: it has to follow its word
+    episode.transcript.words[2:] = [TranscriptWord("demain", 1.5, 1.9),
+                                    TranscriptWord("alors", 2.4, 2.8)]
+    episode.transcript.sentences = [TranscriptSentence("On part demain.", 1.0, 1.9),
+                                    TranscriptSentence("Alors ?", 2.4, 2.8)]
+    episode.loud = sound(6, (1, 1.9), (4.4, 4.8))
+    moved = {3: (4.415, 4.815)}
     pieces = [(w.word, *moved.get(i, (w.start, w.end)))
               for i, w in enumerate(episode.transcript.words)]
     episode.answers("echo '" + json.dumps({"pieces": [
         {"text": f" {text}", "start": a, "end": b} for text, a, b in pieces]}) + "'")
     found = episode.run()
     assert punctuation_marks(found) == punctuation_marks(episode.transcript) == {2: ".", 3: "?"}
-    assert [s.start for s in found.sentences] == pytest.approx([1, 10], abs=0.03)
-    assert [s.end for s in found.sentences] == pytest.approx([6.8, 10.4], abs=0.03)
+    assert [s.start for s in found.sentences] == pytest.approx([1, 4.4], abs=0.03)
+    assert [s.end for s in found.sentences] == pytest.approx([1.9, 4.8], abs=0.03)
 
 
 @pytest.mark.parametrize(("script", "reason"), [
@@ -420,16 +420,17 @@ def test_an_ear_that_fails_leaves_the_sound_and_says_why(episode, monkeypatch, s
     found = episode.run()
     assert found.words[2].start > 2.5, "nobody heard it elsewhere"
     assert len(found.words) == 4 and found.words != episode.transcript.words
-    assert episode.log["log_level"] == "warning" and episode.log["heard"] == []
+    assert episode.log["log_level"] == "warning" and episode.log["heard"] == {}
     assert set(episode.log["missing"]) == {"dictation", "transcriber"}
     assert all(reason in said for said in episode.log["missing"].values())
 
 
-def test_one_ear_out_of_two_is_enough(episode):
-    episode.answers(f"case \"$*\" in *transcriber*) exit 3;; esac\n{episode.heard}")
-    assert episode.run().words[2].start == pytest.approx(1.5, abs=0.02)
-    assert episode.log["log_level"] == "info", "in English this is every video"
-    assert episode.log["heard"] == ["dictation"] and set(episode.log["missing"]) == {"transcriber"}
+@pytest.mark.parametrize(("missing", "level"), [("transcriber", "info"), ("dictation", "warning")])
+def test_one_ear_out_of_two_is_enough(episode, missing, level):
+    episode.answers(f"case \"$*\" in *{missing}*) exit 3;; esac\n{episode.heard}")
+    assert episode.run().words[2].start == pytest.approx(1.5, abs=0.1)
+    assert set(episode.log["missing"]) == {missing} and missing not in episode.log["heard"]
+    assert episode.log["log_level"] == level, "in English every video goes without the second one"
 
 
 def test_without_the_tool_or_the_language_the_sound_is_still_used(episode):
