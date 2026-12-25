@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
 
 from app import auth
+from app.settings import Settings
 
 SHARED = "fixture-" + "not-a-secret-but-long-enough"
 OURS, THEIRS = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
@@ -82,6 +83,21 @@ async def test_the_others_are_answered_while_supabase_gives_its_keys(monkeypatch
     await asyncio.sleep(0.05)
     assert not asked.done()
     assert (await asked).user_id == request.state.user_id == "someone"
+
+
+def test_a_shared_secret_cut_short_stops_the_api_and_says_what_to_do():
+    """Half of it pasted: better a service that says so than one that signs nobody in."""
+    others = dict.fromkeys((
+        "database_url", "supabase_url", "supabase_service_role_key", "openai_api_key",
+        "anthropic_api_key", "stripe_secret_key", "stripe_webhook_secret",
+        "stripe_starter_price_id", "r2_account_id", "r2_access_key_id", "r2_secret_access_key",
+        "r2_endpoint_url",
+    ), "filled")
+    with pytest.raises(ValueError, match=r"13 characters.*copy it whole.*leave it") as stopped:
+        Settings(_env_file=None, supabase_jwt_secret="half-a-secret", **others)
+    assert "half-a-secret" not in str(stopped.value)  # it goes to a log
+    for secret in ("", SHARED):
+        assert Settings(_env_file=None, supabase_jwt_secret=secret, **others)
 
 
 def refused(signed: str) -> None:

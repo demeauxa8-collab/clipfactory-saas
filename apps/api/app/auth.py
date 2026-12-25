@@ -10,10 +10,8 @@ import jwt
 from fastapi import HTTPException, Request, status
 from jwt import PyJWKClient
 
-from .settings import get_settings
+from .settings import SHARED_SECRET_BYTES, get_settings
 
-# As long as the signature it makes (RFC 7518): anybody can guess an empty one.
-SHARED_SECRET_BYTES = 32
 KEYS_TIMEOUT_SECONDS = 5
 
 
