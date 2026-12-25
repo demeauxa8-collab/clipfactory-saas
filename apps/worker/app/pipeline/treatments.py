@@ -109,7 +109,11 @@ def treating_shot(index: int) -> Iterator[None]:
 
 @dataclass(frozen=True)
 class ZoomKey:
-    """The camera reaches ``scale`` from this word on, and stays until the next key."""
+    """The camera reaches ``scale`` from this word on, and stays until the next key.
+
+    One word can carry two keys, a jump (cut or punch) then a slow push: the
+    picture lands on a scale and drifts from there.
+    """
 
     at_word_id: int
     scale: float  # 1.0 to 1.30, on top of the framing
@@ -325,8 +329,10 @@ def check_treatment(
             or PUNCH_EASE_MS[0] <= key.ease_ms <= PUNCH_EASE_MS[1]
             or PUSH_EASE_MS[0] <= key.ease_ms <= PUSH_EASE_MS[1]
         ), "zoom_ease")
-    ids = [key.at_word_id for key in t.zooms]
-    require(ids == sorted(set(ids)), "zoom_order")
+    for before, after in itertools.pairwise(t.zooms):
+        jump_then_push = before.ease_ms <= PUNCH_EASE_MS[1] and after.ease_ms >= PUSH_EASE_MS[0]
+        require(before.at_word_id < after.at_word_id
+                or (before.at_word_id == after.at_word_id and jump_then_push), "zoom_order")
 
     require(all(spoken(word_id) for word_id in t.muted_word_ids), "muted_word")
     require(len(set(t.muted_word_ids)) == len(t.muted_word_ids), "muted_word")
@@ -411,14 +417,28 @@ def _compile_zooms(
 ) -> tuple[CompiledZoom, ...]:
     zooms: list[CompiledZoom] = []
     minimum_gap = _frames(MIN_ZOOM_KEY_GAP_MS, fps)
+    jumped_at: int | None = None  # the last cut or punch, and where it has landed
+    landed_at = 0
     for key in keys:
-        # A move on the first word opens the shot: a few frames at another scale
-        # before it would read as a second cut.
-        at = 0 if key.at_word_id == first_word_id else words[key.at_word_id].in_frame
-        if zooms and at - zooms[-1].at_frame < minimum_gap:
+        at = words[key.at_word_id].in_frame
+        # A move on the first word opens the shot, and so does a cut within its first
+        # frames: a few frames at another scale would read as a second cut.
+        if key.at_word_id == first_word_id or not (zooms or key.ease_ms or at >= minimum_gap):
+            at = 0
+        ease = _frames(key.ease_ms, fps) if key.ease_ms else 0
+        last = zooms[-1] if zooms else None
+        if key.ease_ms >= PUSH_EASE_MS[0]:
+            at = max(at, landed_at)
+            if last is not None and last.at_frame == at and not last.ease_frames:
+                zooms[-1] = CompiledZoom(at, ease, last.target, key.scale)
+                continue
+        else:
+            if jumped_at is not None and at - jumped_at < minimum_gap:
+                raise TreatmentRejected("zoom_keys_too_close")
+            jumped_at, landed_at = at, at + ease
+        if (last is not None and at <= last.at_frame) or at >= spoken_frames:
             raise TreatmentRejected("zoom_keys_too_close")
         start = scale_at(zooms, at - 1, fps=fps) if at else 1.0
-        ease = _frames(key.ease_ms, fps) if key.ease_ms else 0
         zooms.append(CompiledZoom(at, ease, round(start, 5) if ease else key.scale, key.scale))
     if hold_frames:
         start = scale_at(zooms, spoken_frames - 1, fps=fps)
@@ -617,9 +637,9 @@ def plan_sounds(
     """Every sound of the clip: asked for, or carried by another tool.
 
     ``seconds`` gives the length of each sound of the pack. The bleep of a muted
-    word always plays: without it the voice just drops out. The others enter by
-    importance, never within MIN_SOUND_GAP_MS of one already in, until the
-    budget is spent.
+    word always plays, on top of the budget: without it the voice just drops out.
+    The others enter by importance, never within MIN_SOUND_GAP_MS of one already
+    in, until the budget is spent.
     """
     cues: list[_Cue] = []
     for index, clock in enumerate(clocks):
@@ -634,7 +654,7 @@ def plan_sounds(
     )
     for cue in ranked:
         close = any(abs(cue.moment_ms - other.moment_ms) < MIN_SOUND_GAP_MS for other in kept)
-        if close or len(kept) >= budget:
+        if close or sum(other.sound.kind != BLEEP for other in kept) >= budget:
             dropped.append(DroppedSound(
                 cue.sound.kind, cue.sound.shot_id, cue.moment_ms,
                 "too_close" if close else "budget",

@@ -45,7 +45,7 @@ class ClipRejected(ValueError):
 
 @dataclass(frozen=True)
 class DeliveredClip:
-    prepared: PreparedV2Edit
+    prepared: PreparedV2Edit | None  # None when a timeline was rendered (timeline_render.py)
     quality: RenderQualityReport
     output_path: str
     manifest_path: str
@@ -56,6 +56,17 @@ class DeliveredClip:
 def file_sha256(path: str) -> str:
     with open(path, "rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write_manifest(output: Path, manifest: dict, extra: dict | None) -> str:
+    """The sidecar of a clip, with the evidence of the caller, which replaces nothing."""
+    for key, value in (extra or {}).items():
+        if key in manifest:
+            raise ClipRejected(f"manifest_key_conflict:{key}")
+        manifest[key] = value
+    path = output.with_suffix(".manifest.json")
+    path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+    return str(path)
 
 
 def transcript_sha256(transcript: Transcript) -> str:
@@ -377,15 +388,7 @@ async def render_prepared_candidate(
         "render": render_log,
         "hook_overlay": hook,
     }
-    for key, value in (extra_manifest or {}).items():
-        if key in manifest:
-            raise ClipRejected(f"manifest_key_conflict:{key}")
-        manifest[key] = value
-    manifest_path = output.with_suffix(".manifest.json")
-    manifest_path.write_text(
-        json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-    )
     return DeliveredClip(
-        prepared, quality, str(output), str(manifest_path),
+        prepared, quality, str(output), write_manifest(output, manifest, extra_manifest),
         quality.duration_seconds or intended, digest,
     )
