@@ -43,7 +43,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
         <PageTitle
           title={title}
           meta={
-            running ? t("ws.series.order") : t("ws.series.sent", { when: formatRelative(series.created_at, locale) })
+            running ? t("ws.series.order") : t("ws.video.launched", { when: formatRelative(series.created_at, locale) })
           }
         />
         <div className="mt-6">

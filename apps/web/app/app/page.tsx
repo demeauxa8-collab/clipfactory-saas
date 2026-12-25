@@ -40,6 +40,7 @@ export default async function HomePage({ searchParams }: Props) {
       campaigns={campaigns.filter((campaign) => campaign.origin === "owner").map(({ id, name }) => ({ id, name }))}
       admission={account.admission}
       plan={account.starter}
+      lastLook={videos[0]?.look}
       running={running}
       quiet={choosing}
     />

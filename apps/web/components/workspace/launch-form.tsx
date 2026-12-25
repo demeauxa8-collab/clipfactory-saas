@@ -3,6 +3,7 @@
 import * as React from "react";
 import { LinkIcon, PlusIcon, XIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
+import { LookChoice } from "@/components/workspace/look-choice";
 import { VideoThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import {
@@ -18,6 +19,7 @@ import { useLaunch } from "@/components/workspace/use-launch";
 import { useI18n } from "@/lib/i18n/client";
 import { clipsPerVideo, knownRefusal, type Admission } from "@/lib/workspace/admission";
 import { linksIn, withScheme } from "@/lib/workspace/links";
+import type { Look } from "@/lib/workspace/looks";
 import { youtubeId } from "@/lib/workspace/video";
 
 type Props = {
@@ -27,6 +29,8 @@ type Props = {
   campaigns?: Array<{ id: string; name: string }>;
   admission: Admission;
   plan: PaywallPlan | null;
+  /** How the last video was written: the same is offered for the next one. */
+  lastLook?: Look | null;
   /** A video is being made: the next one waits for it. */
   running?: boolean;
   /** Something else on the page comes first, until there is a link here. */
@@ -37,7 +41,15 @@ type Props = {
  * One link, a few choices, one button. A pasted sentence leaves its link here, a pasted
  * list fills one line each. After @bollard/url-input.
  */
-export function LaunchForm({ campaignId, campaigns = [], admission, plan, running = false, quiet = false }: Props) {
+export function LaunchForm({
+  campaignId,
+  campaigns = [],
+  admission,
+  plan,
+  lastLook,
+  running = false,
+  quiet = false,
+}: Props) {
   const { t } = useI18n();
   const [campaign, setCampaign] = React.useState(campaignId ?? "");
   const launch = useLaunch({ campaignId: campaign || undefined, admission, plan });
@@ -45,6 +57,7 @@ export function LaunchForm({ campaignId, campaigns = [], admission, plan, runnin
   const clipLimit = clipsPerVideo(admission);
   const [links, setLinks] = React.useState([""]);
   const [clipCount, setClipCount] = React.useState(clipLimit);
+  const [look, setLook] = React.useState<Look>(lastLook ?? "brut");
   const [invalid, setInvalid] = React.useState<number | null>(null);
   const formId = React.useId();
   const refusal = knownRefusal(admission);
@@ -73,17 +86,17 @@ export function LaunchForm({ campaignId, campaigns = [], admission, plan, runnin
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (refusal && plan) return launch.openPaywall(refusal.paywall);
-    const urls = links.map(withScheme);
+    // Typed or dictated, the link can still be inside a sentence.
+    const urls = links.map((link) => linksIn(link)[0] ?? withScheme(link));
     for (const [index, url] of urls.entries()) {
       if (!url) return refuse(index, t("ws.launch.missing"));
       if (!URL.canParse(url)) return refuse(index, t("ws.launch.invalid"));
       if (urls.indexOf(url) !== index) return refuse(index, t("ws.launch.duplicate"));
     }
-    void launch.launch(urls, clipCount);
+    void launch.launch(urls, clipCount, look);
   }
 
   const several = links.length > 1;
-  const chooses = clipLimit > 1 || campaigns.length > 0;
   return (
     <form onSubmit={handleSubmit} noValidate aria-label={t("ws.launch.name")}>
       <div className="space-y-3">
@@ -142,7 +155,8 @@ export function LaunchForm({ campaignId, campaigns = [], admission, plan, runnin
         ) : null}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
+      <div className="mt-5 flex flex-wrap gap-x-6 gap-y-4">
+        <LookChoice name={`${formId}-look`} value={look} onChange={setLook} />
         {clipLimit > 1 ? (
           <Segmented
             legend={t("ws.launch.clips")}
@@ -177,7 +191,7 @@ export function LaunchForm({ campaignId, campaigns = [], admission, plan, runnin
           size="lg"
           variant={quiet && !links.some(Boolean) ? "outline" : "default"}
           disabled={launch.busy}
-          className={chooses ? "md:ml-auto max-md:w-full" : "max-md:w-full"}
+          className="self-end max-md:w-full md:ml-auto"
         >
           {launch.busy
             ? t("ws.launch.busy")

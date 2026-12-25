@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { CheckIcon, CircleCheckIcon, PlusIcon } from "lucide-react";
+import { CircleCheckIcon, PlusIcon } from "lucide-react";
 import { ProductMark } from "@/components/product/product-primitives";
+import { RadioMark } from "@/components/workspace/ui/radio-mark";
 import { useI18n } from "@/lib/i18n/client";
 import { APP_THEMES, DEFAULT_THEME, type AppTheme } from "@/lib/workspace/theme";
 import { cn } from "@/lib/utils";
@@ -51,15 +52,7 @@ export function ThemePicker({
               <Preview theme={theme} />
             </span>
             <span className="mt-2 flex items-start gap-2 max-md:gap-1.5">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border",
-                  value === theme ? "border-primary bg-primary text-primary-foreground" : "border-input",
-                )}
-              >
-                {value === theme ? <CheckIcon className="size-3" strokeWidth={3} /> : null}
-              </span>
+              <RadioMark checked={value === theme} className="mt-0.5" />
               <span className="min-w-0 text-[14px] leading-snug">
                 <span className="font-medium">{t(`ws.theme.names.${theme}`)}</span>
                 {notes ? (

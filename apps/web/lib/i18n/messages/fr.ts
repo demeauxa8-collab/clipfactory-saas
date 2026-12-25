@@ -109,6 +109,8 @@ export const fr = {
       },
     },
     launch: {
+      look: "Style des textes",
+      looks: { brut: "Brut", etiquettes: "Étiquettes", surligne: "Surligné" },
       name: "Nouvelle vidéo",
       lead: "On regarde toute la vidéo et on monte les clips de cette campagne.",
       link: "Lien de la vidéo YouTube",
@@ -142,7 +144,7 @@ export const fr = {
       },
     },
     video: {
-      launched: "lancée {when}",
+      launched: "Lancée {when}",
       progress: "Avancement",
       leave: "Tu peux quitter cette page, l'analyse continue.",
       lost: "Le suivi en direct est coupé. Dernier état connu affiché ; nouvel essai automatique.",
@@ -155,7 +157,6 @@ export const fr = {
       canceledBody: "Rien n'a été débité. Relance-la quand tu veux.",
     },
     series: {
-      sent: "Lancée {when}",
       title: { one: "Série de {count} vidéo", other: "Série de {count} vidéos" },
       order: "Traitées l'une après l'autre. Un échec n'arrête pas les suivantes.",
     },

@@ -73,9 +73,9 @@ export default async function VideoPage({ params }: Props) {
           meta={
             <>
               {[
+                t("ws.video.launched", { when: formatRelative(video.queued_at, locale) }),
                 video.source_channel,
                 video.duration_seconds ? formatLength(Number(video.duration_seconds)) : null,
-                t("ws.video.launched", { when: formatRelative(video.queued_at, locale) }),
               ]
                 .filter(Boolean)
                 .join(" · ")}

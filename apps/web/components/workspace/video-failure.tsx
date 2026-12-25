@@ -12,14 +12,14 @@ import type { Video } from "@/lib/workspace/queries";
 
 type FailedVideo = Pick<
   Video,
-  "campaign_id" | "source_url" | "status" | "target_clip_count" | "error_code" | "error_message"
+  "campaign_id" | "source_url" | "status" | "target_clip_count" | "look" | "error_code" | "error_message"
 >;
 
 function useRetry(video: FailedVideo, admission: Admission, plan: PaywallPlan | null) {
   const launch = useLaunch({ campaignId: video.campaign_id ?? undefined, admission, plan });
   return {
     ...launch,
-    retry: () => launch.launch([video.source_url], Math.min(video.target_clip_count, admission.maxClips)),
+    retry: () => launch.launch([video.source_url], Math.min(video.target_clip_count, admission.maxClips), video.look),
   };
 }
 

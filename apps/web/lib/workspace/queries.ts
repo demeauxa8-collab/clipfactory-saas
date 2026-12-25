@@ -8,6 +8,7 @@ import {
   type Vote,
 } from "@/lib/workspace/clip";
 import { readDossier, type Dossier } from "@/lib/workspace/dossier";
+import type { Look } from "@/lib/workspace/looks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Server reads of the signed-in app, under the caller's RLS. A failed read
@@ -53,6 +54,8 @@ export type Video = {
   status: string;
   current_step: string | null;
   target_clip_count: number;
+  /** How its clips are written; null when nobody chose. */
+  look: Look | null;
   duration_seconds: number | null;
   credits_charged: number | null;
   error_code: string | null;
@@ -80,7 +83,7 @@ export type VideoWithClips = Video & {
 };
 
 const VIDEO_COLUMNS =
-  "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position";
+  "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, look, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position";
 const CLIP_COLUMNS =
   "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments, chosen_version";
 const CLIP_ORDER = [

@@ -56,7 +56,13 @@ export default async function CampaignPage({ params, searchParams }: Props) {
 
   const running = videos.some((video) => RUNNING_STATUSES.has(video.status));
   const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
-  const form = { campaignId: id, admission: account.admission, plan: account.starter, running };
+  const form = {
+    campaignId: id,
+    admission: account.admission,
+    plan: account.starter,
+    lastLook: videos[0]?.look,
+    running,
+  };
   const base = `/app/campaigns/${id}`;
 
   return (

@@ -14,6 +14,7 @@ import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
 import type { Admission } from "@/lib/workspace/admission";
+import type { Look } from "@/lib/workspace/looks";
 
 /** Starts one video or a series, and opens the paywall when the answer is a plan. */
 export function useLaunch({
@@ -33,7 +34,7 @@ export function useLaunch({
   const [error, setError] = React.useState<DescribedError | null>(null);
   const [paywall, setPaywall] = React.useState<{ reason: PaywallReason; source?: string } | null>(null);
 
-  async function launch(urls: string[], clipCount: number) {
+  async function launch(urls: string[], clipCount: number, look: Look | null) {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -49,6 +50,7 @@ export function useLaunch({
         json: {
           ...(campaignId ? { campaign_id: campaignId } : {}),
           target_clip_count: clipCount,
+          look,
           ...(single ? { source_url: urls[0] } : { source_urls: urls }),
         },
       });

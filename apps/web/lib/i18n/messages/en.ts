@@ -109,6 +109,8 @@ export const en: Messages = {
       },
     },
     launch: {
+      look: "Text style",
+      looks: { brut: "Plain", etiquettes: "Labels", surligne: "Highlighted" },
       name: "New video",
       lead: "We watch the whole video and edit the clips of this campaign.",
       link: "Link of the YouTube video",
@@ -142,7 +144,7 @@ export const en: Messages = {
       },
     },
     video: {
-      launched: "started {when}",
+      launched: "Started {when}",
       progress: "Progress",
       leave: "You can leave this page, the analysis keeps going.",
       lost: "Live updates are down. Showing the last known state; retrying on its own.",
@@ -155,7 +157,6 @@ export const en: Messages = {
       canceledBody: "Nothing was charged. Start it again whenever you want.",
     },
     series: {
-      sent: "Sent {when}",
       title: { one: "Series of {count} video", other: "Series of {count} videos" },
       order: "Handled one after the other. A failure does not stop the next ones.",
     },

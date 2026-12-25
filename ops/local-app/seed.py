@@ -190,7 +190,8 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                     hours: float = 5, duration: int | None = 812, error: str | None = None,
                     message: str | None = None, stories: list[Story] = STREAM, clips: int = 3,
                     choices: tuple[int | None, ...] = (), dossier: dict[str, Any] | None = None,
-                    series: str | None = None, position: int | None = None) -> None:
+                    series: str | None = None, position: int | None = None,
+                    look: str = "brut") -> None:
         """``choices``, clip by clip: the version its owner keeps, 0 for neither, None for not yet."""
         nonlocal counter
         counter += 1
@@ -207,15 +208,15 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                                  target_clip_count, status, current_step, duration_seconds,
                                  credits_estimated, credits_charged, error_code, error_message,
                                  failed_step, queued_at, started_at, finished_at, series_id,
-                                 series_position, dossier)
+                                 series_position, dossier, look)
                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6, $10, $11, $12, $13, $14, $15, $16,
-                       $17, $18, $19::jsonb)
+                       $17, $18, $19::jsonb, $20)
                returning id""",
             user, campaign_id, url, title, channel if title else None, clips, status, step or status,
             duration, charged, error, message, step if status == "failed" else None, queued,
             None if status == "queued" else queued + timedelta(seconds=20),
             queued + timedelta(minutes=19) if ended else None, series, position,
-            json.dumps(dossier) if dossier else None))
+            json.dumps(dossier) if dossier else None, look))
         for idx in range(clips if status == "completed" else 0):
             story = stories[(idx + counter) % len(stories)]
             files = [media[(counter + idx * 2 + n) % len(media)] if media else "missing.mp4"
@@ -271,7 +272,7 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
     await video(user, "Un an de stream : les chiffres, les soirs vides et ce que je referais autrement si "
                 "je recommençais demain", hours=3, dossier=DOSSIER)
     await video(user, "Je laisse le chat choisir ma journée", status="analyzing", step="edit_tell",
-                hours=0.2)
+                hours=0.2, look="etiquettes")
     # A clip of 13 passages, its other version of 14.
     user = await account("montage", plan="starter", clips=9)
     await video(user, "Libraire dans un garage", channel="Arrière-boutique", stories=[LONG], clips=1,
