@@ -92,7 +92,7 @@ class DiskRoom:
 
     async def is_low(self) -> bool:
         settings = get_settings()
-        floor = settings.min_free_disk_gb * 1e9
+        floor = settings.min_free_disk_gb * settings.worker_concurrency * 1e9
         try:
             free = self._free()
         except OSError as exc:

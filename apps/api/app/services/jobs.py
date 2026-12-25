@@ -264,8 +264,8 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
 async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
     """How many videos go before this one, in the order the worker follows.
 
-    One is made at a time: the current one, then the sources of series, then single
-    videos (paid accounts first, those restarted too often last, oldest first).
+    Those being made, then the sources of series, then single videos (paid accounts
+    first, those restarted too often last, oldest first).
     """
     ahead = await conn.fetchval(
         """

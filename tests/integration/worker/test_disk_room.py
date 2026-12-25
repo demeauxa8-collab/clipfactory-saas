@@ -53,7 +53,7 @@ def mac(db_pool, account, tmp_path, monkeypatch):
     work = tmp_path / "work"
     work.mkdir()
     settings = SimpleNamespace(
-        worker_tmp_dir=str(work), kept_sources_dir="", min_free_disk_gb=0.01,
+        worker_tmp_dir=str(work), kept_sources_dir="", min_free_disk_gb=0.01, worker_concurrency=1,
         disk_cleaning_enabled=True)
     bench = Mac(db_pool, account, work, settings)
     monkeypatch.setattr(disk_room, "get_settings", lambda: settings)
@@ -79,6 +79,14 @@ async def test_what_a_video_left_goes_once_it_is_over_and_never_before(mac, wher
     # Written down one by one, with what it gave back; an emptied folder goes too.
     assert sorted(line["mb"] for line in told if line["event"] == "worker.disk.removed") == [1] * 3
     assert not any(left[status].parents[1].exists() for status in OVER)
+
+
+@pytest.mark.parametrize(("at_once", "low"), [(1, False), (2, True), (3, True)])
+async def test_there_must_be_room_for_each_video_made_at_once(mac, at_once, low):
+    """They start one after the other: the first must not count on the room of the second."""
+    mac.settings.worker_concurrency = at_once
+    mac.leave(15)  # the floor is 10 for a video
+    assert await DiskRoom(mac.pool).is_low() is low
 
 
 async def test_a_kept_source_is_also_found_where_the_setting_puts_it(mac, tmp_path):
