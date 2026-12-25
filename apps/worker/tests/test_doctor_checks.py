@@ -133,6 +133,15 @@ def test_a_missing_or_broken_native_tool_warns_and_never_fails(tmp_path):
     assert "WARN" in checks.native_tool_state(tool, broken, "no faces")
 
 
+def test_a_language_macos_took_away_is_named():
+    both = "ok, hears de (1 of 2 models), en (1 of 2 models), fr (2 of 2 models)"
+    assert checks.heard_languages(both) == both
+    alone = checks.heard_languages("ok, hears en (1 of 2 models)")
+    assert "WARN" in alone and "French" in alone and "English" not in alone
+    absent = "WARN: not built, only the editor needs it"
+    assert checks.heard_languages(absent) == absent, "one reason is enough"
+
+
 def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
     tool = tmp_path / "facemap"
 

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
+    heard_languages,
     native_tool_state,
     pinned_yt_dlp_version,
     service_health,
@@ -367,8 +368,9 @@ if __name__ == "__main__":
         "the worker does not start" if editor else "clips are framed without it", required=editor))
     check("Sound map", lambda: native_tool_state(
         WORKER_DIR / "native/bin/soundmap", run, "the sound marks miss the laughs"))
-    check("Word map", lambda: native_tool_state(
-        WORKER_DIR / "native/bin/wordmap", run, "clips are cut on the times of the transcription"))
+    check("Word map", lambda: heard_languages(native_tool_state(
+        WORKER_DIR / "native/bin/wordmap", run,
+        "the worker does not start" if editor else "only the editor needs it", required=editor)))
     check("yt-dlp", yt_dlp_freshness_check)
     check("YouTube", youtube_check)
     check("Services", services_check)

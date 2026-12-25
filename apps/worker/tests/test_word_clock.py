@@ -13,7 +13,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from app.models import Transcript, TranscriptSentence, TranscriptWord
-from app.pipeline import sound_marks, word_clock
+from app.pipeline import asr_chunks, sound_marks, word_clock
 from app.pipeline.phrases import punctuation_marks
 from app.pipeline.v4.loudness import Loudness
 from app.pipeline.word_clock import Time, Word
@@ -225,14 +225,23 @@ def test_an_ear_lost_from_end_to_end_says_nothing_of_the_transcription():
     assert found[20] == near(*true[20][1:])
 
 
-def test_two_chunks_of_a_long_video_are_each_put_right():
-    # two providers served them: one runs early, the other late
-    true, alone = speech(600), {"1100", "1290", "1310", "1500"}
-    words = [*late(true[:300], -0.12), *late(true[300:], 0.05)]
+def test_the_words_on_each_side_of_a_joint_are_put_right():
+    """A long sound is transcribed in chunks (asr_chunks.py), by providers whose times do not run
+    alike: here one is early and the other late, and both heard the twelve seconds they share."""
+    true, cut = speech(600), 91.0
+
+    def chunk(words, own):
+        found = [TranscriptWord(*word) for word in late(words, own)]
+        return Transcript("", found, language="fr", sentences=[
+            TranscriptSentence(" ".join(w.word for w in found), found[0].start, found[-1].end)])
+
+    joined, _ = asr_chunks.join(chunk(true[:320], -0.12), chunk(true[280:], 0.05), cut)
+    words = [Word(word.word, word.start, word.end) for word in joined.words]
+    assert [word.text for word in words] == [word.text for word in true]
+    alone = {"1200", "1290", "1310", "1400"}  # only the transcription heard these
     heard = [word for word in late(true, DICTATION) if word.text not in alone]
     found = times(words, sound(200, (0.5, 190)), dictation=heard)
-    assert all(time == near(word.start, word.end)
-               for word, time in zip(true, found, strict=True) if word.text in alone)
+    assert all(time == near(word.start, word.end) for word, time in zip(true, found, strict=True))
 
 
 def test_an_ear_that_loses_the_time_for_a_while_takes_no_word_along():

@@ -110,3 +110,12 @@ def native_tool_state(
     if required:
         raise CheckError(f"{missing}, {without}")
     return f"WARN: {missing}, {without}"
+
+
+def heard_languages(detail: str) -> str:
+    """The word tool names the languages it hears, "fr (2 of 2 models)". macOS gives and takes
+    their models by itself: a video in another language is cut on less precise times."""
+    deaf = [name for code, name in (("fr", "French"), ("en", "English")) if f"{code} (" not in detail]
+    if "WARN" in detail or not deaf:
+        return detail
+    return f"{detail} WARN: no model of {' nor '.join(deaf)} on this Mac, its videos are cut less well"

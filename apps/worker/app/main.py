@@ -16,7 +16,7 @@ from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
-from .pipeline.v4.ready import require_face_tool
+from .pipeline.v4.ready import require_tools
 from .series_queue import claim_next_series_job
 from .settings import get_settings
 from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
@@ -186,7 +186,7 @@ async def main() -> None:
             pass
 
     if settings.selection_method == "v4":
-        await require_face_tool(settings)
+        await require_tools(settings)
     state_dir = settings.worker_state_dir or os.path.join(settings.worker_tmp_dir, ".state")
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:
