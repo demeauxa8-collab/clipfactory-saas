@@ -243,17 +243,28 @@
   }
 }
 
+/* Too narrow for both: the line to drag comes before the figures. */
+@container (max-width: 17rem) {
+  .time {
+    display: none;
+  }
+}
+
+/* Under a finger: larger targets, which leave less room for the figures. */
 @media (pointer: coarse) {
   .iconButton {
     height: 2.75rem;
     width: 2.75rem;
   }
-}
 
-/* Too narrow for both: the line to drag comes before the figures. */
-@container (max-width: 17rem) {
-  .time {
-    display: none;
+  .range {
+    height: 2.75rem;
+  }
+
+  @container (max-width: 20rem) {
+    .time {
+      display: none;
+    }
   }
 }
 

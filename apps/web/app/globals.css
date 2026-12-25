@@ -121,8 +121,8 @@ body::before {
   position: fixed;
   z-index: 1000;
   top: 0.75rem;
-  left: 0.75rem;
-  padding: 0.65rem 0.9rem;
+  left: 1rem;
+  padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-foreground);
