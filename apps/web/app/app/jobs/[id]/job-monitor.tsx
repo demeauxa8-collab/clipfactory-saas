@@ -10,9 +10,12 @@ import {
   ProductPanel,
   ProductStatus,
 } from "@/components/product/product-primitives";
-import { apiFetch } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { ApiError, apiFetch } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import type { MessageKey, Translator } from "@/lib/i18n/translate";
+import { describeWait, type JobWaiting } from "@/lib/job-wait";
 
 import styles from "./job-monitor.module.css";
 
@@ -41,9 +44,13 @@ type JobView = {
     error_code: string | null;
     error_message: string | null;
   };
+  clips: unknown[];
+  waiting: JobWaiting | null;
 };
 
 const POLL_INTERVAL_MS = 5000;
+// SWR's own retries back off to twenty minutes: long after we are back, the page would not know.
+const RETRY_INTERVAL_MS = 10000;
 const TIMELINE_TRANSITION = {
   type: "spring" as const,
   stiffness: 250,
@@ -55,29 +62,41 @@ export function JobMonitor({
   jobId,
   initialStatus,
   initialStep,
+  initialReady,
+  clipCount,
 }: {
   jobId: string;
   initialStatus: string;
   initialStep: string | null;
+  /** Clips the page already shows. */
+  initialReady: number;
+  clipCount: number;
 }) {
   const router = useRouter();
   const { t } = useI18n();
   const reduceMotion = Boolean(useReducedMotion());
   const isTerminal = (status: string) =>
     ["completed", "failed", "canceled"].includes(status);
-  const { data, error, isLoading } = useSWR<JobView>(
+  const { data, error, isLoading, mutate } = useSWR<JobView>(
     isTerminal(initialStatus) ? null : `/jobs/${jobId}`,
     (path: string) => apiFetch<JobView>(path),
     {
       refreshInterval: (latest) =>
         isTerminal(latest?.job.status ?? initialStatus) ? 0 : POLL_INTERVAL_MS,
       revalidateOnFocus: false,
+      onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
+        window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
+      },
     },
   );
 
   const status = data?.job.status ?? initialStatus;
   const step = data?.job.current_step ?? initialStep;
-  const failed = status === "failed" || status === "canceled";
+  const canceled = status === "canceled";
+  const failed = status === "failed" || canceled;
+  const queued = status === "queued";
+  const ready = data?.clips.length ?? initialReady;
+  const serverDown = error instanceof ApiError && error.status >= 500;
   const activeKey = failed ? phaseForStep(step) : status;
   const activeIndex = Math.max(
     0,
@@ -94,6 +113,44 @@ export function JobMonitor({
     }
   }, [status, router]);
 
+  // A clip can be watched while the others are being made.
+  const shownReady = React.useRef(initialReady);
+  React.useEffect(() => {
+    if (ready > shownReady.current) {
+      shownReady.current = ready;
+      router.refresh();
+    }
+  }, [ready, router]);
+
+  const [canceling, setCanceling] = React.useState(false);
+  const [cancelError, setCancelError] = React.useState<string | null>(null);
+  async function cancel() {
+    setCanceling(true);
+    setCancelError(null);
+    try {
+      await apiFetch(`/jobs/${jobId}/cancel`, { method: "POST" });
+    } catch (caught) {
+      setCancelError(describeApiError(caught, t).message);
+    }
+    await mutate();
+    setCanceling(false);
+  }
+
+  const detail = queued
+    ? describeWait({ step, waiting: data?.waiting, unreachable: serverDown }, t)
+    : {
+        title: failed
+          ? t("monitor.stopped")
+          : t(`monitor.phases.${activePhase}.description`),
+        detail: canceled
+          ? t("job.canceled.body")
+          : status === "rendering" && ready > 0
+            ? t("monitor.readyClips", { count: ready, total: clipCount })
+            : step
+              ? humanizeStep(step, t)
+              : t("monitor.waitingStep"),
+      };
+
   const transition = reduceMotion ? { duration: 0 } : TIMELINE_TRANSITION;
 
   return (
@@ -102,11 +159,13 @@ export function JobMonitor({
         <div>
           <p>{t("monitor.kicker")}</p>
           <h2>
-            {failed
-              ? t("monitor.titleFailed")
-              : status === "completed"
-                ? t("monitor.titleDone")
-                : t("monitor.titleRunning")}
+            {canceled
+              ? t("job.canceled.title")
+              : failed
+                ? t("monitor.titleFailed")
+                : status === "completed"
+                  ? t("monitor.titleDone")
+                  : t(queued ? "monitor.titleQueued" : "monitor.titleRunning")}
           </h2>
         </div>
         <ProductStatus
@@ -196,7 +255,7 @@ export function JobMonitor({
       <div className={styles.liveDetail} aria-live="polite" aria-atomic="true">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={`${status}:${step ?? "idle"}`}
+            key={`${status}:${detail.title}:${detail.detail}`}
             initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
@@ -210,21 +269,28 @@ export function JobMonitor({
               {String(PHASES.length).padStart(2, "0")}
             </span>
             <div>
-              <strong>
-                {failed
-                  ? t("monitor.stopped")
-                  : t(`monitor.phases.${activePhase}.description`)}
-              </strong>
-              <p>{step ? humanizeStep(step, t) : t("monitor.waitingStep")}</p>
+              <strong>{detail.title}</strong>
+              <p>{detail.detail}</p>
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
 
       <div className={styles.footer}>
-        {error ? (
+        {cancelError ? (
+          <p role="alert">
+            <CircleAlert aria-hidden="true" /> {cancelError}
+          </p>
+        ) : error ? (
           <p role="status">
-            <CircleAlert aria-hidden="true" /> {t("monitor.footerError")}
+            <CircleAlert aria-hidden="true" />{" "}
+            {t(
+              serverDown
+                ? "monitor.footerDown"
+                : error instanceof TypeError
+                  ? "monitor.footerOffline"
+                  : "monitor.footerError",
+            )}
           </p>
         ) : isLoading && !data ? (
           <p>
@@ -240,10 +306,17 @@ export function JobMonitor({
           </p>
         ) : (
           <p>
-            <Radio aria-hidden="true" /> {t("monitor.footerRunning")}
+            <Radio aria-hidden="true" />{" "}
+            {t(queued ? "monitor.footerQueued" : "monitor.footerRunning")}
           </p>
         )}
-        <span>{t("monitor.honesty")}</span>
+        {queued ? (
+          <Button variant="secondary" size="sm" onClick={() => void cancel()} disabled={canceling}>
+            {t(canceling ? "monitor.canceling" : "monitor.cancel")}
+          </Button>
+        ) : (
+          <span>{t("monitor.honesty")}</span>
+        )}
       </div>
     </ProductPanel>
   );
@@ -288,6 +361,7 @@ const STEP_KEYS: Record<string, MessageKey> = {
   render_qc: "monitor.steps.render_qc",
   series_claimed: "monitor.steps.series_claimed",
   completed: "monitor.steps.completed",
+  restarting: "monitor.steps.restarting",
 };
 
 function humanizeStep(step: string, t: Translator) {

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..auth import CurrentUser, current_user
@@ -7,6 +9,7 @@ from ..db import get_pool
 from ..rate_limit import LIMIT_JOBS_CREATE, limiter
 from ..schemas import SeriesCreate, SeriesOut
 from ..services import analytics
+from ..services import billing as billing_svc
 from ..services import jobs as jobs_svc
 from ..services import series as series_svc
 
@@ -19,6 +22,7 @@ async def create_series(
     request: Request, payload: SeriesCreate, user: CurrentUser = Depends(current_user)
 ) -> SeriesOut:
     pool = get_pool()
+    await billing_svc.refresh_if_behind(pool, user_id=user.user_id)
     async with pool.acquire() as conn:
         try:
             series = await series_svc.create_series(conn, user_id=user.user_id, payload=payload)
@@ -40,10 +44,10 @@ async def create_series(
 
 
 @router.get("/{series_id}", response_model=SeriesOut)
-async def get_series(series_id: str, user: CurrentUser = Depends(current_user)) -> SeriesOut:
+async def get_series(series_id: UUID, user: CurrentUser = Depends(current_user)) -> SeriesOut:
     pool = get_pool()
     async with pool.acquire() as conn:
-        series = await series_svc.get_series(conn, user_id=user.user_id, series_id=series_id)
+        series = await series_svc.get_series(conn, user_id=user.user_id, series_id=str(series_id))
     if series is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="series_not_found")
     return series

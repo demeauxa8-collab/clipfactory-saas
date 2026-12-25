@@ -45,6 +45,9 @@ def stripe_settings(monkeypatch: pytest.MonkeyPatch) -> None:
             env="dev",
         ),
     )
+    monkeypatch.setattr(
+        billing.stripe.Customer, "retrieve", lambda customer_id: SimpleNamespace(id=customer_id)
+    )
 
 
 @pytest.mark.asyncio
@@ -99,10 +102,6 @@ def test_a_wrong_event_does_not_loop_for_three_days(error: type[Exception]) -> N
     assert not issubclass(error, billing.TRANSIENT_ERRORS)
 
 
-class CheckoutConnection(Connection):
-    pass
-
-
 @pytest.fixture
 def created_sessions(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     sessions: list[dict[str, Any]] = []
@@ -136,7 +135,7 @@ async def test_checkout_collects_consent_and_invoice_details(
     created_sessions: list[dict[str, Any]], locale: str, sentence: str
 ) -> None:
     # Plan price, then the saved customer, then no blocking subscription.
-    conn = CheckoutConnection(
+    conn = Connection(
         [{"stripe_price_id": "price_starter"}, {"stripe_customer_id": "cus_existing"}, None]
     )
     url = await billing.create_checkout_url(

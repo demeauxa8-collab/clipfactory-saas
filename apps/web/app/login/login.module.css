@@ -480,6 +480,14 @@
   width: 100%;
 }
 
+/* The site's buttons draw their focus ring with box-shadow, which the shadows below
+   replace: same ring, drawn as an outline. */
+.googleButton:focus-visible,
+.emailButton:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
 .googleButton {
   background: rgba(255, 255, 255, 0.72);
   border-color: rgba(24, 24, 27, 0.16);
@@ -568,6 +576,7 @@
   margin: 0;
   overflow-wrap: anywhere;
   padding: 0.82rem 0.9rem;
+  scroll-margin-block: 1rem;
 }
 
 .sentState {

@@ -8,9 +8,13 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/0004_admin_flag.sql` — flag admin + public stats
 - `db/migrations/0005_analytics_events.sql` — `analytics_events` + vue `analytics_daily` (appliquée le 2026-06-23)
 - `db/migrations/0006_clip_series.sql` — limite de sources par forfait, séries multi-vidéos et ordre de traitement. Appliquée au projet Supabase `jsjaizcnjvghoduvyyea` le 2026-09-25 (`20260925153547 clip_series_pro_plan`). Le `0005_job_leasing.sql` d'une ancienne branche devra porter un numéro ultérieur s'il est repris.
-- `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant` et `upgrade_grant` de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
+- `db/migrations/20261222100000_credit_reason_trial_and_upgrade.sql` — valeurs `trial_grant`, `upgrade_grant` et `payment_reversed` (remboursement ou litige) de `credit_reason`. Fichier séparé : Postgres refuse d'utiliser une valeur d'enum dans la transaction qui l'ajoute.
 - `db/migrations/20261222100100_free_trial.sql` — essai gratuit (voir plus bas).
-- `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan.
+- `db/migrations/20261222100200_subscription_period_credits.sql` — crédits reçus par période d'abonnement (clé : abonnement + fin de période), pour qu'une période ne reçoive jamais plus que son plan ; `credit_ledger.stripe_invoice_id`, la facture payée derrière un crédit, ou derrière son retrait quand l'argent repart. Les crédits de la version précédente n'ont ni période ni facture : l'API les compte à la date de leur écriture la première fois qu'elle revoit l'abonnement, sans reprise à lancer.
+- `db/migrations/20261222130900_reporting_views.sql` — `clips_with_context` et `analytics_daily` suivent les droits de qui les lit, et aucun rôle client ne les lit : elles servent dans l'éditeur SQL. Appliquée le 2026-12-23.
+- `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
+- `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
+- `db/migrations/20261223161000_feedback_through_the_api.sql` — un avis s'écrit par l'API seulement, qui vérifie que le clip est à son auteur ; chacun lit les siens. Appliquée le 2026-12-23.
 
 ## Overview
 
@@ -93,10 +97,11 @@ L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout
 | --- | --- |
 | `plan_definitions` `trial` | Limites : 15 crédits, 15 min, 3 clips, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
 | `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
+| `clips.preview_r2_key` | La copie marquée (720 × 1280, notre nom sur l'image) que le worker fabrique pour chaque clip d'un essai : la seule que l'API donne à un compte en essai, jamais `r2_key`. Vide pour un clip fait avec un plan. |
 | `trial_claims` | Un essai par adresse normalisée (minuscules, sans `+suffixe` ; Gmail sans points). Ne garde que l'empreinte SHA-256 de l'adresse, jamais l'adresse : conservée si le compte est supprimé, sans donnée personnelle. |
 | `trial_blocked_domains` | Domaines sans essai : quelques jetables + domaines réservés (`example.com`…). Les opérateurs peuvent en ajouter. |
 | `grant_trial(user_id)` | Accorde l'essai si le compte est éligible et son adresse confirmée (`auth.users.email_confirmed_at`), sinon renvoie la raison (`email_not_confirmed`, `blocked_domain`…) ; idempotente. Appelée à l'inscription si l'adresse arrive déjà confirmée (`handle_new_user`), à la confirmation (`handle_user_email_confirmed`, trigger `on_auth_user_email_confirmed`), par le rattrapage de la migration et par l'API à la première admission. Dans les triggers, un échec est un WARNING dans un savepoint : il ne bloque jamais l'inscription ni la connexion. |
-| `trial_entitlements` (vue, `security_invoker`) | Seule définition de « en essai » (essai accordé, aucun abonnement passé au-delà du premier paiement) et de « vidéo utilisée » (un job non échoué ; ou trois échecs dus à la vidéo : lien, durée, téléchargement, lecture, aucun clip, contrôle du rendu ; ou dix tentatives en tout). Nos pannes (file, worker) ne consomment pas l'essai. Lue par l'API, le worker et l'app ; un client ne voit que sa ligne. |
+| `trial_entitlements` (vue, `security_invoker`) | Seule définition de « en essai » (essai accordé, aucun paiement gardé : les crédits de ses abonnements dans `credit_ledger`, moins ceux repris ; le statut d'un abonnement ne compte pas, sauf celui d'un plan ouvert à la main, sans abonnement Stripe) et de « vidéo utilisée » (un job non échoué ; ou trois échecs dus à la vidéo : lien, durée, téléchargement, lecture, aucun clip, contrôle du rendu ; ou dix tentatives en tout). Nos pannes (file, worker) ne consomment pas l'essai. Lue par l'API, le worker et l'app ; un client ne voit que sa ligne. |
 
 Les fonctions et tables de l'essai sont fermées à `anon`/`authenticated` (sauf la vue, en lecture pour `authenticated`).
 
@@ -142,7 +147,7 @@ create or replace view public.clips_with_context as
     join public.jobs j on j.id = c.job_id;
 ```
 
-Utilisée par les requêtes analytics (taux de feedback par campagne, par mode story vs simple) sans avoir à refaire le join à chaque fois.
+Utilisée par les requêtes analytics (taux de feedback par campagne, par mode story vs simple) sans avoir à refaire le join à chaque fois. Depuis l'éditeur SQL : les rôles clients ne la lisent pas.
 
 ---
 

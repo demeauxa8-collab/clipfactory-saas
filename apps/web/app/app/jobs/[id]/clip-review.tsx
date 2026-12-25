@@ -127,6 +127,8 @@ function ClipStage({
       >
         <div className={styles.viewerShell}>
           <RenderedClipPlayer
+            // A payment changes the file behind the preview: load the clean one.
+            key={downloadsLocked ? "marked" : "clean"}
             clipId={clip.id}
             title={clipTitle(clip, t)}
             watchOnly={downloadsLocked}

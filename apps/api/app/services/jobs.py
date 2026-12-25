@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+
 import asyncpg
 import structlog
 
@@ -10,6 +12,8 @@ from . import queue as queue_svc
 from . import trial as trial_svc
 
 log = structlog.get_logger()
+
+ENQUEUE_TIMEOUT_SECONDS = 3.0
 
 
 class JobError(Exception):
@@ -165,23 +169,13 @@ async def create_job(
         )
 
     try:
-        await queue_svc.enqueue_job(str(row["id"]))
-    except Exception as exc:
-        # A successful push with a lost response may already be owned by a worker.
-        # Only a still-queued job can be failed here; it has no debit to refund.
-        failed = await conn.fetchval(
-            """update jobs set status = 'failed', error_code = 'queue_unavailable',
-                   error_message = 'Job could not be queued. Please try again.',
-                   failed_step = 'enqueue', credits_charged = 0,
-                   finished_at = now(), updated_at = now()
-               where id = $1 and status = 'queued' returning id""",
-            row["id"],
+        await asyncio.wait_for(
+            queue_svc.enqueue_job(str(row["id"])), ENQUEUE_TIMEOUT_SECONDS
         )
-        if failed is not None:
-            log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
-            raise JobError(
-                "queue_unavailable", "Job could not be queued. Please try again."
-            ) from exc
+    except Exception as exc:
+        # The worker reads its queue in Postgres: Redis only wakes it up sooner. The push
+        # may also have been delivered before its answer was lost, so read the row again.
+        log.warning("job.enqueue_failed", job_id=str(row["id"]), error_type=type(exc).__name__)
         row = await conn.fetchrow(f"select {_JOB_COLUMNS} from jobs where id = $1", row["id"])
     return _row_to_job_out(row)
 
@@ -214,3 +208,56 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
     if row is None:
         return None
     return _row_to_job_out(row)
+
+
+async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
+    """How many videos go before this one, in the order the worker follows.
+
+    One is made at a time: the current one, then the sources of series, then single
+    videos (paid accounts first, those restarted too often last, oldest first).
+    """
+    ahead = await conn.fetchval(
+        """
+        with line as (
+          select j.id,
+                 row_number() over (
+                   order by j.status = 'queued',
+                            j.series_id is null,
+                            j.series_id is null and not exists (
+                              select 1 from subscriptions s
+                               where s.user_id = j.user_id
+                                 and s.status in ('trialing', 'active')),
+                            j.series_id is null and j.retry_count > 1,
+                            j.queued_at, j.series_position, j.id) - 1 as ahead
+            from jobs j
+           where j.status in
+             ('queued', 'downloading', 'transcribing', 'analyzing', 'rendering')
+        )
+        select ahead from line where id = $1
+        """,
+        job_id,
+    )
+    return int(ahead or 0)
+
+
+async def cancel_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut | None:
+    """Take a waiting video out of the queue; None when the worker already has it.
+
+    A queued video holds no credit: they are reserved after the download and returned
+    before a restart. Clips made before a restart stay with their owner.
+    """
+    row = await conn.fetchrow(
+        f"""
+        update jobs j
+           set status = (case when made.any_clip then 'completed' else 'canceled' end)::job_status,
+               current_step = case when made.any_clip then 'completed' else 'canceled' end,
+               error_code = case when made.any_clip then 'clips_missing' end,
+               credits_charged = 0, finished_at = now(), updated_at = now()
+          from (select exists (select 1 from clips where job_id = $1) as any_clip) made
+         where j.id = $1 and j.user_id = $2 and j.status = 'queued'
+        returning {_JOB_COLUMNS}
+        """,
+        job_id,
+        user_id,
+    )
+    return _row_to_job_out(row) if row else None

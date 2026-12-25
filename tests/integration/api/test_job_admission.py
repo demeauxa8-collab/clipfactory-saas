@@ -40,24 +40,26 @@ async def test_simultaneous_admissions_respect_concurrency_limit(
     enqueue.assert_awaited_once()
 
 
-async def test_enqueue_failure_does_not_leave_queued_job_or_debit(
-    db_pool, account, monkeypatch
-):
+async def test_a_video_is_accepted_while_redis_is_down(db_pool, account, monkeypatch):
+    """The worker reads the queue in Postgres; Redis only wakes it up sooner."""
     monkeypatch.setattr(
         jobs.queue_svc, "enqueue_job", AsyncMock(side_effect=OSError("offline"))
     )
-    with pytest.raises(jobs.JobError, match="could not be queued"):
-        await create(db_pool, account)
+    job = await create(db_pool, account)
+    assert (job.status, job.error_code) == ("queued", None)
     async with db_pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "select status, error_code, credits_charged from jobs"
-        )
-        assert dict(row) == {
-            "status": "failed",
-            "error_code": "queue_unavailable",
-            "credits_charged": 0,
-        }
+        assert await conn.fetchval("select status::text from jobs") == "queued"
         assert await conn.fetchval("select sum(delta) from credit_ledger") == 10
+
+
+async def test_a_silent_redis_does_not_hold_the_customer(db_pool, account, monkeypatch):
+    async def never(job_id):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(jobs.queue_svc, "enqueue_job", never)
+    monkeypatch.setattr(jobs, "ENQUEUE_TIMEOUT_SECONDS", 0.05, raising=False)
+    job = await asyncio.wait_for(create(db_pool, account), 5)
+    assert job.status == "queued"
 
 
 async def test_lost_queue_response_does_not_fail_already_claimed_job(

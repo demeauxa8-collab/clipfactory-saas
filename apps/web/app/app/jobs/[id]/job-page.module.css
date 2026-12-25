@@ -34,6 +34,19 @@
   margin: 0.3rem 0 0.85rem;
 }
 
+.outcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.errorPanel .relaunchError {
+  color: var(--cf-danger);
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.errorPanel button svg,
 .errorPanel a svg {
   height: 0.82rem;
   width: 0.82rem;

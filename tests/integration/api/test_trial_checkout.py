@@ -17,11 +17,19 @@ class StripeCheckout:
     def __init__(self) -> None:
         self.sessions: dict[str, dict] = {}
         self.customers = 0
+        self.gone: dict[str, str] = {}  # customers Stripe lost: "deleted" or "missing"
         self.subscriptions: list[tuple[str, str]] = []  # (customer, status)
 
     def create_customer(self, **_kwargs):
         self.customers += 1
         return SimpleNamespace(id=f"cus_{self.customers}")
+
+    def retrieve_customer(self, customer_id):
+        if self.gone.get(customer_id) == "missing":
+            raise billing.stripe.InvalidRequestError(
+                f"No such customer: '{customer_id}'", "id", code="resource_missing"
+            )
+        return SimpleNamespace(id=customer_id, deleted=customer_id in self.gone)
 
     def create(self, **kwargs):
         session_id = f"cs_{len(self.sessions) + 1}"
@@ -66,6 +74,7 @@ def stripe_checkout(monkeypatch):
     ))
     fake = StripeCheckout()
     monkeypatch.setattr(billing.stripe.Customer, "create", fake.create_customer)
+    monkeypatch.setattr(billing.stripe.Customer, "retrieve", fake.retrieve_customer)
     monkeypatch.setattr(billing.stripe.Subscription, "list", fake.list_subscriptions)
     monkeypatch.setattr(billing.stripe.checkout.Session, "create", fake.create)
     monkeypatch.setattr(billing.stripe.checkout.Session, "list", fake.list)
@@ -101,10 +110,36 @@ async def test_trial_account_can_buy_starter(db_pool, trial_buyer, stripe_checko
     session = stripe_checkout.sessions["cs_1"]
     assert session["client_reference_id"] == str(trial_buyer)
     assert session["metadata"] == {"user_id": str(trial_buyer), "plan_code": "starter"}
+    assert session["payment_method_types"] == ["card"]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval(
             "select stripe_customer_id from profiles where user_id = $1", trial_buyer
         ) == "cus_1"
+
+
+@pytest.mark.parametrize("deleted", ["before", "meanwhile"])
+async def test_a_deleted_account_can_no_longer_buy(
+    db_pool, trial_buyer, stripe_checkout, monkeypatch, deleted
+):
+    """Its token stays valid for up to an hour, and nobody would own what it pays for."""
+    async def delete_account():
+        async with db_pool.acquire() as conn:
+            await conn.execute("delete from auth.users where id = $1", trial_buyer)
+
+    async def stripe_call(call, *args, **kwargs):
+        if call == stripe_checkout.create_customer:
+            await delete_account()
+        return call(*args, **kwargs)
+
+    if deleted == "before":
+        await delete_account()
+    else:
+        monkeypatch.setattr(billing, "_stripe", stripe_call)
+    with pytest.raises(billing.BillingError) as refused:
+        await checkout(db_pool, trial_buyer)
+    assert refused.value.code == "account_not_found"
+    assert stripe_checkout.sessions == {}
+    assert stripe_checkout.customers == (0 if deleted == "before" else 1)
 
 
 async def test_a_new_checkout_closes_the_sessions_still_open(
@@ -127,7 +162,7 @@ async def test_simultaneous_checkouts_leave_one_payable_session(
     assert stripe_checkout.customers == 1
 
 
-@pytest.mark.parametrize("status", ["active", "past_due", "unpaid", "paused", "incomplete"])
+@pytest.mark.parametrize("status", ["active", "past_due", "unpaid", "paused"])
 async def test_an_existing_subscription_sends_the_buyer_to_the_portal(
     db_pool, trial_buyer, stripe_checkout, status
 ):
@@ -144,17 +179,20 @@ async def test_an_existing_subscription_sends_the_buyer_to_the_portal(
     assert stripe_checkout.sessions == {}
 
 
-async def test_an_old_incomplete_subscription_no_longer_blocks(
-    db_pool, trial_buyer, stripe_checkout
-):
+async def test_a_refused_card_can_be_tried_again(db_pool, trial_buyer, stripe_checkout):
+    """A refused card leaves an incomplete subscription on the session. The buyer comes back,
+    clicks again and was told "you already have a subscription" for a day."""
+    await checkout(db_pool, trial_buyer)
     async with db_pool.acquire() as conn:
         await conn.execute(
-            """insert into subscriptions
-                 (user_id, plan_code, status, stripe_subscription_id, created_at)
-               values ($1, 'starter', 'incomplete', 'sub_stale', now() - interval '2 days')""",
+            """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
+               values ($1, 'starter', 'incomplete', 'sub_refused')""",
             trial_buyer,
         )
-    assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_1"
+    stripe_checkout.subscriptions.append(("cus_1", "incomplete"))
+    assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_2"
+    # The first page is closed: the refused attempt can no longer be paid as well.
+    assert stripe_checkout.open_sessions() == ["cs_2"]
 
 
 async def test_a_session_paid_in_another_tab_meanwhile_stops_the_new_checkout(
@@ -171,7 +209,7 @@ async def test_a_session_paid_in_another_tab_meanwhile_stops_the_new_checkout(
     monkeypatch.setattr(billing.stripe.checkout.Session, "list", list_then_pay)
     with pytest.raises(billing.BillingError) as refused:
         await checkout(db_pool, trial_buyer)
-    assert refused.value.code == "subscription_exists"
+    assert refused.value.code == "payment_received"
     assert list(stripe_checkout.sessions) == ["cs_1"]
 
 
@@ -185,8 +223,21 @@ async def test_a_payment_whose_webhook_is_late_cannot_be_made_twice(
     stripe_checkout.subscriptions.append(("cus_1", "active"))
     with pytest.raises(billing.BillingError) as refused:
         await checkout(db_pool, trial_buyer)
-    assert refused.value.code == "subscription_exists"
+    assert refused.value.code == "payment_received"
     assert list(stripe_checkout.sessions) == ["cs_1"]
+
+
+@pytest.mark.parametrize("status", ["unpaid", "paused"])
+async def test_a_subscription_to_settle_at_stripe_is_not_told_as_a_payment(
+    db_pool, trial_buyer, stripe_checkout, status
+):
+    """Unknown here, but "payment received" would leave the buyer waiting for nothing."""
+    await checkout(db_pool, trial_buyer)
+    stripe_checkout.sessions["cs_1"]["status"] = "complete"
+    stripe_checkout.subscriptions.append(("cus_1", status))
+    with pytest.raises(billing.BillingError) as refused:
+        await checkout(db_pool, trial_buyer)
+    assert refused.value.code == "subscription_exists"
 
 
 async def test_a_former_customer_can_subscribe_again(db_pool, trial_buyer, stripe_checkout):
@@ -242,3 +293,19 @@ async def test_a_stripe_failure_keeps_the_new_customer(
     monkeypatch.setattr(billing.stripe.checkout.Session, "create", stripe_checkout.create)
     await checkout(db_pool, trial_buyer)
     assert stripe_checkout.customers == 1
+
+
+@pytest.mark.parametrize("why", ["missing", "deleted"])
+async def test_a_customer_stripe_no_longer_has_is_replaced(
+    db_pool, trial_buyer, stripe_checkout, why
+):
+    """Created with the test key before the live one, or deleted in the Dashboard: the
+    account could never buy again."""
+    await checkout(db_pool, trial_buyer)
+    stripe_checkout.gone["cus_1"] = why
+    await checkout(db_pool, trial_buyer)
+    assert stripe_checkout.sessions["cs_2"]["customer"] == "cus_2"
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval(
+            "select stripe_customer_id from profiles where user_id = $1", trial_buyer
+        ) == "cus_2"

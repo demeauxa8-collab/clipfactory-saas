@@ -29,7 +29,8 @@ async def get_media(key: str, exp: str = "", sig: str = "", dl: str = "") -> Fil
     except ValueError as exc:
         raise HTTPException(status_code=403) from exc
     expected = media_signature(settings.media_signing_secret, key, expiry, dl)
-    if expiry < time.time() or not hmac.compare_digest(sig, expected):
+    # Bytes: compare_digest raises on text that is not ASCII, and sig is whatever was sent.
+    if expiry < time.time() or not hmac.compare_digest(sig.encode(), expected.encode()):
         raise HTTPException(status_code=403)
     if dl and not _DOWNLOAD_NAME.fullmatch(dl):
         raise HTTPException(status_code=403)

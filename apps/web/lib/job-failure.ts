@@ -20,6 +20,23 @@ const FAILURES: Record<string, FailureCopy> = {
     body: "jobFailure.download_failed.body",
   },
   probe_failed: { title: "jobFailure.probe_failed.title", body: "jobFailure.probe_failed.body" },
+  no_speech: { title: "jobFailure.no_speech.title", body: "jobFailure.no_speech.body" },
+  source_blocked: {
+    title: "jobFailure.source_blocked.title",
+    body: "jobFailure.source_blocked.body",
+  },
+  provider_unavailable: {
+    title: "jobFailure.provider_unavailable.title",
+    body: "jobFailure.provider_unavailable.body",
+  },
+  network_unavailable: {
+    title: "jobFailure.network_unavailable.title",
+    body: "jobFailure.network_unavailable.body",
+  },
+  clips_missing: {
+    title: "jobFailure.clips_missing.title",
+    body: "jobFailure.clips_missing.body",
+  },
   insufficient_credits: {
     title: "jobFailure.insufficient_credits.title",
     body: "jobFailure.insufficient_credits.body",
@@ -41,6 +58,22 @@ const FAILURES: Record<string, FailureCopy> = {
     body: "jobFailure.campaign_not_found.body",
   },
 };
+
+/** The same link would end the same way: another video is the answer. */
+const NEEDS_ANOTHER_VIDEO = new Set([
+  "invalid_url",
+  "video_too_long",
+  "no_clips_selected",
+  "no_speech",
+  "probe_failed",
+]);
+const NEEDS_A_PLAN = new Set(["no_active_subscription", "insufficient_credits"]);
+
+/** What gets the customer their clips after a failure. */
+export function nextStep(code: string | null | undefined): "relaunch" | "another_video" | "plan" {
+  if (NEEDS_ANOTHER_VIDEO.has(code ?? "")) return "another_video";
+  return NEEDS_A_PLAN.has(code ?? "") ? "plan" : "relaunch";
+}
 
 /** The limit the worker applied: "Video exceeds the 15 minute plan limit." */
 function limitFromMessage(message: string | null | undefined): number | null {
@@ -68,7 +101,7 @@ export function describeJobFailure(
     };
   }
   const copy = FAILURES[code];
-  if (copy) return { title: t(copy.title), body: t(copy.body) };
+  if (copy) return { title: t(copy.title), body: t(copy.body, { email: SITE.contactEmail }) };
   return {
     title: t("jobFailure.generic.title"),
     body: t("jobFailure.generic.body", { email: SITE.contactEmail }),

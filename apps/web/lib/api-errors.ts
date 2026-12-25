@@ -46,6 +46,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   customer_not_found: "errors.codes.customer_not_found",
   clip_not_found: "errors.codes.clip_not_found",
   job_not_found: "errors.codes.job_not_found",
+  not_waiting: "errors.codes.not_waiting",
 };
 
 const SESSION_CODES = new Set([
@@ -55,6 +56,7 @@ const SESSION_CODES = new Set([
   "invalid_token",
   "token_expired",
   "invalid_token_subject",
+  "account_not_found",
 ]);
 
 /** Field-level 422 from FastAPI/Pydantic: { detail: [{ loc: [...], msg }] }. */

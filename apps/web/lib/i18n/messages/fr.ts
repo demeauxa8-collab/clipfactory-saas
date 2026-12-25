@@ -137,7 +137,7 @@ export const fr = {
     many: "Les {count} vidéos sont traitées dans l'ordre. Chaque clip garde sa vidéo d'origine.",
     creditRule: "1 crédit = 1 minute de vidéo analysée. Si l'analyse échoue, tes crédits te sont rendus.",
     trial:
-      "Essai gratuit : une vidéo de {minutes} minutes au plus, jusqu'à {clips} clips. Tu regardes les clips en entier ; le téléchargement est inclus dans les plans payants.",
+      "Essai gratuit : une vidéo de {minutes} minutes au plus, jusqu'à {clips} clips. Tu regardes les clips en entier, avec notre nom sur l'image ; les fichiers sans ce nom viennent avec les plans payants.",
     trialUsed: "Ta vidéo d'essai est utilisée. Choisis un plan pour lancer d'autres vidéos.",
     submitOne: "Créer les clips",
     submitMany: "Créer la série",
@@ -150,20 +150,22 @@ export const fr = {
     eyebrow: "Analyse de la vidéo",
     description: "Chaque clip garde son extrait, sa note et la raison de son choix.",
     returnToCampaign: "Retour à la campagne",
+    relaunch: "Relancer cette vidéo",
+    relaunching: "Envoi…",
+    canceled: { title: "Vidéo annulée.", body: "Rien n'a été débité." },
     results: {
       eyebrow: "Clips livrés",
       title: { one: "1 clip, avec sa raison.", other: "{count} clips, chacun avec sa raison." },
       waitingTitle: "Les clips arriveront ici.",
       description: "Choisis un clip, regarde-le, puis télécharge-le ou dis-nous s'il est réussi.",
       trialDescription: "Choisis un clip et regarde-le en entier. Dis-nous s'il est réussi.",
+      partialDescription: "Tu peux déjà regarder. Les autres clips arrivent ici dès qu'ils sont prêts.",
       waitingDescription:
         "ClipFactory ne livre que des moments vérifiés sur la transcription et adaptés à ta campagne.",
     },
     empty: {
       completedTitle: "Aucun clip ne correspond à ta campagne",
       completedBody: "L'analyse n'a trouvé aucun moment assez fort. Essaie une autre vidéo.",
-      failedTitle: "Aucun clip livré",
-      failedBody: "L'analyse s'est arrêtée avant la fin. Ta campagne et ton historique sont intacts.",
       runningTitle: "Les clips sont en cours de montage",
       runningBody: "Tu peux quitter cette page : l'analyse continue.",
       tryAnother: "Essayer une autre vidéo",
@@ -183,6 +185,27 @@ export const fr = {
     titleFailed: "L'analyse s'est arrêtée.",
     titleDone: "Les clips sont prêts.",
     titleRunning: "Analyse en cours.",
+    titleQueued: "Ta vidéo attend son tour.",
+    wait: {
+      checking: "On regarde ta place dans la file.",
+      next: "Ta vidéo est la prochaine.",
+      nextDetail: "Elle démarre dans quelques secondes.",
+      ahead: {
+        one: "{count} vidéo passe avant la tienne.",
+        other: "{count} vidéos passent avant la tienne.",
+      },
+      aheadDetail: "Elle démarrera toute seule : tu peux quitter cette page.",
+      stoppedTitle: "On a un souci de notre côté.",
+      stoppedDetail: "Ta vidéo est enregistrée et démarrera toute seule, dès que c'est réparé.",
+      restartTitle: "On a eu un souci de notre côté.",
+      restartDetail: "Ta vidéo reprend toute seule. Tu n'as rien à faire.",
+    },
+    readyClips: {
+      one: "{count} clip prêt sur {total}. Regarde-le plus bas.",
+      other: "{count} clips prêts sur {total}. Regarde-les plus bas.",
+    },
+    cancel: "Annuler cette vidéo",
+    canceling: "Annulation…",
     pillStopped: "Arrêtée",
     pillReady: "Prêt",
     pillLive: "En direct",
@@ -204,9 +227,12 @@ export const fr = {
     stopped: "Traitement arrêté",
     waitingStep: "En attente de la prochaine étape",
     footerError: "Le suivi en direct est interrompu. Le dernier état connu reste affiché.",
+    footerDown: "Notre serveur ne répond pas pour l'instant. Ta vidéo est enregistrée et reprendra toute seule.",
+    footerOffline: "Connexion perdue. Cette page se remettra à jour toute seule.",
+    footerQueued: "Rien n'est débité tant que ta vidéo attend.",
     footerReconnecting: "Reconnexion au suivi…",
     footerDone: "Les clips sont prêts ci-dessous.",
-    footerFailed: "Retourne à ta campagne pour essayer une autre vidéo.",
+    footerFailed: "La raison et la suite sont juste en dessous.",
     footerRunning: "Tu peux quitter cette page : l'analyse continue.",
     honesty: "Pas de pourcentage inventé.",
     steps: {
@@ -225,6 +251,7 @@ export const fr = {
       render: "Montage des clips verticaux",
       render_qc: "Contrôle des clips montés",
       series_claimed: "Préparation dans la série",
+      restarting: "Reprise après un souci de notre côté",
       completed: "Terminé",
     },
   },
@@ -287,6 +314,7 @@ export const fr = {
     retry: "Recharger l'aperçu",
     linkFailed: "Ce lien de lecture n'a pas fonctionné. Recharge l'aperçu.",
     accessLost: "Ce compte n'a plus accès à ce clip.",
+    needsPlan: "Ce clip vient d'un plan payant qui n'est plus actif. Reprends un plan pour le revoir.",
   },
   video: {
     region: "Lecteur vidéo : {title}",
@@ -446,7 +474,7 @@ export const fr = {
         status: "Téléchargement",
         title: "Télécharge tes clips avec Starter.",
         description:
-          "Ton essai te montre les clips en entier. Les fichiers MP4 sont déjà montés : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
+          "Ton essai te montre les clips en entier, avec notre nom sur l'image. Les fichiers MP4 sont déjà montés, sans ce nom : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
         action: "Débloquer avec Starter",
         support: "Paiement sécurisé par Stripe. Rien n'est recalculé.",
       },
@@ -454,7 +482,7 @@ export const fr = {
         status: "Crédits épuisés",
         title: "Il te manque des crédits pour cette vidéo.",
         description:
-          "1 crédit = 1 minute de vidéo analysée. Tes crédits reviennent à chaque renouvellement ; tu peux aussi passer à Pro depuis la facturation.",
+          "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte, ou attends ton renouvellement : sa date est sur la page Facturation.",
         action: "Voir la facturation",
         support: "Aucun crédit n'est débité avant le début de l'analyse.",
       },
@@ -466,6 +494,13 @@ export const fr = {
         support: "Factures et moyen de paiement se gèrent depuis la facturation.",
       },
     },
+  },
+  login: {
+    linkExpired:
+      "Ce lien ne marche plus : il ne sert qu'une fois, pendant une heure. Redonne ton e-mail, on t'en envoie un nouveau.",
+    failed: "La connexion n'est pas allée au bout. Réessaie, ou demande un lien par e-mail.",
+    emailNotSent:
+      "On n'arrive pas à envoyer l'e-mail pour le moment. Connecte-toi avec Google, ou réessaie dans quelques minutes.",
   },
   errors: {
     network: "Impossible de joindre ClipFactory. Vérifie ta connexion, puis réessaie.",
@@ -500,6 +535,7 @@ export const fr = {
       customer_not_found: "Aucun compte de facturation n'est encore lié à ton profil.",
       clip_not_found: "Ce clip n'est plus disponible.",
       job_not_found: "Cette analyse n'existe plus.",
+      not_waiting: "Ta vidéo vient de démarrer : elle ne peut plus être annulée.",
     },
   },
   jobFailure: {
@@ -528,9 +564,29 @@ export const fr = {
       title: "La vidéo n'a pas pu être lue.",
       body: "Son format n'est pas reconnu. Essaie une autre vidéo.",
     },
+    no_speech: {
+      title: "Personne ne parle dans cette vidéo.",
+      body: "ClipFactory choisit les moments d'après ce qui est dit. Rien ne t'a été débité : essaie une vidéo où quelqu'un parle.",
+    },
+    source_blocked: {
+      title: "On n'a pas réussi à récupérer la vidéo.",
+      body: "Ce n'est pas de ton fait et rien ne t'a été débité. Relance-la dans quelques minutes ; si ça se reproduit, écris-nous à {email}.",
+    },
+    provider_unavailable: {
+      title: "Notre service d'analyse était en panne.",
+      body: "Ce n'est pas de ton fait et rien ne t'a été débité. Relance la vidéo ; si ça se reproduit, écris-nous à {email}.",
+    },
+    network_unavailable: {
+      title: "Notre connexion a été coupée.",
+      body: "Ce n'est pas de ton fait et rien ne t'a été débité. Relance la vidéo ; si ça se reproduit, écris-nous à {email}.",
+    },
+    clips_missing: {
+      title: "Il manque des clips, et c'est de notre faute.",
+      body: "Notre machine s'est arrêtée pendant le montage. Les clips prêts sont à toi et rien ne t'a été débité. Tu peux relancer la vidéo pour avoir les autres.",
+    },
     insufficient_credits: {
       title: "Il manquait des crédits pour cette vidéo.",
-      body: "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte ou ajoute des crédits.",
+      body: "1 crédit = 1 minute de vidéo analysée. Choisis une vidéo plus courte, ou attends ton renouvellement : sa date est sur la page Facturation.",
     },
     no_active_subscription: {
       title: "Aucun plan actif au moment de l'analyse.",

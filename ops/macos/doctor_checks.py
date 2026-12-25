@@ -24,6 +24,20 @@ def web_origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
+def service_health(answer: dict) -> str:
+    """Can the service work now? Reads the API's /health answer.
+
+    Videos lost or late are worth a warning, not a failed update: they may be the
+    very reason for it.
+    """
+    worker, videos = answer.get("worker"), answer.get("videos")
+    if worker != "ready" or videos in (None, "unknown"):
+        raise CheckError(f"worker {worker}, videos {videos}")
+    credit = answer.get("credit")
+    detail = f"worker ready, videos {videos}, model credit {credit}"
+    return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
+
+
 def stripe_mode(
     *, secret_key: str, webhook_secret: str, starter_price: str, portal_configuration: str
 ) -> str:

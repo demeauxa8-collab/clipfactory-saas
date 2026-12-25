@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ProductBrand } from "@/components/product/product-primitives";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getI18n } from "@/lib/i18n/server";
 import { LoginForm } from "./login-form";
 import styles from "./login.module.css";
 
@@ -16,7 +18,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; error?: string; auth?: string }>;
 }) {
-  const resolvedSearchParams = await searchParams;
+  const [resolvedSearchParams, { locale }] = await Promise.all([searchParams, getI18n()]);
 
   return (
     <main lang="en" id="main-content" className={styles.page}>
@@ -107,7 +109,9 @@ export default async function LoginPage({
             </header>
 
             <div className={styles.formRegion}>
-              <LoginForm searchParams={resolvedSearchParams} />
+              <I18nProvider locale={locale}>
+                <LoginForm searchParams={resolvedSearchParams} />
+              </I18nProvider>
             </div>
 
             <p className={styles.terms}>

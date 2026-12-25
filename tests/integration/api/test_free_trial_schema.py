@@ -155,31 +155,48 @@ async def test_email_normalisation(db_pool):
     }
 
 
-async def test_a_paid_subscription_ends_the_trial_for_good(db_pool):
+async def on_trial(conn, user) -> bool:
+    return await conn.fetchval(
+        "select exists (select 1 from trial_entitlements where user_id = $1)", user
+    )
+
+
+async def test_a_payment_ends_the_trial_and_a_status_does_not(db_pool):
     user = await signup(db_pool, "creator@tests.clipsfactory.app")
     async with db_pool.acquire() as conn:
-        # A checkout whose first payment never succeeded leaves the trial alone.
-        await conn.execute(
+        subscription_id = await conn.fetchval(
             """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
-               values ($1, 'starter', 'incomplete_expired', 'sub_never_paid')""",
+               values ($1, 'starter', 'incomplete', 'sub_1') returning id""",
             user,
         )
-        assert await conn.fetchval(
-            "select count(*) from trial_entitlements where user_id = $1", user
-        ) == 1
+        for unpaid in ("incomplete_expired", "active", "past_due", "canceled"):
+            await conn.execute("update subscriptions set status = $1", unpaid)
+            assert await on_trial(conn, user), unpaid
         await conn.execute(
-            """insert into subscriptions (user_id, plan_code, status, stripe_subscription_id)
-               values ($1, 'starter', 'active', 'sub_paid')""",
-            user,
+            """insert into credit_ledger (user_id, delta, reason, subscription_id)
+               values ($1, 300, 'subscription_grant', $2)""",
+            user, subscription_id,
         )
-        assert await conn.fetchval(
-            "select count(*) from trial_entitlements where user_id = $1", user
-        ) == 0
-        await conn.execute("update subscriptions set status = 'canceled' where user_id = $1", user)
-        assert await conn.fetchval(
-            "select count(*) from trial_entitlements where user_id = $1", user
-        ) == 0
+        assert not await on_trial(conn, user)  # for good: the plan above is already canceled
+        # Unless the money went back: the clips of the trial are locked again.
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, subscription_id)
+               values ($1, -300, 'payment_reversed', $2)""",
+            user, subscription_id,
+        )
+        assert await on_trial(conn, user)
         assert await conn.fetchval("select grant_trial($1)", user) == "already_granted"
+
+
+async def test_a_plan_opened_by_hand_ends_the_trial(db_pool):
+    """An offered plan has no Stripe subscription, hence no paid invoice either."""
+    user = await signup(db_pool, "guest@tests.clipsfactory.app")
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "insert into subscriptions (user_id, plan_code, status) values ($1, 'starter', 'active')",
+            user,
+        )
+        assert not await on_trial(conn, user)
 
 
 async def test_paying_customers_never_get_a_trial(db_pool):
@@ -231,6 +248,20 @@ async def test_three_failures_caused_by_the_video_end_the_trial(db_pool):
         await job(db_pool, user, "failed", code)
     assert (await trial_state(db_pool, user))["trial_used"] is False
     await job(db_pool, user, "failed", "download_failed")
+    assert (await trial_state(db_pool, user))["trial_used"] is True
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["invalid_url", "video_too_long", "download_failed", "probe_failed", "no_speech",
+     "no_clips_selected", "render_qc_failed"],
+)
+async def test_every_failure_explained_by_the_video_counts(db_pool, code):
+    """Each one cost a download, sometimes a transcription: three are enough."""
+    user = await signup(db_pool, "same.failure@tests.clipsfactory.app")
+    for _ in range(3):
+        assert (await trial_state(db_pool, user))["trial_used"] is False
+        await job(db_pool, user, "failed", code)
     assert (await trial_state(db_pool, user))["trial_used"] is True
 
 

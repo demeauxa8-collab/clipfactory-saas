@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Callable
-from datetime import UTC, datetime
-from typing import Any
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any, NamedTuple
 from uuid import UUID
 
 import asyncpg
@@ -76,19 +77,16 @@ TRANSIENT_ERRORS: tuple[type[BaseException], ...] = (
     TimeoutError,
 )
 
-# Statuses that already hold a subscription: a second checkout is refused. A
-# subscription stuck in 'incomplete' blocks for a day, while its payment may
-# still be confirmed.
-_CHECKOUT_BLOCKING_SQL = """
-    select status::text from subscriptions
-     where user_id = $1
-       and (status in ('trialing', 'active', 'past_due', 'unpaid', 'paused')
-            or (status = 'incomplete' and created_at > now() - interval '1 day'))
-     limit 1
-"""
+# Statuses that already hold a subscription: a second checkout is refused. Not
+# 'incomplete', which a refused card or an unanswered 3-D Secure leaves behind: its Checkout
+# session is closed before a new one opens, so both can never be paid.
 _CHECKOUT_BLOCKING_STATUSES = ("trialing", "active", "past_due", "unpaid", "paused")
 
 _LIVE_STATUSES = ("trialing", "active", "past_due")
+
+
+# The SDK waits 80 seconds and tries three times by default: four minutes for one click.
+_HTTP_CLIENT = stripe.new_default_http_client(timeout=10)
 
 
 def _ensure_stripe_configured() -> None:
@@ -97,6 +95,8 @@ def _ensure_stripe_configured() -> None:
         raise BillingError("billing_unavailable", "Billing is not configured yet.")
     stripe.api_key = settings.stripe_secret_key
     stripe.api_version = STRIPE_API_VERSION
+    stripe.default_http_client = _HTTP_CLIENT
+    stripe.max_network_retries = 1
 
 
 def _is_test_key(secret_key: str) -> bool:
@@ -109,30 +109,76 @@ async def _stripe(call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     return await asyncio.to_thread(call, *args, **kwargs)
 
 
+# A request waiting for Stripe keeps a database connection, for its lock. A slow Stripe
+# must not take them all (settings.db_pool_max): every other page would wait with it.
+_STRIPE_SLOTS = 4
+_STRIPE_SLOT_WAIT_SECONDS = 15.0
+_stripe_slots = asyncio.Semaphore(_STRIPE_SLOTS)
+
+
+@asynccontextmanager
+async def stripe_connection(pool: asyncpg.Pool) -> AsyncIterator[asyncpg.Connection]:
+    """A database connection for work that calls Stripe; TimeoutError when Stripe is stuck."""
+    await asyncio.wait_for(_stripe_slots.acquire(), _STRIPE_SLOT_WAIT_SECONDS)
+    try:
+        async with pool.acquire() as conn:
+            yield conn
+    finally:
+        _stripe_slots.release()
+
+
+async def _customer_is_gone(customer_id: str) -> bool:
+    """Deleted in the Dashboard, or created with a test key before the live one."""
+    try:
+        customer = await _stripe(stripe.Customer.retrieve, customer_id)
+    except stripe.InvalidRequestError as exc:
+        if exc.code == "resource_missing":
+            return True
+        raise
+    return bool(getattr(customer, "deleted", False))
+
+
+def _account_not_found() -> BillingError:
+    """A deleted account, whose token has not expired yet."""
+    return BillingError("account_not_found", "This account no longer exists.")
+
+
 async def _get_or_create_customer(
     conn: asyncpg.Connection, *, user_id: str, email: str | None
 ) -> str:
-    """Ensures the user has a Stripe customer id; returns it."""
+    """Ensures the user has a usable Stripe customer; returns its id."""
     _ensure_stripe_configured()
     row = await conn.fetchrow(
         "select stripe_customer_id from profiles where user_id = $1",
         user_id,
     )
-    if row and row["stripe_customer_id"]:
-        return str(row["stripe_customer_id"])
+    if row is None:
+        raise _account_not_found()
+    known = row["stripe_customer_id"]
+    if known and not await _customer_is_gone(known):
+        return str(known)
 
     customer = await _stripe(stripe.Customer.create, email=email, metadata={"user_id": user_id})
-    await conn.execute(
-        "update profiles set stripe_customer_id = $1 where user_id = $2",
+    owner = await conn.fetchval(
+        "update profiles set stripe_customer_id = $1 where user_id = $2 returning user_id",
         customer.id,
         user_id,
     )
+    if owner is None:  # deleted meanwhile
+        raise _account_not_found()
     return str(customer.id)
 
 
 def _subscription_exists() -> BillingError:
     return BillingError(
         "subscription_exists", "Manage or change your current subscription in the billing portal."
+    )
+
+
+def _payment_received() -> BillingError:
+    """Stripe has a payment this database does not know yet: see ``sync_account``."""
+    return BillingError(
+        "payment_received", "This account has already paid; its plan is being activated."
     )
 
 
@@ -148,7 +194,7 @@ async def _expire_open_checkout_sessions(customer_id: str) -> None:
             # Only an open session can be expired: this one closed meanwhile.
             current = await _stripe(stripe.checkout.Session.retrieve, session.id)
             if current.status == "complete":
-                raise _subscription_exists() from None  # paid in another tab just now
+                raise _payment_received() from None  # paid in another tab just now
             if current.status != "expired":
                 raise
         log.info("billing.checkout.expired_open_session", session=session.id)
@@ -191,7 +237,11 @@ async def create_checkout_url(
     async with conn.transaction():
         await conn.execute(lock, f"checkout:{user_id}")
         # The free trial has no subscription row, so trial accounts can buy.
-        if await conn.fetchrow(_CHECKOUT_BLOCKING_SQL, user_id):
+        if await conn.fetchrow(
+            "select 1 from subscriptions where user_id = $1 and status::text = any($2) limit 1",
+            user_id,
+            _CHECKOUT_BLOCKING_STATUSES,
+        ):
             raise _subscription_exists()
         # Only the newest session can be paid: an older one left open in another tab
         # would otherwise become a second subscription.
@@ -200,11 +250,16 @@ async def create_checkout_url(
         # still be on the way: Stripe knows the subscription before the database does.
         # Without a status filter Stripe lists every subscription not canceled.
         known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
-        if any(sub.status in _CHECKOUT_BLOCKING_STATUSES for sub in known.data):
-            raise _subscription_exists()
+        statuses = {sub.status for sub in known.data}
+        if statuses & set(_LIVE_STATUSES):
+            raise _payment_received()
+        if statuses & set(_CHECKOUT_BLOCKING_STATUSES):
+            raise _subscription_exists()  # unpaid or paused: settled in the portal
         session = await _stripe(
             stripe.checkout.Session.create,
             mode="subscription",
+            # Cards, Apple Pay and Google Pay included: the plan opens with the payment.
+            payment_method_types=["card"],
             customer=customer_id,
             line_items=[{"price": price_id, "quantity": 1}],
             success_url=f"{settings.web_base_url}/app/billing?status=success",
@@ -489,6 +544,16 @@ _INVOICE_CREDIT_REASONS = {
     "subscription_update": "upgrade_grant",
 }
 
+# What the version before subscription_period_credits granted for the period $2 to $3.
+# It granted once a period's invoice was paid: at its opening, or weeks into it when the
+# card had to be retried. Only the opening tells such a late grant from the next period's
+# (the hour before it: Stripe's clock and the database's are not the same).
+_UNRECORDED_GRANTS_SQL = """
+    select coalesce(sum(delta), 0) from credit_ledger
+     where subscription_id = $1 and stripe_invoice_id is null and delta > 0
+       and created_at between $2::timestamptz - interval '1 hour' and $3
+"""
+
 
 async def _invoice_lines(invoice: dict[str, Any]) -> list[dict[str, Any]]:
     lines = invoice.get("lines") or {}
@@ -508,6 +573,7 @@ async def _credit_paid_invoice(
     *,
     user_id: str,
     subscription_id: str,
+    sub: dict[str, Any],
     invoice: dict[str, Any],
 ) -> str | None:
     """Top the invoice's billing period up to the credits of the plan it paid for.
@@ -522,28 +588,35 @@ async def _credit_paid_invoice(
     reason = _INVOICE_CREDIT_REASONS.get(invoice.get("billing_reason") or "")
     if reason is None:
         return None
-    chosen: tuple[str, int, str | None] | None = None
+    paid: tuple[int, str] | None = None  # (period end, plan)
+    other_prices = []
     for line in await _invoice_lines(invoice):
-        if (line.get("amount") or 0) < 0:
-            continue  # the unused time of the previous price, credited back
         price_id = invoice_line_price_id(line)
         end = (line.get("period") or {}).get("end")
-        if price_id and end and (chosen is None or int(end) > chosen[1]):
-            chosen = (price_id, int(end), invoice_line_product_id(line))
-    if chosen is None:
-        return f"invoice {invoice.get('id')}: no paid plan line, no credits granted"
-    plan_code = await _plan_for_price(conn, chosen[0], chosen[2])
-    if plan_code is None:
+        if not price_id or not end or (line.get("amount") or 0) < 0:
+            continue  # below zero: the unused time of the previous price, credited back
+        plan = await _plan_for_price(conn, price_id, invoice_line_product_id(line))
+        if plan is None:
+            other_prices.append(price_id)  # sold on the same invoice, whatever its period
+        elif paid is None or int(end) > paid[0]:
+            paid = (int(end), plan)
+    if paid is None:
         return (
-            f"invoice {invoice.get('id')}: price {chosen[0]} is not a ClipFactory plan, "
-            "no credits granted"
+            f"invoice {invoice.get('id')}: no line sells a ClipFactory plan "
+            f"(prices: {', '.join(other_prices) or 'none'}), no credits granted"
         )
+    period_end, plan_code = _timestamp(paid[0]), paid[1]
+    # Never the line's own start: a proration line starts at the upgrade, after the opening.
+    # Stripe only tells the opening of the current period; a month is 31 days at most.
+    current_start, current_end = subscription_period(sub)
+    period_start = (
+        current_start if current_end == period_end else period_end - timedelta(days=31)
+    )
     credits = int(
         await conn.fetchval(
             "select credits_per_period from plan_definitions where code = $1", plan_code
         )
     )
-    period_end = _timestamp(chosen[1])
     granted = int(
         await conn.fetchval(
             """select coalesce(max(credits_granted), 0) from subscription_period_credits
@@ -551,18 +624,20 @@ async def _credit_paid_invoice(
             subscription_id,
             period_end,
         )
+        or await conn.fetchval(
+            _UNRECORDED_GRANTS_SQL, subscription_id, period_start, period_end
+        )
     )
-    missing = credits - granted
-    if missing <= 0:
-        return None
-    await credits_svc.insert_ledger(
-        conn,
-        user_id=user_id,
-        delta=missing,
-        reason=reason,
-        subscription_id=subscription_id,
-        note=f"Stripe invoice {invoice.get('id', '')} ({plan_code})",
-    )
+    if credits > granted:
+        await credits_svc.insert_ledger(
+            conn,
+            user_id=user_id,
+            delta=credits - granted,
+            reason=reason,
+            subscription_id=subscription_id,
+            note=f"Stripe invoice {invoice['id']} ({plan_code})",
+            stripe_invoice_id=invoice["id"],
+        )
     await conn.execute(
         """
         insert into subscription_period_credits (subscription_id, period_end, credits_granted)
@@ -572,13 +647,125 @@ async def _credit_paid_invoice(
         """,
         subscription_id,
         period_end,
-        credits,
+        max(credits, granted),
     )
+    return None
+
+
+async def _apply_subscription(
+    conn: asyncpg.Connection,
+    *,
+    user_id: str,
+    sub: dict[str, Any],
+    paid_invoice: dict[str, Any] | None,
+) -> list[str]:
+    """Write Stripe's state and credit the paid invoice. Returns what a human must look at."""
+    subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
+    if subscription_id is None:
+        return issues
+    if paid_invoice is not None:
+        issue = await _credit_paid_invoice(
+            conn, user_id=user_id, subscription_id=subscription_id, sub=sub, invoice=paid_invoice
+        )
+        if issue:
+            issues.append(issue)
+    # The plan opens with its first credits. Stripe already calls a subscription active
+    # while a delayed payment is on its way.
+    await conn.execute(
+        """update subscriptions s set status = 'incomplete'
+            where s.id = $1 and s.status in ('trialing', 'active')
+              and not exists (select 1 from credit_ledger l
+                               where l.subscription_id = s.id and l.delta > 0)""",
+        subscription_id,
+    )
+    return issues
+
+
+# ---------------- Refunds and disputes ----------------
+
+# The bank has taken the money back. In an inquiry ("warning_...") it has not, and a won
+# dispute returns it.
+_MONEY_TAKEN_STATUSES = ("needs_response", "under_review", "lost")
+
+
+class ReturnedMoney(NamedTuple):
+    amount: int  # cents refunded or disputed, never more than was paid
+    paid: int
+    dispute_lost: bool
+
+
+async def _plan_invoice_of(payment: dict[str, Any]) -> dict[str, Any] | None:
+    """The subscription invoice behind a charge or a dispute, None for any other payment.
+
+    Since 2025-03-31.basil neither names its invoice: Stripe finds it by payment intent.
+    """
+    payment_intent = _ref_id(payment.get("payment_intent"))
+    if not payment_intent:
+        return None
+    found = await _stripe(
+        stripe.InvoicePayment.list,
+        payment={"type": "payment_intent", "payment_intent": payment_intent},
+        expand=["data.invoice"],
+        limit=1,
+    )
+    invoice = _as_dict(found.data[0].invoice) if found.data else {}
+    return invoice if invoice_subscription_id(invoice) and invoice["status"] == "paid" else None
+
+
+async def _returned_money(charge_id: str) -> ReturnedMoney:
+    charge = await _stripe(stripe.Charge.retrieve, charge_id)
+    disputes = (await _stripe(stripe.Dispute.list, charge=charge_id)).data
+    returned = charge.amount_refunded + sum(
+        dispute.amount for dispute in disputes if dispute.status in _MONEY_TAKEN_STATUSES
+    )
+    return ReturnedMoney(
+        amount=min(returned, charge.amount),
+        paid=charge.amount,
+        dispute_lost=any(dispute.status == "lost" for dispute in disputes),
+    )
+
+
+async def _follow_returned_money(
+    conn: asyncpg.Connection, *, user_id: str, invoice_id: str, money: ReturnedMoney
+) -> str | None:
+    """Keep the credits an invoice brought in proportion to the money kept.
+
+    The ledger says what the invoice brought and what was taken back so far, so an event
+    delivered twice or late changes nothing, and a dispute won gives the credits back.
+    Credits already spent leave a negative balance, settled by the next payment.
+    """
+    row = await conn.fetchrow(
+        """select (array_agg(subscription_id))[1] as subscription_id,
+                  coalesce(sum(delta) filter (where reason <> 'payment_reversed'), 0) as brought,
+                  coalesce(-sum(delta) filter (where reason = 'payment_reversed'), 0) as taken
+             from credit_ledger where stripe_invoice_id = $1""",
+        invoice_id,
+    )
+    if money.amount and not row["brought"]:
+        return f"invoice {invoice_id}: money returned, but it brought no credits here"
+    owed = int(row["brought"]) * money.amount // money.paid
+    if owed != row["taken"]:
+        await credits_svc.insert_ledger(
+            conn,
+            user_id=user_id,
+            delta=int(row["taken"]) - owed,
+            reason="payment_reversed",
+            subscription_id=row["subscription_id"],
+            note=f"Stripe invoice {invoice_id}: {money.amount} of {money.paid} cents returned",
+            stripe_invoice_id=invoice_id,
+        )
     return None
 
 
 # ---------------- Webhook ----------------
 
+_MONEY_BACK_EVENT_TYPES = (
+    "charge.refunded",
+    "charge.dispute.created",
+    "charge.dispute.funds_withdrawn",
+    "charge.dispute.funds_reinstated",
+    "charge.dispute.closed",
+)
 # Exactly the events below; ops/stripe/bootstrap.py subscribes the endpoint to them.
 HANDLED_EVENT_TYPES = (
     "checkout.session.completed",
@@ -586,7 +773,14 @@ HANDLED_EVENT_TYPES = (
     "customer.subscription.created",
     "customer.subscription.updated",
     "customer.subscription.deleted",
+    *_MONEY_BACK_EVENT_TYPES,
 )
+
+
+async def _lock_subscription(conn: asyncpg.Connection, subscription_ref: str) -> None:
+    await conn.execute(
+        "select pg_advisory_xact_lock(hashtext($1))", f"stripe-subscription:{subscription_ref}"
+    )
 
 
 async def record_event(conn: asyncpg.Connection, event: stripe.Event) -> bool:
@@ -622,18 +816,25 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
     event_type = event["type"]
     if event_type not in HANDLED_EVENT_TYPES:
         return None
+    _ensure_stripe_configured()
     obj = _as_dict(event["data"]["object"])
-    subscription_ref = _subscription_id_of(event_type, obj)
+    paid_invoice = obj if event_type == "invoice.paid" else None
+    charge_id = None
+    if event_type in _MONEY_BACK_EVENT_TYPES:
+        charge_id = _ref_id(obj.get("charge")) or obj["id"]  # of the dispute, or the charge itself
+        paid_invoice = await _plan_invoice_of(obj)
+        if paid_invoice is None:
+            return None  # the payment of something else than a plan
+        subscription_ref = invoice_subscription_id(paid_invoice)
+    else:
+        subscription_ref = _subscription_id_of(event_type, obj)
     if not subscription_ref:
         return f"{event_type} {obj.get('id')}: no subscription to apply"
 
     # Events of one subscription are applied one at a time, and the state written
     # is Stripe's current state, read inside that lock: an event delivered late,
     # out of order or replayed days later can never write an older state.
-    await conn.execute(
-        "select pg_advisory_xact_lock(hashtext($1))", f"stripe-subscription:{subscription_ref}"
-    )
-    _ensure_stripe_configured()
+    await _lock_subscription(conn, subscription_ref)
     sub = _as_dict(await _stripe(stripe.Subscription.retrieve, subscription_ref))
     user_id = await _subscription_owner(
         conn, sub=sub, event_type=event_type, event_object=obj
@@ -643,14 +844,123 @@ async def handle_event(conn: asyncpg.Connection, event: stripe.Event) -> str | N
             f"subscription {subscription_ref}: no ClipFactory account for customer "
             f"{_ref_id(sub.get('customer'))}"
         )
-    subscription_id, issues = await _sync_subscription(conn, user_id=user_id, sub=sub)
-    if event_type == "invoice.paid" and subscription_id is not None:
-        issue = await _credit_paid_invoice(
-            conn, user_id=user_id, subscription_id=subscription_id, invoice=obj
+    money = await _returned_money(charge_id) if charge_id else None
+    if money and money.dispute_lost and sub["status"] != "canceled":
+        # The Dashboard can also do it, as soon as a payment is disputed.
+        sub = _as_dict(await _stripe(stripe.Subscription.cancel, subscription_ref))
+    issues = await _apply_subscription(conn, user_id=user_id, sub=sub, paid_invoice=paid_invoice)
+    if money:
+        issue = await _follow_returned_money(
+            conn, user_id=user_id, invoice_id=paid_invoice["id"], money=money
         )
         if issue:
             issues.append(issue)
     return "; ".join(issues) or None
+
+
+class AccountSync(NamedTuple):
+    active: bool  # a live plan at Stripe
+    changed: bool  # something was written here
+
+
+_ACCOUNT_SQL = """
+    select (select coalesce(sum(delta), 0) from credit_ledger where user_id = $1) as balance,
+           (select array_agg((plan_code, status, current_period_end, cancel_at_period_end)::text
+                             order by id)
+              from subscriptions where user_id = $1) as plans
+"""
+
+
+async def sync_account(pool: asyncpg.Pool, *, user_id: str) -> AccountSync:
+    """Apply what Stripe has for this account, without waiting for its webhooks.
+
+    A webhook missed while this machine restarts comes back minutes to hours later;
+    the buyer is in front of the page now. Same lock, same writes and same top-up per
+    billing period as the webhook: whichever comes second adds nothing. The plans
+    believed live here are read again too: one of them may have ended.
+    """
+    _ensure_stripe_configured()
+    async with stripe_connection(pool) as conn:
+        customer_id = await conn.fetchval(
+            "select stripe_customer_id from profiles where user_id = $1", user_id
+        )
+        if not customer_id:
+            return AccountSync(active=False, changed=False)
+        before = await conn.fetchrow(_ACCOUNT_SQL, user_id)
+        try:
+            known = await _stripe(stripe.Subscription.list, customer=customer_id, limit=20)
+        except stripe.InvalidRequestError as exc:
+            if exc.code == "resource_missing":
+                # No such customer any more: the next checkout makes a new one.
+                return AccountSync(active=False, changed=False)
+            raise
+        live = [sub.id for sub in known.data if sub.status in _LIVE_STATUSES]
+        here = await conn.fetch(
+            "select stripe_subscription_id from subscriptions where user_id = $1"
+            " and stripe_subscription_id is not null and status::text = any($2)",
+            user_id,
+            _LIVE_STATUSES,
+        )
+        for subscription_ref in dict.fromkeys([*live, *(row[0] for row in here)]):
+            async with conn.transaction():
+                await _lock_subscription(conn, subscription_ref)
+                try:
+                    sub = _as_dict(
+                        await _stripe(
+                            stripe.Subscription.retrieve,
+                            subscription_ref,
+                            expand=["latest_invoice"],
+                        )
+                    )
+                except stripe.InvalidRequestError as exc:
+                    if exc.code != "resource_missing":
+                        raise
+                    # Bought with the other key (test or live): not this one's to judge.
+                    log.error("billing.sync.unknown_subscription", user_id=user_id)
+                    continue
+                invoice = sub.get("latest_invoice")
+                paid = isinstance(invoice, dict) and invoice.get("status") == "paid"
+                issues = await _apply_subscription(
+                    conn, user_id=user_id, sub=sub, paid_invoice=invoice if paid else None
+                )
+            if issues:
+                log.error("billing.sync.needs_attention", user_id=user_id, issue="; ".join(issues))
+        after = await conn.fetchrow(_ACCOUNT_SQL, user_id)
+        return AccountSync(active=bool(live), changed=before != after)
+
+
+# This copy may be behind Stripe: no plan although the account opened Checkout, a period
+# that is over, or one not credited yet. Never the case of a subscriber in good standing,
+# nor of an account that never went to pay: neither ever waits for Stripe.
+_BEHIND_SQL = """
+    select p.stripe_customer_id is not null and (
+             not exists (select 1 from subscriptions s
+                          where s.user_id = p.user_id and s.status in ('trialing', 'active'))
+             or exists (select 1 from subscriptions s
+                         where s.user_id = p.user_id and s.status in ('trialing', 'active')
+                           and s.stripe_subscription_id is not null
+                           and (s.current_period_end < now()
+                                or not exists (select 1 from subscription_period_credits c
+                                                where c.subscription_id = s.id
+                                                  and c.period_end = s.current_period_end))))
+      from profiles p
+     where p.user_id = $1
+"""
+_REFRESH_TIMEOUT_SECONDS = 6.0
+
+
+async def refresh_if_behind(pool: asyncpg.Pool, *, user_id: str) -> None:
+    """Read Stripe before an answer that depends on the plan, when this copy may be old.
+
+    A lost webhook must neither refuse someone who paid nor serve someone who stopped
+    paying. If Stripe does not answer, the decision is made with what is known here.
+    """
+    if not await pool.fetchval(_BEHIND_SQL, user_id):
+        return
+    try:
+        await asyncio.wait_for(sync_account(pool, user_id=user_id), _REFRESH_TIMEOUT_SECONDS)
+    except (BillingError, stripe.StripeError, TimeoutError) as exc:
+        log.warning("billing.refresh.unavailable", user_id=user_id, err=type(exc).__name__)
 
 
 async def _record_failed_event(pool: asyncpg.Pool, event: stripe.Event, error: str) -> None:
@@ -680,7 +990,7 @@ async def process_webhook_event(pool: asyncpg.Pool, event: stripe.Event) -> str:
     (answer 503: Stripe retries).
     """
     try:
-        async with pool.acquire() as conn, conn.transaction():
+        async with stripe_connection(pool) as conn, conn.transaction():
             if not await record_event(conn, event):
                 return "duplicate"
             issue = await handle_event(conn, event)

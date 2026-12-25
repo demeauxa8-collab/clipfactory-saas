@@ -54,7 +54,7 @@ export function RenderedClipPlayer({
     setState({ status: "loading" });
 
     try {
-      // Inline playback for every plan, trial included: never counted as a download.
+      // Inline playback, never counted as a download. On the trial, a marked copy.
       const response = await apiFetch<PreviewResponse>(`/clips/${clipId}/preview`, {
         method: "GET",
         signal: controller.signal,
@@ -68,9 +68,11 @@ export function RenderedClipPlayer({
       setState({
         status: "error",
         message:
-          error instanceof ApiError && error.status === 403
-            ? t("player.accessLost")
-            : describeApiError(error, t).message,
+          error instanceof ApiError && error.status === 402
+            ? t("player.needsPlan")
+            : error instanceof ApiError && error.status === 403
+              ? t("player.accessLost")
+              : describeApiError(error, t).message,
       });
     }
   }

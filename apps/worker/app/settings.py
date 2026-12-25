@@ -135,6 +135,14 @@ class Settings(BaseSettings):
     cost_vision_deep_cents_per_frame: float | None = None
     cost_text_cents_per_1k_tokens: float | None = None
 
+    @property
+    def has_full_fallback(self) -> bool:
+        """Another provider can both transcribe and analyze when the main one refuses."""
+        return bool(
+            self.enable_fallback and self.anthropic_api_key
+            and self.asr_fallback_to_openai and self.openai_api_key
+        )
+
     @model_validator(mode="after")
     def _derive_costs(self) -> "Settings":
         if self.asr_backend == "openai" and not self.openai_api_key:

@@ -17,16 +17,19 @@ DOWNLOAD_TTL_SECONDS = 600
 PREVIEW_TTL_SECONDS = 600
 DOWNLOAD_NAME_MAX = 80
 
-# A completed clip owned by the caller, with what its file name and the trial
-# lock need. Trial accounts (trial_entitlements) watch previews, not downloads.
+# A clip owned by the caller, with what its file name and the trial lock need. Its
+# row exists once the file is rendered, checked and stored, so it can be watched
+# while the video's other clips are still being made.
+# An account on the trial (trial_entitlements) is only ever given links to the marked
+# copy of its clips: whatever a link plays, it also saves.
 _OWNED_CLIP_SQL = """
-    select c.r2_key, c.idx, c.title, cp.name as campaign_name,
+    select c.r2_key, c.preview_r2_key, c.idx, c.title, cp.name as campaign_name,
            exists (select 1 from trial_entitlements t where t.user_id = c.user_id)
              as trial_locked
       from clips c
       join jobs j on j.id = c.job_id
       left join campaigns cp on cp.id = j.campaign_id
-     where c.id = $1 and c.user_id = $2 and j.status = 'completed'
+     where c.id = $1 and c.user_id = $2
 """
 
 
@@ -53,14 +56,24 @@ async def _owned_clip(clip_id: UUID | str, user_id: str) -> asyncpg.Record:
     return row
 
 
+def _upgrade_required(message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_402_PAYMENT_REQUIRED,
+        detail={"code": "upgrade_required", "message": message},
+    )
+
+
 @router.get("/{clip_id}/preview", response_model=ClipPreviewUrl)
 async def preview_clip(
     clip_id: UUID, user: CurrentUser = Depends(current_user)
 ) -> ClipPreviewUrl:
-    """Inline playback for every owner, trial included. Not a download: the
-    file is served without an attachment header and no clip_download is tracked."""
+    """Inline playback for every owner, of the marked copy on the trial. Not a download:
+    the file is served without an attachment header and no clip_download is tracked."""
     row = await _owned_clip(clip_id, user.user_id)
-    url = presigned_get_url(row["r2_key"], expires_in=PREVIEW_TTL_SECONDS)
+    key = row["preview_r2_key"] if row["trial_locked"] else row["r2_key"]
+    if key is None:  # made on a plan, whose payment has gone back since
+        raise _upgrade_required("This clip was made on a paid plan.")
+    url = presigned_get_url(key, expires_in=PREVIEW_TTL_SECONDS)
     return ClipPreviewUrl(url=url, expires_in_seconds=PREVIEW_TTL_SECONDS)
 
 
@@ -70,13 +83,7 @@ async def download_clip(
 ) -> ClipDownloadUrl:
     row = await _owned_clip(clip_id, user.user_id)
     if row["trial_locked"]:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail={
-                "code": "upgrade_required",
-                "message": "Downloads come with a paid plan. The preview stays free.",
-            },
-        )
+        raise _upgrade_required("Downloads come with a paid plan. The preview stays free.")
 
     url = presigned_get_url(
         row["r2_key"],

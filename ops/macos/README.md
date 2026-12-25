@@ -14,12 +14,13 @@ that port.
 - Update code and yt-dlp: `ops/macos/update.sh`.
   Update/install scripts refuse maintenance while an attempt is active.
 - Stop the worker for maintenance: `launchctl bootout gui/$(id -u)/com.clipfactory.worker`.
-  A running job receives cancellation and is marked failed with its reserved
-  credits refunded; restart does not automatically resume that attempt. A
-  Queued jobs are recovered from Postgres even if the Redis delivery was lost.
+  The video being made goes back to the queue with its credits returned, and
+  starts again by itself with the next worker, twice at most. Clips already
+  rendered are kept. Queued jobs are recovered from Postgres even if the Redis
+  delivery was lost.
   A durable journal in `WORKER_STATE_DIR` (default: `WORKER_TMP_DIR/.state`)
-  also refunds an owned interrupted attempt after an abrupt process crash or
-  power loss. It never re-bills or refunds an already completed job.
+  does the same after a process crash or a power loss. It never re-bills or
+  refunds an already completed job.
 - After a power loss: if FileVault prevents automatic login, unlock the Mac,
   then run `ops/macos/doctor.sh`.
 

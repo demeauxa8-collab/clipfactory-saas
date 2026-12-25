@@ -14,7 +14,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/health` | — | `{ "status": "ok" }` |
+| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown" }`. `ok` seulement si les vidéos des clients sont vraiment traitées. |
 | GET | `/public/stats` | — | `{ clips_generated, hours_processed, creators_active }` |
 | POST | `/auth/turnstile/verify` | `{ "token": str }` | `{ "ok": true }` |
 | POST | `/stripe/webhook` | Stripe event raw | `{ "received": true }` |
@@ -29,14 +29,16 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/campaigns` | `CampaignCreate` | `Campaign` | 30/hour |
 | GET | `/jobs` | — | `Job[]` (50 last) | — |
 | POST | `/jobs` | `JobCreate` (incl. `campaign_id`) | `Job` | 10/min |
-| GET | `/jobs/{id}` | — | `JobWithClips` | — |
+| GET | `/jobs/{id}` | — | `JobWithClips` (`clips` déjà prêts pendant le rendu ; `waiting: { ahead, service }` tant que la vidéo attend) | — |
+| POST | `/jobs/{id}/cancel` | — | `JobOut` | 409 `not_waiting` dès que le traitement a commencé |
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min) | — |
+| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min; on the trial, of the marked copy) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
-| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 5/hour |
-| POST | `/billing/portal` | — | `{ "portal_url": str }` | 5/hour |
+| POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
+| POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
+| POST | `/billing/sync` | — | `{ "active": bool, "changed": bool }` (applies what Stripe has for this account) | 120/hour |
 
 ### Admin (Bearer + profiles.is_admin = true)
 
@@ -105,10 +107,9 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 
 The request accepts 2–5 distinct YouTube URLs. `target_clip_count` applies to
 each video, within the plan's per-video limit. The active plan's
-`max_series_sources` must allow the requested source count; Starter has no
-multi-video access. `SeriesOut.jobs` keeps the source
-order and exposes each job's `series_id` and `series_position`. Sources run one
-after another; a failed video does not block later videos. Credits are charged
+`max_series_sources` must allow the requested source count. `SeriesOut.jobs` keeps
+the source order and exposes each job's `series_id` and `series_position`. Sources
+run one after another; a failed video does not block later videos. Credits are charged
 separately from each detected source duration. The clip's `job_id` identifies its
 source. A series does not combine footage from different videos into one clip.
 
@@ -117,22 +118,29 @@ address is confirmed, and may run one video of 15 minutes at most, with 3 clips
 at most and one source per series (`trial_entitlements`, see `db-schema.md`). A
 video that fails because of the video itself gives the trial back, within three
 attempts; our own failures (queue, worker) never use it. Its clips play through
-`/clips/{id}/preview`; `/clips/{id}/download` answers 402 `upgrade_required`
-until a plan is paid. Only the signed `dl` name of a download URL makes the
-media an attachment: a preview URL always plays inline.
+`/clips/{id}/preview`, in a copy the worker makes of each one (720 x 1280, our name
+across the picture, `clips.preview_r2_key`): until a plan is paid no link to the
+file itself is ever signed, and `/clips/{id}/download` answers 402
+`upgrade_required`. `/clips/{id}/preview` answers the same for a clip without
+that copy, made on a plan whose payment went back. Only the signed `dl` name of a
+download URL makes the media an attachment: a preview URL always plays inline.
 
 A trial account can open a checkout. `/billing/checkout` answers 422
 `subscription_exists` (manage it in `/billing/portal`) while the account has a
-subscription that is trialing, active, past due, unpaid or paused, or one still
-incomplete from the last 24 hours. Checkouts of one account are serialised by a
-lock, and each new one expires the account's Checkout sessions still open, so
-two tabs can never both be paid.
+subscription that is trialing, active, past due, unpaid or paused, and 422
+`payment_received` when Stripe has a paid subscription this database does not know
+yet: `/billing/sync` applies it, the billing page calls it by itself. The token of an
+account deleted meanwhile gets 422 `account_not_found`. Checkouts of
+one account are serialised by a lock, and each new one expires the account's
+Checkout sessions still open, so two tabs can never both be paid, and a refused
+card or an abandoned 3-D Secure (an `incomplete` subscription) can be tried again
+at once.
 
 Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
 to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
-allows single-source jobs only. Pro checkout is unavailable while its dedicated
-Stripe price is missing or the plan is inactive. Existing subscribers manage
-their subscription through `/billing/portal`.
+allows up to three sources per series. Pro checkout is unavailable while its
+dedicated Stripe price is missing or the plan is inactive. Existing subscribers
+manage their subscription through `/billing/portal`.
 
 ### TurnstileVerifyRequest
 
@@ -241,7 +249,7 @@ Notes :
 
 ## Stripe webhook events handled
 
-Every handled event names a subscription. Under a per-subscription lock, the
+Every handled event leads to a subscription. Under a per-subscription lock, the
 API reads that subscription from Stripe as it is now and writes it: plan (from
 the billed price), status and period. An event delivered late, out of order or
 replayed can therefore never bring back an older state.
@@ -249,13 +257,22 @@ replayed can therefore never bring back an older state.
 | Event | Effect |
 | --- | --- |
 | `checkout.session.completed` | Links the subscription to the account (`client_reference_id`) and writes its current state. No credits: a payment may still be pending. |
-| `customer.subscription.created`, `.updated`, `.deleted` | Writes the subscription's current state. Credits already granted are never revoked. |
+| `customer.subscription.created`, `.updated`, `.deleted` | Writes the subscription's current state. Ending a plan takes no credits back. |
 | `invoice.paid` | Writes the state, then grants credits for the period the invoice paid, from its lines: `subscription_create` -> `subscription_grant`, `subscription_cycle` -> `subscription_renewal`, `subscription_update` (prorated upgrade) -> `upgrade_grant`. A period (subscription, period end) is topped up to its plan's credits and never beyond (`subscription_period_credits`): an upgrade and the renewal of the same period, in any order, add up to the higher plan only. |
+| `charge.refunded`, `charge.dispute.created`, `.funds_withdrawn`, `.funds_reinstated`, `.closed` | Finds the invoice of the payment, reads at Stripe what has been refunded and what the bank has taken back, and keeps the credits that invoice brought in proportion to the money kept (`payment_reversed`). A dispute won gives them back, a dispute lost also cancels the subscription. An inquiry (`warning_…`) takes no money, so it changes nothing. |
+
+A refund does not cancel the plan: do that in the Dashboard at the same time, or the
+next month is charged. Credits already spent when the money goes back leave a negative
+balance, which the next payment settles; the clips lock again like those of a trial
+once every credit paid for has gone back.
 
 Credits therefore arrive only once a payment has succeeded (a SEPA debit, for
-instance, credits when it clears). The plan is found by price, then by product
+instance, credits when it clears), and the plan opens with them: until the first
+credits of a subscription, a status Stripe calls `active` is written `incomplete`
+here. The trial ends in that same transaction. The plan is found by price, then by product
 (`clipfactory_starter`, `clipfactory_pro`): after a price change, subscribers who
-keep the previous price keep being credited. A price that is not a ClipFactory
+keep the previous price keep being credited. Anything else sold on the same invoice
+is ignored, whatever period it covers. An invoice where no price is a ClipFactory
 plan never blocks: the subscription keeps its known plan, the invoice grants
 nothing yet, and the event stays open with the reason in `stripe_events.error`.
 
@@ -268,7 +285,8 @@ with a sentence in the `locale` of the app, linking to the terms of sale in that
 language (`${WEB_BASE_URL}/cgv`, or `/en/legal/sales` in English), in which the
 buyer asks for immediate access and waives the withdrawal right),
 collect the billing address and a business tax ID, save them on the Stripe
-customer (`customer_update`), and accept promotion codes.
+customer (`customer_update`), accept promotion codes, and take cards only
+(`payment_method_types`; Apple Pay and Google Pay are cards).
 
 Idempotency and failures: every event and its business changes are committed in
 one database transaction; a processed event delivered again is a no-op (200).
@@ -285,8 +303,16 @@ fixed, "Resend" in the Stripe Dashboard applies either kind again. Open events:
 
 `POST /billing/checkout` refuses a second subscription even before its webhook has
 arrived: under the account's lock it also asks Stripe for the customer's
-subscriptions. With `ENV=prod` and a Stripe **test** key, only administrators can
-open a Checkout: test cards must not buy real credits on the public site.
+subscriptions. `POST /billing/sync` applies such a payment without waiting for the
+webhook, under the same per-subscription lock and with the same top-up per billing
+period: whichever comes second adds nothing. It also reads again the subscriptions
+believed live here, which may have ended. `POST /jobs` and `POST /series` do the same
+first, for at most six seconds, when this database may be behind Stripe: no plan
+although the account opened Checkout, a period that is over, or one not credited yet.
+Without an answer from Stripe they decide with what is known here. A Stripe that
+hangs answers 502 and never holds more than four database connections. With
+`ENV=prod` and a Stripe **test** key, only administrators can open a Checkout: test
+cards must not buy real credits on the public site.
 
 Signature replay window: `apps/api/app/services/billing.py::construct_event()` uses `stripe.Webhook.construct_event(...)` without overriding the SDK tolerance, so Stripe's default 5-minute timestamp tolerance applies. This is acceptable for V1 because webhook payloads are only accepted over HTTPS and duplicate events are rejected by the `stripe_events.event_id` primary key before business logic runs.
 
@@ -304,7 +330,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `turnstile_failed` | 403 | Turnstile token invalid |
 | `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
 | `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
-| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; the preview stays available |
+| `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
 | `insufficient_credits` | 422 | balance <= 0 |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |

@@ -686,13 +686,16 @@ class YtDlpError(FFmpegError):
 # generic HTTP 403 that YouTube attaches to several of them. Patterns are
 # lower-case substrings of yt-dlp's English error lines.
 _YT_DLP_ERROR_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("disk_full", ("no space left on device",)),
+    ("bot_check", (
+        "confirm you’re not a bot", "confirm you're not a bot",  # noqa: RUF001
+    )),
     ("geo_restricted", (
         "not available in your country", "geo restriction", "geo-restricted",
         "blocked it in your country", "not made this video available in your country",
     )),
     ("login_required", (
-        "sign in to confirm", "confirm you’re not a bot", "confirm you're not a bot",  # noqa: RUF001
-        "login required", "requires login", "use --cookies", "private video",
+        "sign in to confirm", "login required", "requires login", "use --cookies", "private video",
         "members-only", "join this channel", "this video is only available for registered",
         "age-restricted", "confirm your age", "inappropriate for some users",
     )),
@@ -757,6 +760,10 @@ def yt_dlp_format_selectors(max_height: int) -> tuple[str, str]:
     )
 
 
+# A real cut-off loses far more; rounding and a last still picture stay below.
+CUT_OFF_SECONDS = 5.0
+
+
 def find_source_media(out_dir: str) -> list[Path]:
     return [
         p for p in Path(out_dir).glob("source.*")
@@ -797,6 +804,8 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
             "5",
             "--fragment-retries",
             "10",
+            # The default skips what it could not fetch: the video would have holes.
+            "--abort-on-unavailable-fragments",
             "--quiet",
             "--no-warnings",
             "-o",
@@ -828,6 +837,42 @@ async def yt_dlp_download(url: str, out_dir: str) -> str:
         category=category,
         stderr_tail=err.strip()[-2000:],
     )
+
+
+async def is_cut_off(path: str, probe: MediaProbe) -> bool:
+    """A download that stopped early: the file still announces its full length.
+
+    The index of an MP4 places every frame, but the last ones cannot be read. Without a
+    length of its own for the picture (other containers), nothing can be said.
+    """
+    end = probe.video_duration_seconds
+    if end is None:
+        return False
+    code, packets, _ = await _run(
+        [
+            get_settings().ffprobe_bin,
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-read_intervals",
+            f"{max(0.0, end - CUT_OFF_SECONDS):.3f}%",
+            "-show_entries",
+            "packet=pts_time,duration_time",
+            "-of",
+            "csv=p=0",
+            path,
+        ]
+    )
+    if code != 0:
+        return False
+    last = 0.0
+    for line in packets.split():
+        try:
+            last = max(last, sum(float(value) for value in line.split(",") if value))
+        except ValueError:
+            continue
+    return last < end - CUT_OFF_SECONDS
 
 
 # ---------------- download: audience heatmap (bonus) ----------------

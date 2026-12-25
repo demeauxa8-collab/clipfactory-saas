@@ -1,5 +1,5 @@
 -- Free trial: one video on the house. The pipeline runs in full and every clip
--- can be previewed; downloading the files needs a paid plan.
+-- can be watched in a marked copy; the files themselves need a paid plan.
 --
 -- The trial is an entitlement, not a Stripe subscription, so it never blocks a
 -- checkout and never looks like a paying customer:
@@ -15,7 +15,8 @@
 --   * trial_entitlements is the only definition of "this account is on the
 --     trial" and "its free video is used". The API (admission, downloads), the
 --     worker (limits) and the web app (state) all read it.
--- A Stripe subscription that got past its first payment ends the trial for good.
+-- A payment ends the trial: the credits of a paid invoice, written with them. The status
+-- of a subscription does not: Stripe calls it active before a delayed payment arrives.
 -- Requires 20261222100000_credit_reason_trial_and_upgrade.sql. Re-runnable.
 
 -- -------------------------------------------------------------
@@ -25,20 +26,17 @@ insert into public.plan_definitions
   (code, name, price_eur_cents, credits_per_period, max_video_minutes,
    max_clips_per_video, max_concurrent_jobs, max_series_sources, stripe_price_id, is_active)
 values ('trial', 'Trial', 0, 15, 15, 3, 1, 1, null, true)
-on conflict (code) do update
-  set price_eur_cents = excluded.price_eur_cents,
-      credits_per_period = excluded.credits_per_period,
-      max_video_minutes = excluded.max_video_minutes,
-      max_clips_per_video = excluded.max_clips_per_video,
-      max_concurrent_jobs = excluded.max_concurrent_jobs,
-      max_series_sources = excluded.max_series_sources,
-      stripe_price_id = null;
+on conflict (code) do nothing;  -- its size and whether it is open are settings, kept
 
 -- -------------------------------------------------------------
 -- 2. Grant marker. Clients keep update rights on full_name only
 --    (20260907150016), so this column is read-only for them.
 -- -------------------------------------------------------------
 alter table public.profiles add column if not exists trial_granted_at timestamptz;
+
+-- The marked copy the worker makes of each clip of a trial. An account on the trial is
+-- given a link to it, never to r2_key.
+alter table public.clips add column if not exists preview_r2_key text;
 
 -- -------------------------------------------------------------
 -- 3. Domains that never get a trial. Disposable inboxes, plus the reserved
@@ -283,8 +281,9 @@ $$;
 
 revoke all on function public.handle_user_email_confirmed() from public, anon, authenticated;
 
-drop trigger if exists on_auth_user_email_confirmed on auth.users;
-create trigger on_auth_user_email_confirmed
+-- Replaced, never dropped: the role that plays this may add a trigger to auth.users, and
+-- does not own it.
+create or replace trigger on_auth_user_email_confirmed
   after update of email_confirmed_at on auth.users
   for each row
   when (old.email_confirmed_at is null and new.email_confirmed_at is not null)
@@ -295,9 +294,9 @@ create trigger on_auth_user_email_confirmed
 --    client sees its own row only, through the RLS of the underlying tables.
 --    The free video is used once a job did not fail. A failed attempt gives it
 --    back. Failures caused by the video itself (wrong link, over the limit,
---    unreadable, nothing worth clipping) count: three end the trial. Failures
---    on our side (queue down, worker restart, internal error) do not; ten
---    attempts in all is the outer bound.
+--    unreadable, nobody speaking, nothing worth clipping) count: three end the
+--    trial. Failures on our side (queue down, worker restart, internal error)
+--    do not; ten attempts in all is the outer bound.
 -- -------------------------------------------------------------
 create or replace view public.trial_entitlements
 with (security_invoker = true) as
@@ -315,16 +314,21 @@ select p.user_id,
              where j.user_id = p.user_id
                and j.status = 'failed'
                and j.error_code in ('invalid_url', 'video_too_long', 'download_failed',
-                                    'probe_failed', 'no_clips_selected',
+                                    'probe_failed', 'no_speech', 'no_clips_selected',
                                     'render_qc_failed')) >= 3
         or (select count(*) from public.jobs j where j.user_id = p.user_id) >= 10
        ) as trial_used
   from public.profiles p
   join public.plan_definitions plan on plan.code = 'trial'
  where p.trial_granted_at is not null
+   -- No payment kept: the credits of its subscriptions, less those taken back.
+   and (select coalesce(sum(l.delta), 0) from public.credit_ledger l
+         where l.user_id = p.user_id and l.subscription_id is not null) <= 0
+   -- Nor a plan opened by hand, which Stripe does not know.
    and not exists (
      select 1 from public.subscriptions s
       where s.user_id = p.user_id
+        and s.stripe_subscription_id is null
         and s.status not in ('incomplete', 'incomplete_expired'));
 
 revoke all on table public.trial_entitlements from anon, authenticated;

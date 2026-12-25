@@ -8,6 +8,7 @@ from app.pipeline.job_state import (
     claim_job,
     confirm_reservation,
     fail_job,
+    renew_lease,
     reserve_credits,
 )
 from app.pipeline.runner import _set_status, run_job
@@ -123,6 +124,9 @@ async def test_stale_attempt_cannot_write_or_refund(db_pool, account):
     async with db_pool.acquire() as conn:
         with pytest.raises(JobStateError):
             await _set_status(conn, job_id, "rendering", token="old_attempt")
+        # Nor keep alive a video that another worker holds.
+        assert not await renew_lease(conn, job_id=job_id, token="old_attempt")
+        assert await renew_lease(conn, job_id=job_id, token=token)
     assert await balance(db_pool, account[0]) == 6
 
 
@@ -164,10 +168,9 @@ async def test_restart_recovers_only_interrupted_owned_attempt(
         assert not await journal.recover(db_pool)
     assert await balance(db_pool, account[0]) == (6 if completed else 10)
     async with db_pool.acquire() as conn:
-        row = await conn.fetchrow("select status, error_code from jobs where id = $1", job_id)
-        assert row["status"] == ("completed" if completed else "failed")
-        if not completed:
-            assert row["error_code"] == "worker_interrupted"
+        row = await conn.fetchrow("select status, worker_id from jobs where id = $1", job_id)
+        assert row["status"] == ("completed" if completed else "queued")
+        assert row["worker_id"] == (token if completed else None)
         refunds = await conn.fetchval(
             "select count(*) from credit_ledger where job_id = $1 and reason = 'job_refund'", job_id
         )
