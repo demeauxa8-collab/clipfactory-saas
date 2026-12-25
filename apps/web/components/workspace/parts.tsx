@@ -1,18 +1,21 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
-import { AlertTriangleIcon, CircleAlertIcon, CircleCheckIcon, CircleIcon, ClockIcon, LoaderCircleIcon } from "lucide-react";
+import { AlertTriangleIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, CircleIcon, ClockIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import type { Translator } from "@/lib/i18n/translate";
 import { readableJobStatus, RUNNING_STATUSES } from "@/lib/job-status";
 import { cn } from "@/lib/utils";
 
 export function PageTitle({
+  media,
   title,
   meta,
   status,
   actions,
 }: {
+  /** What the thing looks like, before its name. */
+  media?: ReactNode;
   title: ReactNode;
   meta?: ReactNode;
   status?: ReactNode;
@@ -20,7 +23,8 @@ export function PageTitle({
 }) {
   return (
     <div className="flex flex-wrap items-start gap-4">
-      <div className="min-w-0 flex-1 max-md:basis-full">
+      {media}
+      <div className={cn("min-w-0 flex-1", media ? "basis-64" : "max-md:basis-full")}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="min-w-0 text-[24px] leading-tight font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]">
             {title}
@@ -157,6 +161,22 @@ export function Notice({
       </div>
       {action ? <div className="flex flex-wrap items-center gap-2 max-md:pl-8">{action}</div> : null}
     </div>
+  );
+}
+
+/** What can wait: one press away, in place. */
+export function Disclosure({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm py-1 text-[13px] text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="size-3.5 transition-transform duration-150 ease-out group-open:rotate-90 motion-reduce:transition-none"
+        />
+        {label}
+      </summary>
+      {children}
+    </details>
   );
 }
 

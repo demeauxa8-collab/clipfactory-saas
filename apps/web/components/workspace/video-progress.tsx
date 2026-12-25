@@ -77,6 +77,14 @@ export function VideoProgress({
     if (ended) router.refresh();
   }, [ended, router]);
 
+  // Each step may have found something the page shows: the title, then who is in the video.
+  const shownStep = React.useRef(initialStep);
+  React.useEffect(() => {
+    if (step === shownStep.current) return;
+    shownStep.current = step;
+    router.refresh();
+  }, [step, router]);
+
   // A clip can be watched while the others are being made.
   const shownReady = React.useRef(initialReady);
   React.useEffect(() => {

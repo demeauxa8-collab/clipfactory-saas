@@ -3,9 +3,34 @@ import { AccountNotice } from "@/components/workspace/account-notice";
 import { cn } from "@/lib/utils";
 import { getAccount } from "@/lib/workspace/account";
 
-/** Width and rhythm shared by every page, with what blocks the account on top. */
-export async function Page({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
+/**
+ * Width and rhythm shared by every page, with what blocks the account on top.
+ * `aside`: what explains the page, in a panel on its right; under it when there is no room.
+ */
+export async function Page({
+  children,
+  aside,
+  narrow = false,
+}: {
+  children: ReactNode;
+  aside?: ReactNode;
+  narrow?: boolean;
+}) {
   const account = await getAccount();
+  if (aside)
+    return (
+      <main id="main-content" className="@container flex-1">
+        <div className="grid min-h-full @max-[959px]:grid-cols-[minmax(0,1fr)] @min-[960px]:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 px-8 pt-6 pb-12 max-md:px-4">
+            <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} />
+            {children}
+          </div>
+          <aside className="border-t border-border bg-surface px-8 pt-6 pb-12 max-md:px-4 @min-[960px]:border-t-0 @min-[960px]:border-l @min-[960px]:px-6">
+            {aside}
+          </aside>
+        </div>
+      </main>
+    );
   return (
     <main
       id="main-content"

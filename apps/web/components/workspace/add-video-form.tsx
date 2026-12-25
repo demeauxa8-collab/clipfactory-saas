@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/workspace/ui/dialog";
 import { Input } from "@/components/workspace/ui/input";
+import { Segmented } from "@/components/workspace/ui/segmented";
 import { useLaunch } from "@/components/workspace/use-launch";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -149,26 +150,13 @@ export function AddVideoForm({ campaignId, admission, plan }: Props) {
         ) : null}
       </div>
 
-      <fieldset>
-        <legend className="mb-1.5 text-[14px] font-medium">{t("submit.clipCount")}</legend>
-        <div className="inline-flex gap-1 rounded-md bg-muted p-1">
-          {Array.from({ length: clipLimit }, (_, i) => i + 1).map((count) => (
-            <label key={count} className="relative">
-              <input
-                type="radio"
-                name={`${formId}-clips`}
-                value={count}
-                checked={clipCount === count}
-                onChange={() => setClipCount(count)}
-                className="peer absolute inset-0 size-full cursor-pointer opacity-0"
-              />
-              <span className="flex h-7 min-w-10 items-center justify-center rounded-sm px-3 text-[14px] font-medium text-muted-foreground transition-colors duration-150 peer-checked:bg-surface peer-checked:text-foreground peer-checked:ring-1 peer-checked:ring-input peer-focus-visible:ring-2 peer-focus-visible:ring-ring max-md:h-10 max-md:min-w-12">
-                {count}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <Segmented
+        legend={t("submit.clipCount")}
+        name={`${formId}-clips`}
+        options={Array.from({ length: clipLimit }, (_, i) => ({ value: i + 1, label: i + 1 }))}
+        value={clipCount}
+        onChange={setClipCount}
+      />
 
       <p id={`${formId}-hint`} className="max-w-[64ch] text-[13px] leading-relaxed text-muted-foreground">
         {refusal ? (

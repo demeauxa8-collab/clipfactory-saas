@@ -238,6 +238,8 @@ function Nav({
   );
 }
 
+const SHORT_CRUMB = 24;
+
 export type Crumb = { label: string; href?: string };
 
 /** Top bar of a page: menu, where we are, and what this page adds on the right. */
@@ -277,8 +279,8 @@ export function PageHeader({
                   "flex items-center gap-1.5",
                   // On a phone: the parent (the way back) and the page.
                   index < crumbs.length - 2 && "max-md:hidden",
-                  last ? "shrink-0 max-md:shrink" : "min-w-0",
-                  crumbs.length === 1 && "min-w-0 shrink",
+                  // A short name is never cut: the long ones give way.
+                  crumb.label.length > SHORT_CRUMB ? "min-w-0" : "shrink-0",
                 )}
               >
                 {index > 0 ? (

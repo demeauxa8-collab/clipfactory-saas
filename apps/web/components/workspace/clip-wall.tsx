@@ -33,11 +33,14 @@ export function ClipWall({
 }) {
   const { t } = useI18n();
   const posters = usePosters(clips.map((clip) => clip.id));
+  const decisions = clips.map(decisionOf);
+  // While nothing is decided, "to choose" under every clip says nothing.
+  const begun = decisions.some((decision) => decision.kept !== null || decision.refused);
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(184px,220px))] gap-x-5 gap-y-8 max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-6">
-      {clips.map((clip) => {
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-5 gap-y-8 max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-6">
+      {clips.map((clip, index) => {
         const title = clip.title || t("clip.fallbackTitle", { index: clip.idx + 1 });
-        const { kept, refused } = decisionOf(clip);
+        const { kept, refused } = decisions[index]!;
         const alone = clip.second_version === null;
         return (
           <li key={clip.id} data-clip className="group relative">
@@ -47,7 +50,7 @@ export function ClipWall({
               length={formatLength(clipSeconds(clip))}
               dimmed={refused}
             />
-            <div className="mt-2.5 flex min-h-8 items-center gap-2 max-md:min-h-11">
+            <div className={cn("mt-2.5 flex min-h-8 items-center gap-2 max-md:min-h-11", !begun && "hidden")}>
               <span className="min-w-0 flex-1 text-[13px]">
                 {refused ? (
                   <span className="text-muted-foreground">{t("ws.campaign.clips.refused")}</span>
@@ -75,7 +78,10 @@ export function ClipWall({
                 leaveFrom(clip.id, event.currentTarget.closest("[data-clip]")?.querySelector("[data-poster]"))
               }
               // The whole card opens the clip; the download stays above it.
-              className="mt-1 line-clamp-2 text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg group-hover:underline group-hover:underline-offset-4 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-4 focus-visible:after:ring-offset-background"
+              className={cn(
+                "line-clamp-2 text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg group-hover:underline group-hover:underline-offset-4 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-4 focus-visible:after:ring-offset-background",
+                begun ? "mt-1" : "mt-2.5",
+              )}
             >
               {title}
             </Link>

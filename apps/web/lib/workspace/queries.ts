@@ -7,6 +7,7 @@ import {
   type StoredClip,
   type Vote,
 } from "@/lib/workspace/clip";
+import { readDossier, type Dossier } from "@/lib/workspace/dossier";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Server reads of the signed-in app, under the caller's RLS. A failed read
@@ -123,10 +124,19 @@ export const listVideos = cache(async (campaignId: string): Promise<NumberedVide
   return videos.map((video, index) => ({ ...video, number: videos.length - index }));
 });
 
-export async function getVideo(id: string): Promise<Video | null> {
+export async function getVideo(id: string): Promise<(Video & { dossier: Dossier | null }) | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  return read(await supabase.from("jobs").select(VIDEO_COLUMNS).eq("id", id).maybeSingle());
+  const video = read<(Video & { dossier: unknown; dossier_by_owner: unknown }) | null>(
+    await supabase
+      .from("jobs")
+      .select(`${VIDEO_COLUMNS}, dossier, dossier_by_owner`)
+      .eq("id", id)
+      .maybeSingle(),
+  );
+  if (!video) return null;
+  const { dossier, dossier_by_owner, ...row } = video;
+  return { ...row, dossier: readDossier(dossier, dossier_by_owner) };
 }
 
 export async function getSeries(

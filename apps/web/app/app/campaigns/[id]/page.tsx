@@ -4,7 +4,7 @@ import { AddVideoButton, AddVideoForm } from "@/components/workspace/add-video-f
 import { ClipWall } from "@/components/workspace/clip-wall";
 import { Counters } from "@/components/workspace/counters";
 import { Page } from "@/components/workspace/page";
-import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { ButtonLink, Disclosure, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
 import { VideoFailure } from "@/components/workspace/video-failure";
@@ -224,12 +224,9 @@ export default async function CampaignPage({ params, searchParams }: Props) {
             >
               <VideosTable videos={videos.slice(0, VIDEOS_SHOWN)} account={account} locale={locale} t={t} />
               {videos.length > VIDEOS_SHOWN ? (
-                <details className="group mt-2">
-                  <summary className="w-fit cursor-pointer rounded-sm py-1 text-[14px] font-medium outline-none group-open:mb-2 focus-visible:ring-2 focus-visible:ring-ring max-md:py-3">
-                    {t("ws.campaign.videos.more", { count: videos.length - VIDEOS_SHOWN })}
-                  </summary>
+                <Disclosure label={t("ws.campaign.videos.more", { count: videos.length - VIDEOS_SHOWN })}>
                   <VideosTable videos={videos.slice(VIDEOS_SHOWN)} account={account} locale={locale} t={t} />
-                </details>
+                </Disclosure>
               ) : null}
             </Section>
           </>
