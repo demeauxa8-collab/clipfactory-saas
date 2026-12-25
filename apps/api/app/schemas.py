@@ -276,6 +276,8 @@ class JobWaiting(BaseModel):
 
     ahead: int  # videos that go first, the one being made included
     service: Literal["ready", "paused", "silent"]
+
+
 class ClipPoster(BaseModel):
     clip_id: UUID
     # null: the clip was made before posters existed, or its poster failed.
