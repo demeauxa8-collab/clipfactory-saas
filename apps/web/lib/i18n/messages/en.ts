@@ -556,6 +556,10 @@ export const en: Messages = {
       title: "The edit did not pass our quality checks.",
       body: "No file was delivered and your credits came back. Start this video again or try another one.",
     },
+    video_not_finished: {
+      title: "This video is live, or not out yet.",
+      body: "ClipFactory needs the whole video. You were not charged: start it again once the stream has ended and the video is up on YouTube.",
+    },
     download_failed: {
       title: "The video could not be fetched.",
       body: "Check that it is public and visible without signing in, then start it again.",

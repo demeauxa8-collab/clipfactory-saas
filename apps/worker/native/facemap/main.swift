@@ -298,10 +298,10 @@ final class PipedSource: PictureSource {
             let stride = CVPixelBufferGetBytesPerRowOfPlane(pixels, plane)
             let rows = CVPixelBufferGetHeightOfPlane(pixels, plane)
             if stride == width {
-                guard readFully(input, base, rows * width) else { return false }
+                guard readFully(input, base, rows * width) == rows * width else { return false }
             } else {
                 for row in 0..<rows {
-                    guard readFully(input, base + row * stride, width) else { return false }
+                    guard readFully(input, base + row * stride, width) == width else { return false }
                 }
             }
         }
@@ -309,15 +309,16 @@ final class PipedSource: PictureSource {
     }
 }
 
-func readFully(_ input: Int32, _ base: UnsafeMutableRawPointer, _ count: Int) -> Bool {
+/// How many bytes were read: fewer than ``count`` only at the end of the pipe.
+func readFully(_ input: Int32, _ base: UnsafeMutableRawPointer, _ count: Int) -> Int {
     var done = 0
     while done < count {
         let got = Darwin.read(input, base + done, count - done)
         if got < 0 && errno == EINTR { continue }
-        if got <= 0 { return false }
+        if got <= 0 { break }
         done += got
     }
-    return true
+    return done
 }
 
 /// The time and the size of each frame ffmpeg is about to write, read off its log.
@@ -344,15 +345,19 @@ final class FrameLog: @unchecked Sendable {
 
     func start() {
         Thread.detachNewThread { [self] in
-            var pending = Data()
-            while true {
-                let chunk = handle.availableData
-                pending.append(chunk)
-                while let end = pending.firstIndex(of: 0x0A) {
-                    take(String(decoding: pending[pending.startIndex..<end], as: UTF8.self))
-                    pending.removeSubrange(pending.startIndex...end)
+            var pending = Data(), more = true
+            while more {
+                // A thread has no pool of its own: without this one, every chunk would stay in
+                // memory until the end, 20 KB for each picture of the video.
+                more = autoreleasepool {
+                    let chunk = handle.availableData
+                    pending.append(chunk)
+                    while let end = pending.firstIndex(of: 0x0A) {
+                        take(String(decoding: pending[pending.startIndex..<end], as: UTF8.self))
+                        pending.removeSubrange(pending.startIndex...end)
+                    }
+                    return !chunk.isEmpty
                 }
-                if chunk.isEmpty { break }
             }
             condition.lock()
             ended = true
@@ -724,7 +729,10 @@ final class FaceFinder: @unchecked Sendable {
                 if upright { face.colours = colours(of: face.box, under: head[1], in: people, pixels) }
             }
             return face
-        }.sorted { $0.box[2] * $0.box[3] > $1.box[2] * $1.box[3] }
+        }.sorted { a, b in  // the largest first; of two that are as large, the one on the left
+            let (first, second) = (a.box[2] * a.box[3], b.box[2] * b.box[3])
+            return first == second ? a.box[0] < b.box[0] : first > second
+        }
         var sample = Sample(ms: milliseconds(picture.time), faces: faces)
         if upright { sample.detail = detail(of: pixels, in: [0, 0, 1, 1])?.detail }
         if wanted.hands { sample.hands = (hands.results ?? []).compactMap(hand) }
@@ -974,21 +982,36 @@ struct VoiceMeter {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return [] }
-        let bytes = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        var sound = [Float](repeating: 0, count: bytes.count / MemoryLayout<Float>.size)
-        _ = sound.withUnsafeMutableBytes { bytes.copyBytes(to: $0) }
-        guard sound.count > Self.length else { return [] }
-        // Voices lose their high notes with distance: put them back.
-        for index in stride(from: sound.count - 1, to: 0, by: -1) { sound[index] -= 0.97 * sound[index - 1] }
+        let input = pipe.fileHandleForReading.fileDescriptor
         let hops = Int(Self.stepSeconds * Double(Self.rate)) / Self.hop
-        let spectra = (0...(sound.count - Self.length) / Self.hop).map { spectrum(sound, at: $0 * Self.hop) }
-        return stride(from: 0, to: spectra.count, by: hops).map { first in
-            let step = spectra[first..<min(first + hops, spectra.count)]
-            return (0...Self.shapes).map { column in
-                rounded(Double(step.reduce(0) { $0 + $1[column] }) / Double(step.count), 100)
-            }
+        var rows: [[Double]] = [], sums = [Float](repeating: 0, count: Self.shapes + 1), added = 0
+        func close() {
+            rows.append(sums.map { rounded(Double($0) / Double(added), 100) })
+            (sums, added) = ([Float](repeating: 0, count: sums.count), 0)
         }
+        // One minute at a time: three hours of sound are more than a gigabyte.
+        var minute = [Float](repeating: 0, count: 60 * Self.rate), sound: [Float] = []
+        var before: Float = 0, read = minute.count
+        while read == minute.count {
+            read = minute.withUnsafeMutableBytes { readFully(input, $0.baseAddress!, $0.count) }
+                / MemoryLayout<Float>.size
+            // Voices lose their high notes with distance: put them back.
+            for value in minute[..<read] {
+                sound.append(value - 0.97 * before)
+                before = value
+            }
+            var start = 0
+            while start + Self.length <= sound.count {
+                for (column, value) in spectrum(sound, at: start).enumerated() { sums[column] += value }
+                added += 1
+                if added == hops { close() }
+                start += Self.hop
+            }
+            sound.removeFirst(start)
+        }
+        if added > 0 { close() }
+        process.waitUntilExit()
+        return rows
     }
 
     private func spectrum(_ sound: [Float], at start: Int) -> [Float] {
@@ -1109,6 +1132,19 @@ func checkVision() throws {
     _ = try finder.finish()
 }
 
+/// Stops this tool as soon as the program that started it is gone: a worker killed at once has
+/// no time to stop what it was waiting for, and nobody would read the answer. ffmpeg stops too,
+/// at the first picture it cannot hand over.
+func stopWithParent() -> DispatchSourceProcess? {
+    let parent = getppid()
+    guard parent > 1 else { return nil }
+    let watch = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit)
+    watch.setEventHandler { _exit(1) }
+    watch.resume()
+    if getppid() != parent { _exit(1) }  // gone before the watch began
+    return watch
+}
+
 struct Options {
     var video = ""
     var windows: [Window] = []
@@ -1185,6 +1221,8 @@ do {
         exit(0)
     }
     let options = try Options(Array(CommandLine.arguments.dropFirst()))
+    let watch = stopWithParent()
+    defer { watch?.cancel() }
     let meter = VoiceMeter()
     let voice = { meter.rows(of: options.video, $0, ffmpeg: options.ffmpeg) }
     var report: Report?

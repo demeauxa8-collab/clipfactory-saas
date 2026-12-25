@@ -22,12 +22,13 @@ def until_transcription(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "_provider_pair", lambda: (SimpleNamespace(name="offline"), None))
     monkeypatch.setattr(runner, "_validate_url", AsyncMock())
 
-    async def download(url, workdir):
+    async def download(url, workdir, *, max_minutes):
         path = Path(workdir) / "source.mp4"
         path.write_bytes(b"source fixture")
         return str(path)
 
     monkeypatch.setattr(runner, "yt_dlp_download", download)
+    monkeypatch.setattr(runner, "fetch_page_info", AsyncMock(return_value={}))
     monkeypatch.setattr(runner, "fetch_audience_heatmap", AsyncMock(return_value=None))
     monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=RuntimeError("stop here")))
     probe = AsyncMock()

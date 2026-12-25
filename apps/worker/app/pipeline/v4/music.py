@@ -128,8 +128,9 @@ def parse(payload: Any, clips: Sequence[Clip], beats: Mapping[str, Beat]) -> dic
     known, out = {clip.id for clip in clips}, {}
     rows = payload.get("clips") if isinstance(payload, dict) else None
     for row in rows if isinstance(rows, list) else []:
-        if isinstance(row, dict) and row.get("id") in known and row.get("beat") in beats:
-            out[row["id"]] = beats[row["beat"]]
+        name, beat = (row.get("id"), row.get("beat")) if isinstance(row, dict) else (None, None)
+        if isinstance(name, str) and isinstance(beat, str) and name in known and beat in beats:
+            out[name] = beats[beat]
     return out
 
 

@@ -215,4 +215,4 @@ async def lost_by(after: str, before: str, ask: Judge) -> str:
         for duel in parse(answer, [pair])
         if duel.won == "avant" and duel.sure >= SURE_LOSS
     ]
-    return against[0] if len(against) == len(pairs) else ""
+    return (against[0] or "il ne dit pas pourquoi") if len(against) == len(pairs) else ""

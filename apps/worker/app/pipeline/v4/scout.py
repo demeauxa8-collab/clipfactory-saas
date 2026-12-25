@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from ..clauses import clause_label, parse_label
@@ -141,11 +141,6 @@ class Moment:
         }
 
 
-@dataclass
-class Batch:
-    moments: list[Moment] = field(default_factory=list)
-
-
 def system_prompt(
     language: str | None, *, count: int = MOMENTS, replayed: bool = False, stars: bool = False
 ) -> str:
@@ -271,7 +266,8 @@ def shared(m: Material, a: Moment, b: Moment) -> float:
 
 
 def pick(moments: list[Moment], m: Material, *, wanted: int) -> list[Moment]:
-    """The strongest ones, from different places, at most two of a form while there is a choice."""
+    """The strongest ones, from different places, not too many of one form while there is a choice
+    (MAX_SAME_FORM)."""
     ranked = sorted(moments, key=lambda x: (-x.strength, x.rank))
     kept: list[Moment] = []
     for strict in (True, False):

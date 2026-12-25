@@ -18,6 +18,7 @@ Times are in ms, places in shares of the picture.
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -198,9 +199,11 @@ def _colours(faces: Iterable[Face]) -> tuple[tuple[float, ...] | None, ...]:
 def _cuts(window: dict, samples: Sequence[Sample], tall: float) -> list[float]:
     """The first picture of every new shot, in ms."""
     changes = window["changes"]
-    cuts = {float(change["ms"]) for change in changes if _is_cut(change)}
+    known = sorted(float(change["ms"]) for change in changes if _is_cut(change))
+    cuts = set(known)
     for before, after in pairwise([sample for sample in samples if sample.faces]):
-        if any(before.ms < cut <= after.ms for cut in cuts):
+        following = bisect_right(known, before.ms)
+        if following < len(known) and known[following] <= after.ms:
             continue
         if _faces_swapped(before, after, tall):
             # Between two pictures of the same light: the largest change there was.
@@ -335,14 +338,23 @@ def _apart(one: Face, other: Face, tall: float) -> float:
 # --- the cameras ----------------------------------------------------------------
 
 
-def _decor(one: View, other: View) -> tuple[float, float, int] | None:
-    """How much two decors have the same shape (correlation), how far their tints are, and the
-    number of cells this was read on."""
-    if not one.tones or not other.tones:
-        return None
+def _tints_apart(one: View, other: View) -> float:
+    """How far the tints of two decors are, where nobody hides them."""
+    count = _TINT_COLUMNS * _TINT_ROWS
+    gaps = [
+        abs(one.tones[_CELLS + plane * count + cell] - other.tones[_CELLS + plane * count + cell])
+        for plane in (0, 1) for cell in range(count)
+        if not one.covered_tints[cell] and not other.covered_tints[cell]
+    ]
+    return fmean(gaps) if gaps else 0.0
+
+
+def _shapes_alike(one: View, other: View) -> tuple[float, int]:
+    """How much two decors have the same shape (correlation), and the number of cells this was
+    read on: 0 when too few of them are seen in both."""
     cells = [cell for cell in range(_CELLS) if not one.covered[cell] and not other.covered[cell]]
     if len(cells) < _LEAST_CELLS:
-        return None
+        return 0.0, 0
     x, y = [one.tones[cell] for cell in cells], [other.tones[cell] for cell in cells]
     mx, my = fmean(x), fmean(y)
     x, y = [value - mx for value in x], [value - my for value in y]
@@ -350,21 +362,17 @@ def _decor(one: View, other: View) -> tuple[float, float, int] | None:
     # A plain wall has no shape: the level of its light has to do.
     alike = 1 - abs(mx - my) / 25 if power < 9 * len(cells) else (
         sum(a * b for a, b in zip(x, y, strict=True)) / power)
-    count = _TINT_COLUMNS * _TINT_ROWS
-    tints = [
-        abs(one.tones[_CELLS + plane * count + cell] - other.tones[_CELLS + plane * count + cell])
-        for plane in (0, 1) for cell in range(count)
-        if not one.covered_tints[cell] and not other.covered_tints[cell]
-    ]
-    return alike, fmean(tints) if tints else 0.0, len(cells)
+    return alike, len(cells)
 
 
 def _one_place(one: View, other: View) -> float:
     """How surely two shots come from the same camera, 0 when they do not."""
-    decor = _decor(one, other)
-    if decor is None:
+    if not one.tones or not other.tones:
         return 0.0
-    alike, tint, cells = decor
+    tint = _tints_apart(one, other)
+    if tint > max(_SAME_TINT, _SURE_TINT, _LIKELY_TINT):
+        return 0.0  # most pairs of a film of many places, before the longer measure
+    alike, cells = _shapes_alike(one, other)
     if alike >= _SAME_DECOR and tint <= _SAME_TINT and cells >= _ENOUGH_CELLS:
         return alike
     if alike >= _SURE_DECOR and tint <= (_SURE_TINT if cells >= _ENOUGH_CELLS else _SAME_TINT):
@@ -547,22 +555,35 @@ def _settle(
     gaps = {(i, j): gap(groups[i][0], groups[j][0])
             for i, j in combinations(range(len(groups)), 2)}
     weights = {i: seats[group[0]].weight for i, group in enumerate(groups)}
-    while options := [
+    # The pairs that may be one person: how long the shorter one is seen, then how alike they are.
+    options: dict[tuple[int, int], tuple[float, float, int, int]] = {}
+
+    def weigh(i: int, j: int) -> None:
+        cost, worth = gaps[i, j]
+        if cost <= worth:
+            options[i, j] = -min(weights[i], weights[j]), cost / worth, i, j
+        else:
+            options.pop((i, j), None)
+
+    for pair in gaps:
+        weigh(*pair)
+    while options:
         # The people seen the longest are settled first: a face of two seconds has to find its
         # place among them, and never takes the place of one of them.
-        (-min(weights[i], weights[j]), cost / worth, i, j)
-        for (i, j), (cost, worth) in gaps.items() if cost <= worth
-    ]:
-        heaviest = min(options)[0]
-        _, i, j = min(option[1:] for option in options if option[0] <= 0.5 * heaviest)
+        heaviest = min(options.values())[0]
+        _, i, j = min(option[1:] for option in options.values() if option[0] <= 0.5 * heaviest)
         groups[i] += groups[j]
         groups[j] = []
         weights[i] += weights.pop(j)
+        for pairs in (gaps, options):
+            pairs.pop((i, j))
         for k in weights:
             if k != i:
-                one, other = gaps[min(i, k), max(i, k)], gaps.pop((min(j, k), max(j, k)))
-                gaps[min(i, k), max(i, k)] = one[0] + other[0], one[1] + other[1]
-        gaps.pop((i, j))
+                pair, gone = (min(i, k), max(i, k)), (min(j, k), max(j, k))
+                one, other = gaps[pair], gaps.pop(gone)
+                options.pop(gone, None)
+                gaps[pair] = one[0] + other[0], one[1] + other[1]
+                weigh(*pair)
     return [group for group in groups if group]
 
 

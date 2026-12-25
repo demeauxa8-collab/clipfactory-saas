@@ -84,6 +84,7 @@ class Opening:
     kind: str
     idea: Idea
     asks: str = ""
+    marks: Marks | None = None  # what it was accepted against, and is held to once it is cut
 
     def record(self) -> dict[str, Any]:
         return {"kind": self.kind, "asks": self.asks, **self.idea.record()}
@@ -232,7 +233,7 @@ def parse(
         if wrong:
             refused.append(f"{name} : {' ; '.join(wrong)}.")
             continue
-        kept.append((k, Opening(_text(raw.get("kind"), 60), new, _text(raw.get("asks")))))
+        kept.append((k, Opening(_text(raw.get("kind"), 60), new, _text(raw.get("asks")), marks)))
     best = payload.get("best")
     kept.sort(key=lambda x: (x[0] != best, x[0]))
     return marks, [opening for _, opening in kept], refused
@@ -241,21 +242,18 @@ def parse(
 # --- two versions, and a person chooses -----------------------------------------
 
 
-def first_words(idea: Idea) -> set[int]:
-    return {w.word for w in idea.voice.spoken[:FIRST_WORDS]}
+def same_start(a: Voice, b: Voice) -> bool:
+    """Two clips that open on the same words leave nothing to choose from."""
+    mine, other = ({w.word for w in voice.spoken[:FIRST_WORDS]} for voice in (a, b))
+    return len(mine & other) >= SAME_START * min(len(mine), len(other))
 
 
 def versions(clips: Mapping[str, Idea], strength: Mapping[str, float], count: int = 2) -> list[str]:
-    """The versions of one story to show: the favourite, then the strongest that begins elsewhere.
-
-    Two clips that open on the same words leave nothing to choose from.
-    """
+    """The versions of one story to show: the favourite, then the strongest that begin elsewhere."""
     ordered = sorted(clips, key=lambda k: -strength.get(k, 0.0))
     kept: list[str] = []
     for name in ordered:
-        mine = first_words(clips[name])
-        others = [first_words(clips[k]) for k in kept]
-        if all(len(mine & seen) < SAME_START * min(len(mine), len(seen)) for seen in others):
+        if not any(same_start(clips[name].voice, clips[k].voice) for k in kept):
             kept.append(name)
         if len(kept) == count:
             break

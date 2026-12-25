@@ -330,11 +330,21 @@ class _Seen:
     shut: list[Span]  # closed eyes, in ms
     alone: bool
 
+    # A camera that never cuts makes one shot of three hours: these are asked thousands of times.
+    def __post_init__(self) -> None:
+        self._head_times = [head.ms for head in self.heads]
+        self._look_times = [seen.ms for seen in self.looks]
+        self._shut_from = [start for start, _ in self.shut]
+
     def inside(self, start: float, end: float) -> list[Look]:
-        return [seen for seen in self.looks if start <= seen.ms <= end]
+        return self.looks[bisect_left(self._look_times, start):bisect_right(self._look_times, end)]
+
+    def heads_in(self, start: float, end: float) -> list[Head]:
+        return self.heads[bisect_left(self._head_times, start):bisect_right(self._head_times, end)]
 
     def shuts(self, ms: float) -> bool:
-        return any(start - 40 <= ms <= end + 40 for start, end in self.shut)
+        after = bisect_right(self._shut_from, ms + 40)
+        return after > 0 and ms <= self.shut[after - 1][1] + 40
 
 
 class _People:
@@ -374,8 +384,7 @@ class _People:
 
     def entry(self, who: int, shot: _Seen, start: float, end: float, peak: float) -> dict:
         """A stretch an editor can use as it is."""
-        heads = [head for head in shot.heads if start <= head.ms <= end] or shot.heads
-        frames = measure(heads, self.picture)
+        frames = measure(shot.heads_in(start, end) or shot.heads, self.picture)
         around = shot.inside(peak - _WITHIN_MS, peak + _WITHIN_MS)
         usual = self.usual.get((who, shot.view.camera))
         out: dict[str, Any] = {
@@ -464,14 +473,12 @@ class _People:
             usual = self.usual.get((who, shot.view.camera))
             awake = _AWAKE * max(opened, usual[3][0] if usual else 0.0)
             edge = min(400.0, shot.view.lasts / 4)
-            times = [seen.ms for seen in shot.looks]
             best: tuple[float, float] | None = None
             for seen in shot.looks[::max(1, len(shot.looks) // 200)]:
                 if not shot.view.start + edge <= seen.ms <= shot.view.end - edge \
                         or shot.shuts(seen.ms):
                     continue
-                away = _away(shot.looks[bisect_left(times, seen.ms - _WITHIN_MS):
-                                        bisect_right(times, seen.ms + _WITHIN_MS)], awake)
+                away = _away(shot.inside(seen.ms - _WITHIN_MS, seen.ms + _WITHIN_MS), awake)
                 if away is not None and (best is None or away < best[0]):
                     best = away, seen.ms
             if best is None:

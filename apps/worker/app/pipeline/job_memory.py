@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ from ..models import Transcript, TranscriptSentence, TranscriptWord
 
 log = structlog.get_logger()
 
+FOLDER = "memory"
 SAME_VIDEO_SECONDS = 0.5  # two downloads of one video may differ by a few pictures
+LEFT_BEHIND_SECONDS = 2 * 86_400.0  # no video is still being tried after two days
 
 
 class JobMemory:
@@ -28,10 +31,18 @@ class JobMemory:
     def __init__(self, folder: Path) -> None:
         self.folder = folder
 
+    @classmethod
+    def beside(cls, workdir: str) -> JobMemory:
+        """In the folder of the video, next to the one of each attempt."""
+        return cls(Path(workdir).parent / FOLDER)
+
     def read(self, name: str) -> Any:
         try:
             return json.loads((self.folder / f"{name}.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            log.warning("pipeline.memory_not_read", name=name, error=type(exc).__name__)
             return None
 
     def write(self, name: str, value: Any) -> None:
@@ -47,18 +58,35 @@ class JobMemory:
     def forget(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    def read_transcript(self, duration: float) -> Transcript | None:
-        kept = self.read("transcript")
-        if not kept or abs(kept["duration"] - duration) > SAME_VIDEO_SECONDS:
+    def read_transcript(self, duration: float, name: str = "transcript") -> Transcript | None:
+        """None when it was kept for a sound of another length, or in a shape this version does
+        not write: it is transcribed again."""
+        kept = self.read(name)
+        if kept is None:
             return None
-        raw = kept["transcript"]
-        return Transcript(
-            text=raw["text"],
-            words=[TranscriptWord(**word) for word in raw["words"]],
-            language=raw["language"],
-            sentences=[TranscriptSentence(**sentence) for sentence in raw["sentences"]],
-            asr_backend=raw["asr_backend"],
-        )
+        try:
+            if abs(kept["duration"] - duration) > SAME_VIDEO_SECONDS:
+                return None
+            raw = kept["transcript"]
+            words = [TranscriptWord(**word) for word in raw["words"]]
+            sentences = [TranscriptSentence(**sentence) for sentence in raw["sentences"]]
+            return Transcript(**{**raw, "words": words, "sentences": sentences})
+        except (KeyError, TypeError) as exc:
+            log.warning("pipeline.memory_not_read", name=name, error=type(exc).__name__)
+            return None
 
-    def write_transcript(self, transcript: Transcript, duration: float) -> None:
-        self.write("transcript", {"duration": duration, "transcript": asdict(transcript)})
+    def write_transcript(
+        self, transcript: Transcript, duration: float, name: str = "transcript"
+    ) -> None:
+        self.write(name, {"duration": duration, "transcript": asdict(transcript)})
+
+
+def sweep(root: str) -> None:
+    """Forget the videos whose worker was killed: nobody else will."""
+    for folder in Path(root).glob(f"*/{FOLDER}"):
+        try:
+            if time.time() - folder.stat().st_mtime > LEFT_BEHIND_SECONDS:
+                shutil.rmtree(folder, ignore_errors=True)
+                folder.parent.rmdir()
+        except OSError:
+            continue

@@ -24,6 +24,14 @@ that port.
 - After a power loss: if FileVault prevents automatic login, unlock the Mac,
   then run `ops/macos/doctor.sh`.
 
+Full disk: with less than `MIN_FREE_DISK_GB` free, videos wait in the queue and
+`/health` turns `degraded`; they start again by themselves once there is room.
+`python3 ops/macos/disk_report.py` says in five lines what takes the room and
+what can be made again. It cannot write or remove anything: a person decides.
+With `DISK_CLEANING_ENABLED=true`, off by default, the worker makes room before
+that: under twice the floor it removes what finished videos left in its own
+folders (the closed list is `apps/worker/app/disk_room.py`), and nothing else.
+
 Delivered clips live in `STORAGE_LOCAL_DIR`. Keep at least 40 GB free. No
 automatic retention or backup is installed; connect an external disk and
 configure a backup before relying on this as the only copy. When the Mac or

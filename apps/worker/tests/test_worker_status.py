@@ -89,6 +89,7 @@ async def test_a_redis_that_never_answers_does_not_hold_the_videos(monkeypatch):
     monkeypatch.setattr(main, "get_pool", Pool)
     monkeypatch.setattr(main, "end_abandoned_attempts", AsyncMock(return_value=[]))
     monkeypatch.setattr(main, "claim_next_series_job", AsyncMock(return_value=None))
+    monkeypatch.setattr(worker_status.DiskRoom, "is_low", AsyncMock(return_value=False))
     monkeypatch.setattr(main, "_run_until_stop", run)
     monkeypatch.setattr(worker_status, "read_account", AsyncMock(return_value=None))
     journal = SimpleNamespace(recover=AsyncMock(return_value=False))

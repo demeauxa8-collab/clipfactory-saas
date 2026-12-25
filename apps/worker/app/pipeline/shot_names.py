@@ -37,6 +37,7 @@ from .shot_calls import CALLED, Name, Sentence, calls, plain, sentences_of, text
 
 SURE = 0.95
 _SUREST = 0.99  # nothing here is worth more: the voices and the lips can be wrong too
+_LEAST_TOLD = 0.2  # a name less likely than this is not even said to be possible
 
 HOST, GUEST = "host", "guest"
 _SAID_OF = {HOST: "hôte", GUEST: "invité"}  # in the sentences somebody reads
@@ -572,24 +573,19 @@ def _answer(
     who: str, known: Sequence[_Known], weighed: _Weighed, proofs: Sequence[_Proof],
     asked: Mapping[str, Sequence[Sentence]], formulas: Sequence[_Formula],
 ) -> dict[str, Any]:
+    out: dict[str, Any] = {"name": "", "confidence": 0.0, "role": None, "proofs": []}
+    if who not in weighed.host:
+        return out  # hardly there: nothing was asked about them
+    host = weighed.host[who]
+    if max(weighed.host.values()) >= SURE:
+        out["role"] = HOST if host >= SURE else GUEST
     links = {index: share for (person, index), share in weighed.links.items() if person == who}
     index = max(links, key=links.__getitem__, default=None)
-    share = min(_SUREST, links[index]) if index is not None else 0.0
-    best = next((person for person in known if person.index == index), None)
-    host = weighed.host.get(who, 0.0)
-    receives = host >= SURE
-    received = 1 - host >= SURE and max(weighed.host.values(), default=0) >= SURE
-    out: dict[str, Any] = {
-        "name": best.name.full if best and share >= SURE else "",
-        "confidence": round(share, 3),
-        "role": HOST if receives else GUEST if received else None,
-        "proofs": [],
-    }
-    if best is None or share < 0.2:
-        out["confidence"] = 0.0
+    if index is None or links[index] < _LEAST_TOLD:
         return out
-    if share < SURE:
-        out["maybe"] = best.name.full
+    share, best = min(_SUREST, links[index]), next(p for p in known if p.index == index)
+    out["confidence"] = round(share, 3)
+    out["name" if share >= SURE else "maybe"] = best.name.full
     out["proofs"] = _proofs_of(who, best, proofs, asked, formulas, host)
     against = [proof for proof in proofs if best.index in proof.names
                and not proof.speaks_for(who)]

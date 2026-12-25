@@ -22,6 +22,8 @@ from uuid import uuid4
 import asyncpg
 from dotenv import dotenv_values
 
+from ..pipeline.ffmpeg import normalize_language_code
+from ..pipeline.job_memory import JobMemory
 from .budget import Budget, duration_context, source_context, variant_context
 from .database import disposable_postgres, disposable_postgres_docker
 from .judge import judge_clip
@@ -56,15 +58,16 @@ class PreloadJournal:
         destination.mkdir(parents=True, mode=0o700)
         # Hard links are read-only; pipeline cleans only its own directory.
         os.link(self.source_directory / "source.mp4", destination / "source.mp4")
-        data = json.loads((self.source_directory / "heatmap.json").read_text())
-        # Accept raw frozen yt-dlp points, normalize to the production cache shape.
-        if not isinstance(data, dict):
-            data = {"points": data}
-        write_json(destination / "heatmap.json", data)
-        # The declared language the worker hands to the ASR, from the frozen
-        # metadata: no network call, same value as the platform's.
+        # What the public page said the day the video was frozen: the job finds it in its memory,
+        # and asks nobody.
+        curve = json.loads((self.source_directory / "heatmap.json").read_text())
         metadata = json.loads((self.source_directory / "meta.json").read_text())
-        write_json(destination / "language.json", {"language": metadata.get("language")})
+        page = {
+            "page": {"title": metadata.get("title", "")},
+            "curve": curve.get("points") if isinstance(curve, dict) else curve,
+            "language": normalize_language_code(metadata.get("language")),
+        }
+        JobMemory.beside(str(destination)).write("page", page)
 
 
 class SharedTranscription:

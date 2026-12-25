@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     worker_tmp_dir: str = "/tmp/clipfactory"
     worker_state_dir: str = ""
     worker_poll_interval: int = 2
+    # With less free room than this, no video is started: a long one takes several GB,
+    # and a full disk would lose them one after the other.
+    min_free_disk_gb: float = Field(default=10.0, ge=0)
+    # On: under twice that room, the worker removes the closed list of disk_room.py.
+    # Off: it removes nothing, a person decides (ops/macos/disk_report.py says what is there).
+    disk_cleaning_enabled: bool = False
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     # Defaults to the yt-dlp pinned in this environment (requirements.lock), so
@@ -154,6 +160,9 @@ class Settings(BaseSettings):
     campaign_model: str = _locked("campaign")
     editor_model: str = _locked("editor")
     editor_opening_model: str = _locked("editor_opening")
+    # Pairs of real clips with the one that did better, which its judge reads before it decides.
+    # They quote other people's videos, kept out of this repository. Empty: it judges without.
+    editor_pairs_file: str = ""
     # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py). They
     # are licensed files, kept out of this repository. Empty: no clip has music.
     beats_dir: str = ""
@@ -177,6 +186,13 @@ class Settings(BaseSettings):
     cost_text_cents_per_1k_tokens: float | None = None
 
     @property
+    def needed_models(self) -> frozenset[str]:
+        """The models without which the chosen method makes no clip."""
+        if self.selection_method == "v4":
+            return frozenset({self.campaign_model, self.editor_model, self.editor_opening_model})
+        return frozenset({self.primary_text_model})
+
+    @property
     def has_full_fallback(self) -> bool:
         """Another provider can both transcribe and analyze when the main one refuses."""
         return bool(
@@ -195,6 +211,8 @@ class Settings(BaseSettings):
              self.r2_secret_access_key, self.r2_endpoint_url)
         ):
             raise ValueError("R2 credentials are required for R2 storage")
+        if self.editor_pairs_file and not Path(self.editor_pairs_file).is_file():
+            raise ValueError("EDITOR_PAIRS_FILE does not exist")
         if self.cost_transcribe_cents_per_min is None:
             self.cost_transcribe_cents_per_min = models_lock.transcribe_cents_per_minute(
                 self.openrouter_transcribe_model

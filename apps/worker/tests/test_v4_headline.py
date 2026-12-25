@@ -319,3 +319,6 @@ def test_the_owner_can_choose_a_text_with_each_known_name():
     assert h.unnamed(given, WHO) == "" and "Odile écoute" in given
     assert h.offered(named, "Basile Quéré se tait", WHO)[-1] == "Odile écoute"
     assert h.offered([], "Un seul", WHO) == ["Un seul"]
+    crowd = ["Odile", "Basile", "Lucie", "Henri", "Marthe"]  # more names than texts on offer
+    texts = ["Rien", *(f"{name} parle" for name in crowd)]
+    assert h.offered(texts, "Rien", crowd) == ["Rien", "Odile parle", "Basile parle", "Lucie parle"]
