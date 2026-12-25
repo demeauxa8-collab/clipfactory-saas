@@ -1,11 +1,9 @@
 """What the runner writes into the clips row (no database needed)."""
 
-import json
-
 import pytest
 
 from app.models import ArcSegmentSpec, MontageCandidate, MontageSegment, StoryArc
-from app.pipeline.runner import _edited_span_seconds, _segments_to_jsonb
+from app.pipeline.runner import _edited_span_seconds, _segment_rows
 
 
 def _candidate(segments, *, link_reason="Same founder, the result of the bet",
@@ -38,10 +36,10 @@ def test_single_segment_keeps_its_own_source_window():
 
 
 def test_arc_reasons_are_written_on_every_segment():
-    rows = json.loads(_segments_to_jsonb(_candidate([
+    rows = _segment_rows(_candidate([
         MontageSegment("setup", 12.0, 35.0, "on a misé", why="la mise"),
         MontageSegment("payoff", 1233.0, 1245.5, "et on a gagné"),
-    ])))
+    ]))
     assert [row["role"] for row in rows] == ["setup", "payoff"]
     for row in rows:
         assert row["link_reason"] == "Same founder, the result of the bet"
@@ -52,6 +50,6 @@ def test_arc_reasons_are_written_on_every_segment():
 def test_clip_level_evidence_is_merged_and_missing_arc_is_explicit():
     candidate = _candidate([MontageSegment("single", 1.0, 20.0)])
     candidate.arc = None
-    rows = json.loads(_segments_to_jsonb(candidate, clip_fields={"judge": {"publishable": True}}))
+    rows = _segment_rows(candidate, clip_fields={"judge": {"publishable": True}})
     assert rows[0]["link_reason"] is None and rows[0]["campaign_fit_reason"] is None
     assert rows[0]["judge"] == {"publishable": True}
