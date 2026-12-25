@@ -4,7 +4,6 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { CheckIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
-import { ButtonLink } from "@/components/workspace/parts";
 import { Button } from "@/components/workspace/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -35,10 +34,6 @@ export function VideoProgress({
   initialStep,
   initialReady,
   clipCount,
-  title,
-  meta,
-  detailHref,
-  waitingBehind = 0,
 }: {
   videoId: string;
   initialStatus: string;
@@ -46,11 +41,6 @@ export function VideoProgress({
   /** Clips the page already shows. */
   initialReady: number;
   clipCount: number;
-  title: string;
-  meta?: string;
-  /** Set where this is a summary, to reach the video's own page. */
-  detailHref?: string;
-  waitingBehind?: number;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -120,34 +110,19 @@ export function VideoProgress({
     ? t(serverDown ? "monitor.footerDown" : error instanceof TypeError ? "monitor.footerOffline" : "ws.video.lost")
     : wait
       ? `${wait.detail} ${t("monitor.footerQueued")}`
-      : waitingBehind > 0
-        ? `${t("ws.video.waitingBehind", { count: waitingBehind })} ${t("ws.video.leave")}`
-        : t("ws.video.leave");
+      : t("ws.video.leave");
 
   return (
     <section aria-label={t("ws.video.progress")} className="overflow-hidden rounded-md border border-border bg-surface">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3 pb-3">
-        <div className="min-w-0">
-          <p className="text-[14px]">
-            <span className="font-semibold">{title}</span>
-            {meta ? <span className="text-muted-foreground"> · {meta}</span> : null}
-          </p>
-          <p aria-live="polite" className="mt-0.5 text-[14px]">
-            {now}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {queued ? (
-            <Button variant="outline" size="sm" onClick={() => void cancel()} disabled={canceling}>
-              {t(canceling ? "monitor.canceling" : "monitor.cancel")}
-            </Button>
-          ) : null}
-          {detailHref ? (
-            <ButtonLink href={detailHref} variant="outline" size="sm">
-              {t("ws.video.follow")}
-            </ButtonLink>
-          ) : null}
-        </div>
+        <p aria-live="polite" className="min-w-0 text-[14px] font-semibold">
+          {now}
+        </p>
+        {queued ? (
+          <Button variant="outline" size="sm" onClick={() => void cancel()} disabled={canceling}>
+            {t(canceling ? "monitor.canceling" : "monitor.cancel")}
+          </Button>
+        ) : null}
       </div>
       {cancelError ? (
         <p role="alert" className="px-4 pb-3 text-[14px] text-destructive">

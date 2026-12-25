@@ -1,40 +1,35 @@
-import { notFound } from "next/navigation";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { AddVideoButton, AddVideoForm } from "@/components/workspace/add-video-form";
+import type { Route } from "next";
+import { notFound, redirect } from "next/navigation";
 import { ClipWall } from "@/components/workspace/clip-wall";
-import { Counters } from "@/components/workspace/counters";
+import { LaunchButton, LaunchForm } from "@/components/workspace/launch-form";
 import { Page } from "@/components/workspace/page";
-import { ButtonLink, Disclosure, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { Pages, pageNumber } from "@/components/workspace/pages";
+import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { RefreshWhile } from "@/components/workspace/refresh-while";
 import { PageHeader } from "@/components/workspace/shell";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
-import { VideoFailure } from "@/components/workspace/video-failure";
-import { VideoProgress } from "@/components/workspace/video-progress";
-import { VideosTable } from "@/components/workspace/videos-table";
-import { formatDate, formatLength, formatRelative } from "@/lib/i18n/format";
+import { VideoList } from "@/components/workspace/video-list";
+import { ViewTabs } from "@/components/workspace/view-tabs";
+import { formatDate, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
 import { RUNNING_STATUSES } from "@/lib/job-status";
-import { requireAccount } from "@/lib/workspace/account";
-import type { Vote } from "@/lib/workspace/clip";
+import { requireAccount, type Account } from "@/lib/workspace/account";
+import { decisionOf, isOpen, type Vote } from "@/lib/workspace/clip";
 import {
-  clipCount,
   CLIPS_PER_PAGE,
   countVotes,
   getCampaign,
   listClips,
   listVideos,
+  VIDEOS_PER_PAGE,
   type Campaign,
-  type NumberedVideo,
 } from "@/lib/workspace/queries";
-import { shortSource } from "@/lib/workspace/video";
 
 type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ verdict?: string; page?: string; add?: string }>;
 };
-
-/** Videos shown before "show more": enough to see what is going on. */
-const VIDEOS_SHOWN = 8;
 
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
@@ -44,192 +39,99 @@ export async function generateMetadata({ params }: Props) {
   return { title: t("campaign.metaTitle") };
 }
 
+/** The videos sent for one brief, the clips kept from them, and the brief itself. */
 export default async function CampaignPage({ params, searchParams }: Props) {
   const [{ id }, search] = await Promise.all([params, searchParams]);
-  const vote: Vote | undefined =
-    search.verdict === "good" || search.verdict === "bad" ? search.verdict : undefined;
-  const page = Math.max(1, Math.trunc(Number(search.page)) || 1);
+  const vote: Vote | null = search.verdict === "good" || search.verdict === "bad" ? search.verdict : null;
+  const page = pageNumber(search.page);
 
   const [{ locale, t }, account, campaign] = await Promise.all([getI18n(), requireAccount(), getCampaign(id)]);
   if (!campaign) notFound();
-  const [videos, { clips, total }, votes] = await Promise.all([
-    listVideos(id),
-    listClips({ campaignId: id, vote }, page),
+  const [{ videos, total }, votes] = await Promise.all([
+    listVideos({ campaignId: id }, vote ? 1 : page),
     countVotes(id),
   ]);
+  // Made for one video: that video is its page.
+  if (campaign.origin === "video" && videos[0]) redirect(`/app/jobs/${videos[0].id}` as Route);
 
-  const delivered = videos.reduce((sum, video) => sum + clipCount(video), 0);
-  const running = videos.filter((video) => RUNNING_STATUSES.has(video.status));
-  // The one being worked on, else the first in line.
-  const current = running.findLast((video) => video.status !== "queued") ?? running.at(-1);
-  const failed = videos[0]?.status === "failed" ? videos[0] : null;
-  const seconds = videos.reduce(
-    (sum, video) => sum + (video.status === "completed" ? Number(video.duration_seconds ?? 0) : 0),
-    0,
-  );
-  const name = (video: NumberedVideo) =>
-    video.source_title ?? t("ws.campaign.videos.name", { number: video.number });
-  const form = { campaignId: id, admission: account.admission, plan: account.starter };
+  const running = videos.some((video) => RUNNING_STATUSES.has(video.status));
+  const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
+  const form = { campaignId: id, admission: account.admission, plan: account.starter, running };
   const base = `/app/campaigns/${id}`;
 
   return (
     <>
-      <PageHeader
-        campaignId={id}
-        crumbs={[{ label: t("ws.home.title"), href: "/app" }, { label: campaign.name }]}
-      />
+      <PageHeader campaignId={id} crumbs={[{ label: t("ws.home.title"), href: "/app" }, { label: campaign.name }]} />
       <Page>
         <PageTitle
           title={campaign.name}
-          meta={
-            <>
-              {t("ws.campaign.createdOn", { date: formatDate(campaign.created_at, locale) })}
-              {videos[0]
-                ? ` · ${t("ws.campaign.lastVideo", { when: formatRelative(videos[0].queued_at, locale) })}`
-                : null}
-            </>
-          }
-          actions={videos.length > 0 ? <AddVideoButton {...form} defaultOpen={search.add === "1"} quiet={failed !== null} /> : null}
+          meta={[
+            t("ws.campaign.createdOn", { date: formatDate(campaign.created_at, locale) }),
+            page === 1 && videos[0]
+              ? t("ws.campaign.lastVideo", { when: formatRelative(videos[0].queued_at, locale) })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          actions={total > 0 ? <LaunchButton {...form} defaultOpen={search.add === "1"} quiet={choosing} /> : null}
         />
 
-        {videos.length === 0 ? (
+        {total === 0 && page === 1 ? (
           <Section id="first-video" title={t("ws.campaign.firstVideo")} meta={t("ws.campaign.firstVideoBody")}>
-            <div className="max-w-[720px] rounded-md border border-border bg-surface p-5 max-md:p-4">
-              <AddVideoForm {...form} />
+            <div className="max-w-[760px] rounded-lg border border-border bg-surface p-5 max-md:p-4">
+              <LaunchForm {...form} />
             </div>
           </Section>
         ) : (
-          <>
-            <div className="mt-6 space-y-4">
-              {current ? (
-                <VideoProgress
-                  key={current.id}
-                  videoId={current.id}
-                  initialStatus={current.status}
-                  initialStep={current.current_step}
-                  initialReady={clipCount(current)}
-                  clipCount={current.target_clip_count}
-                  title={name(current)}
-                  meta={shortSource(current.source_url)}
-                  detailHref={`/app/jobs/${current.id}`}
-                  waitingBehind={running.length - 1}
-                />
-              ) : null}
-              {failed ? (
-                <VideoFailure
-                  video={failed}
-                  title={name(failed)}
-                  admission={account.admission}
-                  plan={account.starter}
-                  maxVideoMinutes={account.maxVideoMinutes}
-                />
-              ) : null}
-              {/* One video and no verdict: nothing to count yet, the clips come first. */}
-              {delivered > 0 && (videos.length > 1 || votes.good + votes.bad > 0) ? (
-              <Counters
-                label={t("ws.campaign.summary")}
+          <div className="mt-6">
+            <RefreshWhile moving={running} />
+            {/* Nothing decided yet: one list, nothing to sort it by. */}
+            {votes.good + votes.bad > 0 || vote ? (
+              <ViewTabs
+                label={t("ws.campaign.views.label")}
                 items={[
+                  { label: t("ws.campaign.views.videos"), count: total, href: base, active: !vote },
                   {
-                    label: t("ws.campaign.counters.videos"),
-                    value: videos.length,
-                    sub: seconds
-                      ? t("ws.campaign.counters.analysed", { length: formatLength(seconds) })
-                      : t("ws.campaign.counters.nothingAnalysed"),
-                    href: "#videos",
-                  },
-                  {
-                    label: t("ws.campaign.counters.clips"),
-                    value: delivered,
-                    sub: t("ws.campaign.counters.allClips"),
-                    href: base,
-                    active: !vote,
-                  },
-                  {
-                    label: t("ws.campaign.counters.good"),
-                    value: votes.good,
-                    sub: t("ws.campaign.counters.byYou"),
+                    label: t("ws.campaign.views.good"),
+                    count: votes.good,
                     href: `${base}?verdict=good`,
                     active: vote === "good",
                   },
                   {
-                    label: t("ws.campaign.counters.bad"),
-                    value: votes.bad,
-                    sub: t("ws.campaign.counters.byYou"),
+                    label: t("ws.campaign.views.bad"),
+                    count: votes.bad,
                     href: `${base}?verdict=bad`,
                     active: vote === "bad",
                   },
                 ]}
               />
-              ) : null}
-            </div>
-
-            <Section
-              id="clips"
-              title={vote ? t(`ws.campaign.counters.${vote}`) : t("ws.campaign.clips.title")}
-              meta={
-                total > CLIPS_PER_PAGE
-                  ? t("ws.campaign.clips.range", {
-                      from: (page - 1) * CLIPS_PER_PAGE + 1,
-                      to: Math.min(page * CLIPS_PER_PAGE, total),
-                      total,
-                    })
-                  : total > 0
-                    ? t("ws.campaign.clips.total", { count: total })
-                    : undefined
-              }
-            >
-              {clips.length > 0 ? (
-                <>
-                  <ClipWall
-                    clips={clips}
-                    videos={Object.fromEntries(videos.map((video) => [video.id, name(video)]))}
-                    query={vote ? `?verdict=${vote}` : ""}
-                    locked={account.downloadsLocked}
-                    plan={account.starter}
-                  />
-                  <Pages base={base} vote={vote} page={page} total={total} t={t} />
-                </>
-              ) : (
-                <EmptyBox
-                  title={
-                    delivered > 0 && vote
-                      ? t("ws.campaign.clips.emptyFilter", { vote: t(`ws.campaign.counters.${vote}`) })
-                      : t("ws.campaign.clips.emptyTitle")
-                  }
-                  action={
-                    delivered > 0 ? (
-                      <ButtonLink href={base} variant="outline">
-                        {t("ws.campaign.clips.showAll")}
-                      </ButtonLink>
-                    ) : null
-                  }
-                >
-                  {delivered > 0
-                    ? null
-                    : t(running.length > 0 ? "ws.campaign.clips.emptyRunning" : "ws.campaign.clips.emptyDone")}
-                </EmptyBox>
-              )}
-              {/* After the clips: they are what sells the plan. */}
-              {account.downloadsLocked && account.starter && delivered > 0 ? (
-                <div className="mt-4">
-                  <UpgradeWall plan={account.starter} />
+            ) : null}
+            {vote ? (
+              <DecidedClips campaignId={id} vote={vote} page={page} base={base} account={account} t={t} />
+            ) : (
+              <>
+                {/* One hairline between the views and the first video, not two. */}
+                <div className="-mt-px">
+                  <VideoList videos={videos} maxVideoMinutes={account.maxVideoMinutes} campaignId={id} />
                 </div>
-              ) : null}
-            </Section>
-
-            <Section
-              id="videos"
-              title={t("ws.campaign.videos.title")}
-              meta={t("common.videos", { count: videos.length })}
-            >
-              <VideosTable videos={videos.slice(0, VIDEOS_SHOWN)} account={account} locale={locale} t={t} />
-              {videos.length > VIDEOS_SHOWN ? (
-                <Disclosure label={t("ws.campaign.videos.more", { count: videos.length - VIDEOS_SHOWN })}>
-                  <VideosTable videos={videos.slice(VIDEOS_SHOWN)} account={account} locale={locale} t={t} />
-                </Disclosure>
-              ) : null}
-            </Section>
-          </>
+                {account.downloadsLocked && account.starter ? (
+                  <UpgradeWall
+                    plan={account.starter}
+                    clips={videos.reduce((sum, video) => sum + video.clips.length, 0)}
+                    quiet={choosing}
+                  />
+                ) : null}
+                <Pages
+                  label={t("ws.campaign.views.videos")}
+                  href={(target) => (target === 1 ? base : `${base}?page=${target}`)}
+                  page={page}
+                  perPage={VIDEOS_PER_PAGE}
+                  total={total}
+                  t={t}
+                />
+              </>
+            )}
+          </div>
         )}
 
         <Brief campaign={campaign} t={t} />
@@ -238,38 +140,48 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   );
 }
 
-function Pages({
-  base,
+/** Every clip of the campaign its owner said the same thing about, wherever it comes from. */
+async function DecidedClips({
+  campaignId,
   vote,
   page,
-  total,
+  base,
+  account,
   t,
 }: {
-  base: string;
-  vote?: Vote;
+  campaignId: string;
+  vote: Vote;
   page: number;
-  total: number;
+  base: string;
+  account: Account;
   t: Translator;
 }) {
-  const last = Math.ceil(total / CLIPS_PER_PAGE);
-  if (last <= 1) return null;
-  const href = (target: number) =>
-    `${base}?${new URLSearchParams({ ...(vote ? { verdict: vote } : {}), page: String(target) })}#clips`;
+  const { clips, total } = await listClips({ campaignId, vote }, page);
+  if (clips.length === 0)
+    return (
+      <div className="mt-6">
+        <EmptyBox
+          title={t(`ws.campaign.views.${vote === "good" ? "noneGood" : "noneBad"}`)}
+          action={
+            <ButtonLink href={base} variant="outline">
+              {t("ws.campaign.views.back")}
+            </ButtonLink>
+          }
+        />
+      </div>
+    );
   return (
-    <nav className="mt-3 flex justify-end gap-2" aria-label={t("ws.campaign.clips.title")}>
-      {page > 1 ? (
-        <ButtonLink href={href(page - 1)} variant="outline" size="sm">
-          <ChevronLeftIcon aria-hidden="true" />
-          {t("ws.campaign.clips.previous")}
-        </ButtonLink>
-      ) : null}
-      {page < last ? (
-        <ButtonLink href={href(page + 1)} variant="outline" size="sm">
-          {t("ws.campaign.clips.next")}
-          <ChevronRightIcon aria-hidden="true" />
-        </ButtonLink>
-      ) : null}
-    </nav>
+    <div className="mt-6">
+      <ClipWall clips={clips} query={`?verdict=${vote}`} locked={account.downloadsLocked} plan={account.starter} />
+      <Pages
+        label={t(`ws.campaign.views.${vote}`)}
+        href={(target) => `${base}?verdict=${vote}${target === 1 ? "" : `&page=${target}`}`}
+        page={page}
+        perPage={CLIPS_PER_PAGE}
+        total={total}
+        t={t}
+      />
+    </div>
   );
 }
 

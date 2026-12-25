@@ -22,7 +22,7 @@ export async function Page({
       <main id="main-content" className="@container flex-1">
         <div className="grid min-h-full @max-[959px]:grid-cols-[minmax(0,1fr)] @min-[960px]:grid-cols-[minmax(0,1fr)_360px]">
           <div className="min-w-0 px-8 pt-6 pb-12 max-md:px-4">
-            <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} />
+            <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} renewal={account?.renewal ?? null} />
             {children}
           </div>
           <aside className="border-t border-border bg-surface px-8 pt-6 pb-12 max-md:px-4 @min-[960px]:border-t-0 @min-[960px]:border-l @min-[960px]:px-6">
@@ -36,7 +36,7 @@ export async function Page({
       id="main-content"
       className={cn("mx-auto w-full px-8 pt-6 pb-16 max-md:px-4", narrow ? "max-w-[768px]" : "max-w-[1180px]")}
     >
-      <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} />
+      <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} renewal={account?.renewal ?? null} />
       {children}
     </main>
   );

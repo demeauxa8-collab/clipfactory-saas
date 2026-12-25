@@ -4,12 +4,12 @@ import { ClipWall } from "@/components/workspace/clip-wall";
 import { Page } from "@/components/workspace/page";
 import { ButtonLink, EmptyBox, PageTitle, Section, VideoStatus } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
+import { SourceLink } from "@/components/workspace/source-link";
 import { VideoThumb } from "@/components/workspace/thumb";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
 import { VideoDossier } from "@/components/workspace/video-dossier";
 import { VideoFailure } from "@/components/workspace/video-failure";
 import { VideoProgress } from "@/components/workspace/video-progress";
-import { SourceLink } from "@/components/workspace/videos-table";
 import { formatLength, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import { RUNNING_STATUSES } from "@/lib/job-status";
@@ -102,7 +102,6 @@ export default async function VideoPage({ params }: Props) {
                 initialStep={video.current_step}
                 initialReady={clips.length}
                 clipCount={video.target_clip_count}
-                title={t("ws.video.progress")}
               />
             ) : (
               <VideoFailure
@@ -144,7 +143,7 @@ export default async function VideoPage({ params }: Props) {
           <div className="mt-8 space-y-4">
             {/* Paid in another tab, or the tab was closed too soon: these files may be theirs already. */}
             {account.openedCheckout ? <StripeRefresh /> : null}
-            {account.starter && !running ? <UpgradeWall plan={account.starter} /> : null}
+            {account.starter && !running ? <UpgradeWall plan={account.starter} clips={clips.length} /> : null}
           </div>
         ) : null}
       </Page>

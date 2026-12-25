@@ -16,6 +16,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const CLIPS_PER_PAGE = 50;
+/** Three clips each at most: the pictures of a page fit in one request. */
+export const VIDEOS_PER_PAGE = 20;
 const LIST_MAX = 1000; // PostgREST's own cap
 
 type Result<T> = { data: T | null; error: { message: string } | null };
@@ -58,24 +60,27 @@ export type Video = {
   queued_at: string;
   series_id: string | null;
   series_position: number | null;
-  clips: Array<{ count: number }> | null;
-};
-
-export type NumberedVideo = Video & {
-  /** Order in which the campaign received its videos, from 1. */
-  number: number;
 };
 
 export type CampaignSummary = {
   id: string;
   name: string;
-  goal: string;
-  created_at: string;
-  jobs: Array<Pick<Video, "id" | "status" | "queued_at" | "clips">> | null;
+  origin: CampaignOrigin;
+  jobs: Array<Pick<Video, "id" | "status">> | null;
+};
+
+export type VideoWithClips = Video & {
+  campaigns: Pick<Campaign, "id" | "name" | "origin"> | null;
+  clips: Array<
+    Pick<
+      ClipRow,
+      "id" | "idx" | "title" | "chosen_version" | "campaign_feedback" | "rendered_duration_seconds" | "duration_seconds" | "segments"
+    >
+  >;
 };
 
 const VIDEO_COLUMNS =
-  "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position, clips(count)";
+  "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position";
 const CLIP_COLUMNS =
   "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments, chosen_version";
 const CLIP_ORDER = [
@@ -90,7 +95,7 @@ export const listCampaigns = cache(async (): Promise<CampaignSummary[]> => {
   return read(
     await supabase
       .from("campaigns")
-      .select("id, name, goal, created_at, jobs(id, status, queued_at, clips(count))")
+      .select("id, name, origin, jobs(id, status)")
       .order("created_at", { ascending: false })
       .limit(200),
   );
@@ -108,21 +113,42 @@ export const getCampaign = cache(async (id: string): Promise<Campaign | null> =>
   );
 });
 
-/** Every video of a campaign, most recent first, numbered in order of arrival. */
-export const listVideos = cache(async (campaignId: string): Promise<NumberedVideo[]> => {
+export type VideoScope = { campaignId: string } | { seriesId: string } | null;
+
+/**
+ * Videos with their clips: all those of the account, or of one campaign, last sent first;
+ * those of a series in the order they are made.
+ */
+export async function listVideos(
+  scope: VideoScope = null,
+  page = 1,
+): Promise<{ videos: VideoWithClips[]; total: number }> {
   const supabase = await createSupabaseServerClient();
-  const videos = read<Video[]>(
-    await supabase
-      .from("jobs")
-      .select(VIDEO_COLUMNS)
-      .eq("campaign_id", campaignId)
-      .order("queued_at", { ascending: false })
-      // Videos of a series arrive together: the last one first, like the rest.
-      .order("series_position", { ascending: false, nullsFirst: false })
-      .limit(LIST_MAX),
-  );
-  return videos.map((video, index) => ({ ...video, number: videos.length - index }));
-});
+  const from = (page - 1) * VIDEOS_PER_PAGE;
+  const inSeries = scope !== null && "seriesId" in scope;
+  let query = supabase
+    .from("jobs")
+    .select(
+      `${VIDEO_COLUMNS}, campaigns(id, name, origin), clips(id, idx, title, chosen_version, rendered_duration_seconds, duration_seconds, segments, campaign_feedback(kind, note))`,
+      { count: "exact" },
+    );
+  if (inSeries) query = query.eq("series_id", scope.seriesId);
+  else {
+    if (scope) query = query.eq("campaign_id", scope.campaignId);
+    query = query.order("queued_at", { ascending: false });
+  }
+  const result = await query
+    // Videos of a series arrive together: the last one first, like the rest.
+    .order("series_position", { ascending: inSeries, nullsFirst: false })
+    .range(from, from + VIDEOS_PER_PAGE - 1);
+  // 416: a page past the end.
+  if (result.status === 416) return { videos: [], total: 0 };
+  const videos = read<VideoWithClips[]>(result);
+  return {
+    videos: videos.map((video) => ({ ...video, clips: [...video.clips].sort((a, b) => a.idx - b.idx) })),
+    total: result.count ?? 0,
+  };
+}
 
 export async function getVideo(id: string): Promise<(Video & { dossier: Dossier | null }) | null> {
   if (!UUID.test(id)) return null;
@@ -227,8 +253,4 @@ export async function getClip(id: string): Promise<ClipDetail | null> {
       .maybeSingle(),
   );
   return clip && readClipDetail(clip);
-}
-
-export function clipCount(video: Pick<Video, "clips">): number {
-  return video.clips?.[0]?.count ?? 0;
 }

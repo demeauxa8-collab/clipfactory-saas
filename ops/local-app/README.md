@@ -22,8 +22,9 @@ Then open `http://localhost:54321/dev/login?account=<name>&next=/app&lang=fr`.
 | --- | --- |
 | `new`, `brief` | first sign-in, asked for a theme; campaign without a video |
 | `trial-running`, `trial-ready`, `trial-failed` | free video running, delivered, failed |
-| `starter`, `pro` | paid, mixed outcomes; many campaigns, clips and a running series |
-| `montage` | clips of 14 and 8 passages, one older clip, a video being edited |
+| `starter` | a creator: clips to choose, kept, refused, a video running, one that failed |
+| `montage` | a clip of 13 passages |
+| `pro` | many campaigns, two pages of videos, a running series |
 | `past-due`, `ended`, `no-credits`, `ending` | billing states |
 
 `/dev/fault?tables=jobs,clips` makes those reads fail and `/dev/fault?delay=2` slows them

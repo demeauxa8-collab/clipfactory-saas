@@ -3,6 +3,7 @@ import { ClipBench } from "@/components/workspace/clip-bench";
 import { getI18n } from "@/lib/i18n/server";
 import { requireAccount } from "@/lib/workspace/account";
 import type { Vote } from "@/lib/workspace/clip";
+import { shortSource } from "@/lib/workspace/video";
 import {
   CLIPS_PER_PAGE,
   getCampaign,
@@ -10,7 +11,6 @@ import {
   getVideo,
   listClipIds,
   listClips,
-  listVideos,
 } from "@/lib/workspace/queries";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ verdict?: string }> };
@@ -32,9 +32,8 @@ export default async function ClipPage({ params, searchParams }: Props) {
 
   const campaignId = video.campaign_id;
   const scope = campaignId ? { campaignId, vote } : { jobIds: [video.id], vote };
-  const [campaign, videos, siblings, filtered] = await Promise.all([
+  const [campaign, siblings, filtered] = await Promise.all([
     campaignId ? getCampaign(campaignId) : null,
-    campaignId ? listVideos(campaignId) : [],
     listClips({ jobIds: [video.id] }),
     listClipIds(scope),
   ]);
@@ -54,14 +53,13 @@ export default async function ClipPage({ params, searchParams }: Props) {
   const href = (entry: { id: string } | undefined) => (entry ? `/app/clips/${entry.id}${query}` : null);
 
   const group = campaign?.origin === "owner" ? campaign : null;
-  const number = videos.find((entry) => entry.id === video.id)?.number ?? 1;
   return (
     <ClipBench
       key={clip.id}
       clip={clip}
       title={clip.title || t("clip.fallbackTitle", { index: clip.idx + 1 })}
       video={{
-        name: video.source_title ?? t("ws.campaign.videos.name", { number }),
+        name: video.source_title ?? shortSource(video.source_url),
         url: video.source_url,
         duration: Number(video.duration_seconds) || null,
       }}

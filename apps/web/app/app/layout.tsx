@@ -6,7 +6,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { getI18n } from "@/lib/i18n/server";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount } from "@/lib/workspace/account";
-import { listCampaigns } from "@/lib/workspace/queries";
+import { listCampaigns, type CampaignSummary } from "@/lib/workspace/queries";
 import { BROWSER_BAR } from "@/lib/workspace/theme";
 import { getTheme } from "@/lib/workspace/theme-server";
 
@@ -31,6 +31,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getTheme(),
   ]);
 
+  const isRunning = (campaign: CampaignSummary) =>
+    (campaign.jobs ?? []).some((job) => RUNNING_STATUSES.has(job.status));
+
   return (
     <I18nProvider locale={locale}>
       {/* On :root, because dialogs are rendered at the end of <body>. */}
@@ -42,12 +45,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             balance: account.balance,
             state: account.state,
             planName: account.planName,
+            running: campaigns.some(isRunning),
           }}
-          campaigns={campaigns.map((campaign) => ({
-            id: campaign.id,
-            name: campaign.name,
-            running: (campaign.jobs ?? []).some((job) => RUNNING_STATUSES.has(job.status)),
-          }))}
+          // The others were made for one video each: they are in the list of videos.
+          campaigns={campaigns
+            .filter((campaign) => campaign.origin === "owner")
+            .map((campaign) => ({ id: campaign.id, name: campaign.name, running: isRunning(campaign) }))}
         >
           {children}
         </WorkspaceShell>

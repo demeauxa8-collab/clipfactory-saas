@@ -1,102 +1,78 @@
-import Link from "next/link";
-import type { Route } from "next";
-import { PlusIcon } from "lucide-react";
+import { LaunchForm } from "@/components/workspace/launch-form";
 import { Page } from "@/components/workspace/page";
-import { Badge, ButtonLink, PageTitle, VideoStatus } from "@/components/workspace/parts";
+import { Pages, pageNumber } from "@/components/workspace/pages";
+import { PageTitle } from "@/components/workspace/parts";
+import { RefreshWhile } from "@/components/workspace/refresh-while";
 import { PageHeader } from "@/components/workspace/shell";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/workspace/ui/table";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
-import { formatRelative } from "@/lib/i18n/format";
+import { VideoList } from "@/components/workspace/video-list";
 import { getI18n } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount, type Account } from "@/lib/workspace/account";
-import { clipCount, listCampaigns, type CampaignSummary } from "@/lib/workspace/queries";
+import { knownRefusal } from "@/lib/workspace/admission";
+import { decisionOf, isOpen } from "@/lib/workspace/clip";
+import { listCampaigns, listVideos, VIDEOS_PER_PAGE } from "@/lib/workspace/queries";
+
+type Props = { searchParams: Promise<{ page?: string }> };
 
 export async function generateMetadata() {
   const { t } = await getI18n();
-  return { title: t("ws.home.metaTitle") };
+  return { title: t("ws.home.title") };
 }
 
-export default async function CampaignsPage() {
-  const [{ locale, t }, account, campaigns] = await Promise.all([getI18n(), requireAccount(), listCampaigns()]);
-  const rows = campaigns.map(summarize).sort((a, b) => b.activity.localeCompare(a.activity));
-  const hasClips = rows.some((row) => row.clips > 0);
+/** Paste a link, find every video again: the first page of the app, for everyone. */
+export default async function HomePage({ searchParams }: Props) {
+  const page = pageNumber((await searchParams).page);
+  const [{ t }, account, { videos, total }, campaigns] = await Promise.all([
+    getI18n(),
+    requireAccount(),
+    listVideos(null, page),
+    listCampaigns(),
+  ]);
+  const running = videos.some((video) => RUNNING_STATUSES.has(video.status));
+  const refused = knownRefusal(account.admission) !== null;
+  // One strong button: choose first, then what comes after.
+  const clips = videos.flatMap((video) => video.clips);
+  const choosing = clips.some((clip) => isOpen(decisionOf(clip)));
+  const form = (
+    <LaunchForm
+      campaigns={campaigns.filter((campaign) => campaign.origin === "owner").map(({ id, name }) => ({ id, name }))}
+      admission={account.admission}
+      plan={account.starter}
+      running={running}
+      quiet={choosing}
+    />
+  );
 
   return (
     <>
       <PageHeader crumbs={[{ label: t("ws.home.title") }]} />
       <Page>
-        {rows.length === 0 ? (
-          <FirstCampaign account={account} t={t} />
+        {total === 0 && page === 1 ? (
+          <FirstVideo account={account} form={form} t={t} />
         ) : (
           <>
-            <PageTitle
-              title={t("ws.home.title")}
-              meta={t("ws.home.total", { count: rows.length })}
-              actions={
-                <ButtonLink href="/app/campaigns/new" className="max-md:w-full">
-                  <PlusIcon aria-hidden="true" />
-                  {t("ws.shell.newCampaign")}
-                </ButtonLink>
-              }
-            />
-            {account.downloadsLocked && account.starter && hasClips ? (
-              <div className="mt-6">
-                <UpgradeWall plan={account.starter} />
-              </div>
-            ) : null}
-            <div className="mt-6">
-              <Table>
-                <TableHeader className="max-md:sr-only">
-                  <TableRow>
-                    <TableHead>{t("ws.home.columns.campaign")}</TableHead>
-                    <TableHead className="w-[88px] text-right max-md:hidden">{t("ws.home.columns.videos")}</TableHead>
-                    <TableHead className="w-[88px] text-right max-md:hidden">{t("ws.home.columns.clips")}</TableHead>
-                    <TableHead className="w-[168px] pl-8 max-md:hidden">{t("ws.home.columns.activity")}</TableHead>
-                    <TableHead className="w-[176px] max-md:w-[136px]">{t("ws.home.columns.state")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.id} className="relative">
-                      <TableCell>
-                        <Link
-                          href={`/app/campaigns/${row.id}` as Route}
-                          title={row.name}
-                          className="line-clamp-2 rounded-sm text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {row.name}
-                        </Link>
-                        {row.goal ? (
-                          <span className="mt-0.5 block truncate text-muted-foreground max-md:hidden" title={row.goal}>
-                            {row.goal}
-                          </span>
-                        ) : null}
-                        <span className="mt-0.5 block text-muted-foreground md:hidden">
-                          {t("common.videos", { count: row.videos })} · {t("common.clips", { count: row.clips })}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums max-md:hidden">{row.videos}</TableCell>
-                      <TableCell className="text-right tabular-nums max-md:hidden">{row.clips}</TableCell>
-                      <TableCell className="pl-8 max-md:hidden">
-                        {row.videos > 0
-                          ? formatRelative(row.activity, locale)
-                          : t("ws.home.created", { when: formatRelative(row.activity, locale) })}
-                      </TableCell>
-                      {/* Without its header the first row sets the widths on a phone. */}
-                      <TableCell className="max-md:w-[140px] max-md:text-right">
-                        {row.status ? (
-                          <VideoStatus status={row.status} t={t} />
-                        ) : (
-                          <Badge>{t(row.videos ? "ws.home.state.ready" : "ws.home.state.empty")}</Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <RefreshWhile moving={running} />
+            {/* What stops a launch is said above, with its button: no form that would only refuse. */}
+            {refused || page > 1 ? null : (
+              <div className="mb-10 rounded-lg border border-border bg-surface p-5 max-md:mb-8 max-md:p-4">{form}</div>
+            )}
+            <PageTitle title={t("ws.home.title")} />
+            <div className="mt-4">
+              <VideoList videos={videos} maxVideoMinutes={account.maxVideoMinutes} />
             </div>
+            {account.downloadsLocked && account.starter && clips.length > 0 ? (
+              <UpgradeWall plan={account.starter} clips={clips.length} quiet={choosing} />
+            ) : null}
+            <Pages
+              label={t("ws.home.title")}
+              href={(target) => (target === 1 ? "/app" : `/app?page=${target}`)}
+              page={page}
+              perPage={VIDEOS_PER_PAGE}
+              total={total}
+              t={t}
+            />
           </>
         )}
       </Page>
@@ -104,50 +80,30 @@ export default async function CampaignsPage() {
   );
 }
 
-function summarize(campaign: CampaignSummary) {
-  const videos = [...(campaign.jobs ?? [])].sort((a, b) => b.queued_at.localeCompare(a.queued_at));
-  const running = videos.find((video) => RUNNING_STATUSES.has(video.status) && video.status !== "queued");
-  const waiting = videos.find((video) => video.status === "queued");
-  const last = videos[0];
-  return {
-    id: campaign.id,
-    name: campaign.name,
-    goal: campaign.goal,
-    videos: videos.length,
-    clips: videos.reduce((sum, video) => sum + clipCount(video), 0),
-    activity: last?.queued_at ?? campaign.created_at,
-    /** What deserves a look: work in progress, else a last video that failed. */
-    status: running?.status ?? waiting?.status ?? (last?.status === "failed" ? "failed" : null),
-  };
-}
+const STEPS = ["read", "edit", "choose"] as const;
 
-const STEPS = ["brief", "video", "clips"] as const;
-
-function FirstCampaign({ account, t }: { account: Account; t: Translator }) {
+/** Nothing sent yet: the field is the page, and what follows is told before it is asked for. */
+function FirstVideo({ account, form, t }: { account: Account; form: React.ReactNode; t: Translator }) {
   const trial = account.admission.trial;
   return (
-    <div className="max-w-[720px] pt-6 max-md:pt-0">
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">{t("ws.home.first.title")}</h1>
-      <p className="mt-2 max-w-[60ch] text-[16px] leading-relaxed text-muted-foreground">
+    <div className="mx-auto max-w-[760px] pt-10 max-md:pt-2">
+      <h1 className="text-[32px] leading-[1.1] font-semibold tracking-[-0.025em] text-balance max-md:text-[28px]">
+        {t("ws.home.first.title")}
+      </h1>
+      <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-pretty text-muted-foreground">
         {trial && !trial.used
-          ? t("ws.home.first.trial", { minutes: trial.maxVideoMinutes, clips: trial.maxClips })
+          ? t("ws.home.first.trial", { minutes: trial.maxVideoMinutes })
           : t("ws.home.first.plain")}
       </p>
-      <ButtonLink href="/app/campaigns/new" size="lg" className="mt-6 max-md:w-full">
-        {t("ws.home.first.action")}
-      </ButtonLink>
-      <ol className="mt-8 divide-y divide-border rounded-md border border-border bg-surface">
-        {STEPS.map((step, index) => (
-          <li key={step} className="flex gap-4 px-5 py-4">
-            <span className="w-4 shrink-0 text-[14px] leading-6 font-semibold text-primary tabular-nums">
-              {index + 1}
-            </span>
-            <div>
-              <p className="text-[15px] leading-6 font-semibold">{t(`ws.home.first.steps.${step}.title`)}</p>
-              <p className="mt-0.5 text-[14px] leading-relaxed text-muted-foreground">
-                {t(`ws.home.first.steps.${step}.body`)}
-              </p>
-            </div>
+      <div className="mt-6 rounded-lg border border-border bg-surface p-5 max-md:p-4">{form}</div>
+      <h2 className="mt-10 text-[15px] font-semibold">{t("ws.home.first.next")}</h2>
+      <ol className="mt-3 grid grid-cols-3 gap-6 max-md:grid-cols-1 max-md:gap-4">
+        {STEPS.map((step) => (
+          <li key={step} className="border-t border-border pt-3">
+            <p className="text-[14px] leading-snug font-medium">{t(`ws.home.first.steps.${step}.title`)}</p>
+            <p className="mt-1 text-[14px] leading-relaxed text-muted-foreground">
+              {t(`ws.home.first.steps.${step}.body`)}
+            </p>
           </li>
         ))}
       </ol>

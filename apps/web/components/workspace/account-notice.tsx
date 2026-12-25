@@ -3,11 +3,20 @@
 import { usePathname } from "next/navigation";
 import { ButtonLink, Notice } from "@/components/workspace/parts";
 import { useI18n } from "@/lib/i18n/client";
-import type { AccountState } from "@/lib/workspace/account";
+import { formatDate } from "@/lib/i18n/format";
+import type { Account, AccountState } from "@/lib/workspace/account";
 
 /** What stops the account from launching a video, on every page but billing itself. */
-export function AccountNotice({ state, balance }: { state: AccountState | null; balance: number | null }) {
-  const { t } = useI18n();
+export function AccountNotice({
+  state,
+  balance,
+  renewal,
+}: {
+  state: AccountState | null;
+  balance: number | null;
+  renewal: Account["renewal"];
+}) {
+  const { locale, t } = useI18n();
   const pathname = usePathname();
   const kind =
     state === "past_due" || state === "none"
@@ -28,7 +37,9 @@ export function AccountNotice({ state, balance }: { state: AccountState | null; 
           </ButtonLink>
         }
       >
-        {t(`ws.notice.${kind}.body`)}
+        {kind === "credits" && renewal
+          ? t("ws.notice.credits.next", { count: renewal.clips, date: formatDate(renewal.on, locale) })
+          : t(`ws.notice.${kind}.body`)}
       </Notice>
     </div>
   );

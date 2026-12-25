@@ -9,11 +9,11 @@ import {
   type PaywallPlan,
   type PaywallReason,
 } from "@/components/product/paywall-dialog";
-import type { Admission } from "@/components/workspace/add-video-form";
 import { apiFetch } from "@/lib/api";
 import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
+import type { Admission } from "@/lib/workspace/admission";
 
 /** Starts one video or a series, and opens the paywall when the answer is a plan. */
 export function useLaunch({
@@ -21,13 +21,14 @@ export function useLaunch({
   admission,
   plan,
 }: {
-  campaignId: string;
+  /** Left out: the API gives the video a campaign of its own. */
+  campaignId?: string;
   admission: Admission;
   plan: PaywallPlan | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<DescribedError | null>(null);
   const [paywall, setPaywall] = React.useState<{ reason: PaywallReason; source?: string } | null>(null);
@@ -37,7 +38,7 @@ export function useLaunch({
     setBusy(true);
     setError(null);
     void track("job_submit_clicked", {
-      campaign_id: campaignId,
+      campaign_id: campaignId ?? null,
       source_count: urls.length,
       target_clip_count: clipCount,
     });
@@ -46,7 +47,7 @@ export function useLaunch({
       const created = await apiFetch<{ id: string }>(single ? "/jobs" : "/series", {
         method: "POST",
         json: {
-          campaign_id: campaignId,
+          ...(campaignId ? { campaign_id: campaignId } : {}),
           target_clip_count: clipCount,
           ...(single ? { source_url: urls[0] } : { source_urls: urls }),
         },
@@ -58,6 +59,7 @@ export function useLaunch({
         subscriptionStatus: admission.subscriptionStatus,
         maxClips: admission.maxClips,
         maxSources: admission.maxSources,
+        locale,
       });
       setError(described);
       if (described.paywall && plan) setPaywall({ reason: described.paywall, source: urls[0] });

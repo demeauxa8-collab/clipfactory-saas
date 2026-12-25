@@ -6,7 +6,7 @@ import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import {
   ChevronRightIcon,
-  LayoutListIcon,
+  ClapperboardIcon,
   LoaderCircleIcon,
   LogOutIcon,
   PanelLeftIcon,
@@ -27,6 +27,8 @@ export type NavAccount = {
   balance: number | null;
   state: AccountState | null;
   planName: string | null;
+  /** A video is being made, wherever it is filed. */
+  running: boolean;
 };
 
 /** Above this many campaigns, reading the list is slower than typing. */
@@ -118,7 +120,7 @@ function Nav({
     : campaigns;
   // The only video of a trial counts as used from its launch: not a reason to sell yet.
   const planKey =
-    account.state === "trial_used" && campaigns.some((campaign) => campaign.running)
+    account.state === "trial_used" && account.running
       ? "trial_running"
       : (account.state ?? "unread");
   const needsPlan = planKey === "trial_used" || planKey === "none" || planKey === "past_due";
@@ -138,25 +140,15 @@ function Nav({
 
       <div className="flex flex-col gap-0.5 px-3">
         <Link href="/app" className={item} aria-current={pathname === "/app" ? "page" : undefined}>
-          <LayoutListIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-          {t("ws.shell.allCampaigns")}
-        </Link>
-        <Link
-          href="/app/campaigns/new"
-          className={item}
-          aria-current={pathname === "/app/campaigns/new" ? "page" : undefined}
-        >
-          <PlusIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-          {t("ws.shell.newCampaign")}
+          <ClapperboardIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+          {t("ws.home.title")}
         </Link>
       </div>
 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
-        {campaigns.length > 0 ? (
-          <p className="px-5 pb-1 text-[12px] font-medium text-muted-foreground" id="nav-campaigns">
-            {t("ws.shell.campaigns")}
-          </p>
-        ) : null}
+        <p className="px-5 pb-1 text-[12px] font-medium text-muted-foreground" id="nav-campaigns">
+          {t("ws.shell.campaigns")}
+        </p>
         {campaigns.length >= FILTER_FROM ? (
           <div className="px-3 pb-2">
             <Input
@@ -170,6 +162,18 @@ function Nav({
           </div>
         ) : null}
         <ul aria-labelledby="nav-campaigns" className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
+          {needle ? null : (
+            <li>
+              <Link
+                href="/app/campaigns/new"
+                className={cn(item, "text-muted-foreground")}
+                aria-current={pathname === "/app/campaigns/new" ? "page" : undefined}
+              >
+                <PlusIcon aria-hidden="true" className="size-4" />
+                {t("ws.shell.newCampaign")}
+              </Link>
+            </li>
+          )}
           {visible.map((campaign) => {
             const href = `/app/campaigns/${campaign.id}`;
             const current = pathname === href || campaign.id === campaignId;
@@ -215,7 +219,7 @@ function Nav({
           </span>
           {account.balance !== null ? (
             <span className="text-[13px] font-normal text-muted-foreground">
-              {t("common.credits", { count: account.balance })}
+              {t("ws.shell.left", { count: account.balance })}
             </span>
           ) : null}
           {needsPlan ? (

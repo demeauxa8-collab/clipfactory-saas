@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import { StripeRefresh } from "@/components/product/stripe-refresh";
 import { Badge, ButtonLink, Notice, PageTitle } from "@/components/workspace/parts";
 import type { Locale } from "@/lib/i18n/config";
-import { formatDate, formatEuros } from "@/lib/i18n/format";
+import { formatDate, formatEuros, formatLength } from "@/lib/i18n/format";
 import type { Translator } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 import {
@@ -38,29 +39,18 @@ export function BillingContent(props: BillingContentProps) {
   const offers = purchasablePlans(props.plans).filter((plan) => plan.ready);
   const planNames = Object.fromEntries(props.plans.map((plan) => [plan.code, plan.name]));
   // Just back from a payment not applied here yet: offering the plans again would invite
-  // a second one, and the trial's plan and credits would deny the first.
-  const activating =
-    checkoutStatus === "success" && (state.kind === "trial" || state.kind === "none");
-  const copy = activating || state.kind === "paid" || state.kind === "past_due"
-    ? "Active"
-    : state.kind === "trial"
-      ? "Trial"
-      : "None";
-  // Without a plan to use (trial spent, no plan, plan ended), buying is the
-  // page's job: plans come first.
-  const plansFirst = state.kind === "none" || (state.kind === "trial" && state.used);
+  // a second one, and the trial's plan and clips would deny the first.
+  const activating = checkoutStatus === "success" && (state.kind === "trial" || state.kind === "none");
+  const page = activating || state.kind === "paid" || state.kind === "past_due" ? "active" : pageOf(state);
   // After a failed read, "no plan" may be wrong: never sell a second subscription on it.
-  const plans =
-    !loadError && !activating && (state.kind === "trial" || state.kind === "none") ? (
-      <Plans offers={offers} t={t} locale={locale} />
-    ) : null;
+  const sells = !loadError && page !== "active" && offers.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageTitle
-        title={t(loadError ? "billing.metaTitle" : `billing.title${copy}`)}
+        title={t(loadError ? "billing.metaTitle" : `billing.${page}.title`)}
         status={loadError || activating ? null : <StateBadge state={state} t={t} locale={locale} />}
-        meta={loadError ? null : t(`billing.description${copy}`)}
+        meta={loadError || page === "active" ? null : t(`billing.${page}.lead`)}
       />
 
       {checkoutStatus === "success" ? (
@@ -79,53 +69,33 @@ export function BillingContent(props: BillingContentProps) {
       {state.kind === "past_due" ? (
         <Notice
           tone="bad"
-          title={t("billing.pastDue.title")}
+          title={t("ws.notice.past_due.title")}
           action={canOpenPortal ? <CheckoutButton portal label={t("ws.notice.past_due.action")} /> : null}
         >
-          {t("billing.pastDue.body")}
+          {t("ws.notice.past_due.body")}
         </Notice>
       ) : null}
-      {!loadError && state.kind === "none" && state.ended ? (
-        <Notice title={t("billing.ended.title")}>{t("billing.ended.body")}</Notice>
-      ) : null}
 
-      {plansFirst ? plans : null}
-      {state.kind !== "none" && !activating ? (
+      {!activating && (page === "active" || page === "trial") && state.kind !== "none" ? (
         <CurrentPlan state={state} balance={balance} t={t} locale={locale} />
       ) : null}
-      {state.kind === "trial" && !state.used && !activating ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-5 max-md:p-4">
-          <p className="min-w-0 flex-1 basis-60 text-[14px]">{t("billing.trial.unused")}</p>
-          <ButtonLink href="/app" variant="outline" size="lg">
-            {t("billing.trial.unusedAction")}
-          </ButtonLink>
-        </div>
-      ) : null}
-      {plansFirst ? null : plans}
+      {sells ? <Plans offers={offers} heading={page === "trial"} t={t} locale={locale} /> : null}
       {canOpenPortal ? (
-        <Portal
-          t={t}
-          active={state.kind === "paid"}
-          offersPro={
-            state.kind === "paid" &&
-            state.subscription.plan_code === "starter" &&
-            offers.some((plan) => plan.code === "pro")
-          }
-        />
+        <Manage state={state} pro={offers.find((plan) => plan.code === "pro")} t={t} locale={locale} />
       ) : null}
     </div>
   );
 }
 
+/** Without a paid plan, what the page is for: the free video, or choosing a plan. */
+function pageOf(state: Extract<BillingState, { kind: "trial" | "none" }>) {
+  if (state.kind === "none") return state.ended ? "ended" : "none";
+  return state.used ? "trialUsed" : "trial";
+}
+
 function StateBadge({ state, t, locale }: { state: BillingState; t: Translator; locale: Locale }) {
-  if (state.kind === "trial")
-    return state.used ? (
-      <Badge tone="wait">{t("billing.status.trialUsed")}</Badge>
-    ) : (
-      <Badge tone="active">{t("billing.status.trial")}</Badge>
-    );
   if (state.kind === "past_due") return <Badge tone="bad">{t("billing.status.past_due")}</Badge>;
-  if (state.kind === "none") return null;
+  if (state.kind !== "paid") return null;
   const { cancel_at_period_end, current_period_end } = state.subscription;
   return cancel_at_period_end && current_period_end ? (
     <Badge tone="wait">
@@ -136,6 +106,7 @@ function StateBadge({ state, t, locale }: { state: BillingState; t: Translator; 
   );
 }
 
+/** What is left, when more comes, and what the plan allows. After @uiarc/usage-meter. */
 function CurrentPlan({
   state,
   balance,
@@ -147,56 +118,62 @@ function CurrentPlan({
   t: Translator;
   locale: Locale;
 }) {
-  const plan = state.plan;
-  const credits = plan?.credits_per_period ?? 0;
+  const { plan } = state;
+  const clips = plan?.credits_per_period ?? 0;
   const subscription = state.kind === "trial" ? null : state.subscription;
-  // A payment is late: its renewal date is behind us, and the notice says what to do.
-  const period = subscription && state.kind !== "past_due"
-    ? subscription.current_period_end
-      ? t(subscription.cancel_at_period_end ? "billing.plan.ends" : "billing.plan.renews", {
-          date: formatDate(subscription.current_period_end, locale),
-        })
-      : t("billing.plan.syncing")
-    : null;
+  const date = subscription?.current_period_end ? formatDate(subscription.current_period_end, locale) : null;
+  const ending = subscription?.cancel_at_period_end ?? false;
+  // A payment is late: its date is behind us, and the notice says what to do.
+  const next =
+    state.kind !== "paid"
+      ? null
+      : !date
+        ? t("billing.plan.syncing")
+        : t(ending ? "billing.plan.ends" : "billing.plan.renews", { count: clips, date });
   const facts = plan
     ? [
-        { label: t("billing.plan.factVideo"), value: t("billing.plan.minutesValue", { count: plan.max_video_minutes }) },
-        { label: t("billing.plan.factClips"), value: t("billing.plan.upTo", { count: plan.max_clips_per_video }) },
-        {
-          label: t("billing.plan.factSeries"),
-          value: plan.max_series_sources > 1 ? t("billing.plan.upTo", { count: plan.max_series_sources }) : "1",
+        subscription && {
+          label: t("billing.plan.name"),
+          value: `${plan.name}, ${formatEuros(plan.price_eur_cents, locale)} ${t("common.perMonth")}`,
         },
-      ]
+        state.kind === "paid" && date !== null && !ending && { label: t("billing.plan.nextPayment"), value: date },
+        {
+          label: t("billing.plans.rows.length"),
+          value: t("billing.plan.upTo", { count: formatLength(plan.max_video_minutes * 60) }),
+        },
+        {
+          label: t("billing.plan.perVideo"),
+          // A trial has fewer clips than one video may give.
+          value: t("billing.plan.perVideoValue", { count: Math.min(plan.max_clips_per_video, clips) }),
+        },
+        plan.max_series_sources > 1 && {
+          label: t("billing.plans.rows.together"),
+          value: t("billing.plan.upTo", { count: plan.max_series_sources }),
+        },
+      ].filter((fact) => fact !== null && fact !== false)
     : [];
 
   return (
-    <section aria-labelledby="billing-current" className="rounded-md border border-border bg-surface">
+    <section aria-label={t("billing.plan.label")} className="rounded-md border border-border bg-surface">
       <div className="p-5 max-md:p-4">
-        <h2 id="billing-current" className="text-[17px] font-semibold tracking-[-0.01em]">
-          {state.kind === "trial" ? t("billing.plan.trialName") : (plan?.name ?? "–")}
-        </h2>
-        {period ? <p className="mt-0.5 text-[14px] text-muted-foreground">{period}</p> : null}
         {balance !== null ? (
-          <div className="mt-4">
-            <p className="text-[14px]">
-              {t("billing.plan.creditsLabel")}{" "}
-              <span className="font-semibold tabular-nums">{new Intl.NumberFormat(locale).format(balance)}</span>
-              {credits > 0 && balance <= credits ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  {t(state.kind === "trial" ? "billing.plan.creditsTrial" : "billing.plan.creditsOf", { credits })}
+          <>
+            <p className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
+              {t("ws.shell.left", { count: balance })}{" "}
+              {balance < clips ? (
+                <span className="text-[17px] font-normal tracking-normal text-muted-foreground">
+                  {t("billing.plan.outOf", { total: clips })}
                 </span>
               ) : null}
             </p>
-            {credits > 0 ? (
-              <div aria-hidden="true" className="mt-2 h-1.5 bg-track">
-                <div
-                  className="h-full bg-primary"
-                  style={{ width: `${Math.max(0, Math.min(1, balance / credits)) * 100}%` }}
-                />
-              </div>
-            ) : null}
-          </div>
+            <ClipFrames left={balance} total={Math.max(balance, clips)} />
+          </>
+        ) : null}
+        {next ? <p className="mt-3 text-[14px]">{next}</p> : null}
+        {state.kind === "trial" ? (
+          <ButtonLink href="/app" size="lg" className="mt-4">
+            {t("billing.trial.action")}
+          </ButtonLink>
         ) : null}
       </div>
       {facts.length ? (
@@ -204,7 +181,7 @@ function CurrentPlan({
           {facts.map((fact) => (
             <div key={fact.label} className="flex justify-between gap-4 px-5 py-2.5 max-md:px-4">
               <dt className="text-muted-foreground">{fact.label}</dt>
-              <dd className="font-medium tabular-nums">{fact.value}</dd>
+              <dd className="text-right font-medium">{fact.value}</dd>
             </div>
           ))}
         </dl>
@@ -213,90 +190,158 @@ function CurrentPlan({
   );
 }
 
-/** One column per plan; subgrid keeps the same fact on the same line. */
+/** The clips of a month one by one, each in the shape of a clip: twelve can be counted. */
+function ClipFrames({ left, total }: { left: number; total: number }) {
+  // One needs no drawing, and past five rows nobody counts: the number above is enough.
+  if (total < 2 || total > 60) return null;
+  return (
+    <div aria-hidden="true" className="mt-4 grid w-fit grid-cols-12 gap-1.5">
+      {Array.from({ length: total }, (_, index) => (
+        <span
+          key={index}
+          className={cn("aspect-[9/16] w-4 rounded-[3px]", index < left ? "bg-primary" : "border border-input")}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Only what changes from one plan to the next, line against line. After @7ovr/comparison-1. */
 function Plans({
   offers,
+  heading,
   t,
   locale,
 }: {
   offers: ReturnType<typeof purchasablePlans>;
+  /** The page is about something else: this part says its name. */
+  heading: boolean;
   t: Translator;
   locale: Locale;
 }) {
-  if (offers.length === 0) return null;
-  const several = offers.length > 1;
+  const rows: Array<{ label: string; value: (plan: PlanRow) => ReactNode }> = [
+    { label: t("billing.plans.rows.clips"), value: (plan) => <strong>{plan.credits_per_period}</strong> },
+    { label: t("billing.plans.rows.pace"), value: (plan) => t(`billing.plans.pace.${plan.code}`) },
+    { label: t("billing.plans.rows.length"), value: (plan) => formatLength(plan.max_video_minutes * 60) },
+    { label: t("billing.plans.rows.together"), value: (plan) => plan.max_series_sources },
+  ];
+  const cell = "px-5 py-3 max-md:px-3";
   return (
-    <section aria-labelledby="billing-plans">
-      <h2 id="billing-plans" className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">
-        {t("billing.plans.title")}
-      </h2>
-      <div className={cn("grid gap-4", several ? "md:grid-cols-2" : "max-w-[432px]")}>
-        {offers.map((plan) => {
-          const recommended = several && plan.code === "starter";
-          return (
-            <article
-              key={plan.code}
-              className={cn(
-                "row-span-8 grid grid-rows-subgrid gap-0 rounded-md border bg-surface p-5 max-md:p-4",
-                recommended ? "border-primary" : "border-border",
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[15px] font-semibold">{plan.name}</h3>
-                {recommended ? <Badge tone="active">{t("billing.plans.recommended")}</Badge> : null}
-              </div>
-              <p className="pt-1 pb-3">
-                <span className="text-[28px] font-semibold tracking-[-0.02em]">
-                  {formatEuros(plan.price_eur_cents, locale)}
-                </span>{" "}
-                <span className="text-[14px] text-muted-foreground">{t("common.perMonth")}</span>
-              </p>
-              {[
-                t("billing.plans.credits", { credits: plan.credits_per_period }),
-                t("billing.plans.minutes", { minutes: plan.max_video_minutes }),
-                t("billing.plans.clips", { clips: plan.max_clips_per_video }),
-                plan.max_series_sources > 1
-                  ? t("billing.plans.series", { count: plan.max_series_sources })
-                  : t("billing.plans.single"),
-                t("billing.plans.download"),
-              ].map((line) => (
-                <p key={line} className="border-t border-border py-2.5 text-[14px]">
-                  {line}
-                </p>
+    <section aria-label={t("billing.plans.title")}>
+      {heading ? (
+        <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("billing.plans.title")}</h2>
+      ) : null}
+      <div className="overflow-hidden rounded-md border border-border bg-surface">
+        <table className="w-full table-fixed text-left text-[14px]">
+          <thead>
+            <tr className="align-top">
+              <td className="w-[36%]" />
+              {offers.map((plan) => (
+                <th
+                  key={plan.code}
+                  scope="col"
+                  className={cn(cell, "pt-5 font-normal max-md:pt-4")}
+                >
+                  <span className="block text-[15px] font-semibold">{plan.name}</span>
+                  <span className="mt-1 block text-[28px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+                    {formatEuros(plan.price_eur_cents, locale)}
+                  </span>
+                  <span className="text-muted-foreground">{t("billing.plans.perMonth")}</span>
+                </th>
               ))}
-              <div className="pt-3">
-                <CheckoutButton
-                  planCode={plan.code as "starter" | "pro"}
-                  label={t("billing.plans.choose", { plan: plan.name })}
-                  variant={!several || recommended ? "default" : "outline"}
-                />
-              </div>
-            </article>
-          );
-        })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.label} className="border-t border-border align-top">
+                <th scope="row" className={cn(cell, "font-normal text-muted-foreground")}>
+                  {row.label}
+                </th>
+                {offers.map((plan) => (
+                  <td key={plan.code} className={cell}>
+                    {row.value(plan)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr className="border-t border-border align-top">
+              <td />
+              {offers.map((plan, index) => (
+                <td key={plan.code} className={cn(cell, "py-4")}>
+                  <CheckoutButton
+                    planCode={plan.code as "starter" | "pro"}
+                    label={
+                      <span>
+                        {t("billing.plans.choose")} <span className="max-md:sr-only">{plan.name}</span>
+                      </span>
+                    }
+                    variant={index === 0 && !heading ? "default" : "outline"}
+                  />
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <p className="mt-3 max-w-[68ch] text-[13px] leading-relaxed text-muted-foreground">
-        {t("billing.plans.secure")} {t("billing.plans.invoice")}
+      <p className="mt-4 text-[14px] leading-relaxed text-pretty">{t("billing.plans.both")}</p>
+      <p className="mt-2 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+        {t("billing.plans.terms")}
       </p>
     </section>
   );
 }
 
-function Portal({ t, active, offersPro }: { t: Translator; active: boolean; offersPro: boolean }) {
+/** Changing, paying, stopping: each on its own line, all of it at Stripe's. */
+function Manage({
+  state,
+  pro,
+  t,
+  locale,
+}: {
+  state: BillingState;
+  pro: PlanRow | undefined;
+  t: Translator;
+  locale: Locale;
+}) {
+  const subscription = state.kind === "paid" ? state.subscription : null;
+  const date = subscription?.current_period_end ? formatDate(subscription.current_period_end, locale) : null;
+  const ending = subscription?.cancel_at_period_end ?? false;
+  const offered = subscription?.plan_code === "starter" && !ending ? pro : undefined;
   return (
-    <section
-      aria-labelledby="billing-portal"
-      className="flex flex-wrap items-start gap-x-8 gap-y-4 rounded-md border border-border bg-surface p-5 max-md:p-4"
-    >
-      <div className="min-w-0 flex-1 basis-72 space-y-1 text-[14px] leading-relaxed">
-        <h2 id="billing-portal" className="text-[15px] font-semibold">
-          {t("billing.account.title")}
-        </h2>
-        <p className="text-muted-foreground">{t("billing.account.body")}</p>
-        {offersPro ? <p className="text-muted-foreground">{t("billing.account.upgradeHint")}</p> : null}
-        {active ? <p className="text-muted-foreground">{t("billing.account.cancelHint")}</p> : null}
+    <ul className="divide-y divide-border border-y border-border text-[14px]">
+      {offered ? (
+        <ManageRow title={t("billing.manage.pro.title")} action={t("billing.manage.pro.action")}>
+          {t("billing.manage.pro.body", {
+            count: offered.credits_per_period,
+            length: formatLength(offered.max_video_minutes * 60),
+            price: formatEuros(offered.price_eur_cents, locale),
+          })}
+        </ManageRow>
+      ) : null}
+      <ManageRow title={t("billing.manage.invoices.title")} action={t("billing.manage.invoices.action")}>
+        {t("billing.manage.invoices.body")}
+      </ManageRow>
+      {subscription && ending ? (
+        <ManageRow title={t("billing.manage.resume.title")} action={t("billing.manage.resume.action")}>
+          {t("billing.manage.resume.body")}
+        </ManageRow>
+      ) : subscription ? (
+        <ManageRow title={t("billing.manage.cancel.title")} action={t("billing.manage.cancel.action")}>
+          {date ? t("billing.manage.cancel.body", { date }) : t("billing.manage.cancel.bodyNoDate")}
+        </ManageRow>
+      ) : null}
+    </ul>
+  );
+}
+
+function ManageRow({ title, action, children }: { title: string; action: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-8 gap-y-3 py-4">
+      <div className="min-w-0 flex-1 basis-72">
+        <h2 className="font-semibold">{title}</h2>
+        <p className="mt-0.5 leading-relaxed text-pretty text-muted-foreground">{children}</p>
       </div>
-      <CheckoutButton portal label={t("billing.account.portal")} variant="outline" />
-    </section>
+      <CheckoutButton portal label={action} variant="outline" />
+    </li>
   );
 }

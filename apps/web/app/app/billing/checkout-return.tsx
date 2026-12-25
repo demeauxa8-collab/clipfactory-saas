@@ -114,9 +114,7 @@ export function CheckoutReturn({
           </ButtonLink>
         }
       >
-        {t("billing.checkoutReturn.activeBody", {
-          credits: t("common.credits", { count: state.balance }),
-        })}
+        {t("billing.checkoutReturn.activeBody", { count: state.balance })}
         {cameFromTrial ? ` ${t("billing.checkoutReturn.activeTrialClips")}` : null}
       </Notice>
     );

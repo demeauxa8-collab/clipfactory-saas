@@ -15,7 +15,7 @@ import {
 } from "@/components/workspace/ui/dialog";
 import type { PaywallReason } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
-import { formatEuros } from "@/lib/i18n/format";
+import { formatEuros, formatLength } from "@/lib/i18n/format";
 import { shortSource } from "@/lib/workspace/video";
 
 export type { PaywallReason };
@@ -80,7 +80,7 @@ export function PaywallDialog({
             ) : null}
             {availableCredits !== undefined ? (
               <div className="flex gap-2">
-                <dt className="text-muted-foreground">{t("billing.plan.creditsLabel")}</dt>
+                <dt className="text-muted-foreground">{t("paywall.leftLabel")}</dt>
                 <dd className="font-medium tabular-nums">{availableCredits}</dd>
               </div>
             ) : null}
@@ -104,10 +104,9 @@ export function PaywallDialog({
             </p>
             <ul className="mt-3 space-y-1.5 text-[14px]">
               {[
-                t("billing.plans.credits", { credits: plan.credits_per_period }),
-                t("billing.plans.minutes", { minutes: plan.max_video_minutes }),
-                t("billing.plans.clips", { clips: plan.max_clips_per_video }),
-                t("billing.plans.download"),
+                t("paywall.includes.clips", { count: plan.credits_per_period }),
+                t("paywall.includes.length", { length: formatLength(plan.max_video_minutes * 60) }),
+                t("paywall.includes.files"),
               ].map((line) => (
                 <li key={line} className="flex gap-2">
                   <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />

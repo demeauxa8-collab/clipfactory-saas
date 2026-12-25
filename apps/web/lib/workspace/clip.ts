@@ -158,6 +158,9 @@ export function decisionOf(clip: Pick<ClipRow, "campaign_feedback" | "chosen_ver
   return { kept, refused: false, note: null };
 }
 
+/** Nothing decided yet: neither kept nor refused. */
+export const isOpen = (decision: Decision) => decision.kept === null && !decision.refused;
+
 /**
  * Where a moment of the rendered clip comes from in the source. Transitions make
  * the file slightly shorter than its passages, so the clip is stretched onto them.
