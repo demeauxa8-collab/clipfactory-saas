@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 /**
  * The MP4 of a clip. On the trial (`locked`) the same button opens the paywall;
@@ -15,17 +16,22 @@ import { useI18n } from "@/lib/i18n/client";
  */
 export function DownloadClip({
   clipId,
+  version,
   name,
   locked,
   plan,
   compact = false,
+  className,
 }: {
   clipId: string;
+  /** The version in use when left out. */
+  version?: number;
   name: string;
   locked: boolean;
   plan: PaywallPlan | null;
-  /** Icon only, for a table row. */
+  /** Icon only: on a card, or beside a stronger button. */
   compact?: boolean;
+  className?: string;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
@@ -36,14 +42,15 @@ export function DownloadClip({
   async function download() {
     setError(null);
     setMessage(null);
-    void track("clip_download_clicked", { clip_id: clipId, locked });
+    void track("clip_download_clicked", { clip_id: clipId, version, locked });
     if (locked && plan) {
       setPaywallOpen(true);
       return;
     }
     setBusy(true);
     try {
-      const { url } = await apiFetch<{ url: string }>(`/clips/${clipId}/download`);
+      const query = version ? `?version=${version}` : "";
+      const { url } = await apiFetch<{ url: string }>(`/clips/${clipId}/download${query}`);
       // The URL answers with Content-Disposition: attachment, so the page stays.
       // Unlike window.open after an await, Safari never blocks this.
       window.location.assign(url);
@@ -69,11 +76,19 @@ export function DownloadClip({
   return (
     <>
       {compact ? (
-        <Button variant="outline" size="icon" onClick={download} disabled={busy} title={label} aria-label={`${label} (${name})`}>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={download}
+          disabled={busy}
+          title={label}
+          aria-label={`${label} (${name})`}
+          className={className}
+        >
           {icon}
         </Button>
       ) : (
-        <Button size="lg" onClick={download} disabled={busy} className="w-full">
+        <Button size="lg" onClick={download} disabled={busy} className={cn("w-full", className)}>
           {icon}
           {label}
         </Button>

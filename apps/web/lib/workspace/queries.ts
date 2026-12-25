@@ -1,5 +1,12 @@
 import { cache } from "react";
-import { readClip, type ClipDetail, type ClipRow, type Vote } from "@/lib/workspace/clip";
+import {
+  readClip,
+  readClipDetail,
+  type ClipDetail,
+  type ClipRow,
+  type StoredClip,
+  type Vote,
+} from "@/lib/workspace/clip";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Server reads of the signed-in app, under the caller's RLS. A failed read
@@ -27,12 +34,19 @@ export type Campaign = {
   avoid_topics: string[] | null;
   example_hooks: string[] | null;
   created_at: string;
+  /** "video": made for the only video it holds, by the link that was pasted. */
+  origin: CampaignOrigin;
 };
+
+export type CampaignOrigin = "owner" | "video";
 
 export type Video = {
   id: string;
   campaign_id: string | null;
   source_url: string;
+  /** What the site it comes from says; null until the video was read. */
+  source_title: string | null;
+  source_channel: string | null;
   status: string;
   current_step: string | null;
   target_clip_count: number;
@@ -60,9 +74,9 @@ export type CampaignSummary = {
 };
 
 const VIDEO_COLUMNS =
-  "id, campaign_id, source_url, status, current_step, target_clip_count, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position, clips(count)";
+  "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position, clips(count)";
 const CLIP_COLUMNS =
-  "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments";
+  "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments, chosen_version";
 const CLIP_ORDER = [
   ["jobs(queued_at)", false],
   ["jobs(series_position)", true],
@@ -87,7 +101,7 @@ export const getCampaign = cache(async (id: string): Promise<Campaign | null> =>
   return read(
     await supabase
       .from("campaigns")
-      .select("id, name, audience, niche, tone, goal, avoid_topics, example_hooks, created_at")
+      .select("id, name, audience, niche, tone, goal, avoid_topics, example_hooks, created_at, origin")
       .eq("id", id)
       .maybeSingle(),
   );
@@ -159,7 +173,8 @@ export async function listClips(
   if ("jobIds" in scope && scope.jobIds.length === 0) return { clips: [], total: 0 };
   const supabase = await createSupabaseServerClient();
   const from = (page - 1) * CLIPS_PER_PAGE;
-  const result = await clipQuery(supabase, scope, CLIP_COLUMNS, { count: "exact" }).range(
+  const columns = `${CLIP_COLUMNS}, second_version:versions->1->start_seconds`;
+  const result = await clipQuery(supabase, scope, columns, { count: "exact" }).range(
     from,
     from + CLIPS_PER_PAGE - 1,
   );
@@ -194,16 +209,14 @@ export async function countVotes(campaignId: string): Promise<Record<Vote, numbe
 export async function getClip(id: string): Promise<ClipDetail | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  const clip = read<ClipDetail | null>(
+  const clip = read<StoredClip | null>(
     await supabase
       .from("clips")
-      .select(
-        `${CLIP_COLUMNS}, rationale, visual_summary, transcript_excerpt, score_total, score_breakdown, campaign_feedback(kind, note)`,
-      )
+      .select(`${CLIP_COLUMNS}, versions, rationale, transcript_excerpt, campaign_feedback(kind, note)`)
       .eq("id", id)
       .maybeSingle(),
   );
-  return clip && readClip(clip);
+  return clip && readClipDetail(clip);
 }
 
 export function clipCount(video: Pick<Video, "clips">): number {

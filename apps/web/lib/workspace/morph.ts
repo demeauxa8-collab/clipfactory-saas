@@ -1,4 +1,4 @@
-// The ruler of a clip in the table and the strip of its own page are the same
+// The still of a clip in a list and the film of its own page are the same
 // object at two sizes. Leaving one records where it was on screen; the other
 // starts from there. Nothing plays on a direct visit or with reduced motion.
 

@@ -1,38 +1,10 @@
 // Facts derived from a clip row: nothing here is estimated.
 
-export type SegmentRole = (typeof SEGMENT_ROLES)[number];
-
 export type ClipSegment = {
-  /** null when the worker used a role this version does not know. */
-  role: SegmentRole | null;
   start: number;
   end: number;
   transcript_excerpt?: string;
 };
-
-/** What the montage step writes with a clip, cut down to what a customer reads. */
-export type ClipMontage = {
-  structure: Structure | null;
-  /** The question the clip opens and answers. */
-  question: string | null;
-  plans: Array<{ role: PlanRole | null; hold: number; speed: number }>;
-};
-
-export const STRUCTURES = [
-  "fin_au_debut",
-  "mot_cache",
-  "question_suspendue",
-  "plongee",
-  "contraste",
-  "escalade",
-  "aveu_direct",
-  "boucle",
-] as const;
-export type Structure = (typeof STRUCTURES)[number];
-
-const SEGMENT_ROLES = ["setup", "transition", "payoff", "single"] as const;
-const PLAN_ROLES = ["teaser", "hook", "setup", "tension", "proof", "answer", "reveal", "payoff", "ending"] as const;
-export type PlanRole = (typeof PLAN_ROLES)[number];
 
 /** Beyond this, passages are listed and drawn in a tighter form. */
 export const MANY_PASSAGES = 4;
@@ -51,55 +23,106 @@ export type ClipRow = {
   duration_seconds: number;
   rendered_duration_seconds: number | null;
   segments: ClipSegment[] | null;
-  /** Absent from clips made before the montage step. */
-  montage: ClipMontage | null;
+  /** The version its owner keeps, from 1; null until they choose. */
+  chosen_version: number | null;
+  /** Where the second version starts in the video; null when the clip only has one. */
+  second_version: number | null;
   campaign_feedback: ClipFeedback[] | null;
 };
 
-export type ClipDetail = ClipRow & {
-  rationale: string | null;
-  visual_summary: string | null;
-  transcript_excerpt: string | null;
-  score_total: number | null;
-  score_breakdown: Record<string, number> | null;
+/** One way the clip was edited. The first one is the one we would post. */
+export type ClipVersion = {
+  number: number;
+  /** The text at the top of the picture. */
+  text: string | null;
+  otherTexts: string[];
+  /** What the clip makes people wonder, and answers at its end. */
+  question: string | null;
+  said: string | null;
+  seconds: number;
+  segments: ClipSegment[];
 };
 
-const known = <T extends string>(list: readonly T[], value: unknown): T | null =>
-  list.find((entry) => entry === value) ?? null;
+export type ClipDetail = Omit<ClipRow, "second_version"> & {
+  versions: ClipVersion[];
+  /** Made before there were versions: the API knows no number for its only one. */
+  older: boolean;
+};
+
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * A clip as stored: every segment row carries the clip's montage record and
- * internal reviews. Keep what the app shows; nothing here may break on a
- * missing or unexpected field.
- */
-export function readClip<T extends { segments: unknown }>(
-  row: T,
-): Omit<T, "segments"> & Pick<ClipRow, "segments" | "montage"> {
-  const rows = Array.isArray(row.segments) ? row.segments.filter(isObject) : [];
-  const segments = rows
-    .map((segment) => ({
-      role: known(SEGMENT_ROLES, segment.role),
-      start: Number(segment.start),
-      end: Number(segment.end),
-      transcript_excerpt: text(segment.transcript_excerpt) ?? undefined,
-    }))
-    .filter((segment) => segment.end > segment.start);
-  return { ...row, segments: segments.length ? segments : null, montage: readMontage(rows[0]?.montage) };
+/** Two passages that follow each other in the video this closely are one: only the shot changed. */
+const SAME_PASSAGE_SECONDS = 0.5;
+
+/** The passages of a clip as stored: nothing here may break on a missing field. */
+function readSegments(value: unknown): ClipSegment[] {
+  const passages: ClipSegment[] = [];
+  for (const segment of list(value).filter(isObject)) {
+    const [start, end] = [Number(segment.start), Number(segment.end)];
+    const said = text(segment.transcript_excerpt) ?? undefined;
+    if (!(end > start)) continue;
+    const last = passages.at(-1);
+    if (last && start >= last.end - 0.05 && start - last.end <= SAME_PASSAGE_SECONDS) {
+      last.end = end;
+      last.transcript_excerpt = [last.transcript_excerpt, said].filter(Boolean).join(" ") || undefined;
+    } else passages.push({ start, end, transcript_excerpt: said });
+  }
+  return passages;
 }
 
-function readMontage(record: unknown): ClipMontage | null {
-  if (!isObject(record)) return null;
-  const structure = known(STRUCTURES, record.structure);
-  const question = isObject(record.reflection) ? text(record.reflection.question) : null;
-  const plans = (Array.isArray(record.plans) ? record.plans.filter(isObject) : []).map((plan) => ({
-    role: known(PLAN_ROLES, plan.role),
-    hold: Math.max(0, Number(plan.hold_ms) || 0) / 1000,
-    speed: Number(plan.speed) > 0 ? Number(plan.speed) : 1,
-  }));
-  return structure || question || plans.length ? { structure, question, plans } : null;
+export function readClip<T extends { segments: unknown }>(
+  row: T,
+): Omit<T, "segments"> & Pick<ClipRow, "segments"> {
+  const segments = readSegments(row.segments);
+  return { ...row, segments: segments.length ? segments : null };
+}
+
+export type StoredClip = Omit<ClipDetail, "versions" | "older" | "segments"> & {
+  segments: unknown;
+  versions: unknown;
+  rationale: string | null;
+  transcript_excerpt: string | null;
+};
+
+/**
+ * A clip with its versions, without what only the server may know (where the files are).
+ * A clip made before there were versions has one: itself.
+ */
+export function readClipDetail({ versions, rationale, transcript_excerpt, ...row }: StoredClip): ClipDetail {
+  const clip = readClip(row);
+  const stored = list(versions).filter(isObject);
+  return {
+    ...clip,
+    older: stored.length === 0,
+    versions: stored.length
+      ? stored.map((version, index) => ({
+          number: index + 1,
+          text: text(version.hook_text),
+          otherTexts: list(version.other_texts).map(text).filter((other) => other !== null),
+          question: text(version.rationale),
+          said: text(version.transcript_excerpt),
+          seconds: Number(version.rendered_duration_seconds) || 0,
+          segments: segmentsOf({
+            segments: readSegments(version.segments),
+            start_seconds: Number(version.start_seconds),
+            end_seconds: Number(version.end_seconds),
+          }),
+        }))
+      : [
+          {
+            number: 1,
+            text: text(clip.hook_text),
+            otherTexts: [],
+            question: null,
+            said: text(transcript_excerpt),
+            seconds: clipSeconds(clip),
+            segments: segmentsOf({ ...clip, transcript_excerpt }),
+          },
+        ],
+  };
 }
 
 type Spans = Pick<ClipRow, "segments" | "start_seconds" | "end_seconds"> & {
@@ -111,7 +134,6 @@ export function segmentsOf(clip: Spans): ClipSegment[] {
   if (clip.segments?.length) return clip.segments;
   return [
     {
-      role: "single",
       start: Number(clip.start_seconds),
       end: Number(clip.end_seconds),
       transcript_excerpt: clip.transcript_excerpt ?? undefined,
@@ -126,18 +148,14 @@ export function clipSeconds(clip: Pick<ClipRow, "rendered_duration_seconds" | "d
   return Number(clip.duration_seconds);
 }
 
-export function voteOf(clip: Pick<ClipRow, "campaign_feedback">): ClipFeedback | null {
-  return clip.campaign_feedback?.[0] ?? null;
-}
+/** What the owner decided: the version they keep, none of them, or nothing yet. */
+export type Decision = { kept: number | null; refused: boolean; note: string | null };
 
-/** Seconds each passage lasts in the clip: its length, its speed and the freeze that ends it. */
-export function playedSeconds(clip: Spans & Pick<ClipRow, "montage">): number[] {
-  const segments = segmentsOf(clip);
-  const plans = clip.montage?.plans.length === segments.length ? clip.montage.plans : null;
-  return segments.map((segment, index) => {
-    const plan = plans?.[index];
-    return (segment.end - segment.start) / (plan?.speed ?? 1) + (plan?.hold ?? 0);
-  });
+export function decisionOf(clip: Pick<ClipRow, "campaign_feedback" | "chosen_version">): Decision {
+  const verdict = clip.campaign_feedback?.[0];
+  if (verdict?.kind === "bad") return { kept: null, refused: true, note: verdict.note };
+  const kept = clip.chosen_version ?? (verdict ? 1 : null);
+  return { kept, refused: false, note: null };
 }
 
 /**
@@ -146,37 +164,34 @@ export function playedSeconds(clip: Spans & Pick<ClipRow, "montage">): number[] 
  */
 export function sourcePosition(
   segments: ClipSegment[],
-  played: number[],
   clipTime: number,
   clipDuration: number,
 ): { index: number; seconds: number } {
-  const total = played.reduce((sum, seconds) => sum + seconds, 0);
+  const total = lengthOf(segments);
   let left = clipDuration > 0 ? (Math.min(clipTime, clipDuration) / clipDuration) * total : 0;
   for (const [index, segment] of segments.entries()) {
-    const seconds = played[index] ?? 0;
-    if (left <= seconds || index === segments.length - 1) {
-      const share = seconds > 0 ? Math.min(1, left / seconds) : 0;
-      return { index, seconds: segment.start + share * (segment.end - segment.start) };
-    }
+    const seconds = segment.end - segment.start;
+    if (left <= seconds || index === segments.length - 1)
+      return { index, seconds: segment.start + Math.min(left, seconds) };
     left -= seconds;
   }
   return { index: 0, seconds: segments[0]?.start ?? 0 };
 }
 
 /** The reverse: when a passage starts in the rendered clip. */
-export function clipTimeOf(played: number[], index: number, clipDuration: number): number {
-  const sum = (list: number[]) => list.reduce((total, seconds) => total + seconds, 0);
-  const total = sum(played);
-  return total > 0 ? (sum(played.slice(0, index)) / total) * clipDuration : 0;
+export function clipTimeOf(segments: ClipSegment[], index: number, clipDuration: number): number {
+  const total = lengthOf(segments);
+  return total > 0 ? (lengthOf(segments.slice(0, index)) / total) * clipDuration : 0;
 }
 
-/** The earlier passage this one plays again (an ending shown first comes back), or null. */
-export function repeats(segments: ClipSegment[], index: number): number | null {
-  const segment = segments[index];
-  if (!segment) return null;
-  const earlier = segments.slice(0, index).findIndex((other) => {
-    const shared = Math.min(other.end, segment.end) - Math.max(other.start, segment.start);
-    return shared >= 0.6 * Math.min(other.end - other.start, segment.end - segment.start);
-  });
-  return earlier < 0 ? null : earlier;
+export function lengthOf(segments: ClipSegment[]): number {
+  return segments.reduce((sum, segment) => sum + (segment.end - segment.start), 0);
+}
+
+/** The first words of a clip, cut between two of them. */
+export function openingWords(said: string, most = 72): string {
+  const words = said.replace(/\s+/g, " ").trim();
+  if (words.length <= most) return words;
+  const cut = words.lastIndexOf(" ", most);
+  return `${words.slice(0, cut > 0 ? cut : most).replace(/[\s,;:.!?…]+$/, "")}…`;
 }

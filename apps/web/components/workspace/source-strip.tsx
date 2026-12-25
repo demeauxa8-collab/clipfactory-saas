@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength, formatPassage } from "@/lib/i18n/format";
-import { MANY_PASSAGES, type ClipSegment } from "@/lib/workspace/clip";
-import { arriveAt } from "@/lib/workspace/morph";
+import { lengthOf, MANY_PASSAGES, type ClipSegment } from "@/lib/workspace/clip";
+import { sourceUrlAt, youtubeId } from "@/lib/workspace/video";
 import { cn } from "@/lib/utils";
 
 /** Share of the strip given to the edit: 45 seconds next to an hour of video. */
@@ -18,11 +19,8 @@ const MIN_SHARE = 0.12;
  * A montage of many short passages gets blocks of a minimum width instead.
  */
 export function SourceStrip({
-  clipId,
+  source,
   segments,
-  played,
-  roles,
-  again,
   others,
   duration,
   clipLength,
@@ -30,13 +28,9 @@ export function SourceStrip({
   playhead,
   onSeek,
 }: {
-  clipId: string;
+  /** Address of the video: a passage opens there. */
+  source: string;
   segments: ClipSegment[];
-  /** Seconds each passage lasts in the clip. */
-  played: number[];
-  roles: Array<string | null>;
-  /** The earlier passage each one plays again. */
-  again: Array<number | null>;
   /** Passages used by the other clips of the same video. */
   others: ClipSegment[];
   duration: number | null;
@@ -48,19 +42,17 @@ export function SourceStrip({
 }) {
   const { t, locale } = useI18n();
   const [pointed, setPointed] = React.useState<number | null>(null);
-  const laneRef = React.useRef<HTMLDivElement>(null);
-  React.useLayoutEffect(() => arriveAt(clipId, laneRef.current), [clipId]);
 
-  const total = played.reduce((sum, seconds) => sum + seconds, 0) || 1;
+  const played = segments.map((segment) => segment.end - segment.start);
+  const total = lengthOf(segments) || 1;
   const dense =
     segments.length > MANY_PASSAGES ||
     (segments.length > 1 && played.some((seconds) => seconds / total < MIN_SHARE));
   const shown = dense ? (pointed ?? active ?? 0) : active;
   const blocks = segments.map((segment, index) => {
-    const before = played.slice(0, index).reduce((sum, seconds) => sum + seconds, 0);
     return {
       segment,
-      left: (before / total) * 100,
+      left: (lengthOf(segments.slice(0, index)) / total) * 100,
       width: ((played[index] ?? 0) / total) * 100,
     };
   });
@@ -94,8 +86,6 @@ export function SourceStrip({
       {duration ? (
         <>
           <div
-            ref={laneRef}
-            data-strip
             role="img"
             aria-label={`${t("ws.bench.stripLabel")} : ${segments
               .map((segment) => `${formatClock(segment.start)} – ${formatClock(segment.end)}`)
@@ -152,22 +142,15 @@ export function SourceStrip({
           active={active}
           onPoint={setPointed}
           onSeek={onSeek}
-          label={(index) => {
-            const segment = segments[index]!;
-            const from = again[index];
-            return [
-              t("ws.bench.passageAt", {
-                number: index + 1,
-                total: segments.length,
-                at: formatClock(segment.start),
-                length: formatPassage(segment.end - segment.start, locale),
-              }),
-              roles[index],
-              typeof from === "number" ? t("ws.bench.again", { number: from + 1 }) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-          }}
+          label={(index) =>
+            t("ws.bench.passageAt", {
+              number: index + 1,
+              total: segments.length,
+              at: formatClock(segments[index]!.start),
+              length: formatPassage(segments[index]!.end - segments[index]!.start, locale),
+            })
+          }
+          link={(index) => (youtubeId(source) ? sourceUrlAt(source, segments[index]!.start) : null)}
           clipLength={clipLength}
         />
       ) : (
@@ -215,6 +198,7 @@ function DenseEdit({
   onPoint,
   onSeek,
   label,
+  link,
   clipLength,
 }: {
   segments: ClipSegment[];
@@ -225,6 +209,8 @@ function DenseEdit({
   onPoint: (index: number | null) => void;
   onSeek: (index: number) => void;
   label: (index: number) => string;
+  /** The passage in the video itself. */
+  link: (index: number) => string | null;
   clipLength: number;
 }) {
   const { t } = useI18n();
@@ -250,6 +236,7 @@ function DenseEdit({
   }, [shown]);
 
   const segment = segments[shown];
+  const href = link(shown);
   const long = segments.some((entry) => entry.start >= 3600);
 
   return (
@@ -301,7 +288,21 @@ function DenseEdit({
         ))}
       </ol>
       <p className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-muted-foreground max-md:min-h-[60px]">
-        <span className="text-foreground">{label(shown)}</span>
+        <span className="inline-flex items-center gap-1.5 text-foreground tabular-nums">
+          {label(shown)}
+          {href && segment ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t("ws.bench.onYoutube", { at: formatClock(segment.start) })}
+              title={t("ws.bench.onYoutube", { at: formatClock(segment.start) })}
+              className="rounded-sm p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:p-3"
+            >
+              <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+            </a>
+          ) : null}
+        </span>
         <span>
           {t("ws.bench.order")}, {formatLength(clipLength)}
         </span>

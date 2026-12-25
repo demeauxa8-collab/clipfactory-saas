@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { AddVideoButton, AddVideoForm } from "@/components/workspace/add-video-form";
-import { ClipsTable } from "@/components/workspace/clips-table";
+import { ClipWall } from "@/components/workspace/clip-wall";
 import { Counters } from "@/components/workspace/counters";
 import { Page } from "@/components/workspace/page";
 import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
@@ -24,6 +24,7 @@ import {
   listClips,
   listVideos,
   type Campaign,
+  type NumberedVideo,
 } from "@/lib/workspace/queries";
 import { shortSource } from "@/lib/workspace/video";
 
@@ -66,7 +67,8 @@ export default async function CampaignPage({ params, searchParams }: Props) {
     (sum, video) => sum + (video.status === "completed" ? Number(video.duration_seconds ?? 0) : 0),
     0,
   );
-  const name = (number: number) => t("ws.campaign.videos.name", { number });
+  const name = (video: NumberedVideo) =>
+    video.source_title ?? t("ws.campaign.videos.name", { number: video.number });
   const form = { campaignId: id, admission: account.admission, plan: account.starter };
   const base = `/app/campaigns/${id}`;
 
@@ -107,7 +109,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
                   initialStep={current.current_step}
                   initialReady={clipCount(current)}
                   clipCount={current.target_clip_count}
-                  title={name(current.number)}
+                  title={name(current)}
                   meta={shortSource(current.source_url)}
                   detailHref={`/app/jobs/${current.id}`}
                   waitingBehind={running.length - 1}
@@ -116,7 +118,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
               {failed ? (
                 <VideoFailure
                   video={failed}
-                  title={name(failed.number)}
+                  title={name(failed)}
                   admission={account.admission}
                   plan={account.starter}
                   maxVideoMinutes={account.maxVideoMinutes}
@@ -178,14 +180,9 @@ export default async function CampaignPage({ params, searchParams }: Props) {
             >
               {clips.length > 0 ? (
                 <>
-                  <ClipsTable
+                  <ClipWall
                     clips={clips}
-                    sources={Object.fromEntries(
-                      videos.map((video) => [
-                        video.id,
-                        { number: video.number, duration: Number(video.duration_seconds) || null },
-                      ]),
-                    )}
+                    videos={Object.fromEntries(videos.map((video) => [video.id, name(video)]))}
                     query={vote ? `?verdict=${vote}` : ""}
                     locked={account.downloadsLocked}
                     plan={account.starter}

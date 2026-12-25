@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { StripeRefresh } from "@/components/product/stripe-refresh";
-import { ClipsTable } from "@/components/workspace/clips-table";
+import { ClipWall } from "@/components/workspace/clip-wall";
 import { Page } from "@/components/workspace/page";
 import { ButtonLink, EmptyBox, PageTitle, Section, VideoStatus } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
@@ -95,12 +95,7 @@ export default async function VideoPage({ params }: { params: Promise<{ id: stri
             title={t("ws.campaign.clips.title")}
             meta={t("ws.campaign.clips.total", { count: clips.length })}
           >
-            <ClipsTable
-              clips={clips}
-              sources={{ [video.id]: { number, duration: Number(video.duration_seconds) || null } }}
-              locked={account.downloadsLocked}
-              plan={account.starter}
-            />
+            <ClipWall clips={clips} locked={account.downloadsLocked} plan={account.starter} />
           </Section>
         ) : video.status === "completed" ? (
           <EmptyBox

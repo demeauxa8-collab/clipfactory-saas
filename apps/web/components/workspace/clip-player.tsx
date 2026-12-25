@@ -18,16 +18,21 @@ type State = { status: "loading" } | { status: "ready"; url: string } | { status
  */
 export function ClipPlayer({
   clipId,
+  version,
   title,
   watchOnly,
   mediaRef,
   onTime,
+  onPlay,
 }: {
   clipId: string;
+  /** Left out for a clip that was made before there were several. */
+  version?: number;
   title: string;
   watchOnly: boolean;
   mediaRef: React.RefObject<HTMLVideoElement | null>;
   onTime: (seconds: number, duration: number) => void;
+  onPlay?: () => void;
 }) {
   const { t } = useI18n();
   const [state, setState] = React.useState<State>({ status: "loading" });
@@ -38,7 +43,8 @@ export function ClipPlayer({
   React.useEffect(() => {
     const controller = new AbortController();
     setState({ status: "loading" });
-    apiFetch<{ url: string; expires_in_seconds: number }>(`/clips/${clipId}/preview`, {
+    const query = version ? `?version=${version}` : "";
+    apiFetch<{ url: string; expires_in_seconds: number }>(`/clips/${clipId}/preview${query}`, {
       signal: controller.signal,
     })
       .then(({ url, expires_in_seconds }) => {
@@ -60,15 +66,16 @@ export function ClipPlayer({
         });
       });
     return () => controller.abort();
-  }, [clipId, attempt, t]);
+  }, [clipId, version, attempt, t]);
 
-  const frame = "aspect-[9/16] w-full overflow-hidden rounded-md bg-film text-film-foreground";
+  const frame = "aspect-[9/16] w-full overflow-hidden rounded-lg bg-film text-film-foreground";
 
   if (state.status === "ready")
     return (
       <div className={frame} data-player>
         <VideoPlayer
-          src={state.url}
+          // An iPhone shows nothing before it plays, unless it is asked for a first picture.
+          src={`${state.url}#t=0.001`}
           title={title}
           watchOnly={watchOnly}
           mediaRef={mediaRef}
@@ -81,6 +88,7 @@ export function ClipPlayer({
             }
             onTime(seconds, duration);
           }}
+          onPlay={onPlay}
           onPlaybackError={() => {
             if (Date.now() >= expiresAt.current) {
               resumeAt.current = mediaRef.current?.currentTime ?? 0;

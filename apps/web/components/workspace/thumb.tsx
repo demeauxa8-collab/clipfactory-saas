@@ -29,7 +29,8 @@ function Thumb({ src, className, minWidth = 1 }: { src: string | null; className
       )}
     >
       {shown ? (
-        // eslint-disable-next-line @next/next/no-img-element -- signed or third-party file, already small
+        // Signed or third-party file, already small; the box around it keeps the size.
+        // eslint-disable-next-line @next/next/no-img-element -- uikit-disable img-no-dimensions: sized by its box
         <img
           key={shown}
           ref={check}

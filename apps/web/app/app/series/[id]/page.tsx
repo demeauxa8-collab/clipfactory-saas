@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { ClipsTable } from "@/components/workspace/clips-table";
+import { ClipWall } from "@/components/workspace/clip-wall";
 import { Page } from "@/components/workspace/page";
 import { EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
@@ -69,12 +69,12 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
           meta={clips.length ? t("ws.campaign.clips.total", { count: clips.length }) : undefined}
         >
           {clips.length > 0 ? (
-            <ClipsTable
+            <ClipWall
               clips={clips}
-              sources={Object.fromEntries(
+              videos={Object.fromEntries(
                 videos.map((video) => [
                   video.id,
-                  { number: video.number, duration: Number(video.duration_seconds) || null },
+                  video.source_title ?? t("ws.campaign.videos.name", { number: video.number }),
                 ]),
               )}
               locked={account.downloadsLocked}

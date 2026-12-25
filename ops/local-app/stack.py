@@ -134,13 +134,24 @@ def split_top(text: str) -> list[str]:
     return [part for part in [*parts, current] if part]
 
 
+def value_of(alias: str, item: str) -> list[str]:
+    """A column, or what is inside a JSON one: ``name:column->1->key``."""
+    match = re.fullmatch(r"(?:([a-z_]+):)?([a-z0-9_]+)((?:->>?[a-z0-9_]+)*)", item)
+    if not match:
+        raise ValueError(f"unsupported column: {item!r}")
+    name, column, path = match.groups()
+    steps = re.findall(r"(->>?)([a-z0-9_]+)", path)
+    inside = "".join(arrow + (key if key.isdigit() else literal(key)) for arrow, key in steps)
+    return [literal(name or (steps[-1][1] if steps else column)), f"{alias}.{ident(column)}{inside}"]
+
+
 def projection(table: str, alias: str, select: str, nested: dict[str, list[str]],
                inner: list[str]) -> str:
     pairs = []
     for index, item in enumerate(split_top(select)):
         match = re.fullmatch(r"([a-z_]+)(!inner)?\((.*)\)", item)
         if not match:
-            pairs += [literal(item), f"{alias}.{ident(item)}"]
+            pairs += value_of(alias, item)
             continue
         child, is_inner, columns = match.groups()
         kind, on = RELATIONS[(table, child)]

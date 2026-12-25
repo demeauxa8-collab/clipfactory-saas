@@ -53,26 +53,26 @@ export default async function ClipPage({ params, searchParams }: Props) {
   const search = back.size ? `?${back}` : "";
   const href = (entry: { id: string } | undefined) => (entry ? `/app/clips/${entry.id}${query}` : null);
 
+  const group = campaign?.origin === "owner" ? campaign : null;
+  const number = videos.find((entry) => entry.id === video.id)?.number ?? 1;
   return (
     <ClipBench
       key={clip.id}
       clip={clip}
       title={clip.title || t("clip.fallbackTitle", { index: clip.idx + 1 })}
       video={{
-        id: video.id,
-        number: videos.find((entry) => entry.id === video.id)?.number ?? 1,
+        name: video.source_title ?? t("ws.campaign.videos.name", { number }),
         url: video.source_url,
         duration: Number(video.duration_seconds) || null,
       }}
-      siblings={siblings.clips.filter((entry) => entry.id !== clip.id)}
-      campaign={campaign ? { id: campaign.id, name: campaign.name } : null}
+      clips={siblings.clips}
+      campaign={group && { id: group.id, name: group.name }}
       nav={{
-        back: campaign ? `/app/campaigns/${campaign.id}${search}` : `/app/jobs/${video.id}`,
+        back: group ? `/app/campaigns/${group.id}${search}` : `/app/jobs/${video.id}`,
         previous: href(list[index - 1]),
         next: href(list[index + 1]),
         position: index + 1,
         total: list.length,
-        query,
       }}
       locked={account.downloadsLocked}
       plan={account.starter}

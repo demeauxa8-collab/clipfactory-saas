@@ -31,72 +31,28 @@
   width: 100%;
 }
 
-.pausedMarker {
-  align-items: center;
-  background: color-mix(
-    in srgb,
-    var(--cf-action, var(--color-accent)) 86%,
-    var(--cf-canvas, var(--color-background))
-  );
-  border: 1px solid
-    color-mix(in srgb, var(--cf-ink, var(--color-foreground)) 24%, transparent);
-  border-radius: 50%;
-  box-shadow: var(--shadow-md);
-  display: flex;
-  height: 3.5rem;
-  inset: 50% auto auto 50%;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  position: absolute;
-  transform: translate(-50%, -50%) scale(0.92);
-  transition:
-    opacity 140ms var(--cf-ease-out, ease-out),
-    transform 140ms var(--cf-ease-out, ease-out);
-  width: 3.5rem;
-  z-index: 1;
-}
-
-.pausedMarker[data-visible="true"] {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
-}
-
-.pausedMarker svg {
-  fill: currentColor;
-  height: 1.25rem;
-  margin-left: 0.12rem;
-  stroke-width: 1.8;
-  width: 1.25rem;
-}
-
+/* One row under the picture: nothing covers what the clip writes on it. */
 .controls {
+  align-items: center;
   background: linear-gradient(
     to bottom,
     transparent,
     color-mix(
         in srgb,
-        var(--cf-canvas, var(--color-background)) 88%,
+        var(--cf-canvas, var(--color-background)) 80%,
         transparent
       )
-      44%
+      60%
   );
   bottom: 0;
-  display: grid;
-  transition: opacity 140ms var(--cf-ease-out, ease-out);
-  gap: 0;
+  display: flex;
+  gap: 0.25rem;
   left: 0;
-  padding: 2rem 0.75rem 0.5rem;
+  padding: 2rem 0.5rem 0.5rem;
   position: absolute;
   right: 0;
+  transition: opacity 140ms var(--cf-ease-out, ease-out);
   z-index: 2;
-}
-
-.seekRow {
-  align-items: center;
-  display: grid;
-  gap: 0.5rem;
-  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 .time {
@@ -106,12 +62,10 @@
     transparent
   );
   font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  min-width: 2rem;
-}
-
-.time:last-child {
-  text-align: right;
+  padding-inline: 0.25rem;
+  white-space: nowrap;
 }
 
 .range {
@@ -155,7 +109,7 @@
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
   height: 0.875rem;
-  margin-top: -0.3125rem;
+  margin-top: -0.3125rem; /* uikit-disable arbitrary-spacing: centres the thumb on its track */
   width: 0.875rem;
 }
 
@@ -182,13 +136,6 @@
   box-shadow: var(--shadow-sm);
   height: 0.875rem;
   width: 0.875rem;
-}
-
-.transportRow {
-  align-items: center;
-  display: flex;
-  gap: 0.5rem;
-  justify-content: space-between;
 }
 
 .iconButton {
@@ -246,19 +193,25 @@
   width: 1rem;
 }
 
-.volumeGroup {
-  align-items: center;
-  display: flex;
-  flex: 1 1 auto;
-  gap: 0.25rem;
-  justify-content: center;
-  max-width: 7.5rem;
-  min-width: 0;
+.playButton {
+  background: var(--cf-ink, var(--color-foreground));
+  color: var(--cf-canvas, var(--color-background));
+  height: 2.5rem;
+  margin-right: 0.25rem;
+  width: 2.5rem;
 }
 
-.volumeRange {
-  flex: 1 1 auto;
-  min-width: 3rem;
+.playButton:hover:not(:disabled) {
+  background: color-mix(
+    in srgb,
+    var(--cf-ink, var(--color-foreground)) 88%,
+    var(--cf-canvas, var(--color-background))
+  );
+  border-color: transparent;
+}
+
+.playButton svg {
+  fill: currentColor;
 }
 
 .srOnly {
@@ -297,20 +250,14 @@
   }
 }
 
-/* Too narrow for a second slider: mute stays. */
-@container (max-width: 20rem) {
-  .volumeRange {
+/* Too narrow for both: the line to drag comes before the figures. */
+@container (max-width: 17rem) {
+  .time {
     display: none;
-  }
-
-  .volumeGroup {
-    flex: 0 0 auto;
-    margin-left: auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pausedMarker,
   .controls,
   .iconButton {
     transition-duration: 0.01ms;
