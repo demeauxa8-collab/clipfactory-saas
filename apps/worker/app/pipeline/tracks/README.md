@@ -44,7 +44,8 @@ is cut again where the voice stops and the sentence breathes, whether or not the
 commas, and never gives away the word that hits or what a card is about to say. Without `words`,
 it is read as it comes, and a count between two faces is taken for a word that hits. A count
 leaves with the last word, whenever the timeline ends it. Without a `look`, texts are what the
-table above asks for, and nothing else. The looks are the table in `looks.py`.
+table above asks for, and nothing else. The looks are the table in `looks.py`. When it changes,
+`python scripts/make_look_tiles.py` makes the tiles people choose from again.
 
 A mirrored view turns the writing on clothes and logos round. Say `writing: true` when something
 can be read in a view: it is drawn the right way round, and `done.pictures` says so.
