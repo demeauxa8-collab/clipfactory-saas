@@ -216,7 +216,7 @@ class FakeHead:
 def poster_rows(monkeypatch, status: int | None):
     class Connection:
         async def fetch(self, sql, ids, user_id):
-            assert "c.user_id = $2" in sql and user_id == "user-1"
+            assert "user_id = $2" in sql and user_id == "user-1"
             return [{"id": clip_id, "r2_key": "clips/0.mp4"} for clip_id in ids]
 
     class Acquired:

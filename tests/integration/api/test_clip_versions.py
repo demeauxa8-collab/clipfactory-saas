@@ -133,6 +133,23 @@ async def test_the_trial_only_ever_plays_marked_copies(db_pool, account):
         assert refused.value.status_code == 402
 
 
+async def test_keeping_a_version_is_the_verdict_on_the_clip(db_pool, account):
+    """One decision for the owner: a clip they turned down, then kept after all, is a good one."""
+    _, clip_id = await saved_clip(db_pool, account)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into campaign_feedback (clip_id, user_id, campaign_id, kind, note)
+               values ($1, $2, $3, 'bad', 'Trop lent')""",
+            clip_id, *account,
+        )
+    await clips.choose_version(clip_id, choice(2), me(account))
+    async with db_pool.acquire() as conn:
+        said = await conn.fetch(
+            "select kind, note, campaign_id from campaign_feedback where clip_id = $1", clip_id
+        )
+    assert [tuple(row) for row in said] == [("good", None, account[1])]
+
+
 @pytest.mark.parametrize("versions", [BOTH, ()], ids=["two versions", "an older clip"])
 async def test_a_version_that_does_not_exist_is_not_found(db_pool, account, versions):
     job_id, clip_id = await saved_clip(db_pool, account, versions)

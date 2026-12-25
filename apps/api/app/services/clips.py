@@ -15,7 +15,8 @@ _SHOWN = """id, job_id, idx, title, hook_text, rationale, visual_summary, transc
             score_total, score_breakdown, width, height, versions, chosen_version"""
 
 # The row of a clip describes the version in use: choosing one copies it over the row, and whoever
-# lists, plays or downloads the clip has nothing else to look at (clip_versions.sql).
+# lists, plays or downloads the clip has nothing else to look at (clip_versions.sql). Keeping a
+# version is also the owner's verdict on the clip: "good", whatever they had said before.
 _CHOOSE_SQL = f"""
     with wanted as (
       select id, versions -> ($3::int - 1) as version
@@ -32,6 +33,12 @@ _CHOOSE_SQL = f"""
         from wanted, jsonb_populate_record(null::clips, wanted.version) v
        where c.id = wanted.id and wanted.version is not null
       returning c.*
+    ), liked as (
+      insert into campaign_feedback (clip_id, user_id, campaign_id, kind)
+      select chosen.id, chosen.user_id, jobs.campaign_id, 'good'
+        from chosen join jobs on jobs.id = chosen.job_id
+      on conflict (clip_id, user_id)
+        do update set kind = excluded.kind, note = null, created_at = now()
     )
     select {_SHOWN} from chosen
 """
