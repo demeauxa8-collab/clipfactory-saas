@@ -420,8 +420,8 @@ def test_texts_never_touch_and_stay_clear_of_the_buttons(look, two):
 @pytest.mark.parametrize("there_too", [TITLE | {"y": 884}, COUNT, COUNT | {"y": 960}])
 @pytest.mark.parametrize("look", LOOKS)
 def test_over_two_faces_nothing_is_written_on_either(look, there_too):
-    """All is between the chin of one and the hair of the other, and a note on the chest of the
-    lower one, wherever the timeline has its counter and its words."""
+    """All is between the chin of one and the eyes of the other, a note under all the rest,
+    wherever the timeline has its counter, its note and its words."""
     counts = "style" in there_too
     timeline, things = dressed(
         look, 4000, [picture(0, 4000, 0, **TWO_FACES)],
@@ -433,7 +433,7 @@ def test_over_two_faces_nothing_is_written_on_either(look, there_too):
         for text in there(things, timeline, frame):
             top, bottom = box(text)
             kinds.add(text.kind)
-            assert (1400 < top and bottom <= 1520) if text.kind == "note" else (
+            assert (1040 < top and bottom <= 1200) if text.kind == "note" else (
                 640 <= top and bottom <= 1080), (frame, text.kind, text.setting)
             # As wide as what the buttons leave, when it is beside them.
             assert bottom < 880 or text.room == 800
@@ -465,6 +465,8 @@ def test_when_nobody_speaks_a_note_is_where_the_words_would_be(look):
     (note,) = (text for text in there(things, timeline, 20) if text.kind == "note")
     top, bottom = box(note)
     assert 1230 < top <= bottom <= 1520
+    (alone,) = dressed(look, 2000, [picture(0, 2000, 0, **TWO_FACES)], captions=[NOTE])[1]
+    assert alone.y == 960
 
 
 def one_two_one(*captions, look):
@@ -520,14 +522,15 @@ def test_a_text_follows_its_picture_unless_what_is_left_is_too_short_to_be_read(
 
 @pytest.mark.parametrize(("look", "two", "kinds"), [
     ("brut", False, "title note"), ("surligne", False, "title note"),
-    ("surligne", True, "title caption"), ("surligne", True, "count caption")])
+    ("surligne", True, "title caption"), ("surligne", True, "count caption"),
+    *product(["brut", "surligne"], [True], ["title note", "count note", "caption note"])])
 def test_two_strips_one_under_the_other_are_one(look, two, kinds):
     """Between them, a slit of picture reads as a mistake, even one pixel high."""
-    counts = "count" in kinds
     timeline, things = dressed(
         look, 2000, [picture(0, 2000, 0, **(TWO_FACES if two else {}))],
-        bands=[] if counts else [TITLE],
-        captions=[NOTE, *saying(["elle", "rit"], each=1000), *([COUNT] if counts else [])])
+        bands=[TITLE] if "title" in kinds else [],
+        captions=[NOTE, *([COUNT] if "count" in kinds else []),
+                  *saying(["elle", "rit"], each=1000)])
     papers = on_screen(things, timeline, 20).getchannel("A").crop((5, 0, 6, HEIGHT))
     pair = [text for text in there(things, timeline, 20) if text.kind in kinds]
     top, bottom = (int(edge(at for text in pair for at in box(text)) + 0.5) for edge in (min, max))
@@ -584,12 +587,15 @@ def test_the_raw_look_has_a_strip_under_its_words_only_where_two_pictures_meet()
     assert under is None and between == strong
 
 
+@pytest.mark.parametrize("counts", [[], [COUNT]])
+@pytest.mark.parametrize("two", [False, True])
 @pytest.mark.parametrize("look", LOOKS)
-def test_what_a_clip_counts_keeps_its_place_when_a_note_comes(look):
-    words = saying(["on", "parle"], each=1000)
-    places = [next(text.y for text in dressed(look, captions=captions)[1] if text.kind == "count")
-              for captions in ([COUNT, *words], [NOTE, COUNT, *words])]
-    assert places[0] == places[1]
+def test_nothing_moves_when_a_note_comes(look, two, counts):
+    pictures = [picture(0, 2000, 0, **(TWO_FACES if two else {}))]
+    said = [*counts, *saying(["on", "parle"], each=1000)]
+    places = [{text.kind: text.y for text in dressed(look, 2000, pictures, captions=captions)[1]}
+              for captions in (said, [NOTE, *said])]
+    assert places[1].pop("note") and places[0] == places[1]
 
 
 @pytest.mark.parametrize("look", ["etiquettes", "surligne"])

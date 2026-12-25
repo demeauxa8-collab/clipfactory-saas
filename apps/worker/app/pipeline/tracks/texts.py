@@ -136,9 +136,9 @@ _OVERHEAD = 640
 # two texts.
 _TOP, _SEAM, _GAP = 256, 960, 24
 # How tall a text may be: from the hair to the eyes or from the chin to what the applications
-# write under the clip, between two faces one above the other, over another text that is there
+# write under the clip, between two faces one above the other, next to another text that is there
 # already, and alone on the screen.
-_BESIDE_A_FACE, _BETWEEN_FACES, _OVER_ANOTHER, _ALONE = 290, 226, 160, 900
+_BESIDE_A_FACE, _BETWEEN_FACES, _BY_ANOTHER, _ALONE = 290, 226, 160, 900
 # Nobody sees a shorter silence, nobody reads a shorter text, and a shorter one than that only
 # flickers. Then what it takes to say a word. In seconds.
 _SILENCE, _READ_IN, _BLINK, _SAID = 0.3, 0.4, 0.12, 0.2
@@ -277,27 +277,32 @@ class _Writer:
 
     def _clear_of(self, others: Sequence[Text], text: Text) -> Text:
         """What the clip adds goes over the face, under what is there, or between two faces. A
-        note goes to the bottom of two faces, and has the place of the words if nobody speaks."""
-        two = self._pair(text.first)
-        if text.kind == "note" and (two or not _during(text, self.spoken)):
-            text = replace(text, y=_LOWEST if two else self.under_a_chin, tall=_BESIDE_A_FACE)
-            return replace(text, y=min(text.y, _LOWEST - text.height / 2))
-        if two:
+        note has the place of the words if nobody speaks."""
+        if self._pair(text.first):
             return self._between(others, text)
+        if text.kind == "note" and not _during(text, self.spoken):
+            text = replace(text, y=self.under_a_chin, tall=_BESIDE_A_FACE)
+            return replace(text, y=min(text.y, _LOWEST - text.height / 2))
         text = replace(text, y=_TOP, tall=_BESIDE_A_FACE)
         top = max([_TOP, *(one.y + one.height / 2 + _apart(one, text) for one in others)])
         return replace(text, y=top + text.height / 2)
 
     def _between(self, others: Sequence[Text], text: Text) -> Text:
-        """Between two faces, the first text is where the pictures meet, and the next above it."""
-        others = [one for one in others if one.kind != "note"]
+        """Between two faces, the first text is where the pictures meet, and the next above it. A
+        note goes under them, on the hair of the second face: the words do not move for it."""
         writing: Writing = getattr(self.look, text.kind)
+        if text.kind == "note" and (others or _during(text, self.spoken)):
+            text = replace(text, y=_SEAM, tall=_BY_ANOTHER)
+            under = max((one.y + one.height / 2 for one in others),
+                        default=_SEAM + _BETWEEN_FACES / 2)
+            return replace(text, y=under + (0 if writing.strip else _GAP) + text.height / 2)
+        others = [one for one in others if one.kind != "note"]
         if not others:
             return replace(text, y=_SEAM, tall=_BETWEEN_FACES, writing=replace(
                 writing, strip=writing.strip or self.look.seam))
         strip = writing.strip and replace(
-            writing.strip, tall=min(writing.strip.tall, _OVER_ANOTHER))
-        text = replace(text, y=_TOP, tall=_OVER_ANOTHER, writing=replace(writing, strip=strip))
+            writing.strip, tall=min(writing.strip.tall, _BY_ANOTHER))
+        text = replace(text, y=_TOP, tall=_BY_ANOTHER, writing=replace(writing, strip=strip))
         bottom = min(one.y - one.height / 2 - _apart(one, text) for one in others)
         return replace(text, y=bottom - text.height / 2)
 
