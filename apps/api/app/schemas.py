@@ -266,6 +266,8 @@ class ClipDownloadUrl(BaseModel):
 
 class ClipPreviewUrl(BaseModel):
     url: str
+    # What to show while the film loads. A clip without a still has nothing at this address.
+    poster_url: str
     expires_in_seconds: int
 
 

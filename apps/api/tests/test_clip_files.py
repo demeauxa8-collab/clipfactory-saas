@@ -27,6 +27,7 @@ def local_media(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     (tmp_path / "clips").mkdir()
     (tmp_path / "clips" / "0.mp4").write_bytes(b"rendered clip")
     (tmp_path / "clips" / "0.preview.mp4").write_bytes(b"marked preview")
+    (tmp_path / "clips" / "0.jpg").write_bytes(b"its still")
     app = FastAPI()
     app.include_router(media.router)
     return TestClient(app)
@@ -102,6 +103,8 @@ async def test_preview_plays_inline_and_is_not_a_download(local_media, clip_row)
         assert response.status_code == 200
         assert response.content == content
         assert "content-disposition" not in response.headers
+        # The still stands there while the film loads, on every plan.
+        assert local_media.get(preview.poster_url).content == b"its still"
     assert clip_row["tracked"] == []
 
 
@@ -174,9 +177,9 @@ async def test_r2_download_asks_for_an_attachment_and_preview_does_not(monkeypat
         storage_backend="r2", r2_bucket_clips="clips",
     ))
     await clips.preview_clip("clip-1", USER)
+    assert not any("ResponseContentDisposition" in asked for asked in calls)
     await clips.download_clip("clip-1", USER)
-    assert "ResponseContentDisposition" not in calls[0]
-    assert calls[1]["ResponseContentDisposition"] == (
+    assert calls[-1]["ResponseContentDisposition"] == (
         'attachment; filename="clipsfactory-podcast-ete-2027-01-le-jour-ou-tout-a-bascule.mp4"'
     )
 

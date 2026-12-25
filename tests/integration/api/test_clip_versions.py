@@ -96,6 +96,7 @@ async def test_each_version_is_watched_and_downloaded_before_any_choice(db_pool,
     for number, file in ((None, "0-1"), (1, "0-1"), (2, "0-2")):
         watched = await clips.preview_clip(clip_id, me(account), number)
         assert f"/media/clips/{file}.mp4?" in watched.url
+        assert f"/media/clips/{file}.jpg?" in watched.poster_url
     download = await clips.download_clip(clip_id, me(account), 2)
     assert "/media/clips/0-2.mp4?" in download.url and "-01-v2-le-depart.mp4" in download.url
     download = await clips.download_clip(clip_id, me(account))

@@ -34,7 +34,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min; on the trial, of the marked copy) | — |
+| GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |

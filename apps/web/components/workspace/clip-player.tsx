@@ -8,7 +8,11 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 
-type State = { status: "loading" } | { status: "ready"; url: string } | { status: "error"; message: string };
+type Preview = { url: string; poster_url: string; expires_in_seconds: number };
+type State =
+  | { status: "loading" }
+  | { status: "ready"; url: string; poster: string }
+  | { status: "error"; message: string };
 
 /**
  * The rendered clip, on every plan: previews are never counted as downloads. On the
@@ -44,14 +48,12 @@ export function ClipPlayer({
     const controller = new AbortController();
     setState({ status: "loading" });
     const query = version ? `?version=${version}` : "";
-    apiFetch<{ url: string; expires_in_seconds: number }>(`/clips/${clipId}/preview${query}`, {
-      signal: controller.signal,
-    })
-      .then(({ url, expires_in_seconds }) => {
+    apiFetch<Preview>(`/clips/${clipId}/preview${query}`, { signal: controller.signal })
+      .then(({ url, poster_url, expires_in_seconds }) => {
         if (controller.signal.aborted) return;
         if (!url) throw new Error("missing_preview_url");
         expiresAt.current = Date.now() + expires_in_seconds * 1000;
-        setState({ status: "ready", url });
+        setState({ status: "ready", url, poster: poster_url });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -76,6 +78,7 @@ export function ClipPlayer({
         <VideoPlayer
           // An iPhone shows nothing before it plays, unless it is asked for a first picture.
           src={`${state.url}#t=0.001`}
+          poster={state.poster}
           title={title}
           watchOnly={watchOnly}
           mediaRef={mediaRef}
