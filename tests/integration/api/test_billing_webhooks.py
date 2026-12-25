@@ -340,16 +340,18 @@ async def test_an_account_goes_only_once_stripe_has_stopped_charging_it(
         assert await conn.fetchval("select count(*) from subscriptions") == 0
 
 
+@pytest.mark.parametrize("order", [1, -1])
 async def test_another_sale_on_the_invoice_does_not_hide_the_plan(
-    db_pool, customer, stripe_now
+    db_pool, customer, stripe_now, order
 ):
     """A service whose period ends after the plan's, and a change made last month."""
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_1"] = subscription("price_starter", start=P2, end=P3)
-    renewal = signed("invoice.paid", invoice(
-        "in_2", "subscription_cycle",
+    lines = [
         line("price_service", P2, P3 + 86_400, 15_000), line("price_pro", P2 - 86_400, P2, 250),
-        line("price_starter", P2, P3, 2900), line("price_service", P2, P3 + 86_400, 15_000)))
+        line("price_starter", P2, P3, 2900), line("price_service", P2, P3 + 86_400, 15_000),
+    ]
+    renewal = signed("invoice.paid", invoice("in_2", "subscription_cycle", *lines[::order]))
     assert await deliver(db_pool, renewal) == "processed"
     assert await ledger(db_pool, customer) == [
         (12, "subscription_grant"), (12, "subscription_renewal")]
@@ -902,14 +904,19 @@ async def test_a_renewal_whose_webhook_is_lost_is_credited_when_the_subscriber_c
     await billing.refresh_if_behind(db_pool, user_id=str(customer))
 
 
-@pytest.mark.parametrize("synced_first", [True, False])
+@pytest.mark.parametrize(
+    ("synced_first", "written"), [(True, 0), (False, 0), (True, -600)],
+    ids=["synced first", "upgraded first", "by a clock ten minutes behind Stripe's"],
+)
 async def test_a_period_credited_by_the_previous_version_is_not_credited_again(
-    db_pool, customer, stripe_now, synced_first
+    db_pool, customer, stripe_now, synced_first, written
 ):
     """It wrote the grant and no period end anywhere, on the subscription either."""
     started = int(time.time()) - 5 * 86_400
     ended = started + MONTH
-    await credited_by_the_previous_version(db_pool, customer, "subscription_grant", started)
+    await credited_by_the_previous_version(
+        db_pool, customer, "subscription_grant", started + written
+    )
     if synced_first:
         stripe_now["sub_1"] = {
             **subscription("price_starter", start=started, end=ended),
