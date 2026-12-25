@@ -376,7 +376,8 @@ async def _end_attempt(
     message: str,
     cause: Exception | None = None,
 ) -> bool:
-    """True when the video went back to the queue because a new attempt can succeed.
+    """True when the video goes on without this attempt: back in the queue, where a new one can
+    succeed, or in the hands of another that took it over.
 
     Otherwise it failed and was refunded. No ``cause`` means the worker was stopped.
     """
@@ -395,8 +396,7 @@ async def _end_attempt(
                 "pipeline.restarted", job_id=job_id, code=code, step=step, counted=counted
             )
             return True
-        await fail_job(conn, **attempt, code=code, step=step, message=message)
-    return False
+        return not await fail_job(conn, **attempt, code=code, step=step, message=message)
 
 
 async def _advisory_clip_verdict(

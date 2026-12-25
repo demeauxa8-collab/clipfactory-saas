@@ -302,6 +302,29 @@ async def test_a_video_canceled_during_an_outage_stays_canceled(
     assert (await video(db_pool, job_id))[0]["status"] == "canceled"
 
 
+async def test_an_attempt_that_lost_its_video_leaves_the_memory_to_the_one_that_has_it(
+    db_pool, account, offline_pipeline, monkeypatch, tmp_path  # noqa: F811
+):
+    """What was paid for is being read by the other attempt, and the video has not failed."""
+    job_id, told = await new_job(db_pool, account), []
+    monkeypatch.setattr(
+        runner.analytics, "track", lambda *_args, event_name, **_kwargs: told.append(event_name)
+    )
+    monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda _event: None)
+    transcribe = runner.transcribe
+
+    async def taken_over_meanwhile(*args, **kwargs):
+        await db_pool.execute("update jobs set worker_id = 'another' where id = $1", job_id)
+        return await transcribe(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "transcribe", taken_over_meanwhile)
+    assert await runner.run_job(db_pool, job_id) == "job_ownership_lost"
+    assert (tmp_path / job_id / "memory" / "transcript.json").exists()
+    assert told == ["job_started"]
+    job, _, _ = await video(db_pool, job_id)
+    assert (job["status"], job["worker_id"]) == ("transcribing", "another")
+
+
 @pytest.mark.parametrize("damage", ["cut off", "unreadable"])
 async def test_a_damaged_download_is_fetched_again_not_cut_into_clips(
     db_pool, account, offline_pipeline, monkeypatch, damage  # noqa: F811
