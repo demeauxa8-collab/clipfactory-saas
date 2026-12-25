@@ -1,0 +1,58 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.field label {
+  color: rgba(246, 246, 248, 0.84);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 0;
+  border: 1px solid var(--kit-line);
+  border-radius: 14px;
+  background: var(--well);
+  color: var(--kit-muted);
+  transition: border-color 140ms ease-out;
+}
+
+.box:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.box:focus-within {
+  border-color: transparent;
+  outline: 2px solid var(--blue);
+}
+
+.box input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 0 0 16px;
+  border: 0;
+  background: none;
+  color: var(--lit);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+  appearance: textfield;
+}
+
+.box input:focus {
+  outline: none;
+}
+
+.box input::-webkit-inner-spin-button {
+  display: none;
+}

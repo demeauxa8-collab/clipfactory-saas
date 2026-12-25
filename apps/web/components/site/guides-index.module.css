@@ -1,0 +1,152 @@
+.list {
+  padding: 0 var(--kit-pad) clamp(72px, 9vw, 128px);
+}
+
+/* What waits inside each guide, cropped like a still. */
+.still {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 224px;
+  align-items: center;
+  border: 1px solid var(--kit-line-soft);
+  border-radius: 18px;
+  background: var(--kit-raised);
+  color: rgba(246, 246, 248, 0.5);
+  transition: border-color 160ms ease-out;
+}
+
+.list a:hover .still {
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.still [data-lit] {
+  color: var(--kit-text);
+}
+
+/* The page's row styles its own paragraphs; a still is not one of them. */
+.list .still p {
+  max-width: none;
+}
+
+.list .still .words {
+  align-self: start;
+  padding: 24px;
+  color: inherit;
+  font-size: 1.25rem;
+  font-weight: 560;
+  letter-spacing: -0.022em;
+  line-height: 1.4;
+}
+
+.words [data-lit]:first-of-type,
+.words span:not([data-lit]) + [data-lit] {
+  box-shadow: -3px 0 0 -1px var(--kit-accent);
+}
+
+.pay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 24px;
+}
+
+.scale {
+  position: relative;
+  overflow: hidden;
+  height: 52px;
+  grid-column: 1 / -1;
+  border-radius: 6px;
+  background: rgba(246, 246, 248, 0.08);
+}
+
+.scale i {
+  position: absolute;
+  inset: 0 calc((100 - var(--until)) * 1%) 0 calc(var(--from) * 1%);
+  border-radius: 6px;
+  background: rgba(246, 246, 248, 0.86);
+}
+
+.list .pay p {
+  color: rgba(246, 246, 248, 0.56);
+  font-size: 1rem;
+}
+
+.pay strong {
+  display: block;
+  color: var(--kit-text);
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+}
+
+.frame img {
+  object-fit: cover;
+}
+
+.frame::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  width: var(--kept);
+  border: 2px solid var(--kit-accent);
+  border-radius: 6px;
+  box-shadow: 0 0 0 100vmax rgba(8, 9, 10, 0.72);
+  content: "";
+}
+
+.brief {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px;
+}
+
+.brief div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+}
+
+.brief [data-lit] {
+  background: color-mix(in srgb, var(--kit-accent) 26%, transparent);
+}
+
+.brief dt {
+  font-size: 0.875rem;
+}
+
+.brief dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 540;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+}
+
+@media (max-width: 979px) {
+  .still:has(.brief) {
+    height: auto;
+  }
+}
+
+@media (min-width: 980px) {
+  .still {
+    height: 264px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .still {
+    transition: none;
+  }
+}

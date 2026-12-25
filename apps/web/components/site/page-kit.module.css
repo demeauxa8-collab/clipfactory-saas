@@ -10,6 +10,10 @@
   --kit-text: #f6f6f8;
   --kit-muted: rgba(246, 246, 248, 0.56);
   --kit-accent: var(--color-accent, #0071e3);
+  /* The accent as text or a thin mark: 6.9:1 on the ground, the fill has 4.3. */
+  --kit-accent-text: #4ea1ff;
+  --kit-ok: #5dd38b;
+  --kit-no: #ff8a80;
   --kit-pad: max(24px, calc((100vw - 1360px) / 2));
   --kit-ease: cubic-bezier(0.23, 1, 0.32, 1);
   /* The home module's `.page` paints a light ground for its own closing block;

@@ -37,17 +37,18 @@ export const SITE_ROUTES = {
 /** Legal pages, in the order the footer lists them. */
 export const LEGAL_ROUTE_KEYS = ["notice", "terms", "sales", "privacy"] as const;
 
-/**
- * SEO pages that have no exact twin in the other language (the French articles
- * and the English guides cover the same topics, they are not translations).
- */
+/** Search pages written for French readers only. */
 export const SEO_ROUTES = {
   clippingIa: "/clipping-ia",
   clippingTools: "/clipping-tools",
-  guides: "/guides",
 } as const;
 
+/** The list of guides, per language. A guide keeps one address whatever its language. */
+export const GUIDES_ROUTE = { fr: "/guides", en: "/en/guides" } as const;
+export const guidePath = (slug: string) => `/guides/${slug}`;
+
 export type SiteRouteKey = keyof typeof SITE_ROUTES;
+export type SeoRouteKey = keyof typeof SEO_ROUTES;
 
 export const LOGIN_URL = "/login";
 export const START_URL = "/login?next=/app/campaigns/new";
