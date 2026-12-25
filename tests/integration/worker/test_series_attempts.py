@@ -99,6 +99,18 @@ async def test_series_preclaim_becomes_one_fenced_attempt_in_order(db_pool, acco
     assert await claim_next_series_job(db_pool) == second
 
 
+async def test_a_source_whose_worker_died_before_it_began_is_taken_again(db_pool, account):
+    """Set aside for a worker that never claimed it: it has no attempt whose lease can expire."""
+    [source] = await new_series(db_pool, account, 1)
+    assert await claim_next_series_job(db_pool) == source
+    assert await claim_next_series_job(db_pool) is None
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update jobs set started_at = now() - interval '121 seconds' where id = $1", source
+        )
+    assert await claim_next_series_job(db_pool) == source
+
+
 async def test_two_workers_that_look_together_take_one_source_of_a_series(db_pool, account):
     """The other one is taking the first source: the second still waits for it to end."""
     first, _ = await new_series(db_pool, account, 2)
