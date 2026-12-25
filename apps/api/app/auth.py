@@ -11,6 +11,9 @@ from jwt import PyJWKClient
 
 from .settings import get_settings
 
+# As long as the signature it makes (RFC 7518): anybody can guess an empty one.
+SHARED_SECRET_BYTES = 32
+
 
 @lru_cache(maxsize=1)
 def _jwk_client() -> PyJWKClient:
@@ -65,13 +68,11 @@ def verify_supabase_jwt(token: str) -> CurrentUser:
                 token, signing_key, algorithms=[alg], audience="authenticated"
             )
         else:
-            # Legacy shared-secret HS256 tokens.
-            payload = jwt.decode(
-                token,
-                settings.supabase_jwt_secret,
-                algorithms=["HS256"],
-                audience="authenticated",
-            )
+            # Legacy HS256 tokens, for a project that still signs with a shared secret.
+            secret = settings.supabase_jwt_secret
+            if len(secret.encode()) < SHARED_SECRET_BYTES:
+                raise jwt.InvalidKeyError("this project has no shared secret")
+            payload = jwt.decode(token, secret, algorithms=["HS256"], audience="authenticated")
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="token_expired"

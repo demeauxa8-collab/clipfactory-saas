@@ -31,4 +31,4 @@ OpenAPI: http://localhost:8000/docs (dev only).
 
 ## Auth
 
-The API expects an `Authorization: Bearer <supabase-jwt>` header. The Next.js client fetches the session from Supabase and forwards the access token. The JWT is verified with `SUPABASE_JWT_SECRET` (HS256, audience `authenticated`).
+The API expects an `Authorization: Bearer <supabase-jwt>` header. The Next.js client fetches the session from Supabase and forwards the access token. The JWT is verified with the public keys of the project (audience `authenticated`). A project that still signs with a shared secret sets it in `SUPABASE_JWT_SECRET` (HS256, 32 characters at least).
