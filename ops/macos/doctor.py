@@ -26,6 +26,7 @@ from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     pinned_yt_dlp_version,
     service_health,
     stripe_mode,
+    videos_at_once,
     web_origin,
     yt_dlp_freshness,
 )
@@ -78,6 +79,7 @@ def env_names(path: Path) -> dict[str, str]:
 
 
 worker_env = env_names(WORKER_DIR / ".env")
+AT_ONCE = int(worker_env.get("WORKER_CONCURRENCY") or 1)
 settings = None
 try:
     settings = get_settings()
@@ -320,7 +322,7 @@ def services_check():
         output = run("launchctl", "print", f"gui/{os.getuid()}/com.clipfactory.{name}")
         if "state = running" not in output:
             raise CheckError("service not running")
-    return "api and worker running"
+    return f"api and worker running, {videos_at_once(output, run('ps', '-axo', 'ppid='), AT_ONCE)}"
 
 
 def disk_check():
@@ -329,8 +331,8 @@ def disk_check():
         raise CheckError("free space below 40 GB")
     workdir = Path(worker_env.get("WORKER_TMP_DIR") or "/tmp/clipfactory")
     size = sum(p.stat().st_size for p in workdir.rglob("*") if p.is_file()) if workdir.exists() else 0
-    if size > 20 * 1024**3:
-        raise CheckError("worker temp above 20 GB")
+    if size > 20 * AT_ONCE * 1024**3:
+        raise CheckError(f"worker temp above {20 * AT_ONCE} GB")
     return f"{free:.1f} GB free, temp {size / 1024**3:.1f} GB"
 
 

@@ -19,6 +19,7 @@ from .pipeline.runner import run_job
 from .pipeline.v4.ready import require_tools
 from .series_queue import claim_next_series_job
 from .settings import get_settings
+from .side_by_side import SLOT, keep_side_by_side, stop_when_alone
 from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
 
 log = structlog.get_logger()
@@ -81,7 +82,10 @@ async def _run_until_stop(
                     await task
 
 
-async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> None:
+async def _worker_loop(
+    stop_event: asyncio.Event, journal: AttemptJournal, *, slot: int = 0
+) -> None:
+    """One video at a time. ``slot``: which one this worker is, beside others; 0 when alone."""
     settings = get_settings()
     pool = get_pool()
     client = redis_async.from_url(
@@ -90,14 +94,14 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
         socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
         socket_timeout=settings.worker_poll_interval + REDIS_TIMEOUT_SECONDS,
     )
-    status = WorkerStatus(client, pool)
+    status = WorkerStatus(client, pool, slot=slot)
 
     async def run(job_id: str) -> None:
         with status.working():
             outcome = await _run_until_stop(pool, job_id, stop_event, journal)
         await status.finished(outcome)
 
-    log.info("worker.ready", concurrency=1)
+    log.info("worker.ready", slot=slot)
     try:
         await status.start()
         while not stop_event.is_set():
@@ -187,12 +191,21 @@ async def main() -> None:
 
     if settings.selection_method == "v4":
         await require_tools(settings)
+    slot = int(os.environ.get(SLOT, 0))
+    if settings.worker_concurrency > 1 and not slot:
+        await keep_side_by_side(settings.worker_concurrency, stop_event)
+        return
     state_dir = settings.worker_state_dir or os.path.join(settings.worker_tmp_dir, ".state")
+    if slot > 1:  # the first one keeps the folder of a worker alone, and what was cut there
+        state_dir = os.path.join(state_dir, f"worker-{slot}")
+    alone = asyncio.create_task(stop_when_alone(stop_event)) if slot else None
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:
             await init_pool()
-            await _worker_loop(stop_event, journal)
+            await _worker_loop(stop_event, journal, slot=slot)
         finally:
+            if alone is not None:
+                alone.cancel()
             await close_pool()
 
 

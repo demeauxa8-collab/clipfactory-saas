@@ -39,6 +39,17 @@ def service_health(answer: dict) -> str:
     return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
 
 
+def videos_at_once(service: str, parents: str, wanted: int) -> str:
+    """How many videos are really made at once. Beside each other, the workers are children of
+    the one process launchd knows (``launchctl print``): it runs even when they do not."""
+    if wanted > 1:
+        pid = re.search(r"\bpid = (\d+)", service)
+        alive = parents.split().count(pid[1]) if pid else 0
+        if alive < wanted:
+            raise CheckError(f"{alive} of {wanted} workers running")
+    return f"{wanted} video(s) at a time"
+
+
 def stripe_mode(
     *, secret_key: str, webhook_secret: str, starter_price: str, portal_configuration: str
 ) -> str:

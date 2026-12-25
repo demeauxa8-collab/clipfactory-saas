@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 SANDBOX = "(version 1)(allow default)(deny network*)(deny file-write*)"
-FLOOR_GB = 10  # MIN_FREE_DISK_GB of the worker: under it, the videos of the customers wait
+WORKER_ENV = Path(__file__).resolve().parents[2] / "apps/worker/.env"
 WORTH_SAYING_GB = 1.0
 DEEPEST = 5  # folders between the home and what a tool made
 
@@ -59,6 +59,15 @@ def weigh(folders: list[Path]) -> dict[Path, float]:
     told = run("du", "-xsk", "--", *map(str, folders)) if folders else ""
     lines = (line.split("\t", 1) for line in told.splitlines() if "\t" in line)
     return {Path(path): int(size) * 1024 / 1e9 for size, path in lines}
+
+
+def floor_gb() -> float:
+    """The room the worker keeps, for each video it makes at once: under it, the others wait."""
+    lines = WORKER_ENV.read_text().splitlines() if WORKER_ENV.is_file() else []
+    said = {name.strip(): value.strip().strip("\"'")
+            for name, _, value in (line.partition("=") for line in lines)}
+    return (float(said.get("MIN_FREE_DISK_GB") or 10)
+            * int(said.get("WORKER_CONCURRENCY") or 1))
 
 
 def folders_of(home: Path) -> list[Path]:
@@ -111,7 +120,7 @@ def report(home: Path, busy: str) -> str:
           folder.relative_to(home).as_posix()) for folder, gb in sizes.items()), reverse=True)
 
     free = disk.free / 1e9
-    lines = [f"Il reste {free:.0f} Go sur {disk.total / 1e9:.0f}. Sous {FLOOR_GB} Go, les vidéos "
+    lines = [f"Il reste {free:.0f} Go sur {disk.total / 1e9:.0f}. Sous {floor_gb():.0f} Go, les vidéos "
              "des clients attendent, et repartent seules quand la place revient."]
     lines += [f"{n}. {gb:.0f} Go : {says}." for n, (gb, says, _) in enumerate(offers, 1)]
     lines += ["Je n'ai rien trouvé qui se refasse."] if not offers else []
