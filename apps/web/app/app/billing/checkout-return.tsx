@@ -2,15 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, LoaderCircle } from "lucide-react";
-import { ProductPanel } from "@/components/product/product-primitives";
 import { syncBilling } from "@/components/product/stripe-refresh";
-import { Button } from "@/components/ui/button";
+import { ButtonLink, Notice } from "@/components/workspace/parts";
+import { Button } from "@/components/workspace/ui/button";
 import { apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { SITE } from "@/lib/site";
-import styles from "./billing.module.css";
 
 // Stripe sends the buyer back before its webhooks have necessarily reached the
 // API: ask the API to read the payment at Stripe now, then ask /me until the
@@ -104,35 +102,34 @@ export function CheckoutReturn({
 
   if (state.kind === "active") {
     return (
-      <ProductPanel tone="signal" className={styles.notice} as="div">
-        <CheckCircle2 aria-hidden="true" />
-        <div role="status">
-          <strong>
-            {t("billing.checkoutReturn.activeTitle", {
-              plan: planNames[state.planCode] ?? state.planCode,
-            })}
-          </strong>
-          <p>
-            {t("billing.checkoutReturn.activeBody", {
-              credits: t("common.credits", { count: state.balance }),
-            })}
-            {cameFromTrial ? ` ${t("billing.checkoutReturn.activeTrialClips")}` : null}
-          </p>
-        </div>
-      </ProductPanel>
+      <Notice
+        role="status"
+        tone="ok"
+        title={t("billing.checkoutReturn.activeTitle", {
+          plan: planNames[state.planCode] ?? state.planCode,
+        })}
+        action={
+          <ButtonLink href="/app" size="sm">
+            {t(cameFromTrial ? "ws.billing.toClips" : "ws.fault.missingAction")}
+          </ButtonLink>
+        }
+      >
+        {t("billing.checkoutReturn.activeBody", {
+          credits: t("common.credits", { count: state.balance }),
+        })}
+        {cameFromTrial ? ` ${t("billing.checkoutReturn.activeTrialClips")}` : null}
+      </Notice>
     );
   }
 
   if (state.kind === "timeout") {
     return (
-      <ProductPanel className={styles.notice} as="div">
-        <AlertTriangle aria-hidden="true" />
-        <div role="alert">
-          <strong>{t("billing.checkoutReturn.timeoutTitle")}</strong>
-          <p>{t("billing.checkoutReturn.timeoutBody")}</p>
-          {state.lastError ? <p>{state.lastError}</p> : null}
-          <div className={styles.noticeAction}>
-            <Button size="sm" variant="secondary" onClick={() => window.location.reload()}>
+      <Notice
+        role="alert"
+        title={t("billing.checkoutReturn.timeoutTitle")}
+        action={
+          <>
+            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
               {t("billing.checkoutReturn.reload")}
             </Button>
             <Button asChild size="sm" variant="link">
@@ -140,19 +137,18 @@ export function CheckoutReturn({
                 {t("billing.checkoutReturn.contact", { email: SITE.contactEmail })}
               </a>
             </Button>
-          </div>
-        </div>
-      </ProductPanel>
+          </>
+        }
+      >
+        <p>{t("billing.checkoutReturn.timeoutBody")}</p>
+        {state.lastError ? <p>{state.lastError}</p> : null}
+      </Notice>
     );
   }
 
   return (
-    <ProductPanel tone="signal" className={styles.notice} as="div">
-      <LoaderCircle aria-hidden="true" className={styles.spinner} />
-      <div role="status" aria-live="polite">
-        <strong>{t("billing.checkoutReturn.pendingTitle")}</strong>
-        <p>{t("billing.checkoutReturn.pendingBody")}</p>
-      </div>
-    </ProductPanel>
+    <Notice role="status" tone="busy" title={t("billing.checkoutReturn.pendingTitle")}>
+      {t("billing.checkoutReturn.pendingBody")}
+    </Notice>
   );
 }

@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 JobStatus = Literal[
     "queued",
@@ -39,6 +40,23 @@ class SubscriptionInfo(BaseModel):
 
 class CreditBalance(BaseModel):
     balance: int
+
+
+AppTheme = Literal["montage", "encre", "bleu", "petrole"]
+
+
+class ThemeUpdate(BaseModel):
+    """The only field of a profile the app may write. Anything else is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    theme: AppTheme
+    # shown: the question appeared; dismissed: closed without choosing.
+    source: Literal["shown", "first_run", "dismissed", "menu"]
+
+
+class ThemeSaved(BaseModel):
+    saved: bool
 
 
 class MeResponse(BaseModel):
@@ -248,6 +266,15 @@ class JobWaiting(BaseModel):
 
     ahead: int  # videos that go first, the one being made included
     service: Literal["ready", "paused", "silent"]
+class ClipPoster(BaseModel):
+    clip_id: UUID
+    # null: the clip was made before posters existed, or its poster failed.
+    poster_url: str | None
+
+
+class ClipPosters(BaseModel):
+    posters: list[ClipPoster]
+    expires_in_seconds: int
 
 
 class JobWithClips(BaseModel):

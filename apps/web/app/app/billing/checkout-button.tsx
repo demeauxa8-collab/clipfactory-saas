@@ -1,37 +1,36 @@
 "use client";
 
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/workspace/ui/button";
 import { useI18n } from "@/lib/i18n/client";
-import styles from "./billing.module.css";
 
 export function CheckoutButton({
   planCode,
   label,
   portal = false,
-  variant = "primary",
+  variant = "default",
 }: {
   planCode?: "starter" | "pro";
   label: string;
   portal?: boolean;
-  variant?: "primary" | "secondary";
+  variant?: "default" | "outline";
 }) {
   const { t } = useI18n();
   const billing = useBillingRedirect();
 
   return (
-    <div className={styles.checkoutButton}>
+    <div>
       <Button
+        size="lg"
         variant={variant}
+        className={portal ? "max-md:w-full" : "w-full"}
         onClick={() => void (portal ? billing.portal() : billing.checkout(planCode ?? "starter"))}
         disabled={billing.busy !== null}
       >
-        {billing.busy
-          ? t(portal ? "billing.account.portalBusy" : "billing.plans.busy")
-          : label}
+        {billing.busy ? t(portal ? "billing.account.portalBusy" : "billing.plans.busy") : label}
       </Button>
       {billing.error ? (
-        <p role="alert" className={styles.checkoutError}>
+        <p role="alert" className="mt-2 text-[13px] text-destructive">
           {billing.error}
         </p>
       ) : null}

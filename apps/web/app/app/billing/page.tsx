@@ -1,3 +1,5 @@
+import { Page } from "@/components/workspace/page";
+import { PageHeader } from "@/components/workspace/shell";
 import { getI18n } from "@/lib/i18n/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { BillingContent } from "./billing-content";
@@ -42,13 +44,17 @@ export default async function BillingPage({
 
   const hadSubscription = (history.count ?? 0) > 0;
   return (
+    <>
+      <PageHeader crumbs={[{ label: i18n.t("billing.metaTitle") }]} />
+      <Page narrow>
     <BillingContent
       {...i18n}
       checkoutStatus={status}
       subscription={(live.data ?? null) as LiveSubscription | null}
       trial={(trial.data ?? null) as TrialRow | null}
       plans={(plans.data ?? []) as PlanRow[]}
-      balance={typeof balance.data?.balance === "number" ? balance.data.balance : 0}
+      // No ledger row yet is a real zero; a failed read is not.
+      balance={balance.error ? null : Number(balance.data?.balance ?? 0)}
       hadSubscription={hadSubscription}
       openedCheckout={Boolean(profile.data?.stripe_customer_id)}
       // The portal needs a Stripe customer with something to manage.
@@ -57,5 +63,7 @@ export default async function BillingPage({
         live.error || history.error || plans.error || trial.error || balance.error || profile.error,
       )}
     />
+      </Page>
+    </>
   );
 }
