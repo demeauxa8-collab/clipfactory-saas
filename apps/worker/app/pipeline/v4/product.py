@@ -111,6 +111,7 @@ async def make_clips(
         dossier=campaign.dossier(),
         seen=_real_pairs(settings),
         doubtful=doubtful(m.transcript),
+        look=ctx.look,
         keep=keep,
         enter=enter,
         at_once=AT_ONCE,

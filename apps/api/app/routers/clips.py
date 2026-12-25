@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import re
 import unicodedata
 from typing import Annotated
@@ -8,15 +10,27 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..schemas import VERSIONS_MAX, ClipDownloadUrl, ClipOut, ClipPreviewUrl, ClipVersionChoice
+from ..schemas import (
+    VERSIONS_MAX,
+    ClipDownloadUrl,
+    ClipOut,
+    ClipPoster,
+    ClipPosters,
+    ClipPreviewUrl,
+    ClipVersionChoice,
+)
 from ..services import analytics
 from ..services import clips as clips_svc
-from ..services.storage import presigned_get_url
+from ..services.storage import object_exists, presigned_get_url
 
 router = APIRouter(prefix="/clips", tags=["clips"])
+log = logging.getLogger(__name__)
 
 DOWNLOAD_TTL_SECONDS = 600
 PREVIEW_TTL_SECONDS = 600
+POSTER_TTL_SECONDS = 3600
+POSTERS_MAX = 100  # two pages of the clip list
+POSTER_CHECKS = 16  # existence checks sent to the storage at once
 DOWNLOAD_NAME_MAX = 80
 
 VersionNumber = Annotated[int | None, Query(ge=1, le=VERSIONS_MAX)]
@@ -80,6 +94,42 @@ def _upgrade_required(message: str) -> HTTPException:
     )
 
 
+_OWNED_POSTERS_SQL = "select id, r2_key from clips where id = any($1::uuid[]) and user_id = $2"
+
+
+def _poster_key(r2_key: str) -> str:
+    """The worker stores the still of a film next to it."""
+    return r2_key.removesuffix(".mp4") + ".jpg"
+
+
+@router.get("/posters", response_model=ClipPosters)
+async def clip_posters(
+    ids: Annotated[list[UUID], Query(min_length=1, max_length=POSTERS_MAX)],
+    user: CurrentUser = Depends(current_user),
+) -> ClipPosters:
+    """The still of each clip of a list, null when it has none. Clips of another
+    account are left out."""
+    async with get_pool().acquire() as conn:
+        rows = await conn.fetch(_OWNED_POSTERS_SQL, [str(clip_id) for clip_id in ids], user.user_id)
+    slots = asyncio.Semaphore(POSTER_CHECKS)
+
+    async def poster(row: asyncpg.Record) -> ClipPoster:
+        key = _poster_key(row["r2_key"])
+        async with slots:
+            try:
+                stored = await asyncio.to_thread(object_exists, key)
+            except Exception as exc:
+                # A list without pictures is still a list.
+                log.warning("poster_check_failed: %s", type(exc).__name__)
+                stored = False
+        url = presigned_get_url(key, expires_in=POSTER_TTL_SECONDS) if stored else None
+        return ClipPoster(clip_id=row["id"], poster_url=url)
+
+    return ClipPosters(
+        posters=await asyncio.gather(*map(poster, rows)), expires_in_seconds=POSTER_TTL_SECONDS
+    )
+
+
 @router.get("/{clip_id}/preview", response_model=ClipPreviewUrl)
 async def preview_clip(
     clip_id: UUID, user: CurrentUser = Depends(current_user), version: VersionNumber = None
@@ -90,8 +140,11 @@ async def preview_clip(
     key = row["preview_r2_key"] if row["trial_locked"] else row["r2_key"]
     if key is None:  # made on a plan, whose payment has gone back since
         raise _upgrade_required("This clip was made on a paid plan.")
-    url = presigned_get_url(key, expires_in=PREVIEW_TTL_SECONDS)
-    return ClipPreviewUrl(url=url, expires_in_seconds=PREVIEW_TTL_SECONDS)
+    return ClipPreviewUrl(
+        url=presigned_get_url(key, expires_in=PREVIEW_TTL_SECONDS),
+        poster_url=presigned_get_url(_poster_key(row["r2_key"]), expires_in=PREVIEW_TTL_SECONDS),
+        expires_in_seconds=PREVIEW_TTL_SECONDS,
+    )
 
 
 @router.get("/{clip_id}/download", response_model=ClipDownloadUrl)

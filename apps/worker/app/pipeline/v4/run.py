@@ -102,6 +102,7 @@ class Desk:
     seen: str = ""  # real pairs with their result, for the judge
     doubtful: Sequence[int] = ()  # words the transcription is unsure of
     beats: Mapping[str, music.Beat] = field(default_factory=dict)  # the music that may be laid
+    look: str | None = None  # how the clips are written, when their owner chose it
     keep: Callable[[str, Any], None] = _forget  # the working papers, by name
     enter: Callable[[str], Awaitable[None]] = _unwatched  # told the name of each part it starts
     web: bool = False  # the writer may search the web
@@ -601,6 +602,6 @@ async def dress(desk: Desk, clip: Version) -> None:
 
 def lay_out(desk: Desk, clip: Version) -> None:
     """The timeline the renderer reads. One that would render wrong says so in its problems."""
-    clip.timeline = timeline.build(desk.m, clip.cut, clip.dress, clip.faces, clip.laid)
+    clip.timeline = timeline.build(desk.m, clip.cut, clip.dress, clip.faces, clip.laid, desk.look)
     clip.dress.problems.extend(timeline.faults(clip.timeline))
     desk.keep(f"timeline/{clip.name}", clip.timeline)

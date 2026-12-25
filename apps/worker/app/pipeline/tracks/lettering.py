@@ -19,10 +19,11 @@ from typing import Literal
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-Face = Literal["bold", "plain", "medium"]
+Face = Literal["bold", "plain", "medium", "paper"]
 Colour = tuple[int, int, int]
 
 WHITE: Colour = (255, 255, 255)
+BLACK: Colour = (0, 0, 0)
 YELLOW: Colour = (232, 198, 48)
 
 # Where clips are rendered first, then where the tests run.
@@ -30,6 +31,7 @@ _FILES: dict[str, tuple[tuple[str, int], ...]] = {
     "bold": (("/System/Library/Fonts/Avenir Next.ttc", 0), ("DejaVuSans-Bold.ttf", 0)),
     "plain": (("/System/Library/Fonts/HelveticaNeue.ttc", 0), ("DejaVuSans.ttf", 0)),
     "medium": (("/System/Library/Fonts/HelveticaNeue.ttc", 10), ("DejaVuSans.ttf", 0)),
+    "paper": (("/System/Library/Fonts/Avenir Next.ttc", 2), ("DejaVuSans-Bold.ttf", 0)),
 }
 _EMOJI_FILES = (("/System/Library/Fonts/Apple Color Emoji.ttc", 160), ("NotoColorEmoji.ttf", 109))
 

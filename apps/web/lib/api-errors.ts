@@ -1,6 +1,8 @@
 "use client";
 
 import { ApiError } from "@/lib/api";
+import type { Locale } from "@/lib/i18n/config";
+import { formatDateTime } from "@/lib/i18n/format";
 import type { MessageKey, Translator } from "@/lib/i18n/translate";
 import { SITE } from "@/lib/site";
 
@@ -17,6 +19,7 @@ export type ApiErrorContext = {
   subscriptionStatus?: string | null;
   maxClips?: number;
   maxSources?: number;
+  locale?: Locale;
 };
 
 export type DescribedError = {
@@ -104,6 +107,14 @@ export function describeApiError(
       return { message: t("errors.codes.trial_used"), paywall: "trial_used" };
     case "upgrade_required":
       return { message: t("errors.codes.upgrade_required"), paywall: "upgrade_required" };
+    case "too_many_empty_videos": {
+      const { retry_at } = (body?.detail ?? {}) as { retry_at?: string };
+      return {
+        message: retry_at
+          ? t("errors.codes.too_many_empty_videos", { when: formatDateTime(retry_at, context.locale ?? "fr") })
+          : t("errors.rateLimited"),
+      };
+    }
     case "clip_count_exceeded":
       return { message: t("errors.codes.clip_count_exceeded", { count: context.maxClips ?? 3 }) };
     case "series_not_in_plan":
