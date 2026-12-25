@@ -94,6 +94,20 @@ async def test_trial_source_over_fifteen_minutes_fails_before_any_debit(
     assert await ledger(db_pool, user_id) == [(1, "trial_grant")]
 
 
+async def test_a_video_that_asks_more_clips_than_its_plan_gives_stops_before_any_debit(
+    db_pool, until_transcription
+):
+    """Sent under a larger plan, its turn comes under a smaller one."""
+    user_id, job_id = await trial_job(db_pool)
+    async with db_pool.acquire() as conn:
+        await conn.execute("update plan_definitions set max_clips_per_video = 2")
+    await runner.run_job(db_pool, job_id)
+    async with db_pool.acquire() as conn:
+        job = await conn.fetchrow("select status::text, error_code from jobs where id = $1", job_id)
+    assert dict(job) == {"status": "failed", "error_code": "clip_count_exceeded"}
+    assert await ledger(db_pool, user_id) == [(1, "trial_grant")]
+
+
 @pytest.mark.parametrize("clips", [1, 3])
 async def test_trial_source_within_the_limit_reserves_the_trial_clips(
     db_pool, until_transcription, clips

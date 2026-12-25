@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -85,6 +86,23 @@ async def test_lost_queue_response_does_not_fail_already_claimed_job(
     assert job.status == "downloading"
 
 
+@pytest.fixture
+def side_by_side(monkeypatch):
+    """Two requests sent together read the account before either is written, unless one waits
+    for the other: here each leaves the second half a second to come."""
+    read, inside, both = jobs.credits_svc.get_balance, [], asyncio.Event()
+
+    async def get_balance(conn, user_id):
+        inside.append(user_id)
+        if len(inside) == 2:
+            both.set()
+        with suppress(TimeoutError):
+            await asyncio.wait_for(both.wait(), 0.5)
+        return await read(conn, user_id)
+
+    monkeypatch.setattr(jobs.credits_svc, "get_balance", get_balance)
+
+
 async def leave(pool, account, clips):
     """The account has this many clips left (the shared fixture gives it ten)."""
     async with pool.acquire() as conn:
@@ -127,6 +145,39 @@ async def create_series(pool, account, sources):
         # Series belong to Pro, which this account does not have.
         await conn.execute("update subscriptions set plan_code = 'pro'")
         return await series.create_series(conn, user_id=str(account[0]), payload=payload)
+
+
+def create_two(pool, account):
+    return create_series(pool, account, 2)
+
+
+@pytest.mark.parametrize(
+    "together", [(create, create), (create, create_two), (create_two, create_two)]
+)
+async def test_what_is_sent_together_is_counted_one_after_the_other(
+    db_pool, account, quiet_queue, side_by_side, together
+):
+    results = await asyncio.gather(
+        *(send(db_pool, account) for send in together), return_exceptions=True
+    )
+    [refused] = [result for result in results if isinstance(result, jobs.JobError)]
+    assert refused.code == "concurrent_jobs_exceeded"
+    [accepted] = [result for result in results if result is not refused]
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select count(*) from jobs") == len(
+            getattr(accepted, "jobs", [accepted])
+        )
+
+
+@pytest.mark.parametrize("send", [create, create_two])
+async def test_more_clips_than_the_plan_gives_a_video_are_refused(
+    db_pool, account, quiet_queue, send
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute("update plan_definitions set max_clips_per_video = 2")
+    with pytest.raises(jobs.JobError) as refused:
+        await send(db_pool, account)
+    assert refused.value.code == "clip_count_exceeded"
 
 
 @pytest.mark.parametrize(
