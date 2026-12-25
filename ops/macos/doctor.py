@@ -25,6 +25,7 @@ from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     pinned_yt_dlp_version,
     service_health,
     stripe_mode,
+    videos_at_once,
     web_origin,
     yt_dlp_freshness,
 )
@@ -320,7 +321,7 @@ def services_check():
         output = run("launchctl", "print", f"gui/{os.getuid()}/com.clipfactory.{name}")
         if "state = running" not in output:
             raise CheckError("service not running")
-    return f"api and worker running, {AT_ONCE} video(s) at a time"
+    return f"api and worker running, {videos_at_once(output, run('ps', '-axo', 'ppid='), AT_ONCE)}"
 
 
 def disk_check():

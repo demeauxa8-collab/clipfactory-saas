@@ -33,6 +33,21 @@ def test_unusable_web_url_is_a_check_failure(url):
         checks.web_origin(url)
 
 
+@pytest.mark.parametrize(("wanted", "parents", "said"), [
+    (1, " 1\n 900\n", "1 video(s) at a time"),
+    (2, " 1\n 412\n 900\n 412\n", "2 video(s) at a time"),
+    (2, " 1\n 412\n 4123\n", "1 of 2 workers running"),
+    (2, " 1\n", "0 of 2 workers running"),
+])
+def test_the_doctor_counts_the_workers_themselves(wanted, parents, said):
+    service = "state = running\n\tpid = 412\n"
+    if "running" in said:
+        with pytest.raises(checks.CheckError, match=said):
+            checks.videos_at_once(service, parents, wanted)
+    else:
+        assert checks.videos_at_once(service, parents, wanted) == said
+
+
 STRIPE = {
     "secret_key": "sk_test_" + "x" * 24,
     "webhook_secret": "whsec_" + "x" * 24,
