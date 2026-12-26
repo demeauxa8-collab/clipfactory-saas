@@ -162,6 +162,8 @@ export function LoginForm({
   }
 
   React.useEffect(() => {
+    // Filled while the page was still loading: the address is in the field, not in the state.
+    if (emailInputRef.current?.value) setEmail(emailInputRef.current.value);
     // Back from Google's page, a browser may show this one as it was left: still waiting.
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) setBusy(null);

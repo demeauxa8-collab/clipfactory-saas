@@ -98,6 +98,12 @@ function LinkForm({
     document.getElementById(`${formId}-link-${index}`)?.focus();
   }
 
+  React.useEffect(() => {
+    // Pasted while the page was still loading: the link is in the field, not in the state.
+    const field = document.getElementById(`${formId}-link-0`) as HTMLInputElement | null;
+    if (field?.value) change([field.value]);
+  }, []);
+
   function paste(event: React.ClipboardEvent, index: number) {
     const pasted = linksIn(event.clipboardData.getData("text"));
     if (pasted.length === 0) return;
