@@ -5,6 +5,8 @@ import json
 import pytest
 from app.routers import health
 from app.services import service_state
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 
 pytestmark = pytest.mark.asyncio
 
@@ -21,6 +23,16 @@ class Redis:
 
 
 READY = {"state": "ready", "credit": "ok"}
+
+
+async def ask() -> dict:
+    """By the door the uptime check uses: the answer must also be one the route may give."""
+    app = FastAPI()
+    app.include_router(health.router)
+    async with AsyncClient(transport=ASGITransport(app), base_url="http://test") as http:
+        answer = await http.get("/health")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
 
 
 @pytest.fixture
@@ -49,7 +61,7 @@ async def video(pool, account, status, error_code=None, *, ended="1 minute", que
 
 async def test_healthy_service_keeps_the_answer_the_uptime_check_expects(service, db_pool, account):
     await video(db_pool, account, "completed")
-    answer = await health.health()
+    answer = await ask()
     assert answer == {
         "status": "ok", "worker": "ready", "videos": "ok", "credit": "ok", "minutes": None,
     }
@@ -75,9 +87,9 @@ async def test_the_usual_wait_is_measured_on_the_last_videos_and_never_guessed(
     # One that gave nothing, and one of last month, say nothing of the next one.
     await made(db_pool, account, 2, charged=0)
     await made(db_pool, account, 90, ago="30 days")
-    assert (await health.health())["minutes"] is None
+    assert (await ask())["minutes"] is None
     await made(db_pool, account, 14)
-    assert (await health.health())["minutes"] == 15
+    assert (await ask())["minutes"] == 15
 
 
 @pytest.mark.parametrize(
@@ -92,13 +104,13 @@ async def test_the_usual_wait_is_measured_on_the_last_videos_and_never_guessed(
 )
 async def test_a_worker_that_cannot_work_turns_health_red(service, status, worker):
     service.status = status
-    answer = await health.health()
+    answer = await ask()
     assert (answer["status"], answer["worker"]) == ("degraded", worker)
 
 
 async def test_low_credit_is_told_without_turning_health_red(service):
     service.status = {"state": "ready", "credit": "low"}
-    answer = await health.health()
+    answer = await ask()
     assert (answer["status"], answer["credit"]) == ("ok", "low")
 
 
@@ -122,16 +134,16 @@ async def test_a_video_lost_by_our_fault_turns_health_red(
 ):
     await video(db_pool, account, status, error_code, ended=ended)
     await video(db_pool, account, "completed")
-    answer = await health.health()
+    answer = await ask()
     assert answer["videos"] == videos
     assert answer["status"] == ("ok" if videos == "ok" else "degraded")
 
 
 async def test_a_video_waiting_for_an_hour_turns_health_red(service, db_pool, account):
     await video(db_pool, account, "queued", queued="50 minutes")
-    assert (await health.health())["status"] == "ok"
+    assert (await ask())["status"] == "ok"
     await video(db_pool, account, "queued", queued="61 minutes")
-    assert await health.health() == {
+    assert await ask() == {
         "status": "degraded", "worker": "ready", "videos": "late", "credit": "ok",
         "minutes": None,
     }
@@ -159,15 +171,15 @@ async def test_a_database_out_of_reach_turns_health_red(service, monkeypatch):
         raise RuntimeError("DB pool is not initialised.")
 
     monkeypatch.setattr(service_state, "get_pool", unreachable)
-    answer = await health.health()
+    answer = await ask()
     assert (answer["status"], answer["videos"]) == ("degraded", "unknown")
 
 
 async def test_health_is_computed_once_for_a_burst_of_requests(service, monkeypatch):
     monkeypatch.setattr(service_state, "CACHE_SECONDS", 10)
     service_state.forget()
-    first = await health.health()
+    first = await ask()
     service.status = None
-    assert await health.health() == first
+    assert await ask() == first
     service_state.forget()
-    assert (await health.health())["worker"] == "silent"
+    assert (await ask())["worker"] == "silent"
