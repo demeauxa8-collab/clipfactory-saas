@@ -156,6 +156,28 @@ def time_limit(media_seconds: float, *, base: float, per_second: float) -> float
     return min(longest, base + per_second * max(0.0, media_seconds))
 
 
+# A stretch of sound is asked for a little before it begins. FFmpeg 9 loses the first packet after
+# a jump, a jump to zero included: up to 21 ms, and all the rest came that much too early.
+SOUND_LEAD_SECONDS = 0.1
+
+
+def stretch_of_sound(
+    source: str, *, start: float, seconds: float, rate: int, through: str = ""
+) -> list[str]:
+    """The options that read these seconds of the sound of a file, then ``through`` filters.
+
+    Its place comes from the times written in the file, and not from the first thing a decoder
+    gives: silence stands where the file has no sound yet."""
+    lead = min(start, SOUND_LEAD_SECONDS)
+    placed = (f"aresample={rate}:async=1:first_pts=0,"
+              f"atrim=start={lead:.6f}:end={lead + seconds:.6f}")
+    return [
+        *(["-ss", f"{start - lead:.6f}"] if start > lead else []),
+        "-t", f"{seconds + lead:.6f}", "-i", source, "-map", "0:a:0",
+        "-af", f"{placed},{through}" if through else placed,
+    ]
+
+
 async def _run(
     cmd: list[str], *, timeout_seconds: float | None = None, what: str | None = None
 ) -> tuple[int, str, str]:

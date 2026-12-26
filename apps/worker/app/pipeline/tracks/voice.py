@@ -19,7 +19,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 from pathlib import Path
 
-from ..ffmpeg import FFmpegError, _run, time_limit, together
+from ..ffmpeg import FFmpegError, _run, stretch_of_sound, time_limit, together
 from .timeline import VoicePiece
 
 RATE = 48_000
@@ -73,8 +73,8 @@ async def decode(
     try:
         code, _, errors = await _run([
             ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y",
-            "-ss", f"{start:.6f}", "-t", f"{seconds - skip:.6f}", "-i", source,
-            "-map", "0:a:0", *(["-af", through] if through else []),
+            *stretch_of_sound(
+                source, start=start, seconds=seconds - skip, rate=rate, through=through),
             "-ac", str(channels), "-ar", str(rate), "-f", "f32le", path,
         ], what="sound decode", timeout_seconds=time_limit(seconds, base=60.0, per_second=5.0))
         if code != 0:

@@ -10,6 +10,7 @@ from itertools import pairwise
 
 import pytest
 
+from app.pipeline import onset
 from app.pipeline.ffmpeg import FFmpegError
 from app.pipeline.tracks import voice
 from app.pipeline.tracks.sound import loudness
@@ -18,6 +19,7 @@ from app.pipeline.tracks.voice import (
     RATE,
     assemble,
     decibels,
+    decode,
     power,
     quietest,
     room_loop,
@@ -205,3 +207,42 @@ async def test_a_piece_that_cannot_be_read_stops_the_others(monkeypatch, tmp_pat
         await voice_track(pieces, source="source.mp4", frames=2 * RATE, workdir=str(tmp_path),
                           ffmpeg_bin="ffmpeg")
     assert broken in begun and sorted(put_away) == sorted(begun)
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("late", [0.0, 0.7])
+async def test_a_stretch_of_sound_begins_where_it_was_asked(tmp_path, late):
+    """A click each quarter of a second, over a faint noise. The AAC encoder puts 21 ms of its own
+    ahead of the sound; the second file also begins without any."""
+    source = str(tmp_path / "clicks.mp4")
+    subprocess.run([
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=25:d=6",
+        "-itsoffset", str(late), "-f", "lavfi", "-i",
+        f"aevalsrc='if(lt(mod(t,0.25),0.0005),0.8,0.02*(random(0)-0.5))':s={RATE}:d=5",
+        "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "192k", source,
+    ], check=True, timeout=60)
+
+    async def voice_or_room(start: float, rate: int, channels: int) -> array:
+        heard = await decode(source, start_s=start, seconds=1, workdir=str(tmp_path),
+                             ffmpeg_bin="ffmpeg", rate=rate, channels=channels)
+        return heard[::channels]
+
+    async def before_a_word(start: float, rate: int, _channels: int) -> array:
+        heard = await onset._decode_pcm(
+            source, start_s=start, duration_s=1, workdir=str(tmp_path))
+        return array("f", [x / 32768 for x in heard])
+
+    for read, rate, channels in (
+        (voice_or_room, RATE, 2), (voice_or_room, 8_000, 1),
+        (before_a_word, onset.SAMPLE_RATE, 1),
+    ):
+        ms = rate // 1000
+        for start in (0, 0.02, 0.1, 0.35, 1, 1.024, 2.5, 3.333):
+            heard = await read(start, rate, channels)
+            assert len(heard) == rate
+            clicks = [late + n / 4 - start for n in range(20)]
+            for at in (round(rate * t) for t in clicks if 0.03 <= t <= 0.97):
+                near = [abs(x) for x in heard[at - 25 * ms:at + 25 * ms]]
+                assert max(near) > 0.2 and abs(near.index(max(near)) - 25 * ms) <= ms, (rate, start)
+            if start > late:  # and nothing is missing where it begins
+                assert decibels(power(heard[:15 * ms])) > decibels(power(heard[30 * ms:45 * ms])) - 6
