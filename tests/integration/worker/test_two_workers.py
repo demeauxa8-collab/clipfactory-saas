@@ -97,8 +97,11 @@ async def test_every_video_is_made_once_and_as_many_at_a_time_as_there_are_worke
 ):
     videos = [await somebody_with_a_video(db_pool, n) for n in range(12)]
     making, made, most, lost = set(), [], [], []
+    first, all_chose = iter(range(workers)), asyncio.Barrier(workers)
 
     async def make(pool, job_id, *, attempt_journal):
+        if next(first, None) is not None:
+            await all_chose.wait()  # nobody took it yet: they all come for the same video
         if not await take(pool, job_id, attempt_journal):
             lost.append(job_id)
             return "not_queued"
@@ -115,7 +118,7 @@ async def test_every_video_is_made_once_and_as_many_at_a_time_as_there_are_worke
             await asyncio.sleep(0.01)
     assert sorted(made) == sorted(videos)
     assert max(most) == workers
-    assert lost, "they never met on the same video: this test proves nothing"
+    assert len(lost) >= workers - 1, "they never met on the same video: this test proves nothing"
     assert json.loads(await redis.get(worker_status.STATUS_KEY))["state"] == "ready"
 
 
