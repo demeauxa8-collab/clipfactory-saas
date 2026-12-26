@@ -284,19 +284,22 @@
         "blocks": [
           "Une IA se trompe sans prévenir. Voilà où regarder avant de poster.",
           {
-            "shots": [
+            "misses": [
               {
+                "photo": "stage",
                 "at": 73,
-                "outside": "La voix est par là",
-                "side": "left",
+                "outside": "La voix",
+                "outsideAt": 33,
                 "title": "Le mauvais visage",
                 "note": "Deux personnes dans le même plan : il a pris celle qui écoute."
               },
               {
-                "at": 36,
-                "outside": "Ce qu’il montre",
+                "photo": "studio",
+                "at": 16,
+                "outside": "Sa main",
+                "outsideAt": 48,
                 "title": "Le geste hors cadre",
-                "note": "On suit le visage, et ce qu’il montre reste dehors."
+                "note": "Il a suivi le visage, et la main sort de l’image."
               },
               {
                 "said": "On est partis à Saint-Malot.",
@@ -307,7 +310,7 @@
               {
                 "empty": "Aucun clip",
                 "title": "La vidéo sans histoire",
-                "note": "Un tuto pas à pas, une partie sans commentaire. Il préfère ne rien rendre, et tu ne paies rien."
+                "note": "Un tuto pas à pas, une partie sans commentaire. Il préfère ne rien rendre, et aucun clip n’est décompté."
               }
             ]
           }
@@ -342,15 +345,23 @@
         "title": "Ce que ça coûte",
         "blocks": [
           {
+            "offers": [
+              {
+                "plan": "starter",
+                "per": "par mois",
+                "gives": "{{starterClips}} clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+                "note": "Vidéos de {{starterLongest}} au plus"
+              },
+              {
+                "plan": "pro",
+                "per": "par mois",
+                "gives": "{{proClips}} clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+                "note": "{{#proOpen}}Vidéos de {{proLongest}} au plus{{/proOpen}}{{^proOpen}}Pas encore ouvert{{/proOpen}}"
+              }
+            ]
+          },
+          {
             "kv": [
-              [
-                "{{starterName}}",
-                "**{{starterPrice}}** par mois, {{starterClips}} clips"
-              ],
-              [
-                "{{proName}}",
-                "**{{proPrice}}** par mois, {{proClips}} clips{{^proOpen}}. Pas encore ouvert{{/proOpen}}"
-              ],
               [
                 "{{#trial}}Essai{{/trial}}",
                 "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. Tu le regardes en entier ; pour le télécharger, il faut un abonnement"

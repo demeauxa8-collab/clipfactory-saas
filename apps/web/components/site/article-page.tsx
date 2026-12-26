@@ -9,9 +9,11 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
-import type { ArticleBlock, ArticleCopy, ArticleLabels, DemoCopy, Shot, Source } from "@/content/article";
+import type { ArticleBlock, ArticleCopy, ArticleLabels, DemoCopy, Miss, Shot, Source } from "@/content/article";
 import { readingMinutes } from "@/content/articles";
+import { euros } from "@/content/fill";
 import type { SiteLocale } from "@/content/pages";
+import { PLANS } from "@/content/plans";
 import { KEPT } from "@/lib/crop";
 import { clock, lengthOf, unitsOf } from "@/lib/cut";
 import { articleData } from "@/lib/structured-data";
@@ -92,19 +94,29 @@ function Cuts({ demo, strong, rows }: { demo: DemoCopy | undefined; strong: numb
 }
 
 const PHOTO = "/media/podcast/stage-wide.jpg";
+const PHOTOS = { stage: PHOTO, studio: "/media/podcast/source-16x9.jpg" };
+
+/** Everything outside the vertical frames centred on `at`, dimmed. */
+function Kept({ at }: { at: number[] }) {
+  const windows = at.map((centre) => [centre - KEPT * 50, centre + KEPT * 50] as const);
+  const dim = windows.flatMap(([from, to]) => [`#000 ${from}%`, `#0000 ${from}% ${to}%`, `#000 ${to}%`]).join(", ");
+  return (
+    <>
+      <span className={s.lost} style={{ maskImage: `linear-gradient(90deg, ${dim})` }} />
+      {windows.map(([from]) => (
+        <span key={from} className={s.kept} style={{ left: `${from}%`, width: `${KEPT * 100}%` }} />
+      ))}
+    </>
+  );
+}
 
 /** The photograph, dimmed except where a vertical frame falls. */
 function Frames({ at, alt, caption }: { at: number[]; alt: string; caption: string }) {
-  const windows = at.map((centre) => [centre - KEPT * 50, centre + KEPT * 50] as const);
-  const dim = windows.flatMap(([from, to]) => [`#000 ${from}%`, `#0000 ${from}% ${to}%`, `#000 ${to}%`]).join(", ");
   return (
     <figure className={s.photo}>
       <div>
         <Image src={PHOTO} alt={alt} fill sizes="(min-width: 1100px) 1040px, 100vw" />
-        <span className={s.lost} style={{ maskImage: `linear-gradient(90deg, ${dim})` }} />
-        {windows.map(([from]) => (
-          <span key={from} className={s.kept} style={{ left: `${from}%`, width: `${KEPT * 100}%` }} />
-        ))}
+        <Kept at={at} />
       </div>
       <figcaption>{caption}</figcaption>
     </figure>
@@ -129,33 +141,66 @@ function Shots({ items }: { items: Shot[] }) {
       {items.map((shot) => (
         <li key={shot.title}>
           <div className={s.shot} aria-hidden="true">
-            {shot.empty ? (
-              <strong>{shot.empty}</strong>
-            ) : shot.caption || shot.said ? (
+            {shot.caption ? (
               <>
                 <Image src="/media/podcast/mic-host.jpg" alt="" fill sizes="260px" />
-                <p data-placed={shot.said !== undefined || undefined}>
-                  {shot.said && shot.wrong ? <Misspelt text={shot.said} word={shot.wrong} /> : (shot.caption ?? shot.said)}
-                </p>
-                {shot.caption ? (
-                  <span className={s.app}>
-                    <i />
-                    <i />
-                    <i />
-                    <b />
-                    <b />
-                  </span>
-                ) : null}
+                <p>{shot.caption}</p>
+                <span className={s.app}>
+                  <i />
+                  <i />
+                  <i />
+                  <b />
+                  <b />
+                </span>
               </>
             ) : (
               <span className={s.cropped} style={shot.at === undefined ? undefined : ({ "--at": shot.at / 100, "--kept": KEPT } as CSSProperties)}>
                 <Image src={PHOTO} alt="" fill sizes="(min-width: 1100px) 780px, 560px" />
               </span>
             )}
-            {shot.outside ? <em data-side={shot.side ?? "right"}>{shot.outside}</em> : null}
+            {shot.outside ? <em>{shot.outside}</em> : null}
           </div>
           <strong>{shot.title}</strong>
           <span>{shot.note}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The lengths of the sentences in a video where nothing is kept. */
+const SENTENCES = [5, 3, 7, 4, 6, 3, 5, 8, 4, 3, 6, 5, 4, 7, 3, 5];
+
+/** What goes wrong, on the source itself: lit is kept, dim is lost. */
+function Misses({ items }: { items: Miss[] }) {
+  return (
+    <ul className={`${s.wide} ${s.misses}`}>
+      {items.map((miss) => (
+        <li key={miss.title}>
+          <div className={s.scene} aria-hidden="true">
+            {"photo" in miss ? (
+              <>
+                <Image src={PHOTOS[miss.photo]} alt="" fill sizes="(min-width: 1100px) 510px, 100vw" />
+                <Kept at={[miss.at]} />
+                <em style={{ left: `${miss.outsideAt}%` }}>{miss.outside}</em>
+              </>
+            ) : "said" in miss ? (
+              <p>
+                <Misspelt text={miss.said} word={miss.wrong} />
+              </p>
+            ) : (
+              <>
+                <span className={s.off}>
+                  {SENTENCES.map((length, i) => (
+                    <i key={i} style={{ flexGrow: length }} />
+                  ))}
+                </span>
+                <strong>{miss.empty}</strong>
+              </>
+            )}
+          </div>
+          <h3>{miss.title}</h3>
+          <p>{miss.note}</p>
         </li>
       ))}
     </ul>
@@ -290,6 +335,7 @@ function Block({
   }
   if ("frame" in block) return <Frames {...block.frame} />;
   if ("shots" in block) return <Shots items={block.shots} />;
+  if ("misses" in block) return <Misses items={block.misses} />;
   if ("cta" in block) {
     return (
       <Link className={s.cta} href={block.cta.href as Route}>
@@ -308,6 +354,25 @@ function Block({
             </label>
           </li>
         ))}
+      </ul>
+    );
+  }
+  if ("offers" in block) {
+    return (
+      <ul className={`${s.wide} ${s.offers}`}>
+        {block.offers.map((offer) => {
+          const plan = PLANS[offer.plan];
+          return (
+            <li key={offer.plan} data-closed={!plan.open || undefined}>
+              <h3>{plan.name}</h3>
+              <p className={s.price}>
+                {euros(plan.price, locale)} <span>{offer.per}</span>
+              </p>
+              <p className={s.gives}>{offer.gives}</p>
+              <p>{offer.note}</p>
+            </li>
+          );
+        })}
       </ul>
     );
   }
