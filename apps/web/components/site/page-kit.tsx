@@ -6,9 +6,13 @@ import Image from "next/image";
 import type { Route } from "next";
 
 import { FaqJsonLd } from "@/components/marketing/json-ld";
-import { getLandingJson, getPages, START_URL, type SiteLocale } from "@/content/pages";
+import { fill } from "@/content";
+import { getLandingJson, getPages, START_URL, type PagesCopy, type SiteLocale } from "@/content/pages";
+import { PLANS } from "@/content/plans";
 import { SITE } from "@/lib/site";
 
+import { ClipFrames } from "./clip-frames";
+import counts from "./pricing-counts.module.css";
 import { PricingPlans } from "./pricing-plans";
 import kit from "./page-kit.module.css";
 import { SitePage } from "./site-chrome";
@@ -48,14 +52,14 @@ function SectionHead({
   titleB,
   id,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   titleA: string;
   titleB?: string;
   id?: string;
 }) {
   return (
     <div className={kit.sectionHead}>
-      <p className={kit.eyebrow}>{eyebrow}</p>
+      {eyebrow ? <p className={kit.eyebrow}>{eyebrow}</p> : null}
       <h2 className={kit.h2} id={id}>
         {titleA}
         {titleB ? (
@@ -251,6 +255,74 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
 
 /* ───────── Pricing ───────── */
 
+type PricingPageCopy = PagesCopy["pricingPage"];
+
+/** What uses up a clip and what does not: one line each, the answer at the end of the line. */
+function Counts({ copy }: { copy: PricingPageCopy }) {
+  return (
+    <table className={counts.table}>
+      <thead>
+        <tr>
+          <th scope="col">{copy.countsCols[0]}</th>
+          <th scope="col">{copy.countsCols[1]}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {copy.counts.map((row) => (
+          <tr key={row.case}>
+            <th scope="row">
+              {row.case}
+              <span>{row.why}</span>
+            </th>
+            <td>
+              <span className={counts.count} data-counted={row.clips > 0 ? "" : undefined}>
+                <ClipFrames lit={row.clips} total={1} columns={1} />
+                {row.clips} {row.clips > 0 ? copy.countsUnit.one : copy.countsUnit.none}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Three invented months, drawn at one scale: a frame is a clip in every row. */
+function Months({ copy }: { copy: PricingPageCopy }) {
+  return (
+    <ul className={counts.months}>
+      {copy.months.map((month) => {
+        const plan = PLANS[month.plan as "starter" | "pro"];
+        const rows = plan.clips / month.groups;
+        return (
+          <li key={month.who}>
+            <div>
+              <h3 className={kit.h3}>{month.who}</h3>
+              <p className={kit.body}>{month.body}</p>
+            </div>
+            <div className={counts.month}>
+              <div className={counts.groups}>
+                {Array.from({ length: month.groups }, (_, index) => (
+                  <span key={index} className={counts.group}>
+                    <ClipFrames lit={rows} columns={Math.min(rows, month.columns)} />
+                    <span>
+                      {month.group} {index + 1}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <p className={counts.plan}>
+                {fill(copy.monthsPlan, { plan: plan.name, clips: plan.clips })}
+                {plan.open ? null : <span> ({copy.monthsClosed})</span>}
+              </p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function PricingPage({ locale }: { locale: SiteLocale }) {
   const { pricingPage } = getPages(locale);
   const { pricing } = getLandingJson(locale);
@@ -264,24 +336,20 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
         contactEmail={SITE.contactEmail}
         headingLevel="h1"
       />
-      <section className={`${kit.section} ${kit.twoLists}`}>
-        <div>
-          <p className={kit.eyebrow}>{pricingPage.examplesEyebrow}</p>
-          <h2 className={kit.h2Small}>{pricingPage.examplesTitle}</h2>
-          <dl className={kit.kv}>
-            {pricingPage.examples.map((example) => (
-              <div key={example.label}>
-                <dt>{example.label}</dt>
-                <dd>{example.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div>
-          <p className={kit.eyebrow}>{pricingPage.rulesEyebrow}</p>
-          <h2 className={kit.h2Small}>{pricingPage.rulesTitle}</h2>
-          <RuledList items={pricingPage.rules} />
-        </div>
+      <section className={`${kit.section} ${counts.split}`} id="counts" aria-labelledby="counts-title">
+        <SectionHead titleA={pricingPage.countsTitleA} titleB={pricingPage.countsTitleB} id="counts-title" />
+        <Counts copy={pricingPage} />
+      </section>
+      <section className={kit.section} aria-labelledby="months-title">
+        <SectionHead titleA={pricingPage.monthsTitleA} titleB={pricingPage.monthsTitleB} id="months-title" />
+        <Months copy={pricingPage} />
+        <p className={kit.note}>{pricingPage.monthsNote}</p>
+      </section>
+      <section className={kit.section} aria-labelledby="rules-title">
+        <h2 id="rules-title" className={kit.h2Small}>
+          {pricingPage.rulesTitle}
+        </h2>
+        <RuledList items={pricingPage.rules} />
       </section>
     </SitePage>
   );

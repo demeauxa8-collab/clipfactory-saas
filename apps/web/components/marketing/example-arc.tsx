@@ -46,7 +46,7 @@ export function ExampleArc() {
             Final montage
           </p>
           <p className="mt-1 text-sm font-medium tabular-nums">
-            40 s vertical clip · captions burned · score 91/100
+            vertical clip · captions burned
           </p>
         </div>
         <div className="font-mono text-2xl font-bold tabular-nums text-[var(--color-brand)]">

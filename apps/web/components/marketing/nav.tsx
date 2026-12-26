@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { Container } from "@/components/ui/container";
 import { Button } from "@/components/ui/button";
-import { NAV_PRIMARY, SITE } from "@/lib/site";
+import { SITE } from "@/lib/site";
+
+const NAV_PRIMARY = [
+  { href: "/en/how-it-works", label: "How it works" },
+  { href: "/en/who-its-for", label: "Who it is for" },
+  { href: "/en/pricing", label: "Pricing" },
+  { href: "/en/compare", label: "Compare" },
+  { href: "/en/about", label: "About" },
+] as const;
 
 export function MarketingNav() {
   return (

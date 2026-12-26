@@ -114,24 +114,42 @@ export function euros(amount: number, locale: SiteLocale): string {
 const viewsFor = (price: number, locale: SiteLocale) =>
   new Intl.NumberFormat(PRINTED[locale]).format(Math.floor(price / 0.9) * 1000).replace(/\u202f/g, "\u00a0");
 
-/** The free trial in one breath, and in one sentence: its size is one number in plans.ts. */
+/** The free trial in two words, in one breath and in one sentence: its size is one number in plans.ts. */
 const trialWords = (clips: number, locale: SiteLocale): Facts =>
   locale === "fr"
     ? {
+        trialCount: clips > 1 ? `${clips} clips` : "1 clip",
+        trialSeen: clips > 1 ? `Tu les vois en entier, avec notre nom sur l’image` : "Tu le vois en entier, avec notre nom sur l’image",
         trialOffer: clips > 1 ? `${clips} clips offerts, sans carte` : "Un clip offert, sans carte",
         trialLine: clips > 1 ? `Les ${clips} premiers clips sont offerts, sans carte.` : "Le premier clip est offert, sans carte.",
       }
     : {
+        trialCount: clips > 1 ? `${clips} clips` : "1 clip",
+        trialSeen: clips > 1 ? "You watch them in full, with our name on the picture" : "You watch it in full, with our name on the picture",
         trialOffer: clips > 1 ? `${clips} free clips, no card` : "One free clip, no card",
         trialLine: clips > 1 ? `Your first ${clips} clips are free, no card needed.` : "Your first clip is free, no card needed.",
       };
 
 const cents = (amount: number) => Math.round(amount * 100) / 100;
 
+const WEEKS_A_MONTH = 52 / 12;
+
+/** What a month of clips means for somebody who posts: "about 3 clips a week". */
+export function rhythm(clips: number, locale: SiteLocale): string {
+  const perWeek = clips / WEEKS_A_MONTH;
+  if (perWeek > 7) return locale === "fr" ? "plus d’un clip par jour" : "more than a clip a day";
+  const count = Math.max(1, Math.round(perWeek));
+  return locale === "fr"
+    ? `environ ${count} clip${count > 1 ? "s" : ""} par semaine`
+    : `about ${count} clip${count > 1 ? "s" : ""} a week`;
+}
+
 const planFacts = (name: string, plan: PaidPlan, locale: SiteLocale): Facts => ({
   [`${name}Name`]: plan.name,
   [`${name}Price`]: euros(plan.price, locale),
   [`${name}Clips`]: plan.clips,
+  [`${name}Rhythm`]: rhythm(plan.clips, locale),
+  [`${name}Videos`]: plan.videosAtOnce,
   [`${name}PerClip`]: euros(cents(plan.price / plan.clips), locale),
   [`${name}Open`]: plan.open,
 });

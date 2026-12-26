@@ -357,7 +357,7 @@
               ],
               [
                 "Un clip",
-                "{{#twoVersions}}Ses deux versions comptent pour un{{/twoVersions}}{{^twoVersions}}Un crédit, quelle que soit la durée de la vidéo{{/twoVersions}}"
+                "{{#twoVersions}}Ses deux versions comptent pour un{{/twoVersions}}{{^twoVersions}}Un seul, quelle que soit la durée de la vidéo{{/twoVersions}}"
               ],
               [
                 "Une vidéo sans clip",

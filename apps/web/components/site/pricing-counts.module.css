@@ -1,0 +1,163 @@
+/* Second half of the pricing page: what uses up a clip, and three months drawn
+   at one scale. Tokens come from page-kit.module.css. */
+
+.split {
+  display: grid;
+  gap: 48px;
+}
+
+.split > div:first-child {
+  margin-bottom: 0;
+}
+
+/* ── What counts ── */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table thead th {
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--kit-line);
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+
+.table thead th:last-child,
+.table td {
+  text-align: right;
+}
+
+.table tbody th {
+  padding: 22px 24px 22px 0;
+  color: var(--kit-text);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.table tbody th span {
+  display: block;
+  max-width: 52ch;
+  margin-top: 6px;
+  color: var(--kit-muted);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.table tbody tr > * {
+  border-bottom: 1px solid var(--kit-line-soft);
+  vertical-align: middle;
+}
+
+.table .count {
+  --frame: 18px;
+  --lit: var(--kit-accent);
+  --unlit: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--kit-muted);
+  font-size: 1.125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table .count[data-counted] {
+  color: var(--kit-text);
+  font-weight: 620;
+}
+
+/* Not counted: the frame stays, empty. */
+.table .count:not([data-counted]) i {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+/* ── Three months ── */
+
+.months {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--kit-line);
+  list-style: none;
+}
+
+.months > li {
+  display: grid;
+  gap: 28px;
+  padding: 36px 0;
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.months h3 {
+  font-size: 1.25rem;
+}
+
+.months p {
+  max-width: 46ch;
+}
+
+.month {
+  --frame: 19px;
+  --frame-gap: 5px;
+  --lit: var(--kit-text);
+}
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 22px;
+}
+
+.group {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+}
+
+.month .plan {
+  margin: 20px 0 0;
+  font-weight: 600;
+}
+
+.plan span {
+  color: var(--kit-muted);
+  font-weight: 400;
+}
+
+@media (min-width: 980px) {
+  .split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(56px, 7vw, 112px);
+    align-items: start;
+  }
+
+  .split > div:first-child {
+    position: sticky;
+    top: 40px;
+  }
+
+  .months > li {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(56px, 7vw, 112px);
+    padding: 48px 0;
+  }
+
+  .month {
+    --frame: 26px;
+    --frame-gap: 6px;
+  }
+
+  .groups {
+    gap: 20px 32px;
+  }
+}

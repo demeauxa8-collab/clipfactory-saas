@@ -10,7 +10,7 @@ export function BeforeAfter() {
       bullets: [
         "Often picks loud sentences only",
         "Same style of output for every series goal",
-        "One score, little explanation",
+        "A list to sort, little explanation",
         "May miss what happens on screen",
         "Usually cuts one continuous timestamp",
       ],

@@ -28,7 +28,7 @@ const ROWS: Row[] = [
   {
     label: "Explains why each clip belongs",
     clipfactory: { kind: "yes" },
-    transcriptClipper: { kind: "no", note: "often just one score" },
+    transcriptClipper: { kind: "no", note: "often a list to sort" },
     manualEditor: { kind: "no", note: "depends on the person" },
   },
   {
@@ -56,8 +56,8 @@ const ROWS: Row[] = [
     manualEditor: { kind: "yes" },
   },
   {
-    label: "Simple video-minute pricing",
-    clipfactory: { kind: "yes", note: "1 credit = 1 source minute" },
+    label: "Priced per delivered clip",
+    clipfactory: { kind: "yes", note: "two versions, counted once" },
     transcriptClipper: { kind: "text", value: "Often bundled" },
     manualEditor: { kind: "no", note: "time-based labor" },
   },

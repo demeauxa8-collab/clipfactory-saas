@@ -1,78 +1,66 @@
 import type { Metadata } from "next";
-import { Container } from "@/components/ui/container";
-import { MarketingNav } from "@/components/marketing/nav";
-import { MarketingFooter } from "@/components/marketing/footer";
-import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 
-export const metadata: Metadata = {
-  title: "Changelog",
-  description: "What's new in ClipFactory.",
-  alternates: { canonical: "/changelog" },
-};
+import kit from "@/components/site/page-kit.module.css";
+import { SitePage } from "@/components/site/site-chrome";
+import { fillPage, siteFacts } from "@/content/fill";
+import { pageMetadata } from "@/lib/page-metadata";
 
-const ENTRIES: { date: string; title: string; body: string[] }[] = [
+export const metadata: Metadata = pageMetadata("fr", "/changelog", {
+  title: "Ce qui a changé",
+  description: "Les changements de ClipFactory, du plus récent au plus ancien : versions, styles de sous-titres, prix.",
+});
+
+const ENTRIES = [
   {
-    date: "2026-05-22",
-    title: "Story-first pipeline",
+    date: "Décembre 2026",
+    title: "Les prix se comptent en clips",
     body: [
-      "Long videos (≥ 5 min) now build a compact video map and detect narrative arcs across distant moments.",
-      "Clips can be multi-segment montages (setup → payoff) when the source has a story.",
-      "Vision runs in two passes: cheap on the whole video, deep only on the top 5 candidates.",
-      "Anti-hallucination guard verifies each transcript excerpt against the actual transcript.",
+      "Starter : {{starterClips}} clips par mois pour {{starterPrice}}.",
+      "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul.",
+      "Un essai gratuit, sans carte bancaire.",
     ],
   },
   {
-    date: "2026-05-21",
-    title: "Public beta launch",
+    date: "Décembre 2026",
+    title: "Deux versions, trois styles",
     body: [
-      "Starter plan at 29€ / month, 300 credits.",
-      "Campaign briefs: each job ties to an audience, niche, tone, goal.",
-      "Per-clip score with explicit breakdown.",
-      "EU hosting end to end.",
+      "Chaque clip est monté deux fois : la même histoire, deux débuts, deux textes. Tu gardes celui que tu préfères.",
+      "Trois styles de sous-titres : Brut, Étiquettes et Surligné.",
+      "La fiche de la vidéo se remplit toute seule, après une recherche sur les invités.",
+    ],
+  },
+  {
+    date: "Mai 2026",
+    title: "Des montages en plusieurs moments",
+    body: [
+      "Un clip peut relier deux passages éloignés de la vidéo : la question au début, la réponse bien plus loin.",
+      "Chaque phrase est retrouvée dans la transcription avant d’être coupée.",
     ],
   },
 ];
 
 export default function ChangelogPage() {
+  const entries = fillPage(ENTRIES, siteFacts("fr"), "fr");
   return (
-    <>
-      <BreadcrumbJsonLd
-        items={[
-          { name: "Home", href: "/" },
-          { name: "Changelog", href: "/changelog" },
-        ]}
-      />
-      <MarketingNav />
-      <main id="main-content" className="flex-1">
-        <Container className="max-w-3xl py-20">
-          <p className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">
-            Changelog
-          </p>
-          <h1 className="mt-2 text-4xl font-semibold tracking-tight md:text-5xl">
-            What&apos;s new.
-          </h1>
-
-          <ul className="mt-12 space-y-12">
-            {ENTRIES.map((e) => (
-              <li
-                key={e.date}
-                className="border-l-2 border-[var(--color-border)] pl-6"
-              >
-                <time className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                  {e.date}
-                </time>
-                <h2 className="mt-1 text-xl font-semibold">{e.title}</h2>
-                <ul className="mt-3 space-y-2 text-sm text-[var(--color-muted-foreground)]">
-                  {e.body.map((b, i) => (
-                    <li key={i}>· {b}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </Container>
-      </main>
-      <MarketingFooter />
-    </>
+    <SitePage locale="fr">
+      <header className={kit.hero}>
+        <h1 className={kit.h1}>Ce qui a changé.</h1>
+      </header>
+      <section className={kit.section}>
+        <ol className={kit.chapters}>
+          {entries.map((entry) => (
+            <li key={entry.title} className={kit.chapter}>
+              <p className={kit.chapterIndex}>{entry.date}</p>
+              <h2 className={kit.chapterTitle}>{entry.title}</h2>
+              <ul className={kit.points} style={{ marginTop: 0 }}>
+                {entry.body.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </SitePage>
   );
 }

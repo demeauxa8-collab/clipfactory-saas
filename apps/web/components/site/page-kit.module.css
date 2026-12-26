@@ -330,7 +330,7 @@
 }
 
 .chapterIndex span {
-  color: var(--kit-accent);
+  color: var(--kit-accent-text);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.8125rem;
   font-weight: 600;

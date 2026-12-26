@@ -23,7 +23,7 @@ Cody Board photos above (same recording session), used by the hero film strip.
 studio, Pexels License), cut on 2026-12-24. Nobody is in them: they carry the
 words of invented examples.
 
-The clips in `../looks/` are rendered by ClipFactory's own renderer from an
+The clips and pictures in `../looks/` (both languages) are rendered by ClipFactory's own renderer from an
 invented story, over two crops of `studio-wide.jpg` and `studio-host.jpg` (Cody
 Board, Unsplash License) where nobody is in the frame. They have no sound.
 

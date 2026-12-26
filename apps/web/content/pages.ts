@@ -1,3 +1,4 @@
+import { fillPage, siteFacts } from "./fill";
 import landingEn from "./landing.en.json";
 import landingFr from "./landing.fr.json";
 import pagesEn from "./pages.en.json";
@@ -7,16 +8,15 @@ export type SiteLocale = "fr" | "en";
 export type PagesCopy = typeof pagesFr;
 export type LandingJson = typeof landingFr;
 
-const PAGES: Record<SiteLocale, PagesCopy> = { fr: pagesFr, en: pagesEn as PagesCopy };
-const LANDING: Record<SiteLocale, LandingJson> = { fr: landingFr, en: landingEn as LandingJson };
-
-export function getPages(locale: SiteLocale): PagesCopy {
-  return PAGES[locale];
+/** The written texts, once each, with the prices and features of today in place. */
+function withFacts<T>(written: Record<SiteLocale, T>) {
+  const ready: Partial<Record<SiteLocale, T>> = {};
+  return (locale: SiteLocale): T => (ready[locale] ??= fillPage(written[locale], siteFacts(locale), locale));
 }
 
-export function getLandingJson(locale: SiteLocale): LandingJson {
-  return LANDING[locale];
-}
+// Typed on purpose: tsc fails here when an English file drifts from the French one.
+export const getPages = withFacts<PagesCopy>({ fr: pagesFr, en: pagesEn });
+export const getLandingJson = withFacts<LandingJson>({ fr: landingFr, en: landingEn });
 
 /** Public URL of every marketing page, per language. French lives at the root. */
 export const SITE_ROUTES = {

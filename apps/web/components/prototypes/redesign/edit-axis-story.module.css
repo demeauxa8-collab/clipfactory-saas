@@ -337,7 +337,7 @@
   white-space: nowrap;
 }
 
-.sourceScore {
+.sourcePlace {
   display: grid;
   width: 38px;
   height: 38px;
@@ -2384,7 +2384,7 @@
     font-size: 0.61rem;
   }
 
-  .sourceScore {
+  .sourcePlace {
     width: 32px;
     height: 32px;
     font-size: 0.65rem;

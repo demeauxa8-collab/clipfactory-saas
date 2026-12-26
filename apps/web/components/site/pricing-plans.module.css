@@ -60,6 +60,11 @@
   color: rgba(246, 246, 248, 0.6);
 }
 
+.top {
+  display: flex;
+  flex-direction: column;
+}
+
 .names {
   display: flex;
   align-items: center;
@@ -149,13 +154,14 @@
   outline-offset: 3px;
 }
 
-.ctaPrimary {
+/* Two classes: the page's own link rule would otherwise hand it the card's grey-white, under 4.5:1. */
+.card .ctaPrimary {
   background: var(--accent);
   color: #fff;
 }
 
-.ctaPrimary:hover {
-  background: #1a82ec;
+.card .ctaPrimary:hover {
+  background: #0068d1;
 }
 
 .ctaOutline {
@@ -176,6 +182,7 @@
 
 .list {
   display: grid;
+  align-content: start;
   gap: 13px;
   margin: 30px 0 0;
   padding: 26px 0 0;
@@ -226,8 +233,15 @@
 }
 
 .meter {
+  --lit: var(--ink);
+  --unlit: rgba(17, 17, 20, 0.1);
   margin-top: auto;
   padding-top: 34px;
+}
+
+.featured .meter {
+  --lit: var(--accent);
+  --unlit: rgba(246, 246, 248, 0.16);
 }
 
 .meterRow {
@@ -235,7 +249,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: 0.8125rem;
+  margin: 0 0 12px;
+  font-size: 0.875rem;
 }
 
 .meterRow span {
@@ -247,35 +262,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.track {
-  height: 4px;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(17, 17, 20, 0.1);
-}
-
-.featured .track {
-  background: rgba(246, 246, 248, 0.16);
-}
-
-.track i {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--ink);
-  transform-origin: left center;
-}
-
-.featured .track i {
-  background: var(--accent);
-}
-
-/* A made-to-measure plan has no fixed quota: a dashed track, nothing to fill. */
-.trackOpen {
-  background: repeating-linear-gradient(90deg, rgba(17, 17, 20, 0.22) 0 6px, transparent 6px 12px);
-}
-
 .rule {
   max-width: 1280px;
   margin: 28px auto 0;
@@ -284,7 +270,29 @@
   line-height: 1.5;
 }
 
+/* The code, the offer, the list and the frames start at the same height on every card of a row. */
 @media (min-width: 900px) {
+  .card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    gap: 0;
+  }
+  .summary {
+    margin-bottom: 26px;
+  }
+  .cta {
+    margin-top: auto;
+  }
+  .meter {
+    align-self: end;
+  }
+  .cards {
+    row-gap: 0;
+  }
+  .cards[data-count="4"] .card:nth-child(n + 3) {
+    margin-top: 16px;
+  }
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -310,5 +318,8 @@
 @media (min-width: 1240px) {
   .cards[data-count="4"] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cards[data-count="4"] .card:nth-child(n + 3) {
+    margin-top: 0;
   }
 }

@@ -36,11 +36,9 @@ export type EditAxisMoment = {
   id: string;
   label: string;
   atSeconds: number;
-  score: number;
   frame: string;
   quote: string;
   reason: string;
-  breakdown: readonly (readonly [string, number])[];
 };
 
 type ProductState = "analyzing" | "ready" | "empty" | "error";
@@ -200,7 +198,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                     <strong>{moment.label}</strong>
                     <span>{moment.quote}</span>
                   </span>
-                  <span className={styles.sourceScore}>{moment.score}</span>
+                  <span className={styles.sourcePlace}>{index + 1}</span>
                 </motion.button>
               ))}
             </div>
@@ -1114,8 +1112,8 @@ export function EditAxisStory({
       <StoryAssembly moments={moments} />
       <DeliverableBento
         copy={copy.deliverable}
-        frameAlt={copy.hero.sourceAlt}
         locale={copy.locale as SiteLocale}
+        frameAlt={copy.hero.sourceAlt}
       />
       <CampaignSection moments={moments} />
       <WorkflowSection moments={moments} />
