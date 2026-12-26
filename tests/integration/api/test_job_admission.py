@@ -20,7 +20,7 @@ pytestmark = pytest.mark.asyncio
 def payload(account):
     return JobCreate(
         campaign_id=str(account[1]),
-        source_url="https://youtu.be/test",
+        source_url="https://youtu.be/source00001",
         target_clip_count=3,
     )
 
@@ -47,6 +47,29 @@ async def test_simultaneous_admissions_respect_concurrency_limit(
         if isinstance(result, jobs.JobError)
     )
     enqueue.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/@quelquun/videos",
+        "https://www.youtube.com/playlist?list=PL1234567890",
+        "https://www.youtube.com/",
+        "https://youtu.be/trop-court",
+        "https://www.twitch.tv/videos/1234567890",
+        "https://example.com/video.mp4",
+        "http://127.0.0.1/watch?v=dQw4w9WgXcQ",
+    ],
+)
+async def test_anything_but_one_video_is_refused_before_it_takes_a_turn(db_pool, account, link):
+    """The worker would open every video of a channel, while everybody waits."""
+    wrong = JobCreate(source_url=link, target_clip_count=1)
+    async with db_pool.acquire() as conn:
+        with pytest.raises(jobs.JobError) as refused:
+            await jobs.create_job(conn, user_id=str(account[0]), payload=wrong)
+        assert refused.value.code == "unsupported_source"
+        assert await conn.fetchval("select count(*) from jobs") == 0
+        assert await conn.fetchval("select count(*) from campaigns") == 1
 
 
 async def test_a_video_is_accepted_while_redis_is_down(db_pool, account, monkeypatch):

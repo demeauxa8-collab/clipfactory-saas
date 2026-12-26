@@ -2,25 +2,11 @@
 
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 import asyncpg
 
 from ..schemas import SeriesCreate, SeriesOut
 from . import credits as credits_svc
 from . import jobs as jobs_svc
-from . import video_links
-
-
-def _canonical_video_url(url: str) -> str:
-    if urlparse(url).hostname not in video_links.YOUTUBE_HOSTS:
-        raise jobs_svc.JobError("unsupported_source", "Use YouTube video URLs for every source.")
-    if video_links.youtube_id(url) is None:
-        raise jobs_svc.JobError(
-            "unsupported_source",
-            "Use links to individual YouTube videos, not channels or playlists.",
-        )
-    return video_links.plain(url)
 
 
 def _share(balance: int, *, sources: int, asked: int) -> list[int]:
@@ -38,7 +24,7 @@ def _share(balance: int, *, sources: int, asked: int) -> list[int]:
 async def create_series(
     conn: asyncpg.Connection, *, user_id: str, payload: SeriesCreate
 ) -> SeriesOut:
-    urls = [_canonical_video_url(str(url)) for url in payload.source_urls]
+    urls = [jobs_svc.address_of_video(str(url)) for url in payload.source_urls]
     if len(set(urls)) != len(urls):
         raise jobs_svc.JobError("duplicate_source", "Each source video must be different.")
 
