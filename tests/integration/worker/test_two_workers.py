@@ -35,18 +35,23 @@ class Redis:
         pass
 
 
-async def somebody_with_a_video(pool, n: int) -> str:
+async def somebody_with_a_video(pool, n: int, *, paying=False, waited=0) -> str:
     """Accounts hold one video at a time: two at once are always of two people."""
     user = uuid4()
     async with pool.acquire() as conn:
         await conn.execute(
             "insert into auth.users (id, email) values ($1, $2)", user, f"person{n}@example.com")
+        if paying:
+            await conn.execute(
+                """insert into subscriptions (user_id, plan_code, status)
+                   values ($1, 'starter', 'active')""", user)
         campaign = await conn.fetchval(
             "insert into campaigns (user_id, name) values ($1, 'Test') returning id", user)
         return str(await conn.fetchval(
             """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
-                                 credits_estimated)
-               values ($1, $2, 'https://youtu.be/test', 1, 1) returning id""", user, campaign))
+                                 credits_estimated, queued_at)
+               values ($1, $2, 'https://youtu.be/test', 1, 1, now() - $3 * interval '1 minute')
+               returning id""", user, campaign, waited))
 
 
 async def take(pool, job_id: str, journal) -> bool:
@@ -120,6 +125,31 @@ async def test_every_video_is_made_once_and_as_many_at_a_time_as_there_are_worke
     assert max(most) == workers
     assert len(lost) >= workers - 1, "they never met on the same video: this test proves nothing"
     assert json.loads(await redis.get(worker_status.STATUS_KEY))["state"] == "ready"
+
+
+async def test_two_workers_have_one_old_trial_an_hour_between_them(db_pool, loops):
+    """They choose at the same instant: the second goes to a customer, not to a trial of its own."""
+    trials = [await somebody_with_a_video(db_pool, n, waited=180 - n) for n in range(3)]
+    customers = [await somebody_with_a_video(db_pool, n, paying=True) for n in range(3, 7)]
+    started, first, both_chose = [], iter(range(2)), asyncio.Barrier(2)
+
+    async def make(pool, job_id, *, attempt_journal):
+        if next(first, None) is not None:
+            await both_chose.wait()
+        if not await take(pool, job_id, attempt_journal):
+            return "not_queued"
+        started.append(job_id)
+        await asyncio.sleep(0.05)
+        await end(pool, job_id, "completed")
+        return None
+
+    async with loops(2, make):
+        while len(started) < 7:
+            await asyncio.sleep(0.01)
+    assert started[0] == trials[0]
+    assert sorted(started[1:5]) == sorted(customers)
+    # No customer is waiting any more: the other trials follow, with no hour between them.
+    assert sorted(started[5:]) == sorted(trials[1:])
 
 
 async def test_the_outage_one_met_holds_the_others(db_pool, loops, monkeypatch):

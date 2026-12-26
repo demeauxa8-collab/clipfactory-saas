@@ -30,16 +30,22 @@ JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
 REDIS_TIMEOUT_SECONDS = 5.0
 
 # Customers with a paid plan first: a burst of free trials must not make them wait. A
-# trial that has waited two hours takes its turn like them, or it could wait for ever.
+# trial that has waited two hours goes before them, or a busy day could keep it waiting for
+# ever, but only one in an hour: those sent together grow old together.
 # Then first come, first served, except a video already restarted twice: it may be
 # what stops the worker, so the others go first. The API counts places in this order
 # (videos_ahead).
 NEXT_SINGLE_JOB_SQL = """
+    with paying as (
+      select user_id from subscriptions where status in ('trialing', 'active')
+    )
     select j.id from jobs j
      where j.status = 'queued' and j.series_id is null
-     order by (j.queued_at < now() - interval '2 hours' or exists (
-         select 1 from subscriptions s
-          where s.user_id = j.user_id and s.status in ('trialing', 'active')
+     order by (j.user_id in (select user_id from paying) or (
+         j.queued_at < now() - interval '2 hours' and not exists (
+           select 1 from jobs made
+            where made.started_at > now() - interval '1 hour'
+              and made.user_id not in (select user_id from paying))
        )) desc, j.retry_count > 1, j.queued_at, j.id
      limit 1
 """
