@@ -101,6 +101,7 @@ function SiteHeader({
           <MobileMenu
             links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
             homeHref={SITE_ROUTES.home[locale]}
+            startHref={START_URL}
             languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
             labels={{
               open: landing.nav.menuOpen,

@@ -52,7 +52,8 @@ export type SiteRouteKey = keyof typeof SITE_ROUTES;
 export type SeoRouteKey = keyof typeof SEO_ROUTES;
 
 export const LOGIN_URL = "/login";
-export const START_URL = "/login?next=/app/campaigns/new";
+/** Where every start button leads: the app opens on “paste a video”. */
+export const START_URL = "/login?next=/app";
 
 export function otherSiteLocale(locale: SiteLocale): SiteLocale {
   return locale === "fr" ? "en" : "fr";

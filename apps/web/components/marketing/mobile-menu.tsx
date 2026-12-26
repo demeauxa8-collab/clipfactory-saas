@@ -33,6 +33,8 @@ const DEFAULT_LABELS: MobileMenuLabels = {
 };
 
 type MobileMenuProps = {
+  /** Where the start button leads. */
+  startHref: string;
   labels?: MobileMenuLabels;
   /** Home page the in-page anchors belong to ("/" or "/en"). */
   homeHref?: string;
@@ -43,7 +45,7 @@ type MobileMenuProps = {
   links?: { href: string; label: string }[];
 };
 
-export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHref = "/pricing", languageLink, links }: MobileMenuProps = {}) {
+export function MobileMenu({ startHref, labels = DEFAULT_LABELS, homeHref = "/", pricingHref = "/pricing", languageLink, links }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
   const followingLink = useRef(false);
   function follow() { followingLink.current = true; setOpen(false); }
@@ -71,7 +73,7 @@ export function MobileMenu({ labels = DEFAULT_LABELS, homeHref = "/", pricingHre
               <Link href={languageLink.href as Route} hrefLang={languageLink.lang} lang={languageLink.lang} onClick={follow}>{languageLink.label} <ArrowUpRight aria-hidden="true" /></Link>
             ) : null}
           </nav>
-          <Link href="/app/campaigns/new" onClick={follow} className={styles.cta}>{labels.start} <ArrowUpRight aria-hidden="true" /></Link>
+          <Link href={startHref as Route} onClick={follow} className={styles.cta}>{labels.start} <ArrowUpRight aria-hidden="true" /></Link>
         </DialogContent>
       </Dialog>
     </div>

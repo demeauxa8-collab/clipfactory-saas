@@ -3,7 +3,7 @@
 // nowhere, a sentence about a feature that is off.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { findGuide, GUIDES, listedPages, SEARCH_PAGES } from "@/content/articles";
@@ -15,7 +15,7 @@ import landingFr from "@/content/landing.fr.json";
 import { LIVE } from "@/content/launch";
 import pagesEn from "@/content/pages.en.json";
 import pagesFr from "@/content/pages.fr.json";
-import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES } from "@/content/pages";
+import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, START_URL } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
 import { shareImage } from "@/lib/page-metadata";
@@ -83,7 +83,21 @@ test("every link of the texts leads somewhere", () => {
     const [path] = link.split(/[?#]/) as [string];
     if (path.startsWith("/media/looks/")) assert.ok(existsSync(`${WEB}public${path}/a-brut.mp4`), `${link}: no clips there`);
     else assert.ok(known.has(path) || existsSync(`${WEB}public${path}`), `${link} leads nowhere`);
+    if (path === "/login") assert.ok([path, START_URL].includes(link), `${link} is not where a newcomer starts`);
   }
+});
+
+test("no start button leads to the form that asks for a campaign name", () => {
+  const live = [
+    ...["content", "components/site"].flatMap((folder) =>
+      readdirSync(`${WEB}${folder}`, { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.(json|tsx?)$/.test(file))
+        .map((file) => `${folder}/${file}`),
+    ),
+    "components/marketing/mobile-menu.tsx",
+    "components/prototypes/redesign/apple-edit-axis.tsx",
+  ];
+  assert.deepEqual(live.filter((file) => readFileSync(`${WEB}${file}`, "utf8").includes("/app/campaigns/new")), []);
 });
 
 test("a feature that is off leaves no trace in the texts", () => {

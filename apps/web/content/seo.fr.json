@@ -20,7 +20,7 @@
     "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà à quoi ça ressemble, sur une histoire inventée.",
     "cta": {
       "label": "{{#trial}}Essayer avec une vidéo{{/trial}}{{^trial}}Commencer{{/trial}}",
-      "href": "/login?next=/app/campaigns/new",
+      "href": "/login?next=/app",
       "note": "{{#trial}}{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus.{{/trial}}{{^trial}}{{starterPrice}} par mois, sans engagement.{{/trial}}"
     },
     "demo": {
@@ -612,7 +612,7 @@
           {
             "cta": {
               "label": "{{#trial}}Lui faire passer le test{{/trial}}{{^trial}}Voir les tarifs{{/trial}}",
-              "href": "{{#trial}}/login?next=/app/campaigns/new{{/trial}}{{^trial}}/tarifs{{/trial}}"
+              "href": "{{#trial}}/login?next=/app{{/trial}}{{^trial}}/tarifs{{/trial}}"
             }
           }
         ]
