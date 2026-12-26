@@ -29,6 +29,7 @@ example. A definition alone is a section of another page, not a page.
 | Structured data | `components/marketing/json-ld.tsx`, `lib/plan-offers.ts` |
 | Sitemap, `llms.txt` | `app/sitemap.ts`, `app/llms.txt/route.ts`, both from `content/articles.ts` |
 | Share images | `public/media/share/<slug>.jpg`, drawn by `scripts/share-images.mjs` |
+| IndexNow | `scripts/indexnow.mjs`, its key in `public/<key>.txt` |
 
 No price, no number of clips and no length of video is written by hand: texts say `{{starterPrice}}`,
 `{{starterClips}}`, `{{starterLongest}}`. A sentence about a feature sits between `{{#name}}` and `{{/name}}` and
@@ -63,6 +64,23 @@ language only when it exists (`twin`). English pages are written in English for 
 After a change of title or of the demo, start the built site, then
 `node scripts/share-images.mjs http://localhost:3100 /clipping-ia /guides/clipper-un-podcast` (one or more addresses).
 Each picture is the page's own title and demo, so two pages never share the same card.
+
+## Telling search engines
+
+Bing, Yandex, Naver, Seznam, Yep and Amazon read IndexNow: one message lists the pages that are new or have changed.
+Google does not read it and goes through Search Console, by hand. The message is sent by a person, once the live site
+has been checked:
+
+```sh
+cd apps/web
+node scripts/indexnow.mjs                      # what would be sent, for every page
+node scripts/indexnow.mjs --send               # sends it: after a redesign
+node scripts/indexnow.mjs --send --since 2027-01-05    # only the guides dated from that day on
+node scripts/indexnow.mjs --send /tarifs /faq          # only these
+```
+
+It refuses to send while the live site does not serve the key. The key is public by design. To replace it, rename the
+file and its content together. Announce a page when it changes, not every day.
 
 ## What the tests hold
 
