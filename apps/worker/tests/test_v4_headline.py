@@ -254,9 +254,17 @@ def test_a_false_text_goes_and_one_that_smells_of_a_machine_comes_last():
             }
         ]
     }
-    ranked = h.pick_parse(payload, texts, seed=3)
-    assert ranked["a"] == ["quatre", "trois", "deux"]
-    assert ranked["b"] == texts["b"]  # forgotten by the reader: the writer's order
+    ranked, unread = h.pick_parse(payload, texts, seed=3)
+    assert ranked == {"a": ["quatre", "deux"], "b": []}
+    assert unread == {"a": ["trois"], "b": texts["b"]}  # nobody said whether they are true
+
+
+@pytest.mark.parametrize(
+    "said", [None, {}, {"clips": []}, {"clips": [{"id": "a", "machine": ["a"], "ordre": "ab"}]}]
+)
+def test_a_reader_who_puts_nothing_in_order_vouches_for_nothing(said):
+    texts = {"a": ["un", "deux"]}
+    assert h.pick_parse(said, texts, seed=3) == ({"a": []}, texts)
 
 
 def test_two_clips_of_a_batch_do_not_get_the_same_turn_of_phrase():

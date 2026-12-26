@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from structlog.testing import capture_logs
-from test_v4_run import M, Model
+from test_v4_run import Distracted, M, Model, silent_about_o2
 
 from app.models import JobContext
 from app.pipeline.failures import account_refused, provider_unavailable
@@ -281,9 +281,9 @@ class Behind:
 
     name = "openrouter"
 
-    def __init__(self, seed, silent_once=None):
-        self.model, self.dice, self.silent_once = Model(), random.Random(seed), silent_once
-        self.steps, self.asked = {}, 0
+    def __init__(self, seed, silent_once=None, model=None):
+        self.model, self.dice = model or Model(), random.Random(seed)
+        self.silent_once, self.steps, self.asked = silent_once, {}, 0
 
     async def think_json(self, *, system, user, **_):
         self.asked += 1
@@ -307,7 +307,7 @@ def attempt(open_door, provider):
     return [version.timeline for story in told for version in story.versions]
 
 
-@pytest.mark.parametrize("silent_once", [None, "title", "check"])
+@pytest.mark.parametrize("silent_once", [None, "title", "check", "pick"])
 def test_the_next_attempt_at_an_episode_asks_nobody_in_whatever_order_the_answers_came(
     open_door, ctx, silent_once
 ):
@@ -322,3 +322,36 @@ def test_the_next_attempt_at_an_episode_asks_nobody_in_whatever_order_the_answer
     assert attempt(open_door, third) == clips and third.asked == 0
     assert ctx.analysis_cost_usd == pytest.approx(known)
 
+
+def silent_about_every_clip(texts, clip):
+    return None
+
+
+@pytest.mark.parametrize("says", [silent_about_every_clip, silent_about_o2])
+def test_what_the_second_reader_was_asked_again_is_counted_and_never_bought_twice(
+    open_door, ctx, says
+):
+    """When it forgot every clip, the second question has the very words of the first."""
+    first, second = Behind(1, model=Distracted(says)), Behind(2)
+    clips = attempt(open_door, first)
+    paid, ctx.analysis_cost_usd = ctx.analysis_cost_usd, 0
+    assert len(first.model.shown) == 2 and paid == pytest.approx(first.asked / 100)
+    calls = ctx.model_trace["stages"]["editor"]["calls"]
+    assert [call["step"] for call in calls].count("pick") == 2
+    assert attempt(open_door, second) == clips and second.asked == 0
+    assert ctx.analysis_cost_usd == pytest.approx(paid)
+
+
+def test_after_an_outage_between_the_two_readings_only_the_second_is_bought(open_door):
+    class Gone(Distracted):
+        def pick(self, text):
+            if self.shown:
+                raise failure(402)
+            return super().pick(text)
+
+    with pytest.raises(Away):
+        attempt(open_door, Behind(1, model=Gone(silent_about_every_clip)))
+    back = Behind(2)
+    clips = attempt(open_door, back)
+    assert all(timeline["bands"] for timeline in clips)
+    assert [step for step, _ in back.model.asked] == ["pick", *["dress"] * len(clips)]

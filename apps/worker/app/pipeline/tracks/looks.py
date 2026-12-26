@@ -4,8 +4,8 @@ A look decides how everything is written on a clip, and nothing else. The cut, t
 voice and the sounds are the same under every one of them: a clip changes its look without being
 edited again, and a person chooses by looking at their own clip.
 
-Each takes one colour from the campaign, whatever it is: ``palette`` brings it to where it can be
-read. A look has its own colour for a campaign that gives none.
+Two of them take one colour from the campaign, whatever it is: ``palette`` brings it to where it
+can be read. They have their own for a campaign that gives none.
 """
 
 from __future__ import annotations
@@ -69,33 +69,17 @@ class Writing:
 
 @dataclass(frozen=True)
 class Look:
-    accent: Colour
     title: Writing            # the text at the top of the clip
     caption: Writing          # what is said
     hit: Writing              # the word that hits
     count: Writing            # what the clip counts, over the face
-    note: Writing             # what is between two stars
     card: Writing             # a sentence alone on the screen
+    note: Writing = Writing("bold", colour=YELLOW, squeeze=1.3)    # what is between two stars
+    accent: Colour = YELLOW
     seam: Strip | None = None    # under what has none, where one picture ends on another
-    together: int = 0         # about how many words are read at once. 0: as the timeline says
+    # About how many words are read at once. 0: those of the timeline, at its sizes and its places.
+    together: int = 0
 
-
-# Without a look a clip is written as its timeline says, sizes and places included.
-AS_WRITTEN = Look(
-    accent=YELLOW,
-    title=Writing("plain", shadow=None, leading=1.28, squeeze=1.25,
-                  strip=Strip(BLACK, pad=18, shade=160)),
-    caption=Writing("bold", squeeze=1.3),
-    hit=Writing("bold", squeeze=1.3, arrives="pop"),
-    count=Writing("bold", squeeze=1.3, arrives="pop"),
-    note=Writing("bold", colour="light", squeeze=1.3),
-    card=Writing("bold", 190, leading=1.06, tracking=-0.02, rows=7, left=110),
-)
-
-# White letters on a cream jumper, a white wall or the sky: 4.5 to 1 at least, where the shadow
-# of the raw style gives 2.
-_DEEPER = Shadow(halo=0.75, halo_blur=0.08)
-_TAPE = Strip(BLACK, pad=14, shade=210)
 
 _LABEL = Writing("bold", 80, "bare", INK, shadow=None, leading=1.40,
                  plate=Plate(WHITE, side=0.42, above=0.20, round=0.30, lifts=0.30))
@@ -107,20 +91,14 @@ _PAPER = Writing("paper", 72, "full", INK, shadow=None, leading=1.26,
                  strip=Strip(WHITE, pad=22, tall=226), marker=_MARKER)
 
 LOOKS: dict[str, Look] = {
-    # Filmed and written on a phone. For whoever posts every day.
+    # Filmed and written on a phone, a word or two at a time. For whoever posts every day.
     "brut": Look(
-        accent=YELLOW,
-        title=Writing("plain", 68, "full", shadow=None, leading=1.26, rows=3, squeeze=1.1,
-                      strip=replace(_TAPE, pad=22)),
-        caption=Writing("bold", 84, "bare", shadow=_DEEPER, squeeze=1.1),
-        hit=Writing("bold", 150, "bare", shadow=_DEEPER, squeeze=1.3, arrives="pop"),
-        count=Writing("bold", 150, "bare", shadow=_DEEPER, squeeze=1.3, arrives="pop"),
-        note=Writing("plain", 68, "full", colour="light", shadow=None, leading=1.26, rows=1,
-                     strip=_TAPE),
-        card=Writing("bold", 200, "bare", leading=1.06, tracking=-0.02, rows=7, squeeze=2,
-                     left=110),
-        seam=replace(_TAPE, tall=226),
-        together=2,
+        title=Writing("plain", shadow=None, leading=1.28, squeeze=1.25,
+                      strip=Strip(BLACK, pad=18, shade=160)),
+        caption=Writing("bold", squeeze=1.3),
+        hit=Writing("bold", squeeze=1.3, arrives="pop"),
+        count=Writing("bold", squeeze=1.3, arrives="pop"),
+        card=Writing("bold", 190, leading=1.06, tracking=-0.02, rows=7, left=110),
     ),
     # Labels: white for what is said, in the colour for what matters. For two people who answer
     # each other, and for what makes people laugh.
@@ -130,7 +108,6 @@ LOOKS: dict[str, Look] = {
         caption=replace(_LABEL, squeeze=1.1, arrives="pop"),
         hit=replace(_ON_ACCENT, size=116, arrives="slam"),
         count=replace(_ON_ACCENT, size=116, arrives="slam"),
-        note=replace(_LABEL, size=66, spelling="full", rows=1),
         card=replace(_ON_ACCENT, size=124, rows=7, squeeze=2),
         together=4,
     ),
@@ -142,15 +119,13 @@ LOOKS: dict[str, Look] = {
         hit=replace(_PAPER, size=120, spelling="bare", marker=None, plate=_MARKER,
                     arrives="stroke"),
         count=replace(_PAPER, size=120, strip=None, marker=None, plate=_MARKER, arrives="stroke"),
-        note=replace(_PAPER, size=66, rows=1, strip=Strip(WHITE, pad=18), marker=None),
         card=replace(_PAPER, size=116, leading=1.24, rows=7, squeeze=2,
                      strip=Strip(WHITE, pad=40)),
         seam=Strip(WHITE, pad=18),
         together=9,
     ),
 }
-# For a clip whose owner chose none. The renderer never takes it by itself: the editor writes it in
-# its timelines (v4/timeline.py).
+# For a clip whose owner chose none.
 DEFAULT = "brut"
 
 

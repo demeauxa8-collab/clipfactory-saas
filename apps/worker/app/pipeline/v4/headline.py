@@ -617,28 +617,29 @@ def _letters(value: Any, shown: Mapping[str, str]) -> list[str]:
 
 def pick_parse(
     payload: Any, texts: Mapping[str, Sequence[str]], *, seed: int
-) -> dict[str, list[str]]:
-    """For each clip, its texts from the best to the worst, without the false ones. Those that
-    smell of a machine come after all the others: a flat text is better, a false one is worse.
-    A clip the reader forgot keeps the writer's order."""
-    ranked = {name: list(of) for name, of in texts.items()}
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """For each clip, the texts the reader vouches for, from the best to the worst, and apart from
+    them those it forgot: one left out of the order may be false, and nobody said so. Those that
+    smell of a machine come after all the others: a flat text is better, a false one is worse."""
+    ranked: dict[str, list[str]] = {name: [] for name in texts}
+    unread = {name: list(of) for name, of in texts.items()}
     raw_clips = payload.get("clips") if isinstance(payload, dict) else None
     for raw in raw_clips if isinstance(raw_clips, list) else []:
         name = str(raw.get("id") or "") if isinstance(raw, dict) else ""
         if name not in ranked:
             continue
         shown = _shown(name, texts[name], seed)
-
         false, machine, order = (
             _letters(raw.get(key), shown) for key in ("faux", "machine", "ordre")
         )
-        order += [letter for letter in shown if letter not in order]
         ranked[name] = [
             shown[letter]
-            for letter in sorted(order, key=lambda letter: (letter in machine, order.index(letter)))
+            for letter in sorted(order, key=lambda letter: letter in machine)
             if letter not in false
         ]
-    return ranked
+        judged = {shown[letter] for letter in [*order, *false]}
+        unread[name] = [text for text in texts[name] if text not in judged]
+    return ranked, unread
 
 
 _MOULDS = (  # what makes two texts of a batch look alike, and the ranks it is worth losing for it

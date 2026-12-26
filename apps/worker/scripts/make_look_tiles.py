@@ -20,6 +20,7 @@ from app.pipeline.tracks import read_timeline, render_timeline
 from app.pipeline.tracks.looks import LOOKS
 from app.pipeline.tracks.texts import written
 from app.pipeline.tracks.timeline import HEIGHT, WIDTH
+from app.pipeline.v4.timeline import BIG_SIZE, CAPTION_SIZE, CAPTION_Y
 
 MEDIA = Path(__file__).resolve().parents[2] / "web" / "public" / "media"
 PHOTO = MEDIA / "podcast" / "studio-host.jpg"
@@ -66,13 +67,16 @@ def pictures(top: int) -> bytes:
 
 
 def timeline(look: str) -> dict:
+    """As the editor writes one: the raw look takes its sizes and its places from there."""
     captions = []
     for turn in (0, TURN_MS):
         ends = [at for at, _ in SAID[1:]] + [TURN_MS]
         for (at, words), until in zip(SAID, ends, strict=True):
+            hits = until == TURN_MS
             captions.append({
-                "at": turn + at, "until": turn + until, "y": 1370,
-                "text": " ".join(words), "style": "big" if until == TURN_MS else "word",
+                "at": turn + at, "until": turn + until, "y": CAPTION_Y,
+                "size": BIG_SIZE if hits else CAPTION_SIZE, "style": "big" if hits else "word",
+                "text": " ".join(words).rstrip(","),
                 "words": [{"at": turn + at + 160 * n, "text": word}
                           for n, word in enumerate(words)],
             })

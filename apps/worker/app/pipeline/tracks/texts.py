@@ -20,7 +20,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from .blocks import TOGETHER, Setting, height, leads, paint, pause, set_in, spelled, strain
 from .lettering import UNDER, WHITE, balanced, fitted, line, width
-from .looks import AS_WRITTEN, LOOKS, Arrival, Look, Palette, Writing, palette
+from .looks import DEFAULT, LOOKS, Arrival, Palette, Writing, palette
 from .timeline import HEIGHT, WIDTH, Band, Caption, Card, Message, Timeline
 
 # TikTok, Reels and Shorts lay their buttons over the right edge, in the lower half.
@@ -137,8 +137,8 @@ _OVERHEAD = 640
 _TOP, _SEAM, _GAP = 256, 960, 24
 # How tall a text may be: from the hair to the eyes or from the chin to what the applications
 # write under the clip, between two faces one above the other, next to another text that is there
-# already, and alone on the screen.
-_BESIDE_A_FACE, _BETWEEN_FACES, _BY_ANOTHER, _ALONE = 290, 226, 160, 900
+# already, over a note, and alone on the screen.
+_BESIDE_A_FACE, _BETWEEN_FACES, _BY_ANOTHER, _OVER_A_NOTE, _ALONE = 290, 226, 160, 140, 900
 # Nobody sees a shorter silence, nobody reads a shorter text, and a shorter one than that only
 # flickers. Then what it takes to say a word. In seconds.
 _SILENCE, _READ_IN, _BLINK, _SAID = 0.3, 0.4, 0.12, 0.2
@@ -148,12 +148,13 @@ _ONE_MORE, _TOO_FAST, _CUT_SHORT = 1.26, 3.0, 1.6
 
 
 class _Writer:
-    """What is said is written under the chin, where the timeline says. A look has its own place
-    for what the clip adds, a title, a count or a note, and for everything over two faces."""
+    """What is said is written under the chin, and a note under it, where the timeline says. A
+    look that cuts the sentences its own way has its own place for a title and for a count, and
+    for everything over two faces."""
 
     def __init__(self, timeline: Timeline) -> None:
-        self.timeline, self.dressed = timeline, timeline.look is not None
-        self.look: Look = LOOKS[timeline.look] if timeline.look else AS_WRITTEN
+        self.timeline, self.look = timeline, LOOKS[timeline.look or DEFAULT]
+        self.dressed = self.look.together > 0
         self.colours = palette(timeline.accent or self.look.accent)
         self.timed = any(caption.words for caption in timeline.captions)
         runs = [(two, [*run]) for two, run in groupby(
@@ -200,12 +201,13 @@ class _Writer:
         who says nothing."""
         ends = max((one.last for one in (*self.spoken, *self.timeline.cards,
                                          *self.timeline.messages)), default=self.timeline.frames)
-        texts = [*map(self._title, self.timeline.bands), *(
-            self._screen([caption]) for caption in self.captions
-            if self._kind(caption) not in _SPOKEN)]
-        texts = [replace(text, last=ends) if text.kind == "count" and text.first < ends < text.last
-                 else text for text in texts]
-        texts.sort(key=lambda text: text.kind == "note")
+        counts = [self._screen([caption]) for caption in self.captions
+                  if self._kind(caption) == "count"]
+        counts = [replace(text, last=ends) if text.first < ends < text.last else text
+                  for text in counts]
+        notes = [self._screen([caption]) for caption in self.timeline.captions
+                 if self._kind(caption) == "note"]
+        texts = [*map(self._title, self.timeline.bands), *counts, *notes]
         placed: list[Text] = []
         for text in chain(*map(self._by_picture, map(self._on_a_cut, texts))):
             placed.append(self._clear_of(_during(text, placed), text))
@@ -266,23 +268,28 @@ class _Writer:
         return mode(heights) if heights else _LOWEST - _BESIDE_A_FACE / 2
 
     def _in_place(self, text: Text) -> Text:
-        """What is said goes under the chin, or between two faces."""
+        """What is said goes under the chin, or between two faces. It keeps to one row while there
+        is a note under it."""
+        others = _during(text, self.added)
         if self._pair(text.first):
-            return self._between(_during(text, self.added), text)
-        writing = getattr(self.look, text.kind)
-        text = replace(text, y=self.under_a_chin, tall=_BESIDE_A_FACE, writing=writing)
+            return self._between(others, text)
+        writing: Writing = getattr(self.look, text.kind)
+        tall, lowest = _BESIDE_A_FACE, float(_LOWEST)
+        for note in (one for one in others if one.kind == "note"):
+            tall, lowest = _OVER_A_NOTE, note.y - note.height / 2 - _GAP
+            writing = _within(writing, tall)
+        text = replace(text, y=self.under_a_chin, tall=tall, writing=writing)
         # Taller than one row, it grows away from the face.
         more = text.height - text.setting.size * writing.leading
-        return replace(text, y=min(text.y + more / 2, _LOWEST - text.height / 2))
+        return replace(text, y=min(text.y + more / 2, lowest - text.height / 2))
 
     def _clear_of(self, others: Sequence[Text], text: Text) -> Text:
         """What the clip adds goes over the face, under what is there, or between two faces. A
-        note has the place of the words if nobody speaks."""
+        note is where the timeline says, under the words."""
         if self._pair(text.first):
             return self._between(others, text)
-        if text.kind == "note" and not _during(text, self.spoken):
-            text = replace(text, y=self.under_a_chin, tall=_BESIDE_A_FACE)
-            return replace(text, y=min(text.y, _LOWEST - text.height / 2))
+        if text.kind == "note":
+            return text
         text = replace(text, y=_TOP, tall=_BESIDE_A_FACE)
         top = max([_TOP, *(one.y + one.height / 2 + _apart(one, text) for one in others)])
         return replace(text, y=top + text.height / 2)
@@ -291,18 +298,16 @@ class _Writer:
         """Between two faces, the first text is where the pictures meet, and the next above it. A
         note goes under them, on the hair of the second face: the words do not move for it."""
         writing: Writing = getattr(self.look, text.kind)
-        if text.kind == "note" and (others or _during(text, self.spoken)):
-            text = replace(text, y=_SEAM, tall=_BY_ANOTHER)
+        if text.kind == "note":
             under = max((one.y + one.height / 2 for one in others),
-                        default=_SEAM + _BETWEEN_FACES / 2)
-            return replace(text, y=under + (0 if writing.strip else _GAP) + text.height / 2)
+                        default=_SEAM + _OVER_A_NOTE / 2)
+            return replace(text, y=under + _GAP + text.height / 2)
+        tall = _OVER_A_NOTE if any(one.kind == "note" for one in others) else _BETWEEN_FACES
         others = [one for one in others if one.kind != "note"]
         if not others:
-            return replace(text, y=_SEAM, tall=_BETWEEN_FACES, writing=replace(
-                writing, strip=writing.strip or self.look.seam))
-        strip = writing.strip and replace(
-            writing.strip, tall=min(writing.strip.tall, _BY_ANOTHER))
-        text = replace(text, y=_TOP, tall=_BY_ANOTHER, writing=replace(writing, strip=strip))
+            writing = replace(writing, strip=writing.strip or self.look.seam)
+            return replace(text, y=_SEAM, tall=tall, writing=_within(writing, tall))
+        text = replace(text, y=_TOP, tall=_BY_ANOTHER, writing=_within(writing, _BY_ANOTHER))
         bottom = min(one.y - one.height / 2 - _apart(one, text) for one in others)
         return replace(text, y=bottom - text.height / 2)
 
@@ -416,6 +421,12 @@ def _rows(text: str, writing: Writing) -> list[str]:
     if writing.spelling is None:
         return text.strip().split("\n")
     return [*filter(str.strip, re.split(r"\n(?=«)|(?<=[.!?…:])\n", text))]
+
+
+def _within(writing: Writing, tall: int) -> Writing:
+    """A strip takes no more than the place there is."""
+    strip = writing.strip and replace(writing.strip, tall=min(writing.strip.tall, tall))
+    return replace(writing, strip=strip)
 
 
 def _apart(one: Text, other: Text) -> int:

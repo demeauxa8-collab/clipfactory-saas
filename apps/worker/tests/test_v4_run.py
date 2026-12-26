@@ -10,7 +10,7 @@ from v4_story import material
 
 from app.pipeline.tracks import looks
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import ideas, music, opening, run, timeline
+from app.pipeline.v4 import headline, ideas, music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.pipeline.v4.door import Away
 from app.providers.base import ProviderError
@@ -159,6 +159,25 @@ class Model:
             ],
             "strip_until": "6",
         }
+
+
+class Distracted(Model):
+    """Its second reader is absent-minded the first `times` it is asked. `says` is given the texts
+    of a clip and what a careful reader answers about them, and returns what this one answers:
+    None when it forgets the clip. `shown`: what it was asked to read, each time."""
+
+    def __init__(self, says, *, times=1):
+        super().__init__()
+        self.says, self.times, self.shown = says, times, []
+
+    def pick(self, text):
+        clips = {clip["id"]: clip["textes"] for clip in _data(text)["clips"]}
+        self.shown.append({name: sorted(texts.values()) for name, texts in clips.items()})
+        answer = super().pick(text)
+        if len(self.shown) <= self.times:
+            said = [self.says(clips[clip["id"]], clip) for clip in answer["clips"]]
+            answer["clips"] = [clip for clip in said if clip]
+        return answer
 
 
 def _data(text):
@@ -445,10 +464,75 @@ def test_the_text_at_the_top_may_name_who_the_episode_presents_in_its_own_words(
 
 def test_a_text_nobody_wrote_or_checked_is_not_worn():
     for step in ("title", "pick"):
-        told, _ = edited(Model(silent=[step]))
+        model = Model(silent=[step])
+        told, _ = edited(model)
+        assert [name for name, _ in model.asked].count(step) == 2
         for version in (v for story in told for v in story.versions):
             assert version.cut.strip == "" and version.timeline["bands"] == []
             assert timeline.faults(version.timeline) == [] and version.left_to_fix == []
+
+
+def worn(told):
+    """The text each version wears, and what its owner may put in its place."""
+    return {v.name: (v.cut.strip.replace("\n", " "), v.titles) for s in told for v in s.versions}
+
+
+def silent_about_o2(texts, clip):
+    return None if clip["id"].endswith("o2") else clip
+
+
+def test_a_reader_who_forgot_a_clip_is_asked_once_more_and_about_that_clip_alone():
+    model = Distracted(silent_about_o2)
+    told, papers = edited(model, stories=1)
+    read, forgotten = sorted(worn(told))
+    assert model.shown[1:] == [{forgotten: model.shown[0][forgotten]}]
+    assert all(text and text == texts[0] for text, texts in worn(told).values())
+    assert papers["titles"]["unread"] == {read: [], forgotten: []}
+
+
+def test_a_version_nobody_vouches_for_goes_without_a_text_and_the_other_keeps_its_own():
+    """What was checked against one voice says nothing about another one."""
+    model = Distracted(silent_about_o2, times=9)
+    told, papers = edited(model, stories=1)
+    read, forgotten = sorted(told[0].versions, key=lambda version: version.name)
+    assert len(model.shown) == 2
+    assert read.cut.strip and read.timeline["bands"] and len(read.titles) == headline.OFFERED
+    assert (forgotten.cut.strip, forgotten.titles, forgotten.timeline["bands"]) == ("", [], [])
+    assert timeline.faults(forgotten.timeline) == [] and forgotten.left_to_fix == []
+    assert sorted(papers["titles"]["unread"][forgotten.name]) == model.shown[0][forgotten.name]
+
+
+def test_only_what_was_forgotten_is_read_again_and_a_false_text_never_comes_back():
+    false = {}
+
+    def one_is_false(texts, clip):
+        letter = clip["ordre"][0]
+        false[clip["id"]] = texts[letter]
+        return {**clip, "faux": [letter], "ordre": []}
+
+    model = Distracted(one_is_false)
+    told, _ = edited(model)
+    first, again = model.shown
+    assert again == {name: [t for t in texts if t != false[name]] for name, texts in first.items()}
+    for name, (text, titles) in worn(told).items():
+        assert text and false[name] not in titles and len(titles) == 3
+
+
+def test_a_reader_who_kept_one_text_or_called_them_all_false_is_not_asked_again():
+    keeps_one = Distracted(lambda texts, clip: {**clip, "ordre": clip["ordre"][:1]})
+    for text, titles in worn(edited(keeps_one)[0]).values():
+        assert text and titles == [text]  # the ones it forgot are not on offer either
+    keeps_none = Distracted(lambda texts, clip: {**clip, "faux": sorted(texts)})
+    assert all(clip == ("", []) for clip in worn(edited(keeps_none)[0]).values())
+    assert len(keeps_one.shown) == len(keeps_none.shown) == 1
+
+
+def test_however_many_clips_were_forgotten_they_cost_one_question(monkeypatch):
+    monkeypatch.setattr(headline, "PER_CALL", 2)
+    model = Distracted(lambda texts, clip: None, times=3)
+    told, _ = edited(model, stories=3)
+    assert [len(clips) for clips in model.shown] == [2, 2, 2, 6]
+    assert all(text for text, _ in worn(told).values())
 
 
 def test_a_writer_whose_texts_are_refused_is_told_why_and_asked_again():

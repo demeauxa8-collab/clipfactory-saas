@@ -23,6 +23,9 @@ SENTENCE = ("Le plus beau jour du club ? C\u2019est quand on a repeint tout le g
             "Ensuite, j\u2019ai vendu 12 500 € : « oui », anticonstitutionnellement, en un été ou "
             "deux saisons").split()
 TWO_FACES = {"stack": [{"from": 0, "crop": [0.5, 0.5, 1]}] * 2}
+# Those that cut the sentences and place the texts their own way. The raw one leaves it all to the
+# timeline.
+DRESSED = [look for look in LOOKS if LOOKS[look].together]
 
 
 def saying(words, *, at=0, each=200, y=1370, strong=(), together=2):
@@ -89,7 +92,7 @@ def on_screen(things, timeline, frame) -> Image.Image:
     return draw(things, seen(things, timeline, frame))
 
 
-# --- no look: nothing changed ---------------------------------------------------------
+# --- the raw look: what the timeline says ---------------------------------------------
 
 
 def same(image: Image.Image, other: Image.Image) -> bool:
@@ -97,10 +100,11 @@ def same(image: Image.Image, other: Image.Image) -> bool:
 
 
 @pytest.mark.parametrize("bare", [False, True])
-def test_without_a_look_a_clip_is_written_as_its_timeline_says(bare):
+@pytest.mark.parametrize("look", [None, "brut"])
+def test_raw_or_without_a_look_a_clip_is_written_as_its_timeline_says(look, bare):
     """Pixel for pixel, against the raw style drawn by hand."""
     timeline, things = dressed(
-        None, 3000,
+        look, 3000,
         bands=[{"at": 0, "until": 1000, "text": "Il a dit 10 000 €\net c'est fini 😳",
                 "y": 430, "size": 46, "bare": bare}],
         captions=[
@@ -181,7 +185,7 @@ def test_every_word_is_read_when_it_is_said(look, seed):
         assert any(letters_of(word) in one for one in said), (n, word, said)
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_strong_word_has_time_to_be_read_and_nothing_blinks(look):
     timeline, things = dressed(look, 3000, captions=[
         *saying(["à", "la"], each=100), *saying(["mer."], at=200, each=160, strong={0}),
@@ -196,7 +200,7 @@ def test_a_strong_word_has_time_to_be_read_and_nothing_blinks(look):
 
 
 @pytest.mark.usefixtures("typewriter")
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_sentence_is_cut_where_it_breathes(look):
     words = "Je prends mon vélo demain, on peut toujours rouler et voir combien il pèse".split()
     _, things = dressed(look, captions=saying(words, each=240))
@@ -247,7 +251,7 @@ def test_a_screen_is_as_good_as_its_rows():
 @pytest.mark.usefixtures("typewriter")
 @pytest.mark.parametrize("sentence", ["ma voisine connaît Zoé Marchand depuis dix ans",
                                       "tu connais Zoé Marchand la fille du port"])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_name_is_not_cut_in_two(look, sentence):
     _, things = dressed(look, captions=saying(sentence.split(), each=240))
     assert any("Zoé Marchand" in row for text in things for row in text.setting.rows)
@@ -258,7 +262,7 @@ def test_a_name_is_not_cut_in_two(look, sentence):
                                       "la pluie ne tombe jamais on arrose le jardin",
                                       "nous n'avons plus une seule pomme au grenier",
                                       "mais tu ne sauras pas nager avant midi"])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_what_is_denied_is_read_with_its_verb(look, sentence):
     _, things = dressed(look, captions=saying(sentence.split(), each=240))
     screens = [" ".join(text.lines).split(" ") for text in things]
@@ -268,7 +272,6 @@ def test_what_is_denied_is_read_with_its_verb(look, sentence):
 
 @pytest.mark.usefixtures("typewriter")
 @pytest.mark.parametrize(("look", "sentence", "settings"), [
-    ("brut", "on repeint le bateau", [Setting(("on repeint le bateau",), 80)]),
     ("etiquettes", "on répare le bateau", [Setting(("on répare le bateau",), 77)]),
     ("surligne", "Je prends mon vélo demain, on peut toujours rouler et voir combien il pèse", [
         Setting(("Je prends", "mon vélo demain,"), 72),
@@ -281,7 +284,7 @@ def test_letters_are_a_little_smaller_when_it_saves_a_cut(look, sentence, settin
 
 @pytest.mark.parametrize("two", [False, True])
 @pytest.mark.parametrize("stays", [0, 200])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_nothing_is_left_on_a_silent_face_after_the_last_word(look, stays, two):
     """A clip may end on somebody who says nothing, for a second or two. What it counts would
     stay there: the timeline has it until the end."""
@@ -313,7 +316,7 @@ def test_two_words_on_the_same_frame_are_both_seen(look, captions):
     assert letters_of("".join(sorted(texts, key="ouilechat".find))) == "ouilechat"
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_words_said_fast_are_read_together(look):
     """A timeline that writes them one by one shows each for a tenth of a second."""
     _, things = dressed(look, captions=saying(
@@ -381,7 +384,7 @@ def clear(text: Text) -> bool:
 
 
 @pytest.mark.parametrize("two", [False, True])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_the_longest_word_of_french_gets_smaller(look, two):
     word = "anticonstitutionnellement"
     for kind, tracks in {
@@ -397,7 +400,7 @@ def test_the_longest_word_of_french_gets_smaller(look, two):
         assert text.kind == kind and len(text.setting.rows) == 1 and clear(text), text
 
 
-@pytest.mark.parametrize("look", LOOKS.values(), ids=LOOKS)
+@pytest.mark.parametrize("look", map(LOOKS.get, DRESSED), ids=DRESSED)
 def test_a_row_fits_where_each_letter_is_rounded_to_a_pixel(monkeypatch, typewriter, look):
     """As on a machine without Raqm: small letters are wider than in proportion."""
     def rounded(text, face, size, tracking):
@@ -413,7 +416,7 @@ def test_a_row_fits_where_each_letter_is_rounded_to_a_pixel(monkeypatch, typewri
 
 
 @pytest.mark.parametrize("two", [False, True])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_texts_never_touch_and_stay_clear_of_the_buttons(look, two):
     timeline, things = busy(look, two=two)
     kinds = set()
@@ -434,7 +437,7 @@ def test_texts_never_touch_and_stay_clear_of_the_buttons(look, two):
 
 
 @pytest.mark.parametrize("there_too", [TITLE | {"y": 884}, COUNT, COUNT | {"y": 960}])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_over_two_faces_nothing_is_written_on_either(look, there_too):
     """All is between the chin of one and the eyes of the other, a note under all the rest,
     wherever the timeline has its counter, its note and its words."""
@@ -457,40 +460,45 @@ def test_over_two_faces_nothing_is_written_on_either(look, there_too):
     assert kinds == {"caption", "hit", "note", "count" if counts else "title"}
 
 
-@pytest.mark.parametrize("missing", [TITLE, COUNT, NOTE])
 @pytest.mark.parametrize("look", LOOKS)
-def test_two_texts_at_once_over_one_face_leave_its_eyes(look, missing):
-    timeline, things = dressed(
-        look, 2000, bands=[TITLE] if missing != TITLE else [],
-        captions=[*saying(["on", "parle"], each=1000),
-                  *(one for one in (COUNT, NOTE) if one != missing)])
+def test_a_title_and_a_count_at_once_leave_the_eyes_of_the_face(look):
+    timeline, things = dressed(look, 2000, bands=[TITLE],
+                               captions=[COUNT, *saying(["on", "parle"], each=1000)])
     texts = [text for text in there(things, timeline, 20) if text.kind != "caption"]
     # Under a title, the engine keeps the eyes at 0.43 of the height.
     assert len(texts) == 2 and max(box(text)[1] for text in texts) < 0.36 * HEIGHT
 
 
-@pytest.mark.parametrize("look", LOOKS.values(), ids=LOOKS)
-def test_a_note_is_as_large_as_a_title(look):
-    """It is there for a second, over a face that says nothing: it is read at once or missed."""
-    assert look.note.size >= look.title.size
-
-
-@pytest.mark.parametrize("y", [1370, 1500])
+@pytest.mark.parametrize("accent", [None, "#2B2BD8"])
 @pytest.mark.parametrize("look", LOOKS)
-def test_when_nobody_speaks_a_note_is_where_the_words_would_be(look, y):
-    words = saying(["enfin"], at=2500, y=y)
-    timeline, things = dressed(look, 4000, captions=[NOTE, COUNT, *words])
-    (note,) = (text for text in there(things, timeline, 20) if text.kind == "note")
-    top, bottom = box(note)
-    assert 1230 < top <= bottom <= 1520
+def test_the_note_is_yellow_and_under_the_words_whatever_the_look(look, accent):
+    _, things = dressed(look, 2000, accent=accent,
+                        captions=[NOTE | {"size": 90}, *saying(["on", "parle"], each=1000)])
+    n = next(n for n, text in enumerate(things) if text.kind == "note")
+    drawn = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    line("*le chat traverse*", "bold", 66, YELLOW).onto(drawn, WIDTH / 2, 1488)
+    assert same(draw(things, [(n, things[n].phase(20))]), drawn)
 
 
-@pytest.mark.parametrize("look", LOOKS)
-def test_between_two_faces_a_note_alone_is_where_the_pictures_meet(look):
-    pictures = [picture(0, 2000, 0, **TWO_FACES)]
-    (alone,) = dressed(look, 2000, pictures, captions=[NOTE])[1]
-    count, under = dressed(look, 2000, pictures, captions=[NOTE, COUNT])[1]
-    assert alone.y == count.y == 960 < under.y
+@pytest.mark.parametrize("counts", [[], [COUNT]])
+@pytest.mark.parametrize("two", [False, True])
+@pytest.mark.parametrize("look", DRESSED)
+def test_the_words_make_room_for_a_note_and_nothing_else_moves(look, two, counts):
+    pictures = [picture(0, 2000, 0, **(TWO_FACES if two else {}))]
+    said = [*counts, *saying("le petit chat traverse la grande rue".split(), each=280)]
+    plain, noted = (dressed(look, 2000, pictures, captions=captions)[1]
+                    for captions in (said, [NOTE, *said]))
+    (note,) = (text for text in noted if text.kind == "note")
+    counted, still = ([text.y for text in texts if text.kind == "count"]
+                      for texts in (plain, noted))
+    assert counted == still and len(still) == len(counts)
+    words = [text for text in noted if text.kind == "caption"]
+    assert words and all(len(text.setting.rows) == 1 for text in words)
+    lowest = max(box(text)[1] for text in noted if text is not note)
+    assert 20 <= box(note)[0] - lowest < 60
+    # They stay under the chin, or above the second face.
+    assert min(box(text)[0] for text in words) >= (640 if two else 1280)
+    assert box(note)[1] <= (1180 if two else 1530)
 
 
 def one_two_one(*captions, look):
@@ -501,7 +509,7 @@ def one_two_one(*captions, look):
 
 @pytest.mark.parametrize("counts", [False, True])
 @pytest.mark.parametrize("early", [40, 120])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_word_said_just_before_a_cut_lands_with_the_picture(look, early, counts):
     """It would jump. And a timeline may write it at the height of the other picture: it does not
     take the others with it."""
@@ -524,7 +532,7 @@ def test_a_word_said_just_before_a_cut_lands_with_the_picture(look, early, count
         assert places[50][True] < 640
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_word_that_waits_for_a_strong_one_does_not_jump_either(look):
     timeline, things = one_two_one(
         *saying(["fort"], at=560, each=100, strong={0}),
@@ -534,7 +542,7 @@ def test_a_word_that_waits_for_a_strong_one_does_not_jump_either(look):
     assert len(things) == 2
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_text_follows_its_picture_unless_what_is_left_is_too_short_to_be_read(look):
     timeline, things = one_two_one(
         *saying(["elle", "rit"], at=400, each=350),
@@ -544,25 +552,21 @@ def test_a_text_follows_its_picture_unless_what_is_left_is_too_short_to_be_read(
     assert places[49] == [960] and min(places[50]) > 1300
 
 
-@pytest.mark.parametrize(("look", "two", "kinds"), [
-    ("brut", False, "title note"), ("surligne", False, "title note"),
-    ("surligne", True, "title caption"), ("surligne", True, "count caption"),
-    *product(["brut", "surligne"], [True], ["title note", "count note", "caption note"])])
-def test_two_strips_one_under_the_other_are_one(look, two, kinds):
+@pytest.mark.parametrize("kinds", ["title caption", "count caption"])
+def test_two_strips_one_under_the_other_are_one(kinds):
     """Between them, a slit of picture reads as a mistake, even one pixel high."""
     timeline, things = dressed(
-        look, 2000, [picture(0, 2000, 0, **(TWO_FACES if two else {}))],
+        "surligne", 2000, [picture(0, 2000, 0, **TWO_FACES)],
         bands=[TITLE] if "title" in kinds else [],
-        captions=[NOTE, *([COUNT] if "count" in kinds else []),
-                  *saying(["elle", "rit"], each=1000)])
+        captions=[*([COUNT] if "count" in kinds else []), *saying(["elle", "rit"], each=1000)])
     papers = on_screen(things, timeline, 20).getchannel("A").crop((5, 0, 6, HEIGHT))
-    pair = [text for text in there(things, timeline, 20) if text.kind in kinds]
+    pair = there(things, timeline, 20)
     top, bottom = (int(edge(at for text in pair for at in box(text)) + 0.5) for edge in (min, max))
     assert len({papers.getpixel((0, y)) for y in range(top, bottom)}) == 1
     assert len(pair) == 2 and bottom - top == sum(text.height for text in pair)
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_text_stays_from_one_divided_screen_to_the_next(look):
     pictures = [picture(at, at + 1000, 0, **TWO_FACES) for at in (0, 1000)]
     timeline, things = dressed(look, 2000, pictures, captions=saying(["il", "chante"], at=700))
@@ -576,7 +580,7 @@ MOVED = {"at": 400, "until": 1000, "y": 1370, "text": "immense", "style": "big",
 
 
 @pytest.mark.parametrize("before", [MOVED, COUNT | {"at": 400, "until": 1000}])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_a_word_moved_by_a_cut_lands_once(look, before):
     """The timeline writes it on both sides of the cut, at two heights. It is one word."""
     after = before | {"at": 1000, "until": 1700, "y": 960}
@@ -588,7 +592,7 @@ def test_a_word_moved_by_a_cut_lands_once(look, before):
     assert one.phase(10) != one.phase(24) == other.phase(25) == other.phase(40)
 
 
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_words_moved_by_a_cut_are_read_once(look):
     words, times = "il a tout rangé".split(), (400, 600, 800, 1200)
     halves = [{"at": at, "until": until, "y": y, "text": " ".join(words), "words": [
@@ -599,27 +603,6 @@ def test_words_moved_by_a_cut_are_read_once(look):
     assert [word for text in things if not text.moved
             for row in text.setting.rows for word in row.split(" ")] == words
     assert not there(things, timeline, 27) and there(things, timeline, 35)
-
-
-def test_the_raw_look_has_a_strip_under_its_words_only_where_two_pictures_meet():
-    timeline, things = one_two_one(
-        *saying(["il", "chante"], each=300), *saying(["elle", "rit"], at=1000, y=960, each=200),
-        *saying(["fort"], at=1400, y=960, each=500, strong={0}), look="brut")
-    under, between, strong = (on_screen(things, timeline, frame).crop((0, 0, 5, HEIGHT)).getbbox()
-                              for frame in (5, 30, 45))
-    # As tall whatever is on it: it does not move with the words.
-    assert under is None and between == strong
-
-
-@pytest.mark.parametrize("counts", [[], [COUNT]])
-@pytest.mark.parametrize("two", [False, True])
-@pytest.mark.parametrize("look", LOOKS)
-def test_nothing_moves_when_a_note_comes(look, two, counts):
-    pictures = [picture(0, 2000, 0, **(TWO_FACES if two else {}))]
-    said = [*counts, *saying(["on", "parle"], each=1000)]
-    places = [{text.kind: text.y for text in dressed(look, 2000, pictures, captions=captions)[1]}
-              for captions in (said, [NOTE, *said])]
-    assert places[1].pop("note") and places[0] == places[1]
 
 
 @pytest.mark.parametrize("look", ["etiquettes", "surligne"])
@@ -696,10 +679,7 @@ def test_a_row_is_cut_where_the_sentence_breathes(text, letters, rows):
 
 @pytest.mark.usefixtures("typewriter")
 @pytest.mark.parametrize(("look", "rows"), [
-    *((look, "attendre / le printemps / en lisant") for look in LOOKS),
-    ("brut", "deux saisons / sans une seule / défaite"),
-    ("brut", "papa arrose / des pommes"),
-    ("brut", "mon frère vend / son jardin"),
+    *((look, "attendre / le printemps / en lisant") for look in DRESSED),
     ("etiquettes", "ce sont juste / des pirates"),
     ("etiquettes", "elle a gagné / trois courses / de suite"),
     ("surligne", "une année / ou deux années"),
@@ -768,12 +748,14 @@ def reads(text: Text, ground) -> float:
 
 
 @pytest.mark.parametrize("ground", [(244, 236, 218), (255, 255, 255), (135, 190, 235)])
-@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("look", DRESSED)
 def test_everything_is_read_on_a_cream_jumper_a_white_wall_and_the_sky(look, ground):
+    """The raw look and the yellow note have only a shadow: the owner of the product chose them for
+    what they are, on clips where some of it is hard to read."""
     # A card has its own ground: black, or the face in the dark.
-    texts = {text.kind: text for text in busy(look)[1] if text.kind != "card"}
+    texts = {text.kind: text for text in busy(look)[1] if text.kind not in ("card", "note")}
     faint = {kind: light for kind, text in texts.items() if (light := reads(text, ground)) < 4.5}
-    assert len(texts) == 5 and not faint
+    assert len(texts) == 4 and not faint
 
 
 def coloured(image: Image.Image, colour) -> tuple[int, int, int, int] | None:

@@ -344,6 +344,29 @@ def test_every_word_of_a_clip_has_the_place_of_the_picture_under_it():
                 assert caption["y"] == (between if shown["stack"] else timeline.CAPTION_Y)
 
 
+def test_a_note_is_under_the_words_and_never_on_the_second_face():
+    """It moves with the picture under it, on the cut."""
+    asked = plain(strip_until="2", notes=[{"at": "15", "until": "23", "text": "il sourit"}])
+    asked["pictures"][3] = split(19, size="close")
+    line = built(asked)
+    over_one, over_two, *_ = (c for c in line["captions"] if c["style"] == "direction")
+    assert (over_one["y"], over_two["y"]) == (timeline.NOTE_Y, timeline.STACK_NOTE_Y)
+    assert over_one["until"] == over_two["at"] == line["pictures"][3]["at"]
+    under = {picture["stack"] is None: caption["y"] for picture in line["pictures"][2:4]
+             for caption in line["captions"] if caption["style"] == "word"
+             and picture["at"] <= caption["at"] < picture["until"]}
+    assert over_one["y"] - under[True] == over_two["y"] - under[False] == 118
+    # The brows of the second face are at 1160 at the highest, and a note is 76 pixels tall.
+    assert timeline.STACK_NOTE_Y + 38 < 1160
+
+
+def test_what_would_be_a_blink_of_a_note_beside_a_cut_is_not_written():
+    places = [(0, 1000, timeline.NOTE_Y), (1000, 3000, timeline.STACK_NOTE_Y)]
+    written = timeline._wherever({"text": "*il sourit*"}, 900, 2500, places)
+    assert written == [
+        {"text": "*il sourit*", "at": 1000, "until": 2500, "y": timeline.STACK_NOTE_Y}]
+
+
 def test_a_divided_screen_opens_the_clip_or_waits_for_the_strip_to_leave():
     def told(strip_until, *pictures):
         payload = plain(strip_until=strip_until)
