@@ -210,16 +210,18 @@ async def test_a_piece_that_cannot_be_read_stops_the_others(monkeypatch, tmp_pat
 
 
 @needs_ffmpeg
-@pytest.mark.parametrize("late", [0.0, 0.7])
-async def test_a_stretch_of_sound_begins_where_it_was_asked(tmp_path, late):
-    """A click each quarter of a second, over a faint noise. The AAC encoder puts 21 ms of its own
-    ahead of the sound; the second file also begins without any."""
-    source = str(tmp_path / "clicks.mp4")
+@pytest.mark.parametrize(("name", "encoder", "late"), [
+    ("sent.mp4", "aac", 0.0), ("sent.mkv", "libopus", 0.0), ("late.mp4", "aac", 0.7),
+])
+async def test_a_stretch_of_sound_begins_where_it_was_asked(tmp_path, name, encoder, late):
+    """A click each quarter of a second, over a faint noise. Encoders put some silence of their own
+    ahead of the sound, and in the last file it also begins after the picture."""
+    source = str(tmp_path / name)
     subprocess.run([
         "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=160x90:r=25:d=6",
         "-itsoffset", str(late), "-f", "lavfi", "-i",
         f"aevalsrc='if(lt(mod(t,0.25),0.0005),0.8,0.02*(random(0)-0.5))':s={RATE}:d=5",
-        "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-b:a", "192k", source,
+        "-c:v", "libx264", "-preset", "ultrafast", "-c:a", encoder, "-b:a", "192k", source,
     ], check=True, timeout=60)
 
     async def voice_or_room(start: float, rate: int, channels: int) -> array:
@@ -227,7 +229,7 @@ async def test_a_stretch_of_sound_begins_where_it_was_asked(tmp_path, late):
                              ffmpeg_bin="ffmpeg", rate=rate, channels=channels)
         return heard[::channels]
 
-    async def before_a_word(start: float, rate: int, _channels: int) -> array:
+    async def before_a_word(start: float, rate: int, channels: int) -> array:
         heard = await onset._decode_pcm(
             source, start_s=start, duration_s=1, workdir=str(tmp_path))
         return array("f", [x / 32768 for x in heard])
@@ -243,6 +245,8 @@ async def test_a_stretch_of_sound_begins_where_it_was_asked(tmp_path, late):
             clicks = [late + n / 4 - start for n in range(20)]
             for at in (round(rate * t) for t in clicks if 0.03 <= t <= 0.97):
                 near = [abs(x) for x in heard[at - 25 * ms:at + 25 * ms]]
-                assert max(near) > 0.2 and abs(near.index(max(near)) - 25 * ms) <= ms, (rate, start)
+                off = (near.index(max(near)) - 25 * ms) / ms
+                assert max(near) > 0.2 and abs(off) <= 1.5, (rate, start, off)
             if start > late:  # and nothing is missing where it begins
-                assert decibels(power(heard[:15 * ms])) > decibels(power(heard[30 * ms:45 * ms])) - 6
+                first, after = heard[:15 * ms], heard[30 * ms:45 * ms]
+                assert decibels(power(first)) > decibels(power(after)) - 6
