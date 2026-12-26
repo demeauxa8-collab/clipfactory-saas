@@ -4,6 +4,7 @@ import * as React from "react";
 import { LinkIcon, PlusIcon, XIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { LookChoice } from "@/components/workspace/look-choice";
+import { ButtonLink } from "@/components/workspace/parts";
 import { VideoThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import {
@@ -17,6 +18,7 @@ import { Segmented } from "@/components/workspace/ui/segmented";
 import { Select } from "@/components/workspace/ui/select";
 import { useLaunch } from "@/components/workspace/use-launch";
 import { useI18n } from "@/lib/i18n/client";
+import { formatLength } from "@/lib/i18n/format";
 import { clipsPerVideo, knownRefusal, type Admission } from "@/lib/workspace/admission";
 import { linksIn, withScheme } from "@/lib/workspace/links";
 import type { Look } from "@/lib/workspace/looks";
@@ -31,24 +33,43 @@ type Props = {
   plan: PaywallPlan | null;
   /** How the last video was written: the same is offered for the next one. */
   lastLook?: Look | null;
-  /** A video is being made: the next one waits for it. */
-  running?: boolean;
+  /** The video being made: the next one waits for it. */
+  running?: string | null;
+  /** How long a video usually takes. */
+  minutes?: number | null;
   /** Something else on the page comes first, until there is a link here. */
   quiet?: boolean;
+  /** Somebody who has done this before: the choices come with the link. */
+  compact?: boolean;
 };
 
+export function LaunchForm(props: Props) {
+  const { t } = useI18n();
+  if (!props.running) return <LinkForm {...props} />;
+  // One video at a time: never a field that would only refuse.
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-[14px]">
+      <p className="min-w-0 flex-1 basis-60 leading-relaxed">{t("ws.launch.running")}</p>
+      <ButtonLink href={`/app/jobs/${props.running}`} variant="outline">
+        {t("ws.launch.seeRunning")}
+      </ButtonLink>
+    </div>
+  );
+}
+
 /**
- * One link, a few choices, one button. A pasted sentence leaves its link here, a pasted
+ * One link, one button, a few choices. A pasted sentence leaves its link here, a pasted
  * list fills one line each. After @bollard/url-input.
  */
-export function LaunchForm({
+function LinkForm({
   campaignId,
   campaigns = [],
   admission,
   plan,
   lastLook,
-  running = false,
+  minutes = null,
   quiet = false,
+  compact = false,
 }: Props) {
   const { t } = useI18n();
   const [campaign, setCampaign] = React.useState(campaignId ?? "");
@@ -56,6 +77,7 @@ export function LaunchForm({
   const linkLimit = Math.min(5, Math.max(1, admission.maxSources));
   const clipLimit = clipsPerVideo(admission);
   const [links, setLinks] = React.useState([""]);
+  const [opened, setOpened] = React.useState(!compact);
   const [clipCount, setClipCount] = React.useState(clipLimit);
   const [look, setLook] = React.useState<Look>(lastLook ?? "brut");
   const [invalid, setInvalid] = React.useState<number | null>(null);
@@ -64,6 +86,7 @@ export function LaunchForm({
 
   function change(next: string[]) {
     setLinks(next.length > 0 ? next : [""]);
+    if (next.some(Boolean)) setOpened(true);
     setInvalid(null);
     launch.clear();
   }
@@ -97,16 +120,25 @@ export function LaunchForm({
   }
 
   const several = links.length > 1;
+  const clips = Math.min(clipCount, clipLimit);
   return (
     <form onSubmit={handleSubmit} noValidate aria-label={t("ws.launch.name")}>
-      <div className="space-y-3">
+      {/* The button stands at the end of the last link, where the hand already is. */}
+      <div className="grid items-end gap-x-2 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto]">
         {links.map((link, index) => {
           const id = `${formId}-link-${index}`;
           return (
-            <div key={index}>
-              <label htmlFor={id} className="mb-1.5 block text-[14px] font-medium">
-                {several ? t("ws.launch.linkOf", { index: index + 1 }) : t("ws.launch.link")}
-              </label>
+            <div key={index} className="md:col-start-1">
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <label htmlFor={id} className="text-[14px] font-medium">
+                  {several ? t("ws.launch.linkOf", { index: index + 1 }) : t("ws.launch.link")}
+                </label>
+                {index === 0 && admission.maxVideoMinutes ? (
+                  <span id={`${formId}-longest`} className="text-[13px] whitespace-nowrap text-muted-foreground">
+                    {t("common.atMost", { length: formatLength(admission.maxVideoMinutes * 60) })}
+                  </span>
+                ) : null}
+              </div>
               <div className="flex items-center gap-1 rounded-md border border-input bg-background pr-1 pl-1.5 transition-colors duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-aria-invalid:border-destructive">
                 {/* The still says at once that it is the right video. */}
                 {youtubeId(withScheme(link)) ? (
@@ -121,7 +153,7 @@ export function LaunchForm({
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-invalid={invalid === index || undefined}
-                  aria-describedby={`${formId}-hint`}
+                  aria-describedby={`${formId}-longest ${formId}-hint`}
                   value={link}
                   placeholder="https://www.youtube.com/watch?v=…"
                   onPaste={(event) => paste(event, index)}
@@ -148,73 +180,75 @@ export function LaunchForm({
             </div>
           );
         })}
-        {links.length < linkLimit && links.at(-1) ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => change([...links, ""])} className="-ml-2.5">
-            <PlusIcon aria-hidden="true" /> {t("ws.launch.add")}
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="mt-5 flex flex-wrap gap-x-6 gap-y-4">
-        <LookChoice name={`${formId}-look`} value={look} onChange={setLook} />
-        {clipLimit > 1 ? (
-          <Segmented
-            legend={t("ws.launch.clips")}
-            name={`${formId}-clips`}
-            options={Array.from({ length: clipLimit }, (_, i) => ({ value: i + 1, label: i + 1 }))}
-            value={Math.min(clipCount, clipLimit)}
-            onChange={setClipCount}
-          />
-        ) : null}
-        {campaigns.length > 0 ? (
-          <div className="min-w-0 max-md:w-full">
-            <label htmlFor={`${formId}-campaign`} className="mb-1.5 block text-[14px] font-medium">
-              {t("ws.launch.campaign")}
-            </label>
-            <Select
-              id={`${formId}-campaign`}
-              value={campaign}
-              onChange={(event) => setCampaign(event.target.value)}
-              className="max-w-64 max-md:max-w-none"
-            >
-              <option value="">{t("ws.launch.noCampaign")}</option>
-              {campaigns.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : null}
         <Button
           type="submit"
           size="lg"
           variant={quiet && !links.some(Boolean) ? "outline" : "default"}
           disabled={launch.busy}
-          className="self-end max-md:w-full md:ml-auto"
+          className="h-[50px] px-5 max-md:h-12 md:col-start-2"
         >
           {launch.busy
             ? t("ws.launch.busy")
             : refusal
               ? t(refusal.copy === "past_due" ? "ws.notice.past_due.action" : "common.seePlans")
-              : t(clipLimit > 1 || several ? "ws.launch.submit" : "ws.launch.submitOne")}
+              : several
+                ? t("ws.launch.submitVideos", { count: links.length })
+                : t("ws.launch.submit", { count: clips })}
         </Button>
       </div>
+      {links.length < linkLimit && links.at(-1) ? (
+        <Button type="button" variant="ghost" size="sm" onClick={() => change([...links, ""])} className="mt-1.5 -ml-2.5">
+          <PlusIcon aria-hidden="true" /> {t("ws.launch.add")}
+        </Button>
+      ) : null}
+
+      {opened ? (
+        <div className="mt-5 flex flex-wrap gap-x-6 gap-y-4 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none">
+          <LookChoice name={`${formId}-look`} value={look} onChange={setLook} />
+          {clipLimit > 1 ? (
+            <Segmented
+              legend={t("ws.launch.clips")}
+              name={`${formId}-clips`}
+              options={Array.from({ length: clipLimit }, (_, i) => ({ value: i + 1, label: i + 1 }))}
+              value={clips}
+              onChange={setClipCount}
+            />
+          ) : null}
+          {campaigns.length > 0 ? (
+            <div className="min-w-0 max-md:w-full">
+              <label htmlFor={`${formId}-campaign`} className="mb-1.5 block text-[14px] font-medium">
+                {t("ws.launch.campaign")}
+              </label>
+              <Select
+                id={`${formId}-campaign`}
+                value={campaign}
+                onChange={(event) => setCampaign(event.target.value)}
+                className="max-w-64 max-md:max-w-none"
+              >
+                <option value="">{t("ws.launch.noCampaign")}</option>
+                {campaigns.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-3 space-y-2">
         {launch.feedback}
-        <p id={`${formId}-hint`} className="text-[13px] text-pretty leading-relaxed text-muted-foreground">
+        <p id={`${formId}-hint`} className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
           {refusal ? (
             <span className="font-medium text-foreground">{t(`ws.launch.blocked.${refusal.copy}`)}</span>
-          ) : running ? (
-            t("ws.launch.running")
-          ) : admission.trial ? (
-            t("ws.launch.trial", { minutes: admission.trial.maxVideoMinutes })
           ) : (
             [
               several ? t("ws.launch.inTurn") : null,
-              admission.balance === null ? null : t("ws.launch.left", { count: admission.balance }),
-              t("ws.launch.counted"),
+              opened && minutes !== null ? t("ws.launch.usual", { minutes }) : null,
+              admission.trial ? t("ws.launch.trial", { count: clipLimit }) : null,
+              !admission.trial && admission.balance !== null ? t("ws.launch.left", { count: admission.balance }) : null,
+              !admission.trial && opened ? t("ws.launch.counted") : null,
             ]
               .filter(Boolean)
               .join(" ")

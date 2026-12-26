@@ -34,6 +34,9 @@ export function VideoProgress({
   initialStep,
   initialReady,
   clipCount,
+  minutes,
+  then,
+  bare = false,
 }: {
   videoId: string;
   initialStatus: string;
@@ -41,6 +44,12 @@ export function VideoProgress({
   /** Clips the page already shows. */
   initialReady: number;
   clipCount: number;
+  /** How long a video usually takes. */
+  minutes: number | null;
+  /** What comes after it. */
+  then?: React.ReactNode;
+  /** Part of a block that has its own frame. */
+  bare?: boolean;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -98,6 +107,7 @@ export function VideoProgress({
     setCanceling(false);
   }
 
+  const side = bare ? "px-5 max-md:px-4" : "px-4";
   const phase = phaseOf(status, step);
   const active = PHASES.indexOf(phase);
   const wait = queued ? describeWait({ step, waiting: data?.waiting, unreachable: serverDown }, t) : null;
@@ -110,11 +120,19 @@ export function VideoProgress({
     ? t(serverDown ? "monitor.footerDown" : error instanceof TypeError ? "monitor.footerOffline" : "ws.video.lost")
     : wait
       ? `${wait.detail} ${t("monitor.footerQueued")}`
-      : t("ws.video.leave");
+      : minutes === null
+        ? t("ws.video.leave")
+        : t("ws.video.usual", { minutes });
 
   return (
-    <section aria-label={t("ws.video.progress")} className="overflow-hidden rounded-md border border-border bg-surface">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 pt-3 pb-3">
+    <section
+      aria-label={t("ws.video.progress")}
+      className={cn(
+        "@container",
+        bare ? "border-t border-border" : "overflow-hidden rounded-md border border-border bg-surface",
+      )}
+    >
+      <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3", side)}>
         <p aria-live="polite" className="min-w-0 text-[14px] font-semibold">
           {now}
         </p>
@@ -125,7 +143,7 @@ export function VideoProgress({
         ) : null}
       </div>
       {cancelError ? (
-        <p role="alert" className="px-4 pb-3 text-[14px] text-destructive">
+        <p role="alert" className={cn("pb-3 text-[14px] text-destructive", side)}>
           {cancelError}
         </p>
       ) : null}
@@ -137,7 +155,8 @@ export function VideoProgress({
               key={key}
               aria-current={state === "active" ? "step" : undefined}
               className={cn(
-                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l max-md:flex-col max-md:gap-1 max-md:px-0.5 max-md:text-[12px]",
+                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l @max-[719px]:flex-col @max-[719px]:gap-1 @max-[719px]:px-0.5 @max-[719px]:text-[12px]",
+                bare && "@min-[720px]:first:pl-5",
                 state === "pending" && "text-muted-foreground",
                 state === "active" && "font-semibold text-primary shadow-[inset_0_-2px_0_var(--color-primary)]",
               )}
@@ -157,8 +176,15 @@ export function VideoProgress({
           );
         })}
       </ol>
-      <p role={error ? "status" : undefined} className={cn("border-t border-border px-4 py-2 text-[13px]", error ? "bg-wait-soft" : "text-muted-foreground")}>
-        {note}
+      <p
+        role={error ? "status" : undefined}
+        className={cn(
+          "border-t border-border py-2.5 text-[13px] leading-relaxed text-pretty",
+          side,
+          error ? "bg-wait-soft" : "text-muted-foreground",
+        )}
+      >
+        {note} {then}
       </p>
     </section>
   );

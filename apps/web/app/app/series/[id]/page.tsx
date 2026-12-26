@@ -47,7 +47,13 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
           }
         />
         <div className="mt-6">
-          <VideoList videos={videos} maxVideoMinutes={account.maxVideoMinutes} campaignId={series.campaign_id} />
+          <VideoList
+            videos={videos}
+            admission={account.admission}
+            plan={account.starter}
+            busy={running}
+            campaignId={series.campaign_id}
+          />
         </div>
       </Page>
     </>

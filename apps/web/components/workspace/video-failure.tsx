@@ -15,61 +15,78 @@ type FailedVideo = Pick<
   "campaign_id" | "source_url" | "status" | "target_clip_count" | "look" | "error_code" | "error_message"
 >;
 
-function useRetry(video: FailedVideo, admission: Admission, plan: PaywallPlan | null) {
+/** Sends the same video again, as it was asked for the first time. */
+export function RetryVideo({
+  video,
+  admission,
+  plan,
+  variant,
+}: {
+  video: FailedVideo;
+  admission: Admission;
+  plan: PaywallPlan | null;
+  variant?: "default" | "outline";
+}) {
+  const { t } = useI18n();
   const launch = useLaunch({ campaignId: video.campaign_id ?? undefined, admission, plan });
-  return {
-    ...launch,
-    retry: () => launch.launch([video.source_url], Math.min(video.target_clip_count, admission.maxClips), video.look),
-  };
+  return (
+    <div className="space-y-2">
+      <Button
+        variant={variant}
+        disabled={launch.busy}
+        onClick={() =>
+          void launch.launch([video.source_url], Math.min(video.target_clip_count, admission.maxClips), video.look)
+        }
+      >
+        <RotateCcwIcon aria-hidden="true" />
+        {t(launch.busy ? "ws.video.retrying" : "ws.video.retry")}
+      </Button>
+      {launch.feedback}
+      {launch.dialog}
+    </div>
+  );
 }
 
 export function VideoFailure({
   video,
   admission,
   plan,
-  maxVideoMinutes,
+  busy,
 }: {
   video: FailedVideo;
   admission: Admission;
   plan: PaywallPlan | null;
-  maxVideoMinutes: number | null;
+  /** Another video is being made: this one waits for it. */
+  busy: boolean;
 }) {
   const { t } = useI18n();
-  const retry = useRetry(video, admission, plan);
   const code = video.error_code ?? "";
   const canceled = video.status === "canceled";
   const copy = canceled
     ? { title: t("ws.video.canceled"), body: t("ws.video.canceledBody") }
-    : describeJobFailure(code, video.error_message, t, maxVideoMinutes);
+    : describeJobFailure(code, video.error_message, t, admission.maxVideoMinutes);
   const next = canceled ? "relaunch" : nextStep(code);
 
   return (
-    <div className="space-y-2">
-      <Notice
-        tone="bad"
-        title={copy.title}
-        action={
-          <>
-            {next === "another_video" ? (
-              <ButtonLink href="/app">{t("ws.video.another")}</ButtonLink>
-            ) : next === "relaunch" ? (
-              <Button onClick={() => void retry.retry()} disabled={retry.busy}>
-                <RotateCcwIcon aria-hidden="true" />
-                {t(retry.busy ? "ws.video.retrying" : "ws.video.retry")}
-              </Button>
-            ) : null}
-            {next === "plan" || code === "video_too_long" ? (
-              <ButtonLink href="/app/billing" variant="outline">
-                {t("common.seePlans")}
-              </ButtonLink>
-            ) : null}
-          </>
-        }
-      >
-        {copy.body}
-      </Notice>
-      {retry.feedback}
-      {retry.dialog}
-    </div>
+    <Notice
+      tone="bad"
+      title={copy.title}
+      action={
+        <>
+          {next === "another_video" ? (
+            <ButtonLink href="/app">{t("ws.video.another")}</ButtonLink>
+          ) : next === "relaunch" && !busy ? (
+            <RetryVideo video={video} admission={admission} plan={plan} />
+          ) : null}
+          {next === "plan" || code === "video_too_long" ? (
+            <ButtonLink href="/app/billing" variant="outline">
+              {t("common.seePlans")}
+            </ButtonLink>
+          ) : null}
+        </>
+      }
+    >
+      {copy.body} {next === "relaunch" && busy ? t("ws.video.relaunchLater") : null}
+    </Notice>
   );
 }

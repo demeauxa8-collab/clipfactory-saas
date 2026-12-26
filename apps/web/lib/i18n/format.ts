@@ -55,9 +55,9 @@ export function formatPassage(seconds: number, locale: Locale): string {
   return `${value}\u00a0s`;
 }
 
-/** Length of something watched: 47 s, 29 min, 3 h 12. */
+/** Length of something watched: 47 s, 29 min, 3 h 12. Whole seconds, like the player beside it. */
 export function formatLength(seconds: number): string {
-  const total = Math.round(seconds);
+  const total = Math.floor(seconds);
   if (total < 90) return `${total}\u00a0s`;
   const minutes = Math.round(total / 60);
   if (minutes < 60) return `${minutes}\u00a0min`;

@@ -14,7 +14,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown" }`. `ok` seulement si les vidéos des clients sont vraiment traitées. |
+| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown", "minutes": 20 \| null }`. `ok` seulement si les vidéos des clients sont vraiment traitées. `minutes` : durée habituelle d'une vidéo (médiane des 20 dernières livrées sur 7 jours, arrondie aux 5 minutes du dessus), `null` sous 5 vidéos. |
 | GET | `/public/stats` | — | `{ clips_generated, hours_processed, creators_active }` |
 | POST | `/auth/turnstile/verify` | `{ "token": str }` | `{ "ok": true }` |
 | POST | `/stripe/webhook` | Stripe event raw | `{ "received": true }` |
@@ -34,6 +34,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
+| GET | `/clips/posters?ids=…` | — | `{ posters: [{ clip_id, poster_url, other_url }], expires_in_seconds }` (signed stills of up to 100 clips, TTL 1 h; `other_url`: the still of the version that is not in use, `null` when there is one version) | — |
 | GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |

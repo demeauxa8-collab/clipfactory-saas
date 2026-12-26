@@ -7,6 +7,7 @@ import {
   type StoredClip,
   type Vote,
 } from "@/lib/workspace/clip";
+import { RUNNING_STATUSES } from "@/lib/job-status";
 import { readDossier, type Dossier } from "@/lib/workspace/dossier";
 import type { Look } from "@/lib/workspace/looks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -77,7 +78,15 @@ export type VideoWithClips = Video & {
   clips: Array<
     Pick<
       ClipRow,
-      "id" | "idx" | "title" | "chosen_version" | "campaign_feedback" | "rendered_duration_seconds" | "duration_seconds" | "segments"
+      | "id"
+      | "idx"
+      | "title"
+      | "chosen_version"
+      | "second_version"
+      | "campaign_feedback"
+      | "rendered_duration_seconds"
+      | "duration_seconds"
+      | "segments"
     >
   >;
 };
@@ -86,6 +95,8 @@ const VIDEO_COLUMNS =
   "id, campaign_id, source_url, source_title, source_channel, status, current_step, target_clip_count, look, duration_seconds, credits_charged, error_code, error_message, queued_at, series_id, series_position";
 const CLIP_COLUMNS =
   "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments, chosen_version";
+/** Null when the clip has one version only. */
+const SECOND_VERSION = "second_version:versions->1->start_seconds";
 const CLIP_ORDER = [
   ["jobs(queued_at)", false],
   ["jobs(series_position)", true],
@@ -103,6 +114,12 @@ export const listCampaigns = cache(async (): Promise<CampaignSummary[]> => {
       .limit(200),
   );
 });
+
+/** The video being made, if any: one at a time for the whole account, whatever the campaign. */
+export async function runningVideo(): Promise<string | null> {
+  const campaigns = await listCampaigns();
+  return campaigns.flatMap(({ jobs }) => jobs ?? []).find((job) => RUNNING_STATUSES.has(job.status))?.id ?? null;
+}
 
 export const getCampaign = cache(async (id: string): Promise<Campaign | null> => {
   if (!UUID.test(id)) return null;
@@ -132,7 +149,7 @@ export async function listVideos(
   let query = supabase
     .from("jobs")
     .select(
-      `${VIDEO_COLUMNS}, campaigns(id, name, origin), clips(id, idx, title, chosen_version, rendered_duration_seconds, duration_seconds, segments, campaign_feedback(kind, note))`,
+      `${VIDEO_COLUMNS}, campaigns(id, name, origin), clips(id, idx, title, chosen_version, ${SECOND_VERSION}, rendered_duration_seconds, duration_seconds, segments, campaign_feedback(kind, note))`,
       { count: "exact" },
     );
   if (inSeries) query = query.eq("series_id", scope.seriesId);
@@ -212,7 +229,7 @@ export async function listClips(
   if ("jobIds" in scope && scope.jobIds.length === 0) return { clips: [], total: 0 };
   const supabase = await createSupabaseServerClient();
   const from = (page - 1) * CLIPS_PER_PAGE;
-  const columns = `${CLIP_COLUMNS}, second_version:versions->1->start_seconds`;
+  const columns = `${CLIP_COLUMNS}, ${SECOND_VERSION}`;
   const result = await clipQuery(supabase, scope, columns, { count: "exact" }).range(
     from,
     from + CLIPS_PER_PAGE - 1,

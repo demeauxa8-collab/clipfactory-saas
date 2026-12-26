@@ -60,43 +60,47 @@ export function VideoDossier({ videoId, found }: { videoId: string; found: Dossi
           <Read>{dossier.audience}</Read>
         </EditInPlace>
 
-        <EditInPlace
-          label={t("ws.dossier.correct", { what: t("ws.dossier.avoid") })}
-          heading={<Title>{t("ws.dossier.avoid")}</Title>}
-          form={(close) => <AvoidForm lines={dossier.avoid} save={save} onClose={close} />}
-        >
-          <Lines lines={dossier.avoid} />
-        </EditInPlace>
+        <Disclosure label={t("ws.dossier.rest")}>
+          <div className="mt-3 divide-y divide-border border-t border-border [&>*]:py-4 [&>:last-child]:pb-0">
+            <EditInPlace
+              label={t("ws.dossier.correct", { what: t("ws.dossier.avoid") })}
+              heading={<Title>{t("ws.dossier.avoid")}</Title>}
+              form={(close) => <AvoidForm lines={dossier.avoid} save={save} onClose={close} />}
+            >
+              <Lines lines={dossier.avoid} />
+            </EditInPlace>
 
-        <EditInPlace
-          label={t("ws.dossier.correct", { what: t("ws.dossier.words") })}
-          heading={<Title>{t("ws.dossier.words")}</Title>}
-          form={(close) => (
-            <TextForm
-              label={t("ws.dossier.words")}
-              help={t("ws.dossier.wordsHelp")}
-              value={dossier.words.join(", ")}
-              check={(value) => {
-                const words = splitWords(value);
-                if (words.length > LIMITS.words) return t("ws.dossier.tooManyWords", { count: LIMITS.words });
-                return words.some((word) => word.length > LIMITS.word)
-                  ? t("ws.dossier.wordTooLong", { count: LIMITS.word })
-                  : null;
-              }}
-              onSave={(value) => save({ words: splitWords(value) })}
-              onClose={close}
-            />
-          )}
-        >
-          <Read>{dossier.words.join(", ")}</Read>
-        </EditInPlace>
+            <EditInPlace
+              label={t("ws.dossier.correct", { what: t("ws.dossier.words") })}
+              heading={<Title>{t("ws.dossier.words")}</Title>}
+              form={(close) => (
+                <TextForm
+                  label={t("ws.dossier.words")}
+                  help={t("ws.dossier.wordsHelp")}
+                  value={dossier.words.join(", ")}
+                  check={(value) => {
+                    const words = splitWords(value);
+                    if (words.length > LIMITS.words) return t("ws.dossier.tooManyWords", { count: LIMITS.words });
+                    return words.some((word) => word.length > LIMITS.word)
+                      ? t("ws.dossier.wordTooLong", { count: LIMITS.word })
+                      : null;
+                  }}
+                  onSave={(value) => save({ words: splitWords(value) })}
+                  onClose={close}
+                />
+              )}
+            >
+              <Read>{dossier.words.join(", ")}</Read>
+            </EditInPlace>
 
-        {dossier.works.length > 0 ? (
-          <div>
-            <Title>{t("ws.dossier.works")}</Title>
-            <DossierFacts facts={dossier.works} />
+            {dossier.works.length > 0 ? (
+              <div>
+                <Title>{t("ws.dossier.works")}</Title>
+                <DossierFacts facts={dossier.works} />
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </Disclosure>
       </div>
     </section>
   );

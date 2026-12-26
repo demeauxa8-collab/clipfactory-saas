@@ -4,7 +4,9 @@ import type { PaywallReason } from "@/lib/api-errors";
 export type Admission = {
   maxSources: number;
   maxClips: number;
-  trial: { used: boolean; maxVideoMinutes: number; maxClips: number } | null;
+  /** Longest video accepted. Null when no plan says. */
+  maxVideoMinutes: number | null;
+  trial: { used: boolean } | null;
   subscriptionStatus: string | null;
   /** Clips left. Null when it could not be read. */
   balance: number | null;

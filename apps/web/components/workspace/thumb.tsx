@@ -54,6 +54,36 @@ export function ClipThumb({ url, className }: { url: string | null | undefined; 
   return <Thumb src={url ?? null} className={cn("aspect-[9/16]", className)} />;
 }
 
+/**
+ * A clip made twice shows both versions until one is chosen: the other waits behind.
+ * The room it takes stays, so nothing changes size once the choice is made.
+ */
+export function Pile({
+  twice,
+  open,
+  other,
+  children,
+}: {
+  twice: boolean;
+  open: boolean;
+  /** The still of the version behind. */
+  other: string | null | undefined;
+  children: React.ReactNode;
+}) {
+  if (!twice) return children;
+  return (
+    <span className="relative block pt-2 pr-2">
+      {open ? (
+        <ClipThumb
+          url={other}
+          className="absolute! top-0 right-0 bottom-2 left-2 aspect-auto rounded-md opacity-60 transition-[translate,opacity] duration-200 ease-out group-hover/clip:translate-x-1 group-hover/clip:-translate-y-1 group-hover/clip:opacity-100 motion-reduce:transition-none"
+        />
+      ) : null}
+      <span className={cn("relative block rounded-md", open && "ring-2 ring-background")}>{children}</span>
+    </span>
+  );
+}
+
 /** YouTube's own thumbnail, fetched by the browser without saying where from. */
 export function VideoThumb({ source, className }: { source: string; className: string }) {
   const id = youtubeId(source);

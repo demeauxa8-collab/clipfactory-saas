@@ -94,7 +94,16 @@ def _upgrade_required(message: str) -> HTTPException:
     )
 
 
-_OWNED_POSTERS_SQL = "select id, r2_key from clips where id = any($1::uuid[]) and user_id = $2"
+# With the film of the other version, when the clip has one.
+_OWNED_POSTERS_SQL = """
+    select id, r2_key,
+           (select version ->> 'r2_key'
+              from jsonb_array_elements(versions) version
+             where version ->> 'r2_key' <> r2_key
+             limit 1) as other_key
+      from clips
+     where id = any($1::uuid[]) and user_id = $2
+"""
 
 
 def _poster_key(r2_key: str) -> str:
@@ -122,8 +131,13 @@ async def clip_posters(
                 # A list without pictures is still a list.
                 log.warning("poster_check_failed: %s", type(exc).__name__)
                 stored = False
-        url = presigned_get_url(key, expires_in=POSTER_TTL_SECONDS) if stored else None
-        return ClipPoster(clip_id=row["id"], poster_url=url)
+        # A clip that has versions was made after posters existed: nothing to check.
+        other = _poster_key(row["other_key"]) if stored and row["other_key"] else None
+        return ClipPoster(
+            clip_id=row["id"],
+            poster_url=presigned_get_url(key, expires_in=POSTER_TTL_SECONDS) if stored else None,
+            other_url=presigned_get_url(other, expires_in=POSTER_TTL_SECONDS) if other else None,
+        )
 
     return ClipPosters(
         posters=await asyncio.gather(*map(poster, rows)), expires_in_seconds=POSTER_TTL_SECONDS

@@ -20,7 +20,7 @@ export function ClipVersionFilm({
   version,
   alone,
   kept,
-  strong,
+  open,
   aside,
   busy,
   locked,
@@ -38,8 +38,8 @@ export function ClipVersionFilm({
   /** The clip has no other version. */
   alone: boolean;
   kept: boolean;
-  /** Its button is the first one to press on the page. */
-  strong: boolean;
+  /** Nothing is decided: every version is offered alike. */
+  open: boolean;
   /** Another version is kept: this one steps back. */
   aside: boolean;
   busy: boolean;
@@ -79,7 +79,7 @@ export function ClipVersionFilm({
           onPlay={onPlay}
         />
       </div>
-      <p className="mt-3 text-[13px] text-muted-foreground">
+      <p className="mt-3 text-[13px] text-muted-foreground max-md:hidden">
         {alone ? null : (
           <span className="font-semibold text-foreground">
             {t("ws.bench.version", { number: version.number })}
@@ -89,38 +89,27 @@ export function ClipVersionFilm({
         {formatLength(version.seconds)}
       </p>
       {/* Two lines whatever it says: both buttons stay on the same line. */}
-      <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-[14px] leading-snug [overflow-wrap:anywhere]">
+      <p className="mt-0.5 line-clamp-2 min-h-[2lh] text-[14px] leading-snug [overflow-wrap:anywhere] max-md:hidden">
         {version.said ? t("ws.bench.opens", { words: openingWords(version.said) }) : null}
       </p>
       <div className="mt-3 flex gap-2">
         <Button
           size="lg"
-          variant={strong ? "default" : "outline"}
+          variant={open ? "default" : "outline"}
           aria-pressed={kept}
           aria-keyshortcuts={String(version.number)}
           disabled={busy}
           onClick={onKeep}
-          className="min-w-0 flex-1 disabled:opacity-100 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary"
+          className="min-w-0 flex-1 px-2 disabled:opacity-100 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:text-primary"
         >
           {kept ? <CheckIcon aria-hidden="true" /> : null}
           <span className="truncate">
-            {t(
-              kept
-                ? alone
-                  ? "ws.bench.keptAlone"
-                  : "ws.bench.kept"
-                : alone
-                  ? "ws.bench.keepAlone"
-                  : aside
-                    ? "ws.bench.keepInstead"
-                    : "ws.bench.keep",
-            )}
+            {kept
+              ? t(alone ? "ws.bench.keptAlone" : "ws.bench.kept")
+              : alone
+                ? t("ws.bench.keepAlone")
+                : t("ws.bench.keep", { number: version.number })}
           </span>
-          {kept ? null : (
-            <kbd aria-hidden="true" className="hidden font-sans text-[12px] font-normal opacity-70 pointer-fine:inline">
-              {version.number}
-            </kbd>
-          )}
         </Button>
         <DownloadClip
           clipId={clipId}

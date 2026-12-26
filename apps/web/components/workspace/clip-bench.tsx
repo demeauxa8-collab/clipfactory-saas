@@ -14,6 +14,7 @@ import { ButtonLink } from "@/components/workspace/parts";
 import { PageHeader } from "@/components/workspace/shell";
 import { SourceStrip } from "@/components/workspace/source-strip";
 import { Button } from "@/components/workspace/ui/button";
+import { Segmented } from "@/components/workspace/ui/segmented";
 import { useDecision } from "@/components/workspace/use-decision";
 import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength } from "@/lib/i18n/format";
@@ -63,17 +64,24 @@ export function ClipBench({
   const shown = versions[active - 1] ?? versions[0]!;
   const state = decision.refused ? "none" : decision.kept ? "kept" : "open";
 
+  /** One version at a time is heard, and the page beside it speaks of that one. */
   function show(number: number) {
+    films.forEach((film, index) => {
+      if (index !== number - 1) film.current?.pause();
+    });
     if (number === active) return;
     setActive(number);
     setPosition(null);
   }
 
-  function play(number: number) {
-    films.forEach((film, index) => {
-      if (index !== number - 1) film.current?.pause();
-    });
+  /** On a phone the versions are side by side under the thumb: this brings one of them to the middle. */
+  function slideTo(number: number) {
     show(number);
+    films[number - 1]?.current?.closest("[data-version]")?.scrollIntoView({
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
   }
 
   function seek(index: number) {
@@ -179,6 +187,21 @@ export function ClipBench({
 
           <div className="min-w-0 @min-[960px]:row-span-2 @min-[960px]:row-start-1">
             <div className="@min-[960px]:sticky @min-[960px]:top-12">
+              {alone ? null : (
+                <div className="flex justify-center pt-3 md:hidden">
+                  <Segmented
+                    legend={t("ws.bench.shown")}
+                    legendHidden
+                    name="version"
+                    options={versions.map(({ number }) => ({
+                      value: number,
+                      label: <span className="px-3">{t("ws.bench.version", { number })}</span>,
+                    }))}
+                    value={active}
+                    onChange={slideTo}
+                  />
+                </div>
+              )}
               <Films onShow={show}>
                 {versions.map((version, index) => (
                   <ClipVersionFilm
@@ -189,7 +212,7 @@ export function ClipBench({
                     version={version}
                     alone={alone}
                     kept={decision.kept === version.number}
-                    strong={state === "open" && version.number === active}
+                    open={state === "open"}
                     aside={decision.kept !== null && decision.kept !== version.number}
                     busy={busy}
                     locked={locked}
@@ -206,11 +229,26 @@ export function ClipBench({
                           ),
                         );
                     }}
-                    onPlay={() => play(version.number)}
+                    onPlay={() => show(version.number)}
                     onKeep={() => keep(version.number)}
                   />
                 ))}
               </Films>
+              {/* The third answer, beside the two others and never as loud. */}
+              <div className="flex justify-center px-4 pb-4 max-md:pt-1 max-md:pb-0">
+                <Button
+                  variant="ghost"
+                  aria-pressed={state === "none"}
+                  disabled={busy}
+                  onClick={() => {
+                    if (state !== "none") void refuse(null);
+                  }}
+                  className="text-muted-foreground hover:text-foreground disabled:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground"
+                >
+                  {state === "none" ? <CheckIcon aria-hidden="true" /> : null}
+                  {t(alone ? "ws.bench.noneAlone" : "ws.bench.none")}
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -226,11 +264,7 @@ export function ClipBench({
                 <p className="text-[13px] leading-relaxed text-muted-foreground">{t("ws.bench.noneChange")}</p>
                 {next ? <div className="flex">{next}</div> : null}
               </div>
-            ) : (
-              <Button variant="outline" disabled={busy} onClick={() => void refuse(null)}>
-                {t(alone ? "ws.bench.noneAlone" : "ws.bench.none")}
-              </Button>
-            )}
+            ) : null}
             {shown.question ? (
               <section aria-labelledby="bench-question">
                 <h2 id="bench-question" className="text-[13px] font-semibold">
@@ -351,11 +385,11 @@ function Films({
     <div className="@container">
       <div
         ref={ref}
-        className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 py-6 [scrollbar-width:none] md:justify-center max-md:gap-3 max-md:px-4 max-md:pt-3 max-md:pb-1"
+        className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pt-6 pb-2 [scrollbar-width:none] md:justify-center max-md:gap-3 max-md:px-4 max-md:pt-3 max-md:pb-1"
       >
         {React.Children.map(children, (film) => (
           // As tall as the window allows: never wider than half of the room, or than one and a bit on a phone.
-          <div className="w-[clamp(200px,calc((100dvh-228px)*0.5625),calc((100cqw-68px)/2))] shrink-0 snap-center max-md:w-[clamp(200px,calc((100dvh-290px)*0.5625),78cqw)]">
+          <div className="w-[clamp(200px,calc((100dvh-260px)*0.5625),calc((100cqw-68px)/2))] shrink-0 snap-center max-md:w-[clamp(200px,calc((100dvh-264px)*0.5625),78cqw)]">
             {film}
           </div>
         ))}
