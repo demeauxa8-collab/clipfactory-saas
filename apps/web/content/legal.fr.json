@@ -623,6 +623,11 @@
                   "Cookie d’apparence (« cf_app_theme »)",
                   "Retenir le thème que tu as choisi pour ton espace connecté.",
                   "Un an"
+                ],
+                [
+                  "Cookie de la page de connexion (« cf_last_sign_in »)",
+                  "Te rappeler comment tu t’es connecté la dernière fois : Google ou lien par e-mail, jamais ton adresse.",
+                  "Un an"
                 ]
               ]
             }

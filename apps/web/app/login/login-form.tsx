@@ -2,15 +2,15 @@
 
 import * as React from "react";
 import Script from "next/script";
-import { Check, ShieldAlert } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Notice } from "@/components/workspace/parts";
+import { Button } from "@/components/workspace/ui/button";
+import { Input } from "@/components/workspace/ui/input";
 import { track } from "@/lib/analytics";
 import { safeProtectedPath } from "@/lib/auth/redirect";
 import { useI18n } from "@/lib/i18n/client";
-import styles from "./login.module.css";
+import { Rich } from "@/lib/i18n/rich";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { rememberMethod, type SignInMethod } from "./last-method";
 
 const API_URL = "/api/backend";
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
@@ -38,39 +38,41 @@ declare global {
   }
 }
 
+type Problem = "linkExpired" | "failed" | "emailNotSent" | "tooManyLinks";
+
+/** Supabase refuses a second e-mail to the same address within a minute. */
+const RESEND_AFTER_S = 60;
+
 export function LoginForm({
   searchParams,
+  lastMethod,
+  legal,
 }: {
   searchParams: { next?: string; error?: string; auth?: string };
+  lastMethod: SignInMethod | null;
+  /** What continuing means: said with the buttons, gone with them. */
+  legal: React.ReactNode;
 }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [email, setEmail] = React.useState("");
-  const [status, setStatus] = React.useState<
-    "idle" | "verifying" | "sending" | "sent" | "error"
-  >("idle");
-  const [googleStatus, setGoogleStatus] = React.useState<
-    "idle" | "verifying" | "redirecting" | "error"
-  >("idle");
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState<SignInMethod | null>(null);
+  /** How many links have left for this address. None yet: the form is on screen. */
+  const [sent, setSent] = React.useState(0);
+  const [problem, setProblem] = React.useState<Problem | null>(null);
   const [turnstileReady, setTurnstileReady] = React.useState(false);
+  const [resendIn, startResendWait] = useCountdown();
   const emailInputRef = React.useRef<HTMLInputElement | null>(null);
-  const errorRef = React.useRef<HTMLParagraphElement | null>(null);
-  const focusEmailOnIdleRef = React.useRef(false);
+  const sentTitleRef = React.useRef<HTMLHeadingElement | null>(null);
+  const problemRef = React.useRef<HTMLDivElement | null>(null);
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetIdRef = React.useRef<TurnstileWidgetId | null>(null);
   const turnstilePromiseRef = React.useRef<{
     resolve: (token: string) => void;
     reject: (error: Error) => void;
   } | null>(null);
-  const initialError = searchParams.error;
-  // Set by the middleware when it bounced us here because Supabase was
-  // unreachable — the visitor may well still have a valid session.
   const authConfigured = SUPABASE_URL !== "" && SUPABASE_ANON_KEY !== "";
-  const authUnavailable =
-    searchParams.auth === "unavailable" || !authConfigured;
   const turnstileEnabled =
     TURNSTILE_SITE_KEY !== "" && TURNSTILE_SITE_KEY !== "TODO";
-  const shouldReduceMotion = useReducedMotion();
   const nextPath = safeProtectedPath(searchParams.next);
 
   function callbackUrl(): string {
@@ -159,101 +161,91 @@ export function LoginForm({
     }
   }
 
-  async function handleGoogle() {
-    setGoogleStatus("verifying");
-    setErrorMessage(null);
+  React.useEffect(() => {
+    // Back from Google's page, a browser may show this one as it was left: still waiting.
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(null);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  async function continueWithGoogle() {
+    setBusy("google");
+    setProblem(null);
     void track("login_attempt", { method: "google" });
     try {
       await verifyTurnstile();
-      setGoogleStatus("redirecting");
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
         provider: "google",
-        options: {
-          redirectTo: callbackUrl(),
-          queryParams: { access_type: "offline", prompt: "consent" },
-        },
+        // Nothing here reads Google on the visitor's behalf: they pick an account, and that is all.
+        options: { redirectTo: callbackUrl(), queryParams: { prompt: "select_account" } },
       });
-      if (error) {
-        setGoogleStatus("error");
-        setErrorMessage(t("login.failed"));
-      }
-      // On success, Supabase redirects the page; no UI state to update here.
+      if (error) throw error;
+      // Google's page is on its way: this one stays busy until it leaves.
+      rememberMethod("google");
     } catch {
-      setGoogleStatus("error");
-      setErrorMessage(t("login.failed"));
+      setBusy(null);
+      setProblem("failed");
     }
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!email) return;
-    setStatus("verifying");
-    setErrorMessage(null);
+  async function sendLink() {
+    setBusy("email");
+    setProblem(null);
     void track("login_attempt", { method: "magic_link" });
-
     try {
       await verifyTurnstile();
-      setStatus("sending");
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithOtp({
+      const { error } = await createSupabaseBrowserClient().auth.signInWithOtp({
         email,
         options: { emailRedirectTo: callbackUrl() },
       });
-
       if (error) {
-        setStatus("error");
-        setErrorMessage(t("login.emailNotSent"));
+        setProblem(error.status === 429 ? "tooManyLinks" : "emailNotSent");
         return;
       }
-
-      setStatus("sent");
+      rememberMethod("email");
+      startResendWait(RESEND_AFTER_S);
+      setSent((links) => links + 1);
     } catch {
-      setStatus("error");
-      setErrorMessage(t("login.emailNotSent"));
+      setProblem("emailNotSent");
+    } finally {
+      setBusy(null);
     }
   }
 
-  function handleUseAnotherEmail() {
-    focusEmailOnIdleRef.current = true;
-    setEmail("");
-    setErrorMessage(null);
-    setStatus("idle");
+  function changeAddress() {
+    setProblem(null);
+    setSent(0);
+    // A typing mistake is the usual reason: the address is still there, ready to be corrected.
+    requestAnimationFrame(() => emailInputRef.current?.select());
   }
 
-  const initialErrorMessage = initialError
-    ? t(initialError === "link_expired" ? "login.linkExpired" : "login.failed")
-    : null;
-  const visibleError = errorMessage ?? initialErrorMessage;
+  // The form and what replaces it are two pages for whoever cannot see them change.
+  const linkSent = sent > 0;
+  React.useEffect(() => {
+    if (linkSent) sentTitleRef.current?.focus();
+  }, [linkSent]);
+  React.useEffect(() => {
+    if (problem) problemRef.current?.scrollIntoView({ block: "nearest" });
+  }, [problem]);
+
   // Why the visitor landed here goes above the form, where a phone shows it without
   // scrolling. The answer to a click goes under the button, and is brought into view.
-  const errorNote = visibleError && (
-    <p
-      ref={errorRef}
-      id="login-error"
-      lang={locale}
-      className={styles.errorMessage}
-      role="alert"
-    >
-      {visibleError}
-    </p>
+  const arrival: Problem | null = !searchParams.error
+    ? null
+    : searchParams.error === "link_expired"
+      ? "linkExpired"
+      : "failed";
+  const notice = (which: Problem) => (
+    <div ref={problemRef} id="login-problem">
+      <Notice tone="bad" role="alert" title={t(`login.${which}.title`)}>
+        {t(`login.${which}.body`)}
+      </Notice>
+    </div>
   );
-  React.useEffect(() => {
-    if (errorMessage) errorRef.current?.scrollIntoView({ block: "nearest" });
-  }, [errorMessage]);
-  const swapInitial = shouldReduceMotion
-    ? { opacity: 0 }
-    : { opacity: 0, filter: "blur(2px)" };
-  const swapExit = shouldReduceMotion
-    ? { opacity: 0 }
-    : { opacity: 0, filter: "blur(2px)" };
-  const swapTransition = {
-    duration: shouldReduceMotion ? 0.16 : 0.2,
-    ease: [0.23, 1, 0.32, 1] as const,
-  };
-
   return (
-    <div className={styles.formRoot}>
+    <>
       {turnstileEnabled && (
         <>
           <Script
@@ -262,168 +254,146 @@ export function LoginForm({
             defer
             onLoad={() => setTurnstileReady(true)}
           />
-          <div ref={widgetRef} className={styles.turnstileMount} />
+          <div ref={widgetRef} className="size-0 overflow-hidden" />
         </>
       )}
 
-      <AnimatePresence initial={false} mode="wait">
-        {status === "sent" ? (
-          <motion.section
-            key="sent"
-            className={styles.sentState}
-            initial={swapInitial}
-            animate={{ opacity: 1, filter: "blur(0px)" }}
-            exit={swapExit}
-            transition={swapTransition}
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
+      {linkSent ? (
+        <div className="ws-appear">
+          <h1
+            ref={sentTitleRef}
+            tabIndex={-1}
+            // uikit-disable outline-none: focus is moved here to be read aloud, nothing can be pressed
+            className="text-[24px] leading-tight font-semibold tracking-[-0.02em] outline-none"
           >
-            <span className={styles.sentIcon} aria-hidden="true">
-              <Check />
-            </span>
-            <p className={styles.sentEyebrow}>Sign-in link sent</p>
-            <h2>Check your inbox</h2>
-            <p className={styles.sentCopy}>
-              We sent a one-time sign-in link to{" "}
-              <strong className={styles.sentEmail}>{email}</strong>.
-            </p>
-            <p className={styles.sentNote}>
-              You can close this tab after opening the link.
-            </p>
+            {t("login.sent.title")}
+          </h1>
+          <p role="status" className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+            <Rich
+              text={t(sent > 1 ? "login.sent.again" : "login.sent.body")}
+              parts={{
+                email: <strong className="font-medium [overflow-wrap:anywhere] text-foreground">{email}</strong>,
+              }}
+            />
+          </p>
+          <p className="mt-6 text-[15px] leading-relaxed text-muted-foreground">{t("login.sent.nothing")}</p>
+          <div className="mt-3 flex flex-col gap-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="lg"
-              className={styles.secondaryButton}
-              onClick={handleUseAnotherEmail}
+              onClick={() => void sendLink()}
+              disabled={busy !== null || resendIn > 0}
+              className="w-full tabular-nums disabled:text-muted-foreground disabled:opacity-100"
             >
-              Use another email
+              {busy
+                ? t("login.sendBusy")
+                : resendIn > 0
+                  ? t("login.sent.resendIn", { seconds: resendIn })
+                  : t("login.sent.resend")}
             </Button>
-          </motion.section>
-        ) : (
-          <motion.div
-            key="form"
-            className={styles.formState}
-            initial={swapInitial}
-            animate={{ opacity: 1, filter: "blur(0px)" }}
-            exit={swapExit}
-            transition={swapTransition}
-            onAnimationComplete={() => {
-              if (focusEmailOnIdleRef.current) {
-                focusEmailOnIdleRef.current = false;
-                emailInputRef.current?.focus();
-              }
-            }}
-          >
-            {authUnavailable && (
-              <div
-                className={styles.serviceNotice}
+            <Button type="button" variant="ghost" size="lg" onClick={changeAddress} disabled={busy !== null} className="w-full">
+              {t("login.sent.change")}
+            </Button>
+          </div>
+          {problem ? <div className="mt-4">{notice(problem)}</div> : null}
+        </div>
+      ) : (
+        <>
+          <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.02em] text-balance">{t("login.title")}</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+            {t(lastMethod ? `login.lastTime.${lastMethod}` : "login.lead")}
+          </p>
+
+          {/* The middleware sends people here when it cannot reach Supabase: their session may be fine. */}
+          {searchParams.auth === "unavailable" || !authConfigured ? (
+            <div className="mt-6">
+              <Notice
                 role="status"
-                aria-live="polite"
+                title={t(authConfigured ? "login.unavailable.title" : "login.notConfigured.title")}
               >
-                <ShieldAlert aria-hidden="true" />
-                <p>
-                  <strong>
-                    {authConfigured
-                      ? "Sign-in is temporarily unavailable."
-                      : "Sign-in is not configured in this local build."}
-                  </strong>
-                  <span>
-                    {authConfigured
-                      ? "We couldn’t confirm your session just now. Your work hasn’t been changed; wait a moment and try again."
-                      : "No production credentials were copied into this worktree. Use the local journey preview to inspect the full flow."}
-                  </span>
-                </p>
-              </div>
-            )}
-
-            {!errorMessage && errorNote}
-
-            <Button
-              type="button"
-              onClick={handleGoogle}
-              disabled={
-                !authConfigured ||
-                googleStatus === "verifying" ||
-                googleStatus === "redirecting"
-              }
-              aria-busy={
-                googleStatus === "verifying" || googleStatus === "redirecting"
-              }
-              variant="secondary"
-              size="lg"
-              className={styles.googleButton}
-            >
-              <GoogleIcon className={styles.googleIcon} />
-              {googleStatus === "verifying"
-                ? "Checking browser…"
-                : googleStatus === "redirecting"
-                  ? "Redirecting to Google…"
-                  : "Continue with Google"}
-            </Button>
-
-            <div
-              className={styles.divider}
-              role="separator"
-              aria-label="or use a one-time link"
-            >
-              <span />
-              <p>or use a one-time link</p>
-              <span />
+                {t(authConfigured ? "login.unavailable.body" : "login.notConfigured.body")}
+              </Notice>
             </div>
+          ) : null}
+          {!problem && arrival ? <div className="mt-6">{notice(arrival)}</div> : null}
 
-            <form
-              onSubmit={handleSubmit}
-              className={styles.emailForm}
-              aria-busy={status === "verifying" || status === "sending"}
-            >
-              <div className={styles.field}>
-                <label htmlFor="email">Work email</label>
-                <Input
-                  ref={emailInputRef}
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  inputMode="email"
-                  placeholder="name@company.com"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  disabled={!authConfigured || status === "sending"}
-                  className={styles.emailInput}
-                  aria-describedby={visibleError ? "login-error" : undefined}
-                />
-              </div>
-              <Button
-                type="submit"
-                size="lg"
-                className={styles.emailButton}
-                disabled={
-                  !authConfigured ||
-                  status === "verifying" ||
-                  status === "sending"
-                }
-              >
-                {status === "verifying"
-                  ? "Checking browser…"
-                  : status === "sending"
-                    ? "Sending sign-in link…"
-                    : "Email me a sign-in link"}
-              </Button>
-            </form>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => void continueWithGoogle()}
+            disabled={!authConfigured || busy !== null}
+            className="mt-6 w-full gap-2.5 border-input"
+          >
+            <GoogleIcon />
+            {t(busy === "google" ? "login.googleBusy" : "login.google")}
+          </Button>
 
-            {errorMessage && errorNote}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+          <div className="my-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+            {t("login.or")}
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void sendLink();
+            }}
+            aria-busy={busy === "email"}
+          >
+            <label htmlFor="email" className="mb-1.5 block text-[14px] font-medium">
+              {t("login.email")}
+            </label>
+            <Input
+              ref={emailInputRef}
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              disabled={!authConfigured}
+              readOnly={busy === "email"}
+              aria-describedby={problem || arrival ? "login-problem" : undefined}
+              className="h-10"
+            />
+            <Button type="submit" size="lg" disabled={!authConfigured || busy !== null} className="mt-3 w-full">
+              {t(busy === "email" ? "login.sendBusy" : "login.send")}
+            </Button>
+          </form>
+
+          {problem ? <div className="mt-4">{notice(problem)}</div> : null}
+          <p className="mt-8 text-[13px] leading-relaxed text-muted-foreground">{legal}</p>
+        </>
+      )}
+    </>
   );
 }
 
-function GoogleIcon({ className }: { className?: string }) {
+/** Seconds left, and how to start again. */
+function useCountdown() {
+  const [end, setEnd] = React.useState(0);
+  const [left, setLeft] = React.useState(0);
+  React.useEffect(() => {
+    if (!end) return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLeft(seconds);
+      if (!seconds) window.clearInterval(id);
+    };
+    const id = window.setInterval(tick, 1000);
+    tick();
+    return () => window.clearInterval(id);
+  }, [end]);
+  return [left, (seconds: number) => setEnd(Date.now() + seconds * 1000)] as const;
+}
+
+function GoogleIcon() {
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M21.35 11.1H12v3.2h5.35c-.23 1.36-.91 2.51-1.95 3.28v2.72h3.15c1.84-1.7 2.9-4.2 2.9-7.2 0-.74-.07-1.46-.2-2z"
         fill="#4285F4"

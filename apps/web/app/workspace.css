@@ -80,6 +80,11 @@
   animation: ws-fade 150ms ease-out 300ms backwards;
 }
 
+/* What a click puts in place of a form. */
+.ws-appear {
+  animation: ws-fade 180ms ease-out;
+}
+
 /* Another theme: the whole screen fades to it, nothing moves. Components keep
    their own colour transitions out of the way meanwhile. */
 :root:has([data-app="workspace"])::view-transition-old(root),

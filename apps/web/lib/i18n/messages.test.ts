@@ -36,7 +36,7 @@ test("a sentence without a switch reaches the app as it was written", () => {
 
 test("with one version of each clip, nothing promises two", () => {
   // Said only when there are two of them on the screen, or while the worker makes them.
-  const seen = /^(ws\.home\.readyTwice|ws\.bench|monitor\.steps\.edit_tell)/;
+  const seen = /^(ws\.home\.readyTwice|ws\.bench|monitor\.steps\.edit_tell|login\.clips)/;
   const promise = /deux (versions|fois|débuts|textes)|two (versions|openings|texts)|twice|la version|the version/i;
   for (const [locale, written] of LANGUAGES) {
     const left = texts(fillCopy(written, { ...LIVE, twoVersions: false }))

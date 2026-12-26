@@ -627,6 +627,11 @@
                   "Appearance cookie (“cf_app_theme”)",
                   "Remember the theme you chose for your signed-in area.",
                   "One year"
+                ],
+                [
+                  "Sign-in page cookie (“cf_last_sign_in”)",
+                  "Remind you how you signed in last time: Google or an email link, never your address.",
+                  "One year"
                 ]
               ]
             }

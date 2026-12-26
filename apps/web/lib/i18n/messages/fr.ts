@@ -665,11 +665,62 @@ export const fr = {
     },
   },
   login: {
-    linkExpired:
-      "Ce lien ne marche plus : il ne sert qu'une fois, pendant une heure. Redonne ton e-mail, on t'en envoie un nouveau.",
-    failed: "La connexion n'est pas allée au bout. Réessaie, ou demande un lien par e-mail.",
-    emailNotSent:
-      "On n'arrive pas à envoyer l'e-mail pour le moment. Connecte-toi avec Google, ou réessaie dans quelques minutes.",
+    metaTitle: "Connexion",
+    metaDescription: "Connecte-toi à ClipFactory pour retrouver tes vidéos et tes clips.",
+    title: "Connecte-toi ou crée ton compte",
+    lead: "{{#trial}}Sans mot de passe ni carte bancaire.{{/trial}}{{^trial}}Pas de mot de passe à retenir.{{/trial}}",
+    google: "Continuer avec Google",
+    googleBusy: "Ouverture de Google…",
+    lastTime: {
+      google: "La dernière fois, c'était avec Google.",
+      email: "La dernière fois, c'était avec un lien par e-mail.",
+    },
+    or: "ou",
+    email: "Ton e-mail",
+    send: "Recevoir un lien de connexion",
+    sendBusy: "Envoi du lien…",
+    sent: {
+      title: "Regarde tes e-mails",
+      body: "On a envoyé un lien de connexion à {email}. Il marche une fois, pendant une heure.",
+      again: "Un nouveau lien est parti vers {email}. Ouvre le plus récent : l'ancien ne marche plus.",
+      nothing: "Rien reçu ? Regarde dans les indésirables.",
+      resend: "Renvoyer le lien",
+      resendIn: "Renvoyer le lien dans {seconds} s",
+      change: "Changer d'adresse",
+    },
+    linkExpired: {
+      title: "Ce lien ne marche plus.",
+      body: "Il ne sert qu'une fois, pendant une heure. Redonne ton e-mail, on t'en envoie un nouveau.",
+    },
+    failed: {
+      title: "La connexion n'est pas allée au bout.",
+      body: "Réessaie, ou demande un lien par e-mail.",
+    },
+    emailNotSent: {
+      title: "On n'arrive pas à envoyer l'e-mail pour le moment.",
+      body: "Connecte-toi avec Google, ou réessaie dans quelques minutes.",
+    },
+    tooManyLinks: {
+      title: "Trop de liens demandés d'un coup.",
+      body: "Attends une minute, puis réessaie.",
+    },
+    unavailable: {
+      title: "La connexion ne répond pas pour le moment.",
+      body: "Rien n'a changé dans ton compte. Réessaie dans un instant.",
+    },
+    notConfigured: {
+      title: "La connexion n'est pas branchée sur cette version de travail.",
+      body: "Il manque l'adresse et la clé publique de Supabase.",
+    },
+    legal: "En continuant, tu acceptes nos {terms} et nos {sales}. Ce qu'on fait de tes données : {privacy}.",
+    terms: "conditions d'utilisation",
+    sales: "conditions de vente",
+    privacy: "politique de confidentialité",
+    clips: {
+      title: "La même histoire, montée deux fois. Tu gardes la version qui te plaît.",
+      first: "Première version : « 400 litres de glace par terre »",
+      second: "Deuxième version, même histoire : « Glace fondue, prix libre »",
+    },
   },
   errors: {
     network: "Impossible de joindre ClipFactory. Vérifie ta connexion, puis réessaie.",

@@ -1,5 +1,5 @@
 import type { Viewport } from "next";
-import localFont from "next/font/local";
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { WorkspaceShell } from "@/components/workspace/shell";
 import { ThemeRoot } from "@/components/workspace/theme-root";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -9,13 +9,6 @@ import { requireAccount } from "@/lib/workspace/account";
 import { listCampaigns, type CampaignSummary } from "@/lib/workspace/queries";
 import { BROWSER_BAR } from "@/lib/workspace/theme";
 import { getTheme } from "@/lib/workspace/theme-server";
-
-// Schibsted Grotesk (OFL), Latin subset, served by us: no request to a font host.
-const workspaceFont = localFont({
-  src: "./fonts/schibsted-grotesk-latin-wght-normal.woff2",
-  weight: "400 900",
-  display: "swap",
-});
 
 export async function generateViewport(): Promise<Viewport> {
   const { theme } = await getTheme();
@@ -36,8 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <I18nProvider locale={locale}>
-      {/* On :root, because dialogs are rendered at the end of <body>. */}
-      <style>{`:root{--font-workspace:${workspaceFont.style.fontFamily}}`}</style>
+      <style>{WORKSPACE_FONT}</style>
       <ThemeRoot initial={theme} owner={account.key} lang={locale}>
         <WorkspaceShell
           account={{

@@ -665,11 +665,62 @@ export const en: Messages = {
     },
   },
   login: {
-    linkExpired:
-      "This link no longer works: it can be used once, within an hour. Give us your email again and we'll send you a new one.",
-    failed: "We couldn't sign you in. Try again, or ask for an email link.",
-    emailNotSent:
-      "We can't send the email right now. Sign in with Google, or try again in a few minutes.",
+    metaTitle: "Sign in",
+    metaDescription: "Sign in to ClipFactory to find your videos and your clips.",
+    title: "Sign in or create your account",
+    lead: "{{#trial}}No password, no bank card.{{/trial}}{{^trial}}No password to remember.{{/trial}}",
+    google: "Continue with Google",
+    googleBusy: "Opening Google…",
+    lastTime: {
+      google: "Last time, you used Google.",
+      email: "Last time, you used an email link.",
+    },
+    or: "or",
+    email: "Your email",
+    send: "Email me a sign-in link",
+    sendBusy: "Sending the link…",
+    sent: {
+      title: "Check your email",
+      body: "We sent a sign-in link to {email}. It works once, within an hour.",
+      again: "A new link is on its way to {email}. Open the latest one: the earlier link no longer works.",
+      nothing: "Nothing yet? Look in your spam folder.",
+      resend: "Send the link again",
+      resendIn: "Send the link again in {seconds} s",
+      change: "Use another address",
+    },
+    linkExpired: {
+      title: "This link no longer works.",
+      body: "It can be used once, within an hour. Give us your email again and we'll send you a new one.",
+    },
+    failed: {
+      title: "We couldn't sign you in.",
+      body: "Try again, or ask for an email link.",
+    },
+    emailNotSent: {
+      title: "We can't send the email right now.",
+      body: "Sign in with Google, or try again in a few minutes.",
+    },
+    tooManyLinks: {
+      title: "Too many links asked for at once.",
+      body: "Wait a minute, then try again.",
+    },
+    unavailable: {
+      title: "Sign-in isn't responding right now.",
+      body: "Nothing has changed in your account. Try again in a moment.",
+    },
+    notConfigured: {
+      title: "Sign-in isn't set up in this build.",
+      body: "The Supabase address and public key are missing.",
+    },
+    legal: "By continuing, you agree to our {terms} and our {sales}. What we do with your data: {privacy}.",
+    terms: "terms of use",
+    sales: "terms of sale",
+    privacy: "privacy policy",
+    clips: {
+      title: "The same story, edited twice. You keep the version you like.",
+      first: "First version: “100 gallons of ice cream on the floor”",
+      second: "Second version, same story: “Melted ice cream, pay what you want”",
+    },
   },
   errors: {
     network: "ClipFactory cannot be reached. Check your connection, then try again.",
