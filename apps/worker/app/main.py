@@ -16,7 +16,7 @@ from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
-from .pipeline.v4.ready import require_face_tool
+from .pipeline.v4.ready import require_tools
 from .series_queue import claim_next_series_job
 from .settings import get_settings
 from .side_by_side import SLOT, keep_side_by_side, stop_when_alone
@@ -192,7 +192,7 @@ async def main() -> None:
             pass
 
     if settings.selection_method == "v4":
-        await require_face_tool(settings)
+        await require_tools(settings)
     slot = int(os.environ.get(SLOT, 0))
     if settings.worker_concurrency > 1 and not slot:
         await keep_side_by_side(settings.worker_concurrency, stop_event)

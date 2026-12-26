@@ -23,6 +23,11 @@ that port.
   refunds an already completed job.
 - After a power loss: if FileVault prevents automatic login, unlock the Mac,
   then run `ops/macos/doctor.sh`.
+- The worker keeps starting and its log says `no word tool`, `no face tool` or
+  `older than its source`: run `apps/worker/scripts/build_native.sh`. The editor
+  (`SELECTION_METHOD=v4`) needs these two tools, compiled on this Mac, macOS 26
+  or later; `update.sh` builds them. The doctor also names the languages in which
+  macOS can hear when each word is said: in the others, videos are cut less well.
 
 Several videos at once: `WORKER_CONCURRENCY=2` in `apps/worker/.env`, then restart the
 worker. It stays one service, which keeps one process per video, starts again the

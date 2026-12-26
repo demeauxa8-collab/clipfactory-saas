@@ -16,6 +16,7 @@ from ..shot_names import name_them
 from ..shot_picks import bank
 from ..shot_plans import read_plans
 from ..sound_marks import read_envelope, read_marks
+from ..word_clock import true_clock
 from .asking import together
 from .campaign import Campaign
 from .loudness import Gaps, Loudness
@@ -32,6 +33,8 @@ async def read_episode(
 
     Raises RuntimeError when the picture cannot be read, FFmpegError when the sound cannot."""
     workdir.mkdir(parents=True, exist_ok=True)
+    # First: the silences, the phrases, the marks and the cuts all rest on the time of the words.
+    transcript = await true_clock(source, transcript, workdir=str(workdir))
     envelope, sounds, plans = await together(
         read_envelope(source, str(workdir)),
         read_marks(source, transcript, workdir=str(workdir)),

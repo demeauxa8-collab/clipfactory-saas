@@ -1,6 +1,7 @@
 """What the editor is given of a video nobody opened, and who is who in it."""
 
 import asyncio
+from dataclasses import replace
 
 import pytest
 from interview_story import made, talk
@@ -72,9 +73,45 @@ def test_the_wrong_name_under_a_face_is_worse_than_none(monkeypatch, seen, names
     assert episode.recognised(guessed, [], Transcript("", [])).names == names
 
 
+def test_everything_rests_on_the_time_the_words_are_really_said(monkeypatch, tmp_path, plans):
+    true, done, given = material().transcript, [], {}
+    heard = replace(true, words=[replace(w, start=w.start + 4, end=w.end + 4) for w in true.words])
+
+    async def clock(source, transcript, *, workdir):
+        given["clock"] = (source, transcript, workdir)
+        await asyncio.sleep(0.01)
+        done.append("clock")
+        return true
+
+    async def envelope(source, workdir):
+        done.append("envelope")
+        return sound_of(true).data
+
+    async def marks(source, transcript, *, workdir):
+        done.append("marks")
+        given["marks"] = transcript
+        return []
+
+    async def look(source, *, workdir):
+        done.append("eye")
+        return plans
+
+    for name, step in (("true_clock", clock), ("read_envelope", envelope), ("read_marks", marks),
+                       ("read_plans", look)):
+        monkeypatch.setattr(episode, name, step)
+    m, _ = asyncio.run(
+        episode.read_episode("source.mp4", heard, heatmap=None, workdir=tmp_path / "memory"))
+    assert given["clock"] == ("source.mp4", heard, str(tmp_path / "memory"))
+    assert done[0] == "clock" and set(done) == {"clock", "envelope", "marks", "eye"}
+    assert given["marks"] is m.transcript is true and m.gaps.words is true.words
+
+
 def test_the_ear_and_the_eye_work_together_and_stop_together(monkeypatch, tmp_path, plans):
     words = material().transcript
     where, stopped = {}, []
+
+    async def clock(source, transcript, *, workdir):
+        return transcript
 
     async def envelope(source, workdir):
         return sound_of(words).data
@@ -86,6 +123,7 @@ def test_the_ear_and_the_eye_work_together_and_stop_together(monkeypatch, tmp_pa
         where["eye"] = workdir
         return plans
 
+    monkeypatch.setattr(episode, "true_clock", clock)
     monkeypatch.setattr(episode, "read_envelope", envelope)
     monkeypatch.setattr(episode, "read_marks", marks)
     monkeypatch.setattr(episode, "read_plans", look)

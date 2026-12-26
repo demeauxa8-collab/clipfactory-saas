@@ -118,6 +118,9 @@ class Settings(BaseSettings):
     # Laughs are heard by the classifier of macOS (pipeline/sound_marks.py). Without the
     # tool, the sound marks only miss the laughs.
     soundmap_bin: str = str(_NATIVE_BIN / "soundmap")
+    # The words are heard again by the speech models of macOS 26 (pipeline/word_clock.py), to
+    # know when each one is said. The editor does not start without it (pipeline/v4/ready.py).
+    wordmap_bin: str = str(_NATIVE_BIN / "wordmap")
     # Bound stalled decoders/downloaders and reap their children on cancellation.
     subprocess_timeout_seconds: float = 900.0
     # Optional browser to pull YouTube cookies from (e.g. "chrome") — helps dodge

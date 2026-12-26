@@ -3,7 +3,8 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 "$repo/apps/api/.venv/bin/python" "$repo/ops/macos/maintenance_guard.py"
-# Without these tools clips are framed and heard as before them: never a reason to stop here.
+# The API runs without these tools, and the doctor says which one the worker is waiting for:
+# never a reason to stop here.
 "$repo/apps/worker/scripts/build_native.sh" || echo "Native tools not all built (see doctor.sh)" >&2
 launch_dir="$HOME/Library/LaunchAgents"
 mkdir -p "$launch_dir" "$HOME/Library/Logs/ClipFactory"

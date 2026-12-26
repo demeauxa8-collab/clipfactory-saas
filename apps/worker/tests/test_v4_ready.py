@@ -4,52 +4,61 @@ import os
 
 import pytest
 
-from app.pipeline.v4.ready import require_face_tool
+from app.pipeline.v4.ready import require_tools
 from app.settings import Settings, get_settings
 
+TOOLS = {"facemap": "face tool", "wordmap": "word tool"}
 
-@pytest.fixture
-def machine(tmp_path):
-    """A face tool built after its source, and what it answers to --check."""
-    source, tool = tmp_path / "main.swift", tmp_path / "facemap"
-    source.write_text("// the source")
-    settings = get_settings().model_copy(update={"facemap_bin": str(tool)})
 
-    def build(answer="echo ready", age=1):
-        tool.write_text(f"#!/bin/sh\n{answer}\n")
-        tool.chmod(0o755)
+@pytest.fixture(params=TOOLS)
+def machine(request, tmp_path):
+    """A Mac with both tools built after their sources, but the one that is looked at."""
+    bad = request.param
+
+    def build(tool=bad, answer="echo ready", age=1):
+        path, source = tmp_path / tool, tmp_path / "native" / tool / "main.swift"
+        path.write_text(f"#!/bin/sh\n{answer}\n")
+        path.chmod(0o755)
         now = source.stat().st_mtime
-        os.utime(tool, (now + age, now + age))
+        os.utime(path, (now + age, now + age))
+
+    for tool in TOOLS:
+        (tmp_path / "native" / tool).mkdir(parents=True)
+        (tmp_path / "native" / tool / "main.swift").write_text("// the source")
+        if tool != bad:
+            build(tool)
+    settings = get_settings().model_copy(
+        update={f"{tool}_bin": str(tmp_path / tool) for tool in TOOLS})
 
     async def start():
-        await require_face_tool(settings, source)
+        await require_tools(settings, tmp_path / "native")
 
-    return build, start
+    return build, start, TOOLS[bad]
 
 
-async def test_a_tool_that_answers_lets_the_worker_start(machine):
-    build, start = machine
+async def test_tools_that_answer_let_the_worker_start(machine):
+    build, start, _ = machine
     build()
     await start()
 
 
 async def test_a_missing_tool_says_how_to_build_it(machine):
-    _, start = machine
-    with pytest.raises(RuntimeError, match=r"no face tool.*build_native\.sh"):
+    _, start, name = machine
+    with pytest.raises(RuntimeError, match=rf"no {name}.*build_native\.sh"):
         await start()
 
 
 async def test_a_tool_left_from_an_older_version_is_refused(machine):
-    build, start = machine
+    build, start, name = machine
     build(age=-60)
-    with pytest.raises(RuntimeError, match="older than its source"):
+    with pytest.raises(RuntimeError, match=rf"{name} is older than its source.*build_native\.sh"):
         await start()
 
 
 async def test_a_tool_macos_does_not_answer_is_refused(machine):
-    build, start = machine
-    build("echo 'facemap: Vision is not there' >&2; exit 1")
-    with pytest.raises(RuntimeError, match="Vision is not there"):
+    build, start, name = machine
+    build(answer="echo 'macOS is not there' >&2; exit 1")
+    with pytest.raises(RuntimeError, match=f"{name} cannot work.*macOS is not there"):
         await start()
 
 

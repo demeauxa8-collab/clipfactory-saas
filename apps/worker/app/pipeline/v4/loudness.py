@@ -98,8 +98,8 @@ class Gaps:
         a, b = words[i], words[i + 1]
         # half of a word is surely spoken; a stretched word hides its pause on the side it touches
         begins = min(max(a.start, begins), a.end)
-        low = begins + min(a.end - begins, _spoken(a.word)) / 2
-        high = max(low, b.end - min(b.end - b.start, _spoken(b.word)) / 2)
+        low = begins + min(a.end - begins, spoken_seconds(a.word)) / 2
+        high = max(low, b.end - min(b.end - b.start, spoken_seconds(b.word)) / 2)
         runs = self.loud.silences(low, high)
         solid = [r for r in runs if r[1] - r[0] >= SOLID_PAUSE - 1e-9]
         if solid:
@@ -128,6 +128,6 @@ class Gaps:
         )
 
 
-def _spoken(word: str) -> float:
+def spoken_seconds(word: str) -> float:
     """How long a word normally lasts."""
     return 0.12 + 0.06 * sum(4 if c.isdigit() else c.isalpha() for c in word)
