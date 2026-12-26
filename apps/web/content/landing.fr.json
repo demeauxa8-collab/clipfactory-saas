@@ -117,7 +117,7 @@
             "name": "Surligné"
           }
         ],
-        "looksAlt": "{{#threeStyles}}Les mêmes mots, « Quatre cents litres », dans les trois styles : texte blanc, étiquette orange, bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}Les mots « Quatre cents litres », en blanc{{#karaoke}}, le mot prononcé en vert{{/karaoke}}.{{/threeStyles}}"
+        "looksAlt": "{{#threeStyles}}Le même moment, « Quatre cents litres », dans les trois styles : « litres » seul, en blanc, puis les trois mots sur une étiquette orange, puis sur un bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}{{#karaoke}}Les mots « Quatre cents litres », en blanc, le mot prononcé en vert.{{/karaoke}}{{^karaoke}}Le mot « litres », en grand et en blanc.{{/karaoke}}{{/threeStyles}}"
       },
       {
         "tag": "Contrôles",

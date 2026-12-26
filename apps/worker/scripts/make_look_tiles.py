@@ -31,6 +31,7 @@ MARKS = ((664, 1020, 30, 30, 0), (1612, 776, 40, 24, -62))
 TILE = (480, 272)
 AROUND = (780, 442)  # what a tile shows of the clip
 ABOVE = 0.62  # how much of it is over the middle of the words: as in a clip, they are under a chin
+HEAVIEST = 100_000, 21_000  # bytes of a tile, and of its first picture: a form opens on all three
 
 FPS = 25
 # An invented sentence, that the hand says too. It is said again and again, and a tile starts and
@@ -107,12 +108,16 @@ async def make_tile(look: str, output_dir: Path, folder: Path) -> None:
     cut = (f"trim=start_frame={starts}:end_frame={starts + TURN_MS * FPS // 1000},"
            f"setpts=PTS-STARTPTS,crop={AROUND[0]}:{AROUND[1]}:{(WIDTH - AROUND[0]) // 2}:{top},"
            f"scale={TILE[0]}:{TILE[1]}:flags=lanczos")
-    tile = output_dir / f"{look}.mp4"
-    ffmpeg("-i", clip, "-vf", cut, "-an", "-c:v", "libx264", "-preset", "veryslow", "-crf", 24,
-           "-g", 250, "-pix_fmt", "yuv420p", "-movflags", "+faststart", tile)
-    ffmpeg("-i", tile, "-frames:v", 1, first)
-    Image.open(first).convert("RGB").save(tile.with_suffix(".webp"), quality=82, method=6)
-    print(look, tile.stat().st_size, tile.with_suffix(".webp").stat().st_size)
+    tile, still = output_dir / f"{look}.mp4", output_dir / f"{look}.webp"
+    for quality in range(24, 52):  # the finest that is not too heavy
+        ffmpeg("-i", clip, "-vf", cut, "-an", "-c:v", "libx264", "-preset", "veryslow",
+               "-crf", quality, "-g", 250, "-pix_fmt", "yuv420p", "-movflags", "+faststart", tile)
+        ffmpeg("-i", tile, "-frames:v", 1, first)
+        Image.open(first).convert("RGB").save(still, quality=82, method=6)
+        weights = tile.stat().st_size, still.stat().st_size
+        if weights[0] <= HEAVIEST[0] and weights[1] <= HEAVIEST[1]:
+            break
+    print(look, quality, *weights)
 
 
 async def main(output_dir: Path) -> None:
