@@ -310,8 +310,8 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
 async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
     """How many videos go before this one, in the order the worker follows.
 
-    Those being made, then the sources of series, then single videos (paid accounts
-    first, those restarted too often last, oldest first).
+    Those being made, then the sources of series, then single videos (paid accounts and
+    trials that waited two hours first, those restarted too often last, oldest first).
     """
     ahead = await conn.fetchval(
         """
@@ -320,10 +320,12 @@ async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
                  row_number() over (
                    order by j.status = 'queued',
                             j.series_id is null,
-                            j.series_id is null and not exists (
-                              select 1 from subscriptions s
-                               where s.user_id = j.user_id
-                                 and s.status in ('trialing', 'active')),
+                            j.series_id is null
+                              and j.queued_at >= now() - interval '2 hours'
+                              and not exists (
+                                select 1 from subscriptions s
+                                 where s.user_id = j.user_id
+                                   and s.status in ('trialing', 'active')),
                             j.series_id is null and j.retry_count > 1,
                             j.queued_at, j.series_position, j.id) - 1 as ahead
             from jobs j
