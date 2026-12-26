@@ -104,7 +104,9 @@ function LinkForm({
     event.preventDefault();
     const next = [...new Set([...links.slice(0, index), ...pasted, ...links.slice(index + 1)])].filter(Boolean);
     change(next.slice(0, linkLimit));
+    const wrong = next.findIndex((link) => !youtubeId(link));
     if (next.length > linkLimit) launch.fail(t("ws.launch.tooMany", { count: linkLimit }));
+    else if (wrong >= 0) refuse(wrong, t("errors.codes.unsupported_source"));
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -112,10 +114,12 @@ function LinkForm({
     if (refusal && plan) return launch.openPaywall(refusal.paywall);
     // Typed or dictated, the link can still be inside a sentence.
     const urls = links.map((link) => linksIn(link)[0] ?? withScheme(link));
+    const videos = urls.map(youtubeId);
     for (const [index, url] of urls.entries()) {
       if (!url) return refuse(index, t("ws.launch.missing"));
       if (!URL.canParse(url)) return refuse(index, t("ws.launch.invalid"));
-      if (urls.indexOf(url) !== index) return refuse(index, t("ws.launch.duplicate"));
+      if (!videos[index]) return refuse(index, t("errors.codes.unsupported_source"));
+      if (videos.indexOf(videos[index]) !== index) return refuse(index, t("ws.launch.duplicate"));
     }
     void launch.launch(urls, clipCount, LIVE.threeStyles ? look : null);
   }

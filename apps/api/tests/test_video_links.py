@@ -1,23 +1,20 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from app.services import video_links
 
 VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+# The site reads the same list (apps/web/lib/workspace/video.test.ts).
+LINKS = json.loads((Path(__file__).parents[3] / "tests/video_links.json").read_text())
 
 
-@pytest.mark.parametrize(
-    "shared",
-    [
-        VIDEO,
-        "https://youtu.be/dQw4w9WgXcQ?si=who-shared-it&t=95",
-        "https://m.youtube.com/watch?t=12&v=dQw4w9WgXcQ&list=PL1234567890",
-        "https://www.youtube.com/live/dQw4w9WgXcQ?feature=share",
-        "https://youtube.com/shorts/dQw4w9WgXcQ",
-    ],
-)
-def test_every_link_to_a_video_is_the_same_video(shared):
-    assert video_links.plain(shared) == VIDEO
-    assert video_links.short(shared) == "youtu.be/dQw4w9WgXcQ"
+@pytest.mark.parametrize("known", LINKS, ids=lambda known: known["link"])
+def test_every_link_to_a_video_is_the_same_video_and_nothing_else_is_one(known):
+    assert video_links.plain(known["link"]) == (VIDEO if known["video"] else None)
+    if known["video"]:
+        assert video_links.short(known["link"]) == "youtu.be/dQw4w9WgXcQ"
 
 
 @pytest.mark.parametrize(
