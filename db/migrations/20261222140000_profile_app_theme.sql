@@ -11,4 +11,4 @@ alter table public.profiles
   drop constraint if exists profiles_app_theme_known;
 alter table public.profiles
   add constraint profiles_app_theme_known
-  check (app_theme in ('montage', 'encre', 'bleu', 'petrole'));
+  check (app_theme in ('blanc', 'encre', 'petrole', 'montage'));
