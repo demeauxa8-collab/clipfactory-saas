@@ -166,18 +166,22 @@ async def test_only_what_the_clip_uses_is_kept(episode, tmp_path):
     kept, _ = await pack(raw, episode, str(tmp_path))
     assert os.path.getsize(kept) < 0.25 * os.path.getsize(episode)
     # Nor the clock of a camera, which only the first passage would follow.
-    tracks = [await rushes._probe(path, "stream=codec_type", "ffprobe") for path in (episode, kept)]
-    assert tracks == [[["video"], ["audio"], ["data"]], [["video"], ["audio"]]]
+    tracks = [
+        [stream["codec_type"] for stream in
+         (await rushes._probe(path, "stream=codec_type", "ffprobe"))["streams"]]
+        for path in (episode, kept)]
+    assert tracks == [["video", "audio", "data"], ["video", "audio"]]
 
 
 @pytest.mark.parametrize("kind", ["v", "a"])
 async def test_nothing_else_is_in_the_rushes(episode, tmp_path, kind):
     """Each packet comes from the episode, whole seconds earlier, and is there once."""
     async def packets(path: str) -> list[tuple[Fraction, Fraction, str]]:
-        rows = await rushes._probe(path, "packet=pts,dts,size:stream=time_base", "ffprobe",
-                                   "-select_streams", f"{kind}:0")
-        tick = Fraction(rows.pop()[0])
-        return [(int(pts) * tick, int(dts) * tick, size) for pts, dts, size, *_ in rows]
+        found = await rushes._probe(path, "packet=pts,dts,size:stream=time_base", "ffprobe",
+                                    "-select_streams", f"{kind}:0")
+        tick = Fraction(found["streams"][0]["time_base"])
+        return [(packet["pts"] * tick, packet["dts"] * tick, packet["size"])
+                for packet in found["packets"]]
 
     kept, _ = await pack(far_apart(), episode, str(tmp_path))
     whole = {(pts % 1, dts - pts, size) for pts, dts, size in await packets(episode)}
@@ -289,8 +293,8 @@ async def test_a_sound_that_is_not_compressed_is_encoded_once(episode, tmp_path,
     await ffmpeg("-i", episode, "-c:v", "copy", *sound, source)
     raw = everywhere()
     kept, moved = await pack(raw, source, str(tmp_path))
-    assert await rushes._probe(kept, "stream=codec_name", "ffprobe", "-select_streams", "a:0") == [
-        ["aac"]]
+    found = await rushes._probe(kept, "stream=codec_name", "ffprobe", "-select_streams", "a:0")
+    assert found["streams"] == [{"codec_name": "aac"}]
     outs = [tmp_path / "a.mp4", tmp_path / "b.mp4"]
     await made(raw, source, outs[0])
     os.unlink(source)
@@ -307,8 +311,8 @@ async def test_an_encoded_sound_does_not_begin_too_early(episode, tmp_path, cont
     source = str(tmp_path / f"camera.{container}")
     await ffmpeg("-i", episode, "-c:v", "copy", "-c:a", "pcm_s16le", source)
     kept, _ = await pack(far_apart(), source, str(tmp_path))
-    times = [float(row[0]) for row in await rushes._probe(
-        kept, "packet=pts_time", "ffprobe", "-select_streams", "a:0")]
+    found = await rushes._probe(kept, "packet=pts_time", "ffprobe", "-select_streams", "a:0")
+    times = [float(packet["pts_time"]) for packet in found["packets"]]
     steps = [after - before for before, after in pairwise(times)]
     assert min(steps) > 0.9 * 1024 / 44_100 and max(steps) > 1
 
@@ -371,10 +375,10 @@ async def test_rushes_that_do_not_begin_like_the_episode_are_told(episode, tmp_p
 
 async def test_a_film_without_the_time_of_its_key_frames_is_told(monkeypatch):
     async def probe(*_):
-        return [["N/A", "12.5"], ["N/A", "N/A"]]
+        return {"packets": [{"dts_time": "12.5"}, {}]}
 
     monkeypatch.setattr(rushes, "_probe", probe)
-    with pytest.raises(FFmpegError, match=r"for 2 passages: \[12\.5, None\]"):
+    with pytest.raises(FFmpegError, match=r"for 2 passages: \['12\.5', None\]"):
         await rushes._keyframes([13.0, 40.0], 0.0, "film.avi", "ffprobe")
 
 

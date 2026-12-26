@@ -13,6 +13,7 @@ compressed is the one exception: it is encoded once.
 from __future__ import annotations
 
 import copy
+import json
 import math
 import os
 import shutil
@@ -46,7 +47,6 @@ _LEAD_S = 0.5
 _CONTAINERS = {".mov": ".mov", ".mkv": ".mkv", ".webm": ".mkv"}
 # For a sound that was never compressed.
 _ENCODED = ("-c:a", "aac", "-b:a", "256k")
-_UNKNOWN = ("", "N/A")
 # More ticks than any file has before its zero.
 _FAR = 10**12
 
@@ -171,40 +171,39 @@ def _moved(timeline: Mapping[str, Any], passages: Sequence[Passage]) -> dict[str
 # --- reading and writing packets ------------------------------------------------
 
 
-async def _probe(path: str, entries: str, ffprobe_bin: str, *options: str) -> list[list[str]]:
+async def _probe(path: str, entries: str, ffprobe_bin: str, *options: str) -> dict[str, Any]:
     code, out, errors = await _run([
-        ffprobe_bin, "-v", "error", *options, "-show_entries", entries,
-        "-of", "csv=print_section=0", path,
+        ffprobe_bin, "-v", "error", *options, "-show_entries", entries, "-of", "json", path,
     ], what="packet probe", timeout_seconds=120.0)
     if code != 0:
         raise FFmpegError(f"the packets of the source cannot be read: {errors.strip()[-300:]}")
-    return [row.split(",") for row in out.splitlines() if row.strip()]
+    return json.loads(out)
 
 
 async def uncompressed(path: str, ffprobe_bin: str) -> bool:
     """Whether a sound is written as it is, the way cameras do. FFmpeg never cuts it twice into
     the same packets, so nothing could tell that one of them is missing."""
-    codec = await _probe(path, "stream=codec_name", ffprobe_bin, "-select_streams", "a:0")
-    return bool(codec) and codec[0][0].startswith("pcm_")
+    found = await _probe(path, "stream=codec_name", ffprobe_bin, "-select_streams", "a:0")
+    return any(stream.get("codec_name", "").startswith("pcm_") for stream in found["streams"])
 
 
 async def _begins(path: str, ffprobe_bin: str) -> float:
-    rows = await _probe(path, "format=start_time", ffprobe_bin)
-    return float(rows[0][0]) if rows and rows[0][0] not in _UNKNOWN else 0.0
+    found = await _probe(path, "format=start_time", ffprobe_bin)
+    return float(found["format"].get("start_time", 0))
 
 
 async def _keyframes(
     instants: Sequence[float], begins: float, source: str, ffprobe_bin: str,
 ) -> dict[float, float]:
     """For each instant, the time of the key frame a decoder starts from to show it."""
-    rows = await _probe(
+    found = await _probe(
         source, "packet=pts_time,dts_time", ffprobe_bin, "-select_streams", "v:0",
         "-read_intervals", ",".join(f"{begins + instant:.6f}%+#1" for instant in instants))
     # A film without the time of its pictures has at least when they are decoded.
-    times = [next((float(value) for value in row if value not in _UNKNOWN), None) for row in rows]
+    times = [packet.get("pts_time", packet.get("dts_time")) for packet in found["packets"]]
     if len(times) != len(instants) or None in times:
         raise FFmpegError(f"{len(times)} key frames found for {len(instants)} passages: {times}")
-    return {instant: max(0.0, time - begins)
+    return {instant: max(0.0, float(time) - begins)
             for instant, time in zip(instants, times, strict=True)}
 
 
@@ -276,13 +275,13 @@ async def _nothing_missing(
     async def packets(
         path: str, begins: float, *options: str,
     ) -> list[tuple[Fraction, Fraction, str]]:
-        rows = await _probe(
+        found = await _probe(
             path, "packet=pts,duration,size:stream=time_base", ffprobe_bin,
             "-select_streams", f"{kind}:0", *options)
-        base = Fraction(rows.pop()[0])
+        base = Fraction(found["streams"][0]["time_base"])
         ticks = round(Fraction(f"{begins:.6f}") / base)
-        return [((int(pts) - ticks) * base, 0 if lasts in _UNKNOWN else int(lasts) * base, size)
-                for pts, lasts, size, *_ in rows if pts not in _UNKNOWN]
+        return [((packet["pts"] - ticks) * base, packet.get("duration", 0) * base, packet["size"])
+                for packet in found["packets"] if "pts" in packet]
 
     there = await packets(*rushes)
     exact = {(time, size) for time, _, size in there}
