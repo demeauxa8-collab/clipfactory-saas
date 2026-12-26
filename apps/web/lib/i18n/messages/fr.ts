@@ -678,6 +678,9 @@ export const fr = {
       insufficient_credits: "Tu as utilisé tous tes clips. Les suivants arrivent à ton prochain paiement.",
       too_many_empty_videos: "Tes dernières vidéos n'ont donné aucun clip. Tu pourras en lancer une autre le {when}.",
       trial_used: "Ta vidéo d'essai est déjà utilisée.",
+      trials_full:
+        "Les essais gratuits du jour sont tous pris. Une place se libère le {when}. Avec un plan, tu commences tout de suite.",
+      trials_closed: "Les essais gratuits sont fermés pour le moment. Avec un plan, tu commences tout de suite.",
       upgrade_required: "Le téléchargement est inclus dans les plans payants. L'aperçu reste gratuit.",
       clip_count_exceeded: "Ton plan permet {count} clips par vidéo au plus.",
       concurrent_jobs_exceeded:

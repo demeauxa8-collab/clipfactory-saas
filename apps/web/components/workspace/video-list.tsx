@@ -151,7 +151,7 @@ function ClipTile({ clip, stills }: { clip: Clip; stills: Stills | undefined }) 
             url={stills?.shown}
             className={cn("w-full rounded-md", refused && "opacity-35 group-hover/clip:opacity-70")}
           />
-          <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-film/80 px-1 py-0.5 text-[12px] leading-none font-medium text-film-foreground tabular-nums">
+          <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-film/90 px-1 py-0.5 text-[12px] leading-none font-medium text-film-foreground tabular-nums">
             {formatLength(clipSeconds(clip))}
           </span>
           {kept !== null ? (

@@ -26,6 +26,8 @@ export type DescribedError = {
   message: string;
   /** Set when the answer is a plan, not a retry. */
   paywall?: PaywallReason;
+  /** Waiting is the other way out: the plans are a link, no dialog opens. */
+  plans?: boolean;
   /** Set when signing in again is the fix. */
   signIn?: boolean;
 };
@@ -87,10 +89,6 @@ export function describeApiError(
   if (SESSION_CODES.has(code) || error.status === 401) {
     return { message: t("errors.session"), signIn: true };
   }
-  if (error.status === 429 || code === "rate_limit_exceeded") {
-    return { message: t("errors.rateLimited") };
-  }
-
   const body = error.detail as { detail?: unknown } | undefined;
   const fieldMessage = error.status === 422 ? validationMessage(body?.detail, t) : null;
   if (fieldMessage) return { message: fieldMessage };
@@ -115,6 +113,16 @@ export function describeApiError(
           : t("errors.rateLimited"),
       };
     }
+    case "trials_full": {
+      // No time: the free trials are closed, not only full for the day.
+      const { retry_at } = (body?.detail ?? {}) as { retry_at?: string };
+      return {
+        message: retry_at
+          ? t("errors.codes.trials_full", { when: formatDateTime(retry_at, context.locale ?? "fr") })
+          : t("errors.codes.trials_closed"),
+        plans: true,
+      };
+    }
     case "clip_count_exceeded":
       return { message: t("errors.codes.clip_count_exceeded", { count: context.maxClips ?? 3 }) };
     case "series_not_in_plan":
@@ -127,6 +135,9 @@ export function describeApiError(
   }
   const known = CODE_MESSAGES[code];
   if (known) return { message: t(known) };
+  if (error.status === 429 || code === "rate_limit_exceeded") {
+    return { message: t("errors.rateLimited") };
+  }
   if (error.status >= 500) {
     return { message: t("errors.server", { email: SITE.contactEmail }) };
   }

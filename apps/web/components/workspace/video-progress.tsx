@@ -127,7 +127,10 @@ export function VideoProgress({
   return (
     <section
       aria-label={t("ws.video.progress")}
-      className={cn(bare ? "border-t border-border" : "overflow-hidden rounded-md border border-border bg-surface")}
+      className={cn(
+        "@container",
+        bare ? "border-t border-border" : "overflow-hidden rounded-md border border-border bg-surface",
+      )}
     >
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3", side)}>
         <p aria-live="polite" className="min-w-0 text-[14px] font-semibold">
@@ -152,8 +155,8 @@ export function VideoProgress({
               key={key}
               aria-current={state === "active" ? "step" : undefined}
               className={cn(
-                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l max-md:flex-col max-md:gap-1 max-md:px-0.5 max-md:text-[12px]",
-                bare && "md:first:pl-5",
+                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l @max-[719px]:flex-col @max-[719px]:gap-1 @max-[719px]:px-0.5 @max-[719px]:text-[12px]",
+                bare && "@min-[720px]:first:pl-5",
                 state === "pending" && "text-muted-foreground",
                 state === "active" && "font-semibold text-primary shadow-[inset_0_-2px_0_var(--color-primary)]",
               )}

@@ -14,6 +14,7 @@ import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
 import type { Admission } from "@/lib/workspace/admission";
+import { cn } from "@/lib/utils";
 import type { Look } from "@/lib/workspace/looks";
 
 /** Starts one video or a series, and opens the paywall when the answer is a plan. */
@@ -71,9 +72,9 @@ export function useLaunch({
 
   const link = "font-medium underline underline-offset-4";
   const feedback = error ? (
-    <p role="alert" className="text-[14px] text-destructive">
+    <p role="alert" className={cn("text-[14px]", !error.plans && "text-destructive")}>
       {error.message}{" "}
-      {error.paywall ? (
+      {error.paywall || error.plans ? (
         <Link href="/app/billing" className={link}>
           {t("common.seePlans")}
         </Link>

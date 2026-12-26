@@ -117,7 +117,7 @@ function Poster({
       className={cn("relative transition-opacity duration-150 ease-out", dimmed && "opacity-45 group-hover:opacity-80")}
     >
       <ClipThumb url={url} className="w-full rounded-lg" />
-      <span className="absolute bottom-2 left-2 rounded-sm bg-film/80 px-1.5 py-0.5 text-[12px] font-medium text-film-foreground tabular-nums">
+      <span className="absolute bottom-2 left-2 rounded-sm bg-film/90 px-1.5 py-0.5 text-[12px] font-medium text-film-foreground tabular-nums">
         {length}
       </span>
     </div>
