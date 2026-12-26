@@ -77,18 +77,24 @@ export const fr = {
           other: "Colle une vidéo. On en sort tes {count} premiers clips.",
         },
         trial: {
-          one: "C'est offert, sans carte bancaire. Tu le reçois en deux versions et tu les regardes en entier.",
-          other: "C'est offert, sans carte bancaire. Tu les reçois en deux versions chacun et tu regardes tout en entier.",
+          one: "C'est offert, sans carte bancaire. {{#twoVersions}}Tu le reçois en deux versions et tu les regardes en entier.{{/twoVersions}}{{^twoVersions}}Tu le regardes en entier.{{/twoVersions}}",
+          other: "C'est offert, sans carte bancaire. {{#twoVersions}}Tu les reçois en deux versions chacun et tu regardes tout en entier.{{/twoVersions}}{{^twoVersions}}Tu les regardes en entier.{{/twoVersions}}",
         },
         plain: "Un podcast, une interview, un live : on trouve ce qui accroche et on le monte pour le téléphone.",
         next: "Et ensuite ?",
         steps: {
-          read: { title: "On regarde toute ta vidéo", body: "Qui parle, pour qui, et ce qui a déjà marché sur le sujet." },
-          edit: { title: "On monte chaque clip deux fois", body: "La même histoire, avec deux débuts et deux textes." },
+          read: {
+            title: "{{#autoCampaign}}On regarde toute ta vidéo{{/autoCampaign}}{{^autoCampaign}}On écoute toute ta vidéo{{/autoCampaign}}",
+            body: "{{#autoCampaign}}Qui parle, pour qui, et ce qui a déjà marché sur le sujet.{{/autoCampaign}}{{^autoCampaign}}Du début à la fin, pour trouver ce qui accroche.{{/autoCampaign}}",
+          },
+          edit: {
+            title: "{{#twoVersions}}On monte chaque clip deux fois{{/twoVersions}}{{^twoVersions}}On monte tes clips{{/twoVersions}}",
+            body: "{{#twoVersions}}La même histoire, avec deux débuts et deux textes.{{/twoVersions}}{{^twoVersions}}À la verticale, avec les sous-titres.{{/twoVersions}}",
+          },
           choose: {
-            title: "Tu gardes la version qui te plaît",
-            body: "Elle se télécharge en MP4, prête à poster.",
-            trial: "Avec un plan, elle se télécharge en MP4, prête à poster.",
+            title: "{{#twoVersions}}Tu gardes la version qui te plaît{{/twoVersions}}{{^twoVersions}}Tu gardes ceux qui te plaisent{{/twoVersions}}",
+            body: "{{#twoVersions}}Elle se télécharge en MP4, prête à poster.{{/twoVersions}}{{^twoVersions}}Ils se téléchargent en MP4, prêts à poster.{{/twoVersions}}",
+            trial: "Avec un plan, {{#twoVersions}}elle se télécharge en MP4, prête à poster.{{/twoVersions}}{{^twoVersions}}ils se téléchargent en MP4, prêts à poster.{{/twoVersions}}",
           },
         },
       },
@@ -145,7 +151,7 @@ export const fr = {
         other: "Ton plan prend {count} liens à la fois : les suivants n'ont pas été gardés.",
       },
       left: { one: "Il te reste {count} clip.", other: "Il te reste {count} clips." },
-      counted: "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul.",
+      counted: "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
       inTurn: "Les vidéos passent l'une après l'autre.",
       usual: "En général, c'est prêt en {minutes} minutes.",
       running: "Une vidéo est en cours. Tu pourras lancer la suivante dès qu'elle est finie.",
@@ -547,7 +553,7 @@ export const fr = {
       name: "Plan",
       nextPayment: "Prochain paiement",
       perVideo: "Clips par vidéo",
-      perVideoValue: { one: "{count}, en deux versions", other: "Jusqu'à {count}, en deux versions" },
+      perVideoValue: { one: "{count}{{#twoVersions}}, en deux versions{{/twoVersions}}", other: "Jusqu'à {count}{{#twoVersions}}, en deux versions{{/twoVersions}}" },
     },
     plans: {
       title: "Et après l'essai",
@@ -559,7 +565,7 @@ export const fr = {
         inTurn: "Vidéos à la suite",
       },
       pace: { trial: "Un essai", starter: "Environ 3 par semaine", pro: "Plus d'un par jour" },
-      both: "Dans les deux, tu reçois des fichiers MP4 sans notre nom, et tes vidéos passent l'une après l'autre. Un clip est décompté une fois livré, et ses deux versions comptent pour un seul.",
+      both: "Dans les deux, tu reçois des fichiers MP4 sans notre nom, et tes vidéos passent l'une après l'autre. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
       terms:
         "Paiement sécurisé par Stripe, facture à ton nom ou à celui de ton entreprise. Tu résilies quand tu veux. Moins de 18 ans ? C'est à un parent de choisir le plan et de payer.",
       choose: "Choisir",
@@ -614,7 +620,10 @@ export const fr = {
   paywall: {
     leftLabel: "Clips restants",
     includes: {
-      clips: { one: "{count} clip par mois, en deux versions", other: "{count} clips par mois, chacun en deux versions" },
+      clips: {
+        one: "{count} clip par mois{{#twoVersions}}, en deux versions{{/twoVersions}}",
+        other: "{count} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+      },
       length: "Des vidéos jusqu'à {length}",
       files: "Des fichiers MP4 sans notre nom",
     },
@@ -645,7 +654,7 @@ export const fr = {
         title: "Tu as utilisé tous tes clips.",
         description: "Les suivants arrivent à ton prochain paiement. Ton abonnement te dit quand, et comment en avoir plus.",
         action: "Voir mon abonnement",
-        support: "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul.",
+        support: "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
       },
       past_due: {
         title: "Mets à jour ton paiement pour continuer.",

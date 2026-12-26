@@ -88,10 +88,16 @@ function spaced(node: unknown): unknown {
   return node;
 }
 
+/** Written copy with its facts in place, and nothing else touched. */
+export function fillCopy<T>(copy: T, facts: Facts): T {
+  const filled = fillNode(copy, facts);
+  if (filled === null) throw new Error("A page lost its title or all of its text");
+  return filled as T;
+}
+
 /** A page with its facts in place, spaced the way its language is printed. */
 export function fillPage<T>(page: T, facts: Facts, locale: SiteLocale): T {
-  const filled = fillNode(page, facts);
-  if (filled === null) throw new Error("A page lost its title or all of its text");
+  const filled = fillCopy(page, facts);
   return (locale === "fr" ? spaced(filled) : filled) as T;
 }
 

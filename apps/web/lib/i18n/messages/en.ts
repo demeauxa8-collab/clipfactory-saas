@@ -77,18 +77,24 @@ export const en: Messages = {
           other: "Paste a video. We make your first {count} clips out of it.",
         },
         trial: {
-          one: "It's free, no card needed. You get it in two versions and watch both to the end.",
-          other: "It's free, no card needed. You get each of them in two versions and watch everything to the end.",
+          one: "It's free, no card needed. {{#twoVersions}}You get it in two versions and watch both to the end.{{/twoVersions}}{{^twoVersions}}You watch it to the end.{{/twoVersions}}",
+          other: "It's free, no card needed. {{#twoVersions}}You get each of them in two versions and watch everything to the end.{{/twoVersions}}{{^twoVersions}}You watch them to the end.{{/twoVersions}}",
         },
         plain: "A podcast, an interview, a live: we find what grabs people and edit it for the phone.",
         next: "What happens next?",
         steps: {
-          read: { title: "We watch your whole video", body: "Who speaks, for whom, and what already worked on the subject." },
-          edit: { title: "We edit each clip twice", body: "The same story, with two openings and two texts." },
+          read: {
+            title: "{{#autoCampaign}}We watch your whole video{{/autoCampaign}}{{^autoCampaign}}We listen to your whole video{{/autoCampaign}}",
+            body: "{{#autoCampaign}}Who speaks, for whom, and what already worked on the subject.{{/autoCampaign}}{{^autoCampaign}}From start to finish, to find what grabs people.{{/autoCampaign}}",
+          },
+          edit: {
+            title: "{{#twoVersions}}We edit each clip twice{{/twoVersions}}{{^twoVersions}}We edit your clips{{/twoVersions}}",
+            body: "{{#twoVersions}}The same story, with two openings and two texts.{{/twoVersions}}{{^twoVersions}}Upright, with the captions.{{/twoVersions}}",
+          },
           choose: {
-            title: "You keep the version you like",
-            body: "It downloads as an MP4, ready to post.",
-            trial: "With a plan, it downloads as an MP4, ready to post.",
+            title: "{{#twoVersions}}You keep the version you like{{/twoVersions}}{{^twoVersions}}You keep the ones you like{{/twoVersions}}",
+            body: "{{#twoVersions}}It downloads as an MP4, ready to post.{{/twoVersions}}{{^twoVersions}}They download as MP4 files, ready to post.{{/twoVersions}}",
+            trial: "With a plan, {{#twoVersions}}it downloads as an MP4, ready to post.{{/twoVersions}}{{^twoVersions}}they download as MP4 files, ready to post.{{/twoVersions}}",
           },
         },
       },
@@ -145,7 +151,7 @@ export const en: Messages = {
         other: "Your plan takes {count} links at a time: the others were not kept.",
       },
       left: { one: "You have {count} clip left.", other: "You have {count} clips left." },
-      counted: "A clip is counted once delivered, and its two versions count as one.",
+      counted: "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
       inTurn: "The videos go one after the other.",
       usual: "It usually takes about {minutes} minutes.",
       running: "A video is being made. You can start the next one as soon as it is done.",
@@ -547,7 +553,7 @@ export const en: Messages = {
       name: "Plan",
       nextPayment: "Next payment",
       perVideo: "Clips per video",
-      perVideoValue: { one: "{count}, in two versions", other: "Up to {count}, in two versions" },
+      perVideoValue: { one: "{count}{{#twoVersions}}, in two versions{{/twoVersions}}", other: "Up to {count}{{#twoVersions}}, in two versions{{/twoVersions}}" },
     },
     plans: {
       title: "After the trial",
@@ -559,7 +565,7 @@ export const en: Messages = {
         inTurn: "Videos in a row",
       },
       pace: { trial: "A trial", starter: "About 3 a week", pro: "More than one a day" },
-      both: "In both, you get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered, and its two versions count as one.",
+      both: "In both, you get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
       terms:
         "Secure payment by Stripe, invoices in your name or your company's. Cancel whenever you want. Under 18? A parent has to choose the plan and pay.",
       choose: "Choose",
@@ -614,7 +620,10 @@ export const en: Messages = {
   paywall: {
     leftLabel: "Clips left",
     includes: {
-      clips: { one: "{count} clip a month, in two versions", other: "{count} clips a month, each in two versions" },
+      clips: {
+        one: "{count} clip a month{{#twoVersions}}, in two versions{{/twoVersions}}",
+        other: "{count} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
+      },
       length: "Videos up to {length}",
       files: "MP4 files without our name",
     },
@@ -645,7 +654,7 @@ export const en: Messages = {
         title: "You have used all your clips.",
         description: "The next ones come with your next payment. Your subscription page tells you when, and how to get more.",
         action: "See my subscription",
-        support: "A clip is counted once delivered, and its two versions count as one.",
+        support: "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
       },
       past_due: {
         title: "Update your payment to continue.",

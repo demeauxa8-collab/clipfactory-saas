@@ -17,6 +17,7 @@ import {
 import { Segmented } from "@/components/workspace/ui/segmented";
 import { Select } from "@/components/workspace/ui/select";
 import { useLaunch } from "@/components/workspace/use-launch";
+import { LIVE } from "@/content/launch";
 import { useI18n } from "@/lib/i18n/client";
 import { formatLength } from "@/lib/i18n/format";
 import { clipsPerVideo, knownRefusal, type Admission } from "@/lib/workspace/admission";
@@ -116,11 +117,12 @@ function LinkForm({
       if (!URL.canParse(url)) return refuse(index, t("ws.launch.invalid"));
       if (urls.indexOf(url) !== index) return refuse(index, t("ws.launch.duplicate"));
     }
-    void launch.launch(urls, clipCount, look);
+    void launch.launch(urls, clipCount, LIVE.threeStyles ? look : null);
   }
 
   const several = links.length > 1;
   const clips = Math.min(clipCount, clipLimit);
+  const choices = LIVE.threeStyles || clipLimit > 1 || campaigns.length > 0;
   return (
     <form onSubmit={handleSubmit} noValidate aria-label={t("ws.launch.name")}>
       {/* The button stands at the end of the last link, where the hand already is. */}
@@ -202,9 +204,9 @@ function LinkForm({
         </Button>
       ) : null}
 
-      {opened ? (
+      {opened && choices ? (
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-4 transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none">
-          <LookChoice name={`${formId}-look`} value={look} onChange={setLook} />
+          {LIVE.threeStyles ? <LookChoice name={`${formId}-look`} value={look} onChange={setLook} /> : null}
           {clipLimit > 1 ? (
             <Segmented
               legend={t("ws.launch.clips")}
