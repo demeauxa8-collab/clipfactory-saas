@@ -16,7 +16,7 @@ import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount } from "@/lib/workspace/account";
 import { clipsLeft, decisionOf, isOpen } from "@/lib/workspace/clip";
 import { usualMinutes } from "@/lib/workspace/pace";
-import { getCampaign, getVideo, listClips } from "@/lib/workspace/queries";
+import { getCampaign, getVideo, listClips, runningVideo } from "@/lib/workspace/queries";
 import { shortSource, sourceUrlAt } from "@/lib/workspace/video";
 
 type Props = { params: Promise<{ id: string }> };
@@ -30,7 +30,12 @@ export async function generateMetadata({ params }: Props) {
 /** One video: where it is, the clips it gave, and what was understood of it. */
 export default async function VideoPage({ params }: Props) {
   const { id } = await params;
-  const [{ locale, t }, account, video] = await Promise.all([getI18n(), requireAccount(), getVideo(id)]);
+  const [{ locale, t }, account, video, other] = await Promise.all([
+    getI18n(),
+    requireAccount(),
+    getVideo(id),
+    runningVideo(),
+  ]);
   if (!video) notFound();
   const [campaign, { clips }, minutes] = await Promise.all([
     video.campaign_id ? getCampaign(video.campaign_id) : null,
@@ -106,7 +111,7 @@ export default async function VideoPage({ params }: Props) {
                 minutes={minutes}
               />
             ) : (
-              <VideoFailure video={video} admission={account.admission} plan={account.starter} />
+              <VideoFailure video={video} admission={account.admission} plan={account.starter} busy={other !== null} />
             )}
           </div>
         ) : null}

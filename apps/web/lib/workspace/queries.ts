@@ -7,6 +7,7 @@ import {
   type StoredClip,
   type Vote,
 } from "@/lib/workspace/clip";
+import { RUNNING_STATUSES } from "@/lib/job-status";
 import { readDossier, type Dossier } from "@/lib/workspace/dossier";
 import type { Look } from "@/lib/workspace/looks";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -113,6 +114,12 @@ export const listCampaigns = cache(async (): Promise<CampaignSummary[]> => {
       .limit(200),
   );
 });
+
+/** The video being made, if any: one at a time for the whole account, whatever the campaign. */
+export async function runningVideo(): Promise<string | null> {
+  const campaigns = await listCampaigns();
+  return campaigns.flatMap(({ jobs }) => jobs ?? []).find((job) => RUNNING_STATUSES.has(job.status))?.id ?? null;
+}
 
 export const getCampaign = cache(async (id: string): Promise<Campaign | null> => {
   if (!UUID.test(id)) return null;

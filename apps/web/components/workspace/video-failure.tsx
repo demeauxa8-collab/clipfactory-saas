@@ -51,10 +51,13 @@ export function VideoFailure({
   video,
   admission,
   plan,
+  busy,
 }: {
   video: FailedVideo;
   admission: Admission;
   plan: PaywallPlan | null;
+  /** Another video is being made: this one waits for it. */
+  busy: boolean;
 }) {
   const { t } = useI18n();
   const code = video.error_code ?? "";
@@ -72,7 +75,7 @@ export function VideoFailure({
         <>
           {next === "another_video" ? (
             <ButtonLink href="/app">{t("ws.video.another")}</ButtonLink>
-          ) : next === "relaunch" ? (
+          ) : next === "relaunch" && !busy ? (
             <RetryVideo video={video} admission={admission} plan={plan} />
           ) : null}
           {next === "plan" || code === "video_too_long" ? (
@@ -83,7 +86,7 @@ export function VideoFailure({
         </>
       }
     >
-      {copy.body}
+      {copy.body} {next === "relaunch" && busy ? t("ws.video.relaunchLater") : null}
     </Notice>
   );
 }

@@ -170,6 +170,7 @@ export const fr = {
       lost: "Le suivi en direct est coupé. Dernier état connu affiché ; nouvel essai automatique.",
       retry: "Relancer cette vidéo",
       retrying: "Relance…",
+      relaunchLater: "Une autre vidéo est en cours : attends qu'elle soit finie.",
       another: "Essayer une autre vidéo",
       choose: { one: "Regarder mon clip", other: "Regarder mes clips" },
       chooseNext: "Continuer à choisir",

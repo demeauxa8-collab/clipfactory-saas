@@ -90,7 +90,7 @@ export function VideoList({
                   video={video}
                   admission={admission}
                   plan={plan}
-                  canRetry={!busy}
+                  busy={busy}
                   strong={video === first}
                 />
               </div>
@@ -170,13 +170,13 @@ function State({
   video,
   admission,
   plan,
-  canRetry,
+  busy,
   strong,
 }: {
   video: VideoWithClips;
   admission: Admission;
   plan: PaywallPlan | null;
-  canRetry: boolean;
+  busy: boolean;
   strong: boolean;
 }) {
   const { t } = useI18n();
@@ -192,6 +192,7 @@ function State({
     );
   }
   if (video.status === "failed") {
+    const again = nextStep(video.error_code) === "relaunch";
     const failure = describeJobFailure(video.error_code ?? "", video.error_message, t, admission.maxVideoMinutes);
     return (
       <div className="space-y-1.5">
@@ -199,8 +200,10 @@ function State({
           <VideoStatus status="failed" t={t} />
           {failure.title}
         </p>
-        <p className="max-w-[60ch] text-[13px] leading-relaxed text-pretty text-muted-foreground">{failure.body}</p>
-        {canRetry && nextStep(video.error_code) === "relaunch" ? (
+        <p className="max-w-[60ch] text-[13px] leading-relaxed text-pretty text-muted-foreground">
+          {failure.body} {again && busy ? t("ws.video.relaunchLater") : null}
+        </p>
+        {again && !busy ? (
           <div className="relative z-10 pt-1.5">
             <RetryVideo video={video} admission={admission} plan={plan} variant="outline" />
           </div>

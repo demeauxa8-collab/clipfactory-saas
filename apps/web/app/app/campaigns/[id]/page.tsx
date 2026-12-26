@@ -13,7 +13,6 @@ import { ViewTabs } from "@/components/workspace/view-tabs";
 import { formatDate, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
-import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount, type Account } from "@/lib/workspace/account";
 import { decisionOf, isOpen, type Vote } from "@/lib/workspace/clip";
 import { usualMinutes } from "@/lib/workspace/pace";
@@ -21,9 +20,9 @@ import {
   CLIPS_PER_PAGE,
   countVotes,
   getCampaign,
-  listCampaigns,
   listClips,
   listVideos,
+  runningVideo,
   VIDEOS_PER_PAGE,
   type Campaign,
 } from "@/lib/workspace/queries";
@@ -47,11 +46,11 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const vote: Vote | null = search.verdict === "good" || search.verdict === "bad" ? search.verdict : null;
   const page = pageNumber(search.page);
 
-  const [{ locale, t }, account, campaign, campaigns, minutes] = await Promise.all([
+  const [{ locale, t }, account, campaign, running, minutes] = await Promise.all([
     getI18n(),
     requireAccount(),
     getCampaign(id),
-    listCampaigns(),
+    runningVideo(),
     usualMinutes(),
   ]);
   if (!campaign) notFound();
@@ -62,8 +61,6 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   // Made for one video: that video is its page.
   if (campaign.origin === "video" && videos[0]) redirect(`/app/jobs/${videos[0].id}` as Route);
 
-  // One video at a time for the whole account, whatever the campaign.
-  const running = campaigns.flatMap(({ jobs }) => jobs ?? []).find((job) => RUNNING_STATUSES.has(job.status))?.id ?? null;
   const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
   const form = {
     campaignId: id,

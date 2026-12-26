@@ -169,6 +169,7 @@ export const en: Messages = {
       next: "You can start the next one as soon as it is done.",
       lost: "Live updates are down. Showing the last known state; retrying on its own.",
       retry: "Run this video again",
+      relaunchLater: "Another video is being made: wait until it is done.",
       retrying: "Starting…",
       another: "Try another video",
       choose: { one: "Watch my clip", other: "Watch my clips" },
