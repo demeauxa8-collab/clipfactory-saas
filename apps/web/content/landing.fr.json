@@ -25,7 +25,7 @@
     "title": "Un lien. Le montage d’un pro.",
     "titleA": "Un lien.",
     "titleB": "Le montage d’un pro.",
-    "body": "ClipFactory regarde ta vidéo en entier, choisit les moments qui servent ta campagne et te rend des clips verticaux, cadrés et sous-titrés. Fais glisser la bande : tu vois ce qu’il voit.",
+    "body": "ClipFactory {{#autoCampaign}}regarde{{/autoCampaign}}{{^autoCampaign}}écoute{{/autoCampaign}} ta vidéo en entier, choisit les moments qui servent ta campagne et te rend des clips verticaux, cadrés et sous-titrés. Fais glisser la bande : tu vois ce qu’il voit.",
     "primary": "Créer mon premier clip",
     "secondary": "Voir le montage",
     "sourceAlt": "Deux animateurs enregistrent un podcast face à face, micros sur bras et casques, dans un studio vitré.",
@@ -96,17 +96,28 @@
       {
         "tag": "Sous-titres",
         "title": "Calés au mot près",
-        "body": "{{#threeStyles}}Trois styles au choix. {{/threeStyles}}Ils suivent la voix, en français comme en anglais.",
+        "body": "{{#threeStyles}}Trois styles au choix. {{/threeStyles}}{{#karaoke}}Trois mots au plus à la fois, et le mot prononcé passe au vert. En français comme en anglais.{{/karaoke}}{{^karaoke}}Ils suivent la voix, en français comme en anglais.{{/karaoke}}",
         "sample": [
           "On a arrêté",
           "de chercher le viral"
         ],
         "looks": [
-          "Brut",
-          "{{#threeStyles}}Étiquettes{{/threeStyles}}",
-          "{{#threeStyles}}Surligné{{/threeStyles}}"
+          {
+            "id": "{{#karaoke}}karaoke{{/karaoke}}{{^karaoke}}brut{{/karaoke}}",
+            "name": "{{#karaoke}}Mot par mot{{/karaoke}}{{^karaoke}}Brut{{/karaoke}}"
+          },
+          {
+            "if": "threeStyles",
+            "id": "etiquettes",
+            "name": "Étiquettes"
+          },
+          {
+            "if": "threeStyles",
+            "id": "surligne",
+            "name": "Surligné"
+          }
         ],
-        "looksAlt": "{{#threeStyles}}Les mêmes mots, « Quatre cents litres », dans les trois styles : texte blanc, étiquette orange, bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}Les mots « Quatre cents litres », en blanc.{{/threeStyles}}"
+        "looksAlt": "{{#threeStyles}}Les mêmes mots, « Quatre cents litres », dans les trois styles : texte blanc, étiquette orange, bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}Les mots « Quatre cents litres », en blanc{{#karaoke}}, le mot prononcé en vert{{/karaoke}}.{{/threeStyles}}"
       },
       {
         "tag": "Contrôles",
@@ -124,11 +135,12 @@
         "tag": "{{#twoVersions}}Deux versions{{/twoVersions}}{{^twoVersions}}Montage{{/twoVersions}}",
         "title": "{{#twoVersions}}La même histoire, deux débuts{{/twoVersions}}{{^twoVersions}}Raconté dans le bon ordre{{/twoVersions}}",
         "body": "{{#twoVersions}}Chaque clip est monté deux fois : un autre début, un autre texte. Garde celui que tu posterais.{{/twoVersions}}{{^twoVersions}}Le moment fort au début, la réponse à la fin.{{/twoVersions}}",
-        "choose": "Choisis une version",
+        "choose": "{{#twoVersions}}Choisis une version{{/twoVersions}}{{^twoVersions}}Le clip{{/twoVersions}}",
         "versions": [
           {
+            "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}open-1{{/karaoke}}",
             "text": "400 litres de glace par terre",
-            "alt": "Un bureau devant une baie vitrée. En haut : « 400 litres de glace par terre ». En bas : « Quatre cents litres ».",
+            "alt": "Un bureau devant une baie vitrée. {{^karaoke}}En haut : « 400 litres de glace par terre ». {{/karaoke}}En bas : « Quatre cents litres ».",
             "order": [
               0,
               1,
@@ -137,6 +149,7 @@
           },
           {
             "if": "twoVersions",
+            "picture": "open-2",
             "text": "Glace fondue, prix libre",
             "alt": "Un bras de micro en gros plan. En haut : « Glace fondue, prix libre ». En bas : « Alors j’ai sorti l’ardoise ».",
             "order": [
@@ -162,7 +175,7 @@
     "eyebrow": "Le brief de campagne",
     "titleA": "Même vidéo.",
     "titleB": "Autre campagne.",
-    "body": "ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu clippes pour une campagne précise ? Écris ton brief. Il ira chercher d’autres moments dans la même vidéo.",
+    "body": "{{#autoCampaign}}ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu clippes pour une campagne précise ? Écris ton brief. Il ira chercher d’autres moments dans la même vidéo.{{/autoCampaign}}{{^autoCampaign}}Écris pour qui tu clippes, sur quel ton, et ce qu’il faut éviter. ClipFactory choisit les moments avec ton brief. Change de brief, et il ira en chercher d’autres dans la même vidéo.{{/autoCampaign}}",
     "choose": "Choisis la campagne",
     "briefTitle": "Brief de campagne",
     "live": "Saisie en direct",
@@ -219,9 +232,9 @@
     "file": "episode-42.mp4",
     "steps": [
       {
-        "eyebrow": "La fiche",
-        "title": "Comprendre la vidéo",
-        "body": "Qui parle, à qui, ce qu’il faut éviter : ClipFactory l’écrit d’abord, après une recherche sur les invités. Tu peux tout corriger."
+        "eyebrow": "{{#autoCampaign}}La fiche{{/autoCampaign}}{{^autoCampaign}}Le brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}Comprendre la vidéo{{/autoCampaign}}{{^autoCampaign}}Savoir pour qui{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}Qui parle, à qui, ce qu’il faut éviter : ClipFactory l’écrit d’abord, après une recherche sur les invités. Tu peux tout corriger.{{/autoCampaign}}{{^autoCampaign}}À qui tu parles, sur quel ton, ce qu’il faut éviter : tu l’écris une fois, et ClipFactory choisit les moments avec.{{/autoCampaign}}"
       },
       {
         "eyebrow": "Vidéo entière",
@@ -296,7 +309,7 @@
     "empty": {
       "eyebrow": "Aucun moment retenu",
       "title": "Ta vidéo reste. Le clip faible ne sort pas.",
-      "body": "Rien n’est décompté. Corrige la fiche, ou essaie une vidéo où il se passe plus de choses.",
+      "body": "Rien n’est décompté. {{#autoCampaign}}Corrige la fiche{{/autoCampaign}}{{^autoCampaign}}Revois ton brief{{/autoCampaign}}, ou essaie une vidéo où il se passe plus de choses.",
       "action": "Écrire un autre brief"
     },
     "error": {

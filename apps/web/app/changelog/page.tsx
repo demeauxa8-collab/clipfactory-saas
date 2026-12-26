@@ -2,45 +2,15 @@ import type { Metadata } from "next";
 
 import kit from "@/components/site/page-kit.module.css";
 import { SitePage } from "@/components/site/site-chrome";
+import changelog from "@/content/changelog.fr.json";
 import { fillPage, siteFacts } from "@/content/fill";
 import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = pageMetadata("fr", "/changelog", {
-  title: "Ce qui a changé",
-  description: "Les changements de ClipFactory, du plus récent au plus ancien : versions, styles de sous-titres, prix.",
-});
+const { meta, entries } = fillPage(changelog, siteFacts("fr"), "fr");
 
-const ENTRIES = [
-  {
-    date: "Décembre 2026",
-    title: "Les prix se comptent en clips",
-    body: [
-      "Starter : {{starterClips}} clips par mois pour {{starterPrice}}.",
-      "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul.",
-      "Un essai gratuit, sans carte bancaire.",
-    ],
-  },
-  {
-    date: "Décembre 2026",
-    title: "Deux versions, trois styles",
-    body: [
-      "Chaque clip est monté deux fois : la même histoire, deux débuts, deux textes. Tu gardes celui que tu préfères.",
-      "Trois styles de sous-titres : Brut, Étiquettes et Surligné.",
-      "La fiche de la vidéo se remplit toute seule, après une recherche sur les invités.",
-    ],
-  },
-  {
-    date: "Mai 2026",
-    title: "Des montages en plusieurs moments",
-    body: [
-      "Un clip peut relier deux passages éloignés de la vidéo : la question au début, la réponse bien plus loin.",
-      "Chaque phrase est retrouvée dans la transcription avant d’être coupée.",
-    ],
-  },
-];
+export const metadata: Metadata = pageMetadata("fr", "/changelog", meta);
 
 export default function ChangelogPage() {
-  const entries = fillPage(ENTRIES, siteFacts("fr"), "fr");
   return (
     <SitePage locale="fr">
       <header className={kit.hero}>

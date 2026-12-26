@@ -26,13 +26,13 @@
     "demo": {
       "kind": "look",
       "title": "{{#twoVersions}}La même histoire, montée deux fois{{/twoVersions}}{{^twoVersions}}Un clip, du début à la fin{{/twoVersions}}",
-      "label": "Lance la lecture{{#threeStyles}}, change de style{{/threeStyles}}{{#twoVersions}}, garde ta version{{/twoVersions}}. Vrais rendus de ClipFactory, sur une histoire inventée.",
+      "label": "Lance la lecture{{#threeStyles}}, change de style{{/threeStyles}}{{#twoVersions}}, garde ta version{{/twoVersions}}. {{#karaoke}}Un vrai rendu{{/karaoke}}{{^karaoke}}Vrais rendus{{/karaoke}} de ClipFactory, sur une histoire inventée.",
       "looksLabel": "Le style du texte",
       "looks": [
         {
-          "id": "brut",
-          "label": "Brut",
-          "text": "Deux ou trois mots à la fois, en blanc, sans rien autour. Pour qui poste tous les jours."
+          "id": "{{#karaoke}}karaoke{{/karaoke}}{{^karaoke}}brut{{/karaoke}}",
+          "label": "{{#karaoke}}Mot par mot{{/karaoke}}{{^karaoke}}Brut{{/karaoke}}",
+          "text": "{{#karaoke}}Trois mots au plus à la fois, en blanc, et le mot prononcé passe au vert.{{/karaoke}}{{^karaoke}}Deux ou trois mots à la fois, en blanc, sans rien autour. Pour qui poste tous les jours.{{/karaoke}}"
         },
         {
           "if": "threeStyles",
@@ -51,8 +51,8 @@
       "versions": [
         {
           "id": "a",
-          "label": "Version 1",
-          "text": "Elle s’ouvre sur la glace par terre. On veut savoir comment c’est arrivé.",
+          "label": "{{#twoVersions}}Version 1{{/twoVersions}}{{^twoVersions}}Le clip{{/twoVersions}}",
+          "text": "{{#twoVersions}}Elle{{/twoVersions}}{{^twoVersions}}Il{{/twoVersions}} s’ouvre sur la glace par terre. On veut savoir comment c’est arrivé.",
           "phrases": [
             {
               "text": "Quatre cents litres",
@@ -245,9 +245,10 @@
                   ]
                 },
                 {
+                  "if": "topTexts",
                   "label": "Le texte du haut",
                   "cells": [
-                    "{{#topTexts}}En pose un, et t’en propose d’autres à copier.{{/topTexts}}",
+                    "En pose un, et t’en propose d’autres à copier.",
                     "Tu prends celui que tu aurais écrit."
                   ]
                 },
@@ -270,7 +271,7 @@
           {
             "ol": [
               "**Colle le lien** d’une vidéo YouTube publique que tu as le droit d’utiliser.",
-              "{{#autoCampaign}}**La fiche se remplit toute seule :** qui parle, ce qu’on sait des invités, à qui la vidéo s’adresse.{{/autoCampaign}}",
+              "{{#autoCampaign}}**La fiche se remplit toute seule :** qui parle, ce qu’on sait des invités, à qui la vidéo s’adresse.{{/autoCampaign}}{{^autoCampaign}}**Ajoute ton brief** si tu clippes pour une campagne : le choix des passages le suit.{{/autoCampaign}}",
               "**Ferme la page si tu veux.** Tes clips t’attendent dans ton espace.",
               "**Regarde et choisis.**{{#twoVersions}} Deux versions par histoire{{#threeStyles}}, trois styles d’écriture{{/threeStyles}}.{{/twoVersions}}",
               "**Télécharge** le MP4 : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane avec un abonnement."

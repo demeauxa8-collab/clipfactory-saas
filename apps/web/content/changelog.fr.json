@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "title": "Ce qui a changé",
+    "description": "Les changements de ClipFactory, du plus récent au plus ancien : prix, montage{{#threeStyles}}, styles de sous-titres{{/threeStyles}}."
+  },
+  "entries": [
+    {
+      "date": "Décembre 2026",
+      "title": "Les prix se comptent en clips",
+      "body": [
+        "Starter : {{starterClips}} clips par mois pour {{starterPrice}}.",
+        "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
+        "{{#trial}}Un essai gratuit, sans carte bancaire.{{/trial}}"
+      ]
+    },
+    {
+      "if": "twoVersions",
+      "date": "Décembre 2026",
+      "title": "Deux versions{{#threeStyles}}, trois styles{{/threeStyles}}",
+      "body": [
+        "Chaque clip est monté deux fois : la même histoire, deux débuts, deux textes. Tu gardes celui que tu préfères.",
+        "{{#threeStyles}}Trois styles de sous-titres : Brut, Étiquettes et Surligné.{{/threeStyles}}"
+      ]
+    },
+    {
+      "if": "autoCampaign",
+      "date": "Décembre 2026",
+      "title": "La fiche de la vidéo",
+      "body": [
+        "Elle se remplit toute seule, après une recherche sur les invités. Tu corriges ce qui ne va pas."
+      ]
+    },
+    {
+      "date": "Mai 2026",
+      "title": "Des montages en plusieurs moments",
+      "body": [
+        "Un clip peut relier deux passages éloignés de la vidéo : la question au début, la réponse bien plus loin.",
+        "Chaque phrase est retrouvée dans la transcription avant d’être coupée."
+      ]
+    }
+  ]
+}
