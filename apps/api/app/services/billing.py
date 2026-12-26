@@ -12,7 +12,7 @@ import asyncpg
 import stripe
 import structlog
 
-from ..settings import get_settings
+from ..settings import SHARED_SECRET_BYTES, get_settings
 from . import credits as credits_svc
 
 log = structlog.get_logger()
@@ -303,9 +303,13 @@ async def create_portal_url(conn: asyncpg.Connection, *, user_id: str) -> str:
 
 
 def construct_event(payload: bytes, signature: str) -> stripe.Event:
-    settings = get_settings()
+    secret = get_settings().stripe_webhook_secret
     _ensure_stripe_configured()
-    return stripe.Webhook.construct_event(payload, signature, settings.stripe_webhook_secret)
+    if len(secret) < SHARED_SECRET_BYTES:
+        # Never filled: anybody could sign, and Stripe's own messages would be refused.
+        log.error("stripe.webhook.secret_missing")
+        raise stripe.SignatureVerificationError("no webhook secret", signature, payload)
+    return stripe.Webhook.construct_event(payload, signature, secret)
 
 
 # ---------------- Stripe payload shapes ----------------

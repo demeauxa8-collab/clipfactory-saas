@@ -31,7 +31,7 @@ from fastapi import FastAPI
 
 pytestmark = pytest.mark.asyncio
 
-WEBHOOK_SECRET = "whsec_" + "fixture-not-a-secret"
+WEBHOOK_SECRET = "whsec_" + "fixture-not-a-secret" * 2
 P1 = 1_798_761_600  # 2027-01-01
 P2 = 1_801_440_000  # 2027-02-01
 P3 = 1_803_859_200  # 2027-03-01
@@ -82,7 +82,7 @@ def stripe_now(monkeypatch):
     return current
 
 
-def signed_payload(event_type: str, obj: dict) -> tuple[bytes, str]:
+def signed_payload(event_type: str, obj: dict, secret: str = WEBHOOK_SECRET) -> tuple[bytes, str]:
     payload = json.dumps(
         {
             "id": f"evt_{uuid4().hex}",
@@ -94,7 +94,7 @@ def signed_payload(event_type: str, obj: dict) -> tuple[bytes, str]:
     ).encode()
     timestamp = int(time.time())
     digest = hmac.new(
-        WEBHOOK_SECRET.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
+        secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
     ).hexdigest()
     return payload, f"t={timestamp},v1={digest}"
 
@@ -635,6 +635,31 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
             assert ok.status_code == 200 and ok.json() == {"received": True}
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select count(*) from subscriptions") == 1
+
+
+@pytest.mark.parametrize("secret", ["", "whsec_...", "whsec_TODO"])
+async def test_nobody_pays_an_invoice_by_writing_that_it_is_paid(
+    db_pool, customer, stripe_now, monkeypatch, secret
+):
+    """A secret that was never filled is known to all: no message can be told from Stripe's."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    settings = billing.get_settings()
+    monkeypatch.setattr(billing, "get_settings", lambda: SimpleNamespace(
+        **{**vars(settings), "stripe_webhook_secret": secret}))
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.include_router(billing_router.router)
+    monkeypatch.setattr(billing_router, "get_pool", lambda: db_pool)
+    monkeypatch.setattr(billing_router.analytics, "fire_and_forget", lambda call: call.close())
+    payload, signature = signed_payload("invoice.paid", invoice(
+        "in_written_by_hand", "subscription_cycle", line("price_starter", P2, P3, 2900)), secret)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api.test"
+    ) as client:
+        answer = await client.post(
+            "/stripe/webhook", content=payload, headers={"stripe-signature": signature})
+    assert answer.status_code == 400
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 @pytest.mark.parametrize("named_by", ["the checkout", "the subscription"])
