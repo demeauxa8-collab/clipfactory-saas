@@ -116,7 +116,10 @@ export function LoginForm({
 
   async function executeTurnstile(): Promise<string | null> {
     if (!turnstileEnabled) return null;
-    renderTurnstile();
+    // The check may still be on its way: the click waits for it, ten seconds at most.
+    for (let tries = 0; !widgetIdRef.current && tries < 100; tries++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+    }
     const widgetId = widgetIdRef.current;
     if (!widgetId || !window.turnstile) {
       throw new Error("Turnstile is not ready yet");
@@ -254,7 +257,8 @@ export function LoginForm({
             src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
             async
             defer
-            onLoad={() => setTurnstileReady(true)}
+            // Not onLoad: it says nothing to a page opened again without a reload.
+            onReady={() => setTurnstileReady(true)}
           />
           <div ref={widgetRef} className="size-0 overflow-hidden" />
         </>
