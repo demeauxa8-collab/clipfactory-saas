@@ -10,7 +10,7 @@
       "text": "Une histoire montée de deux façons, le partage du travail, et les ratés que tu verras un jour."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-25",
+    "updatedIso": "2026-12-26",
     "meta": {
       "title": "Outil de clipping IA : la machine coupe, tu tranches",
       "description": "Colle un lien YouTube, reçois des clips verticaux sous-titrés. Ce que l’IA fait bien, ce qu’elle rate, ce que ça coûte, et un exemple à manipuler avant de t’inscrire."
@@ -422,7 +422,7 @@
       "text": "Minute, clip ou vidéo : calcule ce que te coûte un clip que tu postes vraiment."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-25",
+    "updatedIso": "2026-12-26",
     "meta": {
       "title": "Outils de clipping IA : calcule le prix d’un clip posté",
       "description": "Minute, clip ou vidéo : chaque outil pro de clipping compte à sa façon. Un calcul à faire avec tes chiffres, un test en six étapes et cinq outils comparés."
@@ -523,6 +523,41 @@
         ]
       },
       {
+        "id": "choisir",
+        "title": "Lequel pour ton cas ?",
+        "blocks": [
+          "Ça dépend de tes vidéos, et de ce que tu acceptes de faire après.",
+          {
+            "kv": [
+              [
+                "Beaucoup de clips, et du temps pour trier",
+                "OpusClip ou Vizard. Ils comptent la minute envoyée : dix minutes coûtent pareil, pour un clip ou pour dix"
+              ],
+              [
+                "Des lives de plusieurs heures",
+                "Klap prend 3 heures au plus, Vizard 10 heures avec un forfait payant. Les deux lisent un lien Twitch"
+              ],
+              [
+                "Des clips déjà coupés, à sous-titrer",
+                "Submagic. Son forfait Starter prend 15 vidéos de 2 minutes au plus"
+              ],
+              [
+                "Peu de clips, déjà montés",
+                "ClipFactory. Jusqu’à trois par vidéo YouTube, de {{starterLongest}} au plus avec Starter"
+              ],
+              [
+                "Deux clips par semaine, de vidéos que tu connais",
+                "CapCut, Premiere ou DaVinci. Tu choisis chaque coupe, et ça ne te coûte que du temps. On te montre [comment recadrer](/guides/transformer-une-video-youtube-en-shorts) et [où couper dans un podcast](/guides/clipper-un-podcast)"
+              ]
+            ]
+          },
+          {
+            "note": "Limites lues le 25 décembre 2026 chez [Klap](https://klap.app/how-it-works), [Vizard](https://vizard.ai/pricing) et [Submagic](https://care.submagic.co/en/article/what-is-the-size-and-video-length-limit-for-each-video-in-submagic-gl84of/)."
+          },
+          "Un outil de clipping devient intéressant le jour où tu passes plus de temps à chercher le passage qu’à le monter."
+        ]
+      },
+      {
         "id": "test",
         "title": "Le même test pour tous",
         "blocks": [
@@ -554,14 +589,6 @@
               "Je peux arrêter l’abonnement moi-même."
             ]
           }
-        ]
-      },
-      {
-        "id": "logiciel",
-        "title": "Quand ton logiciel suffit",
-        "blocks": [
-          "Tu postes deux clips par semaine et tu regardes déjà les vidéos en entier ? Reste sur CapCut, Premiere ou DaVinci. Tu choisis chaque coupe, et ça ne te coûte que du temps. On te montre [comment recadrer à la main](/guides/transformer-une-video-youtube-en-shorts) et [où couper dans un podcast](/guides/clipper-un-podcast).",
-          "Un outil de clipping devient intéressant le jour où tu passes plus de temps à chercher le passage qu’à le monter."
         ]
       },
       {
@@ -597,7 +624,7 @@
           {
             "h3": "Quel est le meilleur outil de clipping ?"
           },
-          "Celui dont tu postes le plus de clips. Un outil parfait pour des interviews peut être mauvais sur une partie de jeu vidéo, et aucun classement ne connaît tes vidéos.",
+          "Celui dont tu postes le plus de clips. Un outil parfait pour des interviews peut être mauvais sur une partie de jeu vidéo, et aucun classement ne connaît tes vidéos. Pars plutôt de [ton cas](#choisir).",
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
