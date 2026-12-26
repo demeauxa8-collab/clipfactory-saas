@@ -16,16 +16,12 @@ here anyway, and shown in the site footer.
 
 ## Derived files
 
-`source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
-Cody Board photos above (same recording session), used by the hero film strip.
-
 `mic-host.jpg` and `mic-guest.jpg` are two crops of `stage-wide.jpg` (cottonbro
 studio, Pexels License), cut on 2026-12-24. Nobody is in them: they carry the
 words of invented examples.
 
-The clips and pictures in `../looks/` (both languages) are rendered by ClipFactory's own renderer from an
-invented story, over two crops of `studio-wide.jpg` and `studio-host.jpg` (Cody
-Board, Unsplash License) where nobody is in the frame. They have no sound.
+`source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
+Cody Board photos above (same recording session), used by the hero film strip.
 
 The award plaques visible in the studio carried a real person's name, company
 names and a brand. That text is blurred in `studio-wide.jpg`, `studio-host.jpg`

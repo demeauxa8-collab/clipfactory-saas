@@ -41,7 +41,7 @@ const RISE = {
 };
 const SETTLE = { type: "spring", bounce: 0, duration: 0.42 } as const;
 
-/** Pictures made by the product's own renderer, from an invented story (see public/media/podcast/CREDITS.md). */
+/** Pictures made by the product's own renderer, from an invented story (see public/media/looks/CREDITS-guides.md). */
 const LOOKS = ["brut", "etiquettes", "surligne"];
 const picture = (locale: SiteLocale, name: string) => `/media/looks/${locale}/${name}.webp`;
 
