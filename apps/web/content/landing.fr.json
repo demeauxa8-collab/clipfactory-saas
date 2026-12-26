@@ -329,7 +329,7 @@
                     "Vidéo de {{trialLongest}} au plus"
         ],
         "missing": [
-          "Fichier sans filigrane"
+          "Téléchargement"
         ],
         "meterLabel": "Offert",
         "meter": "{{trialCount}}",

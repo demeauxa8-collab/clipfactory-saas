@@ -289,7 +289,7 @@
         "group": "Semaine",
         "groups": 4,
         "columns": 3,
-        "body": "Deux lives par semaine, terminés sur YouTube. Elle garde trois clips de la semaine et en poste un tous les deux jours."
+        "body": "Un live par semaine, dont elle met le meilleur passage sur YouTube. Jusqu’à trois clips en sortent, et elle en poste un tous les deux jours."
       },
       {
         "who": "Loïs, clippeur",
@@ -305,7 +305,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Quatre clients, neuf clips chacun. Son équipe choisit la version, puis l’envoie au client."
+        "body": "Quatre clients, neuf clips chacun. Elle choisit la version, la télécharge et l’envoie au client."
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -315,7 +315,7 @@
     "rules": [
       {
         "title": "{{#trial}}L’essai{{/trial}}",
-        "body": "{{trialOffer}}. {{trialSeen}}. Avec un plan, tu le télécharges sans."
+        "body": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. Il se regarde sur le site : pour le télécharger, il faut un plan."
       },
       {
         "title": "L’abonnement",
@@ -327,7 +327,7 @@
       },
       {
         "title": "Tes vidéos",
-        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus."
+        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus et donne trois clips au plus."
       }
     ]
   },
@@ -416,7 +416,7 @@
           {
             "id": "essai",
             "q": "{{#trial}}Que contient l’essai gratuit ?{{/trial}}",
-            "a": "{{trialOffer}}. {{trialSeen}}. Pour télécharger le fichier sans notre nom, il faut un plan."
+            "a": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. Pour le télécharger, il faut un plan, et le fichier arrive sans notre nom."
           },
           {
             "id": "arret",

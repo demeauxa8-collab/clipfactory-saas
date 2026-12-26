@@ -329,7 +329,7 @@
           "Video of {{trialLongest}} at most"
         ],
         "missing": [
-          "File without the watermark"
+          "Download"
         ],
         "meterLabel": "Free",
         "meter": "{{trialCount}}",

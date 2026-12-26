@@ -391,7 +391,7 @@
                   },
                   {
                     "preset": "strong",
-                    "text": "On entre sur la glace par terre. L’explication suit."
+                    "text": "On entre sur la glace par terre. La panne saute, et on comprend quand même."
                   }
                 ]
               }
@@ -1095,7 +1095,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "{{#autoCampaign}}ClipFactory écrit la première version. À partir de ta vidéo, il crée la campagne tout seul : qui parle, et à qui les clips s’adressent. Ensuite, il choisit les passages pour ces gens-là.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il choisit les passages avec.{{/autoCampaign}}",
+            "{{#autoCampaign}}ClipFactory remplit une ligne du brief à ta place : « Pour qui ». À partir de ta vidéo, il note qui parle et à qui les clips s’adressent, puis il choisit les passages pour ces gens-là.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il choisit les passages avec.{{/autoCampaign}}",
             "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner. Garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}}{{/trial}}",
             {
               "cta": {
@@ -1282,7 +1282,7 @@
               "kv": [
                 [
                   "Le minimum",
-                  "Avec un minimum de 2 $ à 1 $ les mille vues, un clip à 1 900 vues ne rapporte rien. Regarde tes derniers posts : combien le passent ?"
+                  "À 1 $ les mille vues, avec un minimum de 2 $, un clip à 1 900 vues ne rapporte rien. Regarde tes derniers posts : combien le passent ?"
                 ],
                 [
                   "Le plafond",
@@ -1383,7 +1383,7 @@
           "blocks": [
             "Nous n’avons trouvé aucune moyenne publiée avec sa méthode. Quand on t’en donne une, demande d’où elle sort.",
             {
-              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues, et dans la campagne du milieu, un clip devait faire environ 2 000 vues pour toucher quelque chose.",
+              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues, et la moitié demandaient environ 2 000 vues ou plus avant de payer quoi que ce soit.",
               "src": [
                 {
                   "label": "Content Rewards, comment les clips sont payés",
@@ -1470,7 +1470,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "La campagne te donne une vidéo. Tu colles son lien YouTube dans ClipFactory et tu reçois des clips verticaux, sous-titrés, prêts à poster. La vidéo dure {{starterLongest}} au plus avec Starter : regarde sa longueur avant de t’abonner. Choisir la campagne, tenir le compte et faire les vues, ça reste ton travail.",
+            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois des clips verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo avant de t’abonner : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
             {
               "kv": [
                 [

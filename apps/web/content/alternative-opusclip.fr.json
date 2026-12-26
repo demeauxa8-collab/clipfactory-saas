@@ -90,7 +90,7 @@
       "ours": "Pour cette vidéo, ClipFactory coûte moins cher.",
       "even": "Pour cette vidéo, les deux coûtent pareil."
     },
-    "closing": "{{#pricePerClip}}Les prix se rejoignent quand il faut {minutes} minutes de vidéo pour faire un clip.{{/pricePerClip}}{{^pricePerClip}}Tu achètes des minutes à découper chez l’un, des clips déjà montés chez l’autre.{{/pricePerClip}}"
+    "closing": "{{#pricePerClip}}Au-delà de {minutes} minutes de vidéo par clip, ClipFactory devient le moins cher.{{/pricePerClip}}{{^pricePerClip}}Tu achètes des minutes à découper chez l’un, des clips déjà montés chez l’autre.{{/pricePerClip}}"
   },
   "sections": [
     {
@@ -266,7 +266,7 @@
             "**Prends une vidéo que tu connais par cœur**, avec une vraie conversation dedans.",
             "**Note les passages que tu posterais**, avant d’ouvrir le moindre outil.",
             "**Donne le même lien aux deux.**",
-            "**Compte les clips que tu postes sans y toucher**, et le temps passé à choisir."
+            "**Regarde chaque clip en entier**, et demande-toi si tu le posterais sans y toucher."
           ]
         },
         "La méthode complète, avec sa feuille à remplir, est dans [Comparer les outils de clipping](/clipping-tools#test).",

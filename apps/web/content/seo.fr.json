@@ -17,11 +17,11 @@
     },
     "titleA": "Outil de clipping IA :",
     "titleB": "la machine coupe, tu tranches.",
-    "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà ce qui sort, sur une histoire inventée.",
+    "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà à quoi ça ressemble, sur une histoire inventée.",
     "cta": {
       "label": "{{#trial}}Essayer avec une vidéo{{/trial}}{{^trial}}Commencer{{/trial}}",
       "href": "/login?next=/app/campaigns/new",
-      "note": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterPrice}} par mois, sans engagement.{{/trial}}"
+      "note": "{{#trial}}{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus.{{/trial}}{{^trial}}{{starterPrice}} par mois, sans engagement.{{/trial}}"
     },
     "demo": {
       "kind": "look",
@@ -255,7 +255,7 @@
                   "label": "Poster",
                   "cells": [
                     "Rien. Tu reçois un fichier MP4.",
-                    "Ton compte, ta légende, ton heure."
+                    "Tu postes toi-même, quand tu veux."
                   ]
                 }
               ]
@@ -353,7 +353,7 @@
               ],
               [
                 "{{#trial}}Essai{{/trial}}",
-                "{{trialOffer}}. Le fichier sans notre nom demande un abonnement"
+                "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. Tu le regardes en entier ; pour le télécharger, il faut un abonnement"
               ],
               [
                 "Un clip",
@@ -375,11 +375,11 @@
           {
             "h3": "Un clip fait par une IA peut percer ?"
           },
-          "Comme n’importe quel clip. Personne ne peut te le promettre, nous non plus. Ce que tu gagnes à coup sûr, c’est le temps passé à chercher.",
+          "Comme n’importe quel clip. Personne ne peut te le promettre, nous non plus. Tu passes moins de temps à chercher le passage, c’est tout.",
           {
             "h3": "Je peux retoucher le clip ?"
           },
-          "Pas dans ClipFactory, il n’y a pas d’éditeur. Tu télécharges le MP4 et tu le reprends dans CapCut, Premiere ou DaVinci.",
+          "Pas dans ClipFactory, il n’y a pas d’éditeur. Dans CapCut ou Premiere, tu peux raccourcir le MP4 ou lui ajouter un son. Les sous-titres font partie de l’image : un nom mal écrit y reste.",
           {
             "h3": "Il poste à ma place ?"
           },
@@ -409,7 +409,7 @@
     "publishedIso": "2026-12-21",
     "updatedIso": "2026-12-25",
     "meta": {
-      "title": "Outils de clipping IA : le vrai prix d’un clip posté",
+      "title": "Outils de clipping IA : calcule le prix d’un clip posté",
       "description": "Minute, clip ou vidéo : chaque outil pro de clipping compte à sa façon. Un calcul à faire avec tes chiffres, un test en six étapes et cinq outils comparés."
     },
     "titleA": "Outils de clipping :",
@@ -417,7 +417,7 @@
     "lead": "Un outil peut te rendre trente clips et te faire perdre ta soirée. Le prix qui compte est celui du clip que tu postes, temps de tri et de retouche compris. Mets tes chiffres.",
     "demo": {
       "kind": "cost",
-      "title": "Reçu n’est pas posté",
+      "title": "Un clip reçu n’est pas un clip posté",
       "label": "Les nombres de départ sont un exemple. Mets les tiens, rien n’est enregistré.",
       "values": {
         "price": 30,
@@ -553,7 +553,7 @@
         "id": "clipfactory",
         "title": "Et ClipFactory, là-dedans ?",
         "blocks": [
-          "On le fabrique, alors ne nous crois pas sur parole : fais-lui passer le test.",
+          "On le fabrique, alors ne nous crois pas sur parole.{{#trial}} L’essai te montre un clip en entier : ça suffit pour juger le montage, pas pour compter ce que tu posterais dans un mois.{{/trial}}",
           {
             "kv": [
               [
@@ -586,7 +586,7 @@
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
-          "Ça dépend de ce que tu cherches : beaucoup de clips à trier, ou peu de clips déjà montés. On les a mis [côte à côte, sur la même vidéo](/alternative-opusclip).",
+          "Ça dépend de ce que tu cherches : beaucoup de clips à trier, ou peu de clips déjà montés. On a fait [le calcul pour les deux](/alternative-opusclip), avec la même vidéo.",
           {
             "h3": "Il existe un outil gratuit ?"
           },

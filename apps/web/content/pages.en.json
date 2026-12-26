@@ -289,7 +289,7 @@
         "group": "Week",
         "groups": 4,
         "columns": 3,
-        "body": "Two lives a week, finished on YouTube. She keeps three clips from the week and posts one every other day."
+        "body": "One live a week, and she puts its best part on YouTube. Up to three clips come out of it, and she posts one every other day."
       },
       {
         "who": "Loïs, clipper",
@@ -305,7 +305,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Four clients, nine clips each. Her team picks the version, then sends it to the client."
+        "body": "Four clients, nine clips each. She picks the version, downloads it and sends it to the client."
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -315,7 +315,7 @@
     "rules": [
       {
         "title": "{{#trial}}The trial{{/trial}}",
-        "body": "{{trialOffer}}. {{trialSeen}}. With a plan, you download it without."
+        "body": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. It plays on the site: to download it, you need a plan."
       },
       {
         "title": "The subscription",
@@ -327,7 +327,7 @@
       },
       {
         "title": "Your videos",
-        "body": "Starter takes {{starterVideos}} links in one launch, and the videos are made one after the other. Each can last {{starterLongest}} at most."
+        "body": "Starter takes {{starterVideos}} links in one launch, and the videos are made one after the other. Each can last {{starterLongest}} at most and gives three clips at most."
       }
     ]
   },
@@ -416,7 +416,7 @@
           {
             "id": "trial",
             "q": "{{#trial}}What is in the free trial?{{/trial}}",
-            "a": "{{trialOffer}}. {{trialSeen}}. To download the file without our name, you need a plan."
+            "a": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. To download it, you need a plan, and the file comes without our name."
           },
           {
             "id": "cancel",
