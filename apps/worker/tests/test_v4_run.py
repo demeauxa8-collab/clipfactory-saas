@@ -8,6 +8,7 @@ import pytest
 from montage_story import EPISODE
 from v4_story import material
 
+from app.pipeline.tracks import looks
 from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import ideas, music, opening, run, timeline
 from app.pipeline.v4.asking import TRUST
@@ -191,6 +192,14 @@ def test_an_episode_becomes_stories_with_two_versions_each():
 
 
 BEAT = music.Beat("dur", "/m/dur.mp3", "ose", 140.0, (16.0,))
+
+
+def test_the_look_changes_neither_what_is_asked_nor_what_is_cut():
+    (plain, papers), (chosen, others) = edited(Model()), edited(Model(), look="surligne")
+    lines = [[v.timeline for story in told for v in story.versions] for told in (plain, chosen)]
+    assert {line.pop("look") for line in lines[1]} == {"surligne"}
+    assert {line.pop("look") for line in lines[0]} == {looks.DEFAULT}
+    assert lines[0] == lines[1] and papers.keys() == others.keys()
 
 
 def test_a_beat_is_chosen_once_for_all_the_clips_and_the_pictures_know_where_it_falls():

@@ -34,7 +34,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min; on the trial, of the marked copy) | — |
+| GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
@@ -91,9 +91,16 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_url": "https://...",
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
+
+`look` is optional, here and in `SeriesCreate`, where it is the one of every video: how
+everything is written on the clips, in all their versions. An unknown one is refused with
+422 before the video exists. Without it, `Job.look` is null and the worker takes its
+default, `DEFAULT` in `apps/worker/app/pipeline/tracks/looks.py`: send the look that is
+shown as chosen. Only the editor (`SELECTION_METHOD=v4`) writes in a look.
 
 ### SeriesCreate
 
@@ -101,7 +108,8 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_urls": ["https://www.youtube.com/watch?v=...", "https://youtu.be/..."],
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
 

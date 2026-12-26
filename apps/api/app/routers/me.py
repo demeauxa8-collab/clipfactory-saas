@@ -1,8 +1,10 @@
+import asyncpg
 from fastapi import APIRouter, Depends
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..schemas import CreditBalance, MeResponse, Profile, SubscriptionInfo
+from ..schemas import CreditBalance, MeResponse, Profile, SubscriptionInfo, ThemeSaved, ThemeUpdate
+from ..services import analytics
 from ..services import credits as credits_svc
 
 router = APIRouter(tags=["me"])
@@ -60,3 +62,38 @@ async def me(user: CurrentUser = Depends(current_user)) -> MeResponse:
         ),
         credits=CreditBalance(balance=balance),
     )
+
+
+@router.put("/me/theme", response_model=ThemeSaved)
+async def set_theme(payload: ThemeUpdate, user: CurrentUser = Depends(current_user)) -> ThemeSaved:
+    """Remember the caller's theme, and nothing else of the profile.
+
+    ``shown`` marks the question as asked: it never replaces a choice.
+    """
+    shown = payload.source == "shown"
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        try:
+            await conn.execute(
+                """
+                update profiles set app_theme = $2
+                 where user_id = $1 and (app_theme is null or not $3)
+                """,
+                user.user_id,
+                payload.theme,
+                shown,
+            )
+            saved = True
+        except asyncpg.UndefinedColumnError:
+            # Deployed ahead of its migration: the browser keeps the choice.
+            saved = False
+    analytics.fire_and_forget(
+        analytics.track_with_pool(
+            pool,
+            event_name="app_theme_shown" if shown else "app_theme_chosen",
+            source="api",
+            user_id=user.user_id,
+            properties={"theme": payload.theme, "from": payload.source},
+        )
+    )
+    return ThemeSaved(saved=saved)

@@ -925,6 +925,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         campaign={},
         source_url=job_row["source_url"],
         target_clip_count=int(job_row["target_clip_count"]),
+        look=job_row["look"],
         workdir=workdir,
         run_token=token,
         sent_on=job_row["queued_at"].date().isoformat(),

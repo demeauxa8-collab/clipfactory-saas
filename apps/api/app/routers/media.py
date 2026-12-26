@@ -45,7 +45,7 @@ async def get_media(key: str, exp: str = "", sig: str = "", dl: str = "") -> Fil
     # Only a signed name (GET /clips/{id}/download) turns the file into an
     # attachment; a preview URL always plays inline.
     return FileResponse(
-        path, media_type="video/mp4",
+        path, media_type="image/jpeg" if path.suffix == ".jpg" else "video/mp4",
         filename=dl or None,
         content_disposition_type="attachment",
         headers={"Cache-Control": "private, max-age=600"},
