@@ -185,7 +185,7 @@ export function DossierFacts({ facts }: { facts: DossierFact[] }) {
                 href={fact.source}
                 target="_blank"
                 rel="noreferrer nofollow"
-                className="mt-0.5 flex w-fit items-center gap-1 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring max-md:py-2"
+                className="mt-0.5 flex w-fit items-center gap-1 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground hover:underline hover:underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11"
               >
                 {site}
                 <ExternalLinkIcon aria-hidden="true" className="size-3" />
