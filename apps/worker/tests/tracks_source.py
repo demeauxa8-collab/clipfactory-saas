@@ -8,7 +8,7 @@ from array import array
 from functools import lru_cache
 from pathlib import Path
 
-from app.pipeline.tracks.pictures import PUNCH_FRAMES, Source, frame_box
+from app.pipeline.tracks.pictures import PUNCH_FRAMES, Source, _ends_at, frame_box
 from app.pipeline.tracks.timeline import HEIGHT, WIDTH, read_timeline
 
 FPS = 25
@@ -116,7 +116,7 @@ def shown(raw: Raw, frames: list[bytes], n: int) -> None:
         if item.enter == "flash" and k < 3:
             continue
         for view, tall, top in zip(item.views, talls, (0, talls[0]), strict=False):
-            closer = 1 + (view.zoom_to - 1) * k / item.frames
+            closer = 1 + (_ends_at(_seen(), view, tall) - 1) * k / item.frames
             if k < PUNCH_FRAMES:
                 closer *= 1 + item.punch * (1 - k / PUNCH_FRAMES) ** 3
             seen, mask = number_on(frames[frame], view=view, tall=tall, top=top, closer=closer)

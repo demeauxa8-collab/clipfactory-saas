@@ -239,7 +239,8 @@ async def _sound(
 ) -> tuple[str, float]:
     frames = round(line.frames * RATE / line.fps)
     track, room_db = await voice_track(
-        line.voice, source=source, frames=frames, workdir=folder, **bins)
+        line.voice, source=source, frames=frames, workdir=folder,
+        room_at=line.kept.room if line.kept else None, **bins)
     said, sounds = 0.0, [*line.sounds, *_sounds_of_gestures(line)]
     if sounds or line.music:
         alone = os.path.join(folder, "voice.f32")

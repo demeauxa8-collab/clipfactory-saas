@@ -75,7 +75,9 @@ class VoicePiece:
 class View:
     """A part of the source: its centre in shares of the picture, and how close it is.
 
-    ``zoom`` is 1 when the frame takes the full height of the source, 2 for half of it.
+    ``zoom`` is 1 when the frame takes the full height of the source, 2 for half of it. Under 1,
+    the frame is taller than the source, which lies over its own middle, enlarged and blurred. It
+    stops at the full width of the source: 0.32 for a 16:9 picture.
     """
 
     from_ms: int
@@ -209,6 +211,7 @@ class Kept:
 
     pictures: tuple[tuple[int, int], ...]
     voice: tuple[tuple[int, int], ...]
+    room: tuple[int, int]     # where the room behind the voice is, whatever the voice becomes
 
 
 @dataclass(frozen=True)
@@ -324,9 +327,9 @@ class _Fields:
             return None
         return int(value[1:3], 16), int(value[3:5], 16), int(value[5:], 16)
 
-    def one(self, field: str, build: Any) -> Any:
+    def one(self, field: str, build: Any, *, needed: bool = False) -> Any:
         """A single object, or nothing."""
-        value = self.take(field, None)
+        value = self.take(field, _REQUIRED if needed else None)
         if value is None:
             return None
         fields = _Fields(value, self.place(field), self.faults)
@@ -363,7 +366,7 @@ def _view(fields: _Fields, *, share: bool = False) -> View:
             fields.fail("crop_not_three_numbers", field="crop")
         crop = (0.5, 0.5, 1.0)
     cx, cy, zoom = map(float, crop)
-    if not (0 <= cx <= 1 and 0 <= cy <= 1 and 1 <= zoom <= 8):
+    if not (0 <= cx <= 1 and 0 <= cy <= 1 and 0.1 <= zoom <= 8):
         fields.fail("crop_outside_the_picture", f"{cx:g}, {cy:g}, zoom {zoom:g}", "crop")
         cx, cy, zoom = 0.5, 0.5, 1.0
     return View(
@@ -519,7 +522,8 @@ def read_timeline(raw: object) -> Timeline:
 
     def kept(fields: _Fields) -> Kept:
         return Kept(*(tuple(fields.items(track, stretch, needed=True))
-                      for track in ("pictures", "voice")))
+                      for track in ("pictures", "voice")),
+                    room=fields.one("room", stretch, needed=True))
 
     line = Timeline(
         fps=fps, frames=frames,

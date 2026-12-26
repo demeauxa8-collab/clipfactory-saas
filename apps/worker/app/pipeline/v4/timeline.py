@@ -18,7 +18,7 @@ from ..tracks import looks
 from ..wording import is_weak_word
 from .cut import Cut
 from .dress import Dress, Picture, View, card_times, shown
-from .material import SIZES, Crop, Face, Material, Part, Shot, held
+from .material import FRAME, SIZES, Crop, Face, Material, Part, Row, Shot, held
 from .voice import Spoken, Voice
 
 FPS = 25
@@ -38,6 +38,16 @@ NOTE_Y, STACK_NOTE_Y = 1488, 1078
 STRIP_Y, STACK_STRIP_Y = 430, 884
 COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
+# Where a picture can be read, in shares of the height: under the tabs of the applications, or
+# under what the clip writes at the top, and over the words that are said. Then on each half of a
+# divided screen, where the clip writes across the middle and the applications at the bottom.
+ROOF, COVERED_ROOF, FLOOR = 0.13, 0.33, 0.67
+HALF_ROOF, HALF_FLOOR = 0.12, 0.58
+AIR = 0.88  # of the width of the screen: a longer line touches its edges
+BAND = 0.85  # any closer, the ground is two thin bands around the picture: it looks like a mistake
+THIN = 0.05  # and so does a single band under this share of the height
+PAGE = 60  # letters beside the frame: it is a screen or a slide
+WHOLE = 0.1  # further back than any picture is wide: the table stops at its edges
 CAPTION_STAY = 0.22
 BLINK = 120  # milliseconds: a text that comes or goes for less than this only flickers
 _LETTER = 0.43  # width of a bold letter, in shares of its line: the renderer measures the rest
@@ -181,6 +191,46 @@ def framing(
     return _frame_of(shot, longest, who, view.size, start, end, titled)
 
 
+def legible(rows: Sequence[Row], share: float, roof: float, floor: float) -> Crop:
+    """The frame of a picture where something is written and nobody has a face: the closest one
+    in which every line it meets is whole, between ``roof`` and ``floor``. The picture fills the
+    screen when nothing is lost; otherwise the frame steps back over a blurred ground, as far as
+    the lines ask, or to the whole picture. ``share``: of the width of the picture, what the
+    frame takes at zoom 1."""
+
+    def met(zoom: float) -> list[Row]:
+        half = share / zoom / 2
+        return [row for row in rows if row.left < 0.5 + half and row.right > 0.5 - half]
+
+    zoom, lines = 1.0, met(1.0)
+    everything = Crop(0.5, 0.5, WHOLE, WHOLE, WHOLE)
+    if sum(row.letters for row in rows if row not in lines) >= PAGE:
+        return everything
+    if not lines:
+        return Crop(0.5, 0.5, 1.0)
+    while zoom > share:
+        top, bottom = min(row.top for row in lines), max(row.bottom for row in lines)
+        reach = max(max(0.5 - row.left, row.right - 0.5) for row in lines)
+        far = max(
+            reach / (AIR * share / 2),
+            (bottom - top) / (floor - roof),
+            bottom / floor,
+            (1 - top) / (1 - roof),
+        )
+        if far * zoom <= 1 + 1e-9:
+            if zoom == 1:
+                return Crop(0.5, 0.5, 1.0, most=1 / far)
+            lowest, highest = bottom - (floor - 0.5) / zoom, top + (0.5 - roof) / zoom
+            y = min(max(0.5, lowest), highest)
+            for edge in (0.5 / zoom, 1 - 0.5 / zoom):  # the picture touches the top, or the bottom
+                if abs(edge - y) * zoom < THIN and lowest <= edge <= highest:
+                    y = edge
+            return Crop(0.5, y, zoom, most=zoom, least=share)
+        zoom = min(BAND, 1 / far)
+        lines = met(zoom)  # further back there may be more to read
+    return everything
+
+
 def _whose_frames(shot: Shot, view: View) -> str:
     """Whose frames a view takes in a shot that has some. A camera on nobody the map names (an
     insert, the whole room) has one set of them, under no name."""
@@ -245,10 +295,13 @@ def _pictures(
         return nearest if abs(nearest - f) <= SAME_CUT else f
 
     edges = [0, *(edge(p.at) for p in dress.pictures[1:]), frames]
+    counts = _frame(dress.counter[0][0]) if dress.counter else frames
     for picture, first, last in zip(dress.pictures, edges, edges[1:], strict=False):
         if last <= first:
             continue
-        out += _one(m, voice, bank, picture, first, last, titled=first < _frame(dress.strip_until))
+        titled = first < _frame(dress.strip_until)
+        roof = COVERED_ROOF if titled or last > counts else ROOF
+        out += _one(m, voice, bank, picture, first, last, titled=titled, roof=roof)
     return out
 
 
@@ -277,6 +330,7 @@ def _track(
                     "view": view,
                     "face": face,
                     "shot": None,
+                    "rows": [],
                     "jump": 0,
                 }
             ]
@@ -294,6 +348,7 @@ def _track(
                 "view": view,
                 "face": face,
                 "shot": None,
+                "rows": [],
                 "jump": 0,
             }
             for a, b, s, v, z in parts
@@ -307,6 +362,9 @@ def _track(
             jump = 0
         before = piece
         seen = replace(view, who=shown(piece.shot, view.who))
+        # as long as the voice runs: a picture that is held keeps the frame it had
+        run = voice.runs[piece.run]
+        rows = piece.shot.written(run.start, run.end) if piece.shot else []
         for part in [piece] if freeze else _followed(piece, seen, titled):
             out.append(
                 {
@@ -318,6 +376,7 @@ def _track(
                     "view": seen,
                     "face": None,
                     "shot": part.shot,
+                    "rows": rows,
                     "jump": jump,
                 }
             )
@@ -328,7 +387,7 @@ def _move(crop: Crop, scale: float, start: float, end: float, widest: float) -> 
     """The zoom at both ends of a move. A move that would come too close steps back as a whole: cut
     short, it would stop dead before its picture does. `widest`: its furthest point, in any part."""
     back = min(1.0, max(crop.most, crop.zoom) / (crop.zoom * scale * widest))
-    first, last = (max(1.0, crop.zoom * scale * back * x) for x in (start, end))
+    first, last = (max(crop.least, crop.zoom * scale * back * x) for x in (start, end))
     return first, last
 
 
@@ -337,9 +396,18 @@ def _at(track: list[dict[str, Any]], f: int) -> dict[str, Any]:
 
 
 def _one(
-    m: Material, voice: Voice, bank: _Bank, picture: Picture, first: int, last: int, *, titled: bool
+    m: Material,
+    voice: Voice,
+    bank: _Bank,
+    picture: Picture,
+    first: int,
+    last: int,
+    *,
+    titled: bool,
+    roof: float,
 ) -> list[dict[str, Any]]:
     titled = titled and not picture.below  # on a divided screen it goes between the two
+    room = (2 * FRAME, HALF_ROOF, HALF_FLOOR) if picture.below else (FRAME, roof, FLOOR)
     top = _track(m, voice, bank, picture.view, first, last, picture.freeze, titled)
     below = (
         _track(m, voice, bank, picture.below, first, last, picture.freeze, titled)
@@ -364,7 +432,11 @@ def _one(
             speed = 0 if part["freeze"] else part["speed"]
             source = part["source"] + (a - part["first"]) / FPS * speed
             until = source + (b - a) / FPS * speed
-            crop = framing(part["shot"], part["view"], source, until, part["face"], titled=titled)
+            crop = (
+                legible(part["rows"], *room)
+                if part["rows"]
+                else framing(part["shot"], part["view"], source, until, part["face"], titled=titled)
+            )
             scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0)
             zoom, zoom_end = _move(crop, scale, grow(a), grow(b), widest)
             views.append(
@@ -375,6 +447,7 @@ def _one(
                     "speed": round(part["speed"], 3),
                     "freeze": part["freeze"],
                     **({"mirror": True} if part["view"].mirror else {}),
+                    **({"writing": True} if part["rows"] else {}),
                 }
             )
         entry = {
@@ -664,7 +737,11 @@ def _cards(
             for w in voice.spoken[card.first - 1 : card.last]
         ]
         words = [w for w in words if w["text"]]
-        out.append({"at": at, "until": until, "words": words, "on": card.on})
+        covered = [p for p in pictures if p["at"] < until and p["until"] > at]
+        # one sentence over another: neither can be read
+        written = any("writing" in view for p in covered for view in p["stack"] or [p])
+        on = "black" if written else card.on
+        out.append({"at": at, "until": until, "words": words, "on": on})
     return out
 
 
@@ -718,7 +795,7 @@ def faults(timeline: dict[str, Any]) -> list[str]:
             out.append(f"empty picture at {picture['at']} ms")
         for view in picture["stack"] or [picture]:
             cx, cy, zoom = view["crop"]
-            if not (0 <= cx <= 1 and 0 <= cy <= 1 and zoom >= 1):
+            if not (0 <= cx <= 1 and 0 <= cy <= 1 and zoom >= WHOLE):
                 out.append(f"crop outside the picture at {picture['at']} ms")
     cuts = _cuts(pictures)
     for cover in [*timeline["cards"], *timeline["blacks"]]:

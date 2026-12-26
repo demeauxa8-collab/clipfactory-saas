@@ -53,6 +53,19 @@ class Crop(NamedTuple):
     y: float
     zoom: float
     most: float = SHARPEST  # how close it may come and stay sharp, without cutting the face
+    least: float = 1.0  # how far it may step back. Under 1, the picture does not fill the screen
+
+
+class Row(NamedTuple):
+    """Something written in a picture: when, where in shares of the picture, how long."""
+
+    start: float
+    end: float
+    left: float
+    top: float
+    right: float
+    bottom: float
+    letters: int
 
 
 def frame(crop: Sequence[float], limit: float | None = None) -> Crop:
@@ -107,6 +120,7 @@ class Shot:
     smiles: dict[str, Times] = field(default_factory=dict)
     writing: bool | None = None  # letters can be read in it (a jumper, a poster); None: unknown
     titles: Times = ()  # while the show has its own text on the picture
+    rows: tuple[Row, ...] = ()  # what is written in a picture of nobody
     away: dict[str, dict[str, Times]] = field(default_factory=dict)  # who -> size -> out of frame
 
     def places(self, start: float, end: float) -> list[Shot | Part]:
@@ -117,6 +131,10 @@ class Shot:
 
         found = [part for part in self.parts if seen(part) > GLIMPSE]
         return found or [max(self.parts, default=self, key=seen)]
+
+    def written(self, start: float, end: float) -> list[Row]:
+        """What can be read in it meanwhile, when no face decides of its frame."""
+        return [row for row in self.rows if row.start < end and row.end > start]
 
     def smiling(self, who: str, start: float, end: float) -> bool:
         return _meets(self.smiles.get(who, ()), start, end)
@@ -428,7 +446,9 @@ def shot_from(raw: dict[str, Any], cameras: dict[str, Any]) -> Shot:
     smiles = raw.get("smiles") or {}
     if isinstance(smiles, list):
         smiles = {owner: smiles}
-    shown = [text for text in raw.get("ecritures") or () if text.get("genre") == "incrusté"]
+    texts = raw.get("ecritures") or ()
+    shown = [text for text in texts if text.get("genre") == "incrusté"]
+    faces = raw.get("crops") or "eyes_y" in camera
     return Shot(
         start=float(raw["from"]),
         end=float(raw["to"]),
@@ -444,6 +464,10 @@ def shot_from(raw: dict[str, Any], cameras: dict[str, Any]) -> Shot:
         smiles={who: _times(spans) for who, spans in smiles.items()},
         writing=raw.get("ecrit"),
         titles=tuple((float(text["de"]), float(text["a"])) for text in shown),
+        rows=() if faces else tuple(
+            Row(text["de"], text["a"], *text["ou"], letters=sum(map(str.isalnum, text["texte"])))
+            for text in texts
+        ),
         away={
             who: {size: _times(spans) for size, spans in own.items()}
             for who, own in by_person(raw.get("sort"), (*SIZES, "titled")).items()
