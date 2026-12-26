@@ -117,7 +117,7 @@
             "name": "Highlighted"
           }
         ],
-        "looksAlt": "{{#threeStyles}}The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}The words “A hundred gallons”, in white{{#karaoke}}, the spoken word in green{{/karaoke}}.{{/threeStyles}}"
+        "looksAlt": "{{#threeStyles}}The same moment, “A hundred gallons”, in the three looks: “gallons” alone, in white, then the three words on an orange label, then on a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}{{#karaoke}}The words “A hundred gallons”, in white, the spoken word in green.{{/karaoke}}{{^karaoke}}The word “gallons”, large and white.{{/karaoke}}{{/threeStyles}}"
       },
       {
         "tag": "Checks",
