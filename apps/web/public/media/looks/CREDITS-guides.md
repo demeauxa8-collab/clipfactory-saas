@@ -8,3 +8,4 @@ License) where nobody is in the frame. They have no sound.
 - `*/words-*` and `*/open-*`: the same words in the three looks, and the two openings (home page).
 - `*/open-*-large`: the same openings at the size of a clip, 1080 x 1920 (sign-in page). The letters are
   drawn at that size; the photograph gives 1057 of its own pixels across to the first, 607 to the second.
+  The awards were blurred in rectangles that show at this size: here they are black, as their frames are.
