@@ -32,7 +32,9 @@ STACK_ZOOM = 1.25  # half a screen shows a face half as big
 CAPTION_Y, STACK_Y, STACK_TITLED_Y = 1370, 960, 780  # under the chin, between two faces
 # Height of a line, 1.37 times its letters: read at arm's length, and on a pale jumper.
 CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 114, 204, 90
-NOTE_Y, STACK_NOTE_Y = 1488, 1500  # the platforms write from 1520 on
+# Right under the words, as far over two faces as over one: as low as over one, it was on the mouth
+# of the second. The platforms write from 1520 on.
+NOTE_Y, STACK_NOTE_Y = 1488, 1078
 STRIP_Y, STACK_STRIP_Y = 430, 884
 COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
@@ -442,10 +444,6 @@ def _captions(
 ) -> list[dict[str, Any]]:
     voice = cut.voice
     groups = cues(voice, cut.spelling, m.transcript.language, dress.big)
-
-    def stacked(t: float) -> bool:
-        return any(p["stack"] and p["at"] <= ms(t) + 20 < p["until"] for p in pictures)
-
     out: list[dict[str, Any]] = []
     for n, group in enumerate(groups):
         text = " ".join(_shown(m, cut, w) for w in group).strip()
@@ -481,17 +479,11 @@ def _captions(
         return STACK_Y if picture["at"] >= leaves else None
 
     out = _placed(out, _runs(pictures, words_go))
+    notes = _runs(pictures, lambda picture: STACK_NOTE_Y if picture["stack"] else NOTE_Y)
     for note in dress.notes:
-        out.append(
-            {
-                "at": ms(note.at),
-                "until": ms(note.until),
-                "text": note.text,
-                "y": STACK_NOTE_Y if stacked(note.at) else NOTE_Y,
-                "size": min(NOTE_SIZE, int(980 / (_LETTER * len(note.text)))),
-                "style": "direction",
-            }
-        )
+        size = min(NOTE_SIZE, int(980 / (_LETTER * len(note.text))))
+        text = {"text": note.text, "size": size, "style": "direction"}
+        out += _wherever(text, ms(note.at), ms(note.until), notes)
     return out + _counter(dress, duration, _runs(pictures, counter_goes))
 
 
@@ -574,13 +566,20 @@ def _counter(
     for n, (t, text) in enumerate(dress.counter):
         ends = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
         size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
-        for begins, leaves, y in places:
-            at, until = max(ms(t), begins), min(ms(ends), leaves)
-            if until - at >= BLINK:
-                out.append(
-                    {"at": at, "until": until, "text": text, "y": y, "size": size, "style": "big"}
-                )
+        out += _wherever({"text": text, "size": size, "style": "big"}, ms(t), ms(ends), places)
     return out
+
+
+def _wherever(
+    text: dict[str, Any], at: int, until: int, places: list[tuple[int, int, int]]
+) -> list[dict[str, Any]]:
+    """What the clip adds, each time at its place on the picture, but for a blink of it."""
+    sides = [(max(at, begins), min(until, leaves), y) for begins, leaves, y in places]
+    return [
+        {**text, "at": start, "until": end, "y": y}
+        for start, end, y in sides
+        if end - start >= BLINK
+    ]
 
 
 # --- voice and sounds ---------------------------------------------------------
