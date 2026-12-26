@@ -141,6 +141,11 @@ durations apply.
   `render_qc_failed`) ask for a pause: `too_many_empty_videos`, with `retry_at`, the time
   the next video will be accepted (ISO 8601). Our own failures and links that lead
   nowhere never count.
+- Free trials: `TRIAL_VIDEOS_PER_DAY` videos in 24 hours (25) for the whole product, since they
+  share one machine with the customers who pay. Beyond, 429 `trials_full`, with `retry_at`, the
+  time a place opens; without it when the number is 0 (no trial). Nothing is created and the
+  trial stays unused. A video canceled while it waited, one that failed because of us and a link
+  that leads nowhere give their place back; deleting the account does not.
 
 Free trial: an account that never paid gets one clip once, when its email
 address is confirmed (`credits_per_period` of the plan `trial`), and may run one video
@@ -363,6 +368,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
 | `insufficient_credits` | 422 | no clip left, or fewer clips than videos in a series |
 | `too_many_empty_videos` | 422 | five videos gave no clip in the last 24 hours; `retry_at` says when the next one is accepted |
+| `trials_full` | 429 | trial account, once the free trials of the last 24 hours are all taken; `retry_at` says when a place opens (absent when trials are closed) |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
 | `campaign_not_found` | 404 | invalid campaign_id on POST /jobs |

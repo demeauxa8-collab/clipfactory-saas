@@ -7,6 +7,7 @@ import asyncpg
 import structlog
 
 from ..schemas import JobCreate, JobOut
+from ..settings import get_settings
 from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import queue as queue_svc
@@ -21,6 +22,9 @@ ENQUEUE_TIMEOUT_SECONDS = 3.0
 # nothing, and a failure of ours is not the customer's: neither counts.
 EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed")
 EMPTY_VIDEOS_PER_DAY = 5
+
+# Held until the video is written: two trials sent together are counted one after the other.
+TRIAL_PLACES_LOCK = "select pg_advisory_xact_lock(hashtext('trial-videos'))"
 
 
 class JobError(Exception):
@@ -107,6 +111,41 @@ async def refuse_after_empty_videos(conn: asyncpg.Connection, user_id: str) -> N
             f"You can send another one on {retry_at:%d %B at %H:%M} UTC.",
             retry_at=retry_at,
         )
+
+
+async def refuse_when_the_day_of_trials_is_full(conn: asyncpg.Connection) -> None:
+    """Trials share one machine and one model key with the customers who pay.
+
+    A place comes back when the video failed because of us or led nowhere, or when its
+    owner gave it up before its turn. A video deleted with its account keeps its place.
+    """
+    await conn.execute(TRIAL_PLACES_LOCK)
+    per_day, retry_at = get_settings().trial_videos_per_day, None
+    if per_day > 0:
+        retry_at = await conn.fetchval(
+            """
+            select t.sent_at + interval '24 hours'
+              from trial_videos t
+              left join jobs j on j.id = t.job_id
+             where t.sent_at > now() - interval '24 hours'
+               and (j.id is null
+                    or j.status not in ('failed', 'canceled')
+                    or j.error_code = any($1::text[]))
+             order by t.sent_at desc
+            offset $2 limit 1
+            """,
+            list(EMPTY_VIDEO_CODES),
+            per_day - 1,
+        )
+        if retry_at is None:
+            return
+    log.warning("job.trials_full", per_day=per_day, retry_at=retry_at and retry_at.isoformat())
+    opens = "are closed for now" if retry_at is None else (
+        f"of the day are all taken. A place opens on {retry_at:%d %B at %H:%M} UTC"
+    )
+    raise JobError(
+        "trials_full", f"Free trials {opens}. With a plan you can start now.", retry_at=retry_at
+    )
 
 
 async def campaign_for(
@@ -203,6 +242,9 @@ async def create_job(
                 "insufficient_credits", "You have no clips left for this billing period."
             )
         await refuse_after_empty_videos(conn, user_id)
+        on_trial = sub["plan_code"] == "trial"
+        if on_trial:
+            await refuse_when_the_day_of_trials_is_full(conn)
 
         row = await conn.fetchrow(
             f"""
@@ -220,6 +262,8 @@ async def create_job(
             # Announced now, reserved by the worker once the source is known to be usable.
             min(payload.target_clip_count, balance),
         )
+        if on_trial:
+            await conn.execute("insert into trial_videos (job_id) values ($1)", row["id"])
 
     try:
         await asyncio.wait_for(
