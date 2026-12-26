@@ -321,8 +321,8 @@
         "body": "A parent has to choose the plan and pay for it."
       },
       {
-        "title": "Several videos",
-        "body": "Starter takes {{starterVideos}} links in one launch. The videos are then made one after the other."
+        "title": "Your videos",
+        "body": "Starter takes {{starterVideos}} links in one launch, and the videos are made one after the other. {{#starterLongest}}Each can last {{starterLongest}} at most.{{/starterLongest}}{{^starterLongest}}Every plan has a longest video, stated in the terms of sale.{{/starterLongest}}"
       }
     ]
   },
@@ -341,7 +341,7 @@
           {
             "id": "videos",
             "q": "Which videos can I use?",
-            "a": "Any public YouTube video, from its link: a video, a finished live or a Short. File upload and other platforms are not available yet."
+            "a": "A public YouTube video, a finished live or a Short: you paste the link. {{#starterLongest}}On Starter, a video can last {{starterLongest}} at most.{{/starterLongest}}{{^starterLongest}}The longest video you can use depends on your plan.{{/starterLongest}} File upload and other platforms are not available yet."
           },
           {
             "id": "twitch",

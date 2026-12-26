@@ -325,7 +325,8 @@
         "features": [
           "{{trialCount}}{{#twoVersions}}, edited in two versions{{/twoVersions}}",
           "{{trialSeen}}",
-          "No card needed"
+          "No card needed",
+          "{{#trialLongest}}One video of {{trialLongest}} at most{{/trialLongest}}"
         ],
         "missing": [
           "File without the watermark"
@@ -347,7 +348,8 @@
           "{{starterClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
           "{{#threeStyles}}All three caption looks{{/threeStyles}}",
           "MP4 download, no watermark",
-          "Up to {{starterVideos}} videos in one launch"
+          "Up to {{starterVideos}} videos in one launch",
+          "{{#starterLongest}}Videos of {{starterLongest}} at most{{/starterLongest}}"
         ],
         "missing": [],
         "meterLabel": "Clips a month",
@@ -365,6 +367,7 @@
         "features": [
           "{{proClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
           "Up to {{proVideos}} videos in one launch",
+          "{{#proLongest}}Videos of {{proLongest}} at most{{/proLongest}}",
           "Everything in Starter"
         ],
         "missing": [],
@@ -400,7 +403,7 @@
     "items": [
       {
         "q": "Which videos can I use?",
-        "a": "Any public YouTube video, from its link: a video, a finished live or a Short. File upload and other platforms are not available yet."
+        "a": "A public YouTube video, a finished live or a Short: you paste the link. {{#starterLongest}}On Starter, a video can last {{starterLongest}} at most.{{/starterLongest}}{{^starterLongest}}The longest video you can use depends on your plan.{{/starterLongest}} File upload and other platforms are not available yet."
       },
       {
         "q": "{{#twoVersions}}Why two versions of the same clip?{{/twoVersions}}",

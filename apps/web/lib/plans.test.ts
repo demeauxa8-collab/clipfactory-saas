@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { rhythm, siteFacts } from "@/content/fill";
+import { fillPage, lasting, rhythm, siteFacts } from "@/content/fill";
+import landingFr from "@/content/landing.fr.json";
+import legalFr from "@/content/legal.fr.json";
 import { getLandingJson, getPages } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import { planOffers } from "@/lib/plan-offers";
@@ -53,6 +55,24 @@ test("a month of clips is said the way somebody posts", () => {
   assert.equal(rhythm(12, "fr"), "environ 3 clips par semaine");
   assert.equal(rhythm(36, "en"), "more than a clip a day");
   assert.equal(rhythm(4, "fr"), "environ 1 clip par semaine");
+});
+
+test("the longest video is said before anyone pays, and the terms of sale agree", () => {
+  assert.deepEqual([30, 60, 90, 120].map((minutes) => lasting(minutes, "fr")), ["30 minutes", "1 heure", "1 h 30", "2 heures"]);
+  const said = (minutes: number | null) => {
+    const plans = { ...PLANS, starter: { ...PLANS.starter, videoMinutes: minutes } };
+    const { pricing, faq } = fillPage(landingFr, siteFacts("fr", plans), "fr");
+    return [strings(pricing.plans[1]).join("\n"), strings(faq.items[0]).join("\n")] as const;
+  };
+  for (const text of said(90)) assert.match(text, /1\sh\s30 au plus/);
+  const [card, question] = said(null);
+  assert.doesNotMatch(card, /au plus/);
+  assert.match(question, /durée maximale d’une vidéo dépend de ton plan/);
+
+  const terms = strings(legalFr).join("\n");
+  for (const { videoMinutes } of [PLANS.trial, PLANS.starter, PLANS.pro]) {
+    if (videoMinutes !== null) assert.match(terms, new RegExp(`\\b${videoMinutes}[\\s\\u00a0]minutes`), "the terms of sale give another limit");
+  }
 });
 
 test("the site and the database sell the same thing", () => {

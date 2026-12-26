@@ -10,7 +10,7 @@
 
 import { LIVE } from "./launch";
 import type { SiteLocale } from "./pages";
-import { PLANS, type PaidPlan } from "./plans";
+import { PLANS, type PaidPlan, type Plans } from "./plans";
 
 export type Facts = Record<string, string | number | boolean>;
 
@@ -144,24 +144,36 @@ export function rhythm(clips: number, locale: SiteLocale): string {
     : `about ${count} clip${count > 1 ? "s" : ""} a week`;
 }
 
+/** « 30 minutes », « 1 h 30 », « 2 heures »; "30 minutes", "1 h 30 min", "2 hours". Empty while nothing is decided. */
+export function lasting(minutes: number | null, locale: SiteLocale): string {
+  if (minutes === null) return "";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${minutes} minutes`;
+  if (rest > 0) return locale === "fr" ? `${hours} h ${String(rest).padStart(2, "0")}` : `${hours} h ${rest} min`;
+  return locale === "fr" ? `${hours} heure${hours > 1 ? "s" : ""}` : `${hours} hour${hours > 1 ? "s" : ""}`;
+}
+
 const planFacts = (name: string, plan: PaidPlan, locale: SiteLocale): Facts => ({
   [`${name}Name`]: plan.name,
   [`${name}Price`]: euros(plan.price, locale),
   [`${name}Clips`]: plan.clips,
   [`${name}Rhythm`]: rhythm(plan.clips, locale),
   [`${name}Videos`]: plan.videosAtOnce,
+  [`${name}Longest`]: lasting(plan.videoMinutes, locale),
   [`${name}PerClip`]: euros(cents(plan.price / plan.clips), locale),
   [`${name}Open`]: plan.open,
 });
 
 export function siteFacts(
   locale: SiteLocale,
-  plans: { trial: { clips: number }; starter: PaidPlan; pro: PaidPlan } = PLANS,
+  plans: Plans = PLANS,
   live: Record<string, boolean> = LIVE,
 ): Facts {
   return {
     ...live,
     trialClips: plans.trial.clips,
+    trialLongest: lasting(plans.trial.videoMinutes, locale),
     ...trialWords(plans.trial.clips, locale),
     ...planFacts("starter", plans.starter, locale),
     starterAmount: plans.starter.price,

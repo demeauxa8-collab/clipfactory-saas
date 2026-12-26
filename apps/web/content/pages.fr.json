@@ -321,8 +321,8 @@
         "body": "C’est à un parent de choisir le plan et de payer."
       },
       {
-        "title": "Plusieurs vidéos",
-        "body": "Starter accepte {{starterVideos}} liens d’un coup. Les vidéos passent ensuite l’une après l’autre."
+        "title": "Tes vidéos",
+        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. {{#starterLongest}}Chacune dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}Chaque plan a une durée maximale par vidéo, écrite dans les conditions de vente.{{/starterLongest}}"
       }
     ]
   },
@@ -341,7 +341,7 @@
           {
             "id": "videos",
             "q": "Quelles vidéos puis-je utiliser ?",
-            "a": "Toute vidéo YouTube publique, à partir de son lien : une vidéo, un live terminé ou un Short. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+            "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#starterLongest}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}La durée maximale d’une vidéo dépend de ton plan.{{/starterLongest}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
           },
           {
             "id": "twitch",
