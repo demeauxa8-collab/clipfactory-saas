@@ -750,7 +750,7 @@ export const en: Messages = {
     },
     clips_missing: {
       title: "Some clips are missing, and it is our fault.",
-      body: "Our machine stopped during the edit. The finished clips are yours and nothing was counted. You can start the video again to get the others.",
+      body: "Our machine stopped during the edit. The finished clips are yours, and only those are counted. You can start the video again: we edit it again from the beginning.",
     },
     insufficient_credits: {
       title: "You had no clips left for this video.",

@@ -76,7 +76,13 @@ export function VideoFailure({
           {next === "another_video" ? (
             <ButtonLink href="/app">{t("ws.video.another")}</ButtonLink>
           ) : next === "relaunch" && !busy ? (
-            <RetryVideo video={video} admission={admission} plan={plan} />
+            // The clips that are ready come first.
+            <RetryVideo
+              video={video}
+              admission={admission}
+              plan={plan}
+              variant={video.status === "completed" ? "outline" : "default"}
+            />
           ) : null}
           {next === "plan" || code === "video_too_long" ? (
             <ButtonLink href="/app/billing" variant="outline">

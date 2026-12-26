@@ -12,6 +12,7 @@ import { VideoFailure } from "@/components/workspace/video-failure";
 import { VideoProgress } from "@/components/workspace/video-progress";
 import { formatLength, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
+import { fellShort } from "@/lib/job-failure";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount } from "@/lib/workspace/account";
 import { clipsLeft, decisionOf, isOpen } from "@/lib/workspace/clip";
@@ -46,7 +47,7 @@ export default async function VideoPage({ params }: Props) {
   const source = shortSource(video.source_url);
   const title = video.source_title ?? source;
   const running = RUNNING_STATUSES.has(video.status);
-  const stopped = video.status === "failed" || video.status === "canceled";
+  const stopped = fellShort(video);
   // A campaign made for this video is the video: only one its owner opened is a place of its own.
   const parent = campaign?.origin === "owner" ? campaign : null;
   const open = clips.filter((clip) => isOpen(decisionOf(clip)));

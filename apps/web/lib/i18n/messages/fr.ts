@@ -750,7 +750,7 @@ export const fr = {
     },
     clips_missing: {
       title: "Il manque des clips, et c'est de notre faute.",
-      body: "Notre machine s'est arrêtée pendant le montage. Les clips prêts sont à toi et rien ne t'a été décompté. Tu peux relancer la vidéo pour avoir les autres.",
+      body: "Notre machine s'est arrêtée pendant le montage. Les clips prêts sont à toi, et seuls ceux-là sont décomptés. Tu peux relancer la vidéo : on la remonte depuis le début.",
     },
     insufficient_credits: {
       title: "Tu n'avais plus de clips pour cette vidéo.",
