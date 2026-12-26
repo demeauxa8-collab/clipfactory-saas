@@ -162,6 +162,8 @@ export function siteFacts(
 ): Facts {
   return {
     ...live,
+    // The first editor has one way of writing: white, the spoken word in green. The looks came with the new one.
+    karaoke: !live.twoVersions && !live.threeStyles,
     trialClips: plans.trial.clips,
     trialLongest: `${plans.trial.videoMinutes} minutes`,
     ...trialWords(plans.trial.clips, `${plans.trial.videoMinutes} minutes`, locale),

@@ -25,7 +25,7 @@
     "title": "One link. A pro’s cut.",
     "titleA": "One link.",
     "titleB": "A pro’s cut.",
-    "body": "ClipFactory watches your whole video, picks the moments that serve your campaign and returns vertical clips, framed and captioned. Drag the strip: you see what it sees.",
+    "body": "ClipFactory {{#autoCampaign}}watches{{/autoCampaign}}{{^autoCampaign}}listens to{{/autoCampaign}} your whole video, picks the moments that serve your campaign and returns vertical clips, framed and captioned. Drag the strip: you see what it sees.",
     "primary": "Make my first clip",
     "secondary": "Watch the assembly",
     "sourceAlt": "Two hosts record a podcast face to face, with boom microphones and headphones, in a glass-walled studio.",
@@ -96,17 +96,28 @@
       {
         "tag": "Captions",
         "title": "Synced to the word",
-        "body": "{{#threeStyles}}Three looks to choose from. {{/threeStyles}}They follow the voice, in French and in English.",
+        "body": "{{#threeStyles}}Three looks to choose from. {{/threeStyles}}{{#karaoke}}Three words at most at a time, and the spoken one turns green. In French and in English.{{/karaoke}}{{^karaoke}}They follow the voice, in French and in English.{{/karaoke}}",
         "sample": [
           "We stopped",
           "chasing viral"
         ],
         "looks": [
-          "Plain",
-          "{{#threeStyles}}Labels{{/threeStyles}}",
-          "{{#threeStyles}}Highlighted{{/threeStyles}}"
+          {
+            "id": "{{#karaoke}}karaoke{{/karaoke}}{{^karaoke}}brut{{/karaoke}}",
+            "name": "{{#karaoke}}Word by word{{/karaoke}}{{^karaoke}}Plain{{/karaoke}}"
+          },
+          {
+            "if": "threeStyles",
+            "id": "etiquettes",
+            "name": "Labels"
+          },
+          {
+            "if": "threeStyles",
+            "id": "surligne",
+            "name": "Highlighted"
+          }
         ],
-        "looksAlt": "{{#threeStyles}}The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}The words “A hundred gallons”, in white.{{/threeStyles}}"
+        "looksAlt": "{{#threeStyles}}The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}The words “A hundred gallons”, in white{{#karaoke}}, the spoken word in green{{/karaoke}}.{{/threeStyles}}"
       },
       {
         "tag": "Checks",
@@ -124,11 +135,12 @@
         "tag": "{{#twoVersions}}Two versions{{/twoVersions}}{{^twoVersions}}The edit{{/twoVersions}}",
         "title": "{{#twoVersions}}Same story, two openings{{/twoVersions}}{{^twoVersions}}Told in the right order{{/twoVersions}}",
         "body": "{{#twoVersions}}Every clip is edited twice, with another opening and another line on top. Keep the one you would post.{{/twoVersions}}{{^twoVersions}}The strong moment first, the answer last.{{/twoVersions}}",
-        "choose": "Pick a version",
+        "choose": "{{#twoVersions}}Pick a version{{/twoVersions}}{{^twoVersions}}The clip{{/twoVersions}}",
         "versions": [
           {
+            "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-1{{/karaoke}}",
             "text": "100 gallons of ice cream on the floor",
-            "alt": "A desk by a large window. At the top: “100 gallons of ice cream on the floor”. Below: “A hundred gallons”.",
+            "alt": "A desk by a large window. {{^karaoke}}At the top: “100 gallons of ice cream on the floor”. {{/karaoke}}Below: “A hundred gallons”.",
             "order": [
               0,
               1,
@@ -137,6 +149,7 @@
           },
           {
             "if": "twoVersions",
+            "picture": "open-2",
             "text": "Melted ice cream, pay what you want",
             "alt": "A microphone arm up close. At the top: “Melted ice cream, pay what you want”. Below: “So I grab the chalkboard”.",
             "order": [
@@ -162,7 +175,7 @@
     "eyebrow": "The campaign brief",
     "titleA": "Same video.",
     "titleB": "Different campaign.",
-    "body": "ClipFactory fills in the sheet by itself: who is talking, who it is for, what to stay away from. Clipping for one campaign? Write your own brief, and it goes looking for other moments in the same video.",
+    "body": "{{#autoCampaign}}ClipFactory fills in the sheet by itself: who is talking, who it is for, what to stay away from. Clipping for one campaign? Write your own brief, and it goes looking for other moments in the same video.{{/autoCampaign}}{{^autoCampaign}}Write down who you are clipping for, in what tone, and what to stay away from. ClipFactory picks the moments with your brief in hand. Change the brief, and it goes looking for other ones in the same video.{{/autoCampaign}}",
     "choose": "Choose the campaign",
     "briefTitle": "Campaign brief",
     "live": "Live input",
@@ -219,9 +232,9 @@
     "file": "episode-42.mp4",
     "steps": [
       {
-        "eyebrow": "The sheet",
-        "title": "Understand the video",
-        "body": "Who is talking, who it is for, what to avoid: ClipFactory writes it down first, after looking up the guests. You can correct every line."
+        "eyebrow": "{{#autoCampaign}}The sheet{{/autoCampaign}}{{^autoCampaign}}The brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}Understand the video{{/autoCampaign}}{{^autoCampaign}}Know who it is for{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}Who is talking, who it is for, what to avoid: ClipFactory writes it down first, after looking up the guests. You can correct every line.{{/autoCampaign}}{{^autoCampaign}}Who you are talking to, in what tone, what to avoid: you write it once, and ClipFactory picks the moments with it.{{/autoCampaign}}"
       },
       {
         "eyebrow": "Whole video",
@@ -296,7 +309,7 @@
     "empty": {
       "eyebrow": "No moment kept",
       "title": "Your video stays. The weak clip does not ship.",
-      "body": "Nothing is counted. Correct the sheet, or try a video where more happens.",
+      "body": "Nothing is counted. {{#autoCampaign}}Correct the sheet{{/autoCampaign}}{{^autoCampaign}}Change your brief{{/autoCampaign}}, or try a video where more happens.",
       "action": "Write another brief"
     },
     "error": {

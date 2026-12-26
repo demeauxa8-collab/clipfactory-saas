@@ -21,13 +21,13 @@ type DeliverableCopy = (typeof landing)["deliverable"];
 type Text = { tag: string; title: string; body: string };
 type Cards = [
   Text & { meta: string },
-  Text & { sample: string[]; looks: string[]; looksAlt: string },
+  Text & { sample: string[]; looks: { id: string; name: string }[]; looksAlt: string },
   Text & { checks: string[]; result: string },
   Text & VersionsCopy,
 ];
 type VersionsCopy = {
   choose: string;
-  versions: { text: string; alt: string; order: number[] }[];
+  versions: { picture: string; text: string; alt: string; order: number[] }[];
   kept: string;
   keep: string;
   order: string;
@@ -42,7 +42,6 @@ const RISE = {
 const SETTLE = { type: "spring", bounce: 0, duration: 0.42 } as const;
 
 /** Pictures made by the product's own renderer, from an invented story (see public/media/looks/CREDITS-guides.md). */
-const LOOKS = ["brut", "etiquettes", "surligne"];
 const picture = (locale: SiteLocale, name: string) => `/media/looks/${locale}/${name}.webp`;
 
 /** Plays a short finite sequence (0 → count) once the element scrolls into view. */
@@ -74,7 +73,7 @@ function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale 
         {copy.versions.map((version, index) => (
           <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} disabled={!choice} onClick={() => setKept(index)}>
             <span className={s.thumb}>
-              <Image src={picture(locale, `open-${index + 1}`)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
+              <Image src={picture(locale, version.picture)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
             </span>
             <span className={s.versionText}>{version.text}</span>
             {choice ? (
@@ -175,7 +174,7 @@ export function DeliverableBento({
             </div>
           </motion.article>
 
-          {/* B · the three caption looks, as the renderer draws them */}
+          {/* B · the captions, as the renderer draws them */}
           <motion.article className={`${s.card} ${s.b}`} variants={RISE}>
             <div className={s.bText}>
               <span className={s.tag}>{captions.tag}</span>
@@ -183,11 +182,11 @@ export function DeliverableBento({
               <p className={s.body}>{captions.body}</p>
             </div>
             <ul className={s.looks} aria-label={captions.looksAlt}>
-              {captions.looks.map((name, index) => (
-                <li key={name}>
+              {captions.looks.map(({ id, name }) => (
+                <li key={id}>
                   <span>{name}</span>
                   <span className={s.look}>
-                    <Image src={picture(locale, `words-${LOOKS[index]}`)} alt="" fill sizes="(min-width: 980px) 280px, 70vw" className={s.cover} />
+                    <Image src={picture(locale, `words-${id}`)} alt="" fill sizes="(min-width: 980px) 280px, 70vw" className={s.cover} />
                   </span>
                 </li>
               ))}

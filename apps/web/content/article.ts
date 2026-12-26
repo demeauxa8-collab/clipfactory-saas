@@ -185,7 +185,7 @@ export type LookDemoCopy = {
   title: string;
   label: string;
   looksLabel: string;
-  looks: { id: "brut" | "etiquettes" | "surligne"; label: string; text: string }[];
+  looks: { id: "brut" | "etiquettes" | "surligne" | "karaoke"; label: string; text: string }[];
   /** Where the rendered clips are: <files>/<version>-<look>.mp4, and .webp for the first image. */
   files: string;
   versions: { id: string; label: string; text: string; phrases: LookPhrase[] }[];

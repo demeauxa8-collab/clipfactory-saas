@@ -20,12 +20,12 @@
     "photoAlt": "Two hosts record a podcast face to face in a glass-walled studio.",
     "chapters": [
       {
-        "kicker": "The sheet",
-        "title": "It works out your video",
-        "body": "ClipFactory starts by writing a sheet: who is talking, who the video is for, what to stay away from. It looks up the guests too. You read it, and you fix what is wrong.",
+        "kicker": "{{#autoCampaign}}The sheet{{/autoCampaign}}{{^autoCampaign}}The brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}It works out your video{{/autoCampaign}}{{^autoCampaign}}It starts from your brief{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}ClipFactory starts by writing a sheet: who is talking, who the video is for, what to stay away from. It looks up the guests too. You read it, and you fix what is wrong.{{/autoCampaign}}{{^autoCampaign}}Write down who you are clipping for, in what tone, and what to stay away from. ClipFactory picks the moments with those lines in front of it. No brief? Paste your link: it works from the video alone.{{/autoCampaign}}",
         "points": [
-          "What you correct is kept for the next videos of the same channel.",
-          "Clipping for a campaign? Write your own brief."
+          "{{#autoCampaign}}What you correct is kept for the next videos of the same channel.{{/autoCampaign}}{{^autoCampaign}}One brief covers every video of the same campaign.{{/autoCampaign}}",
+          "{{#autoCampaign}}Clipping for a campaign? Write your own brief.{{/autoCampaign}}{{^autoCampaign}}Another brief brings other moments, from the same video.{{/autoCampaign}}"
         ]
       },
       {
@@ -213,7 +213,7 @@
       {
         "label": "Starting point",
         "other": "The video",
-        "us": "The video and its sheet: who is talking, who it is for, what to avoid"
+        "us": "{{#autoCampaign}}The video and its sheet: who is talking, who it is for, what to avoid{{/autoCampaign}}{{^autoCampaign}}The video and your brief: who you are talking to, in what tone, what to avoid{{/autoCampaign}}"
       },
       {
         "label": "What you get",
@@ -260,7 +260,7 @@
         "clips": 1
       },
       {
-        "case": "A clip is delivered and you like neither version",
+        "case": "{{#twoVersions}}A clip is delivered and you like neither version{{/twoVersions}}{{^twoVersions}}A clip is delivered and you do not like it{{/twoVersions}}",
         "why": "It was edited, so it counts.{{#trial}} The trial is there to judge before you pay.{{/trial}}",
         "clips": 1
       },
@@ -333,8 +333,8 @@
   },
   "faqPage": {
     "meta": {
-      "title": "AI clipping FAQ: videos, versions, price",
-      "description": "Accepted videos, versions, caption looks, how clips are counted, failures, subscription: answers to the questions people ask about ClipFactory."
+      "title": "AI clipping FAQ: videos, {{#twoVersions}}versions{{/twoVersions}}{{^twoVersions}}clips{{/twoVersions}}, price",
+      "description": "Accepted videos, {{#twoVersions}}versions, {{/twoVersions}}{{#threeStyles}}caption looks, {{/threeStyles}}how clips are counted, failures, subscription: answers to the questions people ask about ClipFactory."
     },
     "eyebrow": "Questions",
     "titleA": "Answers,",
@@ -366,7 +366,7 @@
           {
             "id": "brief",
             "q": "Do I have to write a brief?",
-            "a": "No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips."
+            "a": "{{#autoCampaign}}No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips.{{/autoCampaign}}{{^autoCampaign}}No, but it helps. Without one, ClipFactory works from the video alone. With one, it knows who you are talking to and what to avoid: two different briefs give different clips.{{/autoCampaign}}"
           }
         ]
       },
@@ -453,7 +453,7 @@
       },
       {
         "title": "Understand before cutting",
-        "body": "“Viral” means nothing until you know who for. Before it picks a single moment, ClipFactory writes down what it understood of your video: who is talking, who it is for, what to avoid."
+        "body": "“Viral” means nothing until you know who for. {{#autoCampaign}}Before it picks a single moment, ClipFactory writes down what it understood of your video: who is talking, who it is for, what to avoid.{{/autoCampaign}}{{^autoCampaign}}That is what your brief is for: who you are talking to, in what tone, what to avoid. ClipFactory picks the moments with it.{{/autoCampaign}}"
       },
       {
         "title": "Better nothing than a weak clip",

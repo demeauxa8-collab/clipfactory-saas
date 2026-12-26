@@ -6,13 +6,16 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import opusclipFr from "@/content/alternative-opusclip.fr.json";
 import { findGuide, GUIDES, listedPages, SEARCH_PAGES } from "@/content/articles";
+import changelog from "@/content/changelog.fr.json";
 import { fillPage, siteFacts } from "@/content/fill";
 import guidesEn from "@/content/guides.en.json";
 import guidesFr from "@/content/guides.fr.json";
 import landingEn from "@/content/landing.en.json";
 import landingFr from "@/content/landing.fr.json";
 import { LIVE } from "@/content/launch";
+import { llmsText } from "@/content/llms";
 import pagesEn from "@/content/pages.en.json";
 import pagesFr from "@/content/pages.fr.json";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, START_URL } from "@/content/pages";
@@ -23,6 +26,15 @@ import { shareImage } from "@/lib/page-metadata";
 const WEB = new URL("../", import.meta.url).pathname;
 const pages = listedPages();
 const articles = [...GUIDES.fr.guides, ...GUIDES.en.guides, ...Object.values(SEARCH_PAGES)];
+
+/** Everything the public site says, as it is written: with its switches still in it. */
+const WRITTEN = [
+  ["fr", landingFr], ["en", landingEn], ["fr", pagesFr], ["en", pagesEn], ["fr", guidesFr], ["en", guidesEn],
+  ["fr", seoFr], ["fr", opusclipFr], ["fr", changelog],
+] as const;
+
+/** The site as it opens if the new editor is not ready. */
+const FIRST_EDITOR = { ...LIVE, twoVersions: false, autoCampaign: false, threeStyles: false, topTexts: false };
 
 const strings = (node: unknown): string[] =>
   typeof node === "string" ? [node] : node && typeof node === "object" ? Object.values(node).flatMap(strings) : [];
@@ -107,12 +119,74 @@ test("a feature that is off leaves no trace in the texts", () => {
     ["trial", /clip offert|clips? (is|are) free|premier clip est offert/i],
     ["opusclipPage", /\/alternative-opusclip/],
   ];
-  const texts = [["fr", guidesFr], ["en", guidesEn], ["fr", seoFr], ["fr", pagesFr], ["en", pagesEn], ["fr", landingFr], ["en", landingEn]] as const;
   for (const [name, words] of traces) {
     const off = { ...LIVE, [name]: false };
-    for (const [locale, written] of texts) {
+    for (const [locale, written] of WRITTEN) {
       const left = strings(fillPage(written, siteFacts(locale, PLANS, off), locale)).filter((text) => words.test(text));
       assert.deepEqual(left, [], `${name} is off and still written`);
     }
+  }
+});
+
+type Grid = { columns: unknown[]; rows: { label: string; cells: unknown[] }[] };
+const grids = (node: unknown): Grid[] => {
+  if (!node || typeof node !== "object") return [];
+  const inside = Object.values(node).flatMap(grids);
+  return "columns" in node && "rows" in node ? [node as Grid, ...inside] : inside;
+};
+
+test("every clip and picture a text names is there, with either editor", () => {
+  type Demo = { files: string; looks: { id: string }[]; versions: { id: string }[] };
+  const demos = (node: unknown): Demo[] =>
+    !node || typeof node !== "object" ? [] : "files" in node ? [node as Demo] : Object.values(node).flatMap(demos);
+  const files: string[] = [];
+  for (const live of [LIVE, FIRST_EDITOR]) {
+    for (const [locale, landing] of [["fr", landingFr], ["en", landingEn]] as const) {
+      const [, words, , versions] = fillPage(landing, siteFacts(locale, PLANS, live), locale).deliverable.cards;
+      for (const { id } of words!.looks!) files.push(`/media/looks/${locale}/words-${id}.webp`);
+      for (const { picture } of versions!.versions!) files.push(`/media/looks/${locale}/${picture}.webp`);
+    }
+    for (const { files: folder, looks, versions } of demos(fillPage(seoFr, siteFacts("fr", PLANS, live), "fr"))) {
+      for (const version of versions) for (const look of looks) for (const type of ["mp4", "webp"]) files.push(`${folder}/${version.id}-${look.id}.${type}`);
+    }
+  }
+  assert.ok(files.length > 20);
+  assert.deepEqual([...new Set(files)].filter((file) => !existsSync(`${WEB}public${file}`)), []);
+});
+
+test("a table keeps its columns whatever is switched off", () => {
+  for (const name of Object.keys(LIVE) as (keyof typeof LIVE)[]) {
+    for (const [locale, written] of WRITTEN) {
+      for (const { columns, rows } of grids(fillPage(written, siteFacts(locale, PLANS, { ...LIVE, [name]: !LIVE[name] }), locale))) {
+        assert.deepEqual(rows.filter((row) => row.cells.length !== columns.length), [], `${name} is turned`);
+      }
+    }
+  }
+});
+
+test("opened with the first editor, the site promises nothing of the new one", () => {
+  const promise = new RegExp(
+    [
+      /deux (versions|débuts|montages|textes)|(monté|monte) (\S+ ){0,2}deux fois|chacun en deux|two (versions|openings|edits|lines)|edited twice|each in two|both versions/,
+      /trois (styles|habillages)|styles? (de|des) (sous-titres|textes)|étiquettes? de couleur|surligné|three (caption )?(looks|styles)|caption (looks|styles)|highlighted/,
+      /(remplit|écrit) (la fiche|toute? seule?|une fiche)|(la|sa) fiche (se|:)|corrige la fiche|sur les invités|qui sont les invités|(fills?|writing|correct) (in )?(the|a) sheet|its sheet|the guests/,
+      /(titres?|textes?) (pour|du) (le )?haut|titles? for the top/,
+    ]
+      .map((part) => part.source)
+      .join("|"),
+    "i",
+  );
+  for (const [locale, written] of WRITTEN) {
+    const said = strings(fillPage(written, siteFacts(locale, PLANS, FIRST_EDITOR), locale));
+    assert.deepEqual(said.filter((text) => promise.test(text.replaceAll("\u00a0", " "))), []);
+  }
+  const [llms] = llmsText(siteFacts("en", PLANS, FIRST_EDITOR)).split("## Pages");
+  assert.doesNotMatch(llms!, promise);
+  // What is no longer true is replaced, not cut out: every step is still there.
+  for (const [locale, landing, pages] of [["fr", landingFr, pagesFr], ["en", landingEn, pagesEn]] as const) {
+    const facts = siteFacts(locale, PLANS, FIRST_EDITOR);
+    assert.equal(fillPage(landing, facts, locale).workflow.steps.length, landing.workflow.steps.length);
+    assert.equal(fillPage(pages, facts, locale).how.chapters.length, pages.how.chapters.length);
+    assert.equal(fillPage(pages, facts, locale).compare.rows.length, pages.compare.rows.length);
   }
 });

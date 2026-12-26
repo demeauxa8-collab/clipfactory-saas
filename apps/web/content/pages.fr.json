@@ -20,12 +20,12 @@
     "photoAlt": "Deux animateurs enregistrent un podcast face à face dans un studio vitré.",
     "chapters": [
       {
-        "kicker": "La fiche",
-        "title": "Il comprend ta vidéo",
-        "body": "ClipFactory commence par écrire une fiche : qui parle, à qui s’adresse la vidéo, ce qu’il faut éviter. Il cherche aussi qui sont les invités. Tu relis, et tu corriges ce qui ne va pas.",
+        "kicker": "{{#autoCampaign}}La fiche{{/autoCampaign}}{{^autoCampaign}}Le brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}Il comprend ta vidéo{{/autoCampaign}}{{^autoCampaign}}Il part de ton brief{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}ClipFactory commence par écrire une fiche : qui parle, à qui s’adresse la vidéo, ce qu’il faut éviter. Il cherche aussi qui sont les invités. Tu relis, et tu corriges ce qui ne va pas.{{/autoCampaign}}{{^autoCampaign}}Écris pour qui tu clippes, sur quel ton, et ce qu’il faut éviter. ClipFactory choisit les moments avec ces lignes sous les yeux. Pas de brief ? Colle ton lien : il part de la vidéo seule.{{/autoCampaign}}",
         "points": [
-          "Tes corrections servent aux vidéos suivantes de la même chaîne.",
-          "Tu clippes pour une campagne ? Écris ton propre brief."
+          "{{#autoCampaign}}Tes corrections servent aux vidéos suivantes de la même chaîne.{{/autoCampaign}}{{^autoCampaign}}Un brief sert pour toutes les vidéos de la même campagne.{{/autoCampaign}}",
+          "{{#autoCampaign}}Tu clippes pour une campagne ? Écris ton propre brief.{{/autoCampaign}}{{^autoCampaign}}Un autre brief donne d’autres moments, dans la même vidéo.{{/autoCampaign}}"
         ]
       },
       {
@@ -213,7 +213,7 @@
       {
         "label": "Point de départ",
         "other": "La vidéo",
-        "us": "La vidéo et sa fiche : qui parle, à qui, quoi éviter"
+        "us": "{{#autoCampaign}}La vidéo et sa fiche : qui parle, à qui, quoi éviter{{/autoCampaign}}{{^autoCampaign}}La vidéo et ton brief : à qui tu parles, sur quel ton, quoi éviter{{/autoCampaign}}"
       },
       {
         "label": "Ce que tu reçois",
@@ -260,7 +260,7 @@
         "clips": 1
       },
       {
-        "case": "Un clip livré dont aucune version ne te plaît",
+        "case": "{{#twoVersions}}Un clip livré dont aucune version ne te plaît{{/twoVersions}}{{^twoVersions}}Un clip livré qui ne te plaît pas{{/twoVersions}}",
         "why": "Il est monté, il compte.{{#trial}} L’essai est là pour juger avant de payer.{{/trial}}",
         "clips": 1
       },
@@ -334,7 +334,7 @@
   "faqPage": {
     "meta": {
       "title": "Questions fréquentes sur le clipping IA",
-      "description": "Vidéos acceptées, versions, styles de sous-titres, clips décomptés, échecs, abonnement : les réponses aux questions sur ClipFactory."
+      "description": "Vidéos acceptées, {{#twoVersions}}versions, {{/twoVersions}}{{#threeStyles}}styles de sous-titres, {{/threeStyles}}clips décomptés, échecs, abonnement : les réponses aux questions sur ClipFactory."
     },
     "eyebrow": "Questions",
     "titleA": "Des réponses,",
@@ -366,7 +366,7 @@
           {
             "id": "brief",
             "q": "Faut-il écrire un brief ?",
-            "a": "Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents."
+            "a": "{{#autoCampaign}}Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents.{{/autoCampaign}}{{^autoCampaign}}Non, mais ça aide. Sans brief, ClipFactory choisit d’après la vidéo seule. Avec un brief, il sait à qui tu parles et ce qu’il faut éviter : deux briefs différents donnent des clips différents.{{/autoCampaign}}"
           }
         ]
       },
@@ -453,7 +453,7 @@
       },
       {
         "title": "Comprendre avant de couper",
-        "body": "« Viral » ne veut rien dire tant qu’on ne sait pas pour qui. Avant de choisir un seul moment, ClipFactory écrit ce qu’il a compris de ta vidéo : qui parle, à qui, ce qu’il faut éviter."
+        "body": "« Viral » ne veut rien dire tant qu’on ne sait pas pour qui. {{#autoCampaign}}Avant de choisir un seul moment, ClipFactory écrit ce qu’il a compris de ta vidéo : qui parle, à qui, ce qu’il faut éviter.{{/autoCampaign}}{{^autoCampaign}}C’est à ça que sert ton brief : à qui tu parles, sur quel ton, ce qu’il faut éviter. ClipFactory choisit les moments avec.{{/autoCampaign}}"
       },
       {
         "title": "Mieux vaut rien qu’un clip faible",
