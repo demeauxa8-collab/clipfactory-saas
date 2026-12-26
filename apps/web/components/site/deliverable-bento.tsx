@@ -49,7 +49,9 @@ const picture = (locale: SiteLocale, name: string) => `/media/looks/${locale}/${
 function useSequence(count: number, stepMs: number, enabled: boolean) {
   const ref = React.useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "0px 0px -18% 0px" });
-  const [step, setStep] = React.useState(enabled ? 0 : count);
+  // Always 0 on the first pass: the server cannot know that motion is reduced, and a
+  // different first picture makes React throw the whole page away and draw it again.
+  const [step, setStep] = React.useState(0);
   React.useEffect(() => {
     if (!enabled) {
       setStep(count);

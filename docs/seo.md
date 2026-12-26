@@ -19,8 +19,8 @@ example. A definition alone is a section of another page, not a page.
 
 | What | Where |
 | --- | --- |
-| Prices, clips per month, which plans can be bought | `apps/web/content/plans.ts` |
-| Features the texts may mention | `apps/web/content/launch.ts` |
+| Prices, clips per month, longest video, which plans can be bought | `apps/web/content/plans.ts` |
+| Features the texts may mention, pages that can be taken down | `apps/web/content/launch.ts` |
 | Site pages (home, pricing, FAQ…) | `content/landing.*.json`, `content/pages.*.json` |
 | Guides | `content/guides.*.json` |
 | Pages written for one French search | `content/seo.fr.json` |
@@ -28,9 +28,27 @@ example. A definition alone is a section of another page, not a page.
 | Titles, canonical, language links, share card | `lib/page-metadata.ts` |
 | Structured data | `components/marketing/json-ld.tsx`, `lib/plan-offers.ts` |
 | Sitemap, `llms.txt` | `app/sitemap.ts`, `app/llms.txt/route.ts`, both from `content/articles.ts` |
+| Share images | `public/media/share/<slug>.jpg`, drawn by `scripts/share-images.mjs` |
 
-No price and no number of clips is written by hand: texts say `{{starterPrice}}`, `{{starterClips}}`. A sentence about
-a feature sits between `{{#name}}` and `{{/name}}` and leaves the site when its line in `launch.ts` turns to `false`.
+No price, no number of clips and no length of video is written by hand: texts say `{{starterPrice}}`,
+`{{starterClips}}`, `{{starterLongest}}`. A sentence about a feature sits between `{{#name}}` and `{{/name}}` and
+leaves the site when its line in `launch.ts` turns to `false`.
+
+## Switches, before a release
+
+One line each, then a build. Nothing else has to be edited: `npm test` reads every text with each switch off.
+
+| Line | Off |
+| --- | --- |
+| `twoVersions`, `threeStyles`, `autoCampaign`, `topTexts` | every sentence about that feature leaves, in both languages |
+| `twitchLinks` | today's state: a Twitch replay is exported to YouTube first. On: the pages say its link can be pasted |
+| `pricePerClip` | the comparisons say what a month contains instead of a price per clip |
+| `opusclipPage` | the page answers 404, its links, its line in the sitemap and in `llms.txt` leave with it |
+| `open` of a plan, in `plans.ts` | the plan is announced, not sold: no price for search engines, dimmed on the pages |
+| `videoMinutes`, in `plans.ts` | must equal `max_video_minutes` in the database, a test compares them |
+
+The free trial follows `NEXT_PUBLIC_TRIAL_ENABLED`. What it gives, everywhere in the same words: one clip, watched in
+full on the site with our name on the picture, no card; downloading needs a plan.
 
 The rule for counting, in the same words everywhere: “A clip is counted once delivered, and its two versions count as
 one.”
@@ -39,6 +57,12 @@ one.”
 
 French at the root, English under `/en`, guides of both languages under `/guides/<slug>`. A page declares its other
 language only when it exists (`twin`). English pages are written in English for an English search.
+
+## Share images
+
+After a change of title or of the demo, start the built site, then
+`node scripts/share-images.mjs http://localhost:3100 /clipping-ia /guides/clipper-un-podcast` (one or more addresses).
+Each picture is the page's own title and demo, so two pages never share the same card.
 
 ## What the tests hold
 
