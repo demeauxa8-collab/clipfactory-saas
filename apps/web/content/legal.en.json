@@ -116,15 +116,15 @@
     "eyebrow": "Legal",
     "titleA": "Terms of use",
     "titleB": "",
-    "updated": "Last updated: 21 December 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Last updated: 25 December 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Contents",
     "sections": [
       {
         "id": "purpose",
         "title": "1. Purpose",
         "blocks": [
-          "These terms of use govern access to and use of ClipFactory, an online service published by {{publisherName}} (the “Publisher”, see the [legal notice](/en/legal/notice)) that turns public YouTube videos into short vertical, captioned clips chosen for a campaign.",
+          "These terms of use govern access to and use of ClipFactory, an online service published by {{publisherName}} (the “Publisher”, see the [legal notice](/en/legal/notice)) that turns public YouTube videos into short, captioned vertical clips.",
           "By creating an account or using the service you accept these terms. Payment terms are in the [terms of sale](/en/legal/sales); personal data is covered by the [privacy policy](/en/legal/privacy).",
           "This English text is a courtesy translation of the French original, which prevails."
         ]
@@ -148,8 +148,8 @@
         "id": "service",
         "title": "3. The service",
         "blocks": [
-          "You write a campaign brief (audience, goal, tone, topics to avoid), paste the link of a public YouTube video, and ClipFactory transcribes and analyses it, then delivers up to three captioned vertical clips, each with a score and its reason. Each analysis uses credits, as set out in the [terms of sale](/en/legal/sales).",
-          "The service has limits that we display: public YouTube links only (no file upload), a maximum video length depending on your plan, one analysis at a time on some plans, no built-in editor, no automatic publishing. You download your clips and publish them yourself."
+          "You paste the link of a public YouTube video and choose how many clips you want, three at most per video. You can also describe your campaign: audience, goal, tone, topics to avoid. ClipFactory transcribes the video, analyses it, then delivers captioned vertical clips, each in one or two versions. Only delivered clips are counted, as set out in the [terms of sale](/en/legal/sales).",
+          "The service has limits that we display: public YouTube links only (no file upload), a maximum video length depending on your plan, one video processed at a time per account, no built-in editor, no automatic publishing. You download your clips and publish them yourself."
         ]
       },
       {
@@ -171,7 +171,7 @@
             "ul": [
               "submit unlawful content: copyright infringement, counterfeiting, defamation, hate or discrimination, incitement to violence, sexual content involving minors, invasion of privacy;",
               "use the service to deceive (fake testimonials, cuts that make someone say the opposite of what they said, impersonation);",
-              "bypass technical limits, credits, the anti-bot check or security measures;",
+              "bypass technical limits, the number of clips in your plan, the anti-bot check or security measures;",
               "send automated requests in bulk, try to access other people’s accounts or data, or disrupt the service;",
               "resell or sublicense access to the service without the Publisher’s written agreement."
             ]
@@ -182,11 +182,11 @@
         "id": "ai",
         "title": "6. AI-generated content",
         "blocks": [
-          "Clips, selected passages, scores, reasons and captions are produced with the help of artificial intelligence models. They can contain errors: a mistranscribed word, a crop that cuts a face, a passage that loses its meaning once isolated.",
+          "Clips, the choice of passages, texts and captions are produced with the help of artificial intelligence models. They can contain errors: a mistranscribed word, a crop that cuts a face, a passage that loses its meaning once isolated.",
           {
             "ul": [
               "**Review before you publish.** You are responsible for what you publish: check the meaning, the captions and that the speaker is represented fairly.",
-              "**The score is not a promise.** It is a ranking to help you choose. We do not guarantee views, virality or a number of clips: an analysis may deliver fewer than three clips, or none, when the video has no good ones.",
+              "**A clip is not a promise.** We do not guarantee views, virality or a number of clips: a video may give fewer clips than you asked for, or none, when it has no good ones.",
               "**Disclose AI where required.** Some platforms and rules (including the EU AI Act) require indicating that content was generated or altered by AI. Applying those rules to your publications is up to you."
             ]
           }
@@ -205,7 +205,7 @@
         "id": "availability",
         "title": "8. Availability and changes",
         "blocks": [
-          "We do our best to keep the service available but do not guarantee uninterrupted operation: maintenance, a provider outage, or unavailability of YouTube or an AI model may delay or prevent an analysis. Processing time depends on the video length and load. If an analysis fails, the credits are returned (see the [terms of sale](/en/legal/sales)).",
+          "We do our best to keep the service available but do not guarantee uninterrupted operation: maintenance, a provider outage, or unavailability of YouTube or an AI model may delay or prevent an analysis. Processing time depends on the video length and load. If a video gives no clip, nothing is counted (see the [terms of sale](/en/legal/sales)).",
           "The service evolves: we may change, add or remove a feature. If a change significantly degrades what you paid for, we will tell you in advance and you may cancel."
         ]
       },
@@ -238,13 +238,13 @@
   "sales": {
     "meta": {
       "title": "Terms of sale",
-      "description": "Plans, prices including VAT, credits, trial, monthly subscription, cancellation, refunds, withdrawal right and consumer mediation for ClipFactory."
+      "description": "Plans, prices including VAT, how clips are counted, trial, monthly subscription, cancellation, refunds, withdrawal right and consumer mediation for ClipFactory."
     },
     "eyebrow": "Legal",
     "titleA": "Terms of sale",
     "titleB": "",
-    "updated": "Last updated: 21 December 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Last updated: 25 December 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -260,7 +260,7 @@
         "id": "service",
         "title": "2. What is sold",
         "blocks": [
-          "ClipFactory turns a public YouTube video into up to three captioned vertical clips chosen for a campaign, each with a score and its reason. The service is supplied online, with no physical medium. It does not include a built-in video editor or automatic publishing."
+          "ClipFactory turns a public YouTube video into captioned vertical clips, three at most per video, each in one or two versions. The service is supplied online, with no physical medium. It does not include a built-in video editor or automatic publishing."
         ]
       },
       {
@@ -279,17 +279,17 @@
                 [
                   "Trial (when offered)",
                   "Free",
-                  "15 credits, one video of at most 15 minutes, preview of the clips. Downloading files is reserved for paid plans."
+                  "1 clip, taken from a video of at most 15 minutes, to watch in full with a ClipFactory watermark. Downloading files is reserved for paid plans."
                 ],
                 [
                   "Starter",
                   "€29 incl. VAT per month",
-                  "300 credits per month, videos up to 30 minutes, up to 3 clips per video, watermark-free download."
+                  "12 clips per month, videos up to 30 minutes, up to 3 clips per video, series of at most 3 videos, watermark-free download."
                 ],
                 [
                   "Pro (once open)",
                   "€79 incl. VAT per month",
-                  "1,000 credits per month, videos up to 60 minutes, watermark-free download."
+                  "36 clips per month, videos up to 60 minutes, up to 3 clips per video, series of at most 5 videos, watermark-free download."
                 ],
                 [
                   "Agency",
@@ -303,15 +303,17 @@
         ]
       },
       {
-        "id": "credits",
-        "title": "4. Credits",
+        "id": "clips",
+        "title": "4. How clips are counted",
         "blocks": [
-          "**One credit equals one started minute of source video.** A 12 min 20 s video costs 13 credits. Credits are debited once the real duration of the video is known. The number of clips delivered (up to three) does not change the debit.",
+          "**A clip is counted once it is delivered.** A clip is one edited story. When it comes in two versions, they count as a single clip. The length of the video does not change the count.",
           {
             "ul": [
-              "A subscription’s credits are granted each monthly period. Credits unused at the end of the period do not carry over.",
-              "If an analysis fails, the credits for that video are returned automatically.",
-              "If the balance is too low, the analysis does not start: the Customer waits for the next period or changes plan."
+              "While a video is being processed, the clips asked for are set aside. At the end, only the clips delivered are counted and the others go back to the account. If no clip is delivered, nothing is counted.",
+              "If the account has fewer clips than asked for, the video delivers at most what is left. If none is left, it does not start: the Customer waits for the next period, or changes plan when another one is open.",
+              "If the Customer cancels a video in progress, the clips already delivered are counted and the others go back to the account.",
+              "Only one video is processed at a time per account; those of a series go one after the other. When five videos have given no clip within 24 hours, the next one has to wait. A failure on our side does not count.",
+              "A subscription’s clips are added to the account with each monthly payment. Clips unused at the end of the period: {{unusedClips}}."
             ]
           }
         ]
@@ -320,7 +322,7 @@
         "id": "trial",
         "title": "5. Free trial",
         "blocks": [
-          "When the trial is offered, it lets you analyse one video of at most 15 minutes with 15 credits and see a preview of the clips. Downloading clips is reserved for paid plans. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
+          "When the trial is offered, it gives one clip, taken from a video of at most 15 minutes. The Customer watches it in full, with a ClipFactory watermark. Downloading is reserved for paid plans; once the first invoice is paid, the trial clip can be downloaded too, without the watermark. If the video gives no clip, the Customer may try another one, three videos at most. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
         ]
       },
       {
@@ -328,14 +330,14 @@
         "title": "6. Order, payment and renewal",
         "blocks": [
           "The subscription is taken online on Stripe’s secure payment page, by bank card. The Customer receives an e-mail confirmation and an invoice. The contract is formed when payment is validated.",
-          "**The subscription is monthly and renews automatically** each month on the same date, at the price then in force, until cancelled. If a payment fails, Stripe may retry it; if it is not paid, the Seller may suspend access to the period’s credits until the situation is regularised."
+          "**The subscription is monthly and renews automatically** each month on the same date, at the price then in force, until cancelled. If a payment fails, Stripe may retry it; until it goes through, no clip is added and no video can be started. Clips already delivered can still be downloaded."
         ]
       },
       {
         "id": "cancellation",
         "title": "7. Term and cancellation",
         "blocks": [
-          "The subscription has no minimum term. **The Customer can cancel at any time** from the Billing page of their account, which opens the Stripe customer portal. Cancellation takes effect at the end of the current monthly period: the Customer keeps access and credits until then and is not charged again.",
+          "The subscription has no minimum term. **The Customer can cancel at any time** from the Billing page of their account, which opens the Stripe customer portal. Cancellation takes effect at the end of the current monthly period: until then the Customer keeps their plan and the clips they have left; after that they are not charged again and can no longer start a video. Clips already delivered can still be downloaded for the period given in the [privacy policy](/en/legal/privacy).",
           "No pro-rata refund is made for the period already started, subject to the Customer’s statutory rights. The Seller may terminate the subscription for serious breach of the [terms of use](/en/legal/terms)."
         ]
       },
@@ -354,9 +356,10 @@
         "blocks": [
           {
             "ul": [
-              "Credits for an analysis that fails are returned automatically.",
+              "A video that gives no clip is not counted: the Customer keeps their clips for another video.",
               "A double payment or billing error is refunded on request to {{email}}.",
-              "Outside these cases and the Customer’s statutory rights (legal guarantee of conformity in particular), unused credits and the current period are not refunded. The Seller may make a goodwill gesture without creating any right."
+              "Outside these cases and the Customer’s statutory rights (legal guarantee of conformity in particular), unused clips and the current period are not refunded. The Seller may make a goodwill gesture without creating any right.",
+              "When a payment is refunded, or disputed with the bank, the clips it had added are taken back from the account in proportion to the money returned. Those already used are deducted from the next payment. If the dispute is rejected, the clips come back; if it is upheld, the subscription ends."
             ]
           },
           "Refunds are made to the payment method used, within 14 days."
@@ -367,7 +370,7 @@
         "title": "10. Legal guarantees and liability",
         "blocks": [
           "Consumers benefit from the legal guarantee of conformity applicable to digital content and services (articles L. 224-25-1 et seq. of the French Consumer Code). To invoke it, write to {{email}}.",
-          "The Seller is bound to use reasonable means, not to achieve a result: the choice of clips, scores and their effect on audience are not guaranteed (see the [terms of use](/en/legal/terms)). The liability limits of the terms of use apply."
+          "The Seller is bound to use reasonable means, not to achieve a result: the choice of clips and their effect on audience are not guaranteed (see the [terms of use](/en/legal/terms)). The liability limits of the terms of use apply."
         ]
       },
       {
@@ -410,8 +413,8 @@
     "eyebrow": "Legal",
     "titleA": "Privacy policy",
     "titleB": "",
-    "updated": "Last updated: 21 December 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Last updated: 25 December 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -430,7 +433,7 @@
           {
             "ul": [
               "**Your account**: e-mail address, account identifier and, if you sign in with Google, the identifier Google sends us.",
-              "**Your use of the service**: campaign briefs, YouTube links submitted, status and result of analyses, credits, ratings you give clips.",
+              "**Your use of the service**: YouTube links submitted, campaign descriptions, status and result of videos, clips counted, your choices and remarks on clips.",
               "**Your videos and what is derived from them**: the video downloaded from the YouTube link, its transcript, extracted images, the clips produced. This content may contain third parties’ personal data (voices, faces); it is your responsibility to have the right to submit it (see the [terms of use](/en/legal/terms)).",
               "**Your subscription**: plan, status, renewal dates, Stripe customer identifier. Card data is collected by Stripe, not by us.",
               "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in.",
@@ -462,7 +465,7 @@
                   "Briefs, links, videos, transcripts, images, clips"
                 ],
                 [
-                  "Manage the subscription, credits and billing",
+                  "Manage the subscription, the count of clips and billing",
                   "Performance of the contract; legal obligation (accounting)",
                   "Subscription data, invoices"
                 ],
@@ -506,6 +509,11 @@
                   "Project hosted in the European Union"
                 ],
                 [
+                  "Resend",
+                  "Sending of sign-in e-mails",
+                  "US company; transfer safeguards below"
+                ],
+                [
                   "Vercel",
                   "Hosting of the website and interface",
                   "Functions in Ireland; US company (transfer safeguards below)"
@@ -517,7 +525,7 @@
                 ],
                 [
                   "OpenRouter and the AI model providers reached through OpenRouter",
-                  "Analysis of the transcript and of images extracted from the video, moment selection, scoring",
+                  "Transcription of the video’s sound, analysis of that transcript and of images extracted from the video, choice of passages, texts of the clips",
                   "United States and other countries depending on the model used; transfer safeguards below"
                 ],
                 [
@@ -614,6 +622,11 @@
                   "Usage identifier in your browser’s local storage (“cf_anon_id”)",
                   "Link product usage events to your session, only inside the signed-in area.",
                   "Until you clear it"
+                ],
+                [
+                  "Appearance cookie (“cf_app_theme”)",
+                  "Remember the theme you chose for your signed-in area.",
+                  "One year"
                 ]
               ]
             }
