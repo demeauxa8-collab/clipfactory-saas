@@ -481,7 +481,7 @@
             {
               "cta": {
                 "label": "Essayer avec un épisode",
-                "href": "/login?next=/app/campaigns/new"
+                "href": "/login?next=/app"
               }
             }
           ]
@@ -796,7 +796,7 @@
             {
               "cta": {
                 "label": "Essayer avec une vidéo",
-                "href": "/login?next=/app/campaigns/new"
+                "href": "/login?next=/app"
               }
             }
           ]
@@ -1104,7 +1104,7 @@
             {
               "cta": {
                 "label": "Essayer avec une vidéo",
-                "href": "/login?next=/app/campaigns/new"
+                "href": "/login?next=/app"
               }
             }
           ]
@@ -1495,7 +1495,7 @@
             {
               "cta": {
                 "label": "Essayer avec une vidéo",
-                "href": "/login?next=/app/campaigns/new"
+                "href": "/login?next=/app"
               }
             }
           ]

@@ -20,7 +20,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { fill, getLanding, type LandingCopy, type Locale } from "@/content";
-import { getPages, SITE_ROUTES } from "@/content/pages";
+import { getPages, SITE_ROUTES, START_URL } from "@/content/pages";
 
 import { CampaignLensShader } from "./campaign-lens-shader";
 import { EditAxisStory, type EditAxisMoment } from "./edit-axis-story";
@@ -318,7 +318,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   const startHref = (
     isPreview
       ? "/preview/journey?screen=login"
-      : "/login?next=/app/campaigns/new"
+      : START_URL
   ) as Route;
   const brandHref = (
     isPreview ? "/preview/redesign?v=6&clean=1" : homeHref
@@ -620,6 +620,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               <MobileMenu
                 links={siteLinks}
                 homeHref={homeHref}
+                startHref={startHref}
                 pricingHref={`${homeHref}#pricing`}
                 labels={{
                   open: copy.nav.menuOpen,
