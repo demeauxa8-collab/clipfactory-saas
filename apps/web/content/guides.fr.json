@@ -462,7 +462,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Tu colles le lien YouTube de l’épisode. ClipFactory lit tout l’échange, cherche les passages qui se comprennent seuls, coupe au mot près et te rend des clips verticaux, sous-titrés.{{#autoCampaign}} Il repère tout seul qui parle et à qui la vidéo s’adresse.{{/autoCampaign}}",
+            "Tu colles le lien YouTube de l’épisode, {{starterLongest}} au plus avec Starter. ClipFactory lit tout l’échange, cherche les passages qui se comprennent seuls, coupe au mot près et te rend des clips verticaux, sous-titrés.{{#autoCampaign}} Il repère tout seul qui parle et à qui la vidéo s’adresse.{{/autoCampaign}}",
             {
               "kv": [
                 [
@@ -777,7 +777,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Tu colles le lien. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
+            "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
             {
               "frame": {
                 "at": [
@@ -1470,7 +1470,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "La campagne te donne une vidéo. Tu colles son lien YouTube dans ClipFactory et tu reçois des clips verticaux, sous-titrés, prêts à poster. Choisir la campagne, tenir le compte et faire les vues, ça reste ton travail.",
+            "La campagne te donne une vidéo. Tu colles son lien YouTube dans ClipFactory et tu reçois des clips verticaux, sous-titrés, prêts à poster. La vidéo dure {{starterLongest}} au plus avec Starter : regarde sa longueur avant de t’abonner. Choisir la campagne, tenir le compte et faire les vues, ça reste ton travail.",
             {
               "kv": [
                 [

@@ -34,6 +34,7 @@
         "body": "Toute la vidéo est transcrite, avec l’instant précis de chaque mot. Cette transcription devient l’horloge du montage : c’est elle, et rien d’autre, qui dira où couper.",
         "points": [
           "Français et anglais.",
+                    "Avec Starter, une vidéo dure {{starterLongest}} au plus.",
           "Les élisions comme « j’ai » ou « c’est » restent correctes dans les sous-titres."
         ]
       },
@@ -120,7 +121,7 @@
           "Le cadrage suit la personne qui parle, même à deux micros.",
           "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
-        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. {{#starterLongest}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}La durée maximale d’une vidéo dépend de ton plan.{{/starterLongest}}{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}"
+        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}"
       },
       {
         "id": "agences",
@@ -193,7 +194,11 @@
         "body": "Aujourd’hui, ClipFactory part d’un lien YouTube. Pas d’envoi de fichiers, pas d’autres plateformes."
       },
       {
-        "title": "Tu veux des dizaines de clips par vidéo",
+        "title": "Tes vidéos sont longues",
+          "body": "Avec Starter, une vidéo dure {{starterLongest}} au plus. Une émission de deux heures se coupe avant de passer ici."
+        },
+        {
+          "title": "Tu veux des dizaines de clips par vidéo",
         "body": "ClipFactory en livre trois au plus par vidéo. D’autres outils en sortent beaucoup plus."
       }
     ],
@@ -322,7 +327,7 @@
       },
       {
         "title": "Tes vidéos",
-        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. {{#starterLongest}}Chacune dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}Chaque plan a une durée maximale par vidéo, écrite dans les conditions de vente.{{/starterLongest}}"
+        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus."
       }
     ]
   },
@@ -341,12 +346,12 @@
           {
             "id": "videos",
             "q": "Quelles vidéos puis-je utiliser ?",
-            "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#starterLongest}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}La durée maximale d’une vidéo dépend de ton plan.{{/starterLongest}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+            "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. Avec Starter, une vidéo dure {{starterLongest}} au plus. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
           },
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}Et si je streame sur Twitch ?{{/twitchLinks}}",
-            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube."
+            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
           },
           {
             "id": "langues",

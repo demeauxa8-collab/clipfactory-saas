@@ -207,7 +207,7 @@ export type VersusDemoCopy = {
   theirs: VersusTool & { price: number; units: number; gives: Given[]; clips: string };
   /** Billed by the clip, in euros: today's facts, filled in as text. `clips` replaces {count}. */
   ours: VersusTool & { price: string; units: string; clips: { one: string; many: string } };
-  /** Said under the slider while the longest video of a plan is not decided. */
+  /** Under the slider: the longest video the plan accepts, where the slider stops. */
   longer: string;
   /** Left out when the page says what a month gives and no price per clip: the two costs go with it. */
   cheaper?: { theirs: string; ours: string; even: string };

@@ -14,5 +14,5 @@ export const crossing = (minutes: Month, clips: Month) => costOf(clips, 1) / cos
 /** How many clips a video of this length gives, by the tool's own table. */
 export const given = (table: Given[], minutes: number) => table.find((row) => minutes <= row.to) ?? table.at(-1)!;
 
-/** The videos of the calculator. Past the longest one a plan accepts, the comparison would not be real. */
-export const VIDEO = { min: 5, step: 5, longest: 30 };
+/** The shortest video of the calculator, and its step. It stops at the longest one the plan accepts. */
+export const VIDEO = { min: 5, step: 5 };

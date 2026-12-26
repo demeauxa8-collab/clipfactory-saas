@@ -18,7 +18,7 @@ import s from "./versus-demo.module.css";
 
 /** Under this gap, neither is called cheaper. */
 const CLOSE = 0.05;
-const LONGEST = PLANS.starter.videoMinutes ?? VIDEO.longest;
+const LONGEST = PLANS.starter.videoMinutes;
 
 const times = (count: number) => Array.from({ length: count }, (_, i) => i);
 
@@ -63,7 +63,7 @@ export function VersusDemo({ copy, locale }: { copy: VersusDemoCopy; locale: Sit
               value={minutes}
               onChange={(event) => setMinutes(event.target.valueAsNumber)}
             />
-            {PLANS.starter.videoMinutes === null ? <small className={s.longer}>{copy.longer}</small> : null}
+            <small className={s.longer}>{copy.longer}</small>
           </label>
           <div className={s.count}>
             <span aria-hidden="true">{copy.clipsLabel}</span>

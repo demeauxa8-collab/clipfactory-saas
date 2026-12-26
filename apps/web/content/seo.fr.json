@@ -322,11 +322,11 @@
             "kv": [
               [
                 "Un lien YouTube",
-                "Une vidéo publique, un Short ou un direct terminé, en français ou en anglais"
+                "Une vidéo publique, un Short ou un direct terminé, en français ou en anglais, de {{starterLongest}} au plus avec Starter"
               ],
               [
                 "Une rediffusion Twitch",
-                "{{#twitchLinks}}Colle son lien, comme pour une vidéo YouTube{{/twitchLinks}}{{^twitchLinks}}Exporte-la d’abord vers ta chaîne YouTube, puis colle le lien YouTube{{/twitchLinks}}"
+                "{{#twitchLinks}}Colle son lien, comme pour une vidéo YouTube{{/twitchLinks}}{{^twitchLinks}}Exporte-la d’abord vers ta chaîne YouTube, puis colle le lien YouTube. Trop longue ? Exporte un temps fort{{/twitchLinks}}"
               ],
               [
                 "Un fichier sur ton ordinateur",
@@ -562,7 +562,7 @@
               ],
               [
                 "Prends-en un autre si",
-                "Tu veux un éditeur, la publication programmée, l’envoi de fichiers ou des dizaines de clips par vidéo"
+                "Tes vidéos dépassent {{starterLongest}}, ou tu veux un éditeur, la publication programmée, l’envoi de fichiers ou des dizaines de clips par vidéo"
               ]
             ]
           },

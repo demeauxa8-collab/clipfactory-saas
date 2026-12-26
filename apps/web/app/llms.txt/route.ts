@@ -30,6 +30,7 @@ const LINES = [
   "- {{starterName}}: {{starterPrice}} a month, {{starterClips}} clips.",
   "- {{proName}}: {{proPrice}} a month, {{proClips}} clips.{{^proOpen}} Announced, not on sale yet.{{/proOpen}}",
   "- {{#trial}}Free trial: {{trialOffer}}. Files without the ClipFactory name need a paid plan.{{/trial}}",
+  "- Longest video: {{starterLongest}} on {{starterName}}, {{proLongest}} on {{proName}}{{#trial}}, {{trialLongest}} on the free trial{{/trial}}.",
   "- Monthly, paid by card through Stripe, cancelled by the customer from the billing page.",
   "",
   "## What it does not do",

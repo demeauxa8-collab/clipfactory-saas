@@ -65,7 +65,7 @@
           "id": "section-5",
           "title": "Use ClipFactory for candidate selection and review",
           "blocks": [
-            "Paste a public YouTube link in ClipFactory.{{#autoCampaign}} It fills in a sheet on its own: who is speaking, what is known about the guests, who the video is for.{{/autoCampaign}}{{#twoVersions}} Every clip then arrives in two versions, the same story opened two ways, and you keep the one you would post.{{/twoVersions}} When a video holds no story worth a clip, you get none and it costs you nothing.",
+            "Paste a public YouTube link in ClipFactory, for a video of {{starterLongest}} at most on Starter.{{#autoCampaign}} It fills in a sheet on its own: who is speaking, what is known about the guests, who the video is for.{{/autoCampaign}}{{#twoVersions}} Every clip then arrives in two versions, the same story opened two ways, and you keep the one you would post.{{/twoVersions}} When a video holds no story worth a clip, you get none and it costs you nothing.",
             "Watch each clip to the end before you download it, because nobody can tell you in advance how many views it will get. Posting stays in your hands: ClipFactory gives you MP4 files, vertical, with the captions already in the picture."
           ]
         },
@@ -146,7 +146,7 @@
           "title": "Turn your candidates into a coherent series",
           "blocks": [
             "Give each selected clip a one-sentence purpose and compare them side by side. One can explain the problem, one can show the practical method, and one can cover a limitation. Each should stand alone, since viewers may encounter the clips in any order.",
-            "ClipFactory works from a public YouTube link to the video podcast; file and audio uploads are not available.{{#autoCampaign}} It writes the sheet for the episode itself: who is speaking, what is known about the guest, who the clips are for.{{/autoCampaign}}"
+            "ClipFactory works from a public YouTube link to the video podcast, {{starterLongest}} at most on Starter; file and audio uploads are not available.{{#autoCampaign}} It writes the sheet for the episode itself: who is speaking, what is known about the guest, who the clips are for.{{/autoCampaign}}"
           ]
         },
         {

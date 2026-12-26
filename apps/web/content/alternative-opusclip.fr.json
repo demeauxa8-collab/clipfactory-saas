@@ -83,7 +83,7 @@
       "left": "Il te reste {left} clips sur {all} ce mois-ci.",
       "over": "Cette vidéo dépasse les {all} clips du mois."
     },
-    "longer": "Plus longue ? La durée maximale dépend de ton plan.",
+    "longer": "Avec Starter, {{starterLongest}} au plus.",
     "cheaper": {
       "if": "pricePerClip",
       "theirs": "Pour cette vidéo, OpusClip coûte moins cher.",
@@ -119,6 +119,13 @@
                 "cells": [
                   "150 minutes de vidéo envoyée",
                   "{{starterClips}} clips reçus"
+                ]
+              },
+              {
+                "label": "Longueur d’une vidéo",
+                "cells": [
+                  "Plus de deux heures, ça passe",
+                  "{{starterLongest}} au plus, {{proLongest}} avec Pro{{^proOpen}} quand il ouvrira{{/proOpen}}"
                 ]
               },
               {
@@ -183,12 +190,16 @@
         {
           "kv": [
             [
+              "Tes vidéos sont longues",
+              "Ils découpent aussi celles de plus de deux heures. Avec notre Starter, c’est {{starterLongest}} au plus."
+            ],
+            [
               "Tu veux du volume",
               "Une vidéo d’une demi-heure donne entre 5 et 21 clips chez eux. Chez nous, trois au plus."
             ],
             [
-              "Tu retouches toi-même",
-              "Leur éditeur est dans l’abonnement. On n’en a pas."
+              "Tu veux un éditeur",
+              "Le leur est dans l’abonnement. On n’en a pas."
             ],
             [
               "Tes vidéos sont ailleurs",

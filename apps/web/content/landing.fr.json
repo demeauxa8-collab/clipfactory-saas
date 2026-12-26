@@ -326,7 +326,7 @@
           "{{trialCount}}{{#twoVersions}}, monté en deux versions{{/twoVersions}}",
           "{{trialSeen}}",
           "Sans carte bancaire",
-                    "{{#trialLongest}}Une vidéo de {{trialLongest}} au plus{{/trialLongest}}"
+                    "Une vidéo de {{trialLongest}} au plus"
         ],
         "missing": [
           "Fichier sans filigrane"
@@ -349,7 +349,7 @@
           "{{#threeStyles}}Les trois styles de sous-titres{{/threeStyles}}",
           "Téléchargement en MP4, sans filigrane",
           "Jusqu’à {{starterVideos}} vidéos lancées d’un coup",
-                    "{{#starterLongest}}Des vidéos de {{starterLongest}} au plus{{/starterLongest}}"
+                    "Des vidéos de {{starterLongest}} au plus"
         ],
         "missing": [],
         "meterLabel": "Clips par mois",
@@ -367,7 +367,7 @@
         "features": [
           "{{proClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
           "Jusqu’à {{proVideos}} vidéos lancées d’un coup",
-                    "{{#proLongest}}Des vidéos de {{proLongest}} au plus{{/proLongest}}",
+                    "Des vidéos de {{proLongest}} au plus",
           "Tout ce qui est dans Starter"
         ],
         "missing": [],
@@ -403,7 +403,7 @@
     "items": [
       {
         "q": "Quelles vidéos puis-je utiliser ?",
-        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#starterLongest}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}La durée maximale d’une vidéo dépend de ton plan.{{/starterLongest}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. Avec Starter, une vidéo dure {{starterLongest}} au plus. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
       },
       {
         "q": "{{#twoVersions}}Pourquoi deux versions du même clip ?{{/twoVersions}}",

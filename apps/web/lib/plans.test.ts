@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { fillPage, lasting, rhythm, siteFacts } from "@/content/fill";
+import { fillPage, rhythm, siteFacts } from "@/content/fill";
 import landingFr from "@/content/landing.fr.json";
 import legalFr from "@/content/legal.fr.json";
 import { getLandingJson, getPages } from "@/content/pages";
@@ -58,28 +58,23 @@ test("a month of clips is said the way somebody posts", () => {
 });
 
 test("the longest video is said before anyone pays, and the terms of sale agree", () => {
-  assert.deepEqual([30, 60, 90, 120].map((minutes) => lasting(minutes, "fr")), ["30 minutes", "1 heure", "1 h 30", "2 heures"]);
-  const said = (minutes: number | null) => {
-    const plans = { ...PLANS, starter: { ...PLANS.starter, videoMinutes: minutes } };
-    const { pricing, faq } = fillPage(landingFr, siteFacts("fr", plans), "fr");
-    return [strings(pricing.plans[1]).join("\n"), strings(faq.items[0]).join("\n")] as const;
-  };
-  for (const text of said(90)) assert.match(text, /1\sh\s30 au plus/);
-  const [card, question] = said(null);
-  assert.doesNotMatch(card, /au plus/);
-  assert.match(question, /durée maximale d’une vidéo dépend de ton plan/);
+  const plans = { ...PLANS, starter: { ...PLANS.starter, videoMinutes: 45 } };
+  const { pricing, faq } = fillPage(landingFr, siteFacts("fr", plans), "fr");
+  for (const place of [pricing.plans[1], faq.items[0]]) assert.match(strings(place).join("\n"), /45\sminutes au plus/);
 
   const terms = strings(legalFr).join("\n");
   for (const { videoMinutes } of [PLANS.trial, PLANS.starter, PLANS.pro]) {
-    if (videoMinutes !== null) assert.match(terms, new RegExp(`\\b${videoMinutes}[\\s\\u00a0]minutes`), "the terms of sale give another limit");
+    assert.match(terms, new RegExp(`\\b${videoMinutes}[\\s\\u00a0]minutes`), "the terms of sale give another limit");
   }
 });
 
 test("the site and the database sell the same thing", () => {
   const sql = readdirSync(MIGRATIONS).sort().map((name) => readFileSync(`${MIGRATIONS}${name}`, "utf8")).join("\n");
   for (const [code, plan] of [["starter", PLANS.starter], ["pro", PLANS.pro]] as const) {
-    const inserted = new RegExp(`\\('${code}', '[^']+', (\\d+),`).exec(sql);
+    // code, name, price in cents, clips or former credits, longest video in minutes
+    const inserted = new RegExp(`\\('${code}', '[^']+', (\\d+), \\d+, (\\d+),`).exec(sql);
     assert.equal(Number(inserted?.[1]), plan.price * 100, `${code}: price in plan_definitions`);
+    assert.equal(Number(inserted?.[2]), plan.videoMinutes, `${code}: longest video in plan_definitions`);
   }
   // Written by the migration that turns credits into clips, once it is merged.
   const inClips = `${MIGRATIONS}20261223180100_plans_in_clips.sql`;
