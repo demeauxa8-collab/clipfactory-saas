@@ -14,6 +14,7 @@ import { LIVE } from "@/content/launch";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
+import { shareImage } from "@/lib/page-metadata";
 
 const WEB = new URL("../", import.meta.url).pathname;
 const pages = listedPages();
@@ -31,6 +32,17 @@ test("every page has its own title, description and address, short enough for a 
   for (const { path, meta } of pages) {
     assert.ok(meta.title.length >= 20 && meta.title.length <= 62, `${path}: title of ${meta.title.length} characters`);
     assert.ok(meta.description.length >= 90 && meta.description.length <= 175, `${path}: description of ${meta.description.length} characters`);
+  }
+});
+
+test("a page with a demonstration is shared with its own picture", () => {
+  for (const [path, copy] of [
+    ...GUIDES.fr.guides.map((guide) => [guidePath(guide.slug), guide] as const),
+    ...Object.entries(SEO_ROUTES).map(([key, path]) => [path, SEARCH_PAGES[key as keyof typeof SEO_ROUTES]] as const),
+  ]) {
+    if (!copy.demo) continue;
+    const file = `public${shareImage(path)}`;
+    assert.ok(existsSync(`${WEB}${file}`), `${file} is missing: node scripts/share-images.mjs http://localhost:3100 ${path}`);
   }
 });
 

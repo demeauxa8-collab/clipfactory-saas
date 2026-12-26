@@ -7,10 +7,21 @@ import { SITE } from "@/lib/site";
 
 type Meta = { title: string; description: string };
 
-function metadata(locale: SiteLocale, url: string, meta: Meta, type: "website" | "article", alternates: Metadata["alternates"]): Metadata {
+/** The site's own picture, and the one a page with a demonstration gets from scripts/share-images.mjs. */
+export const SITE_IMAGE = "/opengraph-image";
+export const shareImage = (path: string) => `/media/share/${path.split("/").at(-1)}.jpg`;
+
+function metadata(
+  locale: SiteLocale,
+  url: string,
+  meta: Meta,
+  type: "website" | "article",
+  alternates: Metadata["alternates"],
+  picture = SITE_IMAGE,
+): Metadata {
   const title = `${meta.title} · ${SITE.name}`;
   // Page-level openGraph and twitter replace the layout's: the image is restated.
-  const image = { url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name };
+  const image = { url: picture, width: 1200, height: 630, alt: picture === SITE_IMAGE ? SITE.name : meta.title };
   return {
     title: meta.title,
     description: meta.description,
@@ -39,10 +50,8 @@ export function pageMetadata(
   locale: SiteLocale,
   path: string,
   meta: Meta,
-  options: { article?: boolean; languages?: Record<string, string> } = {},
+  options: { article?: boolean; languages?: Record<string, string>; picture?: string } = {},
 ): Metadata {
-  return metadata(locale, path, meta, options.article ? "article" : "website", {
-    canonical: path,
-    ...(options.languages ? { languages: options.languages } : {}),
-  });
+  const alternates = { canonical: path, ...(options.languages ? { languages: options.languages } : {}) };
+  return metadata(locale, path, meta, options.article ? "article" : "website", alternates, options.picture);
 }

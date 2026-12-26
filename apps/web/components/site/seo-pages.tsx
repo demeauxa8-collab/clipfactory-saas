@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import type { GuideCopy } from "@/content/article";
 import { findGuide, guideLanguages, GUIDES, GUIDES_LANGUAGES, SEARCH_PAGES } from "@/content/articles";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, type SeoRouteKey, type SiteLocale } from "@/content/pages";
-import { pageMetadata } from "@/lib/page-metadata";
+import { pageMetadata, shareImage } from "@/lib/page-metadata";
 import { SITE } from "@/lib/site";
 
 import { ArticlePage, type NextRead } from "./article-page";
@@ -36,7 +36,12 @@ export function guideMetadata(slug: string): Metadata {
   const found = findGuide(slug);
   if (!found) return {};
   const { locale, guide } = found;
-  return pageMetadata(locale, guidePath(slug), guide.meta, { article: true, languages: guideLanguages(locale, guide) });
+  const path = guidePath(slug);
+  return pageMetadata(locale, path, guide.meta, {
+    article: true,
+    languages: guideLanguages(locale, guide),
+    ...(guide.demo ? { picture: shareImage(path) } : {}),
+  });
 }
 
 export function GuidePage({ slug }: { slug: string }) {
@@ -60,7 +65,8 @@ export function GuidePage({ slug }: { slug: string }) {
 
 /* ── A search page, French only ── */
 
-export const seoMetadata = (key: SeoRouteKey): Metadata => pageMetadata("fr", SEO_ROUTES[key], SEARCH_PAGES[key].meta, { article: true });
+export const seoMetadata = (key: SeoRouteKey): Metadata =>
+  pageMetadata("fr", SEO_ROUTES[key], SEARCH_PAGES[key].meta, { article: true, picture: shareImage(SEO_ROUTES[key]) });
 
 export function SeoArticlePage({ page }: { page: SeoRouteKey }) {
   const copy = SEARCH_PAGES[page];

@@ -3,6 +3,7 @@
 
 import type { ArticleCopy } from "@/content/article";
 import { SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { shareImage, SITE_IMAGE } from "@/lib/page-metadata";
 import { SITE } from "@/lib/site";
 
 const organization = { "@type": "Organization", name: SITE.name, url: SITE.url };
@@ -17,7 +18,7 @@ export function articleData(locale: SiteLocale, path: string, copy: ArticleCopy)
     inLanguage: locale,
     datePublished: copy.publishedIso,
     dateModified: copy.updatedIso,
-    image: `${SITE.url}/opengraph-image`,
+    image: `${SITE.url}${copy.demo ? shareImage(path) : SITE_IMAGE}`,
     author: { ...organization, url: `${SITE.url}${SITE_ROUTES.about[locale]}` },
     publisher: organization,
   };
