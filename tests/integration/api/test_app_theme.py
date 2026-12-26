@@ -52,11 +52,11 @@ async def test_an_account_saves_its_theme_and_only_its_own(db_pool, client, acco
 
 
 async def test_showing_the_question_never_replaces_a_choice(db_pool, client, account, events):
-    await client.put("/me/theme", json={"theme": "blanc", "source": "shown"})
-    assert await theme_of(db_pool, account[0]) == "blanc"
-    await client.put("/me/theme", json={"theme": "petrole", "source": "menu"})
-    await client.put("/me/theme", json={"theme": "blanc", "source": "shown"})
-    assert await theme_of(db_pool, account[0]) == "petrole"
+    await client.put("/me/theme", json={"theme": "montage", "source": "shown"})
+    assert await theme_of(db_pool, account[0]) == "montage"
+    await client.put("/me/theme", json={"theme": "bleu", "source": "menu"})
+    await client.put("/me/theme", json={"theme": "montage", "source": "shown"})
+    assert await theme_of(db_pool, account[0]) == "bleu"
     assert [name for name, _ in events] == [
         "app_theme_shown", "app_theme_chosen", "app_theme_shown"
     ]
