@@ -4,7 +4,7 @@
 
 import { ArrowUpRight, Check, X } from "lucide-react";
 import type { Route } from "next";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -115,6 +115,22 @@ function Framed({ at, alt, caption }: { at: number; alt: string; caption: string
         <Image src={PHOTO} alt={alt} fill sizes="(min-width: 1100px) 1040px, 100vw" />
         <Kept at={at} />
       </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** The app itself, at the size of the reader's own screen. */
+function Screen({ name, alt, caption }: { name: string; alt: string; caption: string }) {
+  const picture = (size: "wide" | "phone", width: number, height: number, sizes: string) =>
+    getImageProps({ src: `/media/app/${name}-${size}.webp`, alt, width, height, sizes }).props;
+  const wide = picture("wide", 2080, 1592, "(min-width: 1100px) 1040px, 92vw");
+  return (
+    <figure className={s.screen}>
+      <picture>
+        <source media="(min-width: 700px)" srcSet={wide.srcSet} sizes={wide.sizes} width={2080} height={1592} />
+        <img {...picture("phone", 780, 1616, "92vw")} alt={alt} width={780} height={1616} />
+      </picture>
       <figcaption>{caption}</figcaption>
     </figure>
   );
@@ -331,6 +347,7 @@ function Block({
     );
   }
   if ("frame" in block) return <Framed {...block.frame} />;
+  if ("screen" in block) return <Screen {...block.screen} />;
   if ("shots" in block) return <Shots items={block.shots} />;
   if ("scenes" in block) return <Scenes items={block.scenes} />;
   if ("cta" in block) {

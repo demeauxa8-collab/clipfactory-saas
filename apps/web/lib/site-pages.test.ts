@@ -146,12 +146,17 @@ test("every clip and picture a text names is there, with either editor", () => {
   type Demo = { files: string; looks: { id: string }[]; versions: { id: string }[] };
   const demos = (node: unknown): Demo[] =>
     !node || typeof node !== "object" ? [] : "files" in node ? [node as Demo] : Object.values(node).flatMap(demos);
+  const screens = (node: unknown): { screen: { name: string } }[] =>
+    !node || typeof node !== "object" ? [] : "screen" in node ? [node as { screen: { name: string } }] : Object.values(node).flatMap(screens);
   const files: string[] = [];
   for (const live of [LIVE, FIRST_EDITOR]) {
     for (const [locale, landing] of [["fr", landingFr], ["en", landingEn]] as const) {
       const [, words, , versions] = fillPage(landing, siteFacts(locale, PLANS, live), locale).deliverable.cards;
       for (const { id } of words!.looks!) files.push(`/media/looks/${locale}/words-${id}.webp`);
       for (const { picture } of versions!.versions!) files.push(`/media/looks/${locale}/${picture}.webp`);
+    }
+    for (const { screen } of screens(fillPage(seoFr, siteFacts("fr", PLANS, live), "fr"))) {
+      for (const size of ["wide", "phone"]) files.push(`/media/app/${screen.name}-${size}.webp`);
     }
     for (const { files: folder, looks, versions } of demos(fillPage(seoFr, siteFacts("fr", PLANS, live), "fr"))) {
       for (const version of versions) for (const look of looks) for (const type of ["mp4", "webp"]) files.push(`${folder}/${version.id}-${look.id}.${type}`);

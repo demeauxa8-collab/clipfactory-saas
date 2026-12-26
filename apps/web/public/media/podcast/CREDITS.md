@@ -36,3 +36,6 @@ and every crop made from them.
 `../app/theme-clip-1.jpg` (cottonbro studio) and `../app/theme-clip-2.jpg` (Cody
 Board) are 180 x 320 crops of the photos above, shown in the previews of the
 app's theme picker.
+
+`../app/choisir-*.webp` are captures of the app itself, with an invented account and episode
+(`ops/local-app`): the clip page with two versions, and with one, on a computer and on a phone.
