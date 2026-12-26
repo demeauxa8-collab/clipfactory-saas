@@ -105,6 +105,34 @@ async def test_the_place_is_the_one_the_worker_will_follow(
             await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
 
 
+async def test_a_customer_is_told_of_one_old_trial_not_of_all_of_them(db_pool):
+    old = [await new_account(db_pool, paid=False) for _ in range(3)]
+    videos = [(await video(db_pool, user, waited=180 - n), user) for n, user in enumerate(old)]
+    customer = await new_account(db_pool)
+    made = await video(db_pool, customer, status="completed")
+    sent = (await video(db_pool, customer), customer)
+    async with db_pool.acquire() as conn:
+        await conn.execute("update jobs set started_at = now() where id = $1", made)
+
+    async def places():
+        return [(await waiting(*one)).ahead for one in (*videos, sent)]
+
+    async def worker_picks(started):
+        async with db_pool.acquire() as conn:
+            job_id = str(await conn.fetchval(worker_choice()))
+            await conn.execute(
+                "update jobs set status = 'transcribing', started_at = now() where id = $1", job_id
+            )
+        assert job_id == started[0]
+
+    # The oldest takes the trials' turn of this hour, the others wait behind the customer.
+    assert await places() == [0, 2, 3, 1]
+    await worker_picks(videos[0])
+    assert (await waiting(*sent)).ahead == 1  # the one being made, and nobody else
+    await worker_picks(sent)
+    assert [(await waiting(*one)).ahead for one in videos[1:]] == [2, 3]
+
+
 async def test_only_a_waiting_video_has_a_place(db_pool, account):
     for status in ("transcribing", "completed", "failed"):
         job_id = await video(db_pool, account[0], status=status)

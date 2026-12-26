@@ -310,22 +310,33 @@ async def get_job(conn: asyncpg.Connection, user_id: str, job_id: str) -> JobOut
 async def videos_ahead(conn: asyncpg.Connection, job_id: str) -> int:
     """How many videos go before this one, in the order the worker follows.
 
-    Those being made, then the sources of series, then single videos (paid accounts and
-    trials that waited two hours first, those restarted too often last, oldest first).
+    Those being made, then the sources of series, then single videos (paid accounts first,
+    with the one trial an hour that has waited for two, those restarted too often last,
+    oldest first).
     """
     ahead = await conn.fetchval(
         """
-        with line as (
+        with paying as (
+          select user_id from subscriptions where status in ('trialing', 'active')
+        ), old_trial as (
+          select j.id from jobs j
+           where j.status = 'queued' and j.series_id is null
+             and j.queued_at < now() - interval '2 hours'
+             and j.user_id not in (select user_id from paying)
+             and not exists (
+               select 1 from jobs made
+                where made.started_at > now() - interval '1 hour'
+                  and made.user_id not in (select user_id from paying))
+           order by j.retry_count > 1, j.queued_at, j.id
+           limit 1
+        ), line as (
           select j.id,
                  row_number() over (
                    order by j.status = 'queued',
                             j.series_id is null,
                             j.series_id is null
-                              and j.queued_at >= now() - interval '2 hours'
-                              and not exists (
-                                select 1 from subscriptions s
-                                 where s.user_id = j.user_id
-                                   and s.status in ('trialing', 'active')),
+                              and j.user_id not in (select user_id from paying)
+                              and j.id not in (select id from old_trial),
                             j.series_id is null and j.retry_count > 1,
                             j.queued_at, j.series_position, j.id) - 1 as ahead
             from jobs j

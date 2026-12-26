@@ -36,7 +36,7 @@ def until_transcription(monkeypatch, tmp_path):
     return probe
 
 
-async def trial_job(pool, *, clips=1):
+async def trial_job(pool, *, clips=1, email="trial.worker@tests.clipsfactory.app"):
     user_id = uuid4()
     async with pool.acquire() as conn:
         # The one setting of the free trial's size.
@@ -44,9 +44,8 @@ async def trial_job(pool, *, clips=1):
             "update plan_definitions set credits_per_period = $1 where code = 'trial'", clips
         )
         await conn.execute(
-            """insert into auth.users (id, email, email_confirmed_at)
-               values ($1, 'trial.worker@tests.clipsfactory.app', now())""",
-            user_id,
+            "insert into auth.users (id, email, email_confirmed_at) values ($1, $2, now())",
+            user_id, email,
         )
         campaign_id = await conn.fetchval(
             "insert into campaigns (user_id, name) values ($1, 'Trial') returning id", user_id
@@ -166,3 +165,36 @@ async def test_a_trial_that_waited_two_hours_takes_its_turn(db_pool):
                 [(trial, trial_waited), (paid, paid_waited)],
             )
             assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == str(first)
+
+
+async def test_trials_that_grew_old_together_go_before_customers_one_an_hour(db_pool):
+    """Twenty-five trials of the morning must not all stand before who pays in the afternoon."""
+    old = {(await trial_job(db_pool, email=f"old.{n}@tests.clipsfactory.app"))[1] for n in range(3)}
+    async with db_pool.acquire() as conn:
+        await conn.execute("update jobs set queued_at = now() - interval '3 hours'")
+        paid = str(await paid_video(conn, sent_in="0 minutes"))
+
+        async def goes_next():
+            return str(await conn.fetchval(NEXT_SINGLE_JOB_SQL))
+
+        async def made(job_id, *, minutes_ago):
+            await conn.execute(
+                """update jobs set status = 'completed',
+                                   started_at = now() - $2 * interval '1 minute' where id = $1""",
+                job_id, minutes_ago,
+            )
+
+        # The videos of customers do not use the trials' turn.
+        await made(str(await paid_video(conn, sent_in="0 minutes")), minutes_ago=5)
+        trial = await goes_next()
+        assert trial in old
+        for minutes_ago in (0, 59):
+            await made(trial, minutes_ago=minutes_ago)
+            assert await goes_next() == paid
+        await made(trial, minutes_ago=61)
+        assert await goes_next() in old - {trial}
+
+        # Nobody who pays is waiting: the trials follow each other, whatever the hour.
+        await made(trial, minutes_ago=5)
+        await made(paid, minutes_ago=1)
+        assert await goes_next() in old - {trial}
