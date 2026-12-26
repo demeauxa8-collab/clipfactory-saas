@@ -12,6 +12,7 @@ import { PLANS } from "@/content/plans";
 import { SITE } from "@/lib/site";
 
 import { ClipFrames } from "./clip-frames";
+import { Inline } from "./doc-kit";
 import counts from "./pricing-counts.module.css";
 import { PricingPlans } from "./pricing-plans";
 import kit from "./page-kit.module.css";
@@ -247,7 +248,9 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
             </tbody>
           </table>
         </div>
-        <p className={kit.note}>{compare.note}</p>
+        <p className={kit.note}>
+          <Inline text={compare.note} locale={locale} />
+        </p>
       </section>
     </SitePage>
   );

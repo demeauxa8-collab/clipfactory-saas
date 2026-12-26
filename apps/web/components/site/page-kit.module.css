@@ -251,6 +251,13 @@
   margin: 28px 0 0;
 }
 
+.page .note a {
+  color: var(--lit);
+  text-decoration: underline;
+  text-decoration-color: rgba(246, 246, 248, 0.42);
+  text-underline-offset: 4px;
+}
+
 .aside {
   margin: 26px 0 0;
   padding-top: 18px;

@@ -175,7 +175,12 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           {link("faq", pages.nav.faq)}
           {link("about", pages.nav.about)}
           <Link href={href(GUIDES_ROUTE[locale])}>{landing.footer.guides}</Link>
-          {locale === "fr" ? <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link> : null}
+          {locale === "fr" ? (
+            <>
+              <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link>
+              <Link href={href(SEO_ROUTES.clippingTools)}>{landing.footer.clippingTools}</Link>
+            </>
+          ) : null}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>
           <a href={`mailto:${SITE.contactEmail}`}>{landing.footer.contact}</a>
         </div>

@@ -1054,7 +1054,12 @@ function ClosingSection({
             <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
             <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
             <Link href={GUIDES_ROUTE[locale] as Route}>{copy.footer.guides}</Link>
-            {locale === "fr" ? <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link> : null}
+            {locale === "fr" ? (
+              <>
+                <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link>
+                <Link href={SEO_ROUTES.clippingTools as Route}>{copy.footer.clippingTools}</Link>
+              </>
+            ) : null}
             <Link href={signInHref}>{copy.nav.signIn}</Link>
             <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>

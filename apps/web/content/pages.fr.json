@@ -120,7 +120,7 @@
           "Le cadrage suit la personne qui parle, même à deux micros.",
           "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
-        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}"
+        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. {{#starterLongest}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/starterLongest}}{{^starterLongest}}La durée maximale d’une vidéo dépend de ton plan.{{/starterLongest}}{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}"
       },
       {
         "id": "agences",
@@ -231,7 +231,7 @@
         "us": "Rien n’est livré, rien n’est décompté"
       }
     ],
-    "note": "« Un outil de découpe » décrit le fonctionnement le plus courant, pas un produit en particulier. Le mieux reste d’essayer les deux sur la même vidéo."
+    "note": "« Un outil de découpe » décrit le fonctionnement le plus courant, pas un produit en particulier. Pour comparer avec des noms, on a mis [cinq outils côte à côte](/clipping-tools)."
   },
   "pricingPage": {
     "meta": {

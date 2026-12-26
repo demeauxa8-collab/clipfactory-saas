@@ -120,7 +120,7 @@
           "The frame follows whoever is talking, even with two mics.",
           "What you correct once is kept for your next videos."
         ],
-        "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}"
+        "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. {{#starterLongest}}On Starter, a video can last {{starterLongest}} at most.{{/starterLongest}}{{^starterLongest}}The longest video you can use depends on your plan.{{/starterLongest}}{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}"
       },
       {
         "id": "agencies",
