@@ -280,6 +280,8 @@ class ClipPoster(BaseModel):
     clip_id: UUID
     # null: the clip was made before posters existed, or its poster failed.
     poster_url: str | None
+    # The still of its other version; null when it has one version only.
+    other_url: str | None = None
 
 
 class ClipPosters(BaseModel):

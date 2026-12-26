@@ -2,7 +2,7 @@
 
 import json
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from app.routers import clips, jobs
@@ -13,7 +13,7 @@ pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture(autouse=True)
-def wiring(db_pool, monkeypatch):
+def wiring(db_pool, monkeypatch, tmp_path):
     for module in (clips, jobs):
         monkeypatch.setattr(module, "get_pool", lambda: db_pool)
         monkeypatch.setattr(
@@ -21,7 +21,7 @@ def wiring(db_pool, monkeypatch):
         )
     monkeypatch.setattr(storage, "get_settings", lambda: SimpleNamespace(
         storage_backend="local", media_signing_secret="x" * 32,
-        api_base_url="http://testserver", media_base_url="",
+        api_base_url="http://testserver", media_base_url="", storage_local_dir=str(tmp_path),
     ))
 
 
@@ -101,6 +101,24 @@ async def test_each_version_is_watched_and_downloaded_before_any_choice(db_pool,
     assert "/media/clips/0-2.mp4?" in download.url and "-01-v2-le-depart.mp4" in download.url
     download = await clips.download_clip(clip_id, me(account))
     assert "-01-le-depart.mp4" in download.url
+
+
+async def test_a_list_shows_both_versions_the_one_in_use_first(db_pool, account, tmp_path):
+    _, clip_id = await saved_clip(db_pool, account)
+
+    async def stills():
+        [clip] = (await clips.clip_posters([UUID(clip_id)], me(account))).posters
+        return clip.poster_url, clip.other_url
+
+    assert await stills() == (None, None)
+    (tmp_path / "clips").mkdir()
+    for number in (1, 2):
+        (tmp_path / "clips" / f"0-{number}.jpg").write_bytes(b"jpeg")
+    shown, other = await stills()
+    assert "/media/clips/0-1.jpg?" in shown and "/media/clips/0-2.jpg?" in other
+    await clips.choose_version(clip_id, choice(2), me(account))
+    shown, other = await stills()
+    assert "/media/clips/0-2.jpg?" in shown and "/media/clips/0-1.jpg?" in other
 
 
 async def test_the_chosen_version_becomes_the_clip_until_another_is_chosen(db_pool, account):

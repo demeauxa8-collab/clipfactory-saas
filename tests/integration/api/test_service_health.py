@@ -47,7 +47,34 @@ async def video(pool, account, status, error_code=None, *, ended="1 minute", que
 async def test_healthy_service_keeps_the_answer_the_uptime_check_expects(service, db_pool, account):
     await video(db_pool, account, "completed")
     answer = await health.health()
-    assert answer == {"status": "ok", "worker": "ready", "videos": "ok", "credit": "ok"}
+    assert answer == {
+        "status": "ok", "worker": "ready", "videos": "ok", "credit": "ok", "minutes": None,
+    }
+
+
+async def made(pool, account, minutes, *, ago="1 hour", charged=3) -> None:
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
+                                 credits_estimated, credits_charged, status, started_at, finished_at)
+               values ($1, $2, 'https://youtu.be/test', 3, 3, $3, 'completed',
+                       now() - $4::text::interval - make_interval(mins => $5),
+                       now() - $4::text::interval)""",
+            *account, charged, ago, minutes,
+        )
+
+
+async def test_the_usual_wait_is_measured_on_the_last_videos_and_never_guessed(
+    service, db_pool, account
+):
+    for minutes in (11, 12, 18, 40):
+        await made(db_pool, account, minutes)
+    # One that gave nothing, and one of last month, say nothing of the next one.
+    await made(db_pool, account, 2, charged=0)
+    await made(db_pool, account, 90, ago="30 days")
+    assert (await health.health())["minutes"] is None
+    await made(db_pool, account, 14)
+    assert (await health.health())["minutes"] == 15
 
 
 @pytest.mark.parametrize(
@@ -103,6 +130,7 @@ async def test_a_video_waiting_for_an_hour_turns_health_red(service, db_pool, ac
     await video(db_pool, account, "queued", queued="61 minutes")
     assert await health.health() == {
         "status": "degraded", "worker": "ready", "videos": "late", "credit": "ok",
+        "minutes": None,
     }
 
 
