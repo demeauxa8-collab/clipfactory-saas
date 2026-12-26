@@ -30,6 +30,6 @@ def test_every_link_to_a_video_is_the_same_video(shared):
         ("https://vimeo.com/" + "a" * 200, ("vimeo.com/" + "a" * 200)[:80]),
     ],
 )
-def test_a_link_we_cannot_read_stays_as_it_was_sent(link, name):
-    assert video_links.plain(link) == link
+def test_anything_else_has_a_name_and_no_address(link, name):
+    assert video_links.plain(link) is None
     assert video_links.short(link) == name

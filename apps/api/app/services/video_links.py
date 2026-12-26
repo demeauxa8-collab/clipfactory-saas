@@ -25,10 +25,10 @@ def youtube_id(url: str) -> str | None:
     return video if re.fullmatch(r"[A-Za-z0-9_-]{11}", video) else None
 
 
-def plain(url: str) -> str:
-    """The address the worker downloads; a link we cannot read stays as it was sent."""
+def plain(url: str) -> str | None:
+    """The address the worker downloads, None for anything but one video."""
     video = youtube_id(url)
-    return f"https://www.youtube.com/watch?v={video}" if video else url
+    return f"https://www.youtube.com/watch?v={video}" if video else None
 
 
 def short(url: str) -> str:
