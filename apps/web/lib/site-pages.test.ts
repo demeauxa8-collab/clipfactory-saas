@@ -157,7 +157,7 @@ test("every clip and picture a text names is there, with either editor", () => {
       for (const version of versions) for (const look of looks) for (const type of ["mp4", "webp"]) files.push(`${folder}/${version.id}-${look.id}.${type}`);
     }
   }
-  assert.ok(files.length > 20);
+  assert.ok(files.some((file) => file.endsWith(".mp4")));
   assert.deepEqual([...new Set(files)].filter((file) => !existsSync(`${WEB}public${file}`)), []);
 });
 

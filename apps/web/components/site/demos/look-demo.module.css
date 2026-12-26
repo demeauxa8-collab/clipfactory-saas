@@ -327,6 +327,11 @@
   .scripts ol {
     margin-top: 16px;
   }
+  /* One clip, no second script beside it: its words take the room of both. */
+  .scripts > :only-child ol {
+    columns: 2;
+    column-gap: 32px;
+  }
   .scripts li > button {
     font-size: 1.125rem;
     line-height: 1.55;

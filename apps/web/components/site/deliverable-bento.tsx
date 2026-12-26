@@ -70,20 +70,29 @@ function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale 
   return (
     <div className={s.versions}>
       <div className={s.pair} role="group" aria-label={copy.choose}>
-        {copy.versions.map((version, index) => (
-          <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} disabled={!choice} onClick={() => setKept(index)}>
-            <span className={s.thumb}>
-              <Image src={picture(locale, version.picture)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
-            </span>
-            <span className={s.versionText}>{version.text}</span>
-            {choice ? (
+        {copy.versions.map((version, index) => {
+          const clip = (
+            <>
+              <span className={s.thumb}>
+                <Image src={picture(locale, version.picture)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
+              </span>
+              <span className={s.versionText}>{version.text}</span>
+            </>
+          );
+          return choice ? (
+            <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} onClick={() => setKept(index)}>
+              {clip}
               <span className={s.versionState}>
                 {kept === index ? <Tick /> : null}
                 {kept === index ? copy.kept : copy.keep}
               </span>
-            ) : null}
-          </button>
-        ))}
+            </button>
+          ) : (
+            <div key={version.text} className={s.only}>
+              {clip}
+            </div>
+          );
+        })}
       </div>
       <p className={s.orderLabel}>{copy.order}</p>
       <ol className={s.order}>

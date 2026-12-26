@@ -283,6 +283,24 @@
   cursor: pointer;
 }
 
+/* One version, nothing to choose: the clip, and its name beside it. */
+.only {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: end;
+  color: var(--text);
+}
+
+.only .thumb::after {
+  background: none;
+}
+
+.only .versionText {
+  min-height: 0;
+  padding-bottom: 4px;
+}
+
 .thumb {
   position: relative;
   display: block;
