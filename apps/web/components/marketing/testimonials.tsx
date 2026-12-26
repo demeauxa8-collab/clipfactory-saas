@@ -4,7 +4,7 @@ const POINTS = [
   {
     title: "Easy to understand",
     body:
-      "Every clip comes with a simple score and a short reason, so you know why it was selected.",
+      "Every clip comes in two versions, with two openings, and you keep one.",
   },
   {
     title: "Built for full videos",

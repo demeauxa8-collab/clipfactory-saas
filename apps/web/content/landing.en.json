@@ -1,8 +1,8 @@
 {
   "locale": "en",
   "meta": {
-    "title": "ClipFactory — AI clipping tool for Shorts and Reels",
-    "description": "AI clipping tool: paste a YouTube link, describe your campaign and get captioned vertical clips, each with the reason it was picked."
+    "title": "ClipFactory: one YouTube link, clips ready to post",
+    "description": "Paste the link of a YouTube video: ClipFactory picks the strong moments and returns captioned vertical clips{{#twoVersions}}, each in two versions{{/twoVersions}}."
   },
   "nav": {
     "aria": "Main navigation",
@@ -47,34 +47,19 @@
       "id": "tension",
       "label": "The tension",
       "quote": "We stopped asking what could go viral.",
-      "reason": "He states the problem before the solution. You stay to hear what comes next.",
-      "breakdown": [
-        "Hook",
-        "Brief",
-        "Picture"
-      ]
+      "reason": "He states the problem before the solution. You stay to hear what comes next."
     },
     {
       "id": "proof",
       "label": "The proof",
       "quote": "Look at the number: it is on screen before I say it.",
-      "reason": "He shows the result while he talks about it. Picture and line back each other up.",
-      "breakdown": [
-        "Hook",
-        "Brief",
-        "Picture"
-      ]
+      "reason": "He shows the result while he talks about it. Picture and line back each other up."
     },
     {
       "id": "payoff",
       "label": "The payoff",
       "quote": "That is when I understood why we were doing it.",
-      "reason": "The conclusion answers the opening problem. The clip ends on an idea, not on a loose sentence.",
-      "breakdown": [
-        "Hook",
-        "Brief",
-        "Picture"
-      ]
+      "reason": "The conclusion answers the opening problem. The clip ends on an idea, not on a loose sentence."
     }
   ],
   "story": {
@@ -88,11 +73,11 @@
     "locks": "3 moments found",
     "example": "Example analysis",
     "colSource": "Moments in the video",
-    "colRanked": "Ranked for this brief",
+    "colRanked": "Place in the clip",
     "colEdit": "Vertical edit",
     "cropAlt": "Example vertical crop of the selected moment",
     "located": "Words found in the transcript",
-    "why": "Why we keep it",
+    "why": "What it does in the clip",
     "assembly": "ASSEMBLY",
     "assemblyNote": "Cut on the spoken words"
   },
@@ -100,7 +85,7 @@
     "eyebrow": "The deliverable",
     "titleA": "You get a finished clip.",
     "titleB": "Not a rough draft.",
-    "body": "Every clip comes out framed, captioned, checked and scored. Download it, post it.",
+    "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}. You choose, you download, you post.",
     "cards": [
       {
         "tag": "Render preview",
@@ -111,12 +96,17 @@
       {
         "tag": "Captions",
         "title": "Synced to the word",
-        "body": "In capitals, broken on natural pauses, with the spoken word highlighted. French and English.",
+        "body": "{{#threeStyles}}Three looks to choose from. {{/threeStyles}}They follow the voice, in French and in English.",
         "sample": [
-          "WE STOPPED",
-          "CHASING",
-          "VIRAL"
-        ]
+          "We stopped",
+          "chasing viral"
+        ],
+        "looks": [
+          "Plain",
+          "Labels",
+          "Highlighted"
+        ],
+        "looksAlt": "The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker."
       },
       {
         "tag": "Checks",
@@ -131,38 +121,39 @@
         "result": "4 of 4 checks"
       },
       {
-        "tag": "Score",
-        "title": "A score, and its reason",
-        "body": "Six criteria, always the same, to decide what to post first.",
-        "criteria": [
+        "tag": "Two versions",
+        "title": "Same story, two openings",
+        "body": "Every clip is edited twice, with another opening and another line on top. Keep the one you would post.",
+        "choose": "Pick a version",
+        "versions": [
           {
-            "name": "What is on screen",
-            "weight": 26
+            "text": "100 gallons of ice cream on the floor",
+            "alt": "A desk by a large window. At the top: “100 gallons of ice cream on the floor”. Below: “A hundred gallons”.",
+            "order": [
+              0,
+              1,
+              2
+            ]
           },
           {
-            "name": "Fit with your brief",
-            "weight": 20
-          },
-          {
-            "name": "Strength of the hook",
-            "weight": 18
-          },
-          {
-            "name": "The payoff",
-            "weight": 16
-          },
-          {
-            "name": "Edit continuity",
-            "weight": 10
-          },
-          {
-            "name": "Reason to stay",
-            "weight": 10
+            "text": "Melted ice cream, pay what you want",
+            "alt": "A microphone arm up close. At the top: “Melted ice cream, pay what you want”. Below: “So I grab the chalkboard”.",
+            "order": [
+              1,
+              0,
+              2
+            ]
           }
         ],
-        "note": "It is not a promise of views. It is a ranking.",
-        "reasonLabel": "Example reason",
-        "reason": "The line contradicts what you expect and leaves the question open. You want what comes next."
+        "kept": "Kept",
+        "keep": "Keep",
+        "order": "Order of the moments",
+        "moments": [
+          "The freezer",
+          "The board",
+          "The straws"
+        ],
+        "note": "The two count as one clip."
       }
     ]
   },
@@ -170,7 +161,7 @@
     "eyebrow": "The campaign brief",
     "titleA": "Same video.",
     "titleB": "Different campaign.",
-    "body": "The brief says who you are clipping for and what the clips should do. Change it and the ranking changes with it. It is part of the edit, not a note added afterwards.",
+    "body": "ClipFactory fills in the sheet by itself: who is talking, who it is for, what to stay away from. Clipping for one campaign? Write your own brief, and it goes looking for other moments in the same video.",
     "choose": "Choose the campaign",
     "briefTitle": "Campaign brief",
     "live": "Live input",
@@ -181,7 +172,7 @@
       "avoid": "Avoid",
       "hook": "Example hook"
     },
-    "ranking": "Ranking uses this brief",
+    "ranking": "The pick follows this brief",
     "topRole": "Top role",
     "example": "Example",
     "frameAlt": "Frame of the video kept for the active campaign",
@@ -227,9 +218,9 @@
     "file": "episode-42.mp4",
     "steps": [
       {
-        "eyebrow": "Campaign brief",
-        "title": "Aim the series",
-        "body": "Audience, goal, tone, limits: everything is set before a single moment is ranked."
+        "eyebrow": "The sheet",
+        "title": "Understand the video",
+        "body": "Who is talking, who it is for, what to avoid: ClipFactory writes it down first, after looking up the guests. You can correct every line."
       },
       {
         "eyebrow": "Whole video",
@@ -244,7 +235,7 @@
       {
         "eyebrow": "Vertical delivery",
         "title": "Deliver the clip",
-        "body": "Each shot is reframed, captions are retimed on the final edit, and the reason for the pick stays attached to the clip."
+        "body": "Each shot is reframed, captions are retimed on the final edit, and you can see where every part of the clip sits in your video."
       }
     ],
     "visual": {
@@ -291,26 +282,26 @@
     },
     "analyzing": {
       "eyebrow": "Whole video",
-      "title": "Reading the video before ranking",
+      "title": "The whole video is read before anything is picked",
       "body": "Transcript, story structure and visual evidence stay in one job.",
       "progress": "Example progress: 62%"
     },
     "ready": {
       "eyebrow": "Quality checks passed",
-      "title": "Three distinct clips ready to review",
-      "body": "Segments, the reason for the pick and captions travel with each render.",
-      "action": "Open results"
+      "title": "Your clips are ready{{#twoVersions}}, each in two versions{{/twoVersions}}",
+      "body": "{{#twoVersions}}Watch both, keep the one you like{{/twoVersions}}{{^twoVersions}}Watch them{{/twoVersions}} and download the file.",
+      "action": "Open the clips"
     },
     "empty": {
       "eyebrow": "No moment kept",
       "title": "Your video stays. The weak clip does not ship.",
-      "body": "Adjust the brief, or try a video with clearer evidence.",
+      "body": "Nothing is counted. Correct the sheet, or try a video where more happens.",
       "action": "Write another brief"
     },
     "error": {
       "eyebrow": "The audio could not be read",
       "title": "Your video stays attached to the campaign.",
-      "body": "Go back to the video step to replace the link or start a new analysis.",
+      "body": "Nothing is counted. Go back to the video step to change the link or start again.",
       "action": "Back to the video"
     },
     "footLabel": "Product state examples",
@@ -318,30 +309,30 @@
   },
   "pricing": {
     "eyebrow": "Pricing",
-    "titleA": "One minute of video,",
-    "titleB": "one credit.",
-    "body": "You pay for the length of the videos you have analysed, not for the number of clips you download.",
-    "perMonth": "/month",
-    "meterLabel": "Video minutes",
+    "titleA": "{{starterClips}} clips a month,",
+    "titleB": "{{starterPrice}}.",
+    "body": "A clip is counted once delivered, and its two versions count as one. Nothing delivered, nothing counted.",
+    "perMonth": "/ month",
     "plans": [
       {
         "id": "trial",
         "code": "01 / TRIAL",
         "name": "Trial",
         "price": "€0",
-        "period": "one video",
+        "period": "{{trialCount}}",
         "summary": "To judge on your own video",
         "cta": "Try it on my video",
         "features": [
-          "One video up to 15 minutes",
-          "Up to 3 clips, edited and scored",
-          "Burned-in captions",
-          "Full preview of every clip"
+          "{{trialCount}}{{#twoVersions}}, edited in two versions{{/twoVersions}}",
+          "{{trialSeen}}",
+          "No card needed",
+          "Video of {{trialLongest}} at most"
         ],
         "missing": [
-          "File download"
+          "Download"
         ],
-        "meter": "15 min",
+        "meterLabel": "Free",
+        "meter": "{{trialCount}}",
         "badge": ""
       },
       {
@@ -349,37 +340,39 @@
         "code": "02 / STARTER",
         "name": "Starter",
         "badge": "Open",
-        "price": "€29",
-        "period": "/month",
-        "summary": "For clipping every week",
+        "price": "{{starterPrice}}",
+        "period": "/ month",
+        "summary": "To post {{starterRhythm}}",
         "cta": "Choose Starter",
         "features": [
-          "300 video minutes a month",
-          "Videos up to 30 minutes",
-          "Up to 3 clips per video",
-          "Series of 3 videos sharing one brief",
-          "Download with no watermark"
+          "{{starterClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
+          "{{#threeStyles}}All three caption looks{{/threeStyles}}",
+          "MP4 download, no watermark",
+          "Up to {{starterVideos}} videos in one launch",
+          "Videos of {{starterLongest}} at most"
         ],
         "missing": [],
-        "meter": "300 / month"
+        "meterLabel": "Clips a month",
+        "meter": "{{starterClips}}"
       },
       {
         "id": "pro",
         "code": "03 / PRO",
         "name": "Pro",
-        "badge": "Coming soon",
-        "price": "€79",
-        "period": "/month",
-        "summary": "For high volume and longer videos",
-        "cta": "Not open yet",
+        "badge": "{{#proOpen}}Open{{/proOpen}}{{^proOpen}}Coming soon{{/proOpen}}",
+        "price": "{{proPrice}}",
+        "period": "/ month",
+        "summary": "To post {{proRhythm}}",
+        "cta": "{{#proOpen}}Choose Pro{{/proOpen}}{{^proOpen}}Not open yet{{/proOpen}}",
         "features": [
-          "1,000 video minutes a month",
-          "Videos up to 60 minutes",
-          "Series of 5 videos sharing one brief",
+          "{{proClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
+          "Up to {{proVideos}} videos in one launch",
+          "Videos of {{proLongest}} at most",
           "Everything in Starter"
         ],
         "missing": [],
-        "meter": "1,000 / month"
+        "meterLabel": "Clips a month",
+        "meter": "{{proClips}}"
       },
       {
         "id": "agency",
@@ -388,19 +381,19 @@
         "badge": "Custom",
         "price": "Custom",
         "period": "",
-        "summary": "For agencies clipping for several clients",
+        "summary": "To clip the videos of several clients",
         "cta": "Write to us",
         "features": [
-          "A volume of minutes made to measure",
-          "One campaign per client, with its brief",
+          "As many clips as you need",
           "A direct line to us",
           "Billing adapted to your agency"
         ],
         "missing": [],
+        "meterLabel": "Clips a month",
         "meter": "Made to measure"
       }
     ],
-    "rule": "1 credit = 1 minute of video analysed, and any started minute counts. If an analysis fails, its credits are returned.",
+    "rule": "Prices include all taxes. Paid by card every month, and you stop whenever you want.",
     "notIncluded": "not included",
     "agencySubject": "ClipFactory Agency plan"
   },
@@ -410,37 +403,37 @@
     "items": [
       {
         "q": "Which videos can I use?",
-        "a": "YouTube videos, public or unlisted, from their link. File upload and other platforms are not available yet."
+        "a": "A public YouTube video, a finished live or a Short: you paste the link. On Starter, a video can last {{starterLongest}} at most. File upload and other platforms are not available yet."
       },
       {
-        "q": "What does the score mean?",
-        "a": "It is a ranking out of 100 for the brief you gave. It helps you choose what to post first. It is not a promise of views."
+        "q": "{{#twoVersions}}Why two versions of the same clip?{{/twoVersions}}",
+        "a": "Because a clip is often won or lost on its opening, and you know your audience better than we do. The same story comes with two openings and two lines on top: you keep the one you would post."
       },
       {
         "q": "How many clips will I get?",
-        "a": "Up to three per video. If the video does not hold three good, distinct moments, you get fewer: no weak clip is added to make up the number."
+        "a": "Three at most per video. If the video holds one good moment, you get one. If it holds none, ClipFactory tells you and nothing is counted."
       },
       {
-        "q": "How do credits work?",
-        "a": "One credit is one minute of video analysed. Starter gives 300 credits a month for €29, for videos up to 30 minutes. The Pro plan, planned at €79, is not open yet."
+        "q": "How are clips counted?",
+        "a": "A clip is counted once delivered, and its two versions count as one. Starter gives you {{starterClips}} a month for {{starterPrice}}. {{#proOpen}}Pro gives you {{proClips}} for {{proPrice}}.{{/proOpen}}{{^proOpen}}The Pro plan, planned at {{proPrice}} for {{proClips}} clips, is not open yet.{{/proOpen}}"
       },
       {
         "q": "What is in the delivered file?",
-        "a": "A vertical MP4, 1080 × 1920, 12 to 60 seconds, with burned-in captions and no watermark, along with its score and the reason for the pick."
+        "a": "A vertical MP4, 1080 × 1920, with burned-in captions and no watermark.{{#topTexts}} ClipFactory also suggests titles for the top of the clip: copy the one you like.{{/topTexts}}"
       },
       {
         "q": "What if the analysis fails?",
-        "a": "The failure is shown clearly and the credits for that video are returned. If no moment is good enough, ClipFactory tells you instead of delivering a weak clip."
+        "a": "The failure is shown clearly and nothing is counted. Start the video again, or try another one."
       }
     ]
   },
   "closing": {
     "eyebrow": "ClipFactory, the edit guided by your campaign",
     "title": "Make the cut you can defend.",
-    "price": "€29",
-    "perMonth": "per month",
+    "price": "{{starterPrice}}",
+    "perMonth": "a month, {{starterClips}} clips",
     "cta": "Make my first clip",
-    "note": "A YouTube link is enough. No watermark."
+    "note": "{{#trial}}{{trialLine}}{{/trial}}{{^trial}}A YouTube link is enough. No watermark.{{/trial}}"
   },
   "footer": {
     "aria": "Footer",
@@ -457,6 +450,7 @@
     "sales": "Terms of sale",
     "notice": "Legal notice",
     "guides": "Guides",
-    "clippingIa": "Clipping IA (FR)"
+    "clippingIa": "Clipping IA (FR)",
+    "clippingTools": "Outils de clipping (FR)"
   }
 }

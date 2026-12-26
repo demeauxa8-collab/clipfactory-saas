@@ -28,7 +28,7 @@ import * as React from "react";
 import styles from "./edit-axis-story.module.css";
 import { DeliverableBento } from "@/components/site/deliverable-bento";
 import { PricingPlans } from "@/components/site/pricing-plans";
-import { getPages, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { getPages, GUIDES_ROUTE, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
 import { SITE } from "@/lib/site";
 import { useLandingCopy } from "./landing-copy";
 
@@ -36,11 +36,9 @@ export type EditAxisMoment = {
   id: string;
   label: string;
   atSeconds: number;
-  score: number;
   frame: string;
   quote: string;
   reason: string;
-  breakdown: readonly (readonly [string, number])[];
 };
 
 type ProductState = "analyzing" | "ready" | "empty" | "error";
@@ -200,7 +198,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                     <strong>{moment.label}</strong>
                     <span>{moment.quote}</span>
                   </span>
-                  <span className={styles.sourceScore}>{moment.score}</span>
+                  <span className={styles.sourcePlace}>{index + 1}</span>
                 </motion.button>
               ))}
             </div>
@@ -1055,8 +1053,13 @@ function ClosingSection({
             <span>{copy.footer.support}</span>
             <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
             <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
-            <Link href={SEO_ROUTES.guides as Route}>{copy.footer.guides}</Link>
-            {locale === "fr" ? <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link> : null}
+            <Link href={GUIDES_ROUTE[locale] as Route}>{copy.footer.guides}</Link>
+            {locale === "fr" ? (
+              <>
+                <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link>
+                <Link href={SEO_ROUTES.clippingTools as Route}>{copy.footer.clippingTools}</Link>
+              </>
+            ) : null}
             <Link href={signInHref}>{copy.nav.signIn}</Link>
             <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>
@@ -1114,8 +1117,8 @@ export function EditAxisStory({
       <StoryAssembly moments={moments} />
       <DeliverableBento
         copy={copy.deliverable}
-        frameAlt={copy.hero.sourceAlt}
         locale={copy.locale as SiteLocale}
+        frameAlt={copy.hero.sourceAlt}
       />
       <CampaignSection moments={moments} />
       <WorkflowSection moments={moments} />

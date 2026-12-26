@@ -1,0 +1,313 @@
+{
+  "reader": {
+    "who": "creator",
+    "query": "alternative opusclip",
+    "leaves": "savoir s’il gagne à changer, et comment tester avant de résilier"
+  },
+  "card": {
+    "title": "OpusClip ou ClipFactory",
+    "text": "Le même lien chez les deux : ce que ça coûte, ce qui en sort, et les cas où il vaut mieux rester."
+  },
+  "publishedIso": "2026-12-26",
+  "updatedIso": "2026-12-26",
+  "meta": {
+    "title": "Alternative à OpusClip : quand changer, quand rester",
+    "description": "OpusClip compte les minutes que tu envoies, ClipFactory les clips que tu reçois. Compare les deux sur ta vidéo, et regarde les cas où OpusClip reste le bon choix."
+  },
+  "titleA": "Alternative à OpusClip :",
+  "titleB": "quand changer, quand rester.",
+  "lead": "OpusClip te compte les minutes que tu envoies et te rend beaucoup de clips. ClipFactory te compte les clips que tu reçois et en rend peu{{#twoVersions}}, chacun monté deux fois{{/twoVersions}}. Règle ta vidéo : tu verras les deux.",
+  "demo": {
+    "kind": "versus",
+    "title": "Le même lien chez les deux",
+    "label": "Forfaits Starter, au mois. Prix lus le 26 décembre 2026{{#pricePerClip}}, dollars convertis en euros{{/pricePerClip}}.",
+    "minutesLabel": "Ta vidéo dure",
+    "minutesUnit": "min",
+    "clipsLabel": "Clips reçus chez ClipFactory",
+    "most": 3,
+    "values": {
+      "minutes": 30,
+      "clips": 3
+    },
+    "rate": 1.0695,
+    "theirs": {
+      "name": "OpusClip",
+      "plan": "15 $ par mois, 150 minutes",
+      "price": 15,
+      "units": 150,
+      "gives": [
+        {
+          "to": 3,
+          "from": 1,
+          "upto": 2
+        },
+        {
+          "to": 10,
+          "from": 3,
+          "upto": 14
+        },
+        {
+          "to": 30,
+          "from": 5,
+          "upto": 21
+        },
+        {
+          "to": 60,
+          "from": 23,
+          "upto": 32
+        },
+        {
+          "to": 120,
+          "from": 32,
+          "upto": 42
+        },
+        {
+          "to": 9999,
+          "from": 42,
+          "upto": 55
+        }
+      ],
+      "clips": "Entre {from} et {upto} clips, que tu tries.",
+      "left": "Il te reste {left} minutes sur {all} ce mois-ci.",
+      "over": "Cette vidéo dépasse les {all} minutes du mois."
+    },
+    "ours": {
+      "name": "ClipFactory",
+      "plan": "{{starterPrice}} par mois, {{starterClips}} clips",
+      "price": "{{starterAmount}}",
+      "units": "{{starterClips}}",
+      "clips": {
+        "one": "1 clip{{#twoVersions}}, en deux versions : tu en gardes une{{/twoVersions}}.",
+        "many": "{count} clips{{#twoVersions}}, chacun en deux versions : tu en gardes une{{/twoVersions}}."
+      },
+      "left": "Il te reste {left} clips sur {all} ce mois-ci.",
+      "over": "Cette vidéo dépasse les {all} clips du mois."
+    },
+    "longer": "Avec Starter, {{starterLongest}} au plus.",
+    "cheaper": {
+      "if": "pricePerClip",
+      "theirs": "Pour cette vidéo, OpusClip coûte moins cher.",
+      "ours": "Pour cette vidéo, ClipFactory coûte moins cher.",
+      "even": "Pour cette vidéo, les deux coûtent pareil."
+    },
+    "closing": "{{#pricePerClip}}Au-delà de {minutes} minutes de vidéo par clip, ClipFactory devient le moins cher.{{/pricePerClip}}{{^pricePerClip}}Tu achètes des minutes à découper chez l’un, des clips déjà montés chez l’autre.{{/pricePerClip}}"
+  },
+  "sections": [
+    {
+      "id": "cote-a-cote",
+      "title": "Côte à côte",
+      "blocks": [
+        {
+          "grid": {
+            "cards": "columns",
+            "caption": "OpusClip et ClipFactory, forfaits Starter, ligne par ligne",
+            "columns": [
+              {
+                "name": "OpusClip",
+                "note": "Starter, 15 $ par mois",
+                "href": "https://www.opus.pro/fr-fr/pricing"
+              },
+              {
+                "name": "ClipFactory",
+                "note": "{{starterName}}, {{starterPrice}} par mois",
+                "own": true
+              }
+            ],
+            "rows": [
+              {
+                "label": "Tu paies",
+                "cells": [
+                  "150 minutes de vidéo envoyée",
+                  "{{starterClips}} clips reçus"
+                ]
+              },
+              {
+                "label": "Longueur d’une vidéo",
+                "cells": [
+                  "Plus de deux heures, ça passe",
+                  "{{starterLongest}} au plus, {{proLongest}} avec Pro{{^proOpen}} quand il ouvrira{{/proOpen}}"
+                ]
+              },
+              {
+                "label": "Une vidéo de 30 minutes",
+                "cells": [
+                  "Entre 5 et 21 clips",
+                  "3 clips au plus{{#twoVersions}}, chacun en deux versions{{/twoVersions}}"
+                ]
+              },
+              {
+                "label": "Aucun clip à garder",
+                "cells": [
+                  "Les minutes envoyées sont comptées",
+                  "{{#twoVersions}}Un clip livré compte, même si aucune version ne te plaît. {{/twoVersions}}Rien de livré, rien de décompté"
+                ]
+              },
+              {
+                "label": "Retoucher",
+                "cells": [
+                  "Un éditeur, par le texte ou sur la piste de montage",
+                  "Pas d’éditeur : tu reprends le MP4 dans ton logiciel"
+                ]
+              },
+              {
+                "label": "Poster",
+                "cells": [
+                  "Vers YouTube Shorts, TikTok et Instagram. Programmer demande le forfait Pro",
+                  "Tu télécharges, tu postes toi-même"
+                ]
+              },
+              {
+                "label": "Ta vidéo vient de",
+                "cells": [
+                  "YouTube, un fichier, Google Drive, Vimeo, Zoom, Rumble, StreamYard",
+                  "YouTube{{#twitchLinks}} ou Twitch{{/twitchLinks}}"
+                ]
+              },
+              {
+                "label": "Sous-titres",
+                "cells": [
+                  "Transcription en plusieurs langues",
+                  "Français et anglais{{#threeStyles}}, en trois styles{{/threeStyles}}"
+                ]
+              },
+              {
+                "label": "Essayer",
+                "cells": [
+                  "Gratuit : 60 minutes par mois, avec un filigrane",
+                  "{{#trial}}{{trialOffer}}, avec notre nom sur l’image{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
+                ]
+              }
+            ],
+            "foot": "Lu le 26 décembre 2026 chez OpusClip : [les prix](https://www.opus.pro/fr-fr/pricing), [ce que contient chaque forfait](https://www.opus.pro/blog/best-ai-video-tools-for-content-creators), [comment les minutes sont comptées](https://help.opus.pro/docs/article/how-are-credits-consumed) et [combien de clips sortent](https://help.opus.pro/docs/article/9442054-about-the-result-clips). Un euro valait 1,0695 dollar le 24 décembre, selon la [Banque centrale européenne](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). OpusClip est la marque de son éditeur, sans lien avec ClipFactory."
+          }
+        }
+      ]
+    },
+    {
+      "id": "rester",
+      "title": "Reste sur OpusClip si",
+      "blocks": [
+        {
+          "kv": [
+            [
+              "Tes vidéos sont longues",
+              "Ils découpent aussi celles de plus de deux heures. Avec notre Starter, c’est {{starterLongest}} au plus."
+            ],
+            [
+              "Tu veux du volume",
+              "Une vidéo d’une demi-heure donne entre 5 et 21 clips chez eux. Chez nous, trois au plus."
+            ],
+            [
+              "Tu veux un éditeur",
+              "Le leur est dans l’abonnement. On n’en a pas."
+            ],
+            [
+              "Tes vidéos sont ailleurs",
+              "Un fichier, un appel Zoom, un dossier Drive : ils les prennent, nous non."
+            ],
+            [
+              "Tu programmes tes posts",
+              "C’est dans leur forfait Pro, à 29 $ par mois. Ici, tu repars avec un fichier."
+            ],
+            [
+              "Tu regardes le prix d’abord",
+              "Leur premier forfait est à 15 $ par mois, le nôtre à {{starterPrice}}.{{#pricePerClip}} Et sur une vidéo courte, un clip revient presque toujours moins cher chez eux.{{/pricePerClip}}"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "changer",
+      "title": "Viens voir ici si",
+      "blocks": [
+        {
+          "kv": [
+            [
+              "Tu en as marre de trier",
+              "Tu reçois peu de clips, déjà montés. {{#twoVersions}}Pour chaque histoire, tu regardes deux débuts et tu gardes le bon.{{/twoVersions}}"
+            ],
+            [
+              "{{#autoCampaign}}Tes invités comptent{{/autoCampaign}}",
+              "Avant de couper, l’outil cherche qui parle et remplit une fiche. Tu corriges ce qui est faux, et la correction sert aux vidéos suivantes de ta chaîne."
+            ],
+            [
+              "Certaines vidéos ne donnent rien",
+              "Quand aucun clip ne sort, ton mois ne bouge pas : il te reste autant de clips qu’avant."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prix",
+      "title": "{{#pricePerClip}}Pourquoi un clip coûte plus cher ici{{/pricePerClip}}{{^pricePerClip}}Ce que tu reçois pour ce prix{{/pricePerClip}}",
+      "blocks": [
+        "{{#pricePerClip}}Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
+        "{{#twoVersions}}Tu paies deux montages de la même histoire, avec deux débuts et deux textes, et la soirée que tu ne passes pas à trier. {{/twoVersions}}Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
+      ]
+    },
+    {
+      "id": "test",
+      "title": "Teste avant de résilier",
+      "blocks": [
+        {
+          "p": "Rien ne presse : sur un forfait OpusClip au mois, les crédits restent valables 60 jours. Avant de résilier, demande-leur ce que deviennent ceux qui te restent.",
+          "src": [
+            {
+              "label": "Aide OpusClip, les crédits",
+              "href": "https://help.opus.pro/docs/article/how-are-credits-consumed",
+              "read": "2026-12-26"
+            }
+          ]
+        },
+        {
+          "ol": [
+            "**Prends une vidéo que tu connais par cœur**, avec une vraie conversation dedans.",
+            "**Note les passages que tu posterais**, avant d’ouvrir le moindre outil.",
+            "**Donne le même lien aux deux.**",
+            "**Regarde chaque clip en entier**, et demande-toi si tu le posterais sans y toucher."
+          ]
+        },
+        "La méthode complète, avec sa feuille à remplir, est dans [Comparer les outils de clipping](/clipping-tools#test).",
+        {
+          "cta": {
+            "label": "{{#trial}}Faire le test avec ma vidéo{{/trial}}{{^trial}}Voir les tarifs{{/trial}}",
+            "href": "{{#trial}}/login?next=/app/campaigns/new{{/trial}}{{^trial}}/tarifs{{/trial}}"
+          }
+        }
+      ]
+    },
+    {
+      "id": "questions",
+      "title": "Questions",
+      "blocks": [
+        {
+          "h3": "OpusClip est gratuit ?"
+        },
+        {
+          "p": "Il a une offre gratuite : 60 minutes par mois, un filigrane, aucun éditeur, et trois jours pour récupérer tes clips.",
+          "src": [
+            {
+              "label": "OpusClip, les prix",
+              "href": "https://www.opus.pro/fr-fr/pricing",
+              "read": "2026-12-26"
+            }
+          ]
+        },
+        {
+          "h3": "ClipFactory fait tout ce que fait OpusClip ?"
+        },
+        "Non. Il part d’un lien YouTube et rend des clips finis, c’est tout.",
+        {
+          "h3": "Et les autres outils ?"
+        },
+        "Chacun compte à sa façon : la minute, le clip ou la vidéo. On en a mis [cinq côte à côte](/clipping-tools), avec un calcul à faire sur tes chiffres."
+      ]
+    }
+  ],
+  "next": [
+    "/clipping-tools",
+    "clipper-un-podcast"
+  ]
+}

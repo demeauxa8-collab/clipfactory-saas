@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { SITE } from "@/lib/site";
+import { getLanding } from "@/content";
 import { Analytics } from "@/components/analytics";
 import "./globals.css";
 import "./product.css";
@@ -13,38 +14,30 @@ const inter = Inter({
   weight: ["400", "500", "600", "700"],
 });
 
+// What a page without its own texts says: the home's, in French, the master language.
+const home = getLanding("fr").meta;
+const shareImage = { url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name };
+
 export const metadata: Metadata = {
   other: { google: "notranslate" },
   metadataBase: new URL(SITE.url),
-  title: {
-    default: `${SITE.name} — AI clip maker for Shorts, Reels and TikToks`,
-    template: `%s · ${SITE.name}`,
-  },
-  description: SITE.shortDescription,
+  title: { default: home.title, template: `%s · ${SITE.name}` },
+  description: home.description,
   applicationName: SITE.name,
   authors: [{ name: SITE.founder }],
   creator: SITE.founder,
   publisher: SITE.name,
-  keywords: [...SITE.keywords],
   category: "Software",
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: "fr_FR",
     url: SITE.url,
     siteName: SITE.name,
-    title: `${SITE.name} — AI clip maker for Shorts, Reels and TikToks`,
-    description: SITE.longDescription,
-    images: [
-      { url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name },
-    ],
+    title: home.title,
+    description: home.description,
+    images: [shareImage],
   },
-  twitter: {
-    card: "summary_large_image",
-    title: SITE.name,
-    description: SITE.shortDescription,
-    creator: SITE.twitter,
-    images: ["/opengraph-image"],
-  },
+  twitter: { card: "summary_large_image", title: home.title, description: home.description, images: [shareImage] },
   robots: {
     index: true,
     follow: true,
@@ -69,8 +62,9 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   // French is the master language. Reading the URL here (headers()) would make
   // every marketing page dynamic, so English pages declare lang="en" on their
-  // own outermost element instead (SitePage, AppleEditAxis). A per-language
-  // root layout (route groups) can replace this once app/app is not in flux.
+  // own outermost element (SitePage, AppleEditAxis) and PageLanguage repeats it
+  // on <html>. A per-language root layout (route groups) can replace this once
+  // app/app is not in flux.
   return (
     // Browser auto-translation rewrites text nodes behind React, which then
     // crashes on the next update ("Application error: a client-side exception").

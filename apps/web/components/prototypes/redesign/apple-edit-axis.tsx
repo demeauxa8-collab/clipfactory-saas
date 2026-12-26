@@ -13,6 +13,7 @@ import {
 } from "motion/react";
 import Image from "next/image";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
+import { PageLanguage } from "@/components/site/page-language";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
@@ -28,29 +29,23 @@ import styles from "./apple-edit-axis.module.css";
 
 const SOURCE_DURATION_SECONDS = 18 * 60 + 42;
 
-// Text for each moment (label, quote, reason, breakdown labels) lives in
+// Text for each moment (label, quote, reason) lives in
 // content/landing.{fr,en}.json under `moments`, in this same order.
 const MOMENTS = [
   {
     id: "tension",
     atSeconds: 2 * 60 + 14,
-    score: 92,
     frame: "/media/podcast/frame-1.jpg",
-    breakdownScores: [94, 92, 86],
   },
   {
     id: "proof",
     atSeconds: 9 * 60 + 32,
-    score: 89,
     frame: "/media/podcast/frame-4.jpg",
-    breakdownScores: [88, 91, 96],
   },
   {
     id: "payoff",
     atSeconds: 16 * 60 + 5,
-    score: 86,
     frame: "/media/podcast/frame-6.jpg",
-    breakdownScores: [82, 90, 84],
   },
 ] as const;
 
@@ -69,14 +64,10 @@ function localizeMoments(copy: LandingCopy): EditAxisMoment[] {
     return {
       id: moment.id,
       atSeconds: moment.atSeconds,
-      score: moment.score,
       frame: moment.frame,
       label: text.label,
       quote: text.quote,
       reason: text.reason,
-      breakdown: moment.breakdownScores.map(
-        (score, scoreIndex) => [text.breakdown[scoreIndex] ?? "", score] as const,
-      ),
     };
   });
 }
@@ -573,6 +564,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
 
   return (
     <main id="main-content" className={styles.page} lang={locale}>
+      <PageLanguage locale={locale} />
       <section
         ref={heroRef}
         className={styles.hero}
@@ -810,7 +802,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               ease: [0.23, 1, 0.32, 1],
             }}
           >
-            <span className={styles.reasonScore}>{active.score}</span>
+            <span className={styles.reasonPlace}>{activeMoment + 1}</span>
             <AnimatePresence initial={false}>
               <motion.div
                 key={active.id}

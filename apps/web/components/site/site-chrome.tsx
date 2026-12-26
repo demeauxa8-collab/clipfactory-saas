@@ -3,7 +3,7 @@
 // the light closing block and the footer are the same objects everywhere.
 
 import { ArrowUpRight, Clock3 } from "lucide-react";
-import type { Metadata, Route } from "next";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
@@ -13,12 +13,12 @@ import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
 import {
   getLandingJson,
   getPages,
+  GUIDES_ROUTE,
   LOGIN_URL,
   otherSiteLocale,
   LEGAL_ROUTE_KEYS,
   SEO_ROUTES,
   SITE_ROUTES,
-  siteAlternates,
   START_URL,
   type SiteLocale,
   type SiteRouteKey,
@@ -26,54 +26,11 @@ import {
 import { SITE } from "@/lib/site";
 
 import kit from "./page-kit.module.css";
+import { PageLanguage } from "./page-language";
+
+export { pageMetadata, siteMetadata } from "@/lib/page-metadata";
 
 const href = (path: string) => path as Route;
-
-export function siteMetadata(
-  locale: SiteLocale,
-  key: SiteRouteKey,
-  meta: { title: string; description: string },
-): Metadata {
-  const alternates = siteAlternates(key, locale);
-  return {
-    title: meta.title,
-    description: meta.description,
-    alternates,
-    openGraph: {
-      type: "website",
-      siteName: SITE.name,
-      locale: locale === "fr" ? "fr_FR" : "en_US",
-      url: alternates.canonical,
-      title: `${meta.title} · ${SITE.name}`,
-      description: meta.description,
-      // A page-level openGraph replaces the layout's, so the card image is restated.
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
-    },
-  };
-}
-
-/** Metadata for a page that is not one of SITE_ROUTES (articles, guides). */
-export function pageMetadata(
-  locale: SiteLocale,
-  path: string,
-  meta: { title: string; description: string },
-  options: { article?: boolean; languages?: Record<string, string> } = {},
-): Metadata {
-  return {
-    title: meta.title,
-    description: meta.description,
-    alternates: { canonical: path, ...(options.languages ? { languages: options.languages } : {}) },
-    openGraph: {
-      type: options.article ? "article" : "website",
-      siteName: SITE.name,
-      locale: locale === "fr" ? "fr_FR" : "en_US",
-      url: path,
-      title: `${meta.title} · ${SITE.name}`,
-      description: meta.description,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
-    },
-  };
-}
 
 function BrandMark() {
   return (
@@ -218,8 +175,13 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           <span>{landing.footer.support}</span>
           {link("faq", pages.nav.faq)}
           {link("about", pages.nav.about)}
-          <Link href={href(SEO_ROUTES.guides)}>{landing.footer.guides}</Link>
-          {locale === "fr" ? <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link> : null}
+          <Link href={href(GUIDES_ROUTE[locale])}>{landing.footer.guides}</Link>
+          {locale === "fr" ? (
+            <>
+              <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link>
+              <Link href={href(SEO_ROUTES.clippingTools)}>{landing.footer.clippingTools}</Link>
+            </>
+          ) : null}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>
           <a href={`mailto:${SITE.contactEmail}`}>{landing.footer.contact}</a>
         </div>
@@ -262,6 +224,7 @@ export function SitePage({
   const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
     <div className={`${hero.page} ${kit.page}`} lang={locale}>
+      <PageLanguage locale={locale} />
       {routeKey && crumb ? (
         <BreadcrumbJsonLd
           items={[

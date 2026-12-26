@@ -1,0 +1,360 @@
+.table {
+  display: grid;
+}
+
+/* ── The two frames ── */
+
+.versions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.versions > button[aria-pressed] {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lit);
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 160ms ease-out;
+}
+
+.versions > [data-left] {
+  opacity: 0.42;
+}
+
+.versions > button:focus-visible {
+  border-radius: 18px;
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.screen {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 18px;
+  aspect-ratio: 9 / 16;
+  background: var(--well);
+}
+
+.screen::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: inherit;
+  content: "";
+}
+
+.versions > button[aria-pressed="true"] .screen::after {
+  border: 2px solid var(--blue);
+}
+
+.screen video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.name {
+  display: grid;
+  gap: 4px;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.name > span {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  margin-top: 4px;
+  padding: 0 14px;
+  border: 1px solid rgba(246, 246, 248, 0.24);
+  border-radius: 999px;
+  color: var(--lit);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: border-color 140ms ease-out;
+}
+
+.versions > button[aria-pressed="true"] .name > span {
+  border-color: transparent;
+  background: var(--kit-text);
+  color: #111113;
+}
+
+@media (hover: hover) {
+  .versions > button:hover {
+    opacity: 1;
+  }
+  .versions > button:hover .name > span {
+    border-color: rgba(246, 246, 248, 0.6);
+  }
+}
+
+.name svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+
+/* ── The story, written out in the order of each version ── */
+
+.words {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  padding: 24px 20px 28px;
+  border-top: 1px solid var(--kit-line-soft);
+}
+
+.words p {
+  margin: 0;
+  color: rgba(246, 246, 248, 0.78);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.words > p {
+  max-width: 34rem;
+}
+
+.words strong {
+  color: var(--lit);
+  font-weight: 640;
+}
+
+.scripts {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 16px;
+}
+
+.scripts > section {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  gap: 4px;
+  transition: opacity 160ms ease-out;
+}
+
+.scripts > [data-left] {
+  opacity: 0.5;
+}
+
+.scripts h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+
+.scripts section > p {
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.scripts ol {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The phrase on screen is lit, the others wait. Blue marks the strongest moment. */
+.scripts li > button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kit-muted);
+  font-size: 1rem;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scripts li > button[data-strong] {
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.scripts li > button[data-now] {
+  color: var(--lit);
+}
+
+@media (hover: hover) {
+  .scripts li > button:hover {
+    color: var(--lit);
+  }
+}
+
+/* ── Time ── */
+
+/* Blue is the strong moment here: the cursor stays white. */
+.time {
+  --grip: var(--kit-text);
+  --grip-ink: #111113;
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+  border-top: 1px solid var(--kit-line);
+}
+
+.time > .play {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--kit-text);
+  color: #111113;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+
+.play svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+
+.time > .play:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.time > p {
+  margin: 0;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+}
+
+@media (hover: hover) {
+  .time > .play:hover {
+    background: #fff;
+  }
+}
+
+.track {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: 8px;
+  height: 36px;
+}
+
+.track[data-of="2"] {
+  top: 4px;
+  height: 20px;
+}
+
+.track[data-of="2"][data-row="1"] {
+  top: 28px;
+}
+
+.track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-right: 2px;
+  border-radius: 6px;
+  background: rgba(246, 246, 248, 0.18) content-box;
+}
+
+.track i[data-now] {
+  background-color: rgba(246, 246, 248, 0.86);
+}
+
+.track i[data-strong] {
+  background-color: var(--blue);
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "versions words" "time time";
+  }
+  .versions {
+    grid-auto-columns: 288px;
+    grid-area: versions;
+    gap: 24px;
+    padding: 32px;
+  }
+  .words {
+    grid-area: words;
+    align-content: space-between;
+    gap: 32px;
+    padding: 32px 44px;
+    border-top: 0;
+    border-left: 1px solid var(--kit-line-soft);
+  }
+  .words > p {
+    font-size: 1.25rem;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+  }
+  .scripts {
+    gap: 32px;
+  }
+  .scripts section > p {
+    font-size: 1rem;
+  }
+  .scripts ol {
+    margin-top: 16px;
+  }
+  .scripts li > button {
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+  .time {
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 24px;
+    grid-area: time;
+    padding: 12px 44px 20px 32px;
+  }
+  .time > .play {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .time > p {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .time > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .versions > button[aria-pressed],
+  .scripts > section {
+    transition: none;
+  }
+}

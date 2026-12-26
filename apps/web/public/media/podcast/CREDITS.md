@@ -16,6 +16,10 @@ here anyway, and shown in the site footer.
 
 ## Derived files
 
+`mic-host.jpg` and `mic-guest.jpg` are two crops of `stage-wide.jpg` (cottonbro
+studio, Pexels License), cut on 2026-12-24. Nobody is in them: they carry the
+words of invented examples.
+
 `source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
 Cody Board photos above (same recording session), used by the hero film strip.
 

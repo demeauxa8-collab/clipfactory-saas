@@ -13,29 +13,37 @@ import * as React from "react";
 
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
 import type landing from "@/content/landing.fr.json";
+import type { SiteLocale } from "@/content/pages";
 
 import s from "./deliverable-bento.module.css";
 
 type DeliverableCopy = (typeof landing)["deliverable"];
-type Card = {
-  tag: string;
-  title: string;
-  body: string;
-  meta?: string;
-  sample?: string[];
-  checks?: string[];
-  result?: string;
-  criteria?: { name: string; weight: number }[];
-  reasonLabel?: string;
-  reason?: string;
-  note?: string;
+type Text = { tag: string; title: string; body: string };
+type Cards = [
+  Text & { meta: string },
+  Text & { sample: string[]; looks: string[]; looksAlt: string },
+  Text & { checks: string[]; result: string },
+  Text & VersionsCopy,
+];
+type VersionsCopy = {
+  choose: string;
+  versions: { text: string; alt: string; order: number[] }[];
+  kept: string;
+  keep: string;
+  order: string;
+  moments: string[];
+  note: string;
 };
 
 const RISE = {
   hide: { opacity: 0, y: 22 },
   show: { opacity: 1, y: 0 },
 };
-const EASE = [0.22, 1, 0.36, 1] as const;
+const SETTLE = { type: "spring", bounce: 0, duration: 0.42 } as const;
+
+/** Pictures made by the product's own renderer, from an invented story (see public/media/looks/CREDITS-guides.md). */
+const LOOKS = ["brut", "etiquettes", "surligne"];
+const picture = (locale: SiteLocale, name: string) => `/media/looks/${locale}/${name}.webp`;
 
 /** Plays a short finite sequence (0 → count) once the element scrolls into view. */
 function useSequence(count: number, stepMs: number, enabled: boolean) {
@@ -54,15 +62,35 @@ function useSequence(count: number, stepMs: number, enabled: boolean) {
   return { ref, step };
 }
 
-function CaptionLines({ lines, active }: { lines: string[]; active: number }) {
+/** The two versions of one clip: the kept one is lit, and its moments slide into their order. */
+function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale }) {
+  const [kept, setKept] = React.useState(0);
   return (
-    <p className={s.caption} aria-hidden="true">
-      {lines.map((line, index) => (
-        <span key={line} data-on={index === active ? "" : undefined}>
-          {line}
-        </span>
-      ))}
-    </p>
+    <div className={s.versions}>
+      <div className={s.pair} role="group" aria-label={copy.choose}>
+        {copy.versions.map((version, index) => (
+          <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} onClick={() => setKept(index)}>
+            <span className={s.thumb}>
+              <Image src={picture(locale, `open-${index + 1}`)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
+            </span>
+            <span className={s.versionText}>{version.text}</span>
+            <span className={s.versionState}>
+              {kept === index ? <Tick /> : null}
+              {kept === index ? copy.kept : copy.keep}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className={s.orderLabel}>{copy.order}</p>
+      <ol className={s.order}>
+        {copy.versions[kept].order.map((moment) => (
+          <motion.li key={moment} layout="position" transition={SETTLE}>
+            {copy.moments[moment]}
+          </motion.li>
+        ))}
+      </ol>
+      <p className={s.note}>{copy.note}</p>
+    </div>
   );
 }
 
@@ -76,26 +104,18 @@ function Tick() {
 
 export function DeliverableBento({
   copy,
-  frameAlt,
   locale,
+  frameAlt,
 }: {
   copy: DeliverableCopy;
+  locale: SiteLocale;
   /** Alt text of the photo used in the render preview card. */
   frameAlt: string;
-  /** Used to write percentages the way each language does ("26 %" / "26%"). */
-  locale: "fr" | "en";
 }) {
-  const percent = React.useMemo(() => new Intl.NumberFormat(locale, { style: "percent" }), [locale]);
   const reduceMotion = useReducedMotion();
   const animate = !reduceMotion;
-  const [frame, captions, checks, score] = copy.cards as unknown as Card[];
-  const sample = captions.sample ?? [];
-  const checkList = checks.checks ?? [];
-  const criteria = score.criteria ?? [];
-  const topWeight = Math.max(...criteria.map((criterion) => criterion.weight), 1);
-
-  const captionRun = useSequence(sample.length - 1, 620, animate);
-  const checkRun = useSequence(checkList.length, 420, animate);
+  const [frame, captions, checks, versions] = copy.cards as unknown as Cards;
+  const checkRun = useSequence(checks.checks.length, 420, animate);
 
   return (
     <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.7 }}>
@@ -134,7 +154,11 @@ export function DeliverableBento({
               />
               <span className={s.clipShade} aria-hidden="true" />
               <span className={s.chip}>9:16</span>
-              <CaptionLines lines={sample} active={sample.length - 1} />
+              <p className={s.caption} aria-hidden="true">
+                {captions.sample.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+              </p>
             </div>
             <div className={s.sheet}>
               <p className={s.tagRow}>
@@ -146,16 +170,23 @@ export function DeliverableBento({
             </div>
           </motion.article>
 
-          {/* B · captions, word-synced */}
+          {/* B · the three caption looks, as the renderer draws them */}
           <motion.article className={`${s.card} ${s.b}`} variants={RISE}>
             <div className={s.bText}>
               <span className={s.tag}>{captions.tag}</span>
               <h3 className={s.title}>{captions.title}</h3>
               <p className={s.body}>{captions.body}</p>
             </div>
-            <div className={s.bStage} ref={captionRun.ref}>
-              <CaptionLines lines={sample} active={captionRun.step} />
-            </div>
+            <ul className={s.looks} aria-label={captions.looksAlt}>
+              {captions.looks.map((name, index) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <span className={s.look}>
+                    <Image src={picture(locale, `words-${LOOKS[index]}`)} alt="" fill sizes="(min-width: 980px) 280px, 70vw" className={s.cover} />
+                  </span>
+                </li>
+              ))}
+            </ul>
           </motion.article>
 
           {/* C · checks that pass before delivery */}
@@ -165,7 +196,7 @@ export function DeliverableBento({
             <p className={s.body}>{checks.body}</p>
             <div ref={checkRun.ref}>
               <ul className={s.checks}>
-                {checkList.map((label, index) => {
+                {checks.checks.map((label, index) => {
                   const passed = index < checkRun.step;
                   return (
                     <li key={label} data-passed={passed ? "" : undefined}>
@@ -185,46 +216,18 @@ export function DeliverableBento({
                   );
                 })}
               </ul>
-              <p className={s.result} data-done={checkRun.step >= checkList.length ? "" : undefined}>
+              <p className={s.result} data-done={checkRun.step >= checks.checks.length ? "" : undefined}>
                 {checks.result}
               </p>
             </div>
           </motion.article>
 
-          {/* D · the score and its six criteria */}
+          {/* D · the two versions of one clip */}
           <motion.article className={`${s.card} ${s.d}`} variants={RISE}>
-            <span className={s.tag}>{score.tag}</span>
-            <p className={s.scoreValue} aria-hidden="true">
-              92<small>/100</small>
-            </p>
-            <h3 className={s.title}>{score.title}</h3>
-            <p className={s.body}>{score.body}</p>
-            {score.reason ? (
-              <figure className={s.reason}>
-                <figcaption>{score.reasonLabel}</figcaption>
-                <blockquote>{score.reason}</blockquote>
-              </figure>
-            ) : null}
-            <ul className={s.criteria}>
-              {criteria.map((criterion, index) => (
-                <li key={criterion.name}>
-                  <span className={s.criterionRow}>
-                    <span>{criterion.name}</span>
-                    <b>{percent.format(criterion.weight / 100)}</b>
-                  </span>
-                  <span className={s.bar} aria-hidden="true">
-                    <motion.i
-                      initial={animate ? { scaleX: 0 } : false}
-                      whileInView={{ scaleX: criterion.weight / topWeight }}
-                      viewport={{ once: true, margin: "0px 0px -14% 0px" }}
-                      transition={{ duration: 0.9, ease: EASE, delay: 0.25 + index * 0.06 }}
-                      style={animate ? undefined : { transform: `scaleX(${criterion.weight / topWeight})` }}
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className={s.note}>{score.note}</p>
+            <span className={s.tag}>{versions.tag}</span>
+            <h3 className={s.title}>{versions.title}</h3>
+            <p className={s.body}>{versions.body}</p>
+            <TwoVersions copy={versions} locale={locale} />
           </motion.article>
         </motion.div>
       </section>

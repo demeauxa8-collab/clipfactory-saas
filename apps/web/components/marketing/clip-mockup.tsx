@@ -1,8 +1,6 @@
 /* eslint-disable react/no-unknown-property */
 import { cn } from "@/lib/utils";
 
-type Score = { label: string; value: number };
-
 /**
  * Visual mockup of a generated clip card. Used in the hero and on /features.
  * Not a real video — just a static styled preview so the user grasps the output
@@ -11,22 +9,12 @@ type Score = { label: string; value: number };
 export function ClipMockup({
   title = "He lost 50k because of this",
   hook = "It took him three months to admit it.",
-  total = 87,
-  scores = [
-    { label: "Hook", value: 92 },
-    { label: "Emotion", value: 80 },
-    { label: "Visual", value: 88 },
-    { label: "Fit", value: 90 },
-    { label: "Editing", value: 75 },
-  ],
   duration = "0:34",
   segments,
   className,
 }: {
   title?: string;
   hook?: string;
-  total?: number;
-  scores?: Score[];
   duration?: string;
   segments?: { role: string; range: string }[];
   className?: string;
@@ -56,7 +44,7 @@ export function ClipMockup({
           </div>
         </div>
 
-        {/* Right column: title + total score */}
+        {/* Right column: title and the moments it keeps */}
         <div className="min-w-0 flex-1">
           <p className="text-xs uppercase tracking-wider tabular-nums text-[var(--color-muted-foreground)]">
             Clip 1 · {duration}
@@ -78,42 +66,8 @@ export function ClipMockup({
               ))}
             </ol>
           )}
-
-          <div className="mt-4 flex items-center gap-3">
-            <div className="flex-1">
-              <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                <span>Virality score</span>
-                <span className="font-mono tabular-nums text-[var(--color-foreground)]">{total}/100</span>
-              </div>
-              <div className="mt-1.5 h-px w-full bg-[var(--color-border)]" aria-hidden="true">
-                <div
-                  className="h-px rounded-full bg-[var(--color-brand)]"
-                  style={{ width: `${total}%` }}
-                />
-              </div>
-            </div>
-          </div>
         </div>
       </div>
-
-      <dl className="mt-5 grid grid-cols-5 gap-2 border-t border-[var(--color-border)] pt-4 text-xs">
-        {scores.map((s) => (
-          <div key={s.label}>
-            <dt className="text-[10px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-              {s.label}
-            </dt>
-            <dd className="mt-1 flex items-center gap-1.5">
-              <span className="font-mono font-semibold tabular-nums">{s.value}</span>
-              <span aria-hidden="true" className="h-px flex-1">
-                <span
-                  className="block h-px rounded-full bg-[var(--color-brand)]"
-                  style={{ width: `${s.value}%` }}
-                />
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

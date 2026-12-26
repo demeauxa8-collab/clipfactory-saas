@@ -7,7 +7,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/app", "/admin", "/auth", "/api", "/login", "/preview"],
+        // /login is not listed: a search engine has to open it to read that it must stay out of the results.
+        disallow: ["/app$", "/app/", "/app?", "/admin", "/auth", "/api", "/preview"],
       },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,

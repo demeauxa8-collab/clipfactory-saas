@@ -12,7 +12,6 @@ const clips = [
     number: "01",
     title: "The opening tension",
     range: "02:14 to 02:39",
-    fitScore: 92,
     objectPosition: "74% center",
     rationale:
       "Starts on the clearest disagreement, then lands the line that reframes the campaign for this audience.",
@@ -22,7 +21,6 @@ const clips = [
     number: "02",
     title: "Proof before promise",
     range: "08:06 to 08:34",
-    fitScore: 88,
     objectPosition: "66% center",
     rationale:
       "Pairs the concrete example with the line that makes the campaign message credible.",
@@ -32,7 +30,6 @@ const clips = [
     number: "03",
     title: "The earned reveal",
     range: "12:47 to 13:05",
-    fitScore: 84,
     objectPosition: "82% center",
     rationale:
       "Holds the answer until the final beat, so the edit earns its conclusion.",
@@ -339,11 +336,8 @@ export function FilmLab() {
               tabIndex={0}
             >
               <div className={styles.scoreBlock}>
-                <span>Campaign fit</span>
-                <strong>
-                  {selectedClip.fitScore}
-                  <small>/100</small>
-                </strong>
+                <span>Moment</span>
+                <strong>{selectedClip.number}</strong>
               </div>
               <div className={styles.rationaleBlock}>
                 <span>Why this cut</span>

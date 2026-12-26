@@ -1,0 +1,104 @@
+/* The panel around every demo. Same surface as the home page's editing table:
+   raised ground, hairline, 28px corners. */
+
+.stage {
+  --lit: var(--kit-text);
+  /* Left out, still readable: 4.9:1 on the raised ground. */
+  --dim: rgba(246, 246, 248, 0.5);
+  --blue: var(--kit-accent);
+  --well: #0b0c0e;
+  position: relative;
+  /* `clip`, not `hidden`: the time line inside still sticks to the screen. */
+  overflow: clip;
+  border: 1px solid var(--kit-line);
+  border-radius: 28px;
+  background: var(--kit-raised);
+}
+
+.bar {
+  display: grid;
+  gap: 20px;
+  padding: 24px 20px 20px;
+  border-bottom: 1px solid var(--kit-line-soft);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.label {
+  margin: 8px 0 0;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* ── Ready-made examples ── */
+
+.presets {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--kit-line);
+  border-radius: 14px;
+  background: var(--well);
+}
+
+.presets > button[aria-pressed] {
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out;
+}
+
+.presets > button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--lit);
+}
+
+.presets > button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .presets > button:hover {
+    color: var(--lit);
+  }
+}
+
+@media (min-width: 720px) {
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 32px;
+    padding: 24px 24px 24px 32px;
+  }
+  .presets > button[aria-pressed] {
+    min-height: 38px;
+    padding-inline: 16px;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presets > button[aria-pressed] {
+    transition: none;
+  }
+}

@@ -1,9 +1,11 @@
 import { ImageResponse } from "next/og";
 
+import { euros } from "@/content/fill";
+import { PLANS } from "@/content/plans";
 import { SITE } from "@/lib/site";
 
 export const runtime = "edge";
-export const alt = `${SITE.name} — Un lien. Le montage d’un pro.`;
+export const alt = `${SITE.name} : un lien, le montage d’un pro.`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -47,7 +49,7 @@ export default function OgImage() {
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 24, color: "#9b9ba1" }}>
-          <div style={{ display: "flex" }}>À partir de 29 € par mois</div>
+          <div style={{ display: "flex" }}>{PLANS.starter.clips} clips par mois, {euros(PLANS.starter.price, "fr")}</div>
           <div style={{ display: "flex", color: "#f6f6f8" }}>{host}</div>
         </div>
       </div>

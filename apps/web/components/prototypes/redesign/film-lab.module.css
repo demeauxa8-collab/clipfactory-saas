@@ -699,14 +699,6 @@
   line-height: 0.85;
 }
 
-.scoreBlock small {
-  margin-left: 4px;
-  color: var(--bone-dim);
-  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  font-size: 0.64rem;
-  letter-spacing: 0;
-}
-
 .rationaleBlock p {
   margin: 0;
   color: var(--bone-dim);

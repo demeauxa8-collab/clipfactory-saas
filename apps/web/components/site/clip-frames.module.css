@@ -1,0 +1,34 @@
+/* Set --lit and --unlit where the frames are used. A parent carrying
+   `data-waiting` keeps them unlit until it is on screen. */
+
+.frames {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, var(--frame, 1fr)));
+  gap: var(--frame-gap, 4px);
+}
+
+.frames i {
+  aspect-ratio: 9 / 16;
+  border-radius: 3px;
+  background: var(--unlit, rgba(17, 17, 20, 0.1));
+  transition: background-color 260ms ease-out;
+}
+
+.frames i[data-lit] {
+  background: var(--lit, currentColor);
+}
+
+:global([data-waiting]) .frames i[data-lit] {
+  background: var(--unlit, rgba(17, 17, 20, 0.1));
+}
+
+.frames[data-open] i {
+  border: 1px dashed var(--open, rgba(17, 17, 20, 0.28));
+  background: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frames i {
+    transition: none;
+  }
+}

@@ -1,0 +1,246 @@
+/* What goes in on the left, what comes out on the right. Lit: kept. Grey: to be
+   sorted. Hollow: may come out, by the tool's own table. */
+
+.table {
+  display: grid;
+}
+
+.fields {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  padding: 24px 20px 28px;
+}
+
+.length {
+  display: grid;
+  gap: 8px;
+}
+
+.length > span,
+.count > span {
+  color: var(--kit-muted);
+  font-size: 1rem;
+}
+
+.length strong {
+  font-size: 3.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 640;
+  letter-spacing: -0.065em;
+  line-height: 1;
+}
+
+.length small {
+  color: var(--kit-muted);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.length .longer {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+
+.length input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.length input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), rgba(246, 246, 248, 0.16) 0);
+}
+
+.length input::-moz-range-track {
+  height: 6px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), rgba(246, 246, 248, 0.16) 0);
+}
+
+.length input::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lit);
+  appearance: none;
+}
+
+.length input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--lit);
+}
+
+.length input:focus-visible {
+  border-radius: 14px;
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.count {
+  display: grid;
+  gap: 12px;
+}
+
+.result {
+  display: grid;
+  border-top: 1px solid var(--kit-line);
+}
+
+.tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 8px 24px;
+  padding: 24px 20px 28px;
+}
+
+.tool + .tool {
+  border-top: 1px solid var(--kit-line-soft);
+}
+
+.tool h3 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+
+.tool h3 span {
+  display: block;
+  margin-top: 8px;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.tool > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--kit-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.tool > .cost {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--lit);
+  font-size: 2.375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 640;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.tool > .gives {
+  color: var(--lit);
+  font-size: 1.125rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+
+.frames {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 8px;
+}
+
+.frames i {
+  width: 22px;
+  border-radius: 6px;
+  aspect-ratio: 9 / 16;
+  transition:
+    background-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+
+.frames [data-state="sure"] {
+  background: rgba(246, 246, 248, 0.34);
+}
+
+.frames [data-state="maybe"] {
+  box-shadow: inset 0 0 0 1px rgba(246, 246, 248, 0.34);
+}
+
+.frames [data-state="none"] {
+  box-shadow: inset 0 0 0 1px rgba(246, 246, 248, 0.08);
+}
+
+.frames [data-state="kept"] {
+  background: var(--blue);
+}
+
+.pair {
+  display: flex;
+  gap: 2px;
+}
+
+.pair + .pair {
+  margin-left: 10px;
+}
+
+.verdict {
+  margin: 0;
+  padding: 20px 20px 24px;
+  border-top: 1px solid var(--kit-line-soft);
+  font-size: 1.125rem;
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.verdict .aside {
+  color: var(--kit-muted);
+  font-weight: 500;
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  .fields {
+    gap: 44px;
+    padding: 36px 32px;
+  }
+  .result {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-top: 0;
+    border-left: 1px solid var(--kit-line-soft);
+  }
+  .tool {
+    padding: 36px 32px 32px;
+  }
+  .tool + .tool {
+    border-top: 0;
+    border-left: 1px solid var(--kit-line-soft);
+  }
+  .verdict {
+    grid-column: 1 / -1;
+    padding: 24px 32px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frames i {
+    transition: none;
+  }
+}
