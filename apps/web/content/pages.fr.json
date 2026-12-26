@@ -121,7 +121,8 @@
           "Le cadrage suit la personne qui parle, même à deux micros.",
           "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
-        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}"
+        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}",
+        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast)."
       },
       {
         "id": "agences",
@@ -134,7 +135,8 @@
           "{{#twoVersions}}Deux versions à proposer au client pour chaque clip.{{/twoVersions}}",
           "Aucun clip faible ajouté pour faire le compte."
         ],
-        "limit": "À savoir : les vidéos passent l’une après l’autre, et il n’y a pas encore d’espace d’équipe."
+        "limit": "À savoir : les vidéos passent l’une après l’autre, et il n’y a pas encore d’espace d’équipe.",
+        "read": "Pour ta prochaine campagne : [un brief de clipping rempli, à copier](/guides/brief-campagne-de-clipping)."
       },
       {
         "id": "clippeurs",
@@ -147,7 +149,8 @@
           "{{#twoVersions}}Deux débuts par clip, pour garder le plus fort.{{/twoVersions}}",
           "Des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
         ],
-        "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens."
+        "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens.",
+        "read": "Avant de choisir une campagne : [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping), ses règles et ses plafonds."
       }
     ]
   },
@@ -289,7 +292,7 @@
         "group": "Semaine",
         "groups": 4,
         "columns": 3,
-        "body": "Un live par semaine, dont elle met le meilleur passage sur YouTube. Jusqu’à trois clips en sortent, et elle en poste un tous les deux jours."
+        "body": "Un live par semaine, dont elle met le meilleur passage sur YouTube. Elle [transforme la vidéo en Shorts](/guides/transformer-une-video-youtube-en-shorts), trois au plus, et en poste un tous les deux jours."
       },
       {
         "who": "Loïs, clippeur",
@@ -297,7 +300,7 @@
         "group": "Campagne",
         "groups": 2,
         "columns": 6,
-        "body": "Deux campagnes en même temps, le soir. Six clips pour chacune, relus avec le brief sous les yeux."
+        "body": "Deux campagnes en même temps, le soir. Avant de s’engager, il a regardé [ce qu’une campagne de clipping peut verser](/guides/gagner-de-l-argent-avec-le-clipping). Six clips pour chacune, relus avec le brief sous les yeux."
       },
       {
         "who": "Wassila, à la tête d’une agence",
@@ -305,7 +308,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Quatre clients, neuf clips chacun. {{#twoVersions}}Elle choisit la version, la télécharge et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle télécharge les clips et les envoie au client.{{/twoVersions}}"
+        "body": "Quatre clients, neuf clips et [un brief de campagne](/guides/brief-campagne-de-clipping) pour chacun. {{#twoVersions}}Elle choisit la version, la télécharge et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle télécharge les clips et les envoie au client.{{/twoVersions}}"
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -327,7 +330,7 @@
       },
       {
         "title": "Tes vidéos",
-        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus et donne trois clips au plus."
+        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus et donne trois clips au plus. Ton épisode est plus long ? Commence par [trouver le bon passage d’un podcast](/guides/clipper-un-podcast#reperer)."
       }
     ]
   },
@@ -366,7 +369,7 @@
           {
             "id": "brief",
             "q": "Faut-il écrire un brief ?",
-            "a": "{{#autoCampaign}}Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents.{{/autoCampaign}}{{^autoCampaign}}Non, mais ça aide. Sans brief, ClipFactory choisit d’après la vidéo seule. Avec un brief, il sait à qui tu parles et ce qu’il faut éviter : deux briefs différents donnent des clips différents.{{/autoCampaign}}"
+            "a": "{{#autoCampaign}}Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents.{{/autoCampaign}}{{^autoCampaign}}Non, mais ça aide. Sans brief, ClipFactory choisit d’après la vidéo seule. Avec un brief, il sait à qui tu parles et ce qu’il faut éviter : deux briefs différents donnent des clips différents.{{/autoCampaign}} Voici [un exemple de brief de campagne, à copier](/guides/brief-campagne-de-clipping)."
           }
         ]
       },
@@ -381,7 +384,7 @@
           {
             "id": "nombre",
             "q": "Combien de clips vais-je recevoir ?",
-            "a": "Trois au plus par vidéo. Si elle ne contient qu’un bon moment, tu en reçois un. Si elle n’en contient aucun, ClipFactory te le dit et rien n’est décompté."
+            "a": "Trois au plus par vidéo. Si elle ne contient qu’un bon moment, tu en reçois un. Si elle n’en contient aucun, ClipFactory te le dit et rien n’est décompté. Pour repérer toi-même un bon moment, vois [où couper dans un podcast](/guides/clipper-un-podcast)."
           },
           {
             "id": "styles",
@@ -396,7 +399,7 @@
           {
             "id": "modifier",
             "q": "Puis-je modifier un clip ?",
-            "a": "Pas encore dans ClipFactory. {{#twoVersions}}Tu télécharges la version que tu gardes, puis tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, puis tu le retouches{{/twoVersions}} dans ton outil de montage."
+            "a": "Pas encore dans ClipFactory. {{#twoVersions}}Tu télécharges la version que tu gardes, puis tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, puis tu le retouches{{/twoVersions}} dans ton outil de montage. Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
           }
         ]
       },
@@ -407,6 +410,11 @@
             "id": "decompte",
             "q": "Comment sont comptés les clips ?",
             "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}."
+          },
+          {
+            "id": "opusclip",
+            "q": "{{#opusclipPage}}Quelle différence avec OpusClip ?{{/opusclipPage}}",
+            "a": "OpusClip décompte les minutes de la vidéo que tu donnes. ClipFactory décompte les clips qu’il te livre. On a mis [OpusClip et ClipFactory côte à côte, sur la même vidéo](/alternative-opusclip) : les prix, leur date, et dans quel cas rester chez eux."
           },
           {
             "id": "echec",
@@ -426,7 +434,7 @@
           {
             "id": "mineur",
             "q": "J’ai moins de 18 ans, je peux prendre un plan ?",
-            "a": "C’est à un parent de choisir le plan et de payer."
+            "a": "C’est à un parent de choisir le plan et de payer. Et si tu veux [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans), chaque programme a aussi son âge minimum."
           },
           {
             "id": "pro",

@@ -88,11 +88,18 @@ test("every link of the texts leads somewhere", () => {
     ...[...GUIDES.fr.guides, ...GUIDES.en.guides].map((guide) => guidePath(guide.slug)),
     "/login",
   ]);
-  const links = articles.flatMap((copy) =>
-    strings(copy).flatMap((text) => (text.startsWith("/") ? [text] : [...text.matchAll(/\]\((\/[^)]*)\)/g)].map((match) => match[1]!))),
+  const sections = new Map([
+    ...[...GUIDES.fr.guides, ...GUIDES.en.guides].map((guide) => [guidePath(guide.slug), guide.sections] as const),
+    ...Object.entries(SEO_ROUTES).map(([key, path]) => [path, SEARCH_PAGES[key as keyof typeof SEO_ROUTES].sections] as const),
+  ]);
+  const texts = WRITTEN.flatMap(([locale, written]) => strings(fillPage(written, siteFacts(locale), locale)));
+  const links = [...texts, ...strings(articles)].flatMap((text) =>
+    /^\/(\S|$)/.test(text) ? [text] : [...text.matchAll(/\]\((\/[^)]*)\)/g)].map((match) => match[1]!),
   );
   for (const link of new Set(links)) {
     const [path] = link.split(/[?#]/) as [string];
+    const [, anchor] = link.split("#");
+    if (anchor) assert.ok(sections.get(path)?.some((section) => section.id === anchor), `${link}: no such section`);
     if (path.startsWith("/media/looks/")) assert.ok(existsSync(`${WEB}public${path}/a-brut.mp4`), `${link}: no clips there`);
     else assert.ok(known.has(path) || existsSync(`${WEB}public${path}`), `${link} leads nowhere`);
     if (path === "/login") assert.ok([path, START_URL].includes(link), `${link} is not where a newcomer starts`);

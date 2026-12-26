@@ -251,7 +251,7 @@
   margin: 28px 0 0;
 }
 
-.page .note a {
+.page :is(.note, .body, .faqItem p) a {
   color: var(--lit);
   text-decoration: underline;
   text-decoration-color: rgba(246, 246, 248, 0.42);

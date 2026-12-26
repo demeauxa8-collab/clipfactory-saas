@@ -28,6 +28,7 @@ import * as React from "react";
 import styles from "./edit-axis-story.module.css";
 import { DeliverableBento } from "@/components/site/deliverable-bento";
 import { PricingPlans } from "@/components/site/pricing-plans";
+import { LIVE } from "@/content/launch";
 import { getPages, GUIDES_ROUTE, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
 import { SITE } from "@/lib/site";
 import { useLandingCopy } from "./landing-copy";
@@ -1058,6 +1059,7 @@ function ClosingSection({
               <>
                 <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link>
                 <Link href={SEO_ROUTES.clippingTools as Route}>{copy.footer.clippingTools}</Link>
+                {LIVE.opusclipPage ? <Link href={SEO_ROUTES.opusclip as Route}>{copy.footer.opusclip}</Link> : null}
               </>
             ) : null}
             <Link href={signInHref}>{copy.nav.signIn}</Link>
