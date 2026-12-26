@@ -1,16 +1,15 @@
 // The themes of the signed-in app. Their colours are in app/workspace-themes.css.
 
-/** In the order they are offered. */
-export const APP_THEMES = ["blanc", "encre", "petrole", "montage"] as const;
+export const APP_THEMES = ["montage", "encre", "bleu", "petrole"] as const;
 export type AppTheme = (typeof APP_THEMES)[number];
-export const DEFAULT_THEME: AppTheme = "blanc";
+export const DEFAULT_THEME: AppTheme = "encre";
 
 /** Colour of the browser's own bar: --color-surface of each theme, the top bar's ground. */
 export const BROWSER_BAR: Record<AppTheme, string> = {
-  blanc: "#ffffff",
-  encre: "#ffffff",
-  petrole: "#ffffff",
   montage: "#2c2d31",
+  encre: "#ffffff",
+  bleu: "#ffffff",
+  petrole: "#ffffff",
 };
 
 export function isAppTheme(value: unknown): value is AppTheme {

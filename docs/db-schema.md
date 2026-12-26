@@ -160,7 +160,7 @@ Appliquée en 2026-05-22.
 
 ### `profiles.app_theme` (`20261222140000_profile_app_theme.sql`)
 
-`text`, nullable, `blanc | encre | petrole | montage`. `null` : la question n'a jamais été posée.
+`text`, nullable, `montage | encre | bleu | petrole`. `null` : la question n'a jamais été posée.
 Lecture par le profil, écriture par `PUT /me/theme` seulement : les clients n'ont aucun droit
 d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
 

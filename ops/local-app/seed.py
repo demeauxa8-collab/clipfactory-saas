@@ -307,4 +307,4 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
         if n % 4:
             await video(user, name, campaign_id=extra, hours=900 + n * 40, clips=2, **shop)
     # Everyone has picked a theme, except the first sign-in: /app asks it there.
-    await conn.execute("update profiles set app_theme = 'blanc' where email not like 'new@%'")
+    await conn.execute("update profiles set app_theme = 'encre' where email not like 'new@%'")
