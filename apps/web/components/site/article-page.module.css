@@ -581,6 +581,25 @@
   line-height: 1.45;
 }
 
+/* The app is white and the page is not: the picture is the one lit thing around. */
+.screen {
+  margin: 32px 0;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+}
+
+.screen figcaption {
+  margin-top: 12px;
+  color: var(--kit-muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
 /* Four phones, four mistakes. */
 .section > .shots {
   display: grid;
@@ -1239,6 +1258,7 @@
   .section > .answers,
   .section > .cuts,
   .section > .photo,
+  .section > .screen,
   .section > .shots,
   .section > .wide {
     grid-column: 1 / -1;
@@ -1247,7 +1267,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
   }
-  .section > :is(.take, .answers, .cuts, .photo, .shots, .wide) {
+  .section > :is(.take, .answers, .cuts, .photo, .screen, .shots, .wide) {
     margin-block: 32px 12px;
   }
   .cuts li {

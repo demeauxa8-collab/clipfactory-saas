@@ -20,6 +20,8 @@ export type ArticleBlock =
   | { cuts: { strong: number; rows: { preset: string; text: string }[] } }
   /** The photograph, with the part a vertical frame keeps. `at`: centre of the frame, in % of the width. */
   | { frame: { at: number; alt: string; caption: string } }
+  /** A real screen of the app: public/media/app/<screen>-wide.webp, and <screen>-phone.webp under 700 px. */
+  | { screen: { name: string; alt: string; caption: string } }
   /** Vertical frames side by side, each with what is wrong in it. */
   | { shots: Shot[] }
   /** The source itself: what the vertical frame keeps is lit, what it leaves out is dim. */

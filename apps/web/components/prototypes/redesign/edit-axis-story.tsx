@@ -20,7 +20,7 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 import * as React from "react";
@@ -110,6 +110,9 @@ function Reveal({
     </motion.div>
   );
 }
+
+/** The picture at the size of a track segment, on a sharp screen: the whole photograph weighs five times as much. */
+const small = (src: string) => getImageProps({ src, alt: "", width: 320, height: 270 }).props.src;
 
 function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
   const copy = useLandingCopy();
@@ -342,7 +345,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
               >
                 <span
                   style={{
-                    backgroundImage: `url(${moment.frame})`,
+                    backgroundImage: `url("${small(moment.frame)}")`,
                   }}
                 />
                 <small>{moment.label}</small>

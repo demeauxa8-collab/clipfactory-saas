@@ -276,6 +276,13 @@
               "**Regarde et choisis.**{{#twoVersions}} Deux versions par histoire{{#threeStyles}}, trois styles d’écriture{{/threeStyles}}.{{/twoVersions}}",
               "**Télécharge** le MP4 : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane avec un abonnement."
             ]
+          },
+          {
+            "screen": {
+              "name": "{{#twoVersions}}choisir-deux{{/twoVersions}}{{^twoVersions}}choisir-un{{/twoVersions}}",
+              "alt": "{{#twoVersions}}L’écran de ClipFactory où tu choisis : les deux versions du clip côte à côte, chacune avec son bouton « Garder »{{/twoVersions}}{{^twoVersions}}L’écran de ClipFactory où tu choisis : le clip, avec le bouton « Garder ce clip »{{/twoVersions}}, et à droite ce qui est dit, minute par minute.",
+              "caption": "L’étape 4, telle que tu la verras. L’épisode est inventé."
+            }
           }
         ]
       },
