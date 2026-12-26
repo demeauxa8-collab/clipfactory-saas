@@ -60,3 +60,12 @@ def test_real_pairs_that_do_not_exist_are_refused_before_the_first_video(tmp_pat
     pairs = tmp_path / "pairs.txt"
     pairs.write_text("two clips")
     assert Settings(**base | {"editor_pairs_file": str(pairs)}).editor_pairs_file == str(pairs)
+
+
+def test_a_refused_setting_is_named_and_its_value_never_shown():
+    base = get_settings().model_dump() | {"database_url": "postgresql://worker:hunter2@db"}
+    for wrong in ({"editor_pairs_file": "/nowhere"}, {"min_free_disk_gb": "hunter2"}):
+        with pytest.raises(ValueError) as refused:
+            Settings(**base | wrong)
+        assert next(iter(wrong)) in str(refused.value).lower()
+        assert "hunter2" not in str(refused.value) and "postgresql" not in str(refused.value)
