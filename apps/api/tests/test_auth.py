@@ -1,6 +1,10 @@
 """Who a request speaks for: nothing but Supabase may say it."""
 
 import asyncio
+import base64
+import hashlib
+import hmac
+import json
 import time
 from types import SimpleNamespace
 
@@ -31,7 +35,20 @@ def project(monkeypatch):
 def token(key, algorithm: str, **claims) -> str:
     claims = {"sub": "someone", "email": "someone@example.com", "aud": "authenticated",
               "exp": int(time.time()) + 60, **claims}
-    return jwt.encode({k: v for k, v in claims.items() if v is not None}, key, algorithm)
+    claims = {k: v for k, v in claims.items() if v is not None}
+    if algorithm == "HS256" and isinstance(key, str):
+        return forged(key, claims)
+    return jwt.encode(claims, key, algorithm)
+
+
+def forged(secret: str, claims: dict) -> str:
+    """Signed by hand, as a forger does: the library may refuse to sign with a poor secret."""
+    def part(raw: bytes) -> bytes:
+        return base64.urlsafe_b64encode(raw).rstrip(b"=")
+
+    said = part(b'{"alg":"HS256","typ":"JWT"}') + b"." + part(json.dumps(claims).encode())
+    seal = hmac.new(secret.encode(), said, hashlib.sha256).digest()
+    return (said + b"." + part(seal)).decode()
 
 
 @pytest.mark.parametrize(("key", "algorithm"), [(OURS, "ES256"), (SHARED, "HS256")])
