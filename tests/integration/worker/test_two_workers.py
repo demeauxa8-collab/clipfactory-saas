@@ -103,6 +103,7 @@ async def test_every_video_is_made_once_and_as_many_at_a_time_as_there_are_worke
     videos = [await somebody_with_a_video(db_pool, n) for n in range(12)]
     making, made, most, lost = set(), [], [], []
     first, all_chose = iter(range(workers)), asyncio.Barrier(workers)
+    early, all_busy = iter(range(workers)), asyncio.Barrier(workers)
 
     async def make(pool, job_id, *, attempt_journal):
         if next(first, None) is not None:
@@ -112,7 +113,8 @@ async def test_every_video_is_made_once_and_as_many_at_a_time_as_there_are_worke
             return "not_queued"
         making.add(job_id)
         most.append(len(making))
-        await asyncio.sleep(0.05)
+        if next(early, None) is not None:
+            await all_busy.wait()  # none ends its first video before each has one
         await end(pool, job_id, "completed")
         making.remove(job_id)
         made.append(job_id)

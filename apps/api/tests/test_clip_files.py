@@ -220,7 +220,10 @@ def poster_rows(monkeypatch, status: int | None):
     class Connection:
         async def fetch(self, sql, ids, user_id):
             assert "user_id = $2" in sql and user_id == "user-1"
-            return [{"id": clip_id, "r2_key": "clips/0.mp4"} for clip_id in ids]
+            return [
+                {"id": clip_id, "r2_key": "clips/0.mp4", "other_key": "clips/0b.mp4"}
+                for clip_id in ids
+            ]
 
     class Acquired:
         async def __aenter__(self):
@@ -238,9 +241,15 @@ def poster_rows(monkeypatch, status: int | None):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("status", "url"), [(None, "signed:clips/0.jpg"), (404, None), (403, None), (500, None)]
+    ("status", "stills"),
+    [
+        (None, ("signed:clips/0.jpg", "signed:clips/0b.jpg")),
+        (404, (None, None)),
+        (403, (None, None)),
+        (500, (None, None)),
+    ],
 )
-async def test_a_missing_poster_or_a_storage_outage_gives_null(monkeypatch, status, url):
+async def test_a_missing_poster_or_a_storage_outage_gives_null(monkeypatch, status, stills):
     poster_rows(monkeypatch, status)
     answer = await clips.clip_posters([uuid4()], USER)
-    assert [poster.poster_url for poster in answer.posters] == [url]
+    assert [(poster.poster_url, poster.other_url) for poster in answer.posters] == [stills]

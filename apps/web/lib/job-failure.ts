@@ -73,6 +73,11 @@ const NEEDS_ANOTHER_VIDEO = new Set([
 ]);
 const NEEDS_A_PLAN = new Set(["no_active_subscription", "insufficient_credits"]);
 
+/** Ended without the clips asked for, or without all of them: its page says why. */
+export function fellShort({ status, error_code }: { status: string; error_code: string | null }): boolean {
+  return status === "failed" || status === "canceled" || error_code === "clips_missing";
+}
+
 /** What gets the customer their clips after a failure. */
 export function nextStep(code: string | null | undefined): "relaunch" | "another_video" | "plan" {
   if (NEEDS_ANOTHER_VIDEO.has(code ?? "")) return "another_video";
