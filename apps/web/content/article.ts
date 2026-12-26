@@ -18,12 +18,12 @@ export type ArticleBlock =
   | { answers: { head: [string, string, string]; rows: { said: string; reply: string; todo: string; ok: boolean }[] } }
   /** Two of the page's own cuts on one scale, with where the strongest sentence falls. */
   | { cuts: { strong: number; rows: { preset: string; text: string }[] } }
-  /** The photograph, with the parts vertical frames keep. `at`: centre of each frame, in % of the width. */
-  | { frame: { at: number[]; alt: string; caption: string } }
+  /** The photograph, with the part a vertical frame keeps. `at`: centre of the frame, in % of the width. */
+  | { frame: { at: number; alt: string; caption: string } }
   /** Vertical frames side by side, each with what is wrong in it. */
   | { shots: Shot[] }
-  /** What a machine gets wrong, drawn on the source: the frame is lit, what it leaves out is dim. */
-  | { misses: Miss[] }
+  /** The source itself: what the vertical frame keeps is lit, what it leaves out is dim. */
+  | { scenes: Scene[] }
   /** Delays on one scale of days, shortest first. `wait`: days added before the money moves. */
   | { delays: { label: string; days: number; wait?: number; text: string }[] }
   /** What to check before posting. */
@@ -45,14 +45,13 @@ export type Shot = {
   note: string;
 };
 
-export type Miss = { title: string; note: string } & (
+export type Scene = { title: string; note: string } & (
   | {
       /** Which photograph, and the centre of the frame on it, in %. */
       photo: "stage" | "studio";
       at: number;
-      /** What the frame leaves out, written over it: `outsideAt` is its place, in %. */
-      outside: string;
-      outsideAt: number;
+      /** What the frame leaves out, named where it stands, in %. */
+      outside?: { text: string; at: number };
     }
   /** Burned-in words, and the one that is misspelt, underlined like in any editor. */
   | { said: string; wrong: string }

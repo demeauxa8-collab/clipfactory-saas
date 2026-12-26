@@ -284,20 +284,24 @@
         "blocks": [
           "Une IA se trompe sans prévenir. Voilà où regarder avant de poster.",
           {
-            "misses": [
+            "scenes": [
               {
                 "photo": "stage",
                 "at": 73,
-                "outside": "La voix",
-                "outsideAt": 33,
+                "outside": {
+                  "text": "La voix",
+                  "at": 33
+                },
                 "title": "Le mauvais visage",
                 "note": "Deux personnes dans le même plan : il a pris celle qui écoute."
               },
               {
                 "photo": "studio",
                 "at": 16,
-                "outside": "Sa main",
-                "outsideAt": 48,
+                "outside": {
+                  "text": "Sa main",
+                  "at": 48
+                },
                 "title": "Le geste hors cadre",
                 "note": "Il a suivi le visage, et la main sort de l’image."
               },

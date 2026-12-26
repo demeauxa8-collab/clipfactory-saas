@@ -440,9 +440,7 @@
             "Une vidéo YouTube est en largeur, un clip est en hauteur. Deux personnes face à face n’y tiennent pas.",
             {
               "frame": {
-                "at": [
-                  33.5
-                ],
+                "at": 33.5,
                 "alt": "Un plateau de podcast filmé en largeur : seul un tiers de l’image, autour de la personne de gauche, entre dans le cadre vertical.",
                 "caption": "Le cadre vertical garde 32 % de la largeur. Le reste disparaît."
               }
@@ -779,14 +777,20 @@
           "blocks": [
             "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
             {
-              "frame": {
-                "at": [
-                  36,
-                  73
-                ],
-                "alt": "Le même plateau de podcast, avec deux cadres verticaux : un sur la personne de gauche, un sur celle de droite.",
-                "caption": "Le cadre est choisi à chaque changement de plan. Il n’y en a pas un seul pour tout le clip."
-              }
+              "scenes": [
+                {
+                  "photo": "stage",
+                  "at": 36,
+                  "title": "Un plan, un cadre",
+                  "note": "Il se pose sur un visage."
+                },
+                {
+                  "photo": "studio",
+                  "at": 84,
+                  "title": "Le plan change, le cadre aussi",
+                  "note": "Il est choisi de nouveau sur la nouvelle image."
+                }
+              ]
             },
             "Quand deux personnes sont dans le même plan, regarde s’il a choisi la bonne. Un tableau, un écran ou un objet tenu à bout de bras peuvent aussi sortir du champ.{{#trial}} {{trialLine}}{{/trial}}",
             {
