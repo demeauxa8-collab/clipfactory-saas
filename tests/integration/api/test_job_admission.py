@@ -72,6 +72,25 @@ async def test_anything_but_one_video_is_refused_before_it_takes_a_turn(db_pool,
         assert await conn.fetchval("select count(*) from campaigns") == 1
 
 
+@pytest.mark.parametrize(
+    "shared",
+    [
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890&index=4",
+        "https://m.youtube.com/watch?list=PL1234567890&v=dQw4w9WgXcQ",
+        "https://youtu.be/dQw4w9WgXcQ?si=who-shared-it",
+        "https://youtube.com/shorts/dQw4w9WgXcQ?feature=share",
+        "https://www.youtube.com/live/dQw4w9WgXcQ?si=who-shared-it",
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",  # what we keep, and starting over sends
+    ],
+)
+async def test_a_video_shared_from_anywhere_is_taken_alone(db_pool, account, shared):
+    async with db_pool.acquire() as conn:
+        job = await jobs.create_job(
+            conn, user_id=str(account[0]), payload=JobCreate(source_url=shared, target_clip_count=1)
+        )
+    assert job.source_url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+
 async def test_a_video_is_accepted_while_redis_is_down(db_pool, account, monkeypatch):
     """The worker reads the queue in Postgres; Redis only wakes it up sooner."""
     monkeypatch.setattr(
