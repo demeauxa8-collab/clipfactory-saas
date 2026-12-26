@@ -33,6 +33,21 @@ def test_unusable_web_url_is_a_check_failure(url):
         checks.web_origin(url)
 
 
+@pytest.mark.parametrize(("wanted", "parents", "said"), [
+    (1, " 1\n 900\n", "1 video(s) at a time"),
+    (2, " 1\n 412\n 900\n 412\n", "2 video(s) at a time"),
+    (2, " 1\n 412\n 4123\n", "1 of 2 workers running"),
+    (2, " 1\n", "0 of 2 workers running"),
+])
+def test_the_doctor_counts_the_workers_themselves(wanted, parents, said):
+    service = "state = running\n\tpid = 412\n"
+    if "running" in said:
+        with pytest.raises(checks.CheckError, match=said):
+            checks.videos_at_once(service, parents, wanted)
+    else:
+        assert checks.videos_at_once(service, parents, wanted) == said
+
+
 STRIPE = {
     "secret_key": "sk_test_" + "x" * 24,
     "webhook_secret": "whsec_" + "x" * 24,
@@ -119,3 +134,41 @@ def test_service_health_reads_the_health_answer(answer, detail):
 def test_service_health_refuses_a_service_that_cannot_work(answer):
     with pytest.raises(checks.CheckError):
         checks.service_health(answer)
+
+
+def test_a_missing_or_broken_native_tool_warns_and_never_fails(tmp_path):
+    tool = tmp_path / "facemap"
+    assert "WARN: not built" in checks.native_tool_state(tool, lambda *args: "ready\n", "no faces")
+    tool.write_text("")
+    assert checks.native_tool_state(tool, lambda *args: "ready\n", "no faces") == "ready"
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    assert "WARN" in checks.native_tool_state(tool, broken, "no faces")
+
+
+def test_a_language_macos_took_away_is_named():
+    both = "ok, hears de (1 of 2 models), en (1 of 2 models), fr (2 of 2 models)"
+    assert checks.heard_languages(both) == both
+    alone = checks.heard_languages("ok, hears en (1 of 2 models)")
+    assert "WARN" in alone and "French" in alone and "English" not in alone
+    absent = "WARN: not built, only the editor needs it"
+    assert checks.heard_languages(absent) == absent, "one reason is enough"
+
+
+def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
+    tool = tmp_path / "facemap"
+
+    def state(answer):
+        return checks.native_tool_state(tool, answer, "no worker", required=True)
+
+    def broken(*args):
+        raise checks.CheckError("command failed")
+
+    with pytest.raises(checks.CheckError, match=r"not built.*no worker"):
+        state(lambda *args: "ready\n")
+    tool.write_text("")
+    with pytest.raises(checks.CheckError, match="macOS does not answer it"):
+        state(broken)
+    assert state(lambda *args: "ready\n") == "ready"

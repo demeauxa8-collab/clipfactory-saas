@@ -21,9 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
+    heard_languages,
+    native_tool_state,
     pinned_yt_dlp_version,
     service_health,
     stripe_mode,
+    videos_at_once,
     web_origin,
     yt_dlp_freshness,
 )
@@ -76,6 +79,7 @@ def env_names(path: Path) -> dict[str, str]:
 
 
 worker_env = env_names(WORKER_DIR / ".env")
+AT_ONCE = int(worker_env.get("WORKER_CONCURRENCY") or 1)
 settings = None
 try:
     settings = get_settings()
@@ -318,7 +322,7 @@ def services_check():
         output = run("launchctl", "print", f"gui/{os.getuid()}/com.clipfactory.{name}")
         if "state = running" not in output:
             raise CheckError("service not running")
-    return "api and worker running"
+    return f"api and worker running, {videos_at_once(output, run('ps', '-axo', 'ppid='), AT_ONCE)}"
 
 
 def disk_check():
@@ -327,8 +331,8 @@ def disk_check():
         raise CheckError("free space below 40 GB")
     workdir = Path(worker_env.get("WORKER_TMP_DIR") or "/tmp/clipfactory")
     size = sum(p.stat().st_size for p in workdir.rglob("*") if p.is_file()) if workdir.exists() else 0
-    if size > 20 * 1024**3:
-        raise CheckError("worker temp above 20 GB")
+    if size > 20 * AT_ONCE * 1024**3:
+        raise CheckError(f"worker temp above {20 * AT_ONCE} GB")
     return f"{free:.1f} GB free, temp {size / 1024**3:.1f} GB"
 
 
@@ -360,6 +364,15 @@ if __name__ == "__main__":
                                                worker_env.get("OPENROUTER_API_KEY", "")))
     check("OpenAI", openai_check)
     check("Local ASR", asr_check)
+    editor = worker_env.get("SELECTION_METHOD") == "v4"
+    check("Face map", lambda: native_tool_state(
+        WORKER_DIR / "native/bin/facemap", run,
+        "the worker does not start" if editor else "clips are framed without it", required=editor))
+    check("Sound map", lambda: native_tool_state(
+        WORKER_DIR / "native/bin/soundmap", run, "the sound marks miss the laughs"))
+    check("Word map", lambda: heard_languages(native_tool_state(
+        WORKER_DIR / "native/bin/wordmap", run,
+        "the worker does not start" if editor else "only the editor needs it", required=editor)))
     check("yt-dlp", yt_dlp_freshness_check)
     check("YouTube", youtube_check)
     check("Services", services_check)

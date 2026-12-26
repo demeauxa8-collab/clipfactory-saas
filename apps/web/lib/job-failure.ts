@@ -15,6 +15,10 @@ const FAILURES: Record<string, FailureCopy> = {
     title: "jobFailure.render_qc_failed.title",
     body: "jobFailure.render_qc_failed.body",
   },
+  video_not_finished: {
+    title: "jobFailure.video_not_finished.title",
+    body: "jobFailure.video_not_finished.body",
+  },
   download_failed: {
     title: "jobFailure.download_failed.title",
     body: "jobFailure.download_failed.body",
@@ -68,6 +72,11 @@ const NEEDS_ANOTHER_VIDEO = new Set([
   "probe_failed",
 ]);
 const NEEDS_A_PLAN = new Set(["no_active_subscription", "insufficient_credits"]);
+
+/** Ended without the clips asked for, or without all of them: its page says why. */
+export function fellShort({ status, error_code }: { status: string; error_code: string | null }): boolean {
+  return status === "failed" || status === "canceled" || error_code === "clips_missing";
+}
 
 /** What gets the customer their clips after a failure. */
 export function nextStep(code: string | null | undefined): "relaunch" | "another_video" | "plan" {

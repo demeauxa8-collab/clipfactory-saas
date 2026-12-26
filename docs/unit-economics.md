@@ -42,7 +42,10 @@ If margin goes negative, the fix is not grey-market API keys. The fix is to
 lower frame counts, route models better, add hard spend caps, or move heavy
 vision to a legal cheaper provider with invoices and data terms.
 
-## Current V1 credit model
+## Credit model until December 2026
+
+Plans are now sold in clips: 29 EUR for 12, 1 credit = 1 clip delivered (`api-contract.md`,
+« Clips, the unit of a plan »). This section and the simulations below still count minutes.
 
 Database source: `db/migrations/0001_init.sql`.
 

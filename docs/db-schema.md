@@ -15,6 +15,10 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261222150000_ready_clips_visible.sql` — un clip prêt est visible par son propriétaire dès qu'il existe, sans attendre la fin de la vidéo.
 - `db/migrations/20261223160000_keep_live_subscriptions.sql` — un abonnement encore vivant chez Stripe garde sa ligne, donc son compte : l'effacer ici n'arrête pas les prélèvements. Annuler d'abord dans Stripe (voir `admin.md`).
 - `db/migrations/20261223161000_feedback_through_the_api.sql` — un avis s'écrit par l'API seulement, qui vérifie que le clip est à son auteur ; chacun lit les siens. Appliquée le 2026-12-23.
+- `db/migrations/20261223180000_credit_reason_clip_conversion.sql` puis `20261223180100_plans_in_clips.sql` — les plans se comptent en clips : un crédit = un clip livré, 25 anciennes minutes = 1 clip, arrondi au clip supérieur. Arrêter l'API et le worker avant, démarrer les nouvelles versions après. Retour arrière : `db/rollbacks/20261223180100_plans_in_clips.sql`.
+- `db/migrations/20261225100000_clip_versions.sql` — un clip garde toutes ses versions et celle que son propriétaire choisit ; sa ligne décrit celle qui sert.
+- `db/migrations/20261225110000_campaign_of_each_video.sql` — une campagne est créée avec chaque vidéo envoyée sans campagne ; le titre, la chaîne et le dossier trouvés restent avec la vidéo.
+- `db/migrations/20261225230000_look_of_each_video.sql` — `jobs.look`, le style d'écriture choisi pour les clips d'une vidéo (vide : le style par défaut du worker). À jouer avant de démarrer l'API et le worker, qui lisent la colonne. Retour arrière : `db/rollbacks/20261225230000_look_of_each_video.sql`.
 
 ## Overview
 
@@ -50,24 +54,22 @@ stripe_events  (idempotency, no FK)
 - **Job status is a strict ENUM.** Worker transitions must follow `queued -> downloading -> transcribing -> analyzing -> rendering -> completed | failed | canceled`. No skipping.
 - **One profile per auth.users.** Created automatically via `on_auth_user_created` trigger.
 - **Source URL is required.** V1 does not support uploads. `source_kind` defaults to `'youtube'` for future-proofing.
-- **`credits_estimated` is charged at dequeue,** `credits_charged` is the final after run. Refund = positive ledger entry with `reason = 'job_refund'`.
+- **A credit is a clip delivered.** `credits_estimated` is what a video can expect, `credits_charged` what it delivered. Given back = positive ledger entry with `reason = 'job_refund'`.
+- **One story = one row of `clips`** (`unique (job_id, idx)`), however many versions of it exist: the row is what the customer pays. A version never adds one.
+- **`credit_ledger.unit`** is the unit a line was written in: `minute` before the switch to clips, `clip` since. Each account has one closing line in minutes and one opening line in clips (`clip_conversion`), so `sum(delta)` stays the balance. `in_clips` is what any line is worth in clips: what refunds and upgrades add up, across the switch.
 - **Un clip = liste ordonnée de segments** (depuis migration 0003). `clips.segments jsonb` est la source de vérité. `length == 1` = single-window (cas dégénéré, soit pipeline simple soit story-arc à un seul segment). `length > 1` = montage multi-segments. Les champs `start_seconds` / `end_seconds` sont conservés pour compat client mais valent désormais `segments[0].start` / `segments[-1].end` et ne décrivent plus une fenêtre continue dans la source.
 
 ## Credit math
 
-A user has credits if `credit_balances.balance > 0` for that `user_id`. Estimating credits for a job:
+A user has clips left if `credit_balances.balance > 0` for that `user_id`. For a job:
 
 ```
-estimated = max(1, ceil(duration_minutes))
+expected = min(target_clip_count, balance)                               # when it is sent
+reserved = min(target_clip_count, balance - series sources still queued) # after the download; none: it stops there
+charged  = rows of clips                                                 # at the end, 0 if none
 ```
 
-Charged after run:
-
-```
-charged = estimated  # V1: no overrun beyond max_video_minutes (enforced at submit)
-```
-
-If a job fails before render starts: full refund via `'job_refund'` entry.
+The full rule is in `api-contract.md`, « Clips, the unit of a plan ».
 
 ## RLS posture
 
@@ -81,9 +83,9 @@ their jobs. The worker claims one queued series job when all earlier jobs are
 terminal; each clip remains attached to the job for its source video.
 `plan_definitions.max_series_sources = 1` disables multi-video series for that
 plan; higher values permit up to five sources.
-Pro is seeded at 79 EUR/month, 1,000 credits/month and five sources, with
+Pro is seeded at 79 EUR/month, 36 clips/month and five sources, with
 `is_active = false` until its Stripe price is configured. Starter remains at
-29 EUR/month, 300 credits/month and one source. The migration grants
+29 EUR/month, 12 clips/month and one source. The migration grants
 authenticated users SELECT on their own series only; creation goes through
 the API using the service role.
 
@@ -95,11 +97,12 @@ L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout
 
 | Objet | Rôle |
 | --- | --- |
-| `plan_definitions` `trial` | Limites : 15 crédits, 15 min, 3 clips, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
+| `plan_definitions` `trial` | Limites : 1 clip au total (`credits_per_period`, le seul réglage de la taille de l'essai : `update plan_definitions set credits_per_period = 3 where code = 'trial'` donne 3 clips aux inscriptions suivantes), 15 min par vidéo, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
 | `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
 | `clips.preview_r2_key` | La copie marquée (720 × 1280, notre nom sur l'image) que le worker fabrique pour chaque clip d'un essai : la seule que l'API donne à un compte en essai, jamais `r2_key`. Vide pour un clip fait avec un plan. |
 | `trial_claims` | Un essai par adresse normalisée (minuscules, sans `+suffixe` ; Gmail sans points). Ne garde que l'empreinte SHA-256 de l'adresse, jamais l'adresse : conservée si le compte est supprimé, sans donnée personnelle. |
 | `trial_blocked_domains` | Domaines sans essai : quelques jetables + domaines réservés (`example.com`…). Les opérateurs peuvent en ajouter. |
+| `trial_videos` | Une ligne par vidéo envoyée pendant un essai (`job_id`, `sent_at`), pour le nombre d'essais par jour de tout le produit (`TRIAL_VIDEOS_PER_DAY`, API). Sans clé étrangère : la ligne reste quand le compte et ses vidéos partent. Fermée aux clients. |
 | `grant_trial(user_id)` | Accorde l'essai si le compte est éligible et son adresse confirmée (`auth.users.email_confirmed_at`), sinon renvoie la raison (`email_not_confirmed`, `blocked_domain`…) ; idempotente. Appelée à l'inscription si l'adresse arrive déjà confirmée (`handle_new_user`), à la confirmation (`handle_user_email_confirmed`, trigger `on_auth_user_email_confirmed`), par le rattrapage de la migration et par l'API à la première admission. Dans les triggers, un échec est un WARNING dans un savepoint : il ne bloque jamais l'inscription ni la connexion. |
 | `trial_entitlements` (vue, `security_invoker`) | Seule définition de « en essai » (essai accordé, aucun paiement gardé : les crédits de ses abonnements dans `credit_ledger`, moins ceux repris ; le statut d'un abonnement ne compte pas, sauf celui d'un plan ouvert à la main, sans abonnement Stripe) et de « vidéo utilisée » (un job non échoué ; ou trois échecs dus à la vidéo : lien, durée, téléchargement, lecture, aucun clip, contrôle du rendu ; ou dix tentatives en tout). Nos pannes (file, worker) ne consomment pas l'essai. Lue par l'API, le worker et l'app ; un client ne voit que sa ligne. |
 
@@ -154,6 +157,12 @@ Utilisée par les requêtes analytics (taux de feedback par campagne, par mode s
 ## Migration 0004 — admin flag + public stats
 
 Appliquée en 2026-05-22.
+
+### `profiles.app_theme` (`20261222140000_profile_app_theme.sql`)
+
+`text`, nullable, `blanc | encre | petrole | montage`. `null` : la question n'a jamais été posée.
+Lecture par le profil, écriture par `PUT /me/theme` seulement : les clients n'ont aucun droit
+d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
 
 ### `profiles` — nouvelle colonne
 

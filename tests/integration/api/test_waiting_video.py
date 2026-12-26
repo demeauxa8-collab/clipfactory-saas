@@ -82,14 +82,55 @@ async def queue(db_pool):
     }
 
 
-async def test_the_place_is_the_one_the_worker_will_follow(db_pool, queue):
+@pytest.mark.parametrize(
+    ("trial_waited", "expected"),
+    [(119, {"first": 1, "last": 2, "trial": 3}),
+     # Two hours are enough: customers no longer go before it.
+     (121, {"trial": 1, "first": 2, "last": 3})],
+)
+async def test_the_place_is_the_one_the_worker_will_follow(
+    db_pool, queue, trial_waited, expected
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update jobs set queued_at = now() - $2 * interval '1 minute' where id = $1",
+            queue["trial"][0], trial_waited,
+        )
     places = {name: (await waiting(*video)).ahead for name, video in queue.items()}
-    assert places == {"first": 1, "last": 2, "trial": 3}
+    assert places == expected
     async with db_pool.acquire() as conn:
         for name in sorted(places, key=places.get):
             job_id = queue[name][0]
             assert str(await conn.fetchval(worker_choice())) == job_id
             await conn.execute("update jobs set status = 'completed' where id = $1", job_id)
+
+
+async def test_a_customer_is_told_of_one_old_trial_not_of_all_of_them(db_pool):
+    old = [await new_account(db_pool, paid=False) for _ in range(3)]
+    videos = [(await video(db_pool, user, waited=180 - n), user) for n, user in enumerate(old)]
+    customer = await new_account(db_pool)
+    made = await video(db_pool, customer, status="completed")
+    sent = (await video(db_pool, customer), customer)
+    async with db_pool.acquire() as conn:
+        await conn.execute("update jobs set started_at = now() where id = $1", made)
+
+    async def places():
+        return [(await waiting(*one)).ahead for one in (*videos, sent)]
+
+    async def worker_picks(started):
+        async with db_pool.acquire() as conn:
+            job_id = str(await conn.fetchval(worker_choice()))
+            await conn.execute(
+                "update jobs set status = 'transcribing', started_at = now() where id = $1", job_id
+            )
+        assert job_id == started[0]
+
+    # The oldest takes the trials' turn of this hour, the others wait behind the customer.
+    assert await places() == [0, 2, 3, 1]
+    await worker_picks(videos[0])
+    assert (await waiting(*sent)).ahead == 1  # the one being made, and nobody else
+    await worker_picks(sent)
+    assert [(await waiting(*one)).ahead for one in videos[1:]] == [2, 3]
 
 
 async def test_only_a_waiting_video_has_a_place(db_pool, account):
@@ -148,5 +189,12 @@ async def test_canceling_a_restarted_video_keeps_its_ready_clip(db_pool, account
                values ($1, $2, 0, 1, 20, 'clips/0.mp4')""",
             job_id, account[0],
         )
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason, job_id)
+               values ($1, -2, 'job_debit', $2), ($1, 1, 'job_refund', $2)""",
+            account[0], job_id,
+        )
     job = await cancel(job_id, account[0])
-    assert (job.status, job.error_code, job.credits_charged) == ("completed", "clips_missing", 0)
+    assert (job.status, job.error_code, job.credits_charged) == ("completed", "clips_missing", 1)
+    async with db_pool.acquire() as conn:  # the clip it keeps stays paid
+        assert await conn.fetchval("select sum(delta) from credit_ledger") == 9

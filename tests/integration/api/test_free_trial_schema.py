@@ -1,6 +1,8 @@
 """Free trial rules as the database enforces them (20261222100100_free_trial.sql)."""
 
+import asyncio
 import hashlib
+from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
@@ -41,11 +43,11 @@ async def trial_state(pool, user_id):
         )
 
 
-async def test_confirmed_signup_gets_fifteen_credits_once(db_pool):
+async def test_confirmed_signup_gets_its_free_clip_once(db_pool):
     user = await signup(db_pool, "Trial.Tester+clips@gmail.com")
     state = await trial_state(db_pool, user)
     assert dict(state) == {
-        "granted": True, "balance": 15, "claim": digest("trialtester@gmail.com"),
+        "granted": True, "balance": 1, "claim": digest("trialtester@gmail.com"),
         "trial_used": False,
     }
     async with db_pool.acquire() as conn:
@@ -64,6 +66,23 @@ async def test_confirmed_signup_gets_fifteen_credits_once(db_pool):
     }
 
 
+@pytest.mark.parametrize("clips", [1, 3])
+async def test_the_size_of_the_trial_is_one_setting(db_pool, clips):
+    already_there = await signup(db_pool, "first@tests.clipsfactory.app")
+    trial_migration = Path(__file__).resolve().parents[3] / (
+        "db/migrations/20261222100100_free_trial.sql"
+    )
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update plan_definitions set credits_per_period = $1 where code = 'trial'", clips
+        )
+        # Running every migration again must not put the size back.
+        await conn.execute(trial_migration.read_text())
+    newcomer = await signup(db_pool, "second@tests.clipsfactory.app")
+    assert (await trial_state(db_pool, newcomer))["balance"] == clips
+    assert (await trial_state(db_pool, already_there))["balance"] == 1
+
+
 async def test_an_unconfirmed_address_reserves_nothing_until_the_link_is_clicked(db_pool):
     """Review F8: creating users through the auth API must not reserve trials."""
     user = await signup(db_pool, "trial.tester@gmail.com", confirm=False)
@@ -73,7 +92,7 @@ async def test_an_unconfirmed_address_reserves_nothing_until_the_link_is_clicked
         assert await conn.fetchval("select count(*) from trial_claims") == 0
         # The owner of the address clicks the link: the trial follows.
         await conn.execute("update auth.users set email_confirmed_at = now() where id = $1", user)
-    assert (await trial_state(db_pool, user))["balance"] == 15
+    assert (await trial_state(db_pool, user))["balance"] == 1
 
 
 async def test_an_address_confirmed_by_an_oauth_provider_gets_the_trial_at_signup(db_pool):
@@ -84,7 +103,7 @@ async def test_an_address_confirmed_by_an_oauth_provider_gets_the_trial_at_signu
                values ($1, 'google.signup@gmail.com', now())""",
             user_id,
         )
-    assert (await trial_state(db_pool, user_id))["balance"] == 15
+    assert (await trial_state(db_pool, user_id))["balance"] == 1
 
 
 async def test_only_a_digest_of_the_address_is_kept(db_pool):
@@ -116,7 +135,7 @@ async def test_one_trial_per_normalised_address(db_pool, second, gets_trial):
     other = await signup(db_pool, second)
     state = await trial_state(db_pool, other)
     assert state["granted"] is gets_trial
-    assert state["balance"] == (15 if gets_trial else 0)
+    assert state["balance"] == (1 if gets_trial else 0)
 
 
 @pytest.mark.parametrize("alias", ["agency+2@outlook.fr", "Agency+clips@Outlook.FR"])
@@ -174,14 +193,14 @@ async def test_a_payment_ends_the_trial_and_a_status_does_not(db_pool):
             assert await on_trial(conn, user), unpaid
         await conn.execute(
             """insert into credit_ledger (user_id, delta, reason, subscription_id)
-               values ($1, 300, 'subscription_grant', $2)""",
+               values ($1, 12, 'subscription_grant', $2)""",
             user, subscription_id,
         )
         assert not await on_trial(conn, user)  # for good: the plan above is already canceled
         # Unless the money went back: the clips of the trial are locked again.
         await conn.execute(
             """insert into credit_ledger (user_id, delta, reason, subscription_id)
-               values ($1, -300, 'payment_reversed', $2)""",
+               values ($1, -12, 'payment_reversed', $2)""",
             user, subscription_id,
         )
         assert await on_trial(conn, user)
@@ -288,6 +307,20 @@ async def test_disabling_the_trial_plan_stops_new_grants_only(db_pool):
     assert (await trial_state(db_pool, late))["granted"] is False
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select grant_trial($1)", late) == "trial_disabled"
+
+
+async def test_two_grants_at_the_same_moment_give_one_trial(db_pool):
+    """A link clicked twice, or clicked while the first video is sent."""
+    async with db_pool.acquire() as first, db_pool.acquire() as second:
+        await first.execute("update plan_definitions set is_active = false where code = 'trial'")
+        user = await signup(db_pool, "clicks.twice@tests.clipsfactory.app")
+        await first.execute("update plan_definitions set is_active = true where code = 'trial'")
+        async with first.transaction():
+            assert await first.fetchval("select grant_trial($1)", user) == "granted"
+            other = asyncio.create_task(second.fetchval("select grant_trial($1)", user))
+            assert not (await asyncio.wait([other], timeout=0.3))[0]
+        assert await other == "already_granted"
+    assert (await trial_state(db_pool, user))["balance"] == 1
 
 
 async def test_confirmation_survives_a_failing_grant(db_pool):

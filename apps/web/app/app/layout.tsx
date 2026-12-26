@@ -1,69 +1,52 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { AppNav } from "@/components/product/app-nav";
-import { ProductBrand } from "@/components/product/product-primitives";
+import type { Viewport } from "next";
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
+import { WorkspaceShell } from "@/components/workspace/shell";
+import { ThemeRoot } from "@/components/workspace/theme-root";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getI18n } from "@/lib/i18n/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { RUNNING_STATUSES } from "@/lib/job-status";
+import { requireAccount } from "@/lib/workspace/account";
+import { listCampaigns, type CampaignSummary } from "@/lib/workspace/queries";
+import { BROWSER_BAR } from "@/lib/workspace/theme";
+import { getTheme } from "@/lib/workspace/theme-server";
 
-export default async function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const supabase = await createSupabaseServerClient();
-  // Auth and balance in parallel: the balance is read under the caller's RLS,
-  // so it is only rendered once the user is confirmed below.
-  const [
-    {
-      data: { user },
-    },
-    { data: balanceRow },
-    { locale, t },
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase.from("credit_balances").select("balance").maybeSingle(),
+export async function generateViewport(): Promise<Viewport> {
+  const { theme } = await getTheme();
+  return { themeColor: BROWSER_BAR[theme], width: "device-width", initialScale: 1 };
+}
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const [account, campaigns, { locale }, theme] = await Promise.all([
+    requireAccount(),
+    // The page reads the same list and reports the failure; the menu must survive it.
+    listCampaigns().catch(() => []),
     getI18n(),
+    getTheme(),
   ]);
-  if (!user) redirect("/login");
 
-  const balance =
-    typeof balanceRow?.balance === "number" ? balanceRow.balance : 0;
+  const isRunning = (campaign: CampaignSummary) =>
+    (campaign.jobs ?? []).some((job) => RUNNING_STATUSES.has(job.status));
 
   return (
     <I18nProvider locale={locale}>
-      <div className="cf-app" lang={locale}>
-        <header className="cf-app-chrome">
-          <div className="cf-app-chrome__inner">
-            <ProductBrand href="/app" label={t("chrome.homeLabel")} />
-            <AppNav />
-            <div className="cf-app-chrome__actions">
-              <Link
-                className="cf-credit-chip"
-                href="/app/billing"
-                aria-label={t("common.creditsAvailable", { count: balance })}
-              >
-                {t("common.credits", { count: balance })}
-              </Link>
-              <form action="/auth/signout" method="post">
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={t("chrome.signOut")}
-                >
-                  <LogOut aria-hidden="true" />
-                  <span className="cf-signout-label">{t("chrome.signOut")}</span>
-                </Button>
-              </form>
-            </div>
-          </div>
-        </header>
-        <main id="main-content">{children}</main>
-        <AppNav mobile />
-      </div>
+      <style>{WORKSPACE_FONT}</style>
+      <ThemeRoot initial={theme} owner={account.key} lang={locale}>
+        <WorkspaceShell
+          account={{
+            email: account.email,
+            balance: account.balance,
+            state: account.state,
+            planName: account.planName,
+            running: campaigns.some(isRunning),
+          }}
+          // The others were made for one video each: they are in the list of videos.
+          campaigns={campaigns
+            .filter((campaign) => campaign.origin === "owner")
+            .map((campaign) => ({ id: campaign.id, name: campaign.name, running: isRunning(campaign) }))}
+        >
+          {children}
+        </WorkspaceShell>
+      </ThemeRoot>
     </I18nProvider>
   );
 }

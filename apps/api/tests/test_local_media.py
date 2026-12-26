@@ -88,7 +88,7 @@ def test_local_storage_configuration_validation(tmp_path: Path, monkeypatch: pyt
     base = dict(
         _env_file=None,
         database_url="postgres://example", supabase_url="https://example.invalid",
-        supabase_service_role_key="x", supabase_jwt_secret="x",
+        supabase_service_role_key="x", supabase_jwt_secret="",
         stripe_secret_key="x", stripe_webhook_secret="x", stripe_starter_price_id="x",
         openai_api_key="x", anthropic_api_key="x", storage_backend="local",
     )
@@ -108,7 +108,7 @@ async def test_clip_download_keeps_ownership_gate_and_storage_contract(client, m
                 "campaign_name": "Launch", "trial_locked": False,
             }
 
-        async def fetchrow(self, sql, clip_id, user_id):
+        async def fetchrow(self, sql, clip_id, user_id, version):
             assert "c.user_id = $2" in sql
             assert (clip_id, user_id) == ("clip-1", "user-1")
             return self.row

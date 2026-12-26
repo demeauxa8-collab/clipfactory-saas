@@ -84,8 +84,8 @@ def test_costs_follow_the_configured_models(monkeypatch):
                 "COST_TRANSCRIBE_CENTS_PER_MIN", "ASR_BACKEND"):
         monkeypatch.delenv(env, raising=False)
     s = settings(_env_file=None)
-    # gemini-3.8-flash: 0.8 * 0.75 + 0.2 * 3.75 = 1.35 $/Mtok = 0.135 c/1k tokens
-    assert s.cost_text_cents_per_1k_tokens == pytest.approx(0.135)
+    # gemini-3.8-flash: 0.8 * 0.825 + 0.2 * 4.125 = 1.485 $/Mtok = 0.1485 c/1k tokens
+    assert s.cost_text_cents_per_1k_tokens == pytest.approx(0.1485)
     # default ASR = whisper-large-v3 via OpenRouter: 0.00185 $/min (lock)
     assert s.cost_transcribe_cents_per_min == pytest.approx(0.185)
     # whisper-1 (the fallback backend): 0.006 $/min

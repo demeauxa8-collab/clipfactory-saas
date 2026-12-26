@@ -5,8 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
 
 import pytest
+from botocore.exceptions import ClientError
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
@@ -25,6 +27,7 @@ def local_media(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     (tmp_path / "clips").mkdir()
     (tmp_path / "clips" / "0.mp4").write_bytes(b"rendered clip")
     (tmp_path / "clips" / "0.preview.mp4").write_bytes(b"marked preview")
+    (tmp_path / "clips" / "0.jpg").write_bytes(b"its still")
     app = FastAPI()
     app.include_router(media.router)
     return TestClient(app)
@@ -44,7 +47,7 @@ def clip_row(monkeypatch: pytest.MonkeyPatch):
     state = {"row": owned_row(), "tracked": []}
 
     class Connection:
-        async def fetchrow(self, sql, clip_id, user_id):
+        async def fetchrow(self, sql, clip_id, user_id, version):
             assert "c.user_id = $2" in sql
             assert "trial_entitlements" in sql
             return state["row"]
@@ -100,6 +103,8 @@ async def test_preview_plays_inline_and_is_not_a_download(local_media, clip_row)
         assert response.status_code == 200
         assert response.content == content
         assert "content-disposition" not in response.headers
+        # The still stands there while the film loads, on every plan.
+        assert local_media.get(preview.poster_url).content == b"its still"
     assert clip_row["tracked"] == []
 
 
@@ -172,9 +177,9 @@ async def test_r2_download_asks_for_an_attachment_and_preview_does_not(monkeypat
         storage_backend="r2", r2_bucket_clips="clips",
     ))
     await clips.preview_clip("clip-1", USER)
+    assert not any("ResponseContentDisposition" in asked for asked in calls)
     await clips.download_clip("clip-1", USER)
-    assert "ResponseContentDisposition" not in calls[0]
-    assert calls[1]["ResponseContentDisposition"] == (
+    assert calls[-1]["ResponseContentDisposition"] == (
         'attachment; filename="clipsfactory-podcast-ete-2027-01-le-jour-ou-tout-a-bascule.mp4"'
     )
 
@@ -193,3 +198,58 @@ def test_a_malformed_clip_id_is_refused_before_the_database(monkeypatch: pytest.
     for path in ("/clips/not-a-uuid/preview", "/clips/1%27%20or%201=1/download"):
         response = client.get(path)
         assert response.status_code == 422, path
+
+
+def test_a_poster_is_served_as_an_image(local_media, tmp_path):
+    (tmp_path / "clips" / "0.jpg").write_bytes(b"still")
+    response = local_media.get(storage.presigned_get_url("clips/0.jpg"))
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+
+
+class FakeHead:
+    def __init__(self, status: int | None):
+        self.status = status
+
+    def head_object(self, **_):
+        if self.status:
+            raise ClientError({"ResponseMetadata": {"HTTPStatusCode": self.status}}, "HeadObject")
+
+
+def poster_rows(monkeypatch, status: int | None):
+    class Connection:
+        async def fetch(self, sql, ids, user_id):
+            assert "user_id = $2" in sql and user_id == "user-1"
+            return [
+                {"id": clip_id, "r2_key": "clips/0.mp4", "other_key": "clips/0b.mp4"}
+                for clip_id in ids
+            ]
+
+    class Acquired:
+        async def __aenter__(self):
+            return Connection()
+
+        async def __aexit__(self, *_):
+            return False
+
+    monkeypatch.setattr(clips, "get_pool", lambda: SimpleNamespace(acquire=Acquired))
+    monkeypatch.setattr(storage, "_s3_client", lambda: FakeHead(status))
+    monkeypatch.setattr(storage, "get_settings", lambda: SimpleNamespace(
+        storage_backend="r2", r2_bucket_clips="clips"))
+    monkeypatch.setattr(clips, "presigned_get_url", lambda key, expires_in: f"signed:{key}")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "stills"),
+    [
+        (None, ("signed:clips/0.jpg", "signed:clips/0b.jpg")),
+        (404, (None, None)),
+        (403, (None, None)),
+        (500, (None, None)),
+    ],
+)
+async def test_a_missing_poster_or_a_storage_outage_gives_null(monkeypatch, status, stills):
+    poster_rows(monkeypatch, status)
+    answer = await clips.clip_posters([uuid4()], USER)
+    assert [(poster.poster_url, poster.other_url) for poster in answer.posters] == [stills]

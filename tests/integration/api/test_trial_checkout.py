@@ -1,6 +1,7 @@
 """Buying: the trial never blocks a checkout, and one account never pays twice."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -154,8 +155,13 @@ async def test_a_new_checkout_closes_the_sessions_still_open(
 
 
 async def test_simultaneous_checkouts_leave_one_payable_session(
-    db_pool, trial_buyer, stripe_checkout
+    db_pool, trial_buyer, stripe_checkout, monkeypatch
 ):
+    def slowly(**kwargs):  # long enough for the others to look for open sessions meanwhile
+        time.sleep(0.1)
+        return stripe_checkout.create(**kwargs)
+
+    monkeypatch.setattr(billing.stripe.checkout.Session, "create", slowly)
     urls = await asyncio.gather(*(checkout(db_pool, trial_buyer) for _ in range(3)))
     assert len(set(urls)) == 3
     assert len(stripe_checkout.open_sessions()) == 1
@@ -247,8 +253,9 @@ async def test_a_former_customer_can_subscribe_again(db_pool, trial_buyer, strip
     assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_2"
 
 
+@pytest.mark.parametrize("kind", ["sk", "rk"])  # a secret key, and a restricted one
 async def test_a_test_key_in_production_sells_to_admins_only(
-    db_pool, trial_buyer, stripe_checkout, monkeypatch
+    db_pool, trial_buyer, stripe_checkout, monkeypatch, kind
 ):
     """With a test key, the card 4242... would buy real credits on the public site."""
     def settings(key):
@@ -257,7 +264,7 @@ async def test_a_test_key_in_production_sells_to_admins_only(
             web_base_url="https://app.example", env="prod",
         )
 
-    monkeypatch.setattr(billing, "get_settings", settings("sk_test_" + "fixture"))
+    monkeypatch.setattr(billing, "get_settings", settings(f"{kind}_test_" + "fixture"))
     with pytest.raises(billing.BillingError) as refused:
         await checkout(db_pool, trial_buyer)
     assert refused.value.code == "plan_unavailable"
@@ -273,7 +280,7 @@ async def test_a_test_key_in_production_sells_to_admins_only(
         await conn.execute(
             "update profiles set is_admin = false where user_id = $1", trial_buyer
         )
-    monkeypatch.setattr(billing, "get_settings", settings("sk_live_" + "fixture"))
+    monkeypatch.setattr(billing, "get_settings", settings(f"{kind}_live_" + "fixture"))
     assert await checkout(db_pool, trial_buyer) == "https://checkout.stripe.test/cs_2"
 
 

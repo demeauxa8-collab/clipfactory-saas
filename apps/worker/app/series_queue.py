@@ -11,6 +11,11 @@ import asyncpg
 
 
 async def claim_next_series_job(pool: asyncpg.Pool) -> str | None:
+    """The oldest source whose turn has come, whatever its owner's plan has become.
+
+    The attempt checks the plan before anything else, as for a single video: a source left
+    here because the plan ended would wait for ever, and nobody would tell its owner.
+    """
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
             """
@@ -23,11 +28,6 @@ async def claim_next_series_job(pool: asyncpg.Pool) -> str | None:
                    or (j.status = 'downloading'
                        and j.current_step = 'series_claimed'
                        and j.started_at < now() - interval '2 minutes')
-                 )
-                 and exists (
-                   select 1 from subscriptions s
-                    where s.user_id = j.user_id
-                      and s.status in ('trialing', 'active')
                  )
                  and not exists (
                    select 1 from jobs earlier

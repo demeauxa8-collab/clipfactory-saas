@@ -1,181 +1,233 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import type { PaywallPlan } from "@/components/product/paywall-dialog";
-import { Container } from "@/components/ui/container";
-import { formatDateTime } from "@/lib/i18n/format";
+import type { Route } from "next";
+import { notFound, redirect } from "next/navigation";
+import { ClipWall } from "@/components/workspace/clip-wall";
+import { LaunchButton, LaunchForm } from "@/components/workspace/launch-form";
+import { Page } from "@/components/workspace/page";
+import { Pages, pageNumber } from "@/components/workspace/pages";
+import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { RefreshWhile } from "@/components/workspace/refresh-while";
+import { PageHeader } from "@/components/workspace/shell";
+import { UpgradeWall } from "@/components/workspace/upgrade-wall";
+import { VideoList } from "@/components/workspace/video-list";
+import { ViewTabs } from "@/components/workspace/view-tabs";
+import { formatDate, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
-import type { MessageKey } from "@/lib/i18n/translate";
-import { readableJobStatus } from "@/lib/job-status";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { SubmitJobForm, type Admission } from "./submit-job-form";
+import type { Translator } from "@/lib/i18n/translate";
+import { requireAccount, type Account } from "@/lib/workspace/account";
+import { decisionOf, isOpen, type Vote } from "@/lib/workspace/clip";
+import { usualMinutes } from "@/lib/workspace/pace";
+import {
+  CLIPS_PER_PAGE,
+  countVotes,
+  getCampaign,
+  listClips,
+  listVideos,
+  runningVideo,
+  VIDEOS_PER_PAGE,
+  type Campaign,
+} from "@/lib/workspace/queries";
 
-export async function generateMetadata() {
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ verdict?: string; page?: string; add?: string }>;
+};
+
+export async function generateMetadata({ params }: Props) {
+  const { id } = await params;
+  const campaign = await getCampaign(id).catch(() => null);
+  if (campaign) return { title: campaign.name };
   const { t } = await getI18n();
   return { title: t("campaign.metaTitle") };
 }
 
-type JobRow = {
-  id: string;
-  source_url: string;
-  status: string;
-  target_clip_count: number;
-  queued_at: string;
-  series_id: string | null;
-};
+/** The videos sent for one brief, the clips kept from them, and the brief itself. */
+export default async function CampaignPage({ params, searchParams }: Props) {
+  const [{ id }, search] = await Promise.all([params, searchParams]);
+  const vote: Vote | null = search.verdict === "good" || search.verdict === "bad" ? search.verdict : null;
+  const page = pageNumber(search.page);
 
-type SeriesRow = { id: string; created_at: string };
+  const [{ locale, t }, account, campaign, running, minutes] = await Promise.all([
+    getI18n(),
+    requireAccount(),
+    getCampaign(id),
+    runningVideo(),
+    usualMinutes(),
+  ]);
+  if (!campaign) notFound();
+  const [{ videos, total }, votes] = await Promise.all([
+    listVideos({ campaignId: id }, vote ? 1 : page),
+    countVotes(id),
+  ]);
+  // Made for one video: that video is its page.
+  if (campaign.origin === "video" && videos[0]) redirect(`/app/jobs/${videos[0].id}` as Route);
 
-type PlanLimits = PaywallPlan & { max_series_sources: number };
-
-const PLAN_COLUMNS =
-  "code, name, price_eur_cents, credits_per_period, max_video_minutes, max_clips_per_video, max_series_sources";
-
-export default async function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const supabase = await createSupabaseServerClient();
-  const { locale, t } = await getI18n();
-
-  const { data: campaign } = await supabase
-    .from("campaigns")
-    .select("id, name, audience, niche, tone, goal, avoid_topics, example_hooks, created_at")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!campaign) {
-    notFound();
-  }
-
-  const [{ data: jobs }, { data: series }, { data: subscription }, { data: trial }, { data: plans }, { data: balance }] =
-    await Promise.all([
-      supabase.from("jobs")
-        .select("id, source_url, status, target_clip_count, queued_at, series_id")
-        .eq("campaign_id", id).order("queued_at", { ascending: false }).limit(50),
-      supabase.from("clip_series")
-        .select("id, created_at")
-        .eq("campaign_id", id).order("created_at", { ascending: false }).limit(20),
-      supabase.from("subscriptions")
-        .select("plan_code, status")
-        .in("status", ["active", "trialing", "past_due"])
-        .order("current_period_end", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
-      supabase.from("trial_entitlements")
-        .select("trial_used, max_video_minutes, max_clips_per_video, max_series_sources")
-        .maybeSingle(),
-      supabase.from("plan_definitions").select(PLAN_COLUMNS).in("code", ["starter", "pro"]),
-      supabase.from("credit_balances").select("balance").maybeSingle(),
-    ]);
-  const planRows = (plans ?? []) as PlanLimits[];
-  // Admission uses a paid plan first (past_due does not admit), then the trial.
-  const paidPlan = subscription && subscription.status !== "past_due"
-    ? planRows.find((plan) => plan.code === subscription.plan_code)
-    : undefined;
-  const limits = paidPlan ?? trial ?? null;
-  const admission: Admission = {
-    maxSources: Number(limits?.max_series_sources ?? 1),
-    maxClips: Number(limits?.max_clips_per_video ?? 3),
-    trial: !paidPlan && trial
-      ? {
-          used: Boolean(trial.trial_used),
-          maxVideoMinutes: Number(trial.max_video_minutes),
-          maxClips: Number(trial.max_clips_per_video),
-        }
-      : null,
-    subscriptionStatus: subscription?.status ?? null,
-    balance: typeof balance?.balance === "number" ? balance.balance : 0,
+  const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
+  const form = {
+    campaignId: id,
+    admission: account.admission,
+    plan: account.starter,
+    lastLook: videos[0]?.look,
+    running,
+    minutes,
   };
-  const starter = planRows.find((plan) => plan.code === "starter") ?? null;
-  const standaloneJobs = ((jobs ?? []) as JobRow[]).filter((job) => !job.series_id);
-  const fields: Array<[MessageKey, string]> = [
-    ["campaign.fields.audience", campaign.audience || "—"],
-    ["campaign.fields.niche", campaign.niche || "—"],
-    ["campaign.fields.tone", campaign.tone || "—"],
-    ["campaign.fields.goal", campaign.goal || "—"],
-    ["campaign.fields.avoid", (campaign.avoid_topics || []).join(", ") || "—"],
-    ["campaign.fields.hooks", (campaign.example_hooks || []).slice(0, 3).join(" / ") || "—"],
-  ];
+  const base = `/app/campaigns/${id}`;
 
   return (
-    <Container className="py-10">
-      <div className="flex items-baseline justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">{t("campaign.eyebrow")}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{campaign.name}</h1>
-        </div>
-        <Link href="/app" className="text-sm text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]">{t("common.back")}</Link>
-      </div>
+    <>
+      <PageHeader campaignId={id} crumbs={[{ label: t("ws.home.title"), href: "/app" }, { label: campaign.name }]} />
+      <Page>
+        <PageTitle
+          title={campaign.name}
+          meta={[
+            t("ws.campaign.createdOn", { date: formatDate(campaign.created_at, locale) }),
+            page === 1 && videos[0]
+              ? t("ws.campaign.lastVideo", { when: formatRelative(videos[0].queued_at, locale) })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          actions={total > 0 ? <LaunchButton {...form} defaultOpen={search.add === "1"} quiet={choosing} /> : null}
+        />
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <Card key={label} title={t(label)} value={value} />
-        ))}
-      </div>
-
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">{t("campaign.create.title")}</h2>
-        <p className="mt-1 text-sm text-[var(--color-muted-foreground)]">
-          {admission.maxSources > 1
-            ? t("campaign.create.series", { count: admission.maxSources })
-            : t("campaign.create.single")}
-        </p>
-        <div className="pro-panel mt-4 rounded-lg p-5">
-          <SubmitJobForm
-            campaignId={String(campaign.id)}
-            admission={admission}
-            paywallPlan={starter}
-          />
-        </div>
-      </section>
-
-      {(series?.length ?? 0) > 0 && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">{t("campaign.series.title")}</h2>
-          <div className="pro-card mt-4 divide-y divide-[var(--color-border)] overflow-hidden rounded-lg">
-            {(series as SeriesRow[]).map((item) => (
-              <Link key={item.id} href={`/app/series/${item.id}`} className="flex items-center justify-between gap-4 p-4 text-sm hover:bg-white/[0.035]">
-                <span>{t("campaign.series.item", { date: formatDateTime(item.created_at, locale) })}</span>
-                <span className="text-[var(--color-muted-foreground)]">{t("common.open")}</span>
-              </Link>
-            ))}
+        {total === 0 && page === 1 ? (
+          <Section id="first-video" title={t("ws.campaign.firstVideo")} meta={t("ws.campaign.firstVideoBody")}>
+            <div className="max-w-[760px] rounded-lg border border-border bg-surface p-5 max-md:p-4">
+              <LaunchForm {...form} />
+            </div>
+          </Section>
+        ) : (
+          <div className="mt-6">
+            <RefreshWhile moving={running !== null} />
+            {/* Nothing decided yet: one list, nothing to sort it by. */}
+            {votes.good + votes.bad > 0 || vote ? (
+              <ViewTabs
+                label={t("ws.campaign.views.label")}
+                items={[
+                  { label: t("ws.campaign.views.videos"), count: total, href: base, active: !vote },
+                  {
+                    label: t("ws.campaign.views.good"),
+                    count: votes.good,
+                    href: `${base}?verdict=good`,
+                    active: vote === "good",
+                  },
+                  {
+                    label: t("ws.campaign.views.bad"),
+                    count: votes.bad,
+                    href: `${base}?verdict=bad`,
+                    active: vote === "bad",
+                  },
+                ]}
+              />
+            ) : null}
+            {vote ? (
+              <DecidedClips campaignId={id} vote={vote} page={page} base={base} account={account} t={t} />
+            ) : (
+              <>
+                {/* One hairline between the views and the first video, not two. */}
+                <div className="-mt-px">
+                  <VideoList
+                    videos={videos}
+                    admission={account.admission}
+                    plan={account.starter}
+                    busy={running !== null}
+                    campaignId={id}
+                  />
+                </div>
+                {account.downloadsLocked && account.starter ? (
+                  <UpgradeWall
+                    plan={account.starter}
+                    clips={videos.reduce((sum, video) => sum + video.clips.length, 0)}
+                    quiet={choosing}
+                  />
+                ) : null}
+                <Pages
+                  label={t("ws.campaign.views.videos")}
+                  href={(target) => (target === 1 ? base : `${base}?page=${target}`)}
+                  page={page}
+                  perPage={VIDEOS_PER_PAGE}
+                  total={total}
+                  t={t}
+                />
+              </>
+            )}
           </div>
-        </section>
-      )}
+        )}
 
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">{t("campaign.singles.title")}</h2>
-        <div className="pro-card mt-4 overflow-hidden rounded-lg">
-          {standaloneJobs.length === 0 ? (
-            <p className="p-6 text-sm text-[var(--color-muted-foreground)]">{t("campaign.singles.empty")}</p>
-          ) : (
-            <ul className="divide-y divide-[var(--color-border)]">
-              {standaloneJobs.map((j) => (
-                <li
-                  key={j.id}
-                  className="flex items-center justify-between gap-4 p-4 transition-colors duration-200 hover:bg-white/[0.035] motion-reduce:transition-none"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm">{j.source_url}</p>
-                    <p className="mt-0.5 text-xs text-[var(--color-muted-foreground)]">
-                      <span className="status-pill mr-2">{readableJobStatus(j.status, t)}</span>
-                      {formatDateTime(j.queued_at, locale)}
-                    </p>
-                  </div>
-                  <Link href={`/app/jobs/${j.id}`} className="text-sm text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]">
-                    {t("common.open")}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-    </Container>
+        <Brief campaign={campaign} t={t} />
+      </Page>
+    </>
   );
 }
 
-function Card({ title, value }: { title: string; value: string }) {
+/** Every clip of the campaign its owner said the same thing about, wherever it comes from. */
+async function DecidedClips({
+  campaignId,
+  vote,
+  page,
+  base,
+  account,
+  t,
+}: {
+  campaignId: string;
+  vote: Vote;
+  page: number;
+  base: string;
+  account: Account;
+  t: Translator;
+}) {
+  const { clips, total } = await listClips({ campaignId, vote }, page);
+  if (clips.length === 0)
+    return (
+      <div className="mt-6">
+        <EmptyBox
+          title={t(`ws.campaign.views.${vote === "good" ? "noneGood" : "noneBad"}`)}
+          action={
+            <ButtonLink href={base} variant="outline">
+              {t("ws.campaign.views.back")}
+            </ButtonLink>
+          }
+        />
+      </div>
+    );
   return (
-    <div className="pro-card rounded-lg p-4">
-      <p className="text-xs uppercase tracking-wider text-[var(--color-muted-foreground)]">{title}</p>
-      <p className="mt-1 text-sm">{value}</p>
+    <div className="mt-6">
+      <ClipWall clips={clips} query={`?verdict=${vote}`} locked={account.downloadsLocked} plan={account.starter} />
+      <Pages
+        label={t(`ws.campaign.views.${vote}`)}
+        href={(target) => `${base}?verdict=${vote}${target === 1 ? "" : `&page=${target}`}`}
+        page={page}
+        perPage={CLIPS_PER_PAGE}
+        total={total}
+        t={t}
+      />
     </div>
+  );
+}
+
+function Brief({ campaign, t }: { campaign: Campaign; t: Translator }) {
+  const fields = [
+    { label: t("campaign.fields.audience"), value: campaign.audience },
+    { label: t("campaign.fields.goal"), value: campaign.goal },
+    { label: t("campaign.fields.niche"), value: campaign.niche },
+    { label: t("campaign.fields.tone"), value: campaign.tone },
+    { label: t("campaign.fields.avoid"), value: campaign.avoid_topics?.join(", ") },
+    { label: t("campaign.fields.hooks"), value: campaign.example_hooks?.join("\n") },
+  ];
+  const filled = fields.filter((field) => field.value);
+  return (
+    <Section id="brief" title={t("ws.campaign.brief.title")} meta={t("ws.campaign.brief.lead")}>
+      {filled.length === 0 ? (
+        <p className="text-[14px] text-muted-foreground">{t("ws.campaign.brief.allEmpty")}</p>
+      ) : (
+        <dl className="divide-y divide-border rounded-md border border-border bg-surface text-[14px]">
+          {filled.map((field) => (
+            <div key={field.label} className="grid grid-cols-[176px_minmax(0,1fr)] gap-x-4 px-4 py-3 max-md:grid-cols-1">
+              <dt className="text-muted-foreground">{field.label}</dt>
+              <dd className="max-w-[68ch] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{field.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Section>
   );
 }

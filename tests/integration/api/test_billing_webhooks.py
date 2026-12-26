@@ -31,7 +31,7 @@ from fastapi import FastAPI
 
 pytestmark = pytest.mark.asyncio
 
-WEBHOOK_SECRET = "whsec_" + "fixture-not-a-secret"
+WEBHOOK_SECRET = "whsec_" + "fixture-not-a-secret" * 2
 P1 = 1_798_761_600  # 2027-01-01
 P2 = 1_801_440_000  # 2027-02-01
 P3 = 1_803_859_200  # 2027-03-01
@@ -82,7 +82,7 @@ def stripe_now(monkeypatch):
     return current
 
 
-def signed_payload(event_type: str, obj: dict) -> tuple[bytes, str]:
+def signed_payload(event_type: str, obj: dict, secret: str = WEBHOOK_SECRET) -> tuple[bytes, str]:
     payload = json.dumps(
         {
             "id": f"evt_{uuid4().hex}",
@@ -94,7 +94,7 @@ def signed_payload(event_type: str, obj: dict) -> tuple[bytes, str]:
     ).encode()
     timestamp = int(time.time())
     digest = hmac.new(
-        WEBHOOK_SECRET.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
+        secret.encode(), f"{timestamp}.".encode() + payload, hashlib.sha256
     ).hexdigest()
     return payload, f"t={timestamp},v1={digest}"
 
@@ -193,7 +193,7 @@ async def ledger(pool, user_id):
 
 
 async def subscribed_on_starter(pool, customer, stripe_now):
-    """Checkout, then the paid creation invoice: 300 credits for P1."""
+    """Checkout, then the paid creation invoice: 12 clips for P1."""
     stripe_now["sub_1"] = subscription("price_starter")
     await deliver(pool, checkout_completed(customer))
     await deliver(pool, signed("invoice.paid", invoice(
@@ -231,7 +231,7 @@ async def test_checkout_links_the_subscription_and_credits_wait_for_payment(
     paid = invoice("in_1", "subscription_create", line("price_starter", P1, P2, 2900))
     assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"
     assert await deliver(db_pool, signed("invoice.paid", paid)) == "processed"  # another event
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
     assert (await plan())["status"] == "active"
 
 
@@ -241,7 +241,7 @@ async def test_a_free_first_month_still_credits_the_plan(db_pool, customer, stri
     await deliver(db_pool, checkout_completed(customer))
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_free", "subscription_create", line("price_starter", P1, P2, 0))))
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 async def test_renewal_in_basil_shape_grants_the_next_period(db_pool, customer, stripe_now):
@@ -250,7 +250,7 @@ async def test_renewal_in_basil_shape_grants_the_next_period(db_pool, customer, 
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_2", "subscription_cycle", line("price_starter", P2, P3, 2900))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (300, "subscription_renewal"),
+        (12, "subscription_grant"), (12, "subscription_renewal"),
     ]
     async with db_pool.acquire() as conn:
         end = await conn.fetchval(
@@ -263,7 +263,7 @@ async def test_upgrade_paid_before_the_renewal_tops_the_period_up_once(
     db_pool, customer, stripe_now
 ):
     """Review F2: the period rolls at T0, Starter's renewal invoice is paid an hour
-    later; an upgrade at T0 + 10 min must not end with 1,700 credits for P2."""
+    later; an upgrade at T0 + 10 min must not end with 60 clips for P2."""
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_1"] = subscription("price_pro", start=P2, end=P3)
     upgrade_at = P2 + 600
@@ -273,13 +273,13 @@ async def test_upgrade_paid_before_the_renewal_tops_the_period_up_once(
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_renewal", "subscription_cycle", line("price_starter", P2, P3, 2900))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (1000, "upgrade_grant"),
+        (12, "subscription_grant"), (36, "upgrade_grant"),
     ]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval(
             "select credits_granted from subscription_period_credits where period_end = "
             "to_timestamp($1)", P3
-        ) == 1000
+        ) == 36
 
 
 async def test_mid_period_upgrade_grants_the_difference_once(db_pool, customer, stripe_now):
@@ -292,7 +292,7 @@ async def test_mid_period_upgrade_grants_the_difference_once(db_pool, customer, 
     await deliver(db_pool, signed("invoice.paid", upgrade))  # redelivered as a new event
     await deliver(db_pool, signed("customer.subscription.updated", subscription("price_pro")))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (700, "upgrade_grant"),
+        (12, "subscription_grant"), (24, "upgrade_grant"),
     ]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select plan_code from subscriptions") == "pro"
@@ -310,8 +310,8 @@ async def test_pro_renewal_then_scheduled_downgrade(db_pool, customer, stripe_no
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_3", "subscription_cycle", line("price_starter", P3, P3 + 31 * 86_400, 2900))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (700, "upgrade_grant"),
-        (1000, "subscription_renewal"), (300, "subscription_renewal"),
+        (12, "subscription_grant"), (24, "upgrade_grant"),
+        (36, "subscription_renewal"), (12, "subscription_renewal"),
     ]
 
 
@@ -340,24 +340,44 @@ async def test_an_account_goes_only_once_stripe_has_stopped_charging_it(
         assert await conn.fetchval("select count(*) from subscriptions") == 0
 
 
+@pytest.mark.parametrize("order", [1, -1])
 async def test_another_sale_on_the_invoice_does_not_hide_the_plan(
-    db_pool, customer, stripe_now
+    db_pool, customer, stripe_now, order
 ):
     """A service whose period ends after the plan's, and a change made last month."""
     await subscribed_on_starter(db_pool, customer, stripe_now)
     stripe_now["sub_1"] = subscription("price_starter", start=P2, end=P3)
-    renewal = signed("invoice.paid", invoice(
-        "in_2", "subscription_cycle",
+    lines = [
         line("price_service", P2, P3 + 86_400, 15_000), line("price_pro", P2 - 86_400, P2, 250),
-        line("price_starter", P2, P3, 2900), line("price_service", P2, P3 + 86_400, 15_000)))
+        line("price_starter", P2, P3, 2900), line("price_service", P2, P3 + 86_400, 15_000),
+    ]
+    renewal = signed("invoice.paid", invoice("in_2", "subscription_cycle", *lines[::order]))
     assert await deliver(db_pool, renewal) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (300, "subscription_renewal")]
+        (12, "subscription_grant"), (12, "subscription_renewal")]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval(
             """select extract(epoch from period_end)::bigint from subscription_period_credits
                 order by period_end desc limit 1"""
         ) == P3
+
+
+async def test_the_plan_is_read_beyond_the_first_lines_of_an_invoice(
+    db_pool, customer, stripe_now, monkeypatch
+):
+    """An event carries ten lines at most, and says that there are more."""
+    stripe_now["sub_1"] = subscription("price_starter")
+    lines = [line("price_service", P1, P1 + 60, 100) for _ in range(10)]
+    lines.append(line("price_starter", P1, P2, 2900))
+    first = invoice("in_1", "subscription_create", *lines[:10])
+    first["lines"]["has_more"] = True
+    monkeypatch.setattr(stripe.Invoice, "list_lines", lambda invoice_id, limit: SimpleNamespace(
+        auto_paging_iter=lambda: iter(
+            stripe.InvoiceLineItem.construct_from(each, "sk_test_fixture") for each in lines
+        )
+    ) if invoice_id == "in_1" else pytest.fail(invoice_id))
+    assert await deliver(db_pool, signed("invoice.paid", first)) == "processed"
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 async def test_a_late_creation_snapshot_cannot_undo_a_paid_checkout(
@@ -414,7 +434,7 @@ async def test_an_unknown_price_is_recorded_without_blocking_anything(
     assert dict(row) == {"plan_code": "starter", "end": P3}
     assert all("price_unknown" in record["error"] for record in errors)
     assert any("(prices: price_unknown)" in record["error"] for record in errors)
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
     # Another customer's renewal is unaffected.
     other = uuid4()
@@ -425,7 +445,7 @@ async def test_an_unknown_price_is_recorded_without_blocking_anything(
     stripe_now["sub_2"] = subscription("price_starter", sub_id="sub_2", user_id=other)
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_other", "subscription_create", line("price_starter", P1, P2, 2900), sub_id="sub_2")))
-    assert await ledger(db_pool, other) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, other) == [(12, "subscription_grant")]
 
 
 async def test_a_paid_event_on_an_unknown_price_is_credited_once_resent(
@@ -448,7 +468,7 @@ async def test_a_paid_event_on_an_unknown_price_is_credited_once_resent(
         )
     assert await deliver(db_pool, paid) == "processed"
     assert await deliver(db_pool, paid) == "duplicate"
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
     async with db_pool.acquire() as conn:
         assert await jobs_svc._active_subscription(conn, str(customer)) is not None
 
@@ -467,7 +487,7 @@ async def test_a_payment_for_an_unknown_account_is_credited_once_linked(
             "update profiles set stripe_customer_id = 'cus_fixture' where user_id = $1", customer
         )
     assert await deliver(db_pool, paid) == "processed"
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 async def test_a_price_change_keeps_crediting_existing_subscribers(
@@ -486,7 +506,7 @@ async def test_a_price_change_keeps_crediting_existing_subscribers(
         "price_starter", P2, P3, 2900, product="clipfactory_starter")))
     assert await deliver(db_pool, renewal) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (300, "subscription_renewal"),
+        (12, "subscription_grant"), (12, "subscription_renewal"),
     ]
 
 
@@ -531,7 +551,7 @@ async def test_simultaneous_deliveries_grant_once(db_pool, customer, stripe_now)
     )
     assert outcomes == ["processed", "processed"]
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (300, "subscription_renewal"),
+        (12, "subscription_grant"), (12, "subscription_renewal"),
     ]
 
 
@@ -617,6 +637,48 @@ async def test_the_route_answers_400_503_and_200(db_pool, customer, stripe_now, 
         assert await conn.fetchval("select count(*) from subscriptions") == 1
 
 
+@pytest.mark.parametrize("secret", ["", "whsec_...", "whsec_TODO"])
+async def test_nobody_pays_an_invoice_by_writing_that_it_is_paid(
+    db_pool, customer, stripe_now, monkeypatch, secret
+):
+    """A secret that was never filled is known to all: no message can be told from Stripe's."""
+    await subscribed_on_starter(db_pool, customer, stripe_now)
+    settings = billing.get_settings()
+    monkeypatch.setattr(billing, "get_settings", lambda: SimpleNamespace(
+        **{**vars(settings), "stripe_webhook_secret": secret}))
+    app = FastAPI()
+    app.state.limiter = limiter
+    app.include_router(billing_router.router)
+    monkeypatch.setattr(billing_router, "get_pool", lambda: db_pool)
+    monkeypatch.setattr(billing_router.analytics, "fire_and_forget", lambda call: call.close())
+    payload, signature = signed_payload("invoice.paid", invoice(
+        "in_written_by_hand", "subscription_cycle", line("price_starter", P2, P3, 2900)), secret)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://api.test"
+    ) as client:
+        answer = await client.post(
+            "/stripe/webhook", content=payload, headers={"stripe-signature": signature})
+    assert answer.status_code == 400
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
+
+
+@pytest.mark.parametrize("named_by", ["the checkout", "the subscription"])
+async def test_a_payment_finds_its_account_without_the_customer_saved_on_the_profile(
+    db_pool, customer, stripe_now, named_by
+):
+    """The profile may hold another Stripe customer: a deleted one is replaced."""
+    async with db_pool.acquire() as conn:
+        await conn.execute("update profiles set stripe_customer_id = 'cus_newer'")
+    stripe_now["sub_1"] = subscription(
+        "price_starter", user_id=customer if named_by == "the subscription" else None
+    )
+    await deliver(db_pool, checkout_completed(
+        customer if named_by == "the checkout" else "not-an-account"
+    ))
+    async with db_pool.acquire() as conn:
+        assert await conn.fetchval("select user_id from subscriptions") == customer
+
+
 async def test_a_subscription_that_names_an_account_since_deleted_goes_to_its_customer(
     db_pool, customer, stripe_now
 ):
@@ -625,7 +687,7 @@ async def test_a_subscription_that_names_an_account_since_deleted_goes_to_its_cu
     stripe_now["sub_1"] = subscription("price_starter", user_id=uuid4())
     assert await deliver(db_pool, signed("invoice.paid", invoice(
         "in_1", "subscription_create", line("price_starter", P1, P2, 2900)))) == "processed"
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 # ---------------- Refunds and disputes ----------------
@@ -682,14 +744,14 @@ async def test_a_refund_takes_its_share_of_the_credits_back(
     assert await deliver(db_pool, partial) == "processed"
     assert await deliver(db_pool, partial) == "duplicate"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (-103, "payment_reversed")]
+        (12, "subscription_grant"), (-4, "payment_reversed")]
 
-    # The rest, twice, and the first event again from the Dashboard: 300 in all.
+    # The rest, twice, and the first event again from the Dashboard: 12 in all.
     payment.refunded = 2900
     for _ in range(3):
         assert await deliver(db_pool, refund_event()) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (-103, "payment_reversed"), (-197, "payment_reversed")]
+        (12, "subscription_grant"), (-4, "payment_reversed"), (-8, "payment_reversed")]
 
     # The invoice stays "paid" at Stripe: neither its webhook nor a visit credits it again.
     stripe_now["sub_1"] = {**stripe_now["sub_1"], "latest_invoice": payment.invoice}
@@ -706,7 +768,7 @@ async def test_a_refund_that_arrives_before_the_payment_leaves_nothing(
     assert await deliver(db_pool, refund_event()) == "processed"
     assert await deliver(db_pool, signed("invoice.paid", payment.invoice)) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (-300, "payment_reversed")]
+        (12, "subscription_grant"), (-12, "payment_reversed")]
 
 
 async def test_a_refunded_upgrade_takes_back_what_it_brought(
@@ -721,7 +783,7 @@ async def test_a_refunded_upgrade_takes_back_what_it_brought(
     payment.amount = payment.refunded = 4800
     assert await deliver(db_pool, refund_event()) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (700, "upgrade_grant"), (-700, "payment_reversed")]
+        (12, "subscription_grant"), (24, "upgrade_grant"), (-24, "payment_reversed")]
 
 
 @pytest.mark.parametrize("outcome", ["won", "lost"])
@@ -729,7 +791,7 @@ async def test_a_dispute_holds_the_credits_until_its_outcome(
     db_pool, customer, stripe_now, payment, outcome
 ):
     await subscribed_on_starter(db_pool, customer, stripe_now)
-    held = [(300, "subscription_grant"), (-300, "payment_reversed")]
+    held = [(12, "subscription_grant"), (-12, "payment_reversed")]
     payment.disputes = [(2900, "needs_response")]
     for step in ("created", "funds_withdrawn"):
         assert await deliver(db_pool, dispute_event(step)) == "processed"
@@ -742,7 +804,7 @@ async def test_a_dispute_holds_the_credits_until_its_outcome(
     async with db_pool.acquire() as conn:
         plan = await jobs_svc._active_subscription(conn, str(customer))
     if outcome == "won":
-        assert await ledger(db_pool, customer) == [*held, (300, "payment_reversed")]
+        assert await ledger(db_pool, customer) == [*held, (12, "payment_reversed")]
         assert plan is not None and payment.canceled == []
     else:  # no further debit for someone whose bank takes them back
         assert await ledger(db_pool, customer) == held
@@ -759,7 +821,7 @@ async def test_a_dispute_under_review_still_holds_the_credits(
     payment.disputes = [(2900, "under_review")]
     assert await deliver(db_pool, dispute_event("funds_withdrawn")) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (-300, "payment_reversed")]
+        (12, "subscription_grant"), (-12, "payment_reversed")]
 
 
 async def test_a_dispute_born_lost_stops_the_plan_at_once(db_pool, customer, stripe_now, payment):
@@ -768,7 +830,7 @@ async def test_a_dispute_born_lost_stops_the_plan_at_once(db_pool, customer, str
     payment.disputes = [(8700, "lost")]  # three months disputed on one of the payments
     assert await deliver(db_pool, dispute_event("created")) == "processed"
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (-300, "payment_reversed")]
+        (12, "subscription_grant"), (-12, "payment_reversed")]
     async with db_pool.acquire() as conn:
         assert await conn.fetchval("select status::text from subscriptions") == "canceled"
 
@@ -781,7 +843,7 @@ async def test_an_inquiry_changes_nothing_until_the_money_leaves(
     assert await deliver(db_pool, dispute_event("created")) == "processed"
     payment.disputes = [(2900, "warning_closed")]
     assert await deliver(db_pool, dispute_event("closed")) == "processed"
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
     payment.disputes = [(2900, "needs_response")]
     assert await deliver(db_pool, dispute_event("funds_withdrawn")) == "processed"
     assert sum(delta for delta, _ in await ledger(db_pool, customer)) == 0
@@ -802,7 +864,7 @@ async def test_a_refund_we_cannot_place_is_left_to_a_person(
     async with db_pool.acquire() as conn:
         assert "in_1" in await conn.fetchval(
             "select error from stripe_events where event_id = $1", event["id"])
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 def paid_at_stripe(stripe_now, *, status: str = "active", invoice_status: str = "paid") -> dict:
@@ -822,7 +884,7 @@ async def test_a_payment_is_activated_before_its_webhook_and_only_once(
     first = paid_at_stripe(stripe_now)
     account = await billing.sync_account(db_pool, user_id=str(customer))
     assert account.active and account.changed
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
     async with db_pool.acquire() as conn:
         assert await jobs_svc._active_subscription(conn, str(customer)) is not None
 
@@ -834,7 +896,7 @@ async def test_a_payment_is_activated_before_its_webhook_and_only_once(
     )
     assert outcomes[:2] == ["processed", "processed"]
     assert not any(account.changed for account in outcomes[2:])  # no page reloads for nothing
-    assert await ledger(db_pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(db_pool, customer) == [(12, "subscription_grant")]
 
 
 async def test_nothing_is_activated_without_a_paid_invoice(db_pool, customer, stripe_now):
@@ -860,15 +922,15 @@ MONTH = 30 * 86_400
 
 
 async def credited_by_the_previous_version(pool, user_id, reason: str, at: int) -> None:
-    """A Starter month as it wrote it: the credits and their date, no invoice and no period."""
+    """A Starter month as it wrote it: minutes and their date, no invoice and no period."""
     async with pool.acquire() as conn:
         await conn.execute(
             """with paid as (
                  insert into subscriptions
                    (user_id, plan_code, status, stripe_subscription_id, stripe_customer_id)
                  values ($1, 'starter', 'active', 'sub_1', 'cus_fixture') returning id)
-               insert into credit_ledger (user_id, delta, reason, subscription_id, created_at)
-               select $1, 300, $2::credit_reason, id, to_timestamp($3) from paid""",
+               insert into credit_ledger (user_id, delta, unit, reason, subscription_id, created_at)
+               select $1, 300, 'minute', $2::credit_reason, id, to_timestamp($3) from paid""",
             user_id, reason, at,
         )
 
@@ -880,36 +942,45 @@ async def subscribed_until_a_minute_ago(pool, customer, stripe_now) -> int:
     await deliver(pool, checkout_completed(customer))
     await deliver(pool, signed("invoice.paid", invoice(
         "in_1", "subscription_create", line("price_starter", ended - MONTH, ended, 2900))))
-    assert await ledger(pool, customer) == [(300, "subscription_grant")]
+    assert await ledger(pool, customer) == [(12, "subscription_grant")]
     return ended
 
 
+@pytest.mark.parametrize("lost", ["every message", "the payment alone"])
 async def test_a_renewal_whose_webhook_is_lost_is_credited_when_the_subscriber_comes(
-    db_pool, customer, stripe_now, monkeypatch
+    db_pool, customer, stripe_now, monkeypatch, lost
 ):
     ended = await subscribed_until_a_minute_ago(db_pool, customer, stripe_now)
+    renewed = subscription("price_starter", start=ended, end=ended + MONTH)
     stripe_now["sub_1"] = {
-        **subscription("price_starter", start=ended, end=ended + MONTH),
+        **renewed,
         "latest_invoice": {**invoice("in_2", "subscription_cycle",
                                      line("price_starter", ended, ended + MONTH, 2900)),
                            "status": "paid"},
     }
+    if lost == "the payment alone":  # the new month is known here, and not that it was paid
+        await deliver(db_pool, signed("customer.subscription.updated", renewed))
     await billing.refresh_if_behind(db_pool, user_id=str(customer))
-    both = [(300, "subscription_grant"), (300, "subscription_renewal")]
+    both = [(12, "subscription_grant"), (12, "subscription_renewal")]
     assert await ledger(db_pool, customer) == both
     # In good standing: launching a video no longer waits for Stripe.
     monkeypatch.setattr(stripe.Subscription, "list", lambda **_: pytest.fail("Stripe was called"))
     await billing.refresh_if_behind(db_pool, user_id=str(customer))
 
 
-@pytest.mark.parametrize("synced_first", [True, False])
+@pytest.mark.parametrize(
+    ("synced_first", "written"), [(True, 0), (False, 0), (True, -600)],
+    ids=["synced first", "upgraded first", "by a clock ten minutes behind Stripe's"],
+)
 async def test_a_period_credited_by_the_previous_version_is_not_credited_again(
-    db_pool, customer, stripe_now, synced_first
+    db_pool, customer, stripe_now, synced_first, written
 ):
     """It wrote the grant and no period end anywhere, on the subscription either."""
     started = int(time.time()) - 5 * 86_400
     ended = started + MONTH
-    await credited_by_the_previous_version(db_pool, customer, "subscription_grant", started)
+    await credited_by_the_previous_version(
+        db_pool, customer, "subscription_grant", started + written
+    )
     if synced_first:
         stripe_now["sub_1"] = {
             **subscription("price_starter", start=started, end=ended),
@@ -928,7 +999,7 @@ async def test_a_period_credited_by_the_previous_version_is_not_credited_again(
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_3", "subscription_cycle", line("price_pro", ended, ended + MONTH, 7900))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (700, "upgrade_grant"), (1000, "subscription_renewal"),
+        (300, "subscription_grant"), (24, "upgrade_grant"), (36, "subscription_renewal"),
     ]
 
 
@@ -945,7 +1016,7 @@ async def test_a_month_the_previous_version_credited_late_does_not_cost_the_next
     await deliver(db_pool, signed("invoice.paid", invoice(
         "in_2", "subscription_cycle", line("price_starter", opened, opened + MONTH, 2900))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_renewal"), (300, "subscription_renewal"),
+        (300, "subscription_renewal"), (12, "subscription_renewal"),
     ]
 
 
@@ -961,7 +1032,7 @@ async def test_an_upgrade_learned_after_the_renewal_counts_what_its_month_alread
         "in_2", "subscription_update", line("price_pro", upgraded, P2, 3160),
         line("price_starter", upgraded, P2, -1160))))
     assert await ledger(db_pool, customer) == [
-        (300, "subscription_grant"), (700, "upgrade_grant"),
+        (300, "subscription_grant"), (24, "upgrade_grant"),
     ]
 
 

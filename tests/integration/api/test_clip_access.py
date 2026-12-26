@@ -1,7 +1,7 @@
 """Who may preview and who may download a delivered clip, on the migrated schema."""
 
 from types import SimpleNamespace
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
@@ -18,7 +18,7 @@ def wiring(db_pool, monkeypatch, tmp_path):
     monkeypatch.setattr(clips.analytics, "fire_and_forget", lambda coroutine: coroutine.close())
     monkeypatch.setattr(storage, "get_settings", lambda: SimpleNamespace(
         storage_backend="local", media_signing_secret="x" * 32,
-        api_base_url="http://testserver", media_base_url="",
+        api_base_url="http://testserver", media_base_url="", storage_local_dir=str(tmp_path),
     ))
 
 
@@ -84,7 +84,7 @@ async def test_trial_previews_freely_and_pays_to_download(db_pool, trial_user):
     async with db_pool.acquire() as conn:
         await conn.execute(
             """insert into credit_ledger (user_id, delta, reason, subscription_id)
-               values ($1, 300, 'subscription_grant', $2)""",
+               values ($1, 12, 'subscription_grant', $2)""",
             trial_user, subscription_id,
         )
     download = await clips.download_clip(clip_id, user)
@@ -105,3 +105,21 @@ async def test_other_accounts_get_neither(db_pool, trial_user, account):
         with pytest.raises(HTTPException) as refused:
             await endpoint(clip_id, stranger)
         assert refused.value.status_code == 404
+
+
+async def test_posters_are_signed_for_their_owner_and_null_when_missing(
+    db_pool, trial_user, account, tmp_path
+):
+    clip_id = await delivered_clip(db_pool, trial_user)
+    foreign = await delivered_clip(db_pool, account[0])
+    user = SimpleNamespace(user_id=str(trial_user))
+
+    async def posters():
+        answer = await clips.clip_posters([UUID(clip_id), UUID(foreign), uuid4()], user)
+        return [(str(p.clip_id), p.poster_url) for p in answer.posters]
+
+    assert await posters() == [(clip_id, None)]
+    (tmp_path / "clips").mkdir()
+    (tmp_path / "clips" / "0.jpg").write_bytes(b"jpeg")
+    [(owned, url)] = await posters()
+    assert owned == clip_id and "/media/clips/0.jpg?exp=" in url

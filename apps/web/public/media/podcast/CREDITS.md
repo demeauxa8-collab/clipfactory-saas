@@ -23,6 +23,15 @@ words of invented examples.
 `source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
 Cody Board photos above (same recording session), used by the hero film strip.
 
+`../looks/brut`, `etiquettes` and `surligne` (`.mp4` and `.webp`) are a crop of
+`studio-host.jpg` with an invented sentence written on it by the product. The face stops
+under the eyes, so that no words are given to a person anybody could recognise, and
+two brand names are erased. Made by `apps/worker/scripts/make_look_tiles.py`.
+
 The award plaques visible in the studio carried a real person's name, company
 names and a brand. That text is blurred in `studio-wide.jpg`, `studio-host.jpg`
 and every crop made from them.
+
+`../app/theme-clip-1.jpg` (cottonbro studio) and `../app/theme-clip-2.jpg` (Cody
+Board) are 180 x 320 crops of the photos above, shown in the previews of the
+app's theme picker.

@@ -39,7 +39,7 @@ See `docs/api-contract.md` section "Admin". Implemented in `apps/api/app/routers
 
 ## Limits and known gaps (V1 → V2)
 
-- No edit / write actions yet. To refund credits, `insert into credit_ledger (..., reason = 'manual_adjustment')` via SQL editor.
+- No edit / write actions yet. To refund credits, `insert into credit_ledger (..., reason = 'manual_adjustment')` via SQL editor, `delta` in clips.
 - No banning. To suspend a user, cancel their subscription in Stripe + revoke remaining credits via ledger entry.
 - Deleting an account: cancel its subscription in Stripe first, **immediately** (not at the period end), wait until it reads `canceled` here, then delete the user in Supabase. The database refuses to delete an account, or a `subscriptions` row, that Stripe could still charge (`trg_subscriptions_keep_live`).
 - No real-time refresh. Pages are server-rendered; refresh to see new data. (V2: SWR + `?live=1`.)

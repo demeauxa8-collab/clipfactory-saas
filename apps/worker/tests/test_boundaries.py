@@ -741,3 +741,17 @@ def test_overlapping_asr_words_cannot_be_silently_deleted_by_padding_repair():
     (result,), report = snap_arc_segments([arc], words, safe_padding=True)
     assert result.segments[0].start == 0.9
     assert report.segments_failed == 1
+
+
+def test_failed_snaps_are_counted_by_reason():
+    from app.models import ArcSegmentSpec, StoryArc
+    from app.pipeline.boundaries import snap_arc_segments
+
+    words = [TranscriptWord(f"w{i}", i * 0.5, i * 0.5 + 0.45) for i in range(120)]
+    arc = StoryArc("t", "continuous", [
+        ArcSegmentSpec("single", 2.0, 1.0, "x"),  # empty window
+        ArcSegmentSpec("single", 10.0, 10.3, "y"),  # snapped span stays under 3 s
+    ], "r", 50, "low")
+    _arcs, report = snap_arc_segments([arc], words, sentences=[])
+    assert report.segments_failed == 2
+    assert report.failure_reasons == {"empty_window_or_index": 1, "duration_out_of_bounds": 1}

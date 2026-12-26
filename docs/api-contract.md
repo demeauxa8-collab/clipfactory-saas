@@ -14,7 +14,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown" }`. `ok` seulement si les vidéos des clients sont vraiment traitées. |
+| GET | `/health` | — | `{ "status": "ok" \| "degraded", "worker": "ready" \| "paused" \| "silent", "videos": "ok" \| "failing" \| "late" \| "unknown", "credit": "ok" \| "low" \| "unknown", "minutes": 20 \| null }`. `ok` seulement si les vidéos des clients sont vraiment traitées. `minutes` : durée habituelle d'une vidéo (médiane des 20 dernières livrées sur 7 jours, arrondie aux 5 minutes du dessus), `null` sous 5 vidéos. |
 | GET | `/public/stats` | — | `{ clips_generated, hours_processed, creators_active }` |
 | POST | `/auth/turnstile/verify` | `{ "token": str }` | `{ "ok": true }` |
 | POST | `/stripe/webhook` | Stripe event raw | `{ "received": true }` |
@@ -34,7 +34,8 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
-| GET | `/clips/{id}/preview` | — | `{ url, expires_in_seconds }` (signed URL, inline playback, TTL 10 min; on the trial, of the marked copy) | — |
+| GET | `/clips/posters?ids=…` | — | `{ posters: [{ clip_id, poster_url, other_url }], expires_in_seconds }` (signed stills of up to 100 clips, TTL 1 h; `other_url`: the still of the version that is not in use, `null` when there is one version) | — |
+| GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
 | POST | `/billing/portal` | — | `{ "portal_url": str }` | 20/hour |
@@ -91,9 +92,16 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_url": "https://...",
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
+
+`look` is optional, here and in `SeriesCreate`, where it is the one of every video: how
+everything is written on the clips, in all their versions. An unknown one is refused with
+422 before the video exists. Without it, `Job.look` is null and the worker takes its
+default, `DEFAULT` in `apps/worker/app/pipeline/tracks/looks.py`: send the look that is
+shown as chosen. Only the editor (`SELECTION_METHOD=v4`) writes in a look.
 
 ### SeriesCreate
 
@@ -101,7 +109,8 @@ Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 {
   "campaign_id": "uuid",
   "source_urls": ["https://www.youtube.com/watch?v=...", "https://youtu.be/..."],
-  "target_clip_count": 3
+  "target_clip_count": 3,
+  "look": "brut" | "etiquettes" | "surligne"
 }
 ```
 
@@ -109,13 +118,40 @@ The request accepts 2–5 distinct YouTube URLs. `target_clip_count` applies to
 each video, within the plan's per-video limit. The active plan's
 `max_series_sources` must allow the requested source count. `SeriesOut.jobs` keeps
 the source order and exposes each job's `series_id` and `series_position`. Sources
-run one after another; a failed video does not block later videos. Credits are charged
-separately from each detected source duration. The clip's `job_id` identifies its
-source. A series does not combine footage from different videos into one clip.
+run one after another; a failed video does not block later videos. The clip's `job_id`
+identifies its source. A series does not combine footage from different videos into one
+clip.
 
-Free trial: an account that never paid gets 15 credits once, when its email
-address is confirmed, and may run one video of 15 minutes at most, with 3 clips
-at most and one source per series (`trial_entitlements`, see `db-schema.md`). A
+### Clips, the unit of a plan
+
+One credit is one clip delivered: one story, one row of `clips`, however many versions
+of it exist. The length of the source changes nothing to the price, only plans' maximum
+durations apply.
+
+- When a video is sent, `credits_estimated` is what it can expect: `target_clip_count`,
+  or what the account has left when that is less. Nothing is taken yet.
+- The worker reserves once the source is downloaded and known to be usable, before any
+  paid analysis, and corrects `credits_estimated` when the balance changed meanwhile.
+- At the end, however it ends, the video is charged what it delivered
+  (`credits_charged`) and the rest is given back. No clip, no charge. A clip delivered
+  before a failure of ours stays with its owner, and stays charged.
+- Series: every source reserves when its turn comes and leaves one clip to each source
+  still waiting (4 clips left for three videos of 3: 2, 1, 1). What a source does not
+  use goes to the next ones. A series with more sources than clips left is refused.
+- Five videos that gave no clip in 24 hours (`no_speech`, `no_clips_selected`,
+  `render_qc_failed`) ask for a pause: `too_many_empty_videos`, with `retry_at`, the time
+  the next video will be accepted (ISO 8601). Our own failures and links that lead
+  nowhere never count.
+- Free trials: `TRIAL_VIDEOS_PER_DAY` videos in 24 hours (25) for the whole product, since they
+  share one machine with the customers who pay. Beyond, 429 `trials_full`, with `retry_at`, the
+  time a place opens; without it when the number is 0 (no trial). Nothing is created and the
+  trial stays unused. A video canceled while it waited, one that failed because of us and a link
+  that leads nowhere give their place back; deleting the account does not.
+
+Free trial: an account that never paid gets one clip once, when its email
+address is confirmed (`credits_per_period` of the plan `trial`), and may run one video
+of 15 minutes at most, with one source per series (`trial_entitlements`, see
+`db-schema.md`). A
 video that fails because of the video itself gives the trial back, within three
 attempts; our own failures (queue, worker) never use it. Its clips play through
 `/clips/{id}/preview`, in a copy the worker makes of each one (720 x 1280, our name
@@ -136,8 +172,8 @@ Checkout sessions still open, so two tabs can never both be paid, and a refused
 card or an abandoned 3-D Secure (an `incomplete` subscription) can be tried again
 at once.
 
-Pro costs 79 EUR/month, grants 1,000 credits per billing period and allows up
-to five sources per series. Starter costs 29 EUR/month, grants 300 credits and
+Pro costs 79 EUR/month, grants 36 clips per billing period and allows up
+to five sources per series. Starter costs 29 EUR/month, grants 12 clips and
 allows up to three sources per series. Pro checkout is unavailable while its
 dedicated Stripe price is missing or the plan is inactive. Existing subscribers
 manage their subscription through `/billing/portal`.
@@ -331,7 +367,9 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `no_active_subscription` | 422 | user has no active sub and no trial when creating a job |
 | `trial_used` | 422 | trial account whose free video is used (a non-failed job exists, or three attempts) |
 | `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
-| `insufficient_credits` | 422 | balance <= 0 |
+| `insufficient_credits` | 422 | no clip left, or fewer clips than videos in a series |
+| `too_many_empty_videos` | 422 | five videos gave no clip in the last 24 hours; `retry_at` says when the next one is accepted |
+| `trials_full` | 429 | trial account, once the free trials of the last 24 hours are all taken; `retry_at` says when a place opens (absent when trials are closed) |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
 | `campaign_not_found` | 404 | invalid campaign_id on POST /jobs |
@@ -364,7 +402,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "jobs_failed_30d": 4,
   "clips_generated": 312,
   "fallback_used_30d": 7,
-  "credits_outstanding": 1450
+  "credits_outstanding": 58
 }
 ```
 
@@ -378,7 +416,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "is_admin": false,
   "plan_code": "starter|null",
   "sub_status": "active|trialing|past_due|canceled|null",
-  "credits_balance": 287,
+  "credits_balance": 9,
   "jobs_total": 14,
   "created_at": "iso8601"
 }
@@ -396,7 +434,7 @@ V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défa
   "status": "queued|...|completed|failed",
   "current_step": "video_map|story_arcs|deep_vision|render|...",
   "duration_seconds": 1230,
-  "credits_charged": 21,
+  "credits_charged": 3,
   "total_cost_estimate_cents": 18,
   "fallback_used": false,
   "error_code": "string|null",

@@ -1,128 +1,129 @@
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import type { Metadata } from "next";
-import { ProductBrand } from "@/components/product/product-primitives";
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
+import { ProductMark } from "@/components/product/product-primitives";
+import { LIVE } from "@/content/launch";
+import { SITE_ROUTES } from "@/content/pages";
 import { I18nProvider } from "@/lib/i18n/client";
+import { Rich } from "@/lib/i18n/rich";
 import { getI18n } from "@/lib/i18n/server";
+import { cn } from "@/lib/utils";
+import { BROWSER_BAR, DEFAULT_THEME } from "@/lib/workspace/theme";
+import enFirst from "@/public/media/looks/en/open-1-large.webp";
+import enSecond from "@/public/media/looks/en/open-2-large.webp";
+import frFirst from "@/public/media/looks/fr/open-1-large.webp";
+import frSecond from "@/public/media/looks/fr/open-2-large.webp";
+import { LAST_METHOD_COOKIE, readLastMethod } from "./last-method";
 import { LoginForm } from "./login-form";
-import styles from "./login.module.css";
 
-export const metadata: Metadata = {
-  title: "Sign in",
-  description:
-    "Sign in to keep your ClipFactory campaign brief, source video and generated cuts together.",
-  robots: { index: false, follow: false },
+/** One story, two openings, made by our own renderer (public/media/looks/CREDITS-guides.md). */
+const VERSIONS = { fr: [frFirst, frSecond], en: [enFirst, enSecond] };
+
+// Nobody is known yet, so neither is their theme: the door has the app's default colours.
+export const viewport: Viewport = {
+  themeColor: BROWSER_BAR[DEFAULT_THEME],
+  width: "device-width",
+  initialScale: 1,
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return {
+    title: t("login.metaTitle"),
+    description: t("login.metaDescription"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ next?: string; error?: string; auth?: string }>;
 }) {
-  const [resolvedSearchParams, { locale }] = await Promise.all([searchParams, getI18n()]);
+  const [query, { locale, t }, store] = await Promise.all([searchParams, getI18n(), cookies()]);
+  const legalPage = (page: "terms" | "sales" | "privacy") => (
+    <Link
+      href={SITE_ROUTES[page][locale]}
+      className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {t(`login.${page}`)}
+    </Link>
+  );
 
   return (
-    <main lang="en" id="main-content" className={styles.page}>
-      <header className={styles.chrome}>
-        <ProductBrand />
-        <p>Campaign workspace</p>
-      </header>
-
-      <section className={styles.workspace} aria-label="Sign in to ClipFactory">
-        <div className={styles.sourceBay}>
-          <div className={styles.sourceBayTopline}>
-            <span className={styles.signal} aria-hidden="true" />
-            <span>Source thread</span>
-            <span className={styles.sourceBayMeta}>
-              Campaign · Edit · Proof
-            </span>
-          </div>
-
-          <div className={styles.sourceCopy}>
-            <p className={styles.kicker}>Everything stays attached</p>
-            <h2>Your edit keeps its place.</h2>
-            <p>
-              Campaign intent, transcript-grounded moments and final cuts stay
-              on one continuous source thread.
-            </p>
-          </div>
-
-          <div
-            className={styles.sourceThread}
-            aria-label="ClipFactory source workflow"
+    <div
+      data-app="workspace"
+      lang={locale}
+      className={cn(
+        "flex min-h-dvh w-full flex-col",
+        LIVE.twoVersions && "lg:grid lg:grid-cols-[minmax(400px,32%)_minmax(0,1fr)]",
+      )}
+    >
+      <style>{WORKSPACE_FONT}</style>
+      <main id="main-content" className="flex flex-col lg:min-h-dvh">
+        {/* Where the app keeps it: signing in changes the page, not the name on it. */}
+        <div className="flex h-12 shrink-0 items-center px-3 max-md:h-14">
+          <Link
+            href={SITE_ROUTES.home[locale]}
+            aria-label={t("chrome.homeLabel")}
+            className="flex h-8 items-center gap-2 rounded-md px-2 text-[15px] font-semibold tracking-[-0.01em] outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11"
           >
-            <div className={styles.sourceFile}>
-              <div>
-                <span>Source</span>
-                <strong>Interview_master.mov</strong>
-              </div>
-              <span>18:42</span>
-            </div>
-
-            <div className={styles.timeline} aria-hidden="true">
-              <span className={styles.timelineWave} />
-              <span className={styles.timelineSelection} />
-              <span className={styles.timelinePlayhead} />
-            </div>
-
-            <ol className={styles.threadSteps}>
-              <li>
-                <span aria-hidden="true" />
-                <div>
-                  <strong>Campaign brief</strong>
-                  <small>The lens</small>
-                </div>
-              </li>
-              <li>
-                <span aria-hidden="true" />
-                <div>
-                  <strong>Source moments</strong>
-                  <small>The evidence</small>
-                </div>
-              </li>
-              <li>
-                <span aria-hidden="true" />
-                <div>
-                  <strong>Final cuts</strong>
-                  <small>The result</small>
-                </div>
-              </li>
-            </ol>
-          </div>
-
-          <p className={styles.sourceFootnote}>
-            Sign in to return to the same campaign, source and cut.
-          </p>
+            <ProductMark />
+            ClipFactory
+          </Link>
         </div>
-
-        <div className={styles.authPanel}>
-          <div className={styles.authInner}>
-            <header className={styles.authHeader}>
-              <p className={styles.eyebrow}>
-                <span aria-hidden="true" />
-                Your edit is waiting
-              </p>
-              <h1>Continue to ClipFactory</h1>
-              <p>
-                Sign in to keep your campaign brief, source and generated cuts
-                together.
-              </p>
-            </header>
-
-            <div className={styles.formRegion}>
-              <I18nProvider locale={locale}>
-                <LoginForm searchParams={resolvedSearchParams} />
-              </I18nProvider>
-            </div>
-
-            <p className={styles.terms}>
-              By continuing, you agree to the{" "}
-              <Link href="/en/legal/terms">Terms of use</Link>,{" "}
-              <Link href="/en/legal/sales">Terms of sale</Link> and{" "}
-              <Link href="/en/legal/privacy">Privacy Policy</Link>.
-            </p>
-          </div>
+        <div className="mx-auto flex w-full max-w-[424px] flex-1 flex-col justify-center px-5 pt-6 pb-10 lg:max-w-[392px] lg:pb-20">
+          <I18nProvider locale={locale}>
+            <LoginForm
+              searchParams={query}
+              lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
+              legal={
+                <Rich
+                  text={t("login.legal")}
+                  parts={{ terms: legalPage("terms"), sales: legalPage("sales"), privacy: legalPage("privacy") }}
+                />
+              }
+            />
+          </I18nProvider>
         </div>
-      </section>
-    </main>
+      </main>
+      {LIVE.twoVersions ? (
+        <TwoVersions
+          title={t("login.clips.title")}
+          clips={[
+            { picture: VERSIONS[locale][0], alt: t("login.clips.first") },
+            { picture: VERSIONS[locale][1], alt: t("login.clips.second") },
+          ]}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** What waits behind the door, as large as the window allows and never cropped: the words are in the picture. */
+function TwoVersions({ title, clips }: { title: string; clips: { picture: StaticImageData; alt: string }[] }) {
+  return (
+    <aside className="grow bg-rail px-5 py-8 lg:sticky lg:top-0 lg:h-dvh lg:border-l lg:border-border lg:p-10 lg:[container-type:size]">
+      <figure className="mx-auto max-w-[384px] lg:flex lg:h-full lg:w-fit lg:max-w-none lg:flex-col lg:justify-center">
+        <figcaption className="mb-5 text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance lg:w-0 lg:min-w-full lg:text-[20px]">
+          {title}
+        </figcaption>
+        <div className="flex gap-3 lg:gap-4">
+          {clips.map(({ picture, alt }) => (
+            <Image
+              key={picture.src}
+              src={picture}
+              alt={alt}
+              priority
+              placeholder="blur"
+              sizes="(min-width: 1024px) 34vw, 45vw"
+              className="aspect-[9/16] w-full min-w-0 flex-1 rounded-lg object-cover lg:w-[min(50cqw-8px,(100cqh-76px)*0.5625)] lg:flex-none"
+            />
+          ))}
+        </div>
+      </figure>
+    </aside>
   );
 }

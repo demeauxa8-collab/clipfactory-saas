@@ -16,8 +16,10 @@ from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
+from .pipeline.v4.ready import require_tools
 from .series_queue import claim_next_series_job
 from .settings import get_settings
+from .side_by_side import SLOT, keep_side_by_side, stop_when_alone
 from .worker_status import PAUSED_TURN_SECONDS, WorkerStatus
 
 log = structlog.get_logger()
@@ -27,16 +29,24 @@ JOBS_QUEUE_KEY = "clipfactory:jobs:queue"
 # Postgres.
 REDIS_TIMEOUT_SECONDS = 5.0
 
-# Customers with a paid plan first: a burst of free trials must not make them wait.
+# Customers with a paid plan first: a burst of free trials must not make them wait. A
+# trial that has waited two hours goes before them, or a busy day could keep it waiting for
+# ever, but only one in an hour: those sent together grow old together.
 # Then first come, first served, except a video already restarted twice: it may be
-# what stops the worker, so the others go first.
+# what stops the worker, so the others go first. The API counts places in this order
+# (videos_ahead).
 NEXT_SINGLE_JOB_SQL = """
+    with paying as (
+      select user_id from subscriptions where status in ('trialing', 'active')
+    )
     select j.id from jobs j
      where j.status = 'queued' and j.series_id is null
-     order by exists (
-         select 1 from subscriptions s
-          where s.user_id = j.user_id and s.status in ('trialing', 'active')
-       ) desc, j.retry_count > 1, j.queued_at, j.id
+     order by (j.user_id in (select user_id from paying) or (
+         j.queued_at < now() - interval '2 hours' and not exists (
+           select 1 from jobs made
+            where made.started_at > now() - interval '1 hour'
+              and made.user_id not in (select user_id from paying))
+       )) desc, j.retry_count > 1, j.queued_at, j.id
      limit 1
 """
 
@@ -80,7 +90,10 @@ async def _run_until_stop(
                     await task
 
 
-async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> None:
+async def _worker_loop(
+    stop_event: asyncio.Event, journal: AttemptJournal, *, slot: int = 0
+) -> None:
+    """One video at a time. ``slot``: which one this worker is, beside others; 0 when alone."""
     settings = get_settings()
     pool = get_pool()
     client = redis_async.from_url(
@@ -89,14 +102,14 @@ async def _worker_loop(stop_event: asyncio.Event, journal: AttemptJournal) -> No
         socket_connect_timeout=REDIS_TIMEOUT_SECONDS,
         socket_timeout=settings.worker_poll_interval + REDIS_TIMEOUT_SECONDS,
     )
-    status = WorkerStatus(client)
+    status = WorkerStatus(client, pool, slot=slot)
 
     async def run(job_id: str) -> None:
         with status.working():
             outcome = await _run_until_stop(pool, job_id, stop_event, journal)
         await status.finished(outcome)
 
-    log.info("worker.ready", concurrency=1)
+    log.info("worker.ready", slot=slot)
     try:
         await status.start()
         while not stop_event.is_set():
@@ -184,12 +197,23 @@ async def main() -> None:
         except NotImplementedError:
             pass
 
+    if settings.selection_method == "v4":
+        await require_tools(settings)
+    slot = int(os.environ.get(SLOT, 0))
+    if settings.worker_concurrency > 1 and not slot:
+        await keep_side_by_side(settings.worker_concurrency, stop_event)
+        return
     state_dir = settings.worker_state_dir or os.path.join(settings.worker_tmp_dir, ".state")
+    if slot > 1:  # the first one keeps the folder of a worker alone, and what was cut there
+        state_dir = os.path.join(state_dir, f"worker-{slot}")
+    alone = asyncio.create_task(stop_when_alone(stop_event)) if slot else None
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:
             await init_pool()
-            await _worker_loop(stop_event, journal)
+            await _worker_loop(stop_event, journal, slot=slot)
         finally:
+            if alone is not None:
+                alone.cancel()
             await close_pool()
 
 

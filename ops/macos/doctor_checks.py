@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -36,6 +37,17 @@ def service_health(answer: dict) -> str:
     credit = answer.get("credit")
     detail = f"worker ready, videos {videos}, model credit {credit}"
     return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
+
+
+def videos_at_once(service: str, parents: str, wanted: int) -> str:
+    """How many videos are really made at once. Beside each other, the workers are children of
+    the one process launchd knows (``launchctl print``): it runs even when they do not."""
+    if wanted > 1:
+        pid = re.search(r"\bpid = (\d+)", service)
+        alive = parents.split().count(pid[1]) if pid else 0
+        if alive < wanted:
+            raise CheckError(f"{alive} of {wanted} workers running")
+    return f"{wanted} video(s) at a time"
 
 
 def stripe_mode(
@@ -94,3 +106,28 @@ def yt_dlp_freshness(
         warnings.append(f"requirements.lock pins {pinned}")
     detail = f"{version} ({age} days old)"
     return detail + (" WARN: " + "; ".join(warnings) if warnings else "")
+
+
+def native_tool_state(
+    tool: Path, run: Callable[..., str], without: str, *, required: bool = False
+) -> str:
+    """Detail for the doctor. It only warns about a tool the worker does without."""
+    try:
+        if tool.is_file():
+            return run(str(tool), "--check").strip()
+        missing = "not built (apps/worker/scripts/build_native.sh)"
+    except Exception:  # noqa: BLE001 - whatever the reason, the answer is the same
+        missing = "built but macOS does not answer it"
+    if required:
+        raise CheckError(f"{missing}, {without}")
+    return f"WARN: {missing}, {without}"
+
+
+def heard_languages(detail: str) -> str:
+    """The word tool names the languages it hears, "fr (2 of 2 models)". macOS gives and takes
+    their models by itself: a video in another language is cut on less precise times."""
+    ours = {"fr": "French", "en": "English"}
+    deaf = " nor ".join(name for code, name in ours.items() if f"{code} (" not in detail)
+    if "WARN" in detail or not deaf:
+        return detail
+    return f"{detail} WARN: no model of {deaf} on this Mac, its videos are cut less well"

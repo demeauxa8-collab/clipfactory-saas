@@ -12,7 +12,7 @@ import asyncpg
 import stripe
 import structlog
 
-from ..settings import get_settings
+from ..settings import SHARED_SECRET_BYTES, get_settings
 from . import credits as credits_svc
 
 log = structlog.get_logger()
@@ -303,9 +303,13 @@ async def create_portal_url(conn: asyncpg.Connection, *, user_id: str) -> str:
 
 
 def construct_event(payload: bytes, signature: str) -> stripe.Event:
-    settings = get_settings()
+    secret = get_settings().stripe_webhook_secret
     _ensure_stripe_configured()
-    return stripe.Webhook.construct_event(payload, signature, settings.stripe_webhook_secret)
+    if len(secret) < SHARED_SECRET_BYTES:
+        # Never filled: anybody could sign, and Stripe's own messages would be refused.
+        log.error("stripe.webhook.secret_missing")
+        raise stripe.SignatureVerificationError("no webhook secret", signature, payload)
+    return stripe.Webhook.construct_event(payload, signature, secret)
 
 
 # ---------------- Stripe payload shapes ----------------
@@ -549,7 +553,7 @@ _INVOICE_CREDIT_REASONS = {
 # card had to be retried. Only the opening tells such a late grant from the next period's
 # (the hour before it: Stripe's clock and the database's are not the same).
 _UNRECORDED_GRANTS_SQL = """
-    select coalesce(sum(delta), 0) from credit_ledger
+    select coalesce(sum(in_clips), 0) from credit_ledger
      where subscription_id = $1 and stripe_invoice_id is null and delta > 0
        and created_at between $2::timestamptz - interval '1 hour' and $3
 """
@@ -736,8 +740,8 @@ async def _follow_returned_money(
     """
     row = await conn.fetchrow(
         """select (array_agg(subscription_id))[1] as subscription_id,
-                  coalesce(sum(delta) filter (where reason <> 'payment_reversed'), 0) as brought,
-                  coalesce(-sum(delta) filter (where reason = 'payment_reversed'), 0) as taken
+                  coalesce(sum(in_clips) filter (where reason <> 'payment_reversed'), 0) as brought,
+                  coalesce(-sum(in_clips) filter (where reason = 'payment_reversed'), 0) as taken
              from credit_ledger where stripe_invoice_id = $1""",
         invoice_id,
     )

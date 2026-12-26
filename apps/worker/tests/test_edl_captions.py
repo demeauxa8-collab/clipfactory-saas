@@ -12,11 +12,14 @@ from app.pipeline.edl_captions import (
     CaptionSafeZone,
     CaptionWord,
     EDLCaptionError,
+    _groups,
+    _layout,
     build_caption_plan,
     render_ass,
     sentence_word_ids,
     write_ass_for_edl,
 )
+from app.pipeline.typeface import text_width
 
 
 def _manual_cue(texts, starts, ends, name="cue"):
@@ -236,8 +239,8 @@ def test_framing_fallback_and_trusted_safe_zone_choose_caption_margin() -> None:
     )
     by_shot = {cue.shot_id: cue.margin_v for cue in plan.cues}
 
-    assert by_shot["hook"] == 1_050  # explicit trusted vision safe zone
-    assert by_shot["setup"] == 1_050  # screen_focus fallback
+    assert by_shot["hook"] == 960  # explicit trusted vision safe zone
+    assert by_shot["setup"] == 960  # screen_focus fallback
     assert by_shot["replay"] == 400  # face-follow fallback
 
 
@@ -572,3 +575,40 @@ def test_unmappable_sentences_do_not_invent_a_caption_boundary() -> None:
         ["one", "two"],
         ["three", "four"],
     ]
+
+
+def _spoken(text: str, *, seconds: float = 0.3) -> tuple[CaptionWord, ...]:
+    return tuple(
+        CaptionWord(f"o{i}", "shot", i, word, round(i * seconds * 1000),
+                    round((i + 1) * seconds * 1000))
+        for i, word in enumerate(text.split())
+    )
+
+
+@pytest.mark.parametrize("text,cues", [
+    # Never "que le | vol de Tesla", nor "150 | millions".
+    ("je pense que le vol de Tesla", ["je pense", "que le vol", "de Tesla"]),
+    ("il y a 150 millions dans ce quartier", ["il y a", "150 millions", "dans ce quartier"]),
+    ("personne n'a jamais été aussi riche", ["personne n'a jamais", "été aussi riche"]),
+    # Nothing to balance: one cue.
+    ("jamais venu", ["jamais venu"]),
+])
+def test_a_cue_never_closes_on_a_word_that_waits_for_the_next(text, cues) -> None:
+    groups = _groups(_spoken(text), max_words=3, language="fr")
+    assert [" ".join(word.text for word in group) for group in groups] == cues
+
+
+def test_words_said_in_a_breath_share_a_cue_long_enough_to_be_read() -> None:
+    groups = _groups(_spoken("mais non pas du tout", seconds=0.1), max_words=3, language="fr")
+    assert all(group[-1].timeline_out_ms - group[0].timeline_in_ms >= 200 for group in groups)
+    assert len(groups) == 2
+
+
+def test_a_caption_is_one_line_when_it_holds_and_shrinks_before_it_overflows() -> None:
+    assert _layout(["dans", "ce", "quartier-là."], 150, cue_id="c") == ([[0, 1, 2]], 150)
+    # Two lines: neither hangs, and both hold.
+    lines, size = _layout(["responsabilités", "de", "l'entrepreneur"], 150, cue_id="c")
+    assert (lines, size) == ([[0], [1, 2]], 150)
+    lines, size = _layout(["anticonstitutionnellement"], 150, cue_id="c")
+    assert lines == [[0]] and 84 <= size < 150
+    assert text_width("anticonstitutionnellement") * size <= 940

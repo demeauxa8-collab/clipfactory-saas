@@ -115,15 +115,15 @@
     "eyebrow": "Légal",
     "titleA": "Conditions générales",
     "titleB": "d’utilisation",
-    "updated": "Dernière mise à jour : 21 décembre 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Dernière mise à jour : 25 décembre 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Sommaire",
     "sections": [
       {
         "id": "objet",
         "title": "1. Objet",
         "blocks": [
-          "Les présentes conditions générales d’utilisation (CGU) encadrent l’accès et l’usage de ClipFactory, un service en ligne édité par {{publisherName}} (l’« Éditeur », voir les [mentions légales](/mentions-legales)) qui transforme des vidéos YouTube publiques en clips verticaux courts, sous-titrés, choisis pour une campagne.",
+          "Les présentes conditions générales d’utilisation (CGU) encadrent l’accès et l’usage de ClipFactory, un service en ligne édité par {{publisherName}} (l’« Éditeur », voir les [mentions légales](/mentions-legales)) qui transforme des vidéos YouTube publiques en clips verticaux courts et sous-titrés.",
           "En créant un compte ou en utilisant le service, tu acceptes les CGU. Les conditions financières sont dans les [CGV](/cgv), les données personnelles dans la [politique de confidentialité](/confidentialite)."
         ]
       },
@@ -146,8 +146,8 @@
         "id": "service",
         "title": "3. Le service",
         "blocks": [
-          "Tu écris un brief de campagne (public, objectif, ton, sujets à éviter), tu colles le lien d’une vidéo YouTube publique, et ClipFactory la transcrit, l’analyse, puis te livre jusqu’à trois clips verticaux sous-titrés, chacun avec un score et sa raison. Chaque analyse consomme des crédits, selon les règles des [CGV](/cgv).",
-          "Le service a des limites que nous affichons : liens YouTube publics uniquement (pas d’envoi de fichiers), durée maximale par vidéo selon ton offre, une analyse à la fois sur certaines offres, pas d’éditeur intégré, pas de publication automatique. Tu télécharges tes clips et tu les publies toi-même."
+          "Tu colles le lien d’une vidéo YouTube publique et tu choisis combien de clips tu veux, trois au plus par vidéo. Tu peux aussi décrire ta campagne : public, objectif, ton, sujets à éviter. ClipFactory transcrit la vidéo, l’analyse, puis te livre des clips verticaux sous-titrés, chacun en une ou deux versions. Seuls les clips livrés sont décomptés, selon les règles des [CGV](/cgv).",
+          "Le service a des limites que nous affichons : liens YouTube publics uniquement (pas d’envoi de fichiers), durée maximale par vidéo selon ton offre, une vidéo traitée à la fois par compte, pas d’éditeur intégré, pas de publication automatique. Tu télécharges tes clips et tu les publies toi-même."
         ]
       },
       {
@@ -169,7 +169,7 @@
             "ul": [
               "soumettre un contenu illicite : atteinte aux droits d’auteur, contrefaçon, diffamation, haine ou discrimination, incitation à la violence, contenu sexuel impliquant des mineurs, atteinte à la vie privée ;",
               "utiliser le service pour tromper (faux témoignages, extraits coupés pour faire dire à quelqu’un le contraire de ce qu’il a dit, usurpation d’identité) ;",
-              "contourner les limites techniques, les crédits, la vérification anti-robot ou les mesures de sécurité ;",
+              "contourner les limites techniques, le nombre de clips de ton offre, la vérification anti-robot ou les mesures de sécurité ;",
               "lancer des requêtes automatisées en masse, tenter d’accéder aux comptes ou aux données d’autrui, ou perturber le service ;",
               "revendre ou sous-licencier l’accès au service sans accord écrit de l’Éditeur."
             ]
@@ -180,11 +180,11 @@
         "id": "ia",
         "title": "6. Contenus générés par IA",
         "blocks": [
-          "Les clips, les sélections de passages, les scores, les raisons et les sous-titres sont produits avec l’aide de modèles d’intelligence artificielle. Ils peuvent contenir des erreurs : un mot mal transcrit, un cadrage qui coupe un visage, un passage qui perd son sens une fois isolé.",
+          "Les clips, le choix des passages, les textes et les sous-titres sont produits avec l’aide de modèles d’intelligence artificielle. Ils peuvent contenir des erreurs : un mot mal transcrit, un cadrage qui coupe un visage, un passage qui perd son sens une fois isolé.",
           {
             "ul": [
               "**Relis avant de publier.** Tu es responsable de ce que tu publies : vérifie le sens, les sous-titres et le respect de ce que dit la personne.",
-              "**Le score n’est pas une promesse.** C’est un classement pour t’aider à choisir. Nous ne garantissons ni nombre de vues, ni viralité, ni nombre de clips : une analyse peut livrer moins de trois clips, voire aucun, quand la vidéo n’en contient pas de bons.",
+              "**Un clip n’est pas une promesse.** Nous ne garantissons ni nombre de vues, ni viralité, ni nombre de clips : une vidéo peut donner moins de clips que tu n’en demandes, voire aucun, quand elle n’en contient pas de bons.",
               "**Signale l’IA quand c’est exigé.** Certaines plateformes ou règles (dont le règlement européen sur l’IA) imposent d’indiquer qu’un contenu a été généré ou modifié par une IA. C’est à toi d’appliquer ces règles pour tes publications."
             ]
           }
@@ -203,7 +203,7 @@
         "id": "disponibilite",
         "title": "8. Disponibilité et évolution",
         "blocks": [
-          "Nous faisons de notre mieux pour que le service soit disponible, mais nous ne garantissons pas un fonctionnement ininterrompu : maintenance, panne d’un prestataire, indisponibilité de YouTube ou d’un modèle d’IA peuvent retarder ou empêcher une analyse. Le temps de traitement dépend de la durée de la vidéo et de la charge. Si une analyse échoue, les crédits correspondants sont rendus (voir les [CGV](/cgv)).",
+          "Nous faisons de notre mieux pour que le service soit disponible, mais nous ne garantissons pas un fonctionnement ininterrompu : maintenance, panne d’un prestataire, indisponibilité de YouTube ou d’un modèle d’IA peuvent retarder ou empêcher une analyse. Le temps de traitement dépend de la durée de la vidéo et de la charge. Si une vidéo ne donne aucun clip, rien n’est décompté (voir les [CGV](/cgv)).",
           "Le service évolue : nous pouvons modifier, ajouter ou retirer une fonctionnalité. Si une évolution dégrade de façon importante ce que tu as payé, nous te le dirons à l’avance et tu pourras résilier."
         ]
       },
@@ -236,13 +236,13 @@
   "sales": {
     "meta": {
       "title": "Conditions générales de vente",
-      "description": "Offres, prix TTC, crédits, essai, abonnement mensuel, annulation, remboursements, droit de rétractation et médiation de ClipFactory."
+      "description": "Offres, prix TTC, décompte des clips, essai, abonnement mensuel, annulation, remboursements, droit de rétractation et médiation de ClipFactory."
     },
     "eyebrow": "Légal",
     "titleA": "Conditions générales",
     "titleB": "de vente",
-    "updated": "Dernière mise à jour : 21 décembre 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Dernière mise à jour : 25 décembre 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Sommaire",
     "sections": [
       {
@@ -257,7 +257,7 @@
         "id": "service",
         "title": "2. Le service vendu",
         "blocks": [
-          "ClipFactory transforme une vidéo YouTube publique en jusqu’à trois clips verticaux sous-titrés, choisis pour une campagne, chacun avec un score et sa raison. Le service est fourni en ligne, sans support matériel. Il ne comprend pas d’éditeur vidéo intégré ni de publication automatique."
+          "ClipFactory transforme une vidéo YouTube publique en clips verticaux sous-titrés, trois au plus par vidéo, chacun en une ou deux versions. Le service est fourni en ligne, sans support matériel. Il ne comprend pas d’éditeur vidéo intégré ni de publication automatique."
         ]
       },
       {
@@ -276,17 +276,17 @@
                 [
                   "Essai (lorsqu’il est proposé)",
                   "Gratuit",
-                  "15 crédits, une vidéo de 15 minutes au plus, aperçu des clips. Le téléchargement des fichiers est réservé aux offres payantes."
+                  "1 clip, tiré d’une vidéo de 15 minutes au plus, à regarder en entier avec un filigrane ClipFactory. Le téléchargement des fichiers est réservé aux offres payantes."
                 ],
                 [
                   "Starter",
                   "29 € TTC par mois",
-                  "300 crédits par mois, vidéos jusqu’à 30 minutes, jusqu’à 3 clips par vidéo, téléchargement sans filigrane."
+                  "12 clips par mois, vidéos jusqu’à 30 minutes, jusqu’à 3 clips par vidéo, séries de 3 vidéos au plus, téléchargement sans filigrane."
                 ],
                 [
                   "Pro (dès son ouverture)",
                   "79 € TTC par mois",
-                  "1 000 crédits par mois, vidéos jusqu’à 60 minutes, téléchargement sans filigrane."
+                  "36 clips par mois, vidéos jusqu’à 60 minutes, jusqu’à 3 clips par vidéo, séries de 5 vidéos au plus, téléchargement sans filigrane."
                 ],
                 [
                   "Agence",
@@ -300,15 +300,17 @@
         ]
       },
       {
-        "id": "credits",
-        "title": "4. Crédits",
+        "id": "clips",
+        "title": "4. Décompte des clips",
         "blocks": [
-          "**Un crédit correspond à une minute commencée de vidéo source.** Une vidéo de 12 min 20 s coûte 13 crédits. Les crédits sont débités une fois la durée réelle de la vidéo connue. Le nombre de clips livrés (jusqu’à trois) ne change pas le débit.",
+          "**Un clip est décompté une fois livré.** Un clip est une histoire montée. Quand elle arrive en deux versions, elles comptent pour un seul clip. La durée de la vidéo ne change rien au décompte.",
           {
             "ul": [
-              "Les crédits d’un abonnement sont attribués à chaque période mensuelle. Les crédits non utilisés à la fin de la période ne sont pas reportés.",
-              "Si une analyse échoue, les crédits de cette vidéo sont rendus automatiquement.",
-              "Si le solde est insuffisant, l’analyse ne démarre pas : le Client attend la période suivante ou change d’offre."
+              "Pendant qu’une vidéo est traitée, les clips demandés sont mis de côté. À la fin, seuls les clips livrés sont décomptés et les autres reviennent au compte. Si aucun clip n’est livré, rien n’est décompté.",
+              "Si le compte a moins de clips que demandé, la vidéo en livre au plus autant qu’il en reste. S’il n’en reste aucun, elle ne démarre pas : le Client attend la période suivante, ou change d’offre quand une autre est ouverte.",
+              "Si le Client annule une vidéo en cours, les clips déjà livrés sont décomptés et les autres reviennent au compte.",
+              "Une seule vidéo est traitée à la fois par compte ; celles d’une série passent l’une après l’autre. Quand cinq vidéos n’ont donné aucun clip en 24 heures, la suivante doit attendre. Une panne de notre côté ne compte pas.",
+              "Les clips d’un abonnement sont ajoutés au compte à chaque paiement mensuel. Clips non utilisés à la fin de la période : {{unusedClips}}."
             ]
           }
         ]
@@ -317,7 +319,7 @@
         "id": "essai",
         "title": "5. Essai gratuit",
         "blocks": [
-          "Lorsque l’essai est proposé, il permet d’analyser une vidéo de 15 minutes au plus avec 15 crédits et de voir l’aperçu des clips. Le téléchargement des clips est réservé aux offres payantes. L’essai ne se transforme jamais en abonnement payant sans action du Client. Le Vendeur peut refuser un essai en cas d’abus."
+          "Lorsque l’essai est proposé, il donne un clip, tiré d’une vidéo de 15 minutes au plus. Le Client le regarde en entier, avec un filigrane ClipFactory. Le téléchargement est réservé aux offres payantes ; une fois la première facture payée, le clip d’essai se télécharge aussi, sans filigrane. Si la vidéo ne donne aucun clip, le Client peut en essayer une autre, trois vidéos au plus. L’essai ne se transforme jamais en abonnement payant sans action du Client. Le Vendeur peut refuser un essai en cas d’abus."
         ]
       },
       {
@@ -325,14 +327,14 @@
         "title": "6. Commande, paiement et renouvellement",
         "blocks": [
           "L’abonnement se souscrit en ligne depuis la page de paiement sécurisée de Stripe, par carte bancaire. Le Client reçoit une confirmation par e-mail et une facture. Le contrat est conclu à la validation du paiement.",
-          "**L’abonnement est mensuel et se renouvelle automatiquement** chaque mois à la même date, au prix en vigueur, jusqu’à résiliation. Si un paiement échoue, Stripe peut le représenter ; en l’absence de paiement, le Vendeur peut suspendre l’accès aux crédits de la période concernée jusqu’à régularisation."
+          "**L’abonnement est mensuel et se renouvelle automatiquement** chaque mois à la même date, au prix en vigueur, jusqu’à résiliation. Si un paiement échoue, Stripe peut le représenter ; tant qu’il n’est pas passé, aucun clip n’est ajouté et aucune vidéo ne peut être lancée. Les clips déjà livrés restent téléchargeables."
         ]
       },
       {
         "id": "resiliation",
         "title": "7. Durée et résiliation",
         "blocks": [
-          "L’abonnement est sans engagement de durée. **Le Client peut l’annuler à tout moment** depuis la page Facturation de son compte, qui ouvre le portail client Stripe. L’annulation prend effet à la fin de la période mensuelle en cours : le Client garde l’accès et ses crédits jusqu’à cette date, puis n’est plus débité.",
+          "L’abonnement est sans engagement de durée. **Le Client peut l’annuler à tout moment** depuis la page Facturation de son compte, qui ouvre le portail client Stripe. L’annulation prend effet à la fin de la période mensuelle en cours : jusqu’à cette date, le Client garde son offre et les clips qui lui restent ; ensuite il n’est plus débité et ne peut plus lancer de vidéo. Les clips déjà livrés restent téléchargeables pendant la durée indiquée dans la [politique de confidentialité](/confidentialite).",
           "Aucun remboursement au prorata n’est fait pour la période entamée, sous réserve des droits légaux du Client. Le Vendeur peut résilier l’abonnement en cas de manquement grave aux [CGU](/cgu)."
         ]
       },
@@ -351,9 +353,10 @@
         "blocks": [
           {
             "ul": [
-              "Les crédits d’une analyse qui échoue sont rendus automatiquement.",
+              "Une vidéo qui ne donne aucun clip n’est pas décomptée : le Client garde ses clips pour une autre vidéo.",
               "Un paiement en double ou une erreur de facturation est remboursé sur demande à {{email}}.",
-              "En dehors de ces cas et des droits légaux du Client (garantie légale de conformité notamment), les crédits non utilisés et la période en cours ne sont pas remboursés. Le Vendeur peut accorder un geste commercial, sans que cela crée un droit."
+              "En dehors de ces cas et des droits légaux du Client (garantie légale de conformité notamment), les clips non utilisés et la période en cours ne sont pas remboursés. Le Vendeur peut accorder un geste commercial, sans que cela crée un droit.",
+              "Quand un paiement est remboursé, ou contesté auprès de la banque, les clips qu’il avait ajoutés sont retirés du compte en proportion de la somme rendue. Ceux qui sont déjà utilisés sont déduits du paiement suivant. Si la contestation est rejetée, les clips reviennent ; si elle est acceptée, l’abonnement s’arrête."
             ]
           },
           "Les remboursements se font sur le moyen de paiement utilisé, dans un délai de 14 jours."
@@ -364,7 +367,7 @@
         "title": "10. Garanties légales et responsabilité",
         "blocks": [
           "Le consommateur bénéficie de la garantie légale de conformité applicable aux contenus et services numériques (articles L. 224-25-1 et suivants du Code de la consommation). Il peut en demander le bénéfice en écrivant à {{email}}.",
-          "Le Vendeur s’engage sur les moyens, pas sur le résultat : le choix des clips, les scores et leur effet sur l’audience ne sont pas garantis (voir les [CGU](/cgu)). Les limites de responsabilité des CGU s’appliquent."
+          "Le Vendeur s’engage sur les moyens, pas sur le résultat : le choix des clips et leur effet sur l’audience ne sont pas garantis (voir les [CGU](/cgu)). Les limites de responsabilité des CGU s’appliquent."
         ]
       },
       {
@@ -407,8 +410,8 @@
     "eyebrow": "Légal",
     "titleA": "Politique de",
     "titleB": "confidentialité",
-    "updated": "Dernière mise à jour : 21 décembre 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Dernière mise à jour : 25 décembre 2026",
+    "updatedIso": "2026-12-25",
     "tocLabel": "Sommaire",
     "sections": [
       {
@@ -426,7 +429,7 @@
           {
             "ul": [
               "**Ton compte** : adresse e-mail, identifiant de compte, et, si tu te connectes avec Google, l’identifiant que Google nous transmet.",
-              "**Ton usage du service** : briefs de campagne, liens YouTube soumis, état et résultat des analyses, crédits, notes que tu donnes aux clips.",
+              "**Ton usage du service** : liens YouTube soumis, descriptions de campagne, état et résultat des vidéos, clips décomptés, tes choix et tes remarques sur les clips.",
               "**Tes vidéos et ce qui en est tiré** : la vidéo téléchargée depuis le lien YouTube, sa transcription, des images extraites, les clips produits. Ces contenus peuvent contenir des données personnelles de tiers (voix, visages) ; c’est ta responsabilité d’avoir le droit de les soumettre (voir les [CGU](/cgu)).",
               "**Ton abonnement** : offre, statut, dates de renouvellement, identifiant client Stripe. Les données de carte bancaire sont collectées par Stripe, pas par nous.",
               "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté.",
@@ -458,7 +461,7 @@
                   "Briefs, liens, vidéos, transcriptions, images, clips"
                 ],
                 [
-                  "Gérer l’abonnement, les crédits, la facturation",
+                  "Gérer l’abonnement, le décompte des clips, la facturation",
                   "Exécution du contrat ; obligation légale (comptabilité)",
                   "Données d’abonnement, factures"
                 ],
@@ -502,6 +505,11 @@
                   "Projet hébergé dans l’Union européenne"
                 ],
                 [
+                  "Resend",
+                  "Envoi des e-mails de connexion",
+                  "Société américaine ; garanties de transfert ci-dessous"
+                ],
+                [
                   "Vercel",
                   "Hébergement du site et de l’interface",
                   "Fonctions en Irlande ; société américaine (garanties de transfert ci-dessous)"
@@ -513,7 +521,7 @@
                 ],
                 [
                   "OpenRouter et les fournisseurs de modèles d’IA accessibles par OpenRouter",
-                  "Analyse de la transcription et d’images extraites de la vidéo, sélection des moments, notation",
+                  "Transcription du son de la vidéo, analyse de cette transcription et d’images extraites de la vidéo, choix des passages, textes des clips",
                   "États-Unis et autres pays selon le modèle utilisé ; garanties de transfert ci-dessous"
                 ],
                 [
@@ -610,6 +618,16 @@
                   "Identifiant d’usage dans le stockage local de ton navigateur (« cf_anon_id »)",
                   "Relier les événements d’usage du produit à ta session, uniquement dans l’espace connecté.",
                   "Jusqu’à ce que tu l’effaces"
+                ],
+                [
+                  "Cookie d’apparence (« cf_app_theme »)",
+                  "Retenir le thème que tu as choisi pour ton espace connecté.",
+                  "Un an"
+                ],
+                [
+                  "Cookie de la page de connexion (« cf_last_sign_in »)",
+                  "Te rappeler comment tu t’es connecté la dernière fois : Google ou lien par e-mail, jamais ton adresse.",
+                  "Un an"
                 ]
               ]
             }

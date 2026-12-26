@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 import unicodedata
 
 ENDING = frozenset(
@@ -69,11 +70,30 @@ def audience_overlap(segments, heatmap, source_duration, seed=0):
     }
 
 
+def shots_of(manifest, words):
+    """What a clip says, piece by piece: the shots of a compiled edit, or the voice of a
+    timeline with the words that each of its pieces holds."""
+    if "edl" in manifest:
+        return manifest["edl"]["shots"]
+    shots = []
+    for piece in manifest["timeline"]["voice"]:
+        said = [
+            i for i, word in enumerate(words)
+            if piece["from"] <= 500 * (word["start"] + word["end"]) < piece["to"]
+        ]
+        if said:
+            shots.append({
+                "source_in_ms": piece["from"], "source_out_ms": piece["to"],
+                "from_word_id": said[0], "to_word_id": said[-1],
+            })
+    return shots
+
+
 def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
     words, sentences = transcript["words"], transcript.get("sentences", [])
     flags = []
     intervals = []
-    for shot in manifest["edl"]["shots"]:
+    for shot in shots_of(manifest, words):
         start, end = shot["source_in_ms"] / 1000, shot["source_out_ms"] / 1000
         intervals.append((start, end))
         first, last = words[shot["from_word_id"]], words[shot["to_word_id"]]
@@ -83,16 +103,28 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
             and s.get("text", "").rstrip().rstrip("\"'»”)] ").endswith((".", "?", "!", "…"))
             for s in sentences
         )
+        # A start placed on a measured acoustic onset (onset.py) lies inside
+        # the previous word's ASR span by design: the audio, not the ASR,
+        # says where that word ends. Only the other edges are checked.
+        onset_start = shot.get("onset_ms") is not None
+        edges = (end,) if onset_start else (start, end)
         cut_word = any(
-            w["start"] + 0.001 < edge < w["end"] - 0.001 for edge in (start, end) for w in words
+            w["start"] + 0.001 < edge < w["end"] - 0.001 for edge in edges for w in words
         )
+        # Word-level punctuation (what large-v3 returns): the last word itself
+        # ends a sentence. The segment-end test above needs short ASR
+        # segments and flags almost every large-v3 ending.
+        word_terminal = last["word"].rstrip("\"'»”)] ").endswith((".", "?", "!", "…"))
         flags.append(
             {
                 "suspended_ending": connector or not boundary,
                 "ending_connector": connector,
                 "sentence_end_match": boundary,
+                "word_sentence_end": word_terminal,
+                "suspended_ending_word_level": connector or not word_terminal,
                 "dependent_opening": normalize(first["word"]) in OPENING,
                 "cut_inside_word": cut_word,
+                "starts_on_measured_onset": onset_start,
             }
         )
     qc = manifest["technical_qc"]
@@ -101,6 +133,9 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
         "segments": flags,
         "suspended_ending": flags[-1]["suspended_ending"] if flags else None,
         "any_segment_suspended": any(s["suspended_ending"] for s in flags),
+        "suspended_ending_word_level": (
+            flags[-1]["suspended_ending_word_level"] if flags else None
+        ),
         "dependent_opening": flags[0]["dependent_opening"] if flags else None,
         "cut_inside_word": any(s["cut_inside_word"] for s in flags),
         "black_seconds": sum(b - a for a, b in union(qc.get("black_intervals", []))),
@@ -108,4 +143,45 @@ def clip_metrics(manifest, transcript, heatmap=None, source_duration=0):
         "duration_seconds": duration,
         "duration_in_target_15_60": 15 <= duration <= 60,
         "audience_overlap": audience_overlap(intervals, heatmap, source_duration),
+    }
+
+
+_TERMINAL_MARK = re.compile(r"[.!?…]")
+
+
+def boundary_diagnostic(manifest, transcript, marks):
+    """B1 step 0: where each clip really ends, measured on the transcript.
+
+    ``marks`` is phrases.punctuation_marks of the source transcript (word index
+    -> trailing punctuation). For the last shot: the last word, its mark,
+    whether that is a sentence end, how far the next sentence end was, and the
+    ASR gap after the cut (a long gap can hide untranscribed speech). For the
+    first shot: the opening word.
+    """
+    words = transcript["words"]
+    shots = shots_of(manifest, words)
+    if not shots:
+        return None
+    last = shots[-1]["to_word_id"]
+    first = shots[0]["from_word_id"]
+    mark = marks.get(last, "")
+    following = next(
+        (i for i in range(last + 1, min(len(words), last + 400))
+         if _TERMINAL_MARK.search(marks.get(i, ""))),
+        None,
+    )
+    return {
+        "last_word": words[last]["word"],
+        "last_mark": mark,
+        "ends_on_sentence_end": bool(_TERMINAL_MARK.search(mark)),
+        "words_to_next_sentence_end": None if following is None else following - last,
+        "seconds_to_next_sentence_end": (
+            None if following is None else round(words[following]["end"] - words[last]["end"], 2)
+        ),
+        "gap_after_seconds": (
+            round(words[last + 1]["start"] - words[last]["end"], 3)
+            if last + 1 < len(words) else None
+        ),
+        "first_word": words[first]["word"],
+        "opens_on_dependent_word": normalize(words[first]["word"]) in OPENING,
     }

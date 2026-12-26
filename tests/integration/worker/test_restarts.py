@@ -10,7 +10,7 @@ import pytest
 from app import main
 from app.pipeline import job_state, runner
 from app.pipeline.ffmpeg import FFmpegError, YtDlpError
-from app.pipeline.job_state import claim_job, reserve_credits
+from app.pipeline.job_state import claim_job, reserve_clips
 from app.pipeline.transcribe import TranscriptionHTTPError
 from test_runner_delivery import new_job, offline_pipeline  # noqa: F401
 
@@ -28,11 +28,11 @@ async def video(pool, job_id):
 
 
 async def started(pool, account, job_id):
-    """The worker takes the video and reserves 3 credits."""
+    """The worker takes the video and reserves the 2 clips it asks for."""
     token = str(uuid4())
     async with pool.acquire() as conn:
         assert await claim_job(conn, job_id, token=token) is not None
-        await reserve_credits(conn, job_id=job_id, user_id=str(account[0]), token=token, minutes=3)
+        await reserve_clips(conn, job_id=job_id, user_id=str(account[0]), token=token, asked=2)
     return token
 
 
@@ -44,7 +44,7 @@ async def interrupted(pool, account, job_id, token):
         )
 
 
-async def test_an_interrupted_video_goes_back_to_the_queue_with_its_credits(db_pool, account):
+async def test_an_interrupted_video_goes_back_to_the_queue_and_holds_nothing(db_pool, account):
     job_id = await new_job(db_pool, account)
     token = await started(db_pool, account, job_id)
     await interrupted(db_pool, account, job_id, token)
@@ -106,22 +106,32 @@ async def test_a_ready_clip_survives_a_restart_and_only_the_missing_ones_are_mad
     with pytest.raises(asyncio.CancelledError):
         await attempt
     job, balance, first = await video(db_pool, job_id)
-    assert (job["status"], balance, len(first)) == ("queued", 10, 1)
+    # The clip it delivered stays paid, the other one is given back while the video waits.
+    assert (job["status"], balance, len(first)) == ("queued", 9, 1)
 
     monkeypatch.setattr(runner, "render_prepared_candidate", render)
     await runner.run_job(db_pool, job_id)
     job, balance, clips = await video(db_pool, job_id)
-    assert (job["status"], job["credits_charged"], balance) == ("completed", 3, 7)
+    assert (job["status"], job["credits_charged"], balance) == ("completed", 2, 8)
     assert [clip["idx"] for clip in clips] == [0, 1]
     assert clips[0]["id"] == first[0]["id"]
     assert clips[0]["start_seconds"] != clips[1]["start_seconds"]  # not the same moment twice
 
 
-async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account):
-    job_id = await new_job(db_pool, account)  # asks for 2 clips
-    token = await started(db_pool, account, job_id)
+@pytest.mark.parametrize("left", [10, 1])
+async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account, left):
+    """It asks for 2 clips; with 1 left on the account, its first clip is its last."""
     async with db_pool.acquire() as conn:
-        for idx in range(2):
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, $2, 'manual_adjustment')""",
+            account[0], left - 10,
+        )
+    job_id = await new_job(db_pool, account)
+    token = await started(db_pool, account, job_id)
+    clips_due = min(2, left)
+    async with db_pool.acquire() as conn:
+        for idx in range(clips_due):
             await conn.execute(
                 """insert into clips (job_id, user_id, idx, start_seconds, end_seconds, r2_key)
                    values ($1, $2, $3, 1, 20, 'clips/x.mp4')""",
@@ -129,12 +139,13 @@ async def test_a_video_stopped_after_its_last_clip_is_delivered(db_pool, account
             )
     await interrupted(db_pool, account, job_id, token)
     job, balance, clips = await video(db_pool, job_id)
-    assert (job["status"], job["credits_charged"], balance) == ("completed", 3, 7)
-    assert (job["error_code"], len(clips)) == (None, 2)
+    assert (job["status"], job["credits_charged"], balance) == (
+        "completed", clips_due, left - clips_due)
+    assert (job["error_code"], len(clips)) == (None, clips_due)
     assert job["finished_at"] is not None
 
 
-async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_returned(
+async def test_when_restarts_run_out_only_the_ready_clip_is_charged(
     db_pool, account
 ):
     job_id = await new_job(db_pool, account)
@@ -150,15 +161,41 @@ async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_retu
     await interrupted(db_pool, account, job_id, token)
     job, balance, clips = await video(db_pool, job_id)
     assert (job["status"], job["error_code"], len(clips)) == ("completed", "clips_missing", 1)
-    assert (job["credits_charged"], balance) == (0, 10)
+    assert (job["credits_charged"], balance) == (1, 9)
+
+
+async def test_a_restarted_video_stops_at_what_it_made_when_nothing_is_left(
+    db_pool, account, offline_pipeline  # noqa: F811
+):
+    """The month is refunded while the video waits to start again, one clip delivered."""
+    job_id = await new_job(db_pool, account)
+    token = await started(db_pool, account, job_id)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into clips (job_id, user_id, idx, start_seconds, end_seconds, r2_key)
+               values ($1, $2, 0, 1, 20, 'clips/x.mp4')""",
+            job_id, account[0],
+        )
+    await interrupted(db_pool, account, job_id, token)
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            """insert into credit_ledger (user_id, delta, reason)
+               values ($1, -9, 'payment_reversed')""",
+            account[0],
+        )
+
+    await runner.run_job(db_pool, job_id)
+    job, balance, clips = await video(db_pool, job_id)
+    assert (job["status"], job["credits_charged"], balance, len(clips)) == ("completed", 1, 0, 1)
+    runner.transcribe.assert_not_awaited()  # paid for nothing otherwise
 
 
 @pytest.mark.parametrize(
     ("stage", "error", "outcome"),
     [
         ("transcribe", TranscriptionHTTPError(503), "provider_unavailable"),
-        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "internal_error"),
-        ("transcribe", ConnectionResetError("pooler"), "internal_error"),
+        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "transcription_failed"),
+        ("transcribe", ConnectionResetError("pooler"), "transcription_failed"),
         ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
          "network_unavailable"),
         ("yt_dlp_download", YtDlpError("[bot_check] sign in", category="bot_check"),
@@ -167,9 +204,11 @@ async def test_when_restarts_run_out_the_ready_clip_is_kept_and_the_credits_retu
          "source_blocked"),
     ],
 )
-async def test_a_passing_outage_restarts_the_video_then_gives_up(
+async def test_a_failure_of_ours_restarts_the_video_then_gives_up(
     db_pool, account, offline_pipeline, monkeypatch, stage, error, outcome  # noqa: F811
 ):
+    """The provider answers meanwhile: it is this video that does not go through."""
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=True))
     working = getattr(runner, stage)
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
     job_id = await new_job(db_pool, account)
@@ -181,7 +220,7 @@ async def test_a_passing_outage_restarts_the_video_then_gives_up(
     assert await runner.run_job(db_pool, job_id) is None
     assert (await video(db_pool, job_id))[0]["status"] == "completed"
 
-    # The same outage, but it lasts.
+    # The same failure, but it lasts.
     monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
     lasting = await new_job(db_pool, account)
     for _ in range(job_state.MAX_RESTARTS + 1):
@@ -212,23 +251,78 @@ async def test_what_would_fail_again_fails_at_once(
     assert (job["status"], job["error_code"], balance) == ("failed", code, 10)
 
 
-async def test_an_empty_key_keeps_the_video_waiting_for_an_hour_then_says_so(
+@pytest.mark.parametrize(
+    ("stage", "error", "outcome", "asks"),
+    [
+        ("transcribe", TranscriptionHTTPError(503), "provider_unavailable", True),
+        ("transcribe", asyncpg.ConnectionDoesNotExistError("closed"), "transcription_failed", True),
+        ("yt_dlp_download", YtDlpError("[network] no route", category="network"),
+         "network_unavailable", True),
+        # Our bill is unpaid: there is nothing to ask.
+        ("transcribe", TranscriptionHTTPError(402), "provider_unavailable", False),
+    ],
+)
+async def test_an_outage_never_costs_a_video_one_of_its_restarts(
+    db_pool, account, offline_pipeline, monkeypatch, stage, error, outcome, asks  # noqa: F811
+):
+    """It may last a night, and meet a video sent the day before that has no restart left."""
+    working, answers = getattr(runner, stage), AsyncMock(return_value=False)
+    monkeypatch.setattr(runner, "provider_answers", answers)
+    monkeypatch.setattr(runner, stage, AsyncMock(side_effect=error))
+    job_id = await new_job(db_pool, account)
+    spent = job_state.MAX_RESTARTS
+    await db_pool.execute(
+        "update jobs set queued_at = now() - interval '1 day', retry_count = $2 where id = $1",
+        job_id, spent,
+    )
+    for _ in range(3):
+        assert await runner.run_job(db_pool, job_id) == outcome
+        job, balance, _ = await video(db_pool, job_id)
+        assert (job["status"], job["retry_count"], balance) == ("queued", spent, 10)
+    assert bool(answers.await_count) is asks
+
+    monkeypatch.setattr(runner, stage, working)
+    assert await runner.run_job(db_pool, job_id) is None
+    assert (await video(db_pool, job_id))[0]["status"] == "completed"
+
+
+async def test_a_video_canceled_during_an_outage_stays_canceled(
     db_pool, account, offline_pipeline, monkeypatch  # noqa: F811
 ):
-    """Our unpaid bill is never the video's fault: restarts are not counted, time is."""
-    monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=TranscriptionHTTPError(402)))
+    """Its owner gives up while we ask the provider: it must not come back to the queue."""
     job_id = await new_job(db_pool, account)
-    for _ in range(job_state.MAX_RESTARTS + 3):
-        assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
-        job, balance, _ = await video(db_pool, job_id)
-        assert (job["status"], job["retry_count"], balance) == ("queued", 0, 10)
-    async with db_pool.acquire() as conn:
-        await conn.execute(
-            "update jobs set queued_at = now() - interval '61 minutes' where id = $1", job_id
-        )
-    assert await runner.run_job(db_pool, job_id) == "provider_unavailable"
-    job, balance, _ = await video(db_pool, job_id)
-    assert (job["status"], job["error_code"], balance) == ("failed", "provider_unavailable", 10)
+
+    async def canceled_meanwhile():
+        await db_pool.execute("update jobs set status = 'canceled' where id = $1", job_id)
+        return False
+
+    monkeypatch.setattr(runner, "provider_answers", canceled_meanwhile)
+    monkeypatch.setattr(runner, "transcribe", AsyncMock(side_effect=TranscriptionHTTPError(503)))
+    await runner.run_job(db_pool, job_id)
+    assert (await video(db_pool, job_id))[0]["status"] == "canceled"
+
+
+async def test_an_attempt_that_lost_its_video_leaves_the_memory_to_the_one_that_has_it(
+    db_pool, account, offline_pipeline, monkeypatch, tmp_path  # noqa: F811
+):
+    """What was paid for is being read by the other attempt, and the video has not failed."""
+    job_id, told = await new_job(db_pool, account), []
+    monkeypatch.setattr(
+        runner.analytics, "track", lambda *_args, event_name, **_kwargs: told.append(event_name)
+    )
+    monkeypatch.setattr(runner.analytics, "fire_and_forget", lambda _event: None)
+    transcribe = runner.transcribe
+
+    async def taken_over_meanwhile(*args, **kwargs):
+        await db_pool.execute("update jobs set worker_id = 'another' where id = $1", job_id)
+        return await transcribe(*args, **kwargs)
+
+    monkeypatch.setattr(runner, "transcribe", taken_over_meanwhile)
+    assert await runner.run_job(db_pool, job_id) == "job_ownership_lost"
+    assert (tmp_path / job_id / "memory" / "transcript.json").exists()
+    assert told == ["job_started"]
+    job, _, _ = await video(db_pool, job_id)
+    assert (job["status"], job["worker_id"]) == ("transcribing", "another")
 
 
 @pytest.mark.parametrize("damage", ["cut off", "unreadable"])

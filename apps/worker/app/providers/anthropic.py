@@ -39,6 +39,7 @@ class AnthropicProvider(LLMProvider):
         user: str,
         max_tokens: int = 4096,
         temperature: float = 0.2,
+        reasoning_effort: str | None = None,
     ) -> LLMCallResult:
         client = self._client()
         try:

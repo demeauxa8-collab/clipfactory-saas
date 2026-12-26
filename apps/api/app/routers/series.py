@@ -29,7 +29,7 @@ async def create_series(
         except jobs_svc.JobError as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail={"code": exc.code, "message": exc.message},
+                detail=exc.detail(),
             ) from exc
     analytics.fire_and_forget(
         analytics.track_with_pool(

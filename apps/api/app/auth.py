@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import ssl
 from dataclasses import dataclass
 from functools import lru_cache
@@ -9,7 +10,9 @@ import jwt
 from fastapi import HTTPException, Request, status
 from jwt import PyJWKClient
 
-from .settings import get_settings
+from .settings import SHARED_SECRET_BYTES, get_settings
+
+KEYS_TIMEOUT_SECONDS = 5
 
 
 @lru_cache(maxsize=1)
@@ -22,7 +25,7 @@ def _jwk_client() -> PyJWKClient:
     settings = get_settings()
     jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
     ssl_context = ssl.create_default_context(cafile=certifi.where())
-    return PyJWKClient(jwks_url, ssl_context=ssl_context)
+    return PyJWKClient(jwks_url, ssl_context=ssl_context, timeout=KEYS_TIMEOUT_SECONDS)
 
 
 @dataclass(frozen=True)
@@ -65,13 +68,11 @@ def verify_supabase_jwt(token: str) -> CurrentUser:
                 token, signing_key, algorithms=[alg], audience="authenticated"
             )
         else:
-            # Legacy shared-secret HS256 tokens.
-            payload = jwt.decode(
-                token,
-                settings.supabase_jwt_secret,
-                algorithms=["HS256"],
-                audience="authenticated",
-            )
+            # Legacy HS256 tokens, for a project that still signs with a shared secret.
+            secret = settings.supabase_jwt_secret
+            if len(secret.encode()) < SHARED_SECRET_BYTES:
+                raise jwt.InvalidKeyError("this project has no shared secret")
+            payload = jwt.decode(token, secret, algorithms=["HS256"], audience="authenticated")
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="token_expired"
@@ -97,7 +98,8 @@ def verify_supabase_jwt(token: str) -> CurrentUser:
 
 async def current_user(request: Request) -> CurrentUser:
     token = _extract_bearer(request)
-    user = verify_supabase_jwt(token)
+    # In a thread: the keys of the project come over the network, and would hold everybody.
+    user = await asyncio.to_thread(verify_supabase_jwt, token)
     # Stash for rate limiter key_func (per-user limits instead of per-IP).
     request.state.user_id = user.user_id
     return user

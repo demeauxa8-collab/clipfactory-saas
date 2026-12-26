@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 JobStatus = Literal[
     "queued",
@@ -39,6 +40,23 @@ class SubscriptionInfo(BaseModel):
 
 class CreditBalance(BaseModel):
     balance: int
+
+
+AppTheme = Literal["blanc", "encre", "petrole", "montage"]
+
+
+class ThemeUpdate(BaseModel):
+    """The only field of a profile the app may write. Anything else is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    theme: AppTheme
+    # shown: the question appeared; dismissed: closed without choosing.
+    source: Literal["shown", "first_run", "dismissed", "menu"]
+
+
+class ThemeSaved(BaseModel):
+    saved: bool
 
 
 class MeResponse(BaseModel):
@@ -84,6 +102,8 @@ class Campaign(BaseModel):
     goal: str
     avoid_topics: list[str]
     example_hooks: list[str]
+    # "video": made for a video sent without a campaign, and named after it.
+    origin: Literal["owner", "video"]
     created_at: datetime
 
 
@@ -92,10 +112,16 @@ class Campaign(BaseModel):
 # =============================================================
 
 
+# How everything is written on the clips of a video: the looks the worker knows
+# (pipeline/tracks/looks.py), and the only ones the column takes.
+Look = Literal["brut", "etiquettes", "surligne"]
+
+
 class JobCreate(BaseModel):
-    campaign_id: str
+    campaign_id: str | None = None  # without one, the video gets its own
     source_url: HttpUrl
     target_clip_count: int = Field(default=3, ge=1, le=3)
+    look: Look | None = None  # without one, the worker takes its default
 
 
 class JobOut(BaseModel):
@@ -104,11 +130,17 @@ class JobOut(BaseModel):
     series_id: str | None = None
     series_position: int | None = None
     source_url: str
+    # Read on the page of the video once its turn has come.
+    source_title: str | None = None
+    source_channel: str | None = None
     target_clip_count: int
+    look: Look | None = None  # None: nobody chose
     status: JobStatus
     current_step: str | None = None
     duration_seconds: int | None = None
+    # Clips this video can expect: fewer than target_clip_count when the account has fewer left.
     credits_estimated: int
+    # Clips it delivered.
     credits_charged: int | None = None
     error_code: str | None = None
     error_message: str | None = None
@@ -125,10 +157,40 @@ class JobOut(BaseModel):
     finished_at: datetime | None = None
 
 
+class DossierFact(BaseModel):
+    says: str = Field(min_length=1, max_length=260)
+
+
+class DossierPerson(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    role: Literal["host", "guest", "other"] = "other"
+    voice: str = Field(default="", max_length=60)  # what the map of the video calls them
+    known_for: str = Field(default="", max_length=90)
+    facts: list[DossierFact] = Field(default_factory=list, max_length=5)
+
+
+class DossierChanges(BaseModel):
+    """What the owner of a video puts right in what was found about it. The limits are those of
+    the worker (pipeline/v4/campaign.py); a field left out stays as it was."""
+
+    people: list[DossierPerson] | None = Field(default=None, max_length=5)
+    stars: list[Annotated[str, Field(min_length=1, max_length=60)]] | None = Field(
+        default=None, max_length=2
+    )
+    audience: str | None = Field(default=None, max_length=400)
+    words: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(
+        default=None, max_length=12
+    )
+    avoid: list[Annotated[str, Field(min_length=1, max_length=260)]] | None = Field(
+        default=None, max_length=8
+    )
+
+
 class SeriesCreate(BaseModel):
-    campaign_id: str
+    campaign_id: str | None = None
     source_urls: list[HttpUrl] = Field(min_length=2, max_length=5)
     target_clip_count: int = Field(default=3, ge=1, le=3)
+    look: Look | None = None  # of every video of the series
 
 
 class SeriesOut(BaseModel):
@@ -144,6 +206,7 @@ class SeriesOut(BaseModel):
 
 
 SegmentRole = Literal["setup", "transition", "payoff", "single"]
+VERSIONS_MAX = 9  # of one clip; the editor makes two
 
 
 class ClipSegment(BaseModel):
@@ -153,7 +216,24 @@ class ClipSegment(BaseModel):
     transcript_excerpt: str = ""
 
 
+class ClipVersion(BaseModel):
+    """One of the ways a clip was edited. The first one is recommended."""
+
+    number: int  # from 1
+    hook_text: str | None = None  # the text at the top of the picture
+    other_texts: list[str] = Field(default_factory=list)
+    opens_on: str = ""
+    rationale: str | None = None
+    transcript_excerpt: str | None = None
+    start_seconds: float
+    end_seconds: float
+    rendered_duration_seconds: float
+    segments: list[ClipSegment] = Field(default_factory=list)
+
+
 class ClipOut(BaseModel):
+    """The clip in the version in use: the chosen one, the first one until then."""
+
     id: str
     job_id: str
     idx: int
@@ -171,6 +251,12 @@ class ClipOut(BaseModel):
     score_breakdown: dict[str, int] | None = None
     width: int
     height: int
+    versions: list[ClipVersion] = Field(default_factory=list)  # none on older clips
+    chosen_version: int | None = None
+
+
+class ClipVersionChoice(BaseModel):
+    version: int = Field(ge=1, le=VERSIONS_MAX)
 
 
 class ClipDownloadUrl(BaseModel):
@@ -180,6 +266,8 @@ class ClipDownloadUrl(BaseModel):
 
 class ClipPreviewUrl(BaseModel):
     url: str
+    # What to show while the film loads. A clip without a still has nothing at this address.
+    poster_url: str
     expires_in_seconds: int
 
 
@@ -188,6 +276,19 @@ class JobWaiting(BaseModel):
 
     ahead: int  # videos that go first, the one being made included
     service: Literal["ready", "paused", "silent"]
+
+
+class ClipPoster(BaseModel):
+    clip_id: UUID
+    # null: the clip was made before posters existed, or its poster failed.
+    poster_url: str | None
+    # The still of its other version; null when it has one version only.
+    other_url: str | None = None
+
+
+class ClipPosters(BaseModel):
+    posters: list[ClipPoster]
+    expires_in_seconds: int
 
 
 class JobWithClips(BaseModel):
