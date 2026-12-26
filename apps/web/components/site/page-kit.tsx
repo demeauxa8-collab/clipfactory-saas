@@ -96,13 +96,15 @@ function Photo({
   );
 }
 
-function RuledList({ items }: { items: { title: string; body: string }[] }) {
+function RuledList({ items, locale }: { items: { title: string; body: string }[]; locale: SiteLocale }) {
   return (
     <ul className={kit.ruled}>
       {items.map((item) => (
         <li key={item.title}>
           <h3 className={kit.h3}>{item.title}</h3>
-          <p className={kit.body}>{item.body}</p>
+          <p className={kit.body}>
+            <Inline text={item.body} locale={locale} />
+          </p>
         </li>
       ))}
     </ul>
@@ -156,7 +158,7 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
 
       <section className={kit.section}>
         <SectionHead eyebrow={how.limitsEyebrow} titleA={how.limitsTitleA} titleB={how.limitsTitleB} />
-        <RuledList items={how.limits} />
+        <RuledList items={how.limits} locale={locale} />
       </section>
     </SitePage>
   );
@@ -192,6 +194,9 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
               ))}
             </ul>
             <p className={kit.aside}>{audience.limit}</p>
+            <p className={kit.note}>
+              <Inline text={audience.read} locale={locale} />
+            </p>
           </div>
           <Photo
             src={AUDIENCE_PHOTOS[index % AUDIENCE_PHOTOS.length].src}
@@ -216,11 +221,11 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
       <section className={`${kit.section} ${kit.twoLists}`}>
         <div>
           <p className={`${kit.eyebrow} ${kit.eyebrowYes}`}>{compare.pickEyebrow}</p>
-          <RuledList items={compare.pick} />
+          <RuledList items={compare.pick} locale={locale} />
         </div>
         <div>
           <p className={kit.eyebrow}>{compare.skipEyebrow}</p>
-          <RuledList items={compare.skip} />
+          <RuledList items={compare.skip} locale={locale} />
         </div>
       </section>
 
@@ -291,7 +296,7 @@ function Counts({ copy }: { copy: PricingPageCopy }) {
 }
 
 /** Three invented months, drawn at one scale: a frame is a clip in every row. */
-function Months({ copy }: { copy: PricingPageCopy }) {
+function Months({ copy, locale }: { copy: PricingPageCopy; locale: SiteLocale }) {
   return (
     <ul className={counts.months}>
       {copy.months.map((month) => {
@@ -301,7 +306,9 @@ function Months({ copy }: { copy: PricingPageCopy }) {
           <li key={month.who}>
             <div>
               <h3 className={kit.h3}>{month.who}</h3>
-              <p className={kit.body}>{month.body}</p>
+              <p className={kit.body}>
+                <Inline text={month.body} locale={locale} />
+              </p>
             </div>
             <div className={counts.month}>
               <div className={counts.groups}>
@@ -345,14 +352,14 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
       </section>
       <section className={kit.section} aria-labelledby="months-title">
         <SectionHead titleA={pricingPage.monthsTitleA} titleB={pricingPage.monthsTitleB} id="months-title" />
-        <Months copy={pricingPage} />
+        <Months copy={pricingPage} locale={locale} />
         <p className={kit.note}>{pricingPage.monthsNote}</p>
       </section>
       <section className={kit.section} aria-labelledby="rules-title">
         <h2 id="rules-title" className={kit.h2Small}>
           {pricingPage.rulesTitle}
         </h2>
-        <RuledList items={pricingPage.rules} />
+        <RuledList items={pricingPage.rules} locale={locale} />
       </section>
     </SitePage>
   );
@@ -375,7 +382,9 @@ export function FaqPage({ locale }: { locale: SiteLocale }) {
               {group.items.map((item) => (
                 <details key={item.id} id={item.id} className={kit.faqItem}>
                   <summary>{item.q}</summary>
-                  <p>{item.a}</p>
+                  <p>
+                    <Inline text={item.a} locale={locale} />
+                  </p>
                 </details>
               ))}
             </div>

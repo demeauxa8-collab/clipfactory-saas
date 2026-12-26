@@ -121,7 +121,8 @@
           "The frame follows whoever is talking, even with two mics.",
           "What you correct once is kept for your next videos."
         ],
-        "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}"
+        "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
+        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
       },
       {
         "id": "agencies",
@@ -134,7 +135,8 @@
           "{{#twoVersions}}Two versions of each clip to show the client.{{/twoVersions}}",
           "No weak clip added to make up the number."
         ],
-        "limit": "Good to know: videos are made one after the other, and there is no team space yet."
+        "limit": "Good to know: videos are made one after the other, and there is no team space yet.",
+        "read": "For your next campaign: [how to write a clipping brief](/guides/video-clipping-campaign-brief), with an example to adapt."
       },
       {
         "id": "clippers",
@@ -147,7 +149,8 @@
           "{{#twoVersions}}Two openings per clip, so you can keep the stronger one.{{/twoVersions}}",
           "Files with no watermark, ready for TikTok, Reels and Shorts."
         ],
-        "limit": "Good to know: three clips per video at most, and it is always the campaign that accepts or refuses yours."
+        "limit": "Good to know: three clips per video at most, and it is always the campaign that accepts or refuses yours.",
+        "read": "To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
       }
     ]
   },
@@ -289,7 +292,7 @@
         "group": "Week",
         "groups": 4,
         "columns": 3,
-        "body": "One live a week, and she puts its best part on YouTube. Up to three clips come out of it, and she posts one every other day."
+        "body": "One live a week, and she puts its best part on YouTube. She [turns the video into Shorts](/guides/youtube-video-to-shorts), three at most, and posts one every other day."
       },
       {
         "who": "Loïs, clipper",
@@ -305,7 +308,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Four clients, nine clips each. {{#twoVersions}}She picks the version, downloads it and sends it to the client.{{/twoVersions}}{{^twoVersions}}She downloads the clips and sends them to the client.{{/twoVersions}}"
+        "body": "Four clients, each with nine clips and [a campaign brief](/guides/video-clipping-campaign-brief). {{#twoVersions}}She picks the version, downloads it and sends it to the client.{{/twoVersions}}{{^twoVersions}}She downloads the clips and sends them to the client.{{/twoVersions}}"
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -327,7 +330,7 @@
       },
       {
         "title": "Your videos",
-        "body": "Starter takes {{starterVideos}} links in one launch, and the videos are made one after the other. Each can last {{starterLongest}} at most and gives three clips at most."
+        "body": "Starter takes {{starterVideos}} links in one launch, and the videos are made one after the other. Each can last {{starterLongest}} at most and gives three clips at most. Is your episode longer? Start by [choosing the right part of a podcast](/guides/podcast-clips-for-social-media)."
       }
     ]
   },
@@ -366,7 +369,7 @@
           {
             "id": "brief",
             "q": "Do I have to write a brief?",
-            "a": "{{#autoCampaign}}No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips.{{/autoCampaign}}{{^autoCampaign}}No, but it helps. Without one, ClipFactory works from the video alone. With one, it knows who you are talking to and what to avoid: two different briefs give different clips.{{/autoCampaign}}"
+            "a": "{{#autoCampaign}}No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips.{{/autoCampaign}}{{^autoCampaign}}No, but it helps. Without one, ClipFactory works from the video alone. With one, it knows who you are talking to and what to avoid: two different briefs give different clips.{{/autoCampaign}} Here is [how to write a clipping brief](/guides/video-clipping-campaign-brief), with an example to adapt."
           }
         ]
       },
@@ -381,7 +384,7 @@
           {
             "id": "count",
             "q": "How many clips will I get?",
-            "a": "Three at most per video. If the video holds one good moment, you get one. If it holds none, ClipFactory tells you and nothing is counted."
+            "a": "Three at most per video. If the video holds one good moment, you get one. If it holds none, ClipFactory tells you and nothing is counted. To spot a good moment yourself, see [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
           },
           {
             "id": "looks",
@@ -396,7 +399,7 @@
           {
             "id": "edit",
             "q": "Can I edit a clip?",
-            "a": "Not inside ClipFactory yet. Download the {{#twoVersions}}version you keep{{/twoVersions}}{{^twoVersions}}clip{{/twoVersions}}, then finish it in your own editing tool."
+            "a": "Not inside ClipFactory yet. Download the {{#twoVersions}}version you keep{{/twoVersions}}{{^twoVersions}}clip{{/twoVersions}}, then finish it in your own editing tool. To check the framing yourself, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
           }
         ]
       },

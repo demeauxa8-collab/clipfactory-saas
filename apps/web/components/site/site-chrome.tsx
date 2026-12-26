@@ -10,6 +10,7 @@ import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
 import hero from "@/components/prototypes/redesign/apple-edit-axis.module.css";
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
+import { LIVE } from "@/content/launch";
 import {
   getLandingJson,
   getPages,
@@ -181,6 +182,7 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
             <>
               <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link>
               <Link href={href(SEO_ROUTES.clippingTools)}>{landing.footer.clippingTools}</Link>
+              {LIVE.opusclipPage ? <Link href={href(SEO_ROUTES.opusclip)}>{landing.footer.opusclip}</Link> : null}
             </>
           ) : null}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>

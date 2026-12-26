@@ -62,6 +62,9 @@ export function WebSiteJsonLd() {
   );
 }
 
+/** A text without its links: their words stay. */
+const words = (text: string) => text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+
 export function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
   const data = {
     "@context": "https://schema.org",
@@ -69,7 +72,7 @@ export function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
     mainEntity: items.map((i) => ({
       "@type": "Question",
       name: i.q,
-      acceptedAnswer: { "@type": "Answer", text: i.a },
+      acceptedAnswer: { "@type": "Answer", text: words(i.a) },
     })),
   };
   return (
