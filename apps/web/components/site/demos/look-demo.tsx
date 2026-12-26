@@ -161,7 +161,7 @@ export function LookDemo({ copy }: { copy: LookDemoCopy }) {
             grips={[
               {
                 id: "time",
-                at: share(at),
+                at: wanted ? share(at) : 0,
                 label: copy.scrub,
                 text: tracks.map((track) => `${track.label}: ${shown(track).text}`).join(" · "),
                 chip: clock(at),

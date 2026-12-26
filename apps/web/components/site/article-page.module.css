@@ -36,7 +36,7 @@
   color: var(--kit-text);
   font-size: clamp(2.5rem, 5.8vw, 5.5rem);
   font-weight: 640;
-  letter-spacing: -0.066em;
+  letter-spacing: -0.04em;
   line-height: 0.94;
   text-wrap: balance;
 }
@@ -45,12 +45,10 @@
   line-height: 1;
 }
 
-/* Two lines on a wide screen, each balanced; a phone balances the whole title. */
-@media (min-width: 980px) {
-  .title > span {
-    display: block;
-    text-wrap: balance;
-  }
+/* The search, then the promise: a line never mixes the two. */
+.title > span {
+  display: block;
+  text-wrap: balance;
 }
 
 .intro {
@@ -211,7 +209,7 @@
 .section h2 {
   font-size: clamp(1.75rem, 2.7vw, 2.375rem);
   font-weight: 640;
-  letter-spacing: -0.052em;
+  letter-spacing: -0.035em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -220,7 +218,7 @@
   margin-top: 36px;
   font-size: 1.25rem;
   font-weight: 620;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.25;
 }
 
@@ -875,7 +873,7 @@
   margin: 0 0 28px;
   font-size: clamp(1.75rem, 2.7vw, 2.375rem);
   font-weight: 640;
-  letter-spacing: -0.052em;
+  letter-spacing: -0.035em;
   line-height: 1.08;
 }
 
@@ -900,7 +898,7 @@
   margin: 0;
   font-size: clamp(1.5rem, 2.6vw, 2.125rem);
   font-weight: 640;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -924,6 +922,14 @@
 
 .rows a:hover h3 {
   text-decoration-color: var(--kit-accent);
+}
+
+/* No pointer to hover with: the row says it is a link. */
+@media (hover: none) {
+  .rows a h3 {
+    text-decoration-color: rgba(246, 246, 248, 0.32);
+    text-decoration-thickness: 1px;
+  }
 }
 
 @media (min-width: 720px) {

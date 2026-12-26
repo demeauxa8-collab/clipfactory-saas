@@ -52,7 +52,7 @@
   width: 10px;
   height: 100%;
   border-radius: 6px;
-  background: var(--blue);
+  background: var(--grip, var(--blue));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   content: "";
 }
@@ -62,7 +62,7 @@
   width: 2px;
   height: 16px;
   border-radius: 1px;
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--grip-ink, rgba(255, 255, 255, 0.85));
   content: "";
 }
 
@@ -81,8 +81,8 @@
   left: 50%;
   padding: 4px 8px;
   border-radius: 6px;
-  background: var(--blue);
-  color: #fff;
+  background: var(--grip, var(--blue));
+  color: var(--grip-ink, #fff);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 620;
