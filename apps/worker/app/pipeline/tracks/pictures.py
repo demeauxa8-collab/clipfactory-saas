@@ -36,6 +36,11 @@ _AROUND_S = 0.48
 # A frame that lands a hair after its time is still the frame of that time.
 _TOLERANCE_S = 0.001
 
+# Behind a picture that does not fill the screen, its own middle: worked out this many times
+# smaller, blurred until a line of writing leaves no trace (64 pixels of the screen), and as
+# light as white words over a white page allow.
+_SMALLER, _BLUR, _LIGHT = 16, 4, 0.45
+
 # Half the work of a lossless H.264, to write and to read, for the same pixels.
 LOSSLESS = ("-c:v", "utvideo", "-pred", "left", "-pix_fmt", "yuv420p")
 PIECE = ".nut"
@@ -82,7 +87,8 @@ async def read_source(path: str, *, ffprobe_bin: str) -> Source:
 def frame_box(source: Source, view: View, tall: int, closer: float = 1.0) -> tuple[
     float, float, float, float
 ]:
-    """The part of the source a view shows, kept inside the picture: x, y, width, height."""
+    """The part of the source a view shows, kept inside the picture: x, y, width, height. A frame
+    taller than the picture has all of its height inside."""
     zoom = view.zoom * closer
     height = source.height / zoom
     width = height * WIDTH / tall
@@ -90,14 +96,17 @@ def frame_box(source: Source, view: View, tall: int, closer: float = 1.0) -> tup
         width = source.width / max(1.0, closer)
         height = width * tall / WIDTH
     x = min(max(view.cx * source.width - width / 2, 0.0), source.width - width)
-    y = min(max(view.cy * source.height - height / 2, 0.0), source.height - height)
+    highest, lowest = sorted((0.0, source.height - height))
+    y = min(max(view.cy * source.height - height / 2, highest), lowest)
     return x, y, width, height
 
 
 def _ends_at(source: Source, view: View, tall: int) -> float:
-    """How much closer a view ends. It may only pull back as far as the source goes."""
+    """How much closer a view ends. It may only pull back as far as the source goes: to its full
+    height, or to its full width when the frame is already taller."""
     _, _, width, height = frame_box(source, view, tall)
-    return max(view.zoom_to, width / source.width, height / source.height)
+    tallest = height / source.height
+    return max(view.zoom_to, width / source.width, tallest if tallest <= 1 else 0.0)
 
 
 def _closer(end: float, punch: float, frame: float, frames: int) -> float:
@@ -113,13 +122,12 @@ def _number(value: float) -> str:
 
 
 def framing(
-    source: Source, view: View, *, tall: int, frames: int, punch: float, skip: int,
+    source: Source, view: View, *, tall: int, frames: int, punch: float, skip: int, name: str,
 ) -> str:
     """The filters that take the view out of the source, at the size of the screen."""
     end = _ends_at(source, view, tall)
     if not punch and abs(end - 1) < 1e-4:
-        x, y, w, h = _even_box(source, frame_box(source, view, tall))
-        return f"crop={w}:{h}:{x}:{y}:exact=1,scale={WIDTH}:{tall}:flags=lanczos,setsar=1"
+        return _drawn(source, _even_box(source, frame_box(source, view, tall)), WIDTH, tall, name)
     # The framing moves by fractions of a pixel. Work on the widest box of the move, at the
     # scale of the closest one, and read every point of the screen where it falls.
     steps = [_closer(end, punch, n, frames) for n in range(frames)]
@@ -137,7 +145,8 @@ def framing(
     _, _, plain_w, plain_h = frame_box(source, view, tall)
     bw, bh = f"({_number(plain_w)}/({closer}))", f"({_number(plain_h)}/({closer}))"
     left = f"clip({_number(view.cx * source.width)}-{bw}/2,0,{source.width}-{bw})"
-    top = f"clip({_number(view.cy * source.height)}-{bh}/2,0,{source.height}-{bh})"
+    below = f"{source.height}-{bh}"
+    top = f"clip({_number(view.cy * source.height)}-{bh}/2,min(0,{below}),max(0,{below}))"
     x0, y0 = f"(({left})-{x})*{_number(sx)}", f"(({top})-{y})*{_number(sy)}"
     # The screen is the top left corner of the working picture: the corners asked are those
     # the whole working picture would have, further than the box in the same proportion.
@@ -145,9 +154,36 @@ def framing(
     x1, y1 = f"({x0}+{bw}*{wide})", f"({y0}+{bh}*{high})"
     corners = f"x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
     return (
-        f"crop={w}:{h}:{x}:{y}:exact=1,scale={work_w}:{work_h}:flags=lanczos,setsar=1,"
+        f"{_drawn(source, (x, y, w, h), work_w, work_h, name)},"
         f"perspective={corners}:sense=source:interpolation=cubic:eval=frame,"
         f"crop={WIDTH}:{tall}:0:0:exact=1"
+    )
+
+
+def _drawn(
+    source: Source, box: tuple[int, int, int, int], wide: int, high: int, name: str,
+) -> str:
+    """The filters that draw a box of the source at a size. When the box is taller than the
+    source, the picture lies over its own middle, larger, soft and dark."""
+    x, y, w, h = box
+    if h <= source.height:
+        return f"crop={w}:{h}:{x}:{y}:exact=1,scale={wide}:{high}:flags=lanczos,setsar=1"
+    tall, scale = source.height // 2 * 2, high / h
+    narrow = _even(tall * w / h)
+    grey = "(minval+maxval)/2"
+    tint = f"(val-{grey})*{_LIGHT}+{grey}"
+    # Ten bits all along: in eight, a ground this soft and this dark shows its steps.
+    return (
+        f"split=2[behind{name}][before{name}];"
+        f"[behind{name}]crop={narrow}:{tall}:{x + (w - narrow) // 4 * 2}:0:exact=1,"
+        f"scale={_even(WIDTH / _SMALLER)}:-2:flags=area:out_range=tv,"
+        f"format=yuv444p10le,gblur=sigma={_BLUR},"
+        f"lutyuv=y='(val-minval)*{_LIGHT}+minval':u='{tint}':v='{tint}',"
+        f"scale={wide}:{high}:flags=bicubic,format=yuv420p10le,setsar=1[ground{name}];"
+        f"[before{name}]crop={w}:{tall}:{x}:0:exact=1,"
+        f"scale={wide}:{_even(tall * scale)}:flags=lanczos:out_range=tv,"
+        f"format=yuv420p10le,setsar=1[picture{name}];"
+        f"[ground{name}][picture{name}]overlay=0:{2 * round(-y * scale / 2)}:format=yuv420p10"
     )
 
 
@@ -156,9 +192,12 @@ def _even(value: float) -> int:
 
 
 def _even_box(source: Source, box: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    """A box on even pixels, inside the source unless it is taller."""
     x, y = 2 * math.floor(box[0] / 2 + 1e-6), 2 * math.floor(box[1] / 2 + 1e-6)
     right, bottom = _even(box[0] + box[2]), _even(box[1] + box[3])
-    return x, y, min(right, source.width // 2 * 2) - x, min(bottom, source.height // 2 * 2) - y
+    if box[3] <= source.height * (1 + 1e-9):
+        bottom = min(bottom, source.height // 2 * 2)
+    return x, y, min(right, source.width // 2 * 2) - x, bottom - y
 
 
 # --- one picture ----------------------------------------------------------------
@@ -242,7 +281,7 @@ async def draw_picture(
             lines.append(
                 f"{read}split=2[read{n}][look{n}];"
                 f"[look{n}]{times}:start_time={-before / fps:.6f}:round=up,"
-                f"trim=end_frame={ends},crop={w}:{h}:{x}:{y}:exact=1,"
+                f"trim=end_frame={ends},crop={w}:{min(h, source.height)}:{x}:{max(0, y)}:exact=1,"
                 f"scale={COMPARED_SIDE}:{COMPARED_SIDE}:flags=area,format=gray,"
                 f"setpts=N/({fps}*TB)[copy{n}]")
             read = f"[read{n}]"
@@ -252,7 +291,8 @@ async def draw_picture(
             + (f"trim=end_frame={last - first}," if last - first < count else "")
             + (f"{held},setpts=N/({fps}*TB)," if first else "tpad=stop=-1:stop_mode=clone,")
             + f"trim=end_frame={count},"
-            + framing(source, view, tall=tall, frames=whole, punch=picture.punch, skip=skip)
+            + framing(source, view, tall=tall, frames=whole, punch=picture.punch, skip=skip,
+                      name=str(n))
             + (",hflip" if view.mirror and not view.writing else "") + f"[view{n}]"
         )
     joined = "[view0]"

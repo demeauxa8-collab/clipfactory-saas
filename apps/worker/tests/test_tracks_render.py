@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from itertools import pairwise
 
 import pytest
 
@@ -165,6 +166,36 @@ async def test_a_wide_or_an_upright_source_gives_a_full_screen(tmp_path):
             assert frames[3][y * 1080 + x] > 60
 
 
+async def test_a_frame_taller_than_the_picture_lays_it_over_its_own_middle(numbered, tmp_path):
+    whole = {"crop": [0.5, 0.5, 0.1]}
+    raw = clip(
+        2000, picture(0, 400, 1000, **whole),
+        picture(400, 800, 2000, crop=[0.5, 0.7, 0.5], zoom_to=1.4, punch=0.08),
+        picture(800, 1200, 3000, crop=[0.5, 0.5, 0.6], zoom_to=0.5),     # back to its full width
+        picture(1200, 1600, 4000, crop=[0.5, 1, 0.55], zoom_to=2),       # until it fills the screen
+        picture(1600, 2000, 0, stack=[{"from": 5000, "share": 0.5, **whole},
+                                      {"from": 6000, "share": 0.5, "crop": [0.5, 0.3, 0.7]}]))
+    out = str(tmp_path / "clip.mp4")
+    await render_timeline(raw, source=numbered, out_path=out, own_cameras=True)
+    frames = await frames_of(out)
+    for n in range(len(raw["pictures"])):
+        shown(raw, frames, n)
+
+    def column(n: int, x: int, *rows: int) -> list[int]:
+        return [frames[n][y * 1080 + x] for y in range(*rows)]
+
+    # As wide as the screen, 608 pixels high: 0.45 of the light above it and under it.
+    for x in (3, 1076):
+        assert column(0, x, 640, 673, 32) == pytest.approx([53, 117], abs=3)
+        assert column(0, x, 1247, 1280, 32) == pytest.approx([117, 53], abs=3)
+    assert min(column(29, 3, 700, 1220)) > 110 and max(column(29, 3, 0, 600)) < 60
+    assert min(column(39, 3, 0, 1920)) > 110
+    # The blocks are behind the end of the picture too: they are seen, and have no edge.
+    ground = column(30, 500, 1066, 1900)
+    assert max(ground) - min(ground) > 15
+    assert max(abs(one - other) for one, other in pairwise(ground)) <= 4
+
+
 @pytest.mark.parametrize("own_cameras", [False, True])
 async def test_a_clip_may_end_with_its_episode(tmp_path, own_cameras):
     """The last sentence of an episode is often the one that counts, and the pictures of a file
@@ -213,3 +244,14 @@ def test_a_close_up_stays_inside_the_source():
         assert x >= 0 and y >= 0 and x + wide <= 3840 and y + tall <= 2160
         assert wide / tall == pytest.approx(1080 / 1920)
         assert tall == pytest.approx(2160 / zoom)
+
+
+@pytest.mark.parametrize(("size", "widest"), [
+    ((3840, 2160), 81 / 256), ((1440, 1080), 27 / 64), ((1080, 1080), 9 / 16), ((1080, 1920), 1)])
+def test_a_frame_steps_back_to_the_full_width_of_the_source(size, widest):
+    source = Source("", *size, 10, "bt709")
+    for cy in (0, 0.5, 1):
+        x, y, wide, tall = frame_box(source, View(0, 0.3, cy, 0.1), 1920)
+        assert (x, wide) == (0, size[0]) and tall == pytest.approx(size[1] / widest)
+        assert y <= 0 and y + tall >= size[1]
+        assert -y / tall == pytest.approx(min(max(0.5 - cy * widest, 0), 1 - widest))
