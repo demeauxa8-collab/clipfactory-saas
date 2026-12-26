@@ -27,7 +27,7 @@
       "twin": "podcast-clips-for-social-media",
       "category": "Montage",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
       "card": {
         "title": "Clipper un podcast",
         "text": "Le mot où tu entres, le mot où tu sors, ce que tu peux enlever au milieu."
@@ -440,9 +440,7 @@
             "Une vidéo YouTube est en largeur, un clip est en hauteur. Deux personnes face à face n’y tiennent pas.",
             {
               "frame": {
-                "at": [
-                  33.5
-                ],
+                "at": 33.5,
                 "alt": "Un plateau de podcast filmé en largeur : seul un tiers de l’image, autour de la personne de gauche, entre dans le cadre vertical.",
                 "caption": "Le cadre vertical garde 32 % de la largeur. Le reste disparaît."
               }
@@ -519,7 +517,7 @@
       "twin": "youtube-video-to-shorts",
       "category": "Cadrage",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
       "card": {
         "title": "Transformer une vidéo YouTube en Shorts",
         "text": "Ce que le cadre vertical garde, ce qu’il jette, et les trois façons de s’y prendre."
@@ -779,14 +777,20 @@
           "blocks": [
             "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
             {
-              "frame": {
-                "at": [
-                  36,
-                  73
-                ],
-                "alt": "Le même plateau de podcast, avec deux cadres verticaux : un sur la personne de gauche, un sur celle de droite.",
-                "caption": "Le cadre est choisi à chaque changement de plan. Il n’y en a pas un seul pour tout le clip."
-              }
+              "scenes": [
+                {
+                  "photo": "stage",
+                  "at": 36,
+                  "title": "Un plan, un cadre",
+                  "note": "Il se pose sur un visage."
+                },
+                {
+                  "photo": "studio",
+                  "at": 84,
+                  "title": "Le plan change, le cadre aussi",
+                  "note": "Il est choisi de nouveau sur la nouvelle image."
+                }
+              ]
             },
             "Quand deux personnes sont dans le même plan, regarde s’il a choisi la bonne. Un tableau, un écran ou un objet tenu à bout de bras peuvent aussi sortir du champ.{{#trial}} {{trialLine}}{{/trial}}",
             {
@@ -828,7 +832,7 @@
       "twin": "video-clipping-campaign-brief",
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
       "card": {
         "title": "Écrire un brief de campagne",
         "text": "Un brief rempli, le même vide à copier, et les extraits que chaque ligne accepte ou refuse."
@@ -1134,7 +1138,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-25",
+      "updatedIso": "2026-12-26",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -1457,12 +1461,12 @@
                 ],
                 [
                   "En France, de 16 à 18 ans",
-                  "Tu travailles à ton compte ou comme salarié, avec l’autorisation de tes parents. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
+                  "Il faut l’autorisation de tes parents, comme salarié ou à ton compte. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches) Et à ton compte, la micro-entreprise t’est fermée tant que tu n’es pas émancipé : il faut créer une société. [service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F31627)"
                 ]
               ]
             },
             {
-              "note": "Pages lues les 24 et 25 décembre 2026."
+              "note": "Pages lues du 24 au 26 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
             }
           ]
         },

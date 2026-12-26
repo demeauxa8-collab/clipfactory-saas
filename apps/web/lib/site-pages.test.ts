@@ -10,7 +10,11 @@ import { findGuide, GUIDES, listedPages, SEARCH_PAGES } from "@/content/articles
 import { fillPage, siteFacts } from "@/content/fill";
 import guidesEn from "@/content/guides.en.json";
 import guidesFr from "@/content/guides.fr.json";
+import landingEn from "@/content/landing.en.json";
+import landingFr from "@/content/landing.fr.json";
 import { LIVE } from "@/content/launch";
+import pagesEn from "@/content/pages.en.json";
+import pagesFr from "@/content/pages.fr.json";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
@@ -67,7 +71,7 @@ test("a guide and its twin point at each other", () => {
 test("every link of the texts leads somewhere", () => {
   const known = new Set<string>([
     ...Object.values(SITE_ROUTES).flatMap((route) => [route.fr, route.en]),
-    ...Object.values(SEO_ROUTES),
+    ...pages.map((page) => page.path),
     ...Object.values(GUIDES_ROUTE),
     ...[...GUIDES.fr.guides, ...GUIDES.en.guides].map((guide) => guidePath(guide.slug)),
     "/login",
@@ -84,13 +88,15 @@ test("every link of the texts leads somewhere", () => {
 
 test("a feature that is off leaves no trace in the texts", () => {
   const traces: [keyof typeof LIVE, RegExp][] = [
-    ["twoVersions", /deux versions|two versions|version 2/i],
-    ["threeStyles", /étiquettes ou surligné|trois styles|three (caption )?(looks|styles)/i],
+    ["twoVersions", /deux versions|two versions|version 2|ta version|la version|(your|the) version/i],
+    ["threeStyles", /étiquettes (ou|\(|et) |surligné \(|trois styles|three (caption )?(looks|styles)|highlighted:/i],
     ["trial", /clip offert|clips? (is|are) free|premier clip est offert/i],
+    ["opusclipPage", /\/alternative-opusclip/],
   ];
+  const texts = [["fr", guidesFr], ["en", guidesEn], ["fr", seoFr], ["fr", pagesFr], ["en", pagesEn], ["fr", landingFr], ["en", landingEn]] as const;
   for (const [name, words] of traces) {
     const off = { ...LIVE, [name]: false };
-    for (const [locale, written] of [["fr", guidesFr], ["en", guidesEn], ["fr", seoFr]] as const) {
+    for (const [locale, written] of texts) {
       const left = strings(fillPage(written, siteFacts(locale, PLANS, off), locale)).filter((text) => words.test(text));
       assert.deepEqual(left, [], `${name} is off and still written`);
     }

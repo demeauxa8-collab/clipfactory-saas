@@ -18,35 +18,46 @@ export type ArticleBlock =
   | { answers: { head: [string, string, string]; rows: { said: string; reply: string; todo: string; ok: boolean }[] } }
   /** Two of the page's own cuts on one scale, with where the strongest sentence falls. */
   | { cuts: { strong: number; rows: { preset: string; text: string }[] } }
-  /** The photograph, with the parts vertical frames keep. `at`: centre of each frame, in % of the width. */
-  | { frame: { at: number[]; alt: string; caption: string } }
+  /** The photograph, with the part a vertical frame keeps. `at`: centre of the frame, in % of the width. */
+  | { frame: { at: number; alt: string; caption: string } }
   /** Vertical frames side by side, each with what is wrong in it. */
   | { shots: Shot[] }
+  /** The source itself: what the vertical frame keeps is lit, what it leaves out is dim. */
+  | { scenes: Scene[] }
   /** Delays on one scale of days, shortest first. `wait`: days added before the money moves. */
   | { delays: { label: string; days: number; wait?: number; text: string }[] }
   /** What to check before posting. */
   | { checks: string[] }
   | { cta: { label: string; href: string } }
   /** Facts side by side, one column per thing compared. */
-  | { grid: GridCopy };
+  | { grid: GridCopy }
+  /** The plans, with their price in big figures. A plan not on sale is dimmed. */
+  | { offers: { plan: "starter" | "pro"; per: string; gives: string; note: string }[] };
 
 export type Shot = {
   /** Centre of the frame on the photograph, in %. Left out: the whole image, small. */
   at?: number;
   /** Words burned in too low, under the buttons of the app. The picture then shows no one. */
   caption?: string;
-  /** Words burned in at their place. The picture shows no one either. */
-  said?: string;
-  /** The word of `said` that is misspelt, underlined like in any editor. */
-  wrong?: string;
-  /** No picture at all: what the screen says instead. */
-  empty?: string;
-  /** What happens outside the frame, pinned to the side where it happens. */
+  /** What happens outside the frame. */
   outside?: string;
-  side?: "left" | "right";
   title: string;
   note: string;
 };
+
+export type Scene = { title: string; note: string } & (
+  | {
+      /** Which photograph, and the centre of the frame on it, in %. */
+      photo: "stage" | "studio";
+      at: number;
+      /** What the frame leaves out, named where it stands, in %. */
+      outside?: { text: string; at: number };
+    }
+  /** Burned-in words, and the one that is misspelt, underlined like in any editor. */
+  | { said: string; wrong: string }
+  /** A video where nothing is kept. */
+  | { empty: string }
+);
 
 export type GridCopy = {
   /** What is compared, said once for whoever cannot see the grid. */

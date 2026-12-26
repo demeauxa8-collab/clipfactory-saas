@@ -76,7 +76,7 @@
     ],
     "fact": {
       "value": "{{starterClips}}",
-      "label": "clips par mois avec Starter, pour {{starterPrice}}. Un clip est décompté une fois livré, et ses deux versions comptent pour un seul."
+      "label": "clips par mois avec Starter, pour {{starterPrice}}. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}."
     },
     "limitsEyebrow": "En toute franchise",
     "limitsTitleA": "Ce qu’il ne fait pas.",
@@ -84,7 +84,7 @@
     "limits": [
       {
         "title": "Pas d’éditeur intégré",
-        "body": "Tu choisis ta version, tu la télécharges, et tu la retouches dans ton outil si tu veux aller plus loin."
+        "body": "{{#twoVersions}}Tu choisis ta version, tu la télécharges, et tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, et tu le retouches{{/twoVersions}} dans ton outil si tu veux aller plus loin."
       },
       {
         "title": "YouTube seulement",
@@ -236,7 +236,7 @@
         "us": "Rien n’est livré, rien n’est décompté"
       }
     ],
-    "note": "« Un outil de découpe » décrit le fonctionnement le plus courant, pas un produit en particulier. Pour comparer avec des noms, on a mis [cinq outils côte à côte](/clipping-tools), et [OpusClip face à ClipFactory](/alternative-opusclip)."
+    "note": "« Un outil de découpe » décrit le fonctionnement le plus courant, pas un produit en particulier. Pour comparer avec des noms, on a mis [cinq outils côte à côte](/clipping-tools){{#opusclipPage}}, et [OpusClip face à ClipFactory](/alternative-opusclip){{/opusclipPage}}."
   },
   "pricingPage": {
     "meta": {
@@ -256,7 +256,7 @@
     "counts": [
       {
         "case": "Un clip livré",
-        "why": "Avec ses deux versions. Tu en gardes une, il compte pour un.",
+        "why": "{{#twoVersions}}Avec ses deux versions. Tu en gardes une, il compte pour un.{{/twoVersions}}{{^twoVersions}}Il est livré, il compte pour un.{{/twoVersions}}",
         "clips": 1
       },
       {
@@ -305,7 +305,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Quatre clients, neuf clips chacun. Elle choisit la version, la télécharge et l’envoie au client."
+        "body": "Quatre clients, neuf clips chacun. {{#twoVersions}}Elle choisit la version, la télécharge et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle télécharge les clips et les envoie au client.{{/twoVersions}}"
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -396,7 +396,7 @@
           {
             "id": "modifier",
             "q": "Puis-je modifier un clip ?",
-            "a": "Pas encore dans ClipFactory. Tu télécharges la version que tu gardes, puis tu la retouches dans ton outil de montage."
+            "a": "Pas encore dans ClipFactory. {{#twoVersions}}Tu télécharges la version que tu gardes, puis tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, puis tu le retouches{{/twoVersions}} dans ton outil de montage."
           }
         ]
       },
@@ -406,7 +406,7 @@
           {
             "id": "decompte",
             "q": "Comment sont comptés les clips ?",
-            "a": "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul. Starter en donne {{starterClips}} par mois pour {{starterPrice}}."
+            "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}."
           },
           {
             "id": "echec",

@@ -103,10 +103,10 @@
         ],
         "looks": [
           "Brut",
-          "Étiquettes",
-          "Surligné"
+          "{{#threeStyles}}Étiquettes{{/threeStyles}}",
+          "{{#threeStyles}}Surligné{{/threeStyles}}"
         ],
-        "looksAlt": "Les mêmes mots, « Quatre cents litres », dans les trois styles : texte blanc, étiquette orange, bandeau blanc surligné en jaune."
+        "looksAlt": "{{#threeStyles}}Les mêmes mots, « Quatre cents litres », dans les trois styles : texte blanc, étiquette orange, bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}Les mots « Quatre cents litres », en blanc.{{/threeStyles}}"
       },
       {
         "tag": "Contrôles",
@@ -121,9 +121,9 @@
         "result": "4 contrôles sur 4"
       },
       {
-        "tag": "Deux versions",
-        "title": "La même histoire, deux débuts",
-        "body": "Chaque clip est monté deux fois : un autre début, un autre texte. Garde celui que tu posterais.",
+        "tag": "{{#twoVersions}}Deux versions{{/twoVersions}}{{^twoVersions}}Montage{{/twoVersions}}",
+        "title": "{{#twoVersions}}La même histoire, deux débuts{{/twoVersions}}{{^twoVersions}}Raconté dans le bon ordre{{/twoVersions}}",
+        "body": "{{#twoVersions}}Chaque clip est monté deux fois : un autre début, un autre texte. Garde celui que tu posterais.{{/twoVersions}}{{^twoVersions}}Le moment fort au début, la réponse à la fin.{{/twoVersions}}",
         "choose": "Choisis une version",
         "versions": [
           {
@@ -136,6 +136,7 @@
             ]
           },
           {
+            "if": "twoVersions",
             "text": "Glace fondue, prix libre",
             "alt": "Un bras de micro en gros plan. En haut : « Glace fondue, prix libre ». En bas : « Alors j’ai sorti l’ardoise ».",
             "order": [
@@ -311,7 +312,7 @@
     "eyebrow": "Tarifs",
     "titleA": "{{starterClips}} clips par mois,",
     "titleB": "{{starterPrice}}.",
-    "body": "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul. Rien de livré, rien de décompté.",
+    "body": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Rien de livré, rien de décompté.",
     "perMonth": "/ mois",
     "plans": [
       {
@@ -415,7 +416,7 @@
       },
       {
         "q": "Comment sont comptés les clips ?",
-        "a": "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul. Starter en donne {{starterClips}} par mois pour {{starterPrice}}. {{#proOpen}}Pro en donne {{proClips}} pour {{proPrice}}.{{/proOpen}}{{^proOpen}}Le plan Pro, prévu à {{proPrice}} pour {{proClips}} clips, n’est pas encore ouvert.{{/proOpen}}"
+        "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}. {{#proOpen}}Pro en donne {{proClips}} pour {{proPrice}}.{{/proOpen}}{{^proOpen}}Le plan Pro, prévu à {{proPrice}} pour {{proClips}} clips, n’est pas encore ouvert.{{/proOpen}}"
       },
       {
         "q": "Que contient le fichier livré ?",

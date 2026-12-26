@@ -45,19 +45,19 @@
   color: var(--lit);
 }
 
-/* What is left of the budget is what can still be earned: that part is lit. */
+/* Lit: what the line above names, the money already paid out. */
 .budget {
   display: block;
   overflow: hidden;
   height: 8px;
   border-radius: 6px;
-  background: rgba(246, 246, 248, 0.86);
+  background: #34363a;
 }
 
 .budget i {
   display: block;
   height: 100%;
-  background: #34363a;
+  background: rgba(246, 246, 248, 0.86);
 }
 
 .edited {

@@ -643,20 +643,6 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-/* Captions at their place, clear of the buttons. */
-.shot p[data-placed] {
-  bottom: 30%;
-}
-
-.shot > strong {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  color: var(--kit-muted);
-  font-weight: 560;
-  place-items: center;
-}
-
 .app i,
 .app b {
   position: absolute;
@@ -692,12 +678,6 @@
   width: 62%;
 }
 
-.shot u {
-  text-decoration: underline wavy var(--kit-no);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-
 .shot em {
   position: absolute;
   top: 50%;
@@ -712,13 +692,6 @@
   line-height: 1.2;
 }
 
-.shot em[data-side="left"] {
-  right: auto;
-  left: 0;
-  padding: 8px 12px 8px 8px;
-  border-radius: 0 6px 6px 0;
-}
-
 .shots strong {
   font-size: 1.0625rem;
   letter-spacing: -0.015em;
@@ -730,6 +703,118 @@
   font-size: 1rem;
   line-height: 1.4;
   text-wrap: pretty;
+}
+
+/* The source itself: the frame lit, the rest of the scene dim. */
+.section > .scenes {
+  display: grid;
+  gap: 32px 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.scenes li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.scene {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  aspect-ratio: 16 / 9;
+  background: var(--kit-raised);
+  place-items: center;
+}
+
+.scene::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--kit-line);
+  border-radius: inherit;
+  content: "";
+}
+
+.scene img {
+  object-fit: cover;
+}
+
+.scene em {
+  position: absolute;
+  bottom: 24px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(8, 9, 10, 0.86);
+  color: #fff;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 560;
+  line-height: 1.2;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.scene p {
+  margin: 0;
+  padding: 0 24px;
+  color: #fff;
+  font-size: clamp(1.5rem, 2.8vw, 2.375rem);
+  font-weight: 680;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.scene u {
+  text-decoration: underline wavy var(--kit-no);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* A video with nothing lit in it. */
+.off {
+  position: absolute;
+  right: 24px;
+  left: 24px;
+  display: flex;
+  height: 72px;
+  gap: 2px;
+}
+
+.off i {
+  border-radius: 6px;
+  background: rgba(246, 246, 248, 0.08);
+}
+
+.scene strong {
+  position: relative;
+  color: var(--kit-text);
+  font-size: 1.25rem;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+
+.scenes h3 {
+  margin: 0;
+}
+
+.scenes li > p {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--kit-muted);
+  font-size: 1rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+@media (min-width: 720px) {
+  .section > .scenes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 :is(.section, .start) > .cta {
@@ -860,6 +945,103 @@
 .section > .note {
   color: var(--kit-muted);
   font-size: 0.875rem;
+}
+
+/* ── The offers: big figures, on the one light surface of the page ── */
+
+.offers {
+  display: grid;
+  gap: 28px;
+  padding: 28px 24px 32px;
+  border-radius: 28px;
+  background: #ededf0;
+  color: #111113;
+  list-style: none;
+}
+
+.section > .offers {
+  margin: 20px 0 8px;
+}
+
+.offers li {
+  display: grid;
+  align-content: start;
+}
+
+.offers li + li {
+  padding-top: 28px;
+  border-top: 1px solid rgba(17, 17, 19, 0.14);
+}
+
+.offers .price,
+.offers .gives,
+.offers p {
+  margin: 0;
+  color: #55565c;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.offers h3 {
+  margin: 0;
+  color: #111113;
+}
+
+.offers .price {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 8px 0 16px;
+  color: #111113;
+  font-size: clamp(4rem, 8vw, 6.5rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  word-spacing: -0.12em;
+}
+
+.offers .price span {
+  color: #55565c;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  word-spacing: 0;
+}
+
+.offers .gives {
+  color: #111113;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.offers .gives + p {
+  margin-top: 4px;
+}
+
+/* Not on sale yet: off, except the line that says so. */
+.offers [data-closed] :is(h3, .price, .gives) {
+  color: #66676d;
+}
+
+.offers [data-closed] > p:last-child {
+  color: #111113;
+  font-weight: 560;
+}
+
+@media (min-width: 720px) {
+  .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    padding: 40px 44px 44px;
+  }
+  .offers li + li {
+    padding: 0 0 0 44px;
+    border-top: 0;
+    border-left: 1px solid rgba(17, 17, 19, 0.14);
+  }
 }
 
 /* ── Read next, and the guides index ── */

@@ -11,6 +11,7 @@ import type { ArticleBlock, ArticleCopy, GuideCopy, GuidesIndexCopy, SearchPageC
 import { fillPage, siteFacts } from "./fill";
 import guidesEn from "./guides.en.json";
 import guidesFr from "./guides.fr.json";
+import { LIVE } from "./launch";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, type SeoRouteKey, type SiteLocale } from "./pages";
 import seoFr from "./seo.fr.json";
 
@@ -59,8 +60,11 @@ export type ListedPage = {
   languages?: Record<string, string>;
 };
 
+/** The comparison with OpusClip can be withdrawn on its own: one line in launch.ts. */
+export const isOpen = (page: SeoRouteKey): boolean => page !== "opusclip" || LIVE.opusclipPage;
+
 export function listedPages(): ListedPage[] {
-  const search = (Object.keys(SEO_ROUTES) as SeoRouteKey[]).map((key) => {
+  const search = (Object.keys(SEO_ROUTES) as SeoRouteKey[]).filter((key) => isOpen(key)).map((key) => {
     const { meta, updatedIso } = SEARCH_PAGES[key];
     return { path: SEO_ROUTES[key], locale: "fr" as const, meta, updatedIso };
   });
