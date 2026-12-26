@@ -586,7 +586,7 @@
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
-          "Ça dépend de ce que tu cherches : beaucoup de clips à trier, ou peu de clips déjà montés. On a fait [le calcul pour les deux](/alternative-opusclip), avec la même vidéo.",
+          "Ça dépend de ce que tu cherches : beaucoup de clips à trier, ou peu de clips déjà montés.{{#opusclipPage}} On a fait [le calcul pour les deux](/alternative-opusclip), avec la même vidéo.{{/opusclipPage}}",
           {
             "h3": "Il existe un outil gratuit ?"
           },

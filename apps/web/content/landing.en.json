@@ -103,10 +103,10 @@
         ],
         "looks": [
           "Plain",
-          "Labels",
-          "Highlighted"
+          "{{#threeStyles}}Labels{{/threeStyles}}",
+          "{{#threeStyles}}Highlighted{{/threeStyles}}"
         ],
-        "looksAlt": "The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker."
+        "looksAlt": "{{#threeStyles}}The same words, “A hundred gallons”, in the three looks: white text, an orange label, a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}The words “A hundred gallons”, in white.{{/threeStyles}}"
       },
       {
         "tag": "Checks",
@@ -121,9 +121,9 @@
         "result": "4 of 4 checks"
       },
       {
-        "tag": "Two versions",
-        "title": "Same story, two openings",
-        "body": "Every clip is edited twice, with another opening and another line on top. Keep the one you would post.",
+        "tag": "{{#twoVersions}}Two versions{{/twoVersions}}{{^twoVersions}}The edit{{/twoVersions}}",
+        "title": "{{#twoVersions}}Same story, two openings{{/twoVersions}}{{^twoVersions}}Told in the right order{{/twoVersions}}",
+        "body": "{{#twoVersions}}Every clip is edited twice, with another opening and another line on top. Keep the one you would post.{{/twoVersions}}{{^twoVersions}}The strong moment first, the answer last.{{/twoVersions}}",
         "choose": "Pick a version",
         "versions": [
           {
@@ -136,6 +136,7 @@
             ]
           },
           {
+            "if": "twoVersions",
             "text": "Melted ice cream, pay what you want",
             "alt": "A microphone arm up close. At the top: “Melted ice cream, pay what you want”. Below: “So I grab the chalkboard”.",
             "order": [
@@ -311,7 +312,7 @@
     "eyebrow": "Pricing",
     "titleA": "{{starterClips}} clips a month,",
     "titleB": "{{starterPrice}}.",
-    "body": "A clip is counted once delivered, and its two versions count as one. Nothing delivered, nothing counted.",
+    "body": "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}. Nothing delivered, nothing counted.",
     "perMonth": "/ month",
     "plans": [
       {
@@ -415,7 +416,7 @@
       },
       {
         "q": "How are clips counted?",
-        "a": "A clip is counted once delivered, and its two versions count as one. Starter gives you {{starterClips}} a month for {{starterPrice}}. {{#proOpen}}Pro gives you {{proClips}} for {{proPrice}}.{{/proOpen}}{{^proOpen}}The Pro plan, planned at {{proPrice}} for {{proClips}} clips, is not open yet.{{/proOpen}}"
+        "a": "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}. Starter gives you {{starterClips}} a month for {{starterPrice}}. {{#proOpen}}Pro gives you {{proClips}} for {{proPrice}}.{{/proOpen}}{{^proOpen}}The Pro plan, planned at {{proPrice}} for {{proClips}} clips, is not open yet.{{/proOpen}}"
       },
       {
         "q": "What is in the delivered file?",

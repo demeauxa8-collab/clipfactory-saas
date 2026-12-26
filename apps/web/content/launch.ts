@@ -22,4 +22,6 @@ export const LIVE = {
   trial: SITE.trialEnabled,
   /** How the comparisons say our price: per clip (true), or what a month contains (false). */
   pricePerClip: true,
+  /** The page « alternative à OpusClip ». False: its address answers 404, and its links and its lines in the sitemap and llms.txt go with it. */
+  opusclipPage: true,
 } as const;

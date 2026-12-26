@@ -65,19 +65,22 @@ function useSequence(count: number, stepMs: number, enabled: boolean) {
 /** The two versions of one clip: the kept one is lit, and its moments slide into their order. */
 function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale }) {
   const [kept, setKept] = React.useState(0);
+  const choice = copy.versions.length > 1;
   return (
     <div className={s.versions}>
       <div className={s.pair} role="group" aria-label={copy.choose}>
         {copy.versions.map((version, index) => (
-          <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} onClick={() => setKept(index)}>
+          <button key={version.text} type="button" className={s.version} aria-pressed={kept === index} disabled={!choice} onClick={() => setKept(index)}>
             <span className={s.thumb}>
               <Image src={picture(locale, `open-${index + 1}`)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
             </span>
             <span className={s.versionText}>{version.text}</span>
-            <span className={s.versionState}>
-              {kept === index ? <Tick /> : null}
-              {kept === index ? copy.kept : copy.keep}
-            </span>
+            {choice ? (
+              <span className={s.versionState}>
+                {kept === index ? <Tick /> : null}
+                {kept === index ? copy.kept : copy.keep}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -89,7 +92,7 @@ function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale 
           </motion.li>
         ))}
       </ol>
-      <p className={s.note}>{copy.note}</p>
+      {choice ? <p className={s.note}>{copy.note}</p> : null}
     </div>
   );
 }

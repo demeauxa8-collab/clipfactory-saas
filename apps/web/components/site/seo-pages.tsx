@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import type { GuideCopy } from "@/content/article";
-import { findGuide, guideLanguages, GUIDES, GUIDES_LANGUAGES, SEARCH_PAGES } from "@/content/articles";
+import { findGuide, guideLanguages, GUIDES, GUIDES_LANGUAGES, isOpen, SEARCH_PAGES } from "@/content/articles";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, type SeoRouteKey, type SiteLocale } from "@/content/pages";
 import { pageMetadata, shareImage } from "@/lib/page-metadata";
 import { SITE } from "@/lib/site";
@@ -69,6 +69,7 @@ export const seoMetadata = (key: SeoRouteKey): Metadata =>
   pageMetadata("fr", SEO_ROUTES[key], SEARCH_PAGES[key].meta, { article: true, picture: shareImage(SEO_ROUTES[key]) });
 
 export function SeoArticlePage({ page }: { page: SeoRouteKey }) {
+  if (!isOpen(page)) notFound();
   const copy = SEARCH_PAGES[page];
   return (
     <ArticlePage
