@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
@@ -11,8 +11,15 @@ import { Rich } from "@/lib/i18n/rich";
 import { getI18n } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 import { BROWSER_BAR, DEFAULT_THEME } from "@/lib/workspace/theme";
+import enFirst from "@/public/media/looks/en/open-1-large.webp";
+import enSecond from "@/public/media/looks/en/open-2-large.webp";
+import frFirst from "@/public/media/looks/fr/open-1-large.webp";
+import frSecond from "@/public/media/looks/fr/open-2-large.webp";
 import { LAST_METHOD_COOKIE, readLastMethod } from "./last-method";
 import { LoginForm } from "./login-form";
+
+/** One story, two openings, made by our own renderer (public/media/looks/CREDITS-guides.md). */
+const VERSIONS = { fr: [frFirst, frSecond], en: [enFirst, enSecond] };
 
 // Nobody is known yet, so neither is their theme: the door has the app's default colours.
 export const viewport: Viewport = {
@@ -86,8 +93,8 @@ export default async function LoginPage({
         <TwoVersions
           title={t("login.clips.title")}
           clips={[
-            { src: `/media/looks/${locale}/open-1-large.webp`, alt: t("login.clips.first") },
-            { src: `/media/looks/${locale}/open-2-large.webp`, alt: t("login.clips.second") },
+            { picture: VERSIONS[locale][0], alt: t("login.clips.first") },
+            { picture: VERSIONS[locale][1], alt: t("login.clips.second") },
           ]}
         />
       ) : null}
@@ -96,7 +103,7 @@ export default async function LoginPage({
 }
 
 /** What waits behind the door, as large as the window allows and never cropped: the words are in the picture. */
-function TwoVersions({ title, clips }: { title: string; clips: { src: string; alt: string }[] }) {
+function TwoVersions({ title, clips }: { title: string; clips: { picture: StaticImageData; alt: string }[] }) {
   return (
     <aside className="grow bg-rail px-5 py-8 lg:sticky lg:top-0 lg:h-dvh lg:border-l lg:border-border lg:p-10 lg:[container-type:size]">
       <figure className="mx-auto max-w-[384px] lg:flex lg:h-full lg:w-fit lg:max-w-none lg:flex-col lg:justify-center">
@@ -104,13 +111,16 @@ function TwoVersions({ title, clips }: { title: string; clips: { src: string; al
           {title}
         </figcaption>
         <div className="flex gap-3 lg:gap-4">
-          {clips.map(({ src, alt }) => (
-            <div
-              key={src}
-              className="relative aspect-[9/16] w-full overflow-hidden rounded-lg bg-film lg:w-[min(50cqw-8px,(100cqh-76px)*0.5625)]"
-            >
-              <Image src={src} alt={alt} fill priority sizes="(min-width: 1024px) 34vw, 45vw" className="object-cover" />
-            </div>
+          {clips.map(({ picture, alt }) => (
+            <Image
+              key={picture.src}
+              src={picture}
+              alt={alt}
+              priority
+              placeholder="blur"
+              sizes="(min-width: 1024px) 34vw, 45vw"
+              className="aspect-[9/16] w-full min-w-0 flex-1 rounded-lg object-cover lg:w-[min(50cqw-8px,(100cqh-76px)*0.5625)] lg:flex-none"
+            />
           ))}
         </div>
       </figure>
