@@ -82,9 +82,22 @@ async def queue(db_pool):
     }
 
 
-async def test_the_place_is_the_one_the_worker_will_follow(db_pool, queue):
+@pytest.mark.parametrize(
+    ("trial_waited", "expected"),
+    [(119, {"first": 1, "last": 2, "trial": 3}),
+     # Two hours are enough: customers no longer go before it.
+     (121, {"trial": 1, "first": 2, "last": 3})],
+)
+async def test_the_place_is_the_one_the_worker_will_follow(
+    db_pool, queue, trial_waited, expected
+):
+    async with db_pool.acquire() as conn:
+        await conn.execute(
+            "update jobs set queued_at = now() - $2 * interval '1 minute' where id = $1",
+            queue["trial"][0], trial_waited,
+        )
     places = {name: (await waiting(*video)).ahead for name, video in queue.items()}
-    assert places == {"first": 1, "last": 2, "trial": 3}
+    assert places == expected
     async with db_pool.acquire() as conn:
         for name in sorted(places, key=places.get):
             job_id = queue[name][0]

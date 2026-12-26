@@ -107,31 +107,30 @@ async def test_trial_source_within_the_limit_reserves_the_trial_clips(
     ]
 
 
+async def paid_video(conn, *, sent_in: str):
+    paying = uuid4()
+    await conn.execute(
+        """insert into auth.users (id, email, email_confirmed_at)
+           values ($1, 'paid.worker@tests.clipsfactory.app', now())""",
+        paying,
+    )
+    await conn.execute(
+        "insert into subscriptions (user_id, plan_code, status) values ($1, 'starter', 'active')",
+        paying,
+    )
+    return await conn.fetchval(
+        """insert into jobs (user_id, source_url, target_clip_count, credits_estimated, queued_at)
+           values ($1, 'https://youtu.be/abcdefghijk', 3, 1, now() + $2::text::interval)
+           returning id""",
+        paying, sent_in,
+    )
+
+
 async def test_a_paid_job_goes_before_older_trial_jobs(db_pool):
     """A burst of free trials never makes a customer wait behind it."""
     _, first_trial = await trial_job(db_pool)
     async with db_pool.acquire() as conn:
-        paying = uuid4()
-        await conn.execute(
-            """insert into auth.users (id, email, email_confirmed_at)
-               values ($1, 'paid.worker@tests.clipsfactory.app', now())""",
-            paying,
-        )
-        await conn.execute(
-            "insert into subscriptions (user_id, plan_code, status) values ($1, 'starter', 'active')",
-            paying,
-        )
-        campaign_id = await conn.fetchval(
-            "insert into campaigns (user_id, name) values ($1, 'Paid') returning id", paying
-        )
-        paid_job = await conn.fetchval(
-            """insert into jobs (user_id, campaign_id, source_url, target_clip_count,
-                                 credits_estimated, queued_at)
-               values ($1, $2, 'https://youtu.be/abcdefghijk', 3, 1, now() + interval '1 hour')
-               returning id""",
-            paying,
-            campaign_id,
-        )
+        paid_job = await paid_video(conn, sent_in="1 hour")
         assert await conn.fetchval(NEXT_SINGLE_JOB_SQL) == paid_job
         await conn.execute("update jobs set status = 'completed' where id = $1", paid_job)
         assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == first_trial
@@ -140,3 +139,16 @@ async def test_a_paid_job_goes_before_older_trial_jobs(db_pool):
         await conn.execute("update jobs set status = 'queued' where id = $1", paid_job)
         await conn.execute("update subscriptions set status = 'canceled'")
         assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == first_trial
+
+
+async def test_a_trial_that_waited_two_hours_takes_its_turn(db_pool):
+    """Customers cannot keep it waiting for ever, and it goes before nobody who came earlier."""
+    _, trial = await trial_job(db_pool)
+    async with db_pool.acquire() as conn:
+        paid = await paid_video(conn, sent_in="0 minutes")
+        for trial_waited, paid_waited, first in ((119, 1, paid), (121, 1, trial), (121, 122, paid)):
+            await conn.executemany(
+                "update jobs set queued_at = now() - $2 * interval '1 minute' where id = $1",
+                [(trial, trial_waited), (paid, paid_waited)],
+            )
+            assert str(await conn.fetchval(NEXT_SINGLE_JOB_SQL)) == str(first)
