@@ -48,7 +48,9 @@ duration_seconds
    ≥ 300              →  PIPELINE STORY    (16 étapes, multi-segments possible)
 ```
 
-Pas de feature flag. Le `run_job()` décide à l'étape 4 quel chemin prendre selon la durée mesurée. Les deux chemins partagent le **même format de sortie** (`clips.segments jsonb`), donc tout en aval (render, upload, DB) est commun.
+Le `run_job()` décide à l'étape 4 quel chemin prendre selon la durée mesurée. Les deux chemins partagent le **même format de sortie** (`clips.segments jsonb`), donc tout en aval (render, upload, DB) est commun.
+
+`SELECTION_METHOD` remplace ces deux chemins, après la transcription, par une seule méthode quelle que soit la durée : `editorial`, `montage` ou `v4` (plus bas). `legacy`, la valeur par défaut, est ce qui est décrit ici.
 
 ---
 
@@ -144,6 +146,37 @@ Option derrière un réglage, éteinte par défaut. La chaîne travaille comme u
 | M8 | retouche et livraison | Sous 8/10, le monteur reçoit les mots du spectateur et refait le clip une fois ; la version la mieux notée reste. Livraison du meilleur au moins bon. S'il manque des clips, les moments suivants prennent la place (3 lots au plus). |
 
 Modèles : `MONTAGE_SCOUT_MODEL`, `MONTAGE_EDITOR_MODEL`, `MONTAGE_JUDGE_MODEL` (vides = modèle texte principal), `MONTAGE_RETOUCH_MODEL` (vide = celui du monteur), `MONTAGE_VIEWER_MODEL` (vide = modèle du juge vidéo) ; `MONTAGE_EDITOR_EFFORT` (`medium`) ; `MONTAGE_RETOUCHES` (0 à 2, défaut 1). Chaque clip garde son dossier (`clips.segments[].montage` : moment, structure, réflexion, plans et outils, accroches, avis du contrôle, avis du spectateur, `method: montage_v2`) ; le job écrit les moments trouvés, les refus et les retouches dans l'artefact `editorial`.
+
+---
+
+## Le monteur V4 (`SELECTION_METHOD=v4`)
+
+Chaque histoire est livrée en **deux versions**, et le client garde celle qu'il préfère. Le code est dans `pipeline/v4/` ; la docstring de chaque fichier dit pourquoi il existe et sur quelle mesure il s'appuie. Les modèles nomment des mots, des images et des formes ; **le code possède les temps, les cadrages et toute règle qui se mesure**.
+
+| # | Étape (`current_step`) | Fichier | Ce qui s'y décide |
+| ---: | --- | --- | --- |
+| V0 | mesures (`edit_watch`) | `episode.py`, `material.py`, `loudness.py` | Plans, visages, silences, bruits hors des mots, place exacte de chaque mot. Aucun modèle payant. C'est tout ce que le monteur « voit » et « entend ». |
+| V1 | campagne (`edit_research`) | `campaign.py` | Qui est dans la vidéo, pour qui, ce qui a déjà percé. Une recherche web. Une personne que ni la page ni la vidéo ne nomme n'existe pas ; un fait sans page lue ne compte pas. Les corrections du client passent devant. Elle ne peut jamais empêcher un clip. |
+| V2 | lecture (`edit_read`) | `scout.py`, `passages.py` | Les scènes repérées, et tous les passages qui tiennent seuls, classés par un juge à l'aveugle (`duel.py`). |
+| V3 | écriture (`edit_write`) | `straight.py`, `ideas.py` | Pour chaque bonne place, des coupes simples ; pour les toutes meilleures, trois montages plus osés. Seulement des mots vraiment dits. |
+| V4 | duels (`edit_fight`) | `duel.py` | Tous les scripts les uns contre les autres. Le juge ne lit que les paroles : ni titre, ni auteur. |
+| V5 | début et voix (`edit_tell`) | `opening.py`, `cut.py`, `voice.py` | Plusieurs débuts par histoire. Le code refuse un début sans rien de fort avant la 3ᵉ seconde, une réponse donnée avant la moitié, ou plus de 5 s après elle. Un second lecteur refuse une coupe qui change le sens. |
+| V6 | habillage (`edit_present`) | `headline.py`, `dress.py`, `timeline.py` | Le texte du haut, écrit en dernier et pour tous les clips à la fois ; puis images, textes et sons posés sur la voix ; puis les quatre pistes, en millisecondes. |
+| V7 | rendu (`render`) | `product.py`, `pipeline/tracks/` | Chaque version est rendue et enregistrée, la meilleure histoire d'abord. Une version qui échoue ne coûte qu'elle-même. |
+
+**Modèles.** `CAMPAIGN_MODEL`, `EDITOR_MODEL` et `EDITOR_OPENING_MODEL` (les premières secondes) ; leurs valeurs et leurs prix sont dans `models.lock.toml`. Toutes les questions passent par `door.py`.
+
+**Rien n'est acheté deux fois.** Mesures et réponses restent dans la mémoire de la vidéo (`job_memory.py`) : un essai interrompu reprend où il en était, avec les mêmes mots, et relit ce qu'il a déjà payé. Les histoires déjà livrées ne sont pas refaites.
+
+**Quand un modèle ne répond pas.** Une réponse perdue ou inutilisable coûte une version, pas la vidéo. Un fournisseur qui ne répond plus à personne arrête l'essai (`Away`) : un clip auquel il manque une partie n'est jamais livré. Une vidéo n'est dite « sans clip » que si toutes les questions posées ont eu leur réponse.
+
+**Ce que le client règle.** Le style des textes, par vidéo (`jobs.look` : `brut`, `etiquettes`, `surligne` ; vide = `brut`), et la fiche de la campagne (`jobs.dossier`, ses corrections dans `jobs.dossier_by_owner`). Une histoire = une ligne de `clips` = un clip décompté, quel que soit le nombre de ses versions.
+
+**Ce qu'il faut sur la machine.** `apps/worker/scripts/build_native.sh` compile l'outil qui voit les visages et celui qui entend où tombe chaque mot. Le worker refuse de démarrer s'ils manquent ou datent d'une version précédente (`ready.py`).
+
+**Fichiers qui restent hors du dépôt.** `EDITOR_PAIRS_FILE` (de vraies paires de clips, elles citent des vidéos d'autres personnes) et `BEATS_DIR` (des musiques sous licence). Vides, le juge décide sans exemple et les clips n'ont pas de musique : c'est l'état du lancement.
+
+**Ce qui n'est pas prouvé.** Le juge a trouvé le bon clip 41 fois sur 51 sur des paires réelles (16 sur 17 quand il était sûr de lui) : il aide à choisir, il ne prédit pas les vues. Le texte du haut n'a été mesuré qu'en français.
 
 ---
 
@@ -338,7 +371,7 @@ Colonnes dans `jobs` (déjà créées en migration 0002 + ajouts 0003) :
 - Retry budget par étape externe : **1** (LLM, vision), **2** par requête de transcription (après 2 s puis 10 s, pannes passagères seulement)
 - Pipeline story sur vidéo 30 min : cible totale **< 8 minutes wall-time** (transcription dominant)
 - Source téléchargée : supprimée avec le dossier de travail à la fin de chaque tentative (livrée ou échouée), sauf `KEEP_SOURCES=true` (déplacée dans `KEPT_SOURCES_DIR`)
-- Clips R2 : 60 jours (cron V2)
+- Clips livrés : gardés, rien ne les efface automatiquement
 
 ---
 

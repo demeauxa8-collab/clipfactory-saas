@@ -16,7 +16,9 @@ NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=lo
 NEXT_PUBLIC_API_URL=http://localhost:8010 npm run dev
 ```
 
-Then open `http://localhost:54321/dev/login?account=<name>&next=/app&lang=fr`.
+Then open `http://localhost:54321/dev/login?account=<name>&next=/app&lang=fr`. The sign-in page
+works too, as the `new` account: Google answers at once, and the link of the e-mail is printed
+instead of being sent.
 
 | Account | State |
 | --- | --- |

@@ -747,7 +747,8 @@ export const en: Messages = {
         "A video is already being analysed. Wait for it to finish before starting another one.",
       campaign_not_found: "This campaign no longer exists.",
       duplicate_source: "Each video must be different.",
-      unsupported_source: "Use links to YouTube videos, not channels or playlists.",
+      unsupported_source:
+        "This isn't the link of a YouTube video. Open the video and copy its address: a channel or a playlist won't work.",
       series_not_in_plan: "Your plan does not include multi-video series.",
       series_limit: "Your plan allows {count} videos per series at most.",
       queue_unavailable: "The video could not be queued. Try again in a moment.",

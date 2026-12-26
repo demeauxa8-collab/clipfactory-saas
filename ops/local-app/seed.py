@@ -249,8 +249,14 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
     # The free video running, delivered, and failed.
     await video(await account("trial-running"), "Je laisse le chat choisir ma journée",
                 status="analyzing", step="edit_read", hours=0.07, clips=1)
-    await video(await account("trial-ready", clips=0), "Je laisse le chat choisir ma journée",
-                hours=0.4, clips=1, dossier=DOSSIER)
+    ready = await account("trial-ready", clips=0)
+    await video(ready, "Je laisse le chat choisir ma journée", hours=0.4, clips=1, dossier=DOSSIER)
+    # The worker keeps a marked copy of a free clip, the only one that can be watched.
+    await conn.execute(
+        """update clips set preview_r2_key = r2_key, versions = (
+               select jsonb_agg(v || jsonb_build_object('preview_r2_key', v -> 'r2_key') order by n)
+               from jsonb_array_elements(versions) with ordinality as e (v, n))
+           where user_id = $1""", ready)
     await video(await account("trial-failed"), "24 heures de live sans dormir", status="failed",
                 step="probe", hours=0.3, duration=None, clips=1, error="video_too_long",
                 message="Video exceeds the 15 minute plan limit.")

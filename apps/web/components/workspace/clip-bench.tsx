@@ -202,7 +202,7 @@ export function ClipBench({
                   />
                 </div>
               )}
-              <Films onShow={show}>
+              <Films first={active} onShow={show}>
                 {versions.map((version, index) => (
                   <ClipVersionFilm
                     key={version.number}
@@ -357,15 +357,28 @@ export function ClipBench({
 
 /** The versions side by side; on a phone, one after the other under the thumb. */
 function Films({
+  first,
   onShow,
   children,
 }: {
+  /** The version the page opens on: the one that was kept. */
+  first: number;
   /** The version that a swipe brought to the middle. */
   onShow: (number: number) => void;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const shown = useEvent(onShow);
+  const [start] = React.useState(first);
+  // A row starts at its left end, whatever the page says beside it. Moved by hand: scrollIntoView
+  // would move the page too.
+  React.useLayoutEffect(() => {
+    const row = ref.current;
+    const film = row?.children[start - 1]?.getBoundingClientRect();
+    if (!row || !film) return;
+    const room = row.getBoundingClientRect();
+    row.scrollLeft += film.left + film.width / 2 - (room.left + room.width / 2);
+  }, [start]);
   React.useEffect(() => {
     const row = ref.current;
     if (!row) return;

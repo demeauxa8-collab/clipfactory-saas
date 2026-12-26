@@ -32,7 +32,7 @@
         {
           "id": "{{#karaoke}}karaoke{{/karaoke}}{{^karaoke}}brut{{/karaoke}}",
           "label": "{{#karaoke}}Mot par mot{{/karaoke}}{{^karaoke}}Brut{{/karaoke}}",
-          "text": "{{#karaoke}}Trois mots au plus à la fois, en blanc, et le mot prononcé passe au vert.{{/karaoke}}{{^karaoke}}Deux ou trois mots à la fois, en blanc, sans rien autour. Pour qui poste tous les jours.{{/karaoke}}"
+          "text": "{{#karaoke}}Trois mots au plus à la fois, en blanc, et le mot prononcé passe au vert.{{/karaoke}}{{^karaoke}}Un ou deux mots à la fois, en blanc, sans rien autour. Pour qui poste tous les jours.{{/karaoke}}"
         },
         {
           "if": "threeStyles",

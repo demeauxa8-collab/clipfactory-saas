@@ -23,6 +23,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import asyncpg
 import jwt
@@ -74,6 +75,31 @@ async def auth_user(request: Request):
 @app.post("/auth/v1/logout")
 async def auth_logout():
     return Response(status_code=204)
+
+
+# Signing in from the page itself, the whole way round: whoever comes in is the ``new`` account.
+@app.get("/auth/v1/authorize")
+async def auth_google(redirect_to: str):
+    return RedirectResponse(f"{redirect_to}{'&' if '?' in redirect_to else '?'}code=local")
+
+
+@app.post("/auth/v1/otp")
+async def auth_send_link(redirect_to: str):
+    """No e-mail leaves this machine: the link it would carry is printed."""
+    origin = "/".join(redirect_to.split("/", 3)[:3])
+    print(f"sign-in link: {origin}/auth/callback?token_hash=local&next={quote(redirect_to)}",
+          flush=True)
+    return {}
+
+
+@app.post("/auth/v1/token")
+@app.post("/auth/v1/verify")
+async def auth_come_in(grant_type: str = "pkce"):
+    if grant_type != "pkce":
+        return JSONResponse({"code": 400, "msg": "sessions are not renewed here"}, 400)
+    row = await state["pool"].fetchrow(
+        "select user_id::text, email from profiles where email like 'new@%'")
+    return session_for(row["user_id"], row["email"])
 
 
 # ── Local controls ───────────────────────────────────────────────────────────

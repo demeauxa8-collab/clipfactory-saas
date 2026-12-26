@@ -747,7 +747,8 @@ export const fr = {
         "Une vidéo est déjà en cours d'analyse. Attends qu'elle se termine avant d'en lancer une autre.",
       campaign_not_found: "Cette campagne n'existe plus.",
       duplicate_source: "Chaque vidéo doit être différente.",
-      unsupported_source: "Utilise des liens de vidéos YouTube, pas de chaînes ni de playlists.",
+      unsupported_source:
+        "Ce n'est pas le lien d'une vidéo YouTube. Ouvre la vidéo et copie son adresse : une chaîne ou une playlist ne marche pas.",
       series_not_in_plan: "Ton plan ne permet pas de série de plusieurs vidéos.",
       series_limit: "Ton plan permet {count} vidéos par série au plus.",
       queue_unavailable: "La vidéo n'a pas pu être mise en file. Réessaie dans un instant.",
