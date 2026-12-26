@@ -24,7 +24,10 @@ _NATIVE_BIN = Path(__file__).resolve().parents[1] / "native" / "bin"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # A refusal at the start goes to a log: it names the setting, never what it holds.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     # DB / Redis
     database_url: str
