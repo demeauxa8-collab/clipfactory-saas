@@ -326,7 +326,7 @@
           "{{trialCount}}{{#twoVersions}}, monté en deux versions{{/twoVersions}}",
           "{{trialSeen}}",
           "Sans carte bancaire",
-                    "Une vidéo de {{trialLongest}} au plus"
+                    "Vidéo de {{trialLongest}} au plus"
         ],
         "missing": [
           "Fichier sans filigrane"
@@ -348,8 +348,8 @@
           "{{starterClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
           "{{#threeStyles}}Les trois styles de sous-titres{{/threeStyles}}",
           "Téléchargement en MP4, sans filigrane",
-          "Jusqu’à {{starterVideos}} vidéos lancées d’un coup",
-                    "Des vidéos de {{starterLongest}} au plus"
+          "Jusqu’à {{starterVideos}} vidéos d’un coup",
+                    "Vidéos de {{starterLongest}} au plus"
         ],
         "missing": [],
         "meterLabel": "Clips par mois",
@@ -366,8 +366,8 @@
         "cta": "{{#proOpen}}Choisir Pro{{/proOpen}}{{^proOpen}}Pas encore ouvert{{/proOpen}}",
         "features": [
           "{{proClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
-          "Jusqu’à {{proVideos}} vidéos lancées d’un coup",
-                    "Des vidéos de {{proLongest}} au plus",
+          "Jusqu’à {{proVideos}} vidéos d’un coup",
+                    "Vidéos de {{proLongest}} au plus",
           "Tout ce qui est dans Starter"
         ],
         "missing": [],
