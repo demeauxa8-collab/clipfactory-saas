@@ -11,7 +11,7 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import Face, frame, shot_from
+from app.pipeline.v4.material import FRAME, Face, Row, frame, shot_from
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
@@ -537,6 +537,181 @@ def test_a_camera_on_nobody_the_map_names_is_still_a_picture():
     assert [p["crop"] for p in one_picture(m, cut)] == [[0.6, 0.45, 2.0], [0.4, 0.5, 1.8]]
     nobody_answered = timeline.build(m, cut, dressing.plain(m, cut), [], {})
     assert not timeline.faults(nobody_answered)
+
+
+# --- a picture where something is written and nobody has a face ----------------------------------
+
+FULL = (FRAME, timeline.ROOF, timeline.FLOOR)
+HALF = (2 * FRAME, timeline.HALF_ROOF, timeline.HALF_FLOOR)
+
+
+def line(left, top, right, bottom, letters=20):
+    return Row(0.0, 60.0, left, top, right, bottom, letters)
+
+
+def on_screen(crop, share=FRAME):
+    """Where a point of a 16:9 picture falls on the screen, in shares of it. The table stops a
+    frame at the whole width of the picture."""
+    x, y, zoom = crop[0], crop[1], max(crop[2], share)
+    return lambda a, b: (0.5 + (a - x) * zoom / share, 0.5 + (b - y) * zoom)
+
+
+def read(crop, rows, share, roof, floor):
+    """The lines of the frame that can be read whole, then the ones it cuts or covers."""
+    at, whole, lost = on_screen(crop, share), [], []
+    for one in rows:
+        (left, top), (right, bottom) = at(one.left, one.top), at(one.right, one.bottom)
+        if right <= 0 or left >= 1:
+            continue
+        inside = min(left, 1 - right) >= (1 - timeline.AIR) / 2 - 1e-6
+        ok = inside and top >= roof - 1e-6 and bottom <= floor + 1e-6
+        (whole if ok else lost).append(one)
+    return whole, lost
+
+
+@pytest.mark.parametrize("rows", [
+    [],
+    [line(0.4, 0.4, 0.6, 0.5)],
+    [line(0.4, 0.4, 0.6, 0.5), line(0.0, 0.9, 0.2, 0.95), line(0.8, 0.1, 1.0, 0.2)],
+    [line(0.4, timeline.ROOF, 0.6, timeline.FLOOR)],
+])
+def test_a_picture_that_loses_nothing_fills_the_screen(rows):
+    """A landscape, a hand, a sign in the middle, two signs of the street far from the frame."""
+    assert timeline.legible(rows, *FULL)[:3] == (0.5, 0.5, 1.0)
+
+
+@pytest.mark.parametrize("one", [
+    line(0.4, 0.4, 0.6, 0.5), line(0.37, 0.4, 0.6, 0.5), line(0.45, 0.5, 0.55, 0.66),
+    line(0.45, 0.14, 0.55, 0.2),
+])
+def test_a_push_towards_a_line_stops_before_it_is_cut(one):
+    crop = timeline.legible([one], *FULL)
+    assert crop.zoom == 1 and 1 <= crop.most < 2
+    assert read((0.5, 0.5, crop.most), [one], *FULL) == ([one], [])
+
+
+HARD = {
+    "too wide": [line(0.3, 0.45, 0.7, 0.55)],
+    "under the words of the clip": [line(0.4, 0.75, 0.6, 0.85)],
+    "under the tabs of the applications": [line(0.4, 0.02, 0.6, 0.1)],
+    "to the left": [line(0.12, 0.6, 0.55, 0.7)],
+    "to the right": [line(0.45, 0.6, 0.88, 0.7)],
+    "met further back": [line(0.25, 0.3, 0.75, 0.4), line(0.1, 0.5, 0.23, 0.55, letters=9)],
+    "at the top and at the bottom": [line(0.4, 0.05, 0.6, 0.12), line(0.4, 0.8, 0.6, 0.9)],
+}
+
+
+@pytest.mark.parametrize(
+    ("rows", "room"),
+    [(rows, FULL) for rows in HARD.values()] + [(rows, HALF) for rows in list(HARD.values())[:6]],
+    ids=[*HARD, *(f"{name}, on half a screen" for name in list(HARD)[:6])],
+)
+def test_the_frame_steps_back_until_every_line_it_meets_is_read(rows, room):
+    crop = timeline.legible(rows, *room)
+    assert crop.zoom == 1 or room[0] == crop.least <= crop.zoom == crop.most <= timeline.BAND
+    assert read(crop, rows, *room) == (rows, [])
+    # never a thread of ground between the picture and an edge of the screen
+    at = on_screen(crop, room[0])
+    for band in (at(0.5, 0)[1], 1 - at(0.5, 1)[1]):
+        assert band <= 1e-6 or band >= timeline.THIN - 1e-6
+
+
+def test_a_thread_of_ground_is_better_than_a_line_under_the_tabs():
+    rows = [line(0.4, 0.15, 0.6, 0.2), line(0.4, 0.9, 0.6, 0.95)]
+    assert read(timeline.legible(rows, *FULL), rows, *FULL) == (rows, [])
+
+
+def test_the_frame_steps_back_no_further_than_the_lines_ask():
+    wide = [line(0.25, 0.45, 0.75, 0.55)]
+    crop = timeline.legible(wide, *FULL)
+    assert crop.zoom == pytest.approx(timeline.AIR * FRAME / 0.5)
+    assert read((*crop[:2], crop.zoom * 1.02), wide, *FULL)[1], "any closer and the line is cut"
+
+
+def test_a_page_or_a_line_as_wide_as_the_picture_is_shown_whole():
+    page = [line(0.02, 0.1 * n, 0.3, 0.1 * n + 0.05) for n in range(1, 5)]
+    for rows in (page, [line(0.0, 0.4, 1.0, 0.5)]):
+        crop = timeline.legible(rows, *FULL)
+        assert crop == (0.5, 0.5, timeline.WHOLE, timeline.WHOLE, timeline.WHOLE)
+    almost = [line(0.02, 0.4, 0.3, 0.5, letters=timeline.PAGE - 1)]
+    assert timeline.legible(almost, *FULL).zoom == 1
+
+
+def slide(*texts, **more):
+    """An episode whose cameras are on a slide until the tenth second: nobody there has a face."""
+    cameras = {"slide": {"what": "un écran"}, "odile": {"who": "Odile", "crops": {"close": CLOSE}}}
+    rows = [{"texte": t, "genre": "décor", "ou": ou, "de": a, "a": b} for t, ou, a, b in texts]
+    return replace(M, shots=[
+        shot_from({"from": 0.0, "to": 10.0, "camera": "slide", "ecritures": rows, **more}, cameras),
+        shot_from({"from": 10.0, "to": 60.0, "camera": "odile"}, cameras),
+    ])
+
+
+CLOSE = [0.5, 0.45, 2.0]
+WIDE = ("Chiffre d'affaires", [0.2, 0.45, 0.8, 0.55], 0.0, 10.0)
+
+
+@pytest.mark.parametrize("move", ["still", "push", "pull"])
+def test_a_slide_is_read_whole_from_the_first_frame_to_the_last(move):
+    cut = clip(Piece(0, 23))
+    shown = one_picture(slide(WIDE), cut, move=move)[0]
+    rows, zoom = [line(*WIDE[1])], shown["crop"][2]
+    assert shown["writing"] and zoom < 1
+    for end in (zoom, zoom * shown["zoom_to"]):
+        assert read((*shown["crop"][:2], end), rows, *FULL)[1] == []
+
+
+def test_a_slide_in_half_a_screen_has_twice_the_width():
+    wide = ("Bénéfice", [0.3, 0.45, 0.7, 0.55], 0.0, 10.0)
+    cut, m = clip(Piece(0, 5)), slide(wide)
+    up, down = dressing.View("live", "Odile", "close"), dressing.View("R1", "Bastien", "close")
+    dress = dressing.Dress([dressing.Picture(0.0, cut.voice.duration, up, below=down)], 0.0)
+    above, below = timeline.build(m, cut, dress, M.faces, {})["pictures"][0]["stack"]
+    assert above["crop"][2] > 1 and above["writing"] and "writing" not in below
+    rows = [line(*wide[1])]
+    assert read(above["crop"], rows, *HALF) == (rows, [])
+    assert one_picture(m, cut)[0]["crop"][2] < 1, "alone on the screen, the same line is cut"
+
+
+def test_a_slide_makes_room_for_the_title_and_for_the_counter():
+    low = ("Total", [0.42, 0.2, 0.58, 0.28], 0.0, 10.0)
+    cut = clip(Piece(0, 23))
+    view = dressing.View("live", "Odile", "close")
+    alone = dressing.Picture(0.0, cut.voice.duration, view)
+    def zoom(until=0.0, counter=()):
+        dress = dressing.Dress([alone], until, counter=list(counter))
+        return timeline.build(slide(low), cut, dress, [], {})["pictures"][0]["crop"][2]
+
+    assert zoom() == 1
+    assert zoom(until=1.0) < 1
+    assert zoom(counter=[(0.5, "3 000")]) < 1
+
+
+def test_what_is_written_before_or_after_the_picture_does_not_decide_of_its_frame():
+    later = (WIDE[0], WIDE[1], 9.0, 10.0)
+    assert one_picture(slide(later), clip(Piece(0, 5)))[0]["crop"] == [0.5, 0.5, 1.0]
+
+
+def test_a_face_decides_of_its_frame_whatever_is_written_beside_it():
+    crops = {"medium": [0.6, 0.45, 1.5], "close": [0.6, 0.45, 2.0]}
+    shown = one_picture(slide(WIDE, crops=crops), clip(Piece(0, 5)))[0]
+    assert shown["crop"] == [0.6, 0.45, 2.0] and "writing" not in shown
+
+
+def test_a_shot_keeps_what_is_written_in_it_when_neither_it_nor_its_camera_has_a_face():
+    text = {"texte": "12 345 €, net !", "genre": "décor", "ou": [0.1, 0.2, 0.3, 0.4]}
+    raw = {"from": 0.0, "to": 5.0, "camera": "A", "ecritures": [{**text, "de": 1.0, "a": 4.0}]}
+    face = {"crops": {"close": CLOSE}, "eyes_y": {"close": 0.3}}
+    assert shot_from(raw, {"A": {}}).rows == (Row(1.0, 4.0, 0.1, 0.2, 0.3, 0.4, letters=8),)
+    assert shot_from({**raw, **face}, {"A": {}}).rows == shot_from(raw, {"A": face}).rows == ()
+
+
+def test_a_sentence_alone_on_the_screen_is_never_written_over_a_slide():
+    cut = clip(Piece(0, 23))
+    dress = dressing.plain(slide(WIDE), cut)
+    card = dressing.Card(8, 12, "picture")
+    for m, on in ((slide(WIDE), "black"), (slide(), "picture")):
+        assert timeline.build(m, cut, replace(dress, cards=[card]), [], {})["cards"][0]["on"] == on
 
 
 def test_a_picture_that_begins_on_the_first_word_after_a_cut_begins_on_the_cut():

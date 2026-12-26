@@ -38,11 +38,12 @@ COUNTER_Y, COUNTER_SIZE = 262, 170
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 # Where a picture can be read, in shares of the height: under the tabs of the applications, or
 # under what the clip writes at the top, and over the words that are said. Then on each half of a
-# divided screen, where the clip writes across the middle.
+# divided screen, where the clip writes across the middle and the applications at the bottom.
 ROOF, COVERED_ROOF, FLOOR = 0.13, 0.33, 0.67
-HALF_ROOF, HALF_FLOOR = 0.12, 0.71
+HALF_ROOF, HALF_FLOOR = 0.12, 0.58
 AIR = 0.88  # of the width of the screen: a longer line touches its edges
 BAND = 0.85  # any closer, the ground is two thin bands around the picture: it looks like a mistake
+THIN = 0.05  # and so does a single band under this share of the height
 PAGE = 60  # letters beside the frame: it is a screen or a slide
 WHOLE = 0.1  # further back than any picture is wide: the table stops at its edges
 CAPTION_STAY = 0.22
@@ -217,7 +218,11 @@ def legible(rows: Sequence[Row], share: float, roof: float, floor: float) -> Cro
         if far * zoom <= 1 + 1e-9:
             if zoom == 1:
                 return Crop(0.5, 0.5, 1.0, most=1 / far)
-            y = min(max(0.5, bottom - (floor - 0.5) / zoom), top + (0.5 - roof) / zoom)
+            lowest, highest = bottom - (floor - 0.5) / zoom, top + (0.5 - roof) / zoom
+            y = min(max(0.5, lowest), highest)
+            for edge in (0.5 / zoom, 1 - 0.5 / zoom):  # the picture touches the top, or the bottom
+                if abs(edge - y) * zoom < THIN and lowest <= edge <= highest:
+                    y = edge
             return Crop(0.5, y, zoom, most=zoom, least=share)
         zoom = min(BAND, 1 / far)
         lines = met(zoom)  # further back there may be more to read
