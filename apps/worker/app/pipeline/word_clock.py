@@ -11,8 +11,9 @@ starts and where it ends, for what it is worth: how often it is wrong, and which
 measured. The sound settles where a voice begins and stops.
 
 The words, their number and their text never change. Nothing is paid, nothing is downloaded, and
-no video is lost here: without the tool, without the language or without a readable sound, the
-words get the best times that can be had with what is left, and the log says what was missing.
+no video is lost here: when macOS hears nothing (no tool, no model of the language, no readable
+sound), the words keep the times of the transcription, and the log says why. Corrected with the
+sound alone they would be no better: it was tried.
 """
 
 from __future__ import annotations
@@ -201,7 +202,7 @@ class _Ear(NamedTuple):
         )
 
 
-_TRANSCRIPTION = _Ear(-0.09, 0.06, 4, 5.5, 5, 6, 6.5)
+_TRANSCRIPTION = _Ear(0, 0.06, 4, 5.5, 5, 6, 6.5)  # how late it runs is read in each video
 # The one that places the words best comes first.
 _EARS = {
     "dictation": _Ear(0.015, 0.04, 5, 5.5, 6.5, 4, 6),
@@ -427,8 +428,8 @@ async def _listen(
 async def true_clock(source: str, transcript: Transcript, *, workdir: str) -> Transcript:
     """The same words, each at the time it is really said.
 
-    What the machine hears is kept in ``workdir``: a second call does not listen again. Whatever
-    fails, words come back with the best times that can be had without it.
+    What the machine hears is kept in ``workdir``: a second call does not listen again. One ear
+    of macOS is enough. Without any, the transcript comes back as it was.
     """
     if not transcript.words:
         return transcript
@@ -441,6 +442,9 @@ async def true_clock(source: str, transcript: Transcript, *, workdir: str) -> Tr
         hearings, missing = await _listen(
             sound, words, transcript.language, len(loud.data) * STEP, JobMemory(Path(workdir))
         )
+        if not hearings:
+            log.warning("word_clock.not_set", missing=missing)
+            return transcript
         times = await asyncio.to_thread(set_times, words, hearings, loud)
     except Exception as exc:  # a clock that cannot be set never costs a video
         log.warning("word_clock.not_set", reason=str(exc)[:200] or type(exc).__name__)

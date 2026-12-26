@@ -38,7 +38,8 @@ def late(words: list[Word], seconds: float) -> list[Word]:
 
 
 def times(words, loud, **hearings):
-    """The times chosen when these ears heard the words too."""
+    """The times chosen when these ears heard the words too. Without any: those of words that
+    only the transcription heard."""
     heard = {name: word_clock._recognised(words, hearings[name])
              for name in word_clock._EARS if name in hearings}
     return word_clock.set_times(words, heard, loud)
@@ -256,7 +257,7 @@ def test_an_ear_that_loses_the_time_for_a_while_takes_no_word_along():
 def test_what_two_words_share_is_cut_in_the_middle():
     words = said(("un", 1, 1.6), ("deux", 1.2, 2))
     (_, end), (start, _) = times(words, sound(3, (0.5, 2.5)))
-    assert start == end == pytest.approx(1.4 + 0.09), "a transcription alone runs early"
+    assert start == end == pytest.approx(1.4)
 
 
 def test_words_never_overlap_and_none_is_empty():
@@ -333,7 +334,7 @@ def episode(tmp_path, monkeypatch):
 
     monkeypatch.setattr(word_clock, "decode_sound", decode)
     monkeypatch.setattr(word_clock, "envelope_of", lambda path: here.loud.data)
-    here.answers, here.run = answers, run
+    here.answers, here.run, here.tool = answers, run, tool
     here.calls = lambda: calls.read_text().splitlines() if calls.exists() else []
     pieces = [{"text": text, "start": start, "end": end} for text, start, end in HEARD]
     here.heard = f"echo '{json.dumps({'locale': 'fr_FR', 'pieces': pieces})}'"
@@ -406,6 +407,7 @@ def test_each_word_finds_its_punctuation_again(episode):
 
 
 @pytest.mark.parametrize(("script", "reason"), [
+    (None, "cannot start wordmap"),
     ("echo 'wordmap: the model of \"fr\" is not installed on this Mac' >&2; exit 3",
      "not installed"),
     ("exit 1", "exit 1"),
@@ -414,13 +416,16 @@ def test_each_word_finds_its_punctuation_again(episode):
     ("""echo '{"pieces": [{"text": "Bienvenue", "start": 0, "end": 1}]}'""", "0 of 4 words"),
     ("sleep 5", "timed out"),
 ])
-def test_an_ear_that_fails_leaves_the_sound_and_says_why(episode, monkeypatch, script, reason):
+def test_when_macos_hears_nothing_the_words_stay_where_they_were(
+    episode, monkeypatch, script, reason
+):
     monkeypatch.setattr(word_clock, "_PATIENCE", (0.5, 0))
-    episode.answers(script)
-    found = episode.run()
-    assert found.words[2].start > 2.5, "nobody heard it elsewhere"
-    assert len(found.words) == 4 and found.words != episode.transcript.words
-    assert episode.log["log_level"] == "warning" and episode.log["heard"] == {}
+    if script:
+        episode.answers(script)
+    else:
+        episode.tool.unlink()
+    assert episode.run() is episode.transcript, "the sound alone does no better"
+    assert (episode.log["log_level"], episode.log["event"]) == ("warning", "word_clock.not_set")
     assert set(episode.log["missing"]) == {"dictation", "transcriber"}
     assert all(reason in said for said in episode.log["missing"].values())
 
@@ -433,11 +438,9 @@ def test_one_ear_out_of_two_is_enough(episode, missing, level):
     assert episode.log["log_level"] == level, "in English every video goes without the second one"
 
 
-def test_without_the_tool_or_the_language_the_sound_is_still_used(episode):
-    episode.transcript.words[1] = replace(episode.transcript.words[1], end=2.6)
+def test_nobody_is_asked_to_hear_a_language_the_transcription_does_not_say(episode):
     episode.transcript.language = None
-    found = episode.run()
-    assert found.words[1].end == pytest.approx(1.9), "a word does not last through a silence"
+    assert episode.run() is episode.transcript
     assert episode.calls() == [] and "language" in episode.log["missing"]["dictation"]
 
 
@@ -479,10 +482,12 @@ def test_nothing_said_nothing_heard(episode):
 
 @needs_ffmpeg
 def test_from_a_real_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        word_clock, "get_settings", lambda: SimpleNamespace(wordmap_bin=str(tmp_path / "none")))
-    source, work = tmp_path / "e.wav", tmp_path / "work"
-    work.mkdir()
+    source, work, tool = tmp_path / "e.wav", tmp_path / "work", tmp_path / "wordmap"
+    monkeypatch.setattr(word_clock, "get_settings", lambda: SimpleNamespace(wordmap_bin=str(tool)))
+    heard = {"pieces": [{"text": "Oui ", "start": 0.7, "end": 2.3},
+                        {"text": "non.", "start": 2.8, "end": 4.4}]}
+    tool.write_text(f"#!/bin/sh\necho '{json.dumps(heard)}'\n")
+    tool.chmod(0o755)
     with wave.open(str(source), "wb") as out:
         out.setparams((1, 2, 16000, 0, "NONE", ""))
         for loud in (0, 1, 0, 1, 0):
@@ -492,4 +497,4 @@ def test_from_a_real_file(tmp_path, monkeypatch):
     found = asyncio.run(word_clock.true_clock(str(source), transcript, workdir=str(work)))
     assert [w.start for w in found.words] == pytest.approx([1, 3], abs=0.03)
     assert [w.end for w in found.words] == pytest.approx([2, 4], abs=0.03)
-    assert list(work.iterdir()) == []
+    assert {path.suffix for path in work.iterdir()} == {".json"}, "the decoded sound is gone"
