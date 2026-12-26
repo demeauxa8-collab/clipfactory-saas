@@ -6,6 +6,7 @@
 //   /alternative-opusclip           « alternative OpusClip »
 //   /guides/<slug>                  one trade question each, in French and in English
 
+import opusclipFr from "./alternative-opusclip.fr.json";
 import type { ArticleBlock, ArticleCopy, GuideCopy, GuidesIndexCopy, SearchPageCopy } from "./article";
 import { fillPage, siteFacts } from "./fill";
 import guidesEn from "./guides.en.json";
@@ -26,7 +27,7 @@ export const GUIDES: Record<SiteLocale, GuidesCopy> = {
 };
 
 /** Pages written for one French search each. */
-export const SEARCH_PAGES = fillPage(seoFr as unknown as Record<SeoRouteKey, SearchPageCopy>, siteFacts("fr"), "fr");
+export const SEARCH_PAGES = fillPage({ ...seoFr, opusclip: opusclipFr } as unknown as Record<SeoRouteKey, SearchPageCopy>, siteFacts("fr"), "fr");
 
 /** Slugs are unique across languages: the guides of both live under /guides. */
 export function findGuide(slug: string): { locale: SiteLocale; guide: GuideCopy } | null {

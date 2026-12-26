@@ -189,6 +189,8 @@ export type LookDemoCopy = {
 
 /** A month of a tool, as its price page states it. `left` and `over` replace {left} and {all}. */
 type VersusTool = { name: string; plan: string; left: string; over: string };
+/** Clips a video gives, as the tool's own help states it: up to `to` minutes, between `from` and `upto`. */
+export type Given = { to: number; from: number; upto: number };
 export type VersusDemoCopy = {
   kind: "versus";
   title: string;
@@ -196,18 +198,21 @@ export type VersusDemoCopy = {
   minutesLabel: string;
   minutesUnit: string;
   clipsLabel: string;
-  clipsUnit: { one: string; many: string };
+  /** The most clips one video gives with us. */
+  most: number;
   values: { minutes: number; clips: number };
   /** Dollars for one euro, as published by the European Central Bank. */
   rate: number;
-  /** Billed by the minute, in dollars. */
-  theirs: VersusTool & { price: number; units: number };
-  /** Billed by the clip, in euros: today's facts, filled in as text. */
-  ours: VersusTool & { price: string; units: string };
-  cheaper: { theirs: string; ours: string };
-  even: string;
-  /** {minutes} is replaced by the minutes per clip where both cost the same. */
-  crossing: string;
+  /** Billed by the minute, in dollars. `clips` replaces {from} and {upto}. */
+  theirs: VersusTool & { price: number; units: number; gives: Given[]; clips: string };
+  /** Billed by the clip, in euros: today's facts, filled in as text. `clips` replaces {count}. */
+  ours: VersusTool & { price: string; units: string; clips: { one: string; many: string } };
+  /** Said under the slider while the longest video of a plan is not decided. */
+  longer: string;
+  /** Left out when the page says what a month gives and no price per clip: the two costs go with it. */
+  cheaper?: { theirs: string; ours: string; even: string };
+  /** The last line. {minutes} is replaced by the minutes of video per clip where both cost the same. */
+  closing: string;
 };
 
 export type DemoCopy =

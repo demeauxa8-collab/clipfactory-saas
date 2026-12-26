@@ -41,6 +41,7 @@ export const LEGAL_ROUTE_KEYS = ["notice", "terms", "sales", "privacy"] as const
 export const SEO_ROUTES = {
   clippingIa: "/clipping-ia",
   clippingTools: "/clipping-tools",
+  opusclip: "/alternative-opusclip",
 } as const;
 
 /** The list of guides, per language. A guide keeps one address whatever its language. */
