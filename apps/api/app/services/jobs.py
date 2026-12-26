@@ -202,12 +202,25 @@ _JOB_COLUMNS = """
 """
 
 
+def address_of_video(url: str) -> str:
+    """What the worker downloads. The link of a channel would have it open every video of the
+    channel, and one of another site would wait for its turn to be refused."""
+    address = video_links.plain(url)
+    if address is None:
+        raise JobError(
+            "unsupported_source",
+            "Use links to individual YouTube videos, not channels or playlists.",
+        )
+    return address
+
+
 async def create_job(
     conn: asyncpg.Connection,
     *,
     user_id: str,
     payload: JobCreate,
 ) -> JobOut:
+    source_url = address_of_video(str(payload.source_url))
     async with conn.transaction():
         # Match series creation so two submissions cannot both pass the queue limit.
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
@@ -225,7 +238,6 @@ async def create_job(
                 f"Your plan allows up to {sub['max_clips_per_video']} clips per video.",
             )
 
-        source_url = video_links.plain(str(payload.source_url))
         campaign_id = await campaign_for(
             conn, user_id=user_id, campaign_id=payload.campaign_id, source_url=source_url
         )

@@ -1,24 +1,23 @@
 // A source video as the app shows it. The API stores its link, not its title:
 // the number in the campaign and the short link are what tells videos apart.
 
-const VIDEO_ID = /^[\w-]{6,}$/;
+const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com"];
 
+/**
+ * Null for a channel, a playlist, or another site: the rule of the API
+ * (services/video_links.py), both checked on tests/video_links.json.
+ */
 export function youtubeId(source: string): string | null {
-  try {
-    const url = new URL(source);
-    const host = url.hostname.replace(/^(www|m)\./, "");
-    const path = url.pathname.split("/").filter(Boolean);
-    const id =
-      host === "youtu.be"
-        ? path[0]
-        : host === "youtube.com"
-          ? (url.searchParams.get("v") ??
-            (["shorts", "live", "embed"].includes(path[0] ?? "") ? path[1] : undefined))
-          : undefined;
-    return id && VIDEO_ID.test(id) ? id : null;
-  } catch {
-    return null;
-  }
+  if (!URL.canParse(source)) return null;
+  const url = new URL(source);
+  if (url.username || url.password) return null;
+  const [first, second, ...more] = url.pathname.split("/").filter(Boolean);
+  let id: string | null | undefined;
+  if (url.hostname === "youtu.be") id = second ? null : first;
+  else if (!YOUTUBE_HOSTS.includes(url.hostname)) return null;
+  else if (url.pathname === "/watch") id = url.searchParams.get("v");
+  else if (["shorts", "live", "embed"].includes(first ?? "") && more.length === 0) id = second;
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 
 /** "youtu.be/abc123", else the host and path. */
