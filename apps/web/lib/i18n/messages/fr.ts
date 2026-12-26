@@ -700,6 +700,10 @@ export const fr = {
       title: "On n'arrive pas à envoyer l'e-mail pour le moment.",
       body: "Connecte-toi avec Google, ou réessaie dans quelques minutes.",
     },
+    robotCheck: {
+      title: "On n'a pas pu vérifier que tu n'es pas un robot.",
+      body: "Un bloqueur de publicité peut l'empêcher. Désactive-le pour cette page, recharge-la, puis réessaie.",
+    },
     tooManyLinks: {
       title: "Trop de liens demandés d'un coup.",
       body: "Attends une minute, puis réessaie.",
