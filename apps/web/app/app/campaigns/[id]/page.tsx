@@ -16,10 +16,12 @@ import type { Translator } from "@/lib/i18n/translate";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount, type Account } from "@/lib/workspace/account";
 import { decisionOf, isOpen, type Vote } from "@/lib/workspace/clip";
+import { usualMinutes } from "@/lib/workspace/pace";
 import {
   CLIPS_PER_PAGE,
   countVotes,
   getCampaign,
+  listCampaigns,
   listClips,
   listVideos,
   VIDEOS_PER_PAGE,
@@ -45,7 +47,13 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const vote: Vote | null = search.verdict === "good" || search.verdict === "bad" ? search.verdict : null;
   const page = pageNumber(search.page);
 
-  const [{ locale, t }, account, campaign] = await Promise.all([getI18n(), requireAccount(), getCampaign(id)]);
+  const [{ locale, t }, account, campaign, campaigns, minutes] = await Promise.all([
+    getI18n(),
+    requireAccount(),
+    getCampaign(id),
+    listCampaigns(),
+    usualMinutes(),
+  ]);
   if (!campaign) notFound();
   const [{ videos, total }, votes] = await Promise.all([
     listVideos({ campaignId: id }, vote ? 1 : page),
@@ -54,7 +62,8 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   // Made for one video: that video is its page.
   if (campaign.origin === "video" && videos[0]) redirect(`/app/jobs/${videos[0].id}` as Route);
 
-  const running = videos.some((video) => RUNNING_STATUSES.has(video.status));
+  // One video at a time for the whole account, whatever the campaign.
+  const running = campaigns.flatMap(({ jobs }) => jobs ?? []).find((job) => RUNNING_STATUSES.has(job.status))?.id ?? null;
   const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
   const form = {
     campaignId: id,
@@ -62,6 +71,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
     plan: account.starter,
     lastLook: videos[0]?.look,
     running,
+    minutes,
   };
   const base = `/app/campaigns/${id}`;
 
@@ -90,7 +100,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
           </Section>
         ) : (
           <div className="mt-6">
-            <RefreshWhile moving={running} />
+            <RefreshWhile moving={running !== null} />
             {/* Nothing decided yet: one list, nothing to sort it by. */}
             {votes.good + votes.bad > 0 || vote ? (
               <ViewTabs
@@ -118,7 +128,13 @@ export default async function CampaignPage({ params, searchParams }: Props) {
               <>
                 {/* One hairline between the views and the first video, not two. */}
                 <div className="-mt-px">
-                  <VideoList videos={videos} maxVideoMinutes={account.maxVideoMinutes} campaignId={id} />
+                  <VideoList
+                    videos={videos}
+                    admission={account.admission}
+                    plan={account.starter}
+                    busy={running !== null}
+                    campaignId={id}
+                  />
                 </div>
                 {account.downloadsLocked && account.starter ? (
                   <UpgradeWall

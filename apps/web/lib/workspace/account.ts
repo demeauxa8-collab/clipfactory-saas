@@ -34,7 +34,6 @@ export type Account = {
   /** The next clips of the plan. Null when none are coming, or when it is not known. */
   renewal: { on: string; clips: number } | null;
   admission: Admission;
-  maxVideoMinutes: number | null;
   /** Trial accounts watch a marked copy of every clip; the files come with a paid plan. */
   downloadsLocked: boolean;
   /** Opened Stripe Checkout at least once, whatever came of it. */
@@ -109,18 +108,11 @@ export const getAccount = cache(async (): Promise<Account | null> => {
     admission: {
       maxSources: Number(limits?.max_series_sources ?? 1),
       maxClips: Number(limits?.max_clips_per_video ?? 3),
-      trial:
-        !paid && trial
-          ? {
-              used: trial.trial_used,
-              maxVideoMinutes: trial.max_video_minutes,
-              maxClips: trial.max_clips_per_video,
-            }
-          : null,
+      maxVideoMinutes: limits?.max_video_minutes ?? null,
+      trial: !paid && trial ? { used: trial.trial_used } : null,
       subscriptionStatus: subscription?.status ?? null,
       balance,
     },
-    maxVideoMinutes: limits?.max_video_minutes ?? null,
     downloadsLocked: trial !== null,
     openedCheckout: Boolean(profile.data?.stripe_customer_id),
   };

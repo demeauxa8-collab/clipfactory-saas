@@ -1,4 +1,5 @@
 // Facts derived from a clip row: nothing here is estimated.
+import type { Translator } from "@/lib/i18n/translate";
 
 export type ClipSegment = {
   start: number;
@@ -160,6 +161,26 @@ export function decisionOf(clip: Pick<ClipRow, "campaign_feedback" | "chosen_ver
 
 /** Nothing decided yet: neither kept nor refused. */
 export const isOpen = (decision: Decision) => decision.kept === null && !decision.refused;
+
+/** What the clips of a video wait for: "3 clips prêts, deux versions chacun", then "1 gardé, 2 à choisir". */
+export function clipsLeft(
+  clips: Array<Pick<ClipRow, "campaign_feedback" | "chosen_version" | "second_version">>,
+  t: Translator,
+): string {
+  const decisions = clips.map(decisionOf);
+  const open = decisions.filter(isOpen).length;
+  if (open === clips.length) {
+    const twice = clips.every((clip) => clip.second_version !== null);
+    return t(twice ? "ws.home.readyTwice" : "ws.home.ready", { count: open });
+  }
+  const kept = decisions.filter((decision) => decision.kept !== null).length;
+  return [
+    kept > 0 ? t("ws.bench.clipsKept", { count: kept }) : null,
+    open > 0 ? t("ws.bench.clipsLeft", { count: open }) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 /**
  * Where a moment of the rendered clip comes from in the source. Transitions make

@@ -139,7 +139,7 @@ function CurrentPlan({
         state.kind === "paid" && date !== null && !ending && { label: t("billing.plan.nextPayment"), value: date },
         {
           label: t("billing.plans.rows.length"),
-          value: t("billing.plan.upTo", { count: formatLength(plan.max_video_minutes * 60) }),
+          value: t("common.atMost", { length: formatLength(plan.max_video_minutes * 60) }),
         },
         {
           label: t("billing.plan.perVideo"),
@@ -147,8 +147,8 @@ function CurrentPlan({
           value: t("billing.plan.perVideoValue", { count: Math.min(plan.max_clips_per_video, clips) }),
         },
         plan.max_series_sources > 1 && {
-          label: t("billing.plans.rows.together"),
-          value: t("billing.plan.upTo", { count: plan.max_series_sources }),
+          label: t("billing.plans.rows.inTurn"),
+          value: plan.max_series_sources,
         },
       ].filter((fact) => fact !== null && fact !== false)
     : [];
@@ -169,7 +169,11 @@ function CurrentPlan({
             <ClipFrames left={balance} total={Math.max(balance, clips)} />
           </>
         ) : null}
-        {next ? <p className="mt-3 text-[14px]">{next}</p> : null}
+        {next ? (
+          <p className="mt-3 text-[14px]">
+            {next} {state.kind === "paid" && date && !ending && balance ? t("billing.plan.kept") : null}
+          </p>
+        ) : null}
         {state.kind === "trial" ? (
           <ButtonLink href="/app" size="lg" className="mt-4">
             {t("billing.trial.action")}
@@ -222,8 +226,11 @@ function Plans({
   const rows: Array<{ label: string; value: (plan: PlanRow) => ReactNode }> = [
     { label: t("billing.plans.rows.clips"), value: (plan) => <strong>{plan.credits_per_period}</strong> },
     { label: t("billing.plans.rows.pace"), value: (plan) => t(`billing.plans.pace.${plan.code}`) },
-    { label: t("billing.plans.rows.length"), value: (plan) => formatLength(plan.max_video_minutes * 60) },
-    { label: t("billing.plans.rows.together"), value: (plan) => plan.max_series_sources },
+    {
+      label: t("billing.plans.rows.length"),
+      value: (plan) => t("common.atMost", { length: formatLength(plan.max_video_minutes * 60) }),
+    },
+    { label: t("billing.plans.rows.inTurn"), value: (plan) => plan.max_series_sources },
   ];
   const cell = "px-5 py-3 max-md:px-3";
   return (
@@ -306,6 +313,7 @@ function Manage({
   const subscription = state.kind === "paid" ? state.subscription : null;
   const date = subscription?.current_period_end ? formatDate(subscription.current_period_end, locale) : null;
   const ending = subscription?.cancel_at_period_end ?? false;
+  const current = state.kind === "paid" ? state.plan : undefined;
   const offered = subscription?.plan_code === "starter" && !ending ? pro : undefined;
   return (
     <ul className="divide-y divide-border border-y border-border text-[14px]">
@@ -315,7 +323,10 @@ function Manage({
             count: offered.credits_per_period,
             length: formatLength(offered.max_video_minutes * 60),
             price: formatEuros(offered.price_eur_cents, locale),
-          })}
+          })}{" "}
+          {current && date
+            ? t("billing.manage.pro.now", { count: offered.credits_per_period - current.credits_per_period, date })
+            : null}
         </ManageRow>
       ) : null}
       <ManageRow title={t("billing.manage.invoices.title")} action={t("billing.manage.invoices.action")}>

@@ -3,12 +3,15 @@ import * as React from "react";
 /** One choice among a few short ones, all in sight. Native radios: arrows move and choose. */
 export function Segmented<T extends string | number>({
   legend,
+  legendHidden = false,
   name,
   options,
   value,
   onChange,
 }: {
   legend: React.ReactNode;
+  /** The choices say enough to whoever sees them. */
+  legendHidden?: boolean;
   name: string;
   options: ReadonlyArray<{ value: T; label: React.ReactNode }>;
   value: T;
@@ -16,7 +19,7 @@ export function Segmented<T extends string | number>({
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-[14px] font-medium">{legend}</legend>
+      <legend className={legendHidden ? "sr-only" : "mb-1.5 text-[14px] font-medium"}>{legend}</legend>
       <div className="inline-flex gap-1 rounded-md bg-muted p-1">
         {options.map((option) => (
           <label key={option.value} className="relative">

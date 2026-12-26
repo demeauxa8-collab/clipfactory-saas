@@ -45,7 +45,7 @@ export function ClipList({
               aria-current={clip.id === current ? "page" : undefined}
               className="flex items-center gap-3 rounded-md px-2 py-1.5 text-[14px] outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-muted"
             >
-              <ClipThumb url={posters.get(clip.id)} className={cn("w-7", refused && "opacity-45")} />
+              <ClipThumb url={posters.get(clip.id)?.shown} className={cn("w-7", refused && "opacity-45")} />
               <span className={cn("min-w-0 flex-1 truncate", refused && "text-muted-foreground")}>
                 {clip.title || t("clip.fallbackTitle", { index: clip.idx + 1 })}
               </span>

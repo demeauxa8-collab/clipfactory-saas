@@ -14,7 +14,8 @@ import { formatLength, formatRelative } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount } from "@/lib/workspace/account";
-import { decisionOf } from "@/lib/workspace/clip";
+import { clipsLeft, decisionOf, isOpen } from "@/lib/workspace/clip";
+import { usualMinutes } from "@/lib/workspace/pace";
 import { getCampaign, getVideo, listClips } from "@/lib/workspace/queries";
 import { shortSource, sourceUrlAt } from "@/lib/workspace/video";
 
@@ -31,9 +32,10 @@ export default async function VideoPage({ params }: Props) {
   const { id } = await params;
   const [{ locale, t }, account, video] = await Promise.all([getI18n(), requireAccount(), getVideo(id)]);
   if (!video) notFound();
-  const [campaign, { clips }] = await Promise.all([
+  const [campaign, { clips }, minutes] = await Promise.all([
     video.campaign_id ? getCampaign(video.campaign_id) : null,
     listClips({ jobIds: [id] }),
+    usualMinutes(),
   ]);
 
   const source = shortSource(video.source_url);
@@ -42,10 +44,7 @@ export default async function VideoPage({ params }: Props) {
   const stopped = video.status === "failed" || video.status === "canceled";
   // A campaign made for this video is the video: only one its owner opened is a place of its own.
   const parent = campaign?.origin === "owner" ? campaign : null;
-  const decisions = clips.map(decisionOf);
-  const next = clips.find((_, index) => decisions[index]!.kept === null && !decisions[index]!.refused);
-  const open = decisions.filter((decision) => decision.kept === null && !decision.refused).length;
-  const kept = decisions.filter((decision) => decision.kept !== null).length;
+  const open = clips.filter((clip) => isOpen(decisionOf(clip)));
 
   return (
     <>
@@ -85,9 +84,11 @@ export default async function VideoPage({ params }: Props) {
             </>
           }
           actions={
-            next && !running ? (
-              <ButtonLink href={`/app/clips/${next.id}`} size="lg" className="max-md:w-full">
-                {t(kept + open < clips.length || kept > 0 ? "ws.video.chooseNext" : "ws.video.choose")}
+            open[0] && !running ? (
+              <ButtonLink href={`/app/clips/${open[0].id}`} size="lg" className="max-md:w-full">
+                {open.length < clips.length
+                  ? t("ws.video.chooseNext")
+                  : t("ws.video.choose", { count: clips.length })}
               </ButtonLink>
             ) : null
           }
@@ -102,14 +103,10 @@ export default async function VideoPage({ params }: Props) {
                 initialStep={video.current_step}
                 initialReady={clips.length}
                 clipCount={video.target_clip_count}
+                minutes={minutes}
               />
             ) : (
-              <VideoFailure
-                video={video}
-                admission={account.admission}
-                plan={account.starter}
-                maxVideoMinutes={account.maxVideoMinutes}
-              />
+              <VideoFailure video={video} admission={account.admission} plan={account.starter} />
             )}
           </div>
         ) : null}
@@ -118,12 +115,7 @@ export default async function VideoPage({ params }: Props) {
           <Section
             id="clips"
             title={t("ws.campaign.clips.title")}
-            meta={[
-              open > 0 ? t("ws.bench.clipsLeft", { count: open }) : null,
-              kept > 0 ? t("ws.bench.clipsKept", { count: kept }) : null,
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            meta={clipsLeft(clips, t)}
           >
             <ClipWall clips={clips} locked={account.downloadsLocked} plan={account.starter} />
           </Section>

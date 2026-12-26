@@ -7,7 +7,7 @@ import { CheckIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { DownloadClip } from "@/components/workspace/download-clip";
 import { Badge } from "@/components/workspace/parts";
-import { ClipThumb } from "@/components/workspace/thumb";
+import { ClipThumb, Pile } from "@/components/workspace/thumb";
 import { useI18n } from "@/lib/i18n/client";
 import { formatLength } from "@/lib/i18n/format";
 import { clipSeconds, decisionOf, type ClipRow } from "@/lib/workspace/clip";
@@ -43,13 +43,15 @@ export function ClipWall({
         const { kept, refused } = decisions[index]!;
         const alone = clip.second_version === null;
         return (
-          <li key={clip.id} data-clip className="group relative">
-            <Poster
-              clipId={clip.id}
-              url={posters.get(clip.id)}
-              length={formatLength(clipSeconds(clip))}
-              dimmed={refused}
-            />
+          <li key={clip.id} data-clip className="group group/clip relative">
+            <Pile twice={!alone} open={kept === null && !refused} other={posters.get(clip.id)?.other}>
+              <Poster
+                clipId={clip.id}
+                url={posters.get(clip.id)?.shown}
+                length={formatLength(clipSeconds(clip))}
+                dimmed={refused}
+              />
+            </Pile>
             <div className={cn("mt-2.5 flex min-h-8 items-center gap-2 max-md:min-h-11", !begun && "hidden")}>
               <span className="min-w-0 flex-1 text-[13px]">
                 {refused ? (
