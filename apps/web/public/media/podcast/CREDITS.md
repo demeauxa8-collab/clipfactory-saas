@@ -22,6 +22,7 @@ words of invented examples.
 
 `source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
 Cody Board photos above (same recording session), used by the hero film strip.
+`source-16x9.webp` is the same picture as the JPEG, at the same size, lighter.
 
 `../looks/brut`, `etiquettes` and `surligne` (`.mp4` and `.webp`) are a crop of
 `studio-host.jpg` with an invented sentence written on it by the product. The face stops
