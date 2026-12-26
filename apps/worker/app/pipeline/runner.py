@@ -16,6 +16,7 @@ import ipaddress
 import json
 import math
 import os
+import re
 import socket
 import time
 from dataclasses import asdict, dataclass, replace
@@ -175,6 +176,13 @@ ALLOWED_HOSTS = {
     "m.youtube.com",
     "vimeo.com",
 }
+# --no-playlist only speaks of a video opened from a list: given a channel or a playlist,
+# yt-dlp opens every video of it, one after the other.
+_ONE_VIDEO = re.compile(
+    r"https?://(?:youtu\.be/|(?:www\.|m\.)?youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|live/))"
+    r"[A-Za-z0-9_-]{11}(?![A-Za-z0-9_-])"
+    r"|https?://vimeo\.com/\d+(?![A-Za-z0-9_-])"
+)
 
 # Deep vision happens on this many top arcs only (cost control).
 TOP_ARCS_FOR_DEEP_VISION = 5
@@ -263,6 +271,8 @@ async def _validate_url(url: str) -> None:
         raise PipelineFailure("invalid_url", "validate_url", "URL must be http or https")
     if not _host_in_whitelist(parsed.hostname):
         raise PipelineFailure("invalid_url", "validate_url", "URL host not allowed in V1")
+    if not _ONE_VIDEO.match(url):
+        raise PipelineFailure("invalid_url", "validate_url", "URL is not the link of one video")
     if _host_resolves_to_private_ip(parsed.hostname or ""):
         raise PipelineFailure("invalid_url", "validate_url", "URL host resolves to a non-public IP")
 
