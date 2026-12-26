@@ -42,7 +42,7 @@ class CreditBalance(BaseModel):
     balance: int
 
 
-AppTheme = Literal["montage", "encre", "bleu", "petrole"]
+AppTheme = Literal["blanc", "encre", "petrole", "montage"]
 
 
 class ThemeUpdate(BaseModel):
