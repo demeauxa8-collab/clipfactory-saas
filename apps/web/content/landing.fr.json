@@ -312,7 +312,7 @@
     "titleA": "{{starterClips}} clips par mois,",
     "titleB": "{{starterPrice}}.",
     "body": "Un clip est décompté une fois livré, et ses deux versions comptent pour un seul. Rien de livré, rien de décompté.",
-    "perMonth": "/mois",
+    "perMonth": "/ mois",
     "plans": [
       {
         "id": "trial",
@@ -341,7 +341,7 @@
         "name": "Starter",
         "badge": "Ouvert",
         "price": "{{starterPrice}}",
-        "period": "/mois",
+        "period": "/ mois",
         "summary": "Pour poster {{starterRhythm}}",
         "cta": "Choisir Starter",
         "features": [
@@ -361,7 +361,7 @@
         "name": "Pro",
         "badge": "{{#proOpen}}Ouvert{{/proOpen}}{{^proOpen}}Bientôt{{/proOpen}}",
         "price": "{{proPrice}}",
-        "period": "/mois",
+        "period": "/ mois",
         "summary": "Pour poster {{proRhythm}}",
         "cta": "{{#proOpen}}Choisir Pro{{/proOpen}}{{^proOpen}}Pas encore ouvert{{/proOpen}}",
         "features": [

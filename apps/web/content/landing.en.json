@@ -312,7 +312,7 @@
     "titleA": "{{starterClips}} clips a month,",
     "titleB": "{{starterPrice}}.",
     "body": "A clip is counted once delivered, and its two versions count as one. Nothing delivered, nothing counted.",
-    "perMonth": "/month",
+    "perMonth": "/ month",
     "plans": [
       {
         "id": "trial",
@@ -341,7 +341,7 @@
         "name": "Starter",
         "badge": "Open",
         "price": "{{starterPrice}}",
-        "period": "/month",
+        "period": "/ month",
         "summary": "To post {{starterRhythm}}",
         "cta": "Choose Starter",
         "features": [
@@ -361,7 +361,7 @@
         "name": "Pro",
         "badge": "{{#proOpen}}Open{{/proOpen}}{{^proOpen}}Coming soon{{/proOpen}}",
         "price": "{{proPrice}}",
-        "period": "/month",
+        "period": "/ month",
         "summary": "To post {{proRhythm}}",
         "cta": "{{#proOpen}}Choose Pro{{/proOpen}}{{^proOpen}}Not open yet{{/proOpen}}",
         "features": [
