@@ -13,6 +13,7 @@ import {
 } from "motion/react";
 import Image from "next/image";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
+import { PageLanguage } from "@/components/site/page-language";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
@@ -563,6 +564,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
 
   return (
     <main id="main-content" className={styles.page} lang={locale}>
+      <PageLanguage locale={locale} />
       <section
         ref={heroRef}
         className={styles.hero}

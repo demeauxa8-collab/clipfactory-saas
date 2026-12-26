@@ -26,6 +26,7 @@ import {
 import { SITE } from "@/lib/site";
 
 import kit from "./page-kit.module.css";
+import { PageLanguage } from "./page-language";
 
 export { pageMetadata, siteMetadata } from "@/lib/page-metadata";
 
@@ -223,6 +224,7 @@ export function SitePage({
   const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
     <div className={`${hero.page} ${kit.page}`} lang={locale}>
+      <PageLanguage locale={locale} />
       {routeKey && crumb ? (
         <BreadcrumbJsonLd
           items={[
