@@ -1,5 +1,6 @@
 """Job admission for trial accounts, on the migrated schema (queue mocked)."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ pytestmark = pytest.mark.asyncio
 def queue(monkeypatch):
     enqueue = AsyncMock()
     monkeypatch.setattr(jobs.queue_svc, "enqueue_job", enqueue)
+    monkeypatch.setattr(jobs, "get_settings", lambda: SimpleNamespace(trial_videos_per_day=25))
     return enqueue
 
 

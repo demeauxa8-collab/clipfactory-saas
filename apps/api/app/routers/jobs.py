@@ -41,7 +41,10 @@ async def create_job(
             job = await jobs_svc.create_job(conn, user_id=user.user_id, payload=payload)
         except jobs_svc.JobError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                # Nothing is wrong with the request: it is one too many for today.
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS
+                if exc.code == "trials_full"
+                else status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=exc.detail(),
             ) from exc
     analytics.fire_and_forget(

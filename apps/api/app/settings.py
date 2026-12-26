@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     cors_allow_origin_regex: str = ""
     log_level: str = "INFO"
 
+    # Videos of free trials taken in 24 hours, for the whole product. 0: no trial.
+    trial_videos_per_day: int = 25
+
     # Analytics — first-party always on; PostHog mirror optional (empty key = off)
     posthog_api_key: str = ""
     posthog_host: str = "https://eu.posthog.com"
