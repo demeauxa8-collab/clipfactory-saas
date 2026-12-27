@@ -32,5 +32,6 @@ test("long texts are cut to what the API takes, instead of being refused", () =>
 test("a few letters are needed, spaces are not letters", () => {
   assert.ok(!saysSomething("     "));
   assert.ok(!saysSomething(" ok "));
+  assert.ok(!saysSomething("😀😀"), "two for the API");
   assert.ok(saysSomething("bug"));
 });
