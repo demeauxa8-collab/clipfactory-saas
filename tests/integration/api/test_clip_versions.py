@@ -79,6 +79,10 @@ def choice(number: int) -> SimpleNamespace:
     return SimpleNamespace(version=number)
 
 
+async def choose_version(*asked):
+    return await clips.choose_version.__wrapped__(None, *asked)  # without its rate limit
+
+
 async def test_the_owner_sees_both_versions_and_never_where_their_files_are(db_pool, account):
     job_id, _ = await saved_clip(db_pool, account)
     [clip] = (await jobs.get_job(job_id, me(account))).clips
@@ -116,21 +120,21 @@ async def test_a_list_shows_both_versions_the_one_in_use_first(db_pool, account,
         (tmp_path / "clips" / f"0-{number}.jpg").write_bytes(b"jpeg")
     shown, other = await stills()
     assert "/media/clips/0-1.jpg?" in shown and "/media/clips/0-2.jpg?" in other
-    await clips.choose_version(clip_id, choice(2), me(account))
+    await choose_version(clip_id, choice(2), me(account))
     shown, other = await stills()
     assert "/media/clips/0-2.jpg?" in shown and "/media/clips/0-1.jpg?" in other
 
 
 async def test_the_chosen_version_becomes_the_clip_until_another_is_chosen(db_pool, account):
     job_id, clip_id = await saved_clip(db_pool, account)
-    kept = await clips.choose_version(clip_id, choice(2), me(account))
+    kept = await choose_version(clip_id, choice(2), me(account))
     assert (kept.chosen_version, kept.hook_text) == (2, "Personne ne l'a cru")
     assert (kept.start_seconds, kept.end_seconds, kept.duration_seconds) == (25, 47.5, 22.5)
     assert kept.title == "Le départ" and len(kept.versions) == 2
     assert (await jobs.get_job(job_id, me(account))).clips == [kept]
     assert "/media/clips/0-2.mp4?" in (await clips.preview_clip(clip_id, me(account))).url
 
-    back = await clips.choose_version(clip_id, choice(1), me(account))
+    back = await choose_version(clip_id, choice(1), me(account))
     assert (back.chosen_version, back.hook_text) == (1, "Il a tout vendu")
     assert "/media/clips/0-1.mp4?" in (await clips.download_clip(clip_id, me(account))).url
 
@@ -139,7 +143,7 @@ async def test_the_trial_only_ever_plays_marked_copies(db_pool, account):
     await on_trial(db_pool, account)
     _, clip_id = await saved_clip(db_pool, account)
     assert "/0-2.preview.mp4?" in (await clips.preview_clip(clip_id, me(account), 2)).url
-    await clips.choose_version(clip_id, choice(2), me(account))
+    await choose_version(clip_id, choice(2), me(account))
     assert "/0-2.preview.mp4?" in (await clips.preview_clip(clip_id, me(account))).url
 
     _, unmarked = await saved_clip(
@@ -161,7 +165,7 @@ async def test_keeping_a_version_is_the_verdict_on_the_clip(db_pool, account):
                values ($1, $2, $3, 'bad', 'Trop lent')""",
             clip_id, *account,
         )
-    await clips.choose_version(clip_id, choice(2), me(account))
+    await choose_version(clip_id, choice(2), me(account))
     async with db_pool.acquire() as conn:
         said = await conn.fetch(
             "select kind, note, campaign_id from campaign_feedback where clip_id = $1", clip_id
@@ -176,7 +180,7 @@ async def test_a_version_that_does_not_exist_is_not_found(db_pool, account, vers
     before = (await jobs.get_job(job_id, me(account))).clips
     for ask in (clips.preview_clip(clip_id, me(account), missing),
                 clips.download_clip(clip_id, me(account), missing),
-                clips.choose_version(clip_id, choice(missing), me(account))):
+                choose_version(clip_id, choice(missing), me(account))):
         with pytest.raises(HTTPException) as refused:
             await ask
         assert refused.value.status_code == 404
@@ -187,7 +191,7 @@ async def test_nobody_else_can_watch_or_choose(db_pool, account):
     job_id, clip_id = await saved_clip(db_pool, account)
     stranger = SimpleNamespace(user_id=str(uuid4()))
     for ask in (clips.preview_clip(clip_id, stranger, 2), clips.download_clip(clip_id, stranger, 2),
-                clips.choose_version(clip_id, choice(2), stranger)):
+                choose_version(clip_id, choice(2), stranger)):
         with pytest.raises(HTTPException) as refused:
             await ask
         assert refused.value.status_code == 404

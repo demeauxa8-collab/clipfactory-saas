@@ -1,8 +1,11 @@
 """No address of a customer in the logs: a mark that finds the same person again stands for it."""
 
-import pytest
+import logging
 
-from app.log_sanitize import scrub_email_values
+import pytest
+from uvicorn.logging import AccessFormatter
+
+from app.log_sanitize import scrub_email_values, short_address
 
 MARK = "email_sha256:"
 
@@ -30,3 +33,18 @@ def test_the_same_person_keeps_the_same_mark():
 def test_what_is_not_an_address_is_left_as_it_is():
     line = {"event": "job.done", "clips": 3, "ratio": "9:16", "at": None, "note": "2 @ 12 s"}
     assert scrub_email_values(None, "info", dict(line)) == line
+
+
+def test_a_long_address_makes_a_short_line_in_the_journal(caplog):
+    """The server writes a line for each request. An ordinary one is left as it is."""
+    journal = logging.getLogger("uvicorn.access.tried")
+    journal.addFilter(short_address)
+    said = '%s - "%s %s HTTP/%s" %d'
+    with caplog.at_level(logging.INFO, logger=journal.name):
+        journal.info(said, "127.0.0.1:1", "GET", "/jobs?page=2", "1.1", 200)
+        journal.info(said, "127.0.0.1:1", "GET", "/" + "a" * 60_000, "1.1", 404)
+        journal.info("nothing to fill in")
+    show = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False)
+    ordinary, long, _ = caplog.records
+    assert show.format(ordinary) == '127.0.0.1:1 - "GET /jobs?page=2 HTTP/1.1" 200 OK'
+    assert len(show.format(long)) < 400 and show.format(long).endswith("404 Not Found")

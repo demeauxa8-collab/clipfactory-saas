@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
-from ..rate_limit import LIMIT_JOBS_CREATE, limiter
+from ..rate_limit import LIMIT_CHANGES, LIMIT_JOBS_CREATE, limiter
 from ..schemas import DossierChanges, JobCreate, JobOut, JobWaiting, JobWithClips
 from ..services import analytics, dossiers, service_state
 from ..services import billing as billing_svc
@@ -83,8 +83,12 @@ async def get_job(job_id: UUID, user: CurrentUser = Depends(current_user)) -> Jo
 
 
 @router.patch("/{job_id}/dossier", response_model=DossierChanges)
+@limiter.limit(LIMIT_CHANGES)
 async def correct_dossier(
-    job_id: UUID, changes: DossierChanges, user: CurrentUser = Depends(current_user)
+    request: Request,
+    job_id: UUID,
+    changes: DossierChanges,
+    user: CurrentUser = Depends(current_user),
 ) -> DossierChanges:
     pool = get_pool()
     async with pool.acquire() as conn:
@@ -106,7 +110,10 @@ async def correct_dossier(
 
 
 @router.post("/{job_id}/cancel", response_model=JobOut)
-async def cancel_job(job_id: UUID, user: CurrentUser = Depends(current_user)) -> JobOut:
+@limiter.limit(LIMIT_CHANGES)
+async def cancel_job(
+    request: Request, job_id: UUID, user: CurrentUser = Depends(current_user)
+) -> JobOut:
     async with get_pool().acquire() as conn:
         canceled = await jobs_svc.cancel_job(conn, user.user_id, str(job_id))
         if canceled is not None:

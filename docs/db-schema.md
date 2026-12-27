@@ -20,6 +20,7 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261225110000_campaign_of_each_video.sql` — une campagne est créée avec chaque vidéo envoyée sans campagne ; le titre, la chaîne et le dossier trouvés restent avec la vidéo.
 - `db/migrations/20261225230000_look_of_each_video.sql` — `jobs.look`, le style d'écriture choisi pour les clips d'une vidéo (vide : le style par défaut du worker). À jouer avant de démarrer l'API et le worker, qui lisent la colonne. Retour arrière : `db/rollbacks/20261225230000_look_of_each_video.sql`.
 - `db/migrations/20261227150000_problem_reports.sql` — `problem_reports`, ce que les clients signalent (`POST /reports`). L'API seule y écrit ; aucun rôle client n'y touche, aucune route ne la relit : `ops/reports.py` la lit sur notre machine. Une ligne part avec son compte, et reste sans lien quand sa vidéo ou son clip part. À jouer avant de démarrer l'API. Revenir à l'API précédente ne demande rien : la table reste, personne ne la lit. Pour l'effacer : `db/rollbacks/20261227150000_problem_reports.sql`.
+- `db/migrations/20261227160000_clients_only_read.sql` — un navigateur lit les lignes de son propriétaire et n'écrit nulle part : tout ce qu'un client écrit passe par l'API. Se joue avant ou après l'API et le worker, qui gardent tous leurs droits. Retour arrière : le fichier du même nom dans `db/rollbacks/`.
 
 ## Overview
 
@@ -74,10 +75,11 @@ The full rule is in `api-contract.md`, « Clips, the unit of a plan ».
 
 ## RLS posture
 
-The Next.js client uses the Supabase anon key with the user's JWT. Direct table reads are allowed for owned rows:
-
-- read own `profiles`, `subscriptions`, `credit_ledger`, `jobs`, `clips`
-- insert own standalone `jobs` (only with `status = 'queued'` and `series_id is null`)
+The Next.js client uses the Supabase anon key with the user's JWT. It reads the rows of its owner
+(`profiles`, `subscriptions`, `credit_ledger`, `jobs`, `clips`, `clip_series`, `campaigns`,
+`campaign_feedback`, `analytics_events`) and the plans, and writes nothing: every write goes
+through the API, which checks it and counts it. The exact list is held by
+`tests/integration/worker/test_client_permissions.py`.
 
 Series rows are readable by their owner. Only the API inserts series rows and
 their jobs. The worker claims one queued series job when all earlier jobs are

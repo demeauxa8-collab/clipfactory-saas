@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from typing import Any
 
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+ADDRESS_MAX = 300
 
 
 def _hash_email(value: str) -> str:
@@ -22,6 +24,16 @@ def _scrub(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(_scrub(item) for item in value)
     return value
+
+
+def short_address(record: logging.LogRecord) -> bool:
+    """A filter for the journal of uvicorn: one line for each request, with its address, which is
+    as long as whoever asks wants it to be."""
+    if isinstance(record.args, tuple):
+        record.args = tuple(
+            arg[:ADDRESS_MAX] if isinstance(arg, str) else arg for arg in record.args
+        )
+    return True
 
 
 def scrub_email_values(
