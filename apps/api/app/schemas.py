@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -90,14 +92,29 @@ class TurnstileVerifyResponse(BaseModel):
 # =============================================================
 
 
+def _at_most(letters: int) -> AfterValidator:
+    """For a list or a dictionary whose parts are free: how long it is once written."""
+
+    def short(said: Any) -> Any:
+        if len(json.dumps(said, ensure_ascii=False)) > letters:
+            raise ValueError(f"{letters} letters at most")
+        return said
+
+    return AfterValidator(short)
+
+
+# The form of the site takes 400 letters for the first list and 2,000 for the second.
+FreeList = Annotated[list[str], _at_most(8000)]
+
+
 class CampaignCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     audience: str = Field(default="", max_length=400)
     niche: str = Field(default="", max_length=120)
     tone: str = Field(default="", max_length=120)
     goal: str = Field(default="", max_length=400)
-    avoid_topics: list[str] = Field(default_factory=list)
-    example_hooks: list[str] = Field(default_factory=list)
+    avoid_topics: FreeList = Field(default_factory=list)
+    example_hooks: FreeList = Field(default_factory=list)
 
 
 class Campaign(BaseModel):
@@ -407,7 +424,8 @@ class BillingSyncResponse(BaseModel):
 
 class EventIn(BaseModel):
     event: str = Field(min_length=1, max_length=120)
-    properties: dict[str, object] = Field(default_factory=dict)
+    # The longest of the site, an error, has less than a thousand letters.
+    properties: Annotated[dict[str, object], _at_most(4000)] = Field(default_factory=dict)
     path: str | None = Field(default=None, max_length=2048)
     referrer: str | None = Field(default=None, max_length=2048)
     session_id: str | None = Field(default=None, max_length=120)

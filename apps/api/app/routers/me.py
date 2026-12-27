@@ -1,8 +1,9 @@
 import asyncpg
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
+from ..rate_limit import LIMIT_CHANGES, limiter
 from ..schemas import CreditBalance, MeResponse, Profile, SubscriptionInfo, ThemeSaved, ThemeUpdate
 from ..services import analytics
 from ..services import credits as credits_svc
@@ -65,7 +66,10 @@ async def me(user: CurrentUser = Depends(current_user)) -> MeResponse:
 
 
 @router.put("/me/theme", response_model=ThemeSaved)
-async def set_theme(payload: ThemeUpdate, user: CurrentUser = Depends(current_user)) -> ThemeSaved:
+@limiter.limit(LIMIT_CHANGES)
+async def set_theme(
+    request: Request, payload: ThemeUpdate, user: CurrentUser = Depends(current_user)
+) -> ThemeSaved:
     """Remember the caller's theme, and nothing else of the profile.
 
     ``shown`` marks the question as asked: it never replaces a choice.

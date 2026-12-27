@@ -6,10 +6,11 @@ from typing import Annotated
 from uuid import UUID
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
+from ..rate_limit import LIMIT_CHANGES, limiter
 from ..schemas import (
     VERSIONS_MAX,
     ClipDownloadUrl,
@@ -189,8 +190,12 @@ async def download_clip(
 
 
 @router.post("/{clip_id}/version", response_model=ClipOut)
+@limiter.limit(LIMIT_CHANGES)
 async def choose_version(
-    clip_id: UUID, choice: ClipVersionChoice, user: CurrentUser = Depends(current_user)
+    request: Request,
+    clip_id: UUID,
+    choice: ClipVersionChoice,
+    user: CurrentUser = Depends(current_user),
 ) -> ClipOut:
     """Keep one of the versions of a clip. The others stay: the owner can change their mind."""
     pool = get_pool()

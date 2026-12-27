@@ -153,7 +153,8 @@ async def test_the_customer_is_told_when_we_are_stopped(
 
 
 async def cancel(job_id, user_id):
-    return await jobs.cancel_job(job_id, SimpleNamespace(user_id=str(user_id)))
+    route = jobs.cancel_job.__wrapped__  # without its rate limit
+    return await route(None, job_id, SimpleNamespace(user_id=str(user_id)))
 
 
 async def test_a_waiting_video_can_be_canceled_once(db_pool, account):
