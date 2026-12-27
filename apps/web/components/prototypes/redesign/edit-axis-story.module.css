@@ -830,6 +830,7 @@
   left: 20px;
   display: flex;
   flex-direction: column;
+  color: white;
 }
 
 .rankedCopy small {

@@ -74,7 +74,7 @@ function TwoVersions({ copy, locale }: { copy: VersionsCopy; locale: SiteLocale 
           const clip = (
             <>
               <span className={s.thumb}>
-                <Image src={picture(locale, version.picture)} alt={version.alt} fill sizes="(min-width: 980px) 160px, 44vw" className={s.cover} />
+                <Image src={picture(locale, version.picture)} alt={version.alt} fill sizes="(min-width: 980px) 200px, 44vw" className={s.cover} />
               </span>
               <span className={s.versionText}>{version.text}</span>
             </>
@@ -160,7 +160,7 @@ export function DeliverableBento({
                 src="/media/podcast/studio-host.jpg"
                 alt={frameAlt}
                 fill
-                sizes="(min-width: 980px) 380px, 100vw"
+                sizes="(min-width: 980px) 440px, 100vw"
                 className={s.cover}
                 style={{ objectPosition: "33% 30%" }}
               />
