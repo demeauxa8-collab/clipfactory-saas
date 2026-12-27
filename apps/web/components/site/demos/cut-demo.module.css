@@ -58,7 +58,7 @@
   display: inline-block;
   width: 3px;
   height: 1.3em;
-  border-radius: 2px;
+  border-radius: var(--radius-action);
   background: var(--blue);
   vertical-align: -0.28em;
   content: "";
@@ -96,7 +96,7 @@
 .screen {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   aspect-ratio: 9 / 14;
   background: var(--color-film);
 }
@@ -222,7 +222,7 @@
   position: absolute;
   top: 8px;
   height: 16px;
-  border-radius: 2px;
+  border-radius: calc(var(--radius-sm) / 2);
   background: var(--off);
   box-shadow: 1px 0 0 var(--well);
 }

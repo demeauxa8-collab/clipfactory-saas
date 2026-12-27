@@ -54,13 +54,13 @@
 
 .length input::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-action);
   background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
 }
 
 .length input::-moz-range-track {
   height: 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-action);
   background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
 }
 
@@ -70,7 +70,7 @@
   /* uikit-disable arbitrary-spacing: centres a 24px handle on a 6px track */
   margin-top: -9px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-action);
   background: var(--lit);
   appearance: none;
 }
@@ -79,7 +79,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-action);
   background: var(--lit);
 }
 
@@ -165,7 +165,7 @@
 
 .frames i {
   width: 22px;
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--radius-sm) / 2);
   aspect-ratio: 9 / 16;
   transition:
     background-color 160ms ease-out,

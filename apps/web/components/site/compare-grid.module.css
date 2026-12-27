@@ -65,7 +65,7 @@
 }
 
 .grid figcaption {
-  max-width: 40rem;
+  max-width: 33rem;
   margin-top: 16px;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
@@ -282,15 +282,5 @@
 
   .grid tr[data-own] td:last-child {
     border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
-  }
-}
-
-@media (hover: hover) and (min-width: 720px) {
-  .grid tbody tr:hover :is(th, td) {
-    background-color: var(--color-rail);
-  }
-
-  .grid tbody tr:hover td[data-own] {
-    background-color: var(--color-rail-muted);
   }
 }

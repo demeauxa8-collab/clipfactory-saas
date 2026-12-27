@@ -159,7 +159,7 @@
   left: 0;
   width: 10px;
   height: 1.5px;
-  border-radius: 1px;
+  border-radius: var(--radius-action);
   background: var(--color-tick);
   content: "";
 }
@@ -251,6 +251,23 @@
 
 .crumbs a:hover {
   color: var(--color-foreground);
+}
+
+/* About 75 characters a line; the tables take the whole column. */
+.body :is(.p, .list, .note) {
+  max-width: 37rem;
+}
+
+/* Under a thumb, each line of the contents is a target. */
+@media (max-width: 979px) {
+  .toc ol {
+    gap: 0;
+  }
+  .toc a {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+  }
 }
 
 @media (min-width: 640px) {

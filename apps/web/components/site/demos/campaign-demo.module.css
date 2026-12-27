@@ -49,7 +49,7 @@
   display: block;
   overflow: hidden;
   height: 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-action);
   background: var(--off);
 }
 

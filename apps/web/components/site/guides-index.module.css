@@ -10,7 +10,7 @@
   height: 224px;
   align-items: center;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-rail);
   color: var(--color-muted-foreground);
   transition: border-color 160ms ease-out;
@@ -101,7 +101,7 @@
   left: var(--left);
   width: var(--kept);
   border: 2px solid var(--color-action);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-clip);
   box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-film) 72%, transparent);
   content: "";
 }

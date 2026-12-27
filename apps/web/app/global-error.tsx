@@ -58,9 +58,9 @@ export default function GlobalError({
             onClick={() => window.location.reload()}
             style={{
               minHeight: 44,
-              padding: "0 20px",
+              padding: "0 24px",
               border: 0,
-              borderRadius: 6,
+              borderRadius: 999,
               background: WHITE.action,
               color: WHITE.background,
               font: "inherit",

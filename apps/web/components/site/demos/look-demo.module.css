@@ -30,7 +30,7 @@
 }
 
 .versions > button:focus-visible {
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   outline: 2px solid var(--color-ring);
   outline-offset: 4px;
 }
@@ -39,7 +39,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-clip);
   aspect-ratio: 9 / 16;
   background: var(--color-film);
   transition: opacity 160ms ease-out;
@@ -74,7 +74,7 @@
   margin-top: 4px;
   padding: 0 16px;
   border: 1px solid var(--color-input);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-action);
   color: var(--lit);
   font-size: 0.875rem;
   font-weight: 500;
@@ -214,9 +214,9 @@
   align-items: center;
   gap: 8px;
   justify-self: start;
-  padding: 0 20px 0 16px;
+  padding: 0 24px 0 20px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-action);
   background: var(--color-action);
   color: var(--color-action-foreground);
   font-size: 1rem;
@@ -271,7 +271,7 @@
   top: 0;
   bottom: 0;
   padding-right: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: calc(var(--radius-sm) / 2);
   background: var(--off) content-box;
 }
 

@@ -216,7 +216,7 @@
 .photo {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: var(--color-muted);
 }
 
@@ -311,7 +311,7 @@
   left: 0;
   width: 10px;
   height: 1.5px;
-  border-radius: 1px;
+  border-radius: var(--radius-action);
   background: var(--color-tick);
   content: "";
 }

@@ -50,9 +50,8 @@
 .presets {
   display: flex;
   gap: 2px;
-  /* uikit-disable arbitrary-spacing: the pressed choice sits inside the corner of its box */
-  padding: 3px;
-  border-radius: var(--radius-md);
+  padding: 4px;
+  border-radius: var(--radius-action);
   background: var(--color-rail-muted);
 }
 
@@ -61,7 +60,7 @@
   flex: 1 1 auto;
   padding: 4px 12px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-action);
   background: transparent;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
