@@ -1,6 +1,5 @@
 // Building blocks of the inner marketing pages (how it works, who it is for,
-// compare, pricing, FAQ, about). Type scale, rules and surfaces follow the
-// home page's story module so the whole site reads as one object.
+// compare, pricing, FAQ, about), in the colours, the face and the corners of the app.
 
 import Image from "next/image";
 import type { Route } from "next";
@@ -20,20 +19,9 @@ import { SitePage } from "./site-chrome";
 
 /* ───────── Shared pieces ───────── */
 
-function PageHero({
-  eyebrow,
-  titleA,
-  titleB,
-  lead,
-}: {
-  eyebrow: string;
-  titleA: string;
-  titleB: string;
-  lead?: string;
-}) {
+function PageHero({ titleA, titleB, lead }: { titleA: string; titleB: string; lead?: string }) {
   return (
     <header className={kit.hero}>
-      <p className={kit.eyebrow}>{eyebrow}</p>
       <h1 className={kit.h1}>
         <span className={kit.mask}>
           <span>{titleA}</span>
@@ -47,20 +35,9 @@ function PageHero({
   );
 }
 
-function SectionHead({
-  eyebrow,
-  titleA,
-  titleB,
-  id,
-}: {
-  eyebrow?: string;
-  titleA: string;
-  titleB?: string;
-  id?: string;
-}) {
+function SectionHead({ titleA, titleB, id }: { titleA: string; titleB?: string; id?: string }) {
   return (
     <div className={kit.sectionHead}>
-      {eyebrow ? <p className={kit.eyebrow}>{eyebrow}</p> : null}
       <h2 className={kit.h2} id={id}>
         {titleA}
         {titleB ? (
@@ -117,7 +94,7 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
   const { how } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="how">
-      <PageHero eyebrow={how.eyebrow} titleA={how.titleA} titleB={how.titleB} lead={how.lead} />
+      <PageHero titleA={how.titleA} titleB={how.titleB} lead={how.lead} />
       <div className={kit.bleed}>
         <Photo
           src="/media/podcast/source-16x9.jpg"
@@ -130,13 +107,9 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
       </div>
 
       <section className={kit.section}>
-        <ol className={kit.chapters}>
-          {how.chapters.map((chapter, index) => (
+        <ol className={`${kit.chapters} ${kit.steps}`}>
+          {how.chapters.map((chapter) => (
             <li key={chapter.title} className={kit.chapter}>
-              <p className={kit.chapterIndex}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                {chapter.kicker}
-              </p>
               <h2 className={kit.chapterTitle}>{chapter.title}</h2>
               <div>
                 <p className={kit.bodyLarge}>{chapter.body}</p>
@@ -151,13 +124,19 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
         </ol>
       </section>
 
-      <section className={`${kit.section} ${kit.factBand}`}>
-        <p className={kit.factValue}>{how.fact.value}</p>
-        <p className={kit.factLabel}>{how.fact.label}</p>
+      <section className={kit.section}>
+        <div className={kit.fact}>
+          <p>
+            <strong>{how.fact.value}</strong> <span>{how.fact.label}</span>
+          </p>
+          <div className={kit.factFrames}>
+            <ClipFrames lit={PLANS.starter.clips} columns={PLANS.starter.clips} />
+          </div>
+        </div>
       </section>
 
       <section className={kit.section}>
-        <SectionHead eyebrow={how.limitsEyebrow} titleA={how.limitsTitleA} titleB={how.limitsTitleB} />
+        <SectionHead titleA={how.limitsTitleA} titleB={how.limitsTitleB} />
         <RuledList items={how.limits} locale={locale} />
       </section>
     </SitePage>
@@ -177,16 +156,14 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
   const { hero } = getLandingJson(locale);
   return (
     <SitePage locale={locale} routeKey="who">
-      <PageHero eyebrow={who.eyebrow} titleA={who.titleA} titleB={who.titleB} lead={who.lead} />
+      <PageHero titleA={who.titleA} titleB={who.titleB} lead={who.lead} />
       {who.audiences.map((audience, index) => (
         <section key={audience.id} id={audience.id} className={`${kit.section} ${kit.split}`} data-flip={index % 2 ? "" : undefined}>
           <div>
-            <p className={kit.eyebrow}>{audience.name}</p>
-            <h2 className={kit.h2}>
-              {audience.titleA}
-              <br />
-              {audience.titleB}
-            </h2>
+            <h2 className={kit.h2}>{audience.name}</h2>
+            <p className={kit.claim}>
+              {audience.titleA} {audience.titleB}
+            </p>
             <p className={kit.bodyLarge}>{audience.body}</p>
             <ul className={kit.points}>
               {audience.points.map((point) => (
@@ -217,20 +194,20 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
   const { compare } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="compare">
-      <PageHero eyebrow={compare.eyebrow} titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
+      <PageHero titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
       <section className={`${kit.section} ${kit.twoLists}`}>
         <div>
-          <p className={`${kit.eyebrow} ${kit.eyebrowYes}`}>{compare.pickEyebrow}</p>
+          <h2 className={kit.h2Small}>{compare.pickEyebrow}</h2>
           <RuledList items={compare.pick} locale={locale} />
         </div>
         <div>
-          <p className={kit.eyebrow}>{compare.skipEyebrow}</p>
+          <h2 className={kit.h2Small}>{compare.skipEyebrow}</h2>
           <RuledList items={compare.skip} locale={locale} />
         </div>
       </section>
 
       <section className={kit.section}>
-        <SectionHead eyebrow={compare.tableEyebrow} titleA={compare.tableTitle} />
+        <SectionHead titleA={compare.tableTitle} />
         <div className={kit.tableWrap}>
           <table className={kit.table}>
             <thead>
@@ -373,7 +350,7 @@ export function FaqPage({ locale }: { locale: SiteLocale }) {
   return (
     <SitePage locale={locale} routeKey="faq">
       <FaqJsonLd items={all.map(({ q, a }) => ({ q, a }))} />
-      <PageHero eyebrow={faqPage.eyebrow} titleA={faqPage.titleA} titleB={faqPage.titleB} />
+      <PageHero titleA={faqPage.titleA} titleB={faqPage.titleB} />
       <section className={`${kit.section} ${kit.faq}`}>
         {faqPage.groups.map((group) => (
           <div key={group.title} className={kit.faqGroup}>
@@ -401,24 +378,19 @@ export function AboutPage({ locale }: { locale: SiteLocale }) {
   const { about } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="about">
-      <PageHero eyebrow={about.eyebrow} titleA={about.titleA} titleB={about.titleB} lead={about.lead} />
+      <PageHero titleA={about.titleA} titleB={about.titleB} lead={about.lead} />
       <section className={kit.section}>
         <ol className={kit.chapters}>
-          {about.principles.map((principle, index) => (
+          {about.principles.map((principle) => (
             <li key={principle.title} className={kit.chapter}>
-              <p className={kit.chapterIndex}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-              </p>
               <h2 className={kit.chapterTitle}>{principle.title}</h2>
-              <div>
-                <p className={kit.bodyLarge}>{principle.body}</p>
-              </div>
+              <p className={kit.bodyLarge}>{principle.body}</p>
             </li>
           ))}
         </ol>
       </section>
       <section className={kit.section}>
-        <SectionHead eyebrow={about.statusEyebrow} titleA={about.statusTitle} />
+        <SectionHead titleA={about.statusTitle} />
         <dl className={kit.kv}>
           {about.status.map((row) => (
             <div key={row.label}>

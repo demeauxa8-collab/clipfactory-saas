@@ -1,5 +1,4 @@
-// Long-form page: a title, a table of contents and numbered sections. Used by
-// the legal texts, the French SEO articles and the English guides.
+// Long-form page: a title, a table of contents and sections. Used by the legal texts.
 
 import type { Route } from "next";
 import Link from "next/link";
@@ -197,7 +196,6 @@ export function DocPage({
       ) : null}
       <header className={styles.hero}>
         {crumbs ? <p className={styles.crumbs}>{crumbs}</p> : null}
-        <p className={kit.eyebrow}>{copy.eyebrow}</p>
         <h1 className={styles.title}>
           {copy.titleA}
           {copy.titleB ? (
@@ -246,5 +244,3 @@ export function DocPage({
     </SitePage>
   );
 }
-
-export { styles as docStyles };

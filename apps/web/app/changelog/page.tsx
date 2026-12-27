@@ -17,12 +17,12 @@ export default function ChangelogPage() {
         <h1 className={kit.h1}>Ce qui a changé.</h1>
       </header>
       <section className={kit.section}>
-        <ol className={kit.chapters}>
+        <ol className={`${kit.chapters} ${kit.dated}`}>
           {entries.map((entry) => (
             <li key={entry.title} className={kit.chapter}>
-              <p className={kit.chapterIndex}>{entry.date}</p>
+              <p className={kit.chapterDate}>{entry.date}</p>
               <h2 className={kit.chapterTitle}>{entry.title}</h2>
-              <ul className={kit.points} style={{ marginTop: 0 }}>
+              <ul className={kit.points}>
                 {entry.body.map((line) => (
                   <li key={line}>{line}</li>
                 ))}

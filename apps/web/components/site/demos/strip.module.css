@@ -7,9 +7,9 @@
 .strip {
   position: relative;
   height: 52px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--well);
-  box-shadow: inset 0 0 0 1px var(--kit-line-soft);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   cursor: pointer;
   touch-action: pan-y;
   user-select: none;
@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0 calc((100 - var(--to)) * 1%) 0 calc(var(--from) * 1%);
   border-block: 2px solid var(--blue);
-  background: color-mix(in srgb, var(--blue) 20%, transparent);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
   pointer-events: none;
 }
 
@@ -51,9 +51,8 @@
 .handle::before {
   width: 10px;
   height: 100%;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--grip, var(--blue));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
   content: "";
 }
 
@@ -62,7 +61,7 @@
   width: 2px;
   height: 16px;
   border-radius: 1px;
-  background: var(--grip-ink, rgba(255, 255, 255, 0.85));
+  background: var(--color-action-foreground);
   content: "";
 }
 
@@ -80,12 +79,12 @@
   bottom: calc(100% + 4px);
   left: 50%;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--grip, var(--blue));
-  color: var(--grip-ink, #fff);
+  color: var(--color-action-foreground);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 620;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   transform: translateX(-50%);
@@ -95,7 +94,7 @@
   position: relative;
   height: 20px;
   margin-top: 8px;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -114,7 +113,7 @@
   left: 0;
   width: 1px;
   height: 4px;
-  background: rgba(246, 246, 248, 0.3);
+  background: var(--color-tick);
   content: "";
 }
 

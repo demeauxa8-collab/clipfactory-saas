@@ -1,33 +1,32 @@
-/* Long-form pages (legal texts, SEO articles, guides). Nothing new here: the
-   same --kit-* tokens, hairlines and type family as page-kit.module.css, set
-   at reading size instead of display size. */
+/* Long-form pages: the legal texts. Same colours, hairlines and face as
+   page-kit.module.css, set at reading size. */
 
 .hero {
-  padding: clamp(64px, 8vw, 120px) var(--kit-pad) clamp(40px, 5vw, 72px);
+  padding: clamp(48px, 6vw, 96px) var(--kit-pad) clamp(32px, 4vw, 56px);
 }
 
 .title {
   max-width: 1040px;
   margin: 0;
-  font-size: clamp(2.35rem, 5.6vw, 5rem);
-  font-weight: 640;
-  letter-spacing: -0.065em;
-  line-height: 0.98;
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
   text-wrap: balance;
   overflow-wrap: break-word;
 }
 
 .updated {
-  margin: 28px 0 0;
-  color: var(--kit-muted);
+  margin: 20px 0 0;
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
 }
 
 .layout {
   display: grid;
   gap: 48px;
-  padding: clamp(40px, 5vw, 72px) var(--kit-pad) clamp(88px, 10vw, 150px);
-  border-top: 1px solid var(--kit-line-soft);
+  padding: clamp(32px, 4vw, 56px) var(--kit-pad) clamp(72px, 8vw, 120px);
+  border-top: 1px solid var(--color-border);
 }
 
 .toc {
@@ -35,12 +34,8 @@
 }
 
 .toc p {
-  margin: 0 0 14px;
-  color: var(--kit-muted);
-  font-size: 0.72rem;
-  font-weight: 620;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  margin: 0 0 8px;
+  font-weight: 600;
 }
 
 .toc ol {
@@ -54,19 +49,20 @@
 .toc a {
   display: block;
   padding: 7px 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   line-height: 1.3;
-  transition: color 150ms var(--kit-ease);
+  transition: color 150ms var(--ease-out);
 }
 
 .toc a:hover,
 .toc a:focus-visible {
-  color: var(--kit-text);
+  color: var(--color-foreground);
 }
 
 .toc a:focus-visible,
 .body a:focus-visible {
-  outline: 2px solid var(--kit-accent);
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
   outline-offset: 3px;
 }
 
@@ -77,8 +73,8 @@
 
 .section {
   padding: clamp(36px, 4vw, 56px) 0;
-  border-top: 1px solid var(--kit-line);
-  scroll-margin-top: 24px;
+  border-top: 1px solid var(--color-border);
+  scroll-margin-top: var(--kit-bar);
 }
 
 .section:first-child {
@@ -87,27 +83,25 @@
 }
 
 .h2 {
-  margin: 0 0 22px;
-  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
-  font-weight: 640;
-  letter-spacing: -0.05em;
-  line-height: 1.05;
+  margin: 0 0 20px;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
   text-wrap: balance;
 }
 
 .h3 {
   margin: 30px 0 0;
   font-size: 1.1875rem;
-  font-weight: 620;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
 }
 
 .p {
   margin: 16px 0 0;
-  color: rgba(246, 246, 248, 0.78);
   font-size: 1.0625rem;
-  letter-spacing: -0.008em;
   line-height: 1.62;
   text-wrap: pretty;
   overflow-wrap: break-word;
@@ -123,20 +117,19 @@
 }
 
 .body a {
-  color: var(--kit-text);
+  color: var(--color-primary);
   text-decoration: underline;
-  text-decoration-color: rgba(246, 246, 248, 0.32);
+  text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
   text-underline-offset: 3px;
-  transition: text-decoration-color 150ms var(--kit-ease);
+  transition: text-decoration-color 150ms var(--ease-out);
 }
 
 .body a:hover {
-  text-decoration-color: var(--kit-accent);
+  text-decoration-color: currentColor;
 }
 
 .body strong {
-  color: var(--kit-text);
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .list {
@@ -150,7 +143,6 @@
 .list li {
   position: relative;
   padding-left: 24px;
-  color: rgba(246, 246, 248, 0.78);
   font-size: 1.0625rem;
   line-height: 1.55;
   overflow-wrap: break-word;
@@ -163,7 +155,7 @@
   width: 10px;
   height: 1.5px;
   border-radius: 1px;
-  background: var(--kit-accent);
+  background: var(--color-tick);
   content: "";
 }
 
@@ -177,46 +169,44 @@
 }
 
 .steps li::before {
-  top: 0.18em;
+  top: 0;
   width: auto;
   height: auto;
   background: none;
-  color: var(--kit-accent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.8125rem;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
-  content: counter(step, decimal-leading-zero);
+  content: counter(step);
 }
 
 .facts {
   margin: 20px 0 0;
-  border-top: 1px solid var(--kit-line);
+  border-top: 1px solid var(--color-border);
 }
 
 .facts > div {
   display: grid;
   gap: 4px;
   padding: 16px 0;
-  border-bottom: 1px solid var(--kit-line-soft);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .facts dt {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.9375rem;
 }
 
 .facts dd {
   margin: 0;
-  font-weight: 560;
-  letter-spacing: -0.01em;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .note {
   margin: 26px 0 0;
   padding-top: 18px;
-  border-top: 1px solid var(--kit-line-soft);
-  color: var(--kit-muted);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
   font-size: 0.9375rem;
   line-height: 1.55;
 }
@@ -228,95 +218,28 @@
 /* A field the seller has not filled in yet: impossible to miss. */
 .todo {
   padding: 1px 6px;
-  border: 1px dashed var(--kit-accent);
-  border-radius: 6px;
-  background: rgba(0, 113, 227, 0.14);
-  color: var(--kit-text);
-  font-weight: 560;
+  border: 1px dashed var(--color-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: inherit;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .crumbs {
   margin: 0 0 22px;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
 }
 
 .crumbs a {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .crumbs a:hover {
-  color: var(--kit-text);
-}
-
-/* Guides index */
-.cards {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--kit-line);
-  list-style: none;
-}
-
-.card {
-  border-bottom: 1px solid var(--kit-line-soft);
-}
-
-.card a {
-  display: grid;
-  gap: 10px;
-  padding: 30px 0;
-}
-
-.card a:focus-visible {
-  outline: 2px solid var(--kit-accent);
-  outline-offset: 4px;
-}
-
-.cardLabel {
-  color: var(--kit-muted);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.cardTitle {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.8vw, 2.25rem);
-  font-weight: 640;
-  letter-spacing: -0.055em;
-  line-height: 1.05;
-  text-wrap: balance;
-}
-
-.cardText {
-  max-width: 640px;
-  margin: 0;
-  color: var(--kit-muted);
-  line-height: 1.5;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px 28px;
-  align-items: center;
-  margin-top: 40px;
-}
-
-.actions a {
-  color: var(--kit-text);
-  text-decoration: underline;
-  text-decoration-color: rgba(246, 246, 248, 0.32);
-  text-underline-offset: 3px;
-}
-
-.actions a:hover {
-  text-decoration-color: var(--kit-accent);
+  color: var(--color-foreground);
 }
 
 @media (min-width: 640px) {
@@ -333,7 +256,7 @@
   }
   .toc {
     position: sticky;
-    top: 32px;
+    top: calc(var(--kit-bar) + 32px);
     align-self: start;
   }
 }

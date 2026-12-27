@@ -49,18 +49,10 @@ export function CutDemo({ copy }: { copy: CutDemoCopy }) {
     setCut(next);
   };
 
-  /** What the viewer reads on that frame, with the word the cut falls on lit up. */
+  /** What the viewer reads on that frame: the first words of the clip, or its last ones. */
   const caption = (edge: Edge) => {
     const words = units[cut[edge]]!.text.split(" ");
-    return edge === "start" ? (
-      <>
-        <b>{words[0]}</b> {words.slice(1, CAPTION).join(" ")}
-      </>
-    ) : (
-      <>
-        {words.slice(-CAPTION, -1).join(" ")} <b>{words.at(-1)}</b>
-      </>
-    );
+    return (edge === "start" ? words.slice(0, CAPTION) : words.slice(-CAPTION)).join(" ");
   };
 
   let index = -1;

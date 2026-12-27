@@ -22,7 +22,7 @@
 }
 
 .facts p span {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   line-height: 1.35;
 }
 
@@ -35,7 +35,7 @@
 .facts a {
   justify-self: start;
   padding: 4px 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -45,24 +45,24 @@
   color: var(--lit);
 }
 
-/* Lit: what the line above names, the money already paid out. */
+/* In ink: what the line above names, the money already paid out. */
 .budget {
   display: block;
   overflow: hidden;
   height: 8px;
-  border-radius: 6px;
-  background: #34363a;
+  border-radius: var(--radius-sm);
+  background: var(--off);
 }
 
 .budget i {
   display: block;
   height: 100%;
-  background: rgba(246, 246, 248, 0.86);
+  background: var(--color-foreground);
 }
 
 .edited {
   margin: 24px 0 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
   line-height: 1.45;
   text-wrap: pretty;
@@ -73,7 +73,7 @@
   align-content: space-between;
   gap: 28px;
   padding: 28px 20px;
-  border-top: 1px solid var(--kit-line-soft);
+  border-top: 1px solid var(--color-border);
 }
 
 .limits {
@@ -84,25 +84,25 @@
 }
 
 .limits dt {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
 }
 
 .limits dd {
   margin: 8px 0 0;
-  font-size: clamp(2rem, 4.4vw, 4rem);
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
   font-variant-numeric: tabular-nums;
-  font-weight: 640;
-  letter-spacing: -0.06em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
 .limits small {
   display: block;
   margin-top: 8px;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -113,10 +113,10 @@
   gap: 12px;
   max-width: 34rem;
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 540;
-  letter-spacing: -0.022em;
-  line-height: 1.3;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  letter-spacing: -0.008em;
+  line-height: 1.4;
   text-wrap: pretty;
 }
 
@@ -124,22 +124,22 @@
   width: 24px;
   height: 24px;
   margin-top: 1px;
-  color: var(--kit-no);
+  color: var(--color-destructive);
   stroke-width: 2.2;
 }
 
 .verdict[data-ok="true"] svg {
-  color: var(--kit-ok);
+  color: var(--color-ok);
 }
 
 .scale {
   padding: 20px 24px;
-  border-top: 1px solid var(--kit-line);
+  border-top: 1px solid var(--color-border);
 }
 
 .scale > p {
   margin: 0 0 12px;
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .zone {
@@ -150,7 +150,7 @@
   overflow: hidden;
   align-items: center;
   padding-left: 16px;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   white-space: nowrap;
 }
@@ -173,14 +173,14 @@
     grid-area: result;
     padding: 36px 44px 32px;
     border-top: 0;
-    border-left: 1px solid var(--kit-line-soft);
+    border-left: 1px solid var(--color-border);
   }
   .limits dd {
     margin-top: 12px;
   }
   .verdict {
-    font-size: 1.5rem;
-    letter-spacing: -0.03em;
+    font-size: 1.25rem;
+    letter-spacing: -0.012em;
   }
   .scale {
     display: grid;

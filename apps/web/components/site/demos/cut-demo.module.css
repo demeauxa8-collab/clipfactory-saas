@@ -1,4 +1,4 @@
-/* uikit-disable arbitrary-spacing: 3px is optical, the lit word grows around its letters without moving the line */
+/* uikit-disable arbitrary-spacing: 3px is optical, the kept word grows around its letters without moving the line */
 /* The transcript on the left, the two frames that decide on the right, the
    time line under both. On a phone the time line stays in reach at the bottom
    of the screen while the transcript scrolls. */
@@ -28,7 +28,7 @@
 
 .time,
 .who {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   line-height: 1.6;
 }
@@ -40,8 +40,8 @@
 .words {
   grid-column: 1 / -1;
   font-size: 1.125rem;
-  font-weight: 540;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.008em;
   line-height: 1.5;
 }
 
@@ -52,7 +52,7 @@
 }
 
 .words [data-kept] {
-  background: color-mix(in srgb, var(--blue) 26%, transparent);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
   color: var(--lit);
 }
 
@@ -63,7 +63,7 @@
   width: 3px;
   height: 1.3em;
   border-radius: 2px;
-  background: var(--kit-accent-text);
+  background: var(--blue);
   vertical-align: -0.28em;
   content: "";
 }
@@ -89,7 +89,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 24px 16px;
   padding: 24px 20px 28px;
-  border-top: 1px solid var(--kit-line-soft);
+  border-top: 1px solid var(--color-border);
 }
 
 .frame {
@@ -99,18 +99,9 @@
 .screen {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   aspect-ratio: 9 / 14;
-  background: var(--well);
-}
-
-.screen::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: inherit;
-  content: "";
-  pointer-events: none;
+  background: var(--color-film);
 }
 
 .cover {
@@ -129,7 +120,7 @@
   top: 12px;
   right: 12px;
   left: 12px;
-  color: rgba(246, 246, 248, 0.78);
+  color: color-mix(in srgb, var(--color-film-foreground) 84%, transparent);
   font-size: 0.875rem;
   line-height: 1.3;
 }
@@ -140,19 +131,14 @@
   right: 8%;
   left: 8%;
   margin: 0;
-  color: #fff;
-  font-size: 1.125rem;
-  font-weight: 800;
-  line-height: 1.08;
+  color: var(--color-film-foreground);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  letter-spacing: -0.014em;
+  line-height: 1.15;
   text-align: center;
-  text-transform: uppercase;
   text-wrap: balance;
   overflow-wrap: anywhere;
-}
-
-.caption b {
-  color: #00e676; /* the word being said, as in the captions we burn in */
-  font-weight: inherit;
 }
 
 .frame figcaption {
@@ -166,24 +152,23 @@
   align-items: center;
   gap: 8px;
   font-size: 1rem;
-  font-weight: 620;
-  letter-spacing: -0.01em;
+  font-weight: 600;
 }
 
 .state svg {
   width: 16px;
   height: 16px;
   flex: none;
-  color: var(--kit-no);
+  color: var(--color-destructive);
   stroke-width: 2.4;
 }
 
 .state[data-ok="true"] svg {
-  color: var(--kit-ok);
+  color: var(--color-ok);
 }
 
 .verdict {
-  color: rgba(246, 246, 248, 0.78);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
   line-height: 1.4;
   text-wrap: pretty;
@@ -198,8 +183,8 @@
   display: grid;
   gap: 4px;
   padding: 12px 24px;
-  border-top: 1px solid var(--kit-line);
-  background: var(--kit-raised);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .reading {
@@ -215,7 +200,7 @@
   align-items: baseline;
   gap: 8px;
   margin: 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
@@ -223,14 +208,14 @@
 .length strong {
   color: var(--lit);
   font-size: 1.75rem;
-  font-weight: 640;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  letter-spacing: -0.028em;
   line-height: 1;
 }
 
 .said {
   margin: 0;
-  color: rgba(246, 246, 248, 0.78);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -241,7 +226,7 @@
   top: 8px;
   height: 16px;
   border-radius: 2px;
-  background: rgba(246, 246, 248, 0.2);
+  background: var(--off);
   box-shadow: 1px 0 0 var(--well);
 }
 
@@ -250,7 +235,7 @@
 }
 
 .block[data-kept] {
-  background: rgba(246, 246, 248, 0.86);
+  background: var(--color-foreground);
 }
 
 @media (min-width: 980px) {
@@ -272,7 +257,7 @@
   }
   .words {
     grid-column: 3;
-    font-size: 1.25rem;
+    font-size: 1.1875rem;
   }
   .frames {
     grid-area: frames;
@@ -280,7 +265,7 @@
     gap: 20px;
     padding: 28px 32px 36px;
     border-top: 0;
-    border-left: 1px solid var(--kit-line-soft);
+    border-left: 1px solid var(--color-border);
   }
   .caption {
     font-size: 1.25rem;
@@ -299,8 +284,8 @@
   }
   .length strong {
     display: block;
-    font-size: 3.25rem;
-    letter-spacing: -0.065em;
+    font-size: 2.75rem;
+    letter-spacing: -0.035em;
   }
   .length span {
     display: block;
