@@ -138,7 +138,7 @@
               {
                 "label": "Aucun clip à garder",
                 "cells": [
-                  "Les minutes envoyées sont comptées",
+                  "Rien de sorti : les crédits reviennent. Des clips sortis comptent, même si aucun ne te plaît ; avec leur forfait Pro, un projet où tu n’as rien téléchargé se rembourse pendant 14 jours",
                   "{{#twoVersions}}Un clip livré compte, même si aucune version ne te plaît. {{/twoVersions}}Rien de livré, rien de décompté"
                 ]
               },
@@ -178,7 +178,7 @@
                 ]
               }
             ],
-            "foot": "Lu le 26 décembre 2026 chez OpusClip : [les prix](https://www.opus.pro/fr-fr/pricing), [ce que contient chaque forfait](https://www.opus.pro/blog/best-ai-video-tools-for-content-creators), [comment les minutes sont comptées](https://help.opus.pro/docs/article/how-are-credits-consumed) et [combien de clips sortent](https://help.opus.pro/docs/article/9442054-about-the-result-clips). Un euro valait 1,0695 dollar le 24 décembre, selon la [Banque centrale européenne](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). OpusClip est la marque de son éditeur, sans lien avec ClipFactory."
+            "foot": "Lu les 26 et 27 décembre 2026 chez OpusClip : [les prix](https://www.opus.pro/fr-fr/pricing), [ce que contient chaque forfait](https://www.opus.pro/blog/best-ai-video-tools-for-content-creators), [comment les minutes sont comptées](https://help.opus.pro/docs/article/how-are-credits-consumed), [quand elles sont rendues](https://help.opus.pro/docs/article/why-did-my-project-fail), [comment se faire rembourser un projet](https://help.opus.pro/docs/article/can-i-reprocess-a-project) et [combien de clips sortent](https://help.opus.pro/docs/article/9442054-about-the-result-clips). Un euro valait 1,0695 dollar le 24 décembre, selon la [Banque centrale européenne](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). OpusClip est la marque de son éditeur, sans lien avec ClipFactory."
           }
         }
       ]
@@ -232,8 +232,8 @@
               "Avant de couper, l’outil cherche qui parle et remplit une fiche. Tu corriges ce qui est faux, et la correction sert aux vidéos suivantes de ta chaîne."
             ],
             [
-              "Certaines vidéos ne donnent rien",
-              "Quand aucun clip ne sort, ton mois ne bouge pas : il te reste autant de clips qu’avant."
+              "Tu ne veux qu’un clip ou deux",
+              "Tu choisis combien de clips tu reçois, et eux seuls comptent, que ta vidéo dure cinq minutes ou vingt. Chez OpusClip, ce sont les minutes envoyées."
             ]
           ]
         },
