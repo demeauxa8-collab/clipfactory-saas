@@ -393,9 +393,9 @@
         "title": "Questions",
         "blocks": [
           {
-            "h3": "Il marche en français ?"
+            "h3": "ClipFactory marche en français ?"
           },
-          "Oui, et en anglais. Dans les sous-titres français, les élisions restent entières (« j’ai », « c’est »). Relis quand même les noms propres et les chiffres.",
+          "Oui, et en anglais. Les sous-titres ne coupent pas « j’ai » ou « c’est » en deux. Relis quand même les noms propres et les chiffres.",
           {
             "h3": "Un clip fait par une IA peut percer ?"
           },
