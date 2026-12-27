@@ -56,11 +56,11 @@ test("a plan that is not open is announced, never offered", () => {
 });
 
 test("before payments open, the home page announces the plan and sends nobody to buy it", () => {
-  const buy = /choisir starter|tu prends un plan|pour télécharger|choose starter|take a plan|to download:/i;
+  const buy = /choisir starter|tu prends un plan|pour télécharger|tu télécharges, tu postes|choose starter|take a plan|to download:|you download, you post/i;
   for (const [locale, landing] of [["fr", landingFr], ["en", landingEn]] as const) {
     const said = (payments: boolean) =>
       strings(fillPage(landing, siteFacts(locale, PLANS, { ...LIVE, trial: true, payments }), locale)).filter((text) => buy.test(text));
-    assert.equal(said(true).length, 3, locale);
+    assert.equal(said(true).length, 4, locale);
     assert.deepEqual(said(false), [], locale);
   }
 });

@@ -117,7 +117,7 @@
   "deliverable": {
     "titleA": "You get a finished clip.",
     "titleB": "Not a rough draft.",
-    "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}. You choose, you download, you post.",
+    "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}.{{#payments}} You choose, you download, you post.{{/payments}}{{^payments}}{{#twoVersions}} You keep the one you like.{{/twoVersions}}{{/payments}}",
     "cards": [
       {
         "title": "Framed on whoever is speaking",

@@ -117,7 +117,7 @@
   "deliverable": {
     "titleA": "Tu reçois un clip fini.",
     "titleB": "Pas un brouillon.",
-    "body": "Chaque clip sort cadré, sous-titré et vérifié{{#twoVersions}}, en deux versions{{/twoVersions}}. Tu choisis, tu télécharges, tu postes.",
+    "body": "Chaque clip sort cadré, sous-titré et vérifié{{#twoVersions}}, en deux versions{{/twoVersions}}.{{#payments}} Tu choisis, tu télécharges, tu postes.{{/payments}}{{^payments}}{{#twoVersions}} Tu gardes ta préférée.{{/twoVersions}}{{/payments}}",
     "cards": [
       {
         "title": "Cadré sur la personne qui parle",
