@@ -11,7 +11,7 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import FRAME, Face, Row, frame, shot_from
+from app.pipeline.v4.material import FRAME, SIZES, Face, Row, frame, shot_from
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
@@ -273,6 +273,17 @@ def test_a_face_that_leaves_every_frame_is_told_to_the_editor():
     assert not any("sort du cadre" in p for p in dressed(plain()).problems)
 
 
+def test_an_editor_without_a_bank_is_not_asked_for_a_face_of_the_bank():
+    """Nobody listens in this clip. What cannot be corrected is not a mistake to pay twice for."""
+    m, asked = material(), plain()
+    m.shots[0] = replace(m.shots[0], away={"Odile": {k: ((0.9, 2.0),) for k in SIZES}})
+    asked["pictures"][0]["who"] = "Bastien"
+    with_a_bank = " ".join(dressing.parse(asked, m, CUT, m.faces).problems)
+    without = " ".join(dressing.parse(asked, m, CUT, []).problems)
+    assert "sort du cadre" in with_a_bank and "Prends un visage de la banque" in with_a_bank
+    assert "Bastien n'est pas filmée" in without and "banque" not in without
+
+
 def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
     asked = plain()
     asked["pictures"][0]["with"] = {"show": "R1", "who": "Bastien", "size": "medium"}
@@ -426,12 +437,19 @@ def test_a_name_keeps_its_capital_and_a_sentence_loses_its_own():
     assert all(a["at"] < b["at"] for a, b in pairwise(timed))
 
 
-def test_a_picture_that_flashes_beside_a_card_or_a_black_is_named():
+def test_a_picture_that_flashes_beside_a_card_is_named():
     line = built(plain())
     cut = line["pictures"][2]["at"]
-    for kind in ("cards", "blacks"):
-        spoilt = {**line, kind: [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]}
-        assert any("flashes" in f for f in timeline.faults(spoilt))
+    line["cards"] = [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]
+    assert any("flashes" in f for f in timeline.faults(line))
+
+
+def test_the_screen_never_goes_dark_even_when_an_answer_asks_for_it():
+    asked = plain(blacks=[{"at": "20", "seconds": 0.4}])
+    assert dressed(asked) == dressed(plain())
+    line = built(asked)
+    assert line == built(plain()) and read_timeline(line).blacks == ()
+    assert "blacks" not in dressing.system_prompt(mirrors=True, stars=True, beats=True)
 
 
 def test_an_impossible_description_is_named():
