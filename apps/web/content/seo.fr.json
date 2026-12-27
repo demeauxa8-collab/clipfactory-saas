@@ -10,14 +10,14 @@
       "text": "{{#twoVersions}}Une histoire montée de deux façons{{/twoVersions}}{{^twoVersions}}Un clip du début à la fin{{/twoVersions}}, le partage du travail, et les ratés que tu verras un jour."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-26",
+    "updatedIso": "2026-12-27",
     "meta": {
       "title": "Outil de clipping IA : la machine coupe, tu tranches",
       "description": "Colle un lien YouTube, reçois des clips verticaux sous-titrés. Ce que l’IA fait bien, ce qu’elle rate, ce que ça coûte, et un exemple à manipuler avant de t’inscrire."
     },
     "titleA": "Outil de clipping IA :",
     "titleB": "la machine coupe, tu tranches.",
-    "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà à quoi ça ressemble, sur une histoire inventée.",
+    "lead": "ClipFactory est un outil de clipping IA en français. Tu colles le lien d’une vidéo YouTube et tu reçois trois clips au plus, verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais.",
     "start": true,
     "demo": {
       "kind": "look",
@@ -391,6 +391,10 @@
         "id": "questions",
         "title": "Questions",
         "blocks": [
+          {
+            "h3": "ClipFactory marche en français ?"
+          },
+          "Oui, et en anglais. Les sous-titres ne coupent pas « j’ai » ou « c’est » en deux. Relis quand même les noms propres et les chiffres.",
           {
             "h3": "Un clip fait par une IA peut percer ?"
           },
