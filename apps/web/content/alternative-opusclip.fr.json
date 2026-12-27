@@ -115,7 +115,7 @@
             ],
             "rows": [
               {
-                "label": "Tu paies",
+                "label": "Chaque mois",
                 "cells": [
                   "150 minutes de vidéo envoyée",
                   "{{starterClips}} clips reçus"
@@ -153,7 +153,7 @@
                 "label": "Poster",
                 "cells": [
                   "Vers YouTube Shorts, TikTok et Instagram. Programmer demande le forfait Pro",
-                  "Tu télécharges, tu postes toi-même"
+                  "Tu postes toi-même"
                 ]
               },
               {
@@ -207,7 +207,7 @@
             ],
             [
               "Tu programmes tes posts",
-              "C’est dans leur forfait Pro, à 29 $ par mois. Ici, tu repars avec un fichier."
+              "C’est dans leur forfait Pro, à 29 $ par mois. Ici, c’est toi qui postes."
             ],
             [
               "Tu regardes le prix d’abord",
@@ -247,7 +247,7 @@
       "title": "{{#pricePerClip}}Pourquoi un clip coûte plus cher ici{{/pricePerClip}}{{^pricePerClip}}Ce que tu reçois pour ce prix{{/pricePerClip}}",
       "blocks": [
         "{{#pricePerClip}}Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
-        "{{#twoVersions}}Tu paies deux montages de la même histoire, avec deux débuts et deux textes, et la soirée que tu ne passes pas à trier. {{/twoVersions}}Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
+        "{{#twoVersions}}Ce prix couvre deux montages de la même histoire, avec deux débuts et deux textes, et la soirée que tu ne passes pas à trier. {{/twoVersions}}Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
       ]
     },
     {

@@ -11,12 +11,12 @@
   "how": {
     "meta": {
       "title": "Fonctionnement de l’outil de clipping IA",
-      "description": "Ce que fait ClipFactory entre le moment où tu colles ton lien et celui où tu télécharges tes clips : six étapes, expliquées sans jargon."
+      "description": "Ce que fait ClipFactory entre le moment où tu colles ton lien et celui où tes clips sont prêts : six étapes, expliquées sans jargon."
     },
     "eyebrow": "Fonctionnement",
     "titleA": "Tu colles un lien.",
     "titleB": "Il fait le reste.",
-    "lead": "Voici exactement ce qui se passe entre le moment où tu colles ton lien et celui où tu télécharges tes clips. Pas de magie : six étapes, toujours les mêmes.",
+    "lead": "Voici exactement ce qui se passe entre le moment où tu colles ton lien et celui où tes clips sont prêts. Pas de magie : six étapes, toujours les mêmes.",
     "photoAlt": "Deux animateurs enregistrent un podcast face à face dans un studio vitré.",
     "chapters": [
       {
@@ -70,7 +70,7 @@
         "body": "{{#twoVersions}}Chaque clip est monté en deux versions : la même histoire, deux débuts, deux textes. {{/twoVersions}}Les sous-titres sont calés sur la voix, et une série de contrôles passe avant de te montrer quoi que ce soit.{{#twoVersions}} Tu gardes la version que tu préfères.{{/twoVersions}}",
         "points": [
           "{{#threeStyles}}Trois styles de sous-titres : Brut, Étiquettes, Surligné.{{/threeStyles}}",
-          "Un MP4 vertical de 1080 × 1920, sans filigrane avec un plan."
+          "{{#payments}}Avec un plan, le fichier : un MP4 vertical de 1080 × 1920, sans filigrane.{{/payments}}{{^payments}}Un MP4 vertical de 1080 × 1920. Le téléchargement ouvre bientôt, avec le plan Starter.{{/payments}}"
         ]
       }
     ],
@@ -84,7 +84,7 @@
     "limits": [
       {
         "title": "Pas d’éditeur intégré",
-        "body": "{{#twoVersions}}Tu choisis ta version, tu la télécharges, et tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, et tu le retouches{{/twoVersions}} dans ton outil si tu veux aller plus loin."
+        "body": "Pour retoucher un clip, tu ouvres le MP4 dans ton outil de montage."
       },
       {
         "title": "YouTube seulement",
@@ -147,7 +147,7 @@
         "points": [
           "Les règles de la campagne guident le choix des moments.",
           "{{#twoVersions}}Deux débuts par clip, pour garder le plus fort.{{/twoVersions}}",
-          "Des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
+          "Avec un plan, des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
         ],
         "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens.",
         "read": "Avant de choisir une campagne : [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping), ses règles et ses plafonds."
@@ -190,7 +190,7 @@
       },
       {
         "title": "Tu veux publier automatiquement",
-        "body": "Pas de calendrier ni de publication programmée. Tu télécharges, tu postes."
+        "body": "Pas de calendrier ni de publication programmée. C’est toi qui postes."
       },
       {
         "title": "Tes vidéos ne sont pas sur YouTube",
@@ -312,7 +312,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Quatre clients, neuf clips et [un brief de campagne](/guides/brief-campagne-de-clipping) pour chacun. {{#twoVersions}}Elle choisit la version, la télécharge et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle télécharge les clips et les envoie au client.{{/twoVersions}}"
+        "body": "Quatre clients, neuf clips et [un brief de campagne](/guides/brief-campagne-de-clipping) pour chacun. {{#twoVersions}}Elle choisit la version et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle regarde les clips et les envoie au client.{{/twoVersions}}"
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -322,11 +322,11 @@
     "rules": [
       {
         "title": "{{#trial}}L’essai{{/trial}}",
-        "body": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. Il se regarde sur le site : pour le télécharger, il faut un plan."
+        "body": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. {{#payments}}Il se regarde sur le site : pour le télécharger, il faut un plan.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
       },
       {
         "title": "L’abonnement",
-        "body": "Paiement par carte chaque mois, géré par Stripe, avec une facture à ton nom ou à celui de ton entreprise. Tu arrêtes quand tu veux, depuis la page Facturation."
+        "body": "{{#payments}}Paiement par carte chaque mois, géré par Stripe, avec une facture à ton nom ou à celui de ton entreprise. Tu arrêtes quand tu veux, depuis la page Facturation.{{/payments}}{{^payments}}Les paiements ouvrent bientôt. Ce sera par carte, chaque mois, avec Stripe, et une facture à ton nom ou à celui de ton entreprise. Tu arrêteras quand tu voudras, depuis la page Facturation.{{/payments}}"
       },
       {
         "title": "Moins de 18 ans",
@@ -398,12 +398,12 @@
           {
             "id": "format",
             "q": "Dans quel format sortent les clips ?",
-            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés et sans filigrane.{{#topTexts}} Tu as aussi des titres pour le haut du clip, à copier.{{/topTexts}}"
+            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Tu as aussi des titres pour le haut du clip, à copier.{{/topTexts}}"
           },
           {
             "id": "modifier",
             "q": "Puis-je modifier un clip ?",
-            "a": "Pas encore dans ClipFactory. {{#twoVersions}}Tu télécharges la version que tu gardes, puis tu la retouches{{/twoVersions}}{{^twoVersions}}Tu télécharges le clip, puis tu le retouches{{/twoVersions}} dans ton outil de montage. Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
+            "a": "Pas encore dans ClipFactory. Dans ton outil de montage, tu peux raccourcir le MP4 ou lui ajouter un son ; les sous-titres, eux, font partie de l’image. Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
           }
         ]
       },
@@ -428,7 +428,7 @@
           {
             "id": "essai",
             "q": "{{#trial}}Que contient l’essai gratuit ?{{/trial}}",
-            "a": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. Pour le télécharger, il faut un plan, et le fichier arrive sans notre nom."
+            "a": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. {{#payments}}Pour le télécharger, il faut un plan, et le fichier arrive sans notre nom.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
           },
           {
             "id": "arret",
@@ -489,7 +489,7 @@
       },
       {
         "label": "Plan Starter",
-        "value": "{{starterPrice}} par mois, {{starterClips}} clips"
+        "value": "{{^payments}}Bientôt : {{/payments}}{{starterPrice}} par mois, {{starterClips}} clips"
       },
       {
         "label": "Plan Pro",
