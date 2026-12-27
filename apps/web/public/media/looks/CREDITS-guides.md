@@ -2,7 +2,7 @@
 
 Rendered by ClipFactory's own renderer from an invented story, over two crops of
 `../podcast/studio-wide.jpg` and `../podcast/studio-host.jpg` (Cody Board, Unsplash
-License) where nobody is in the frame. They have no sound.
+License) where nobody is in the frame, but for the two named below. They have no sound.
 
 - `*-karaoke.*`: the same story in the captions of the first editor (white, the spoken word in green), shown
   while the switches of the new one are off.
@@ -11,4 +11,10 @@ License) where nobody is in the frame. They have no sound.
 - `*/words-*` and `*/open-*`: the same moment in the three looks, and the two openings (home page).
 - `*/open-*-large`: the same openings at the size of a clip, 1080 x 1920 (sign-in page). The letters are
   drawn at that size; the photograph gives 1057 of its own pixels across to the first, 607 to the second.
-  The awards were blurred in rectangles that show at this size: here they are black, as their frames are.
+  The small openings are the same renders, brought down. The awards are black, as their frames are: the blurred
+  rectangles of the films show in a still picture.
+- `*/clip-2` and `*/clip-3`: two more moments of the same invented episode, highlighted and raw, 540 x 960
+  (home page). Hands and a microphone, and no face anybody could recognise: the first is cut from
+  `studio-host.jpg` past the face, the second from `studio-wide.jpg` under the nose of the guest. That one
+  has more light, and its last eighth, dark cloth, is drawn out under the edge of the photograph. The brands
+  on the strap of the microphone arm and on the marker are erased.
