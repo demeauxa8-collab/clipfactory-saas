@@ -1643,7 +1643,6 @@
 
 .faqHeading h2 {
   max-width: 560px;
-  font-size: clamp(3.3rem, 5.8vw, 6rem);
 }
 
 .faqList {
@@ -2323,10 +2322,6 @@
 
   .workflowMobile article {
     grid-template-columns: 27px minmax(0, 1fr);
-  }
-
-  .workflowMobile h3 {
-    font-size: 2.6rem;
   }
 
   .mobileWorkflowVisual {
