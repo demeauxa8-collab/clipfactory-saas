@@ -163,6 +163,15 @@
   }
 }
 
+@media (min-width: 760px) {
+  .scene {
+    padding-top: 56px;
+  }
+  .source {
+    margin-top: 0;
+  }
+}
+
 @media (min-width: 960px) {
   .scene {
     --clip: min(18.5vw, 272px);
@@ -194,7 +203,6 @@
   }
   .source {
     order: 0;
-    margin-top: 0;
   }
   .about {
     display: flex;

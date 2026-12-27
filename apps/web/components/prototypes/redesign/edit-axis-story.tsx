@@ -3,7 +3,6 @@
 import {
   AlertCircle,
   ArrowRight,
-  ArrowUpRight,
   Check,
   ChevronDown,
   CirclePlay,
@@ -626,9 +625,6 @@ function WorkflowVisual({
           <span>{visual.captions}</span>
           <span>{visual.noWatermark}</span>
         </div>
-        <button type="button">
-          {visual.download} <ArrowUpRight />
-        </button>
       </div>
     </div>
   );
@@ -853,7 +849,7 @@ function StateContent({
         <p>{copy.ready.body}</p>
       </div>
       <Link href={resultHref}>
-        {copy.ready.action} <ArrowUpRight />
+        {copy.ready.action}
       </Link>
     </div>
   );

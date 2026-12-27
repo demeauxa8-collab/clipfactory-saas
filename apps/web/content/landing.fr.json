@@ -299,8 +299,7 @@
       "ready": "Prêt à télécharger",
       "filename": "clipfactory-preuve-01.mp4",
       "captions": "Sous-titres incrustés",
-      "noWatermark": "Sans filigrane",
-      "download": "Télécharger l’exemple"
+      "noWatermark": "Sans filigrane"
     }
   },
   "states": {

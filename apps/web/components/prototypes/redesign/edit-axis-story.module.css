@@ -455,9 +455,11 @@
 }
 
 .outputCaption svg {
-  width: 11px;
-  height: 11px;
-  color: var(--story-green);
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 2px;
+  color: white;
 }
 
 .decisionNote {
@@ -544,12 +546,10 @@
   overflow: hidden;
   border: 0;
   border-radius: 4px;
-  background: var(--color-muted);
-  color: var(--story-muted);
+  background: var(--color-film);
+  color: rgb(255 255 255 / 0.78);
   cursor: pointer;
-  transition:
-    color 160ms ease-out,
-    filter 160ms ease-out;
+  transition: color 160ms ease-out;
 }
 
 .trackSegments button > span {
@@ -557,11 +557,8 @@
   inset: 0;
   background-position: 50% 42%;
   background-size: cover;
-  filter: saturate(0.3) brightness(0.35);
-  opacity: 0.58;
-  transition:
-    filter 180ms ease-out,
-    opacity 180ms ease-out;
+  filter: saturate(0.3) brightness(0.42);
+  transition: filter 180ms ease-out;
 }
 
 .trackSegments button::after {
@@ -578,7 +575,6 @@
 
 .trackSegments button[data-active] > span {
   filter: saturate(0.9) brightness(0.62);
-  opacity: 1;
 }
 
 .trackSegments small {
@@ -932,7 +928,7 @@
 
 .workflowViewport > div,
 .mobileWorkflowVisual > div {
-  height: 100%;
+  height: auto;
 }
 
 .workflowProgress {
@@ -1011,6 +1007,10 @@
   align-items: center;
   gap: 24px;
   border-top: 1px solid var(--story-line-soft);
+}
+
+.visualBrief > div:first-child {
+  border-top: 0;
 }
 
 .visualBrief > div:nth-child(3) {
@@ -1290,28 +1290,6 @@
 .renderDetails > div span {
   color: var(--story-muted);
   font-size: 0.75rem;
-}
-
-.renderDetails button {
-  display: inline-flex;
-  width: max-content;
-  min-height: 42px;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  padding-inline: 15px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--color-action);
-  color: var(--story-ink);
-  font-size: 0.8125rem;
-  font-weight: 640;
-  cursor: pointer;
-}
-
-.renderDetails button svg {
-  width: 14px;
-  height: 14px;
 }
 
 .reliabilitySection {
@@ -1883,7 +1861,6 @@
 .stateRail button:active,
 .stateContent button:active,
 .stateContent a:active,
-.renderDetails button:active,
 .priceAmount > a:active,
 .closingAction > a:active {
   transform: scale(0.975);
@@ -1912,10 +1889,6 @@
   .stateContent > a:hover,
   .stateButtons button:hover,
   .stateButtons a:hover,
-  .renderDetails button:hover {
-    background: var(--color-action-hover);
-  }
-
   .priceAmount > a:hover,
   .closingAction > a:hover {
     transform: translateY(-2px);
@@ -2092,7 +2065,6 @@
   }
 
   .mobileWorkflowVisual {
-    height: 460px;
     margin-top: 24px;
     overflow: hidden;
     border: 1px solid var(--story-line);
@@ -2324,12 +2296,6 @@
     grid-template-columns: 27px minmax(0, 1fr);
   }
 
-  .mobileWorkflowVisual {
-    height: 480px;
-    margin-top: 26px;
-    border-radius: 8px;
-  }
-
   .visualBrief,
   .visualMap,
   .visualTranscript,
@@ -2366,15 +2332,9 @@
     padding: 16px 0;
   }
 
-  .renderDetails button {
-    width: 100%;
-    padding-inline: 9px;
-    font-size: 0.75rem;
-  }
-
   .stateRail {
-    overflow-x: auto;
-    grid-template-columns: repeat(4, minmax(82px, 1fr));
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
   }
 
   .stateRail button {
