@@ -1,6 +1,7 @@
 "use client";
 
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
+import { BillingAnswer } from "@/components/product/billing-answer";
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
 import { ButtonLink } from "@/components/workspace/parts";
 import { Button } from "@/components/workspace/ui/button";
@@ -42,18 +43,14 @@ export function UpgradeWall({
       </div>
       <div className="max-md:w-full">
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" variant={quiet ? "outline" : "default"} className="max-md:flex-1" onClick={() => void billing.checkout(plan.code)} disabled={billing.busy !== null}>
+          <Button size="lg" variant={quiet ? "outline" : "default"} className="max-md:flex-1" onClick={() => void billing.checkout(plan.code)} disabled={billing.busy !== null || billing.noted}>
             {billing.busy ? t("billing.plans.busy") : t("job.upgrade.cta")}
           </Button>
           <ButtonLink href="/app/billing" size="lg" variant="ghost">
             {t("job.upgrade.secondary")}
           </ButtonLink>
         </div>
-        {billing.error ? (
-          <p role="alert" className="mt-2 max-w-[40ch] text-[13px] text-destructive">
-            {billing.error}
-          </p>
-        ) : null}
+        <BillingAnswer billing={billing} className="mt-2 max-w-[40ch]" />
       </div>
     </section>
   );

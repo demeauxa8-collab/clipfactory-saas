@@ -6,7 +6,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { fillPage, rhythm, siteFacts } from "@/content/fill";
+import landingEn from "@/content/landing.en.json";
 import landingFr from "@/content/landing.fr.json";
+import { LIVE } from "@/content/launch";
 import legalFr from "@/content/legal.fr.json";
 import { getLandingJson, getPages } from "@/content/pages";
 import { PLANS } from "@/content/plans";
@@ -51,6 +53,16 @@ test("a plan that is not open is announced, never offered", () => {
   const opened = siteFacts("fr", { ...PLANS, pro: { ...PLANS.pro, open: true } });
   assert.equal(siteFacts("fr").proOpen, PLANS.pro.open);
   assert.equal(opened.proOpen, true);
+});
+
+test("before payments open, the home page announces the plan and sends nobody to buy it", () => {
+  const buy = /choisir starter|tu prends un plan|pour télécharger|choose starter|take a plan|to download:/i;
+  for (const [locale, landing] of [["fr", landingFr], ["en", landingEn]] as const) {
+    const said = (payments: boolean) =>
+      strings(fillPage(landing, siteFacts(locale, PLANS, { ...LIVE, trial: true, payments }), locale)).filter((text) => buy.test(text));
+    assert.equal(said(true).length, 3, locale);
+    assert.deepEqual(said(false), [], locale);
+  }
 });
 
 test("a month of clips is said the way somebody posts", () => {

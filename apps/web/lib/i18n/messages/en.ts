@@ -382,15 +382,15 @@ export const en: Messages = {
     },
     upgrade: {
       title: {
-        one: "Your clip is ready. Download it with Starter.",
-        other: "Your clips are ready. Download them with Starter.",
+        one: "Your clip is ready. {{#payments}}Download it with Starter.{{/payments}}{{^payments}}Downloads open soon.{{/payments}}",
+        other: "Your clips are ready. {{#payments}}Download them with Starter.{{/payments}}{{^payments}}Downloads open soon.{{/payments}}",
       },
       body: {
-        one: "You watch it in full here, for free. The file is already edited, without our name: it downloads as soon as the payment goes through.",
-        other: "You watch them in full here, for free. The files are already edited, without our name: they download as soon as the payment goes through.",
+        one: "You watch it in full here, for free. The file is already edited, without our name: it downloads {{#payments}}as soon as the payment goes through{{/payments}}{{^payments}}with Starter, as soon as it opens{{/payments}}.",
+        other: "You watch them in full here, for free. The files are already edited, without our name: they download {{#payments}}as soon as the payment goes through{{/payments}}{{^payments}}with Starter, as soon as it opens{{/payments}}.",
       },
       facts: { one: "{count} clip a month, videos up to {length}, {price} a month.", other: "{count} clips a month, videos up to {length}, {price} a month." },
-      cta: "Upgrade to Starter",
+      cta: "{{#payments}}Upgrade to Starter{{/payments}}{{^payments}}Notify me{{/payments}}",
       secondary: "Compare plans",
     },
   },
@@ -546,12 +546,12 @@ export const en: Messages = {
       action: "Start my video",
     },
     trialUsed: {
-      title: "Choose your plan",
+      title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}",
       lead: "Your trial is used. With a plan you download your clips and start more videos.",
     },
-    none: { title: "Choose your plan", lead: "No commitment: cancel whenever you want." },
+    none: { title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}", lead: "No commitment: cancel whenever you want." },
     ended: {
-      title: "Choose your plan",
+      title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}",
       lead: "Your subscription has ended. Your clips are still here; you need a plan to start more videos.",
     },
     loadError: "Part of your subscription could not be loaded. Reload the page.",
@@ -584,9 +584,12 @@ export const en: Messages = {
       pace: { trial: "A trial", starter: "About 3 a week", pro: "More than one a day" },
       both: "You get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
       terms:
-        "Secure payment by Stripe, invoices in your name or your company's. Cancel whenever you want. Under 18? A parent has to choose the plan and pay.",
-      choose: "Choose",
-      busy: "Opening…",
+        "{{#payments}}Secure{{/payments}}{{^payments}}When they open: secure{{/payments}} payment by Stripe, invoices in your name or your company's. Cancel whenever you want. Under 18? A parent has to choose the plan and pay.",
+      choose: "{{#payments}}Choose{{/payments}}{{^payments}}Notify me{{/payments}}",
+      busy: "{{#payments}}Opening…{{/payments}}{{^payments}}One moment…{{/payments}}",
+      // The line a customer leaves us, then what they read once it has arrived.
+      wish: "Tell me when {plan} opens.",
+      noted: "Noted. We will write to the address of your account when it opens.",
     },
     manage: {
       busy: "Opening…",
@@ -648,24 +651,24 @@ export const en: Messages = {
     planAria: "{plan} plan",
     reasons: {
       no_subscription: {
-        title: "Choose a plan to start this video.",
+        title: "{{#payments}}Choose a plan to start this video.{{/payments}}{{^payments}}Plans open soon.{{/payments}}",
         description:
           "Your campaign is ready. A plan runs the full analysis and delivers up to {clips} clips per video, downloadable as MP4.",
-        action: "Continue to payment",
-        support: "Secure payment by Stripe. Cancel at any time.",
+        action: "{{#payments}}Continue to payment{{/payments}}{{^payments}}Notify me{{/payments}}",
+        support: "{{#payments}}Secure payment by Stripe. Cancel at any time.{{/payments}}{{^payments}}Nothing to pay today.{{/payments}}",
       },
       trial_used: {
         title: "Your trial video has already been used.",
-        description: "To analyse more videos and download your clips, upgrade to Starter.",
-        action: "Upgrade to Starter",
-        support: "Secure payment by Stripe. Cancel at any time.",
+        description: "To analyse more videos and download your clips, {{#payments}}upgrade to Starter{{/payments}}{{^payments}}you need Starter, which opens soon{{/payments}}.",
+        action: "{{#payments}}Upgrade to Starter{{/payments}}{{^payments}}Notify me{{/payments}}",
+        support: "{{#payments}}Secure payment by Stripe. Cancel at any time.{{/payments}}{{^payments}}Nothing to pay today.{{/payments}}",
       },
       upgrade_required: {
-        title: "Download your clip with Starter.",
+        title: "{{#payments}}Download your clip with Starter.{{/payments}}{{^payments}}Downloads open soon.{{/payments}}",
         description:
-          "Your trial shows the clip in full, with our name on the picture. Its MP4 file is already edited, without it: with a paid plan, it downloads as soon as the payment is confirmed.",
-        action: "Unlock with Starter",
-        support: "Secure payment by Stripe. Cancel at any time.",
+          "Your trial shows the clip in full, with our name on the picture. Its MP4 file is already edited, without it: {{#payments}}with a paid plan, it downloads as soon as the payment is confirmed{{/payments}}{{^payments}}it downloads with Starter, as soon as it opens{{/payments}}.",
+        action: "{{#payments}}Unlock with Starter{{/payments}}{{^payments}}Notify me{{/payments}}",
+        support: "{{#payments}}Secure payment by Stripe. Cancel at any time.{{/payments}}{{^payments}}Nothing to pay today.{{/payments}}",
       },
       insufficient_credits: {
         title: "You have used all your clips.",
@@ -761,7 +764,7 @@ export const en: Messages = {
       too_many_empty_videos: "Your last videos gave no clip. You can start another one on {when}.",
       trial_used: "Your trial video has already been used.",
       trials_full:
-        "Today's free trials are all taken. A place opens on {when}. With a plan, you start right away.",
+        "Today's free trials are all taken. A place opens on {when}.{{#payments}} With a plan, you start right away.{{/payments}}",
       trials_closed: "Free trials are closed for the moment. Your free clip is still yours, come back soon.",
       upgrade_required: "Downloads come with the paid plans. The preview stays free.",
       clip_count_exceeded: "Your plan allows {count} clips per video at most.",

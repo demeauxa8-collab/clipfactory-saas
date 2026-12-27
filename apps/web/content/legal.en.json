@@ -437,7 +437,7 @@
               "**Your videos and what is derived from them**: the video downloaded from the YouTube link, its transcript, extracted images, the clips produced. This content may contain third parties’ personal data (voices, faces); it is your responsibility to have the right to submit it (see the [terms of use](/en/legal/terms)).",
               "**Your subscription**: plan, status, renewal dates, Stripe customer identifier. Card data is collected by Stripe, not by us.",
               "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in.",
-              "**Your messages**: what you write to us. When you report a problem from the signed-in area, we also receive the page you were on, the video or clip concerned, the error shown, the size of your screen, your language, your theme and the name of your browser."
+              "**Your messages**: what you write to us. When you report a problem, or ask to be told about a plan, from the signed-in area, we also receive the page you were on, the video or clip concerned, the error shown, the size of your screen, your language, your theme and the name of your browser."
             ]
           }
         ]

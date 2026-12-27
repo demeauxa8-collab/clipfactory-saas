@@ -44,3 +44,12 @@ test("with one version of each clip, nothing promises two", () => {
     assert.deepEqual(left, [], locale);
   }
 });
+
+test("before payments open, nothing sends somebody to pay", () => {
+  const pay = /pass(e|er) à starter|vers le paiement|débloquer|tu commences tout de suite|upgrade to starter|to payment|unlock|you start right away/i;
+  for (const [locale, written] of LANGUAGES) {
+    const said = texts(fillCopy(written, { ...LIVE, payments: true })).filter(([, text]) => pay.test(text));
+    assert.ok(said.length >= 4, `${locale}: once they are open, these sentences are there`);
+    assert.deepEqual(texts(fillCopy(written, { ...LIVE, payments: false })).filter(([, text]) => pay.test(text)), [], locale);
+  }
+});
