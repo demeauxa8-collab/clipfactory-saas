@@ -55,6 +55,12 @@ test("no address leads out of the app", () => {
   }
 });
 
+test("an address that names two pages, or two videos, still opens the sign-in page", () => {
+  const twice = (value: string) => [value, value] as unknown as string;
+  assert.equal(pageAfterSignIn({ next: twice("/app/billing") }), "/app");
+  assert.equal(pageAfterSignIn({ next: "/app/billing", video: twice("abcdefghijk") }), "/app/billing");
+});
+
 test("the video pasted on the site is waiting in the app after sign-in", () => {
   const address = "https://www.youtube.com/watch?v=abcdefghijk&list=PL123";
   for (const video of ["abcdefghijk", address, `Regarde ${address}`, "youtu.be/abcdefghijk"]) {

@@ -23,7 +23,8 @@ export type ReportScreen = {
 };
 
 export function saysSomething(message: string): boolean {
-  return message.trim().length >= REPORT_MIN;
+  // An emoji is one letter for the API, and two here.
+  return [...message.trim()].length >= REPORT_MIN;
 }
 
 /** Everything that leaves with the message. The privacy page lists it: change both. */
