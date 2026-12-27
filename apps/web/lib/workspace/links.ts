@@ -5,8 +5,15 @@ const LINK = /(?:https?:\/\/|(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/)[^\s<>"Â
 
 /** The links in what somebody pasted: an address, a list, a sentence somebody sent them. */
 export function linksIn(text: string): string[] {
-  const found = (text.match(LINK) ?? []).map((link) => withScheme(link.replace(/[.,;:!?)\]]+$/, "")));
+  const found = (text.match(LINK) ?? []).map((link) => withScheme(withoutPunctuation(link)));
   return [...new Set(found)];
+}
+
+/** The end of the sentence is not in the link. By hand: a pattern reads a long row of dots for seconds. */
+function withoutPunctuation(link: string): string {
+  let end = link.length;
+  while (end > 0 && ".,;:!?)]".includes(link[end - 1]!)) end--;
+  return link.slice(0, end);
 }
 
 /** Links are often typed without their scheme. */
