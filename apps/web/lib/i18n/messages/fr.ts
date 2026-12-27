@@ -565,7 +565,7 @@ export const fr = {
         inTurn: "Vidéos à la suite",
       },
       pace: { trial: "Un essai", starter: "Environ 3 par semaine", pro: "Plus d'un par jour" },
-      both: "Dans les deux, tu reçois des fichiers MP4 sans notre nom, et tes vidéos passent l'une après l'autre. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
+      both: "Tu reçois des fichiers MP4 sans notre nom, et tes vidéos passent l'une après l'autre. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
       terms:
         "Paiement sécurisé par Stripe, facture à ton nom ou à celui de ton entreprise. Tu résilies quand tu veux. Moins de 18 ans ? C'est à un parent de choisir le plan et de payer.",
       choose: "Choisir",
