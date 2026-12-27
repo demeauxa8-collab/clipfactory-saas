@@ -775,7 +775,7 @@ export const en: Messages = {
     },
     video_too_long: {
       title: "This video is too long.",
-      body: "Your plan accepts videos of {minutes} minutes at most. Choose a shorter video.",
+      body: "It must be {minutes} minutes long at most. Choose a shorter video.",
       bodyNoLimit: "Choose a shorter video, or a plan that accepts longer videos.",
     },
     no_clips_selected: {

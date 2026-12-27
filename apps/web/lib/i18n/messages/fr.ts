@@ -775,7 +775,7 @@ export const fr = {
     },
     video_too_long: {
       title: "Cette vidéo est trop longue.",
-      body: "Ton plan accepte des vidéos de {minutes} minutes au plus. Choisis une vidéo plus courte.",
+      body: "Elle doit durer {minutes} minutes au plus. Choisis une vidéo plus courte.",
       bodyNoLimit: "Choisis une vidéo plus courte, ou un plan qui accepte des vidéos plus longues.",
     },
     no_clips_selected: {
