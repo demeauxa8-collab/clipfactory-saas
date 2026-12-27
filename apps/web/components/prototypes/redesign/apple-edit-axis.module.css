@@ -667,7 +667,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--film-quiet);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 560;
@@ -817,19 +817,17 @@
 .opticalPlayhead > i {
   position: absolute;
   top: 24px;
-  bottom: 2px;
   left: 0;
   width: 2px;
+  /* Down to the foot of the frames: the name of the moment is written under them. */
+  height: 20px;
   border-radius: 999px;
   background: var(--signal);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--signal) 68%, transparent);
   transform: translateX(-50%);
 }
 
 .opticalPlayhead[data-focus] > i {
-  box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.88),
-    0 0 18px color-mix(in srgb, var(--signal) 80%, transparent);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.88);
 }
 
 .keyboardRange {
@@ -1019,13 +1017,14 @@
   }
 
   .dragPrompt {
-    bottom: 190px;
+    bottom: 250px;
     font-size: 0.75rem;
   }
 
   .timelineDock {
     right: 8px;
-    bottom: 52px;
+    /* The video of the app rises 88 px over the foot of the film (app-scene.module.css). */
+    bottom: 112px;
     left: 8px;
     height: 126px;
     padding: 10px 10px 8px;
@@ -1052,7 +1051,7 @@
   }
 
   .opticalAxis {
-    bottom: 179px;
+    bottom: 239px;
   }
 
   .proofSection {

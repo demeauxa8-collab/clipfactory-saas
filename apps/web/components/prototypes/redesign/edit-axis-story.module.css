@@ -830,6 +830,7 @@
   left: 20px;
   display: flex;
   flex-direction: column;
+  color: white;
 }
 
 .rankedCopy small {
@@ -1172,6 +1173,7 @@
 }
 
 .transcriptHeader small {
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
