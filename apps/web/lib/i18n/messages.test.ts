@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fillCopy } from "@/content/fill";
 import { LIVE } from "@/content/launch";
+import { PLANS } from "@/content/plans";
 import { messages } from "./messages/index";
 import { en } from "./messages/en";
 import { fr } from "./messages/fr";
@@ -51,5 +53,13 @@ test("before payments open, nothing sends somebody to pay", () => {
     const said = texts(fillCopy(written, { ...LIVE, payments: true })).filter(([, text]) => pay.test(text));
     assert.ok(said.length >= 4, `${locale}: once they are open, these sentences are there`);
     assert.deepEqual(texts(fillCopy(written, { ...LIVE, payments: false })).filter(([, text]) => pay.test(text)), [], locale);
+  }
+});
+
+test("whoever asked to be told is found by the words of ops/reports.py", () => {
+  const tool = readFileSync("../../ops/reports.py", "utf8");
+  for (const locale of ["fr", "en"] as const) {
+    const wish = messages[locale].billing.plans.wish.replace("{plan}", PLANS.starter.name);
+    assert.ok(tool.includes(`'${wish}'`), wish);
   }
 });
