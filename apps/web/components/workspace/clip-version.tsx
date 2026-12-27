@@ -9,7 +9,6 @@ import { Button } from "@/components/workspace/ui/button";
 import { useI18n } from "@/lib/i18n/client";
 import { formatLength } from "@/lib/i18n/format";
 import { openingWords, type ClipVersion } from "@/lib/workspace/clip";
-import { arriveAt } from "@/lib/workspace/morph";
 import { cn } from "@/lib/utils";
 
 /** One version of the clip: the film, how it starts, and the button that keeps it. */
@@ -52,16 +51,11 @@ export function ClipVersionFilm({
   className?: string;
 }) {
   const { t } = useI18n();
-  const frame = React.useRef<HTMLDivElement>(null);
-  // The still of a list is the first film, smaller: it grows from there.
-  React.useLayoutEffect(() => {
-    if (version.number === 1) arriveAt(clipId, frame.current);
-  }, [clipId, version.number]);
   const name = alone ? title : `${title}, ${t("ws.bench.version", { number: version.number }).toLowerCase()}`;
   return (
     <section aria-label={name} data-version={version.number} className={cn("group/film", className)}>
       <div
-        ref={frame}
+        data-film
         className={cn(
           "rounded-lg ring-offset-2 ring-offset-background transition-[opacity,box-shadow] duration-150 ease-out",
           kept && !alone && "ring-2 ring-primary",

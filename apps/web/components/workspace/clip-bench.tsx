@@ -20,7 +20,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength } from "@/lib/i18n/format";
 import { useEvent } from "@/lib/use-event";
 import { clipTimeOf, segmentsOf, sourcePosition, type ClipDetail, type ClipRow } from "@/lib/workspace/clip";
-import { leaveFrom } from "@/lib/workspace/morph";
+import { arriveAt, leaveFrom } from "@/lib/workspace/morph";
 
 export type ClipNav = {
   back: string;
@@ -116,7 +116,7 @@ export function ClipBench({
     }
     const href = key === "escape" ? nav.back : key === "j" ? nav.next : key === "k" ? nav.previous : null;
     if (!href) return;
-    if (key === "escape") leaveFrom(clip.id, films[0]?.current);
+    if (key === "escape") leaveFrom(clip.id, films[(decision.kept ?? 1) - 1]?.current);
     router.push(href as Route);
   });
   React.useEffect(() => {
@@ -202,7 +202,7 @@ export function ClipBench({
                   />
                 </div>
               )}
-              <Films first={active} onShow={show}>
+              <Films clipId={clip.id} first={active} onShow={show}>
                 {versions.map((version, index) => (
                   <ClipVersionFilm
                     key={version.number}
@@ -357,10 +357,12 @@ export function ClipBench({
 
 /** The versions side by side; on a phone, one after the other under the thumb. */
 function Films({
+  clipId,
   first,
   onShow,
   children,
 }: {
+  clipId: string;
   /** The version the page opens on: the one that was kept. */
   first: number;
   /** The version that a swipe brought to the middle. */
@@ -374,11 +376,14 @@ function Films({
   // would move the page too.
   React.useLayoutEffect(() => {
     const row = ref.current;
-    const film = row?.children[start - 1]?.getBoundingClientRect();
+    const film = row?.children[start - 1];
     if (!row || !film) return;
+    const place = film.getBoundingClientRect();
     const room = row.getBoundingClientRect();
-    row.scrollLeft += film.left + film.width / 2 - (room.left + room.width / 2);
-  }, [start]);
+    row.scrollLeft += place.left + place.width / 2 - (room.left + room.width / 2);
+    // The still of a list is this film, smaller: it grows from there, once it is in its place.
+    arriveAt(clipId, film.querySelector<HTMLElement>("[data-film]"));
+  }, [clipId, start]);
   React.useEffect(() => {
     const row = ref.current;
     if (!row) return;
