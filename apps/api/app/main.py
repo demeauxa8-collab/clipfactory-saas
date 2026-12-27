@@ -28,6 +28,7 @@ from .routers import (
     me,
     media,
     public,
+    reports,
     series,
 )
 from .services import analytics
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     app.include_router(clips.router)
     app.include_router(media.router)
     app.include_router(feedback.router)
+    app.include_router(reports.router)
     app.include_router(billing.router)
     app.include_router(events.router)
     app.include_router(admin.router)

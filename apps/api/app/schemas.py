@@ -4,7 +4,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StringConstraints,
+)
 
 JobStatus = Literal[
     "queued",
@@ -313,6 +320,60 @@ class Feedback(BaseModel):
     kind: FeedbackKind
     note: str | None
     created_at: datetime
+
+
+# =============================================================
+# Reports
+# =============================================================
+
+
+def _storable(said: object) -> object:
+    """Without what PostgreSQL refuses to keep: a NUL, or the half of an emoji cut in two."""
+    if isinstance(said, str):
+        return said.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    return said
+
+
+ShortWord = Annotated[str, StringConstraints(max_length=40), BeforeValidator(_storable)]
+ShownError = Annotated[str, StringConstraints(max_length=200), BeforeValidator(_storable)]
+
+
+class ReportScene(BaseModel):
+    """What the screen was like, as the browser of the customer tells it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    width: int | None = Field(default=None, ge=0, le=100_000)
+    height: int | None = Field(default=None, ge=0, le=100_000)
+    locale: ShortWord | None = None
+    theme: ShortWord | None = None
+    error: ShownError | None = None
+    version: ShortWord | None = None
+
+
+class ReportCreate(BaseModel):
+    """Something is wrong, said by a customer. Anything else is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    message: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=3, max_length=2000),
+        BeforeValidator(_storable),
+    ]
+    # The path alone: what follows a "?" may open a session, and has no place here.
+    page: Annotated[
+        str,
+        StringConstraints(pattern=r"^/[^?#\s]*$", max_length=200),
+        BeforeValidator(_storable),
+    ]
+    clip_id: UUID | None = None
+    job_id: UUID | None = None
+    seen: ReportScene | None = None
+
+
+class ReportReceived(BaseModel):
+    received: Literal[True] = True
 
 
 # =============================================================

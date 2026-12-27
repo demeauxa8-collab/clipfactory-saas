@@ -34,6 +34,7 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 | POST | `/series` | `SeriesCreate` | `SeriesOut` (ordered jobs) | 10/min |
 | GET | `/series/{id}` | — | `SeriesOut` (ordered jobs) | — |
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
+| POST | `/reports` | `ReportCreate` | 201 `{ "received": true }` ; 429 `too_many_reports` au-delà de 20 par compte sur 24 heures | 6/min |
 | GET | `/clips/posters?ids=…` | — | `{ posters: [{ clip_id, poster_url, other_url }], expires_in_seconds }` (signed stills of up to 100 clips, TTL 1 h; `other_url`: the still of the version that is not in use, `null` when there is one version) | — |
 | GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
@@ -102,6 +103,28 @@ everything is written on the clips, in all their versions. An unknown one is ref
 422 before the video exists. Without it, `Job.look` is null and the worker takes its
 default, `DEFAULT` in `apps/worker/app/pipeline/tracks/looks.py`: send the look that is
 shown as chosen. Only the editor (`SELECTION_METHOD=v4`) writes in a look.
+
+### ReportCreate
+
+« Signaler un problème ». Anything else is refused with 422.
+
+```json
+{
+  "message": "string (3 to 2000 characters, blanks around it not counted)",
+  "page": "/app/jobs/… (the path alone, max 200: no '?' and no '#')",
+  "clip_id": "uuid, optional",
+  "job_id": "uuid, optional",
+  "seen": {
+    "width": 390, "height": 844, "locale": "fr", "theme": "blanc",
+    "error": "string (max 200)", "version": "string (max 40)"
+  }
+}
+```
+
+`seen` and each of its fields are optional. The browser is read in the request's header. A clip
+brings its video. A clip or a video that does not exist, or belongs to somebody else, is left out:
+the report is kept and the answer does not say so. No route reads a report back: `ops/reports.py`
+lists the new ones on the machine that runs the service.
 
 ### SeriesCreate
 
