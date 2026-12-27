@@ -24,7 +24,18 @@ export const SITE_IMAGE: Record<SiteLocale, Picture> = {
     alt: "“One link. A pro’s cut.” Next to it, a vertical clip with its captions.",
   },
 };
-export const shareImage = (path: string) => `/media/share/${path.split("/").at(-1)}.jpg`;
+
+/** The pages whose idea is drawn. The others are shared with the site's picture. */
+const DRAWN = [
+  "/clipping-ia",
+  "/clipping-tools",
+  "/guides/clipper-un-podcast",
+  "/guides/transformer-une-video-youtube-en-shorts",
+  "/guides/brief-campagne-de-clipping",
+  "/guides/gagner-de-l-argent-avec-le-clipping",
+];
+export const shareImage = (path: string) =>
+  DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;
 
 function metadata(
   locale: SiteLocale,
@@ -65,8 +76,8 @@ export function pageMetadata(
   locale: SiteLocale,
   path: string,
   meta: Meta,
-  options: { article?: boolean; languages?: Record<string, string>; picture?: string } = {},
+  options: { article?: boolean; languages?: Record<string, string> } = {},
 ): Metadata {
   const alternates = { canonical: path, ...(options.languages ? { languages: options.languages } : {}) };
-  return metadata(locale, path, meta, options.article ? "article" : "website", alternates, options.picture);
+  return metadata(locale, path, meta, options.article ? "article" : "website", alternates, shareImage(path));
 }
