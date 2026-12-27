@@ -29,7 +29,7 @@ export function Problem({ error, className }: { error: DescribedError; className
         ? { href: `/login?next=${encodeURIComponent(pathname)}`, label: t("common.signInAgain") }
         : null;
   return (
-    <span ref={line} role="alert" className={cn("block text-[13px]", !error.plans && "text-destructive", className)}>
+    <span ref={line} role="alert" className={cn("block text-[13px] [overflow-wrap:anywhere]", !error.plans && "text-destructive", className)}>
       {error.message}{" "}
       {out ? (
         <Link href={out.href as Route} className="font-medium underline underline-offset-4">
