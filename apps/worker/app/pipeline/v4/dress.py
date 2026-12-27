@@ -210,7 +210,8 @@ def bank(
             continue
         if films[shot.camera] < 2:  # seen once: a picture the show inserted, nobody listens there
             continue
-        others = [who for who in shot.crops if who not in ("?", shot.speaks)]
+        listen = shot.crops if shot.listeners is None else shot.listeners
+        others = [who for who in shot.crops if who in listen and who not in ("?", shot.speaks)]
         for k, who in enumerate(others):
             crops, alone = shot.crops[who], len(shot.crops) == 1
             crop = crops.get("close" if not alone else "medium") or next(iter(crops.values()))

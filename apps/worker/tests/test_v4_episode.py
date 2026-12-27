@@ -1,6 +1,7 @@
 """What the editor is given of a video nobody opened, and who is who in it."""
 
 import asyncio
+import copy
 from dataclasses import replace
 
 import pytest
@@ -10,6 +11,7 @@ from v4_story import material, sound_of
 from app.models import Transcript, TranscriptWord
 from app.pipeline.v4 import episode
 from app.pipeline.v4.campaign import GUEST, HOST, Campaign, Person
+from app.pipeline.v4.material import named
 
 ONE, TWO = "personne 1", "personne 2"
 LAUGH = {"from": 3.1, "to": 3.6, "what": "un rire", "force": 4, "kind": "rire"}
@@ -36,6 +38,33 @@ def test_the_measures_become_what_the_editor_reads(plans):
     assert all(face.crop.most >= face.crop.zoom and face.eyes for face in m.faces)
     assert [(s.what, s.silent) for s in m.sounds] == [("un silence", True), ("un rire", False)]
     assert m.units and m.gaps.seconds(0) >= 0
+
+
+def test_who_listens_is_seen_in_the_shot_and_is_no_passer_by(plans):
+    """A camera keeps a frame for everybody it ever filmed. In a video that moves about, the frame
+    of somebody who left shows a wall; and whoever chats behind the speaker hears nothing."""
+    words, alone, together, later = material().transcript, 10, 130, 204
+
+    def told(**changes):
+        """TWO is seen three times beside ONE, and their lips are read still the second time."""
+        given = copy.deepcopy(plans)
+        next(person for person in given["persons"] if person["id"] == TWO).update(changes)
+        return episode.lay_out(words, sound_of(words).data, [], given, None)
+
+    def listen(at, **changes):
+        return told(**changes).shot_at(at).listeners
+
+    assert listen(alone) == {ONE} and listen(together) == listen(later) == {ONE, TWO}
+    seen = next(person for person in plans["persons"] if person["id"] == TWO)["shots"]
+    gone = [shot for shot in seen if shot["from"] != told().shot_at(together).start]
+    assert listen(together, shots=gone) == {ONE} and listen(later, shots=gone) == {ONE, TWO}
+    # Never heard in the whole episode: their lips have to be seen still, and in that very shot.
+    assert listen(together, speaks=0) == {ONE, TWO} and listen(later, speaks=0) == {ONE}
+    for seconds, who in ((0.7, {ONE}), (0.9, {ONE, TWO})):
+        breath = [{"from": 130.0, "to": 130.0 + seconds}, {"from": 182.0, "to": 200.0}]
+        assert listen(together, speaks=0, quiet=breath) == who
+    assert named(told(), {TWO: "Solenne Kermadec"}).shot_at(together).listeners == {
+        ONE, "Solenne Kermadec"}
 
 
 def test_a_word_is_doubtful_only_when_the_transcription_says_so():

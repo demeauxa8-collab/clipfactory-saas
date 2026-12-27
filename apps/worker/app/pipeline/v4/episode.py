@@ -23,6 +23,7 @@ from .loudness import Gaps, Loudness
 from .material import Face, Heard, Material, frame, shot_from
 
 UNSURE = 0.35  # under this, the transcription itself doubts of its word
+STILL = 0.8  # seconds of lips that do not move in a shot: less is a breath between two words
 
 
 async def read_episode(
@@ -58,11 +59,35 @@ def lay_out(
         marks=marks,
         gaps=Gaps(transcript.words, Loudness(envelope)),
         heatmap=heatmap,
-        shots=sorted((shot_from(raw, cameras) for raw in plans["shots"]), key=lambda s: s.start),
+        shots=sorted(
+            (
+                replace(shot_from(raw, cameras), listeners=_listeners(plans["persons"], raw))
+                for raw in plans["shots"]
+            ),
+            key=lambda s: s.start,
+        ),
         faces=[_face(raw) for raw in bank(plans)],
         sounds=sorted((_heard(raw) for raw in sounds), key=lambda s: s.start),
         cameras={name: camera.get("what", name) for name, camera in cameras.items()},
         turns=[(start, end, who) for start, end, who in plans["turns"]],
+    )
+
+
+def _listeners(persons: Sequence[Mapping[str, Any]], shot: Mapping[str, Any]) -> frozenset[str]:
+    """Who can be shown listening in a shot. A camera has a frame for everybody it ever filmed:
+    where it moved, the frame of somebody who is not seen any more shows a wall. And whoever is
+    there without a word in the whole episode may be chatting behind the speaker, or be the speaker
+    seen from a side where the map did not know them: their lips have to be seen still."""
+
+    def still(person: Mapping[str, Any]) -> float:
+        both = (min(q["to"], shot["to"]) - max(q["from"], shot["from"]) for q in person["quiet"])
+        return sum(max(0.0, seconds) for seconds in both)
+
+    return frozenset(
+        person["id"]
+        for person in persons
+        if any(seen["from"] == shot["from"] for seen in person["shots"])
+        and (person["speaks"] or still(person) >= STILL)
     )
 
 

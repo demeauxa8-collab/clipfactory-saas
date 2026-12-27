@@ -125,6 +125,7 @@ class Shot:
     rows: tuple[Row, ...] = ()  # what is written in a picture of nobody
     away: dict[str, dict[str, Times]] = field(default_factory=dict)  # who -> size -> out of frame
     scene: int | None = None  # one for all the cameras of a place at a moment; None: unknown
+    listeners: frozenset[str] | None = None  # who can be shown listening in it; None: unknown
 
     def places(self, start: float, end: float) -> list[Shot | Part]:
         """Where people sit during a stretch of the shot, in order."""
@@ -311,6 +312,7 @@ def named(m: Material, names: Mapping[str, str]) -> Material:
                 ),
                 smiles=keys(shot.smiles),
                 away=keys(shot.away),
+                listeners=shot.listeners and frozenset(map(of, shot.listeners)),
             )
             for shot in m.shots
         ],

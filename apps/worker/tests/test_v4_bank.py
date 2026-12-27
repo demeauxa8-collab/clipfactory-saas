@@ -23,8 +23,9 @@ SECONDS = 200
 SIZES = {"medium": CROP, "close": CROP}
 
 
-def shot(start, end, camera, *who, scene=ROOM, speaks="Ysolde"):
-    return Shot(start, end, camera, speaks, "", {name: SIZES for name in who}, scene=scene)
+def shot(start, end, camera, *who, scene=ROOM, speaks="Ysolde", listeners=None):
+    return Shot(start, end, camera, speaks, "", {name: SIZES for name in who}, scene=scene,
+                listeners=listeners)
 
 
 # She speaks from one end to the other. The street is laid twice over her voice.
@@ -110,6 +111,18 @@ def test_the_strong_faces_are_dealt_to_the_clips_of_their_place():
     assert {name: {face.who for face in hand} for name, hand in hands.items()} == {
         "room": {"Marceau"}, "street": {"Firmin"}}
     assert hands["street"][0].id == "F2" and hands["room"][0].id == "M2"
+
+
+def test_the_map_says_who_listens_in_a_shot():
+    """A camera has a frame for everybody it ever filmed. Firmin walked past it a minute ago."""
+    def faces(listeners):
+        rows = [shot(t, t + 20, "salle", "Ysolde", "Marceau", "Firmin", listeners=listeners)
+                for t in (0, 20)]
+        return {face.who for face in dressing.bank(told(rows, ()), ((0, 30),))}
+
+    assert faces(frozenset({"Marceau"})) == {"Marceau"}
+    assert faces(frozenset()) == set()
+    assert faces(None) == {"Marceau", "Firmin"}, "nobody knows: as before"
 
 
 def test_two_who_listen_in_one_shot_are_told_apart():
