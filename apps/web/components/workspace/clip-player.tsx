@@ -70,7 +70,8 @@ export function ClipPlayer({
     return () => controller.abort();
   }, [clipId, version, attempt, t]);
 
-  const frame = "aspect-[9/16] w-full overflow-hidden rounded-(--radius-clip) bg-film text-film-foreground";
+  // Cut in one go, black ground and picture together: rounded one after the other, a light video keeps a dark edge.
+  const frame = "aspect-[9/16] w-full [clip-path:inset(0_round_var(--radius-clip))] bg-film text-film-foreground";
 
   if (state.status === "ready")
     return (

@@ -20,11 +20,18 @@ test("when the free trials of the day are taken, the person knows when a place o
   assert.equal(answer.paywall, undefined);
 });
 
-test("closed trials promise no hour", () => {
+test("closed trials promise no hour, and no plan that may not be on sale", () => {
   assert.equal(
     refused(429, "trials_full").message,
-    "Les essais gratuits sont fermés pour le moment. Avec un plan, tu commences tout de suite.",
+    "Les essais gratuits sont fermés pour le moment. Ton clip gratuit reste à toi, reviens bientôt.",
   );
+});
+
+test("a payment that is not open yet is not called a breakdown", () => {
+  assert.deepEqual(refused(422, "billing_unavailable"), { message: "Ce plan n'est pas encore disponible." });
+  assert.deepEqual(refused(502, "billing_provider_unavailable"), {
+    message: "Le paiement est momentanément indisponible. Réessaie dans quelques minutes.",
+  });
 });
 
 test("too many requests in a row still ask to slow down", () => {
