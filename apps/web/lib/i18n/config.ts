@@ -5,7 +5,7 @@ export const LOCALES = ["fr", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "fr";
 
-/** Set by whatever lets a visitor pick a language (site or app); read here. */
+/** Written by the middleware for whoever signs in from a page that is not in their browser's language. */
 export const LOCALE_COOKIE = "cf_locale";
 
 export function isLocale(value: unknown): value is Locale {
@@ -25,6 +25,13 @@ export function resolveLocale({
     if (isLocale(base)) return base;
   }
   return DEFAULT_LOCALE;
+}
+
+/** The language of a public page, told by its address; null when the address does not say. */
+export function localeOfPage(path: string): Locale | null {
+  if (/^\/en(\/|$)/.test(path)) return "en";
+  // A guide keeps one address whatever its language, and these pages follow the visitor's.
+  return /^\/(guides\/|(app|admin|auth|login)(\/|$))/.test(path) ? null : "fr";
 }
 
 /** Accept-Language tags, most preferred first (q weights, then header order). */

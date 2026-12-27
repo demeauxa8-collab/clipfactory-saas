@@ -538,6 +538,11 @@
                   "Google",
                   "Connexion avec un compte Google, si tu choisis cette option",
                   "Politique de confidentialité de Google applicable à ton compte Google"
+                ],
+                [
+                  "YouTube (Google)",
+                  "Image de la vidéo dont tu colles le lien : ton navigateur va la chercher chez YouTube, qui voit alors ton adresse IP",
+                  "Politique de confidentialité de Google"
                 ]
               ]
             }
@@ -622,6 +627,11 @@
                 [
                   "Cookie d’apparence (« cf_app_theme »)",
                   "Retenir le thème que tu as choisi pour ton espace connecté.",
+                  "Un an"
+                ],
+                [
+                  "Cookie de langue (« cf_locale »)",
+                  "Garder, dans ton espace connecté, la langue des pages que tu as lues, quand ce n’est pas celle de ton navigateur.",
                   "Un an"
                 ],
                 [
