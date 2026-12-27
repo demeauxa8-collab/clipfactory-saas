@@ -124,7 +124,8 @@ export const fr = {
       brief: {
         title: "Brief",
         lead: "Ce que ClipFactory lit avant de choisir les passages.",
-        allEmpty: "Le brief est vide : les passages sont choisis sans savoir pour qui.",
+        allEmpty:
+          "{{#autoCampaign}}Rien d'écrit pour l'instant. Pour chaque vidéo, on cherche qui parle et à qui les clips s'adressent, et tu peux corriger sur sa page.{{/autoCampaign}}{{^autoCampaign}}Le brief est vide : les passages sont choisis sans savoir pour qui.{{/autoCampaign}}",
       },
     },
     launch: {
@@ -346,8 +347,8 @@ export const fr = {
       body: "Rien n'a été modifié ni perdu. Réessaie ; si ça continue, écris-nous à {email}.",
       retry: "Réessayer",
       missingTitle: "Cette page n'existe pas, ou plus.",
-      missingBody: "Le lien est peut-être incomplet, ou la campagne appartient à un autre compte.",
-      missingAction: "Voir mes campagnes",
+      missingBody: "Le lien est peut-être incomplet, ou la page appartient à un autre compte.",
+      missingAction: "Voir mes vidéos",
       loading: "Chargement",
     },
   },
@@ -359,7 +360,7 @@ export const fr = {
     rendering: "Montage",
     completed: "Prêt",
     failed: "Échec",
-    canceled: "Annulé",
+    canceled: "Annulée",
     waiting: "En attente",
   },
   campaign: {
@@ -660,9 +661,9 @@ export const fr = {
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },
       upgrade_required: {
-        title: "Télécharge tes clips avec Starter.",
+        title: "Télécharge ton clip avec Starter.",
         description:
-          "Ton essai te montre les clips en entier, avec notre nom sur l'image. Les fichiers MP4 sont déjà montés, sans ce nom : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
+          "Ton essai te montre le clip en entier, avec notre nom sur l'image. Son fichier MP4 est déjà monté, sans ce nom : avec un plan payant, il se télécharge dès le paiement confirmé.",
         action: "Débloquer avec Starter",
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },
@@ -792,7 +793,7 @@ export const fr = {
     },
     video_too_long: {
       title: "Cette vidéo est trop longue.",
-      body: "Ton plan accepte des vidéos de {minutes} minutes au plus. Choisis une vidéo plus courte.",
+      body: "Elle doit durer {minutes} minutes au plus. Choisis une vidéo plus courte.",
       bodyNoLimit: "Choisis une vidéo plus courte, ou un plan qui accepte des vidéos plus longues.",
     },
     no_clips_selected: {

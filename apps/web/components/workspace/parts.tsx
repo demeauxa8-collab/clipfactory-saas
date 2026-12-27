@@ -127,6 +127,7 @@ const NOTICES = {
   wait: { icon: AlertTriangleIcon, box: "border-wait/25 bg-wait-soft", ink: "text-wait" },
   bad: { icon: AlertTriangleIcon, box: "border-destructive/25 bg-destructive-soft", ink: "text-destructive" },
   ok: { icon: CircleCheckIcon, box: "border-ok/25 bg-ok-soft", ink: "text-ok" },
+  still: { icon: CircleIcon, box: "border-border bg-surface", ink: "text-muted-foreground" },
   busy: {
     icon: LoaderCircleIcon,
     box: "border-border bg-surface",

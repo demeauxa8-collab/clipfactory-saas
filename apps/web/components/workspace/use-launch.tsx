@@ -9,6 +9,7 @@ import {
   type PaywallPlan,
   type PaywallReason,
 } from "@/components/product/paywall-dialog";
+import { useRefresh } from "@/components/workspace/refresh";
 import { apiFetch } from "@/lib/api";
 import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
@@ -29,6 +30,7 @@ export function useLaunch({
   plan: PaywallPlan | null;
 }) {
   const router = useRouter();
+  const refresh = useRefresh();
   const pathname = usePathname();
   const { locale, t } = useI18n();
   const [busy, setBusy] = React.useState(false);
@@ -56,7 +58,7 @@ export function useLaunch({
         },
       });
       router.push(`/app/${single ? "jobs" : "series"}/${created.id}` as Route);
-      router.refresh();
+      refresh();
     } catch (caught) {
       const described = describeApiError(caught, t, {
         subscriptionStatus: admission.subscriptionStatus,
