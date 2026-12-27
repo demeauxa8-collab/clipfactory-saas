@@ -19,6 +19,7 @@ pytestmark = pytest.mark.asyncio
 YES = httpx.Response(200, json={"choices": [{"message": {"content": "Yes."}}]})
 NOTHING_SAID = httpx.Response(200, json={"text": "", "words": [], "segments": []})
 KEY_SPENT = {"error": {"code": 403, "metadata": {"limit_source": "openrouter_key_limit"}}}
+NO_ROOM = {"error": {"code": 402, "metadata": {"limit_source": "openrouter_in_flight_budget"}}}
 
 
 @pytest.fixture
@@ -86,8 +87,9 @@ async def test_every_service_a_video_needs_is_asked_once(provider):
         (httpx.Response(503), False),
         (httpx.ConnectError("no route"), False),
         (httpx.ReadTimeout("slow"), False),
-        # A question it does not like is still somebody who answers.
+        # A question it does not like, or one too many, is still somebody who answers.
         (httpx.Response(400), True),
+        (httpx.Response(402, json=NO_ROOM), True),
         (httpx.Response(200, json={}), True),
     ],
 )

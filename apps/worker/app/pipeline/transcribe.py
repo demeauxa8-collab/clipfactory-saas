@@ -8,6 +8,7 @@ import re
 import tempfile
 import wave
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import suppress
 from dataclasses import asdict
 
 import httpx
@@ -15,7 +16,7 @@ import structlog
 from openai import AsyncOpenAI
 
 from ..models import JobContext, Transcript, TranscriptSentence, TranscriptWord
-from ..providers.openrouter import refusal_status
+from ..providers.openrouter import NoRoom, refusal, when_there_is_room
 from ..settings import get_settings
 from . import asr_chunks
 from .asr_languages import whisper_language
@@ -581,7 +582,10 @@ async def _ask_openrouter(
         if status == 200:  # an upstream failure is reported inside a 200 reply as well
             code = error.get("code") if isinstance(error, dict) else None
             status = code if isinstance(code, int) else 502
-        raise TranscriptionHTTPError(refusal_status(error, status))
+        refused = refusal("transcription", error, status, resp.headers.get("retry-after"))
+        if isinstance(refused, NoRoom):
+            raise refused
+        raise TranscriptionHTTPError(refused.status_code)
     usage = payload.get("usage") or {}
     log.info("transcribe.request", provider=provider, seconds=usage.get("seconds"),
              cost_usd=usage.get("cost"), generation_id=resp.headers.get("x-generation-id"))
@@ -592,7 +596,7 @@ async def hear_a_silence() -> None:
     """One second of silence, sent once: any answer says that somebody transcribes for us.
 
     It takes the road of a video's sound, to the providers a video may end up with, and
-    raises like a transcription does.
+    raises like a transcription does, but for lack of room: whoever says so is there.
     """
     settings = get_settings()
     with tempfile.NamedTemporaryFile(suffix=".wav") as sound:
@@ -604,7 +608,9 @@ async def hear_a_silence() -> None:
         sound.flush()
         audio_path = await _extract_audio(sound.name, settings.ffmpeg_bin)
     try:
-        await _ask_openrouter(audio_path, settings, None, list(dict.fromkeys(STT_PROVIDER_TRIES)))
+        with suppress(NoRoom):
+            await _ask_openrouter(
+                audio_path, settings, None, list(dict.fromkeys(STT_PROVIDER_TRIES)))
     finally:
         os.remove(audio_path)
 
@@ -613,7 +619,9 @@ async def _transcribe_openrouter(
     audio_path: str, settings: object, language: str | None = None,
     opening: bool = True, provider: str = STT_PROVIDER_TRIES[0],
 ) -> Transcript:
-    payload = await _ask_openrouter(audio_path, settings, language, [provider])
+    payload = await when_there_is_room(
+        lambda: _ask_openrouter(audio_path, settings, language, [provider])
+    )
     if provider != STT_PROVIDER_TRIES[0]:
         log.warning("transcribe.last_resort_provider", provider=provider,
                     first_choice=STT_PROVIDER_TRIES[0])

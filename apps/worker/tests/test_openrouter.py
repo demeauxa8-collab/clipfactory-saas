@@ -286,3 +286,44 @@ async def test_a_forbidden_request_stays_forbidden(monkeypatch):
     with pytest.raises(ProviderError) as error:
         await think(provider)
     assert error.value.status_code == 403 and not account_refused(error.value)
+
+
+def refused(limit_source):
+    return {"error": {"code": 402, "message": "This request would exceed your available credits",
+                      "metadata": {"limit_source": limit_source}}}
+
+
+NO_ROOM = refused("openrouter_in_flight_budget")
+
+
+@pytest.mark.parametrize("refusal", [
+    httpx.Response(402, json=NO_ROOM, headers={"retry-after": "70"}),
+    httpx.Response(200, json=NO_ROOM),
+])
+async def test_a_question_that_does_not_fit_beside_the_others_waits_for_them(monkeypatch, refusal):
+    """Seven refusals: more than any question gets as tries, and none of them costs one."""
+    provider, requests, sleeper = client(
+        monkeypatch, [refusal] * 7 + [httpx.Response(200, json=response())]
+    )
+    assert (await think(provider)).payload == {"ok": True}
+    assert len(requests) == 8 and requests[0] == requests[-1]
+    asked = float(refusal.headers.get("retry-after", openrouter.ROOM_AGAIN_SECONDS))
+    assert all(asked <= waited.args[0] <= 1.5 * asked for waited in sleeper.await_args_list)
+
+
+async def test_a_question_dearer_than_all_we_have_does_not_wait(monkeypatch):
+    provider, requests, sleeper = client(
+        monkeypatch, [httpx.Response(402, json=refused("openrouter_credits"))]
+    )
+    with pytest.raises(ProviderError) as error:
+        await think(provider)
+    assert account_refused(error.value) and len(requests) == 1
+    sleeper.assert_not_awaited()
+
+
+async def test_room_that_never_comes_is_our_account_and_not_the_video(monkeypatch):
+    monkeypatch.setattr(openrouter, "ROOM_SECONDS", 0.0)
+    provider, requests, _ = client(monkeypatch, [httpx.Response(402, json=NO_ROOM)])
+    with pytest.raises(ProviderError) as error:
+        await think(provider)
+    assert account_refused(error.value) and len(requests) == 1

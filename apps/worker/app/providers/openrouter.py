@@ -3,7 +3,11 @@ from __future__ import annotations
 import asyncio
 import base64
 import math
-from typing import Any
+import random
+import time
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from typing import Any, TypeVar
 
 import httpx
 import structlog
@@ -15,6 +19,8 @@ from .base import ImageInput, LLMCallResult, LLMProvider, ProviderError
 
 log = structlog.get_logger()
 
+T = TypeVar("T")
+
 # Ceiling for the automatic budget increase after a truncated answer.
 MAX_OUTPUT_TOKENS = 32_000
 # After an answer lost to endless thinking: one level lower, same budget.
@@ -23,13 +29,49 @@ CALMER_EFFORT = {"xhigh": "high", "high": "medium", "medium": "low"}
 OUR_CAPS = frozenset({
     "openrouter_key_limit", "openrouter_workspace_budget", "openrouter_guardrail_budget",
 })
+# With a low balance, OpenRouter holds the highest price of each question until it is paid for, and
+# refuses the next one when it does not fit beside them. That is a 402 as well, but it passes.
+IN_FLIGHT = "openrouter_in_flight_budget"
+ROOM_AGAIN_SECONDS = 5.0  # when OpenRouter does not say
+ROOM_SECONDS = 900.0  # no room for that long: the balance is too low to work
 
 
-def refusal_status(error: Any, status: Any) -> Any:
-    """402 when it is our account that cannot pay, whatever the status says."""
+class NoRoom(ProviderError):
+    """Refused because of our other questions, not because of this one."""
+
+
+def refusal(message: str, error: Any, status: Any, retry_after: str | None) -> ProviderError:
+    """What OpenRouter means. 402 when it is our account that cannot pay, whatever the status."""
     metadata = error.get("metadata") if isinstance(error, dict) else None
-    capped = isinstance(metadata, dict) and metadata.get("limit_source") in OUR_CAPS
-    return 402 if capped else status
+    limit = metadata.get("limit_source") if isinstance(metadata, dict) else None
+    try:
+        wait = float(retry_after or 0)
+    except ValueError:
+        wait = math.nan
+    if limit == IN_FLIGHT:
+        wait = wait if wait > 0 else ROOM_AGAIN_SECONDS
+        return NoRoom(message, kind="http", status_code=402, retry_after=wait)
+    return ProviderError(
+        message,
+        kind="http",
+        status_code=402 if limit in OUR_CAPS else status,
+        retry_after=min(10, max(0, wait)) if math.isfinite(wait) else None,
+    )
+
+
+async def when_there_is_room(ask: Callable[[], Awaitable[T]]) -> T:
+    """Ask, and ask again for as long as only our other questions stand in the way."""
+    give_up = time.monotonic() + ROOM_SECONDS
+    while True:
+        try:
+            return await ask()
+        except NoRoom as exc:
+            # Those refused together do not come back together.
+            wait = (exc.retry_after or ROOM_AGAIN_SECONDS) * random.uniform(1, 1.5)
+            if time.monotonic() + wait > give_up:
+                raise
+            log.info("openrouter.no_room", wait=round(wait, 1))
+            await asyncio.sleep(wait)
 
 
 def _apply_model_profile(body: dict[str, Any], model: str) -> dict[str, Any]:
@@ -89,19 +131,14 @@ class OpenRouterProvider(LLMProvider):
 
         if resp.status_code >= 400:
             try:
-                retry_after = float(resp.headers.get("retry-after", "0"))
-                retry_after = min(10, max(0, retry_after)) if math.isfinite(retry_after) else None
-            except ValueError:
-                retry_after = None
-            try:
                 error = resp.json()["error"]
             except (ValueError, KeyError, TypeError):
                 error = None
-            raise ProviderError(
+            raise refusal(
                 f"openrouter {resp.status_code}: {resp.text[:300]}",
-                kind="http",
-                status_code=refusal_status(error, resp.status_code),
-                retry_after=retry_after,
+                error,
+                resp.status_code,
+                resp.headers.get("retry-after"),
             )
 
         try:
@@ -110,22 +147,21 @@ class OpenRouterProvider(LLMProvider):
                 raise ValueError("expected a JSON object")
             if isinstance(data.get("error"), dict):
                 error = data["error"]
-                raise ProviderError(
-                    str(error.get("message", "upstream error"))[:300],
-                    kind="http",
-                    status_code=refusal_status(error, error.get("code")),
-                )
+                message = str(error.get("message", "upstream error"))[:300]
+                raise refusal(message, error, error.get("code"), resp.headers.get("retry-after"))
             return data
         except ValueError as exc:
             raise ProviderError(f"non-json response: {exc}", kind="parse") from exc
 
     async def ping(self, model: str) -> None:
-        """A few words, to know whether anybody answers. It raises like any other question."""
-        await self._post_chat({
-            "model": model,
-            "max_tokens": 16,
-            "messages": [{"role": "user", "content": "Answer with the word yes."}],
-        })
+        """A few words, to know whether anybody answers. It raises like any other question, but for
+        lack of room: whoever says so is there."""
+        with suppress(NoRoom):
+            await self._post_chat({
+                "model": model,
+                "max_tokens": 16,
+                "messages": [{"role": "user", "content": "Answer with the word yes."}],
+            })
 
     @staticmethod
     def _extract_text(data: dict[str, Any]) -> str:
@@ -175,7 +211,7 @@ class OpenRouterProvider(LLMProvider):
         cost = 0.0
         for attempt in range(attempts):
             try:
-                data = await self._post_chat(body)
+                data = await when_there_is_room(lambda: self._post_chat(body))
                 tin, tout = self._extract_usage(data)
                 total_in += tin
                 total_out += tout
