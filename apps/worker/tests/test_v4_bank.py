@@ -12,8 +12,11 @@ from v4_story import CROP, sound_of
 from app.models import Transcript, TranscriptWord
 from app.pipeline.clauses import build_clauses
 from app.pipeline.v4 import dress as dressing
+from app.pipeline.v4.cut import Cut
+from app.pipeline.v4.ideas import Idea
 from app.pipeline.v4.loudness import Gaps
 from app.pipeline.v4.material import SAME_MOMENT, Face, Material, Shot
+from app.pipeline.v4.voice import Piece, lay
 
 ROOM, STREET = 1, 2
 SECONDS = 200
@@ -107,3 +110,16 @@ def test_the_strong_faces_are_dealt_to_the_clips_of_their_place():
     assert {name: {face.who for face in hand} for name, hand in hands.items()} == {
         "room": {"Marceau"}, "street": {"Firmin"}}
     assert hands["street"][0].id == "F2" and hands["room"][0].id == "M2"
+
+
+def test_two_who_listen_in_one_shot_are_told_apart():
+    """They had one name for two faces, and the last one was shown whoever was asked for."""
+    three = [shot(t, t + 20, "table", "Ysolde", "Marceau", "Philippine") for t in (0, 20, 40)]
+    m = told(three, ())
+    faces = dressing.bank(m, ((0, 30),))
+    assert len({face.id for face in faces}) == len(faces) == 6
+    voice = lay(m, pieces := [Piece(0, 9)])
+    cut = Cut(Idea(0, "droit", "", pieces, voice, ((0, 9),)), pieces, voice)
+    for face in faces:
+        asked = {"pictures": [{"at": "1"}, {"at": "4", "show": face.id}, {"at": "6"}]}
+        assert dressing.parse(asked, m, cut, faces).pictures[1].view.who == face.who
