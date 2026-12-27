@@ -41,7 +41,7 @@ const LINES = [
   "- {{proName}}: {{proPrice}} a month, {{proClips}} clips.{{^proOpen}} Announced, not on sale yet.{{/proOpen}}",
   "- {{#trial}}Free trial: {{trialOffer}}. It is watched in full on the site, with the ClipFactory name on the picture. A file, without that name, needs a paid plan.{{/trial}}",
   "- Longest video: {{starterLongest}} on {{starterName}}, {{proLongest}} on {{proName}}{{#trial}}, {{trialLongest}} on the free trial{{/trial}}.",
-  "- Monthly, paid by card through Stripe, cancelled by the customer from the Subscription page.{{^payments}} Payments are not open yet: today every start button leads to the free clip.{{/payments}}",
+  "- Monthly, paid by card through Stripe, cancelled by the customer from the Subscription page.{{^payments}} Payments are not open yet{{#trial}}: today every start button leads to the free clip{{/trial}}.{{/payments}}",
   "",
   "## What it does not do",
   "",
