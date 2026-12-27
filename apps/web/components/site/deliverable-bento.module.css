@@ -205,18 +205,20 @@
   stroke-width: 1.8;
 }
 
+/* Said once the last check is ticked; its room is kept until then. */
 .result {
   margin: 16px 0 0;
   padding-left: 12px;
-  color: var(--muted);
+  color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  transition: color 220ms ease-out;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
 }
 
 .result[data-done] {
-  color: var(--text);
+  opacity: 1;
 }
 
 /* ── D · two versions ── */
