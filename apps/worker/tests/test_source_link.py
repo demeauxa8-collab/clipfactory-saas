@@ -99,6 +99,19 @@ async def test_a_video_that_sends_elsewhere_is_not_followed(sites, to):
 
 
 @pytest.mark.asyncio
+async def test_the_consent_page_of_youtube_does_not_refuse_the_video(sites):
+    """In Europe a visitor without cookies is sent there first, from some pages. It is not opened:
+    the download gets past it by itself."""
+    pages, _, asked = sites
+    pages[VIDEO] = f"https://consent.youtube.com/m?continue={VIDEO}&gl=FR"
+    await runner._validate_url(VIDEO)
+    assert asked == [VIDEO]
+    pages[VIDEO] = "https://consent.youtube.com.example.com/m"
+    with pytest.raises(runner.PipelineFailure):
+        await runner._validate_url(VIDEO)
+
+
+@pytest.mark.asyncio
 async def test_a_video_that_moved_on_the_same_site_is_followed(sites):
     pages, hosts, asked = sites
     short, long = "https://youtu.be/dQw4w9WgXcQ", VIDEO + "&feature=youtu.be"

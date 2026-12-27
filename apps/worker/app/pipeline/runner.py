@@ -234,6 +234,9 @@ def _public_failure(exc: Exception) -> tuple[str, str, str]:
 
 _REDIRECT_MAX_HOPS = 4
 _REDIRECT_TIMEOUT = 5.0
+# In Europe, YouTube first sends a visitor without cookies there, from some of its pages. It says
+# nothing against the video, and yt-dlp gets past it by itself.
+_CONSENT_PAGE = "https://consent.youtube.com/"
 
 
 def _host_in_whitelist(hostname: str | None) -> bool:
@@ -298,6 +301,8 @@ async def _validate_url(url: str) -> None:
                     if not location:
                         break
                     next_url = httpx.URL(current_url).join(location)
+                    if str(next_url).startswith(_CONSENT_PAGE):
+                        break
                     if next_url.scheme not in ("http", "https"):
                         raise PipelineFailure(
                             "invalid_url",
