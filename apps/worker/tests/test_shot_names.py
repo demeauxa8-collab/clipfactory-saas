@@ -123,6 +123,17 @@ def test_a_banner_names_the_one_who_is_alone_under_it():
         "le nom est écrit à l'image pendant que personne 1 y est seul")
 
 
+@pytest.mark.parametrize("short", ["Ben", "Al", "Mister K", "D.", "\N{FIRE}"])
+def test_a_name_too_short_to_be_looked_for_never_stops_a_video(short):
+    """One letter, a word people say all the time, or no letter at all: nobody can tell when it is
+    said or written, so nothing is proved by it. The page may still say who it is."""
+    banners = [(ONE, "IDRISS VALCOURT", 8.0, 12.0), (TWO, short, 14.0, 17.0)]
+    talk = interview(texts=banners)
+    assert talk.names("Idriss Valcourt", short) == {ONE: "Idriss Valcourt", TWO: ""}
+    host = {"name": short, "role": "host"}
+    assert talk.names("Idriss Valcourt", host) == {ONE: "Idriss Valcourt", TWO: short}
+
+
 def test_every_proof_can_be_read_and_checked():
     thanks = (ONE, "Merci de m'avoir invité, vraiment, ça me touche.")
     talk = interview((TWO, "Merci Idriss."), first=[thanks])
