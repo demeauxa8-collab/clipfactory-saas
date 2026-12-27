@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app import worker_status
-from app.worker_status import OUTAGE_KEY, STATUS_KEY, WorkerStatus
+from app.worker_status import ONE_ACCOUNT_SQL, OUTAGE_KEY, STATUS_KEY, WorkerStatus
 
 
 class Clock:
@@ -43,14 +43,16 @@ class Redis:
 def bench(monkeypatch):
     clock = Clock()
     redis = Redis(clock)
-    pool = SimpleNamespace(fetchval=AsyncMock(return_value=True))
+    # A video waits, and those that could not be fetched come from more than one account.
+    told = {ONE_ACCOUNT_SQL: False}
+    pool = SimpleNamespace(fetchval=AsyncMock(side_effect=lambda sql: told.get(sql, True)))
     asked = AsyncMock(return_value=False)
     monkeypatch.setattr(worker_status, "time", clock)
     monkeypatch.setattr(worker_status, "read_account", AsyncMock(return_value=None))
     monkeypatch.setattr(worker_status.DiskRoom, "is_low", AsyncMock(return_value=False))
     monkeypatch.setattr(worker_status, "provider_answers", asked)
     return SimpleNamespace(
-        clock=clock, redis=redis, asked=asked,
+        clock=clock, redis=redis, asked=asked, pool=pool, told=told,
         worker=lambda slot: WorkerStatus(redis, pool, slot=slot))
 
 
@@ -177,3 +179,39 @@ async def test_a_video_another_worker_took_says_nothing_about_the_outage(bench):
     while not await alone.turn():
         bench.clock.now += 1
     assert bench.clock.now - began == 180
+
+
+async def _pause_after(bench, worker, code):
+    began = bench.clock.now
+    await worker.finished(code)
+    while not await worker.turn():
+        bench.clock.now += 1
+    return bench.clock.now - began
+
+
+async def test_the_links_of_one_account_never_hold_the_others_more_than_a_minute(bench):
+    """Three tries of a link nobody can fetch, then the same person sends another one like it."""
+    alone, bench.told[ONE_ACCOUNT_SQL] = bench.worker(0), True
+    assert [await _pause_after(bench, alone, "source_blocked") for _ in range(6)] == [60] * 6
+
+
+async def test_when_the_links_of_two_accounts_fail_it_is_us(bench):
+    alone, bench.told[ONE_ACCOUNT_SQL] = bench.worker(0), True
+    assert await _pause_after(bench, alone, "source_blocked") == 60
+    bench.told[ONE_ACCOUNT_SQL] = False
+    assert [await _pause_after(bench, alone, "source_blocked") for _ in range(4)] == [
+        60, 180, 600, 600]
+
+
+async def test_one_account_or_not_a_provider_that_went_away_is_an_outage(bench):
+    alone, bench.told[ONE_ACCOUNT_SQL] = bench.worker(0), True
+    bench.asked.return_value = True
+    assert [await _pause_after(bench, alone, "provider_unavailable") for _ in range(3)] == [
+        60, 180, 600]
+
+
+async def test_when_nobody_can_say_whose_links_they_are_the_pauses_get_longer(bench):
+    alone = bench.worker(0)
+    bench.pool.fetchval = AsyncMock(side_effect=ConnectionError("database"))
+    assert [await _pause_after(bench, alone, "source_blocked") for _ in range(3)] == [
+        60, 180, 600]
