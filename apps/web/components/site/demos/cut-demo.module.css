@@ -48,7 +48,8 @@
 }
 
 .words [data-kept] {
-  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  /* Opaque: two highlighted lines touch, and a see-through colour would show the seam. */
+  background: color-mix(in srgb, var(--blue) 14%, var(--color-surface));
   color: var(--lit);
 }
 
