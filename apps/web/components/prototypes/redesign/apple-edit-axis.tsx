@@ -15,7 +15,7 @@ import Image from "next/image";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
 import { AppScene } from "@/components/site/app-scene";
 import { PageLanguage } from "@/components/site/page-language";
-import { usePassage } from "@/components/site/passage";
+import { clipCorner, usePassage } from "@/components/site/passage";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
@@ -396,7 +396,6 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
     top: apertureTop,
     width: apertureWidth,
     height: apertureHeight,
-    corner: mobile ? 24 : 31,
   });
   // On a phone the video of the app rises over the foot of the film.
   const phoneFoot = 96;
@@ -658,7 +657,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
                 lensWidthPx={apertureWidth}
                 lensSideMarginPx={apertureMargin}
                 lensCenterYRatio={apertureCenterYRatio}
-                lensRadiusPx={mobile ? 24 : 31}
+                lensRadiusPx={clipCorner(apertureWidth)}
                 priority
                 className={styles.heroShader}
               />
@@ -782,7 +781,6 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               width: apertureWidth,
               height: apertureHeight,
               transform: passage.frameTransform,
-              borderRadius: passage.frameCorner,
               opacity: passage.frame,
             }}
             inert={passage.arrived}
@@ -794,11 +792,11 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             initial={
               reduceMotion
                 ? false
-                : { opacity: 0, clipPath: "inset(48% 0 round 31px)" }
+                : { opacity: 0, clipPath: `inset(48% 0 round ${clipCorner(apertureWidth)}px)` }
             }
             animate={{
               opacity: 1,
-              clipPath: "inset(0% 0 round 31px)",
+              clipPath: `inset(0% 0 round ${clipCorner(apertureWidth)}px)`,
               transitionEnd: { clipPath: "none" },
             }}
             transition={{

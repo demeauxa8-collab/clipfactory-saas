@@ -127,7 +127,7 @@ export function ClipTiles({
         </li>
       ))}
       {Array.from({ length: Math.max(0, places - clips.length) }, (_, index) => (
-        <li key={index} aria-hidden="true" className="aspect-[9/16] rounded-md border border-dashed border-border" />
+        <li key={index} aria-hidden="true" className="aspect-[9/16] rounded-(--radius-clip) border border-dashed border-border" />
       ))}
     </ul>
   );
@@ -143,13 +143,13 @@ function ClipTile({ clip, stills }: { clip: Clip; stills: Stills | undefined }) 
       href={`/app/clips/${clip.id}` as Route}
       title={title}
       aria-label={`${title}, ${t(`ws.campaign.clips.${state}`).toLowerCase()}`}
-      className="group/clip relative block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group/clip relative block rounded-(--radius-clip) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Pile twice={clip.second_version !== null} open={state === "open"} other={stills?.other}>
         <span className="relative block">
           <ClipThumb
             url={stills?.shown}
-            className={cn("w-full rounded-md", refused && "opacity-35 group-hover/clip:opacity-70")}
+            className={cn("w-full rounded-(--radius-clip)", refused && "opacity-35 group-hover/clip:opacity-70")}
           />
           <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-film/90 px-1 py-0.5 text-[12px] leading-none font-medium text-film-foreground tabular-nums">
             {formatLength(clipSeconds(clip))}

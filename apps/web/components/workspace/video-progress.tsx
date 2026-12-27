@@ -112,7 +112,7 @@ export function VideoProgress({
       aria-label={t("ws.video.progress")}
       className={cn(
         "@container",
-        bare ? "border-t border-border" : "overflow-hidden rounded-md border border-border bg-surface",
+        bare ? "border-t border-border" : "overflow-hidden rounded-xl border border-border bg-surface",
       )}
     >
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3", side)}>

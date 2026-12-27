@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-transparent text-[14px] font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-transparent text-[14px] font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -16,9 +16,9 @@ const buttonVariants = cva(
         link: "px-0! text-primary underline underline-offset-4 hover:no-underline",
       },
       size: {
-        default: "h-8 px-3 max-md:h-11 max-md:px-4",
-        sm: "h-7 px-2.5 text-[13px] max-md:h-11 max-md:px-3",
-        lg: "h-10 px-4 max-md:h-11",
+        default: "h-8 px-4 max-md:h-11 max-md:px-5",
+        sm: "h-7 px-3 text-[13px] max-md:h-11 max-md:px-4",
+        lg: "h-10 px-5 max-md:h-11",
         icon: "size-8 max-md:size-11",
       },
     },

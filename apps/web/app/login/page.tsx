@@ -119,7 +119,7 @@ function TwoVersions({ title, clips }: { title: string; clips: { picture: Static
               priority
               placeholder="blur"
               sizes="(min-width: 1024px) 34vw, 45vw"
-              className="aspect-[9/16] w-full min-w-0 flex-1 rounded-lg object-cover lg:w-[min(50cqw-8px,(100cqh-76px)*0.5625)] lg:flex-none"
+              className="aspect-[9/16] w-full min-w-0 flex-1 rounded-(--radius-clip) object-cover lg:w-[min(50cqw-8px,(100cqh-76px)*0.5625)] lg:flex-none"
             />
           ))}
         </div>

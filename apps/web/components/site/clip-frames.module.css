@@ -9,7 +9,7 @@
 
 .frames i {
   aspect-ratio: 9 / 16;
-  border-radius: 3px;
+  border-radius: 5px;
   background: var(--unlit, var(--color-track));
   transition: background-color 260ms ease-out;
 }
@@ -18,8 +18,10 @@
   background: var(--lit, currentColor);
 }
 
-:global([data-waiting]) .frames i[data-lit] {
-  background: var(--unlit, var(--color-track));
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-waiting]) .frames i[data-lit] {
+    background: var(--unlit, var(--color-track));
+  }
 }
 
 .frames[data-open] i {

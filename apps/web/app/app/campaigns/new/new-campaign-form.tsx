@@ -62,7 +62,7 @@ export function NewCampaignForm() {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="mt-6 space-y-6 rounded-md border border-border bg-surface p-6 max-md:p-4"
+      className="mt-6 space-y-6 rounded-xl border border-border bg-surface p-6 max-md:p-4"
     >
       <Field id="name" label={t("ws.create.name.label")} error={nameError ? t("ws.create.name.error") : undefined}>
         <Input

@@ -154,7 +154,7 @@ function CurrentPlan({
     : [];
 
   return (
-    <section aria-label={t("billing.plan.label")} className="rounded-md border border-border bg-surface">
+    <section aria-label={t("billing.plan.label")} className="rounded-xl border border-border bg-surface">
       <div className="p-5 max-md:p-4">
         {balance !== null ? (
           <>
@@ -203,7 +203,7 @@ function ClipFrames({ left, total }: { left: number; total: number }) {
       {Array.from({ length: total }, (_, index) => (
         <span
           key={index}
-          className={cn("aspect-[9/16] w-4 rounded-[3px]", index < left ? "bg-primary" : "border border-input")}
+          className={cn("aspect-[9/16] w-4 rounded-[5px]", index < left ? "bg-primary" : "border border-input")}
         />
       ))}
     </div>
@@ -238,7 +238,7 @@ function Plans({
       {heading ? (
         <h2 className="mb-3 text-[17px] font-semibold tracking-[-0.01em]">{t("billing.plans.title")}</h2>
       ) : null}
-      <div className="overflow-hidden rounded-md border border-border bg-surface">
+      <div className="overflow-hidden rounded-xl border border-border bg-surface">
         <table className="w-full table-fixed text-left text-[14px]">
           <thead>
             <tr className="align-top">

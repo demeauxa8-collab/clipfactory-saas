@@ -77,7 +77,7 @@ export function Badge({ tone = "neutral", children }: { tone?: keyof typeof TONE
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-sm px-2 text-[12px] font-medium whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap [&_svg]:size-3.5 [&_svg]:shrink-0",
         TONES[tone],
       )}
     >
@@ -152,7 +152,7 @@ export function Notice({
   return (
     <div
       role={role}
-      className={cn("flex flex-wrap items-start gap-x-4 gap-y-3 rounded-md border p-4 text-[14px]", box)}
+      className={cn("flex flex-wrap items-start gap-x-4 gap-y-3 rounded-lg border p-4 text-[14px]", box)}
     >
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", ink)} />
       <div className="min-w-0 flex-1 basis-60">
@@ -182,7 +182,7 @@ export function Disclosure({ label, children }: { label: ReactNode; children: Re
 
 export function EmptyBox({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-md border border-dashed border-input bg-surface px-6 py-8 text-center">
+    <div className="rounded-xl border border-dashed border-input bg-surface px-6 py-8 text-center">
       <p className="text-[15px] font-semibold">{title}</p>
       {children ? (
         <p className="mx-auto mt-1 max-w-[56ch] text-[14px] leading-relaxed text-muted-foreground">{children}</p>
