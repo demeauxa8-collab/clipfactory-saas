@@ -246,8 +246,8 @@
       "id": "prix",
       "title": "{{#pricePerClip}}Pourquoi un clip coûte-t-il plus cher ici ?{{/pricePerClip}}{{^pricePerClip}}Que reçois-tu pour ce prix ?{{/pricePerClip}}",
       "blocks": [
-        "{{#pricePerClip}}Parce que ce prix couvre {{#twoVersions}}deux montages de la même histoire, avec deux débuts et deux textes, et {{/twoVersions}}la soirée que tu ne passes pas à trier. Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
-        "Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
+        "{{#pricePerClip}}Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
+        "{{#twoVersions}}Ce prix couvre deux montages de la même histoire, avec deux débuts et deux textes, et la soirée que tu ne passes pas à trier. {{/twoVersions}}Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
       ]
     },
     {

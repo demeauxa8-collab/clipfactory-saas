@@ -1,7 +1,7 @@
 // A source video as the app shows it. The API stores its link, not its title:
 // the number in the campaign and the short link are what tells videos apart.
 
-const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com"];
+const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"];
 
 /**
  * Null for a channel, a playlist, or another site: the rule of the API
@@ -14,6 +14,8 @@ export function youtubeId(source: string): string | null {
   const [first, second, ...more] = url.pathname.split("/").filter(Boolean);
   let id: string | null | undefined;
   if (url.hostname === "youtu.be") id = second ? null : first;
+  // The address bar of whoever made the video: /video/<id>/edit, /video/<id>/analytics.
+  else if (url.hostname === "studio.youtube.com") id = first === "video" ? second : null;
   else if (!YOUTUBE_HOSTS.includes(url.hostname)) return null;
   else if (url.pathname === "/watch") id = url.searchParams.get("v");
   else if (["shorts", "live", "embed"].includes(first ?? "") && more.length === 0) id = second;

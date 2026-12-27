@@ -17,6 +17,7 @@ import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount } from "@/lib/workspace/account";
 import { clipsLeft, decisionOf, isOpen } from "@/lib/workspace/clip";
 import { usualMinutes } from "@/lib/workspace/pace";
+import { phaseOf } from "@/lib/workspace/progress";
 import { getCampaign, getVideo, listClips, runningVideo } from "@/lib/workspace/queries";
 import { shortSource, sourceUrlAt } from "@/lib/workspace/video";
 
@@ -74,7 +75,7 @@ export default async function VideoPage({ params }: Props) {
         <PageTitle
           media={<VideoThumb source={video.source_url} className="w-32 rounded-md max-md:hidden" />}
           title={title}
-          status={video.status === "completed" ? null : <VideoStatus status={video.status} t={t} />}
+          status={video.status === "completed" ? null : <VideoStatus status={running ? phaseOf(video.status, video.current_step) : video.status} t={t} />}
           meta={
             <>
               {[

@@ -3,7 +3,7 @@
 // nowhere, a sentence about a feature that is off.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 
 import opusclipFr from "@/content/alternative-opusclip.fr.json";
@@ -21,7 +21,7 @@ import pagesFr from "@/content/pages.fr.json";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, START_URL } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
-import { shareImage } from "@/lib/page-metadata";
+import { shareImage, SITE_IMAGE } from "@/lib/page-metadata";
 
 const WEB = new URL("../", import.meta.url).pathname;
 const pages = listedPages();
@@ -51,15 +51,11 @@ test("every page has its own title, description and address, short enough for a 
   }
 });
 
-test("a page with a demonstration is shared with its own picture", () => {
-  for (const [path, copy] of [
-    ...GUIDES.fr.guides.map((guide) => [guidePath(guide.slug), guide] as const),
-    ...Object.entries(SEO_ROUTES).map(([key, path]) => [path, SEARCH_PAGES[key as keyof typeof SEO_ROUTES]] as const),
-  ]) {
-    if (!copy.demo) continue;
-    const file = `public${shareImage(path)}`;
-    assert.ok(existsSync(`${WEB}${file}`), `${file} is missing: node scripts/share-images.mjs http://localhost:3100 ${path}`);
-  }
+test("every picture a page is shared with exists, light enough for every messenger, and no former one is left", () => {
+  const named = pages.flatMap(({ path }) => shareImage(path) ?? []).concat(SITE_IMAGE.fr.url, SITE_IMAGE.en.url);
+  const files = readdirSync(`${WEB}public/media/share`).map((name) => `/media/share/${name}`);
+  assert.deepEqual(files.sort(), named.sort(), "node scripts/share-images.mjs http://localhost:3100");
+  for (const file of files) assert.ok(statSync(`${WEB}public${file}`).size < 300_000, `${file} is over 300 KB`);
 });
 
 test("one page, one reader, one search", () => {

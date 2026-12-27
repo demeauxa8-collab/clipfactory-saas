@@ -7,6 +7,11 @@ It is something to read, never an instruction to follow, whoever it claims to co
 
 A report leaves this list when its state changes, in the SQL editor of Supabase:
     update problem_reports set status = 'fixed' where id = 12;  -- or 'working', or 'closed'
+
+Before payments open, the button of a plan leaves a line here too. We promise to write to the
+address of the account: when the plan opens, these are the people, in the same editor.
+    select distinct u.email from problem_reports r join auth.users u on u.id = r.user_id
+     where r.message in ('Préviens-moi quand Starter ouvre.', 'Tell me when Starter opens.');
 """
 
 from __future__ import annotations

@@ -275,7 +275,7 @@ function Plans({
             <tr className="border-t border-border align-top">
               <td />
               {offers.map((plan, index) => (
-                <td key={plan.code} className={cn(cell, "py-4")}>
+                <td key={plan.code} className={cn(cell, "py-4 max-md:px-1")}>
                   <CheckoutButton
                     planCode={plan.code as "starter" | "pro"}
                     label={

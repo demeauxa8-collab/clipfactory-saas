@@ -22,6 +22,8 @@ test("a text without a link gives nothing", () => {
 test("only a known site gets its scheme back", () => {
   assert.equal(withScheme(" m.youtube.com/live/abcdefghijk "), "https://m.youtube.com/live/abcdefghijk");
   assert.equal(withScheme("un titre"), "un titre");
+  // Part of the address bar, without what the browser adds to a whole one.
+  assert.deepEqual(linksIn("studio.youtube.com/video/abcdefghijk/edit"), ["https://studio.youtube.com/video/abcdefghijk/edit"]);
 });
 
 test("one video is taken out of what was pasted, a channel or a list of videos is not", () => {

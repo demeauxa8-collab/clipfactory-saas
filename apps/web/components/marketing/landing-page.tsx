@@ -9,6 +9,7 @@ import {
 } from "@/components/marketing/json-ld";
 import { AppleEditAxis } from "@/components/prototypes/redesign/apple-edit-axis";
 import { getLanding, type Locale } from "@/content";
+import { SITE_IMAGE } from "@/lib/page-metadata";
 import { SITE } from "@/lib/site";
 
 // The marketing home exists once per language: "/" (French, master) and "/en".
@@ -36,11 +37,14 @@ export function landingMetadata(locale: Locale): Metadata {
       siteName: SITE.name,
       locale: OG_LOCALE[locale],
       type: "website",
-      // A page-level openGraph replaces the layout's, so the shared card
-      // image is restated here (app/opengraph-image only reaches "/").
-      images: [
-        { url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name },
-      ],
+      // A page-level openGraph or twitter replaces the layout's, which is in French.
+      images: [SITE_IMAGE[locale]],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: copy.meta.title,
+      description: copy.meta.description,
+      images: [SITE_IMAGE[locale]],
     },
   };
 }

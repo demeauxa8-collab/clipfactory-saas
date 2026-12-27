@@ -7,9 +7,35 @@ import { SITE } from "@/lib/site";
 
 type Meta = { title: string; description: string };
 
-/** The site's own picture, and the one a page with a demonstration gets from scripts/share-images.mjs. */
-export const SITE_IMAGE = "/opengraph-image";
-export const shareImage = (path: string) => `/media/share/${path.split("/").at(-1)}.jpg`;
+type Picture = { url: string; width: number; height: number; alt: string };
+
+/** The site's own picture, one per language. Every picture of a page comes from scripts/share-images.mjs. */
+export const SITE_IMAGE: Record<SiteLocale, Picture> = {
+  fr: {
+    url: "/media/share/clipfactory.jpg",
+    width: 1200,
+    height: 630,
+    alt: "« Un lien. Le montage d’un pro. » À côté, un clip vertical avec ses sous-titres.",
+  },
+  en: {
+    url: "/media/share/clipfactory-en.jpg",
+    width: 1200,
+    height: 630,
+    alt: "“One link. A pro’s cut.” Next to it, a vertical clip with its captions.",
+  },
+};
+
+/** The pages whose idea is drawn. The others are shared with the site's picture. */
+const DRAWN = [
+  "/clipping-ia",
+  "/clipping-tools",
+  "/guides/clipper-un-podcast",
+  "/guides/transformer-une-video-youtube-en-shorts",
+  "/guides/brief-campagne-de-clipping",
+  "/guides/gagner-de-l-argent-avec-le-clipping",
+];
+export const shareImage = (path: string) =>
+  DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;
 
 function metadata(
   locale: SiteLocale,
@@ -17,11 +43,11 @@ function metadata(
   meta: Meta,
   type: "website" | "article",
   alternates: Metadata["alternates"],
-  picture = SITE_IMAGE,
+  picture?: string,
 ): Metadata {
   const title = `${meta.title} · ${SITE.name}`;
   // Page-level openGraph and twitter replace the layout's: the image is restated.
-  const image = { url: picture, width: 1200, height: 630, alt: picture === SITE_IMAGE ? SITE.name : meta.title };
+  const image = picture ? { url: picture, width: 1200, height: 630, alt: meta.title } : SITE_IMAGE[locale];
   return {
     title: meta.title,
     description: meta.description,
@@ -50,8 +76,8 @@ export function pageMetadata(
   locale: SiteLocale,
   path: string,
   meta: Meta,
-  options: { article?: boolean; languages?: Record<string, string>; picture?: string } = {},
+  options: { article?: boolean; languages?: Record<string, string> } = {},
 ): Metadata {
   const alternates = { canonical: path, ...(options.languages ? { languages: options.languages } : {}) };
-  return metadata(locale, path, meta, options.article ? "article" : "website", alternates, options.picture);
+  return metadata(locale, path, meta, options.article ? "article" : "website", alternates, shareImage(path));
 }

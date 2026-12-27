@@ -11,6 +11,7 @@ import { ClipTexts } from "@/components/workspace/clip-texts";
 import { ClipVersionFilm } from "@/components/workspace/clip-version";
 import { DownloadClip } from "@/components/workspace/download-clip";
 import { ButtonLink } from "@/components/workspace/parts";
+import { Problem } from "@/components/workspace/problem";
 import { ReportProblem } from "@/components/workspace/report-problem";
 import { PageHeader } from "@/components/workspace/shell";
 import { SourceStrip } from "@/components/workspace/source-strip";
@@ -180,11 +181,7 @@ export function ClipBench({
                   ? t(alone ? "ws.bench.keptLineAlone" : "ws.bench.keptLine", { number: decision.kept ?? 1 })
                   : t(alone ? "ws.bench.noneLineAlone" : "ws.bench.noneLine")}
             </p>
-            {choice.error ? (
-              <p role="alert" className="mt-1 text-[13px] text-destructive">
-                {choice.error}
-              </p>
-            ) : null}
+            {choice.error ? <Problem error={choice.error} className="mt-1" /> : null}
           </div>
 
           <div className="min-w-0 @min-[960px]:row-span-2 @min-[960px]:row-start-1">
@@ -358,7 +355,7 @@ export function ClipBench({
         {state === "kept" ? (
           <div className="sticky bottom-0 z-20 flex gap-2 border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] @min-[960px]:hidden">
             <div className="min-w-0 flex-1">{file}</div>
-            {next}
+            {next ? <div className="flex shrink-0">{next}</div> : null}
           </div>
         ) : null}
       </main>

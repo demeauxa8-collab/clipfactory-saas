@@ -9,7 +9,8 @@ for it. After an outage (the provider, our connection, a platform that turns our
 away) the next one waits a little longer each time: one customer's video tests the way,
 the others stay queued instead of failing one after the other. A provider that went away is
 asked first, with a question of a few words (provider_probe.py): no video leaves before it
-answers.
+answers. Links nobody can fetch are an outage when they come from two accounts: those of a single
+one may all be bad, and the others wait a minute for each try, never ten.
 
 Beside other workers (side_by_side.py) an outage is still one: the worker that met it says so
 in Redis, and the others wait with it.
@@ -53,6 +54,15 @@ OUTAGES = frozenset({"provider_unavailable", "network_unavailable", "source_bloc
 # Of these, the ones a question to the provider can say are over.
 PROBED = OUTAGES - {"source_blocked"}
 PROBE_EVERY_SECONDS = 60.0
+
+# Whether all we failed to fetch, since a video was last delivered, comes from one account.
+ONE_ACCOUNT_SQL = """
+    select count(distinct user_id) = 1 from jobs
+     where (status = 'queued' and retry_count > 0)
+        or (status = 'failed' and error_code = 'source_blocked' and finished_at > greatest(
+              now() - interval '1 hour',
+              (select max(finished_at) from jobs where status = 'completed')))
+"""
 
 
 @dataclass(frozen=True)
@@ -160,16 +170,26 @@ class WorkerStatus:
             self._outages = 0
         if error_code not in OUTAGES:
             return
-        pause = PAUSES_AFTER_OUTAGE_SECONDS[
-            min(self._outages, len(PAUSES_AFTER_OUTAGE_SECONDS) - 1)
-        ]
-        self._outages += 1
+        if error_code == "source_blocked" and await self._from_one_account():
+            pause = PAUSES_AFTER_OUTAGE_SECONDS[0]
+        else:
+            pause = PAUSES_AFTER_OUTAGE_SECONDS[
+                min(self._outages, len(PAUSES_AFTER_OUTAGE_SECONDS) - 1)
+            ]
+            self._outages += 1
         self._resume_at = time.monotonic() + pause
         self._ask_first = self._away = error_code in PROBED
         self._next_check = 0.0
         log.error("worker.paused", reason=error_code, seconds=pause)
         await self._wait_together()
         await self._publish()
+
+    async def _from_one_account(self) -> bool:
+        try:
+            return await self._pool.fetchval(ONE_ACCOUNT_SQL)
+        except Exception as exc:
+            log.warning("worker.queue_check.error", error_type=type(exc).__name__)
+            return False
 
     async def _wait_together(self) -> None:
         """The first worker that meets an outage says so until it is over. The others follow it,

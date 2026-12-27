@@ -670,7 +670,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               ) : null}
             </motion.div>
 
-            <motion.div className={styles.stageFront} style={{ opacity: passage.written }} inert={passage.arrived}>
+            <motion.div className={styles.stageFront} style={{ opacity: passage.written }} inert={passage.faded}>
           <motion.div
             ref={heroCopyRef}
             className={styles.heroCopy}

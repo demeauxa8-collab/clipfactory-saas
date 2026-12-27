@@ -3,10 +3,11 @@
 import * as React from "react";
 import useSWR from "swr";
 import { CheckIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
+import { Problem } from "@/components/workspace/problem";
 import { useCatchUp, useReturns } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { describeWait, type JobWaiting } from "@/lib/job-wait";
@@ -15,6 +16,8 @@ import { isBehind, type Progress } from "@/lib/workspace/follow";
 import { phaseOf, PHASES, stepText } from "@/lib/workspace/progress";
 
 const POLL_INTERVAL_MS = 5000;
+/** Behind another tab, only the title of this one is seen. */
+const POLL_HIDDEN_MS = 30_000;
 // SWR's own retries back off to twenty minutes: long after we are back, the page would not know.
 const RETRY_INTERVAL_MS = 10000;
 
@@ -23,6 +26,30 @@ type JobView = {
   clips: unknown[];
   waiting: JobWaiting | null;
 };
+
+/** One function for all: given a new one, SWR starts its count again. Nothing is left to ask about a video that is over. */
+function untilNext(latest?: JobView): number {
+  if (latest && !RUNNING_STATUSES.has(latest.job.status)) return 0;
+  return document.hidden ? POLL_HIDDEN_MS : POLL_INTERVAL_MS;
+}
+
+/** People go elsewhere while a video is made: the title of the tab tells them it is over, until they come back. */
+function useNewsInTab(news: string | null) {
+  React.useEffect(() => {
+    if (!news || !document.hidden) return;
+    const title = document.title;
+    const back = () => {
+      // The page read again has its own title: the video may have found its name meanwhile.
+      if (document.title === news) document.title = title;
+    };
+    document.title = news;
+    document.addEventListener("visibilitychange", back, { once: true });
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      back();
+    };
+  }, [news]);
+}
 
 /**
  * Live state of one running video, from the statuses and steps the worker
@@ -55,7 +82,8 @@ export function VideoProgress({
     `/jobs/${videoId}`,
     (path: string) => apiFetch<JobView>(path),
     {
-      refreshInterval: POLL_INTERVAL_MS,
+      refreshInterval: untilNext,
+      refreshWhenHidden: true,
       onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
       },
@@ -75,16 +103,17 @@ export function VideoProgress({
     if (returns > 0) void mutate();
   }, [returns, mutate]);
   const missed = useCatchUp(isBehind(shown, read), `${status} ${step} ${ready}`) && ended;
+  useNewsInTab(ended ? (ready > 0 ? t("ws.video.tabReady", { count: ready }) : t("ws.video.tabStopped")) : null);
 
   const [canceling, setCanceling] = React.useState(false);
-  const [cancelError, setCancelError] = React.useState<string | null>(null);
+  const [cancelError, setCancelError] = React.useState<DescribedError | null>(null);
   async function cancel() {
     setCanceling(true);
     setCancelError(null);
     try {
       await apiFetch(`/jobs/${videoId}/cancel`, { method: "POST" });
     } catch (caught) {
-      setCancelError(describeApiError(caught, t).message);
+      setCancelError(describeApiError(caught, t));
     }
     await mutate();
     setCanceling(false);
@@ -132,11 +161,7 @@ export function VideoProgress({
           </Button>
         ) : null}
       </div>
-      {cancelError ? (
-        <p role="alert" className={cn("pb-3 text-[14px] text-destructive", side)}>
-          {cancelError}
-        </p>
-      ) : null}
+      {cancelError ? <Problem error={cancelError} className={cn("pb-3 text-[14px]", side)} /> : null}
       <ol className="grid grid-cols-6 border-t border-border">
         {PHASES.map((key, index) => {
           const state = ended || index < active ? "done" : index === active ? "active" : "pending";

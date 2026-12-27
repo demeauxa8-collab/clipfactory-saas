@@ -126,7 +126,8 @@ export function PaywallDialog({
               if (opensBilling) router.push("/app/billing");
               else void billing.checkout(plan.code);
             }}
-            disabled={billing.busy !== null || billing.noted}
+            aria-disabled={billing.off}
+            className="aria-disabled:opacity-50"
           >
             {billing.busy ? t("billing.plans.busy") : t(`${copy}.action`)}
           </Button>

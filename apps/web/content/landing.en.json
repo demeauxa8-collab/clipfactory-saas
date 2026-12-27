@@ -117,7 +117,7 @@
   "deliverable": {
     "titleA": "You get a finished clip.",
     "titleB": "Not a rough draft.",
-    "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}. You choose, you download, you post.",
+    "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}.{{#payments}} You choose, you download, you post.{{/payments}}{{^payments}}{{#twoVersions}} You keep the one you like.{{/twoVersions}}{{/payments}}",
     "cards": [
       {
         "title": "Framed on whoever is speaking",
@@ -327,7 +327,7 @@
     "ready": {
       "eyebrow": "Quality checks passed",
       "title": "Your clips are ready{{#twoVersions}}, each in two versions{{/twoVersions}}",
-      "body": "{{#twoVersions}}Watch both, keep the one you like{{/twoVersions}}{{^twoVersions}}Watch them{{/twoVersions}} and download the file.",
+      "body": "{{#twoVersions}}Watch both, keep the one you like{{/twoVersions}}{{^twoVersions}}Watch them{{/twoVersions}}{{#payments}} and download the file{{/payments}}.",
       "action": "Open the clips"
     },
     "empty": {
@@ -430,7 +430,7 @@
         "meter": "Made to measure"
       }
     ],
-    "rule": "Prices include all taxes. Paid by card every month, and you stop whenever you want.",
+    "rule": "Prices include all taxes. {{#payments}}Paid by card every month, and you stop whenever you want.{{/payments}}{{^payments}}It will be by card, every month, and you will stop whenever you want.{{/payments}}",
     "notIncluded": "not included",
     "agencySubject": "ClipFactory Agency plan"
   },
@@ -467,7 +467,7 @@
       },
       {
         "q": "What is in the delivered file?",
-        "a": "A vertical MP4, 1080 × 1920, with burned-in captions and no watermark.{{#topTexts}} ClipFactory also suggests titles for the top of the clip: copy the one you like.{{/topTexts}}"
+        "a": "A vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} ClipFactory also suggests titles for the top of the clip: copy the one you like.{{/topTexts}}"
       },
       {
         "q": "What if the analysis fails?",

@@ -7,8 +7,8 @@
     "eyebrow": "Legal",
     "titleA": "Legal notice",
     "titleB": "",
-    "updated": "Last updated: 21 December 2026",
-    "updatedIso": "2026-12-21",
+    "updated": "Last updated: 27 December 2026",
+    "updatedIso": "2026-12-27",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -337,7 +337,7 @@
         "id": "cancellation",
         "title": "7. Term and cancellation",
         "blocks": [
-          "The subscription has no minimum term. **The Customer can cancel at any time** from the Billing page of their account, which opens the Stripe customer portal. Cancellation takes effect at the end of the current monthly period: until then the Customer keeps their plan and the clips they have left; after that they are not charged again and can no longer start a video. Clips already delivered can still be downloaded for the period given in the [privacy policy](/en/legal/privacy).",
+          "The subscription has no minimum term. **The Customer can cancel at any time** from the Subscription page of their account, which opens the Stripe customer portal. Cancellation takes effect at the end of the current monthly period: until then the Customer keeps their plan and the clips they have left; after that they are not charged again and can no longer start a video. Clips already delivered can still be downloaded for the period given in the [privacy policy](/en/legal/privacy).",
           "No pro-rata refund is made for the period already started, subject to the Customer’s statutory rights. The Seller may terminate the subscription for serious breach of the [terms of use](/en/legal/terms)."
         ]
       },

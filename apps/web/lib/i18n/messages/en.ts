@@ -173,6 +173,9 @@ export const en: Messages = {
       launched: "Started {when}",
       progress: "Progress",
       leave: "You can close the page, it goes on without you.",
+      // The title of the tab, for whoever is on another one.
+      tabReady: { one: "Your clip is ready", other: "Your clips are ready" },
+      tabStopped: "Your video stopped",
       usual: "It usually takes about {minutes} minutes, even if you close the page.",
       next: "You can start the next one as soon as it is done.",
       lost: "Live updates are down. Showing the last known state; retrying on its own.",
@@ -547,7 +550,7 @@ export const en: Messages = {
     },
     trialUsed: {
       title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}",
-      lead: "Your trial is used. With a plan you download your clips and start more videos.",
+      lead: "You have sent your free video. With a plan you download your clips and start more videos.",
     },
     none: { title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}", lead: "No commitment: cancel whenever you want." },
     ended: {
@@ -579,7 +582,7 @@ export const en: Messages = {
         clips: "Clips a month",
         pace: "Pace",
         length: "Length of a video",
-        inTurn: "Videos in a row",
+        inTurn: "Videos queued at once",
       },
       pace: { trial: "A trial", starter: "About 3 a week", pro: "More than one a day" },
       both: "You get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
@@ -589,7 +592,8 @@ export const en: Messages = {
       busy: "{{#payments}}Opening…{{/payments}}{{^payments}}One moment…{{/payments}}",
       // The line a customer leaves us, then what they read once it has arrived.
       wish: "Tell me when {plan} opens.",
-      noted: "Noted. We will write to the address of your account when it opens.",
+      noted: "Noted.",
+      notedHow: "We will write to the address of your account when it opens.",
     },
     manage: {
       busy: "Opening…",

@@ -327,7 +327,7 @@
       },
       {
         "title": "The subscription",
-        "body": "{{#payments}}Paid by card every month through Stripe, with an invoice in your name or your company’s. Stop whenever you want from the Billing page.{{/payments}}{{^payments}}Payments open soon. They will be by card, every month, through Stripe, with an invoice in your name or your company’s. You will stop whenever you want from the Billing page.{{/payments}}"
+        "body": "{{#payments}}Paid by card every month through Stripe, with an invoice in your name or your company’s. Stop whenever you want from the Subscription page.{{/payments}}{{^payments}}Payments open soon. They will be by card, every month, through Stripe, with an invoice in your name or your company’s. You will stop whenever you want from the Subscription page.{{/payments}}"
       },
       {
         "title": "Under 18",
@@ -434,7 +434,7 @@
           {
             "id": "cancel",
             "q": "Can I stop my subscription?",
-            "a": "Yes, at any time, from the Billing page of your account. Payment is handled by Stripe."
+            "a": "Yes, at any time, from the Subscription page of your account. Payment is handled by Stripe."
           },
           {
             "id": "minor",
