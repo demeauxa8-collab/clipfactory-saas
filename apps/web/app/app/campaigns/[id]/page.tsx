@@ -5,7 +5,7 @@ import { LaunchButton, LaunchForm } from "@/components/workspace/launch-form";
 import { Page } from "@/components/workspace/page";
 import { Pages, pageNumber } from "@/components/workspace/pages";
 import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
-import { RefreshWhile } from "@/components/workspace/refresh-while";
+import { RefreshWhile } from "@/components/workspace/refresh";
 import { PageHeader } from "@/components/workspace/shell";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
 import { VideoList } from "@/components/workspace/video-list";

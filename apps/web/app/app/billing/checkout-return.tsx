@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { syncBilling } from "@/components/product/stripe-refresh";
 import { ButtonLink, Notice } from "@/components/workspace/parts";
+import { useCatchUp } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -38,12 +38,11 @@ export function CheckoutReturn({
   hadTrial: boolean;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
   const [state, setState] = React.useState<ReturnState>({ kind: "pending" });
   // The refreshed page has no trial any more; the sentence about its clips stays.
   const [cameFromTrial] = React.useState(hadTrial);
-  // The server already saw the plan: no refresh needed once /me agrees.
-  const refreshOnActive = React.useRef(!initiallyActive);
+  // The server already saw the plan when the page opened: Stripe need not be asked.
+  const alreadyActive = React.useRef(initiallyActive);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -51,7 +50,7 @@ export function CheckoutReturn({
     const controller = new AbortController();
     const deadline = Date.now() + LATE_AFTER_MS;
     let lastError: string | null = null;
-    let synced = !refreshOnActive.current;
+    let synced = alreadyActive.current;
 
     async function check() {
       try {
@@ -65,11 +64,6 @@ export function CheckoutReturn({
         if (live && (live.status === "active" || live.status === "trialing")) {
           if (cancelled) return;
           setState({ kind: "active", planCode: live.plan_code, balance: me.credits.balance });
-          // Re-render the server parts (plan, credits, header chip) once.
-          if (refreshOnActive.current) {
-            refreshOnActive.current = false;
-            router.refresh();
-          }
           return;
         }
         lastError = null;
@@ -91,7 +85,10 @@ export function CheckoutReturn({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [router, t]);
+  }, [t]);
+
+  // Paid, and the server's part of the page (plan, clips) still shows the account from before.
+  useCatchUp(state.kind === "active" && !initiallyActive, "paid");
 
   // Done: a reload must not start over. Only once the page shows the plan, because a new
   // address cancels the refresh still on its way. The confirmation stays on screen.

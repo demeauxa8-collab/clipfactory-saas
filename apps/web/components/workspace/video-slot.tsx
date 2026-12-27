@@ -56,9 +56,7 @@ export function VideoSlot({
         key={video.id}
         bare
         videoId={video.id}
-        initialStatus={video.status}
-        initialStep={video.current_step}
-        initialReady={video.clips.length}
+        shown={{ status: video.status, step: video.current_step, ready: video.clips.length }}
         clipCount={video.target_clip_count}
         minutes={minutes}
         then={

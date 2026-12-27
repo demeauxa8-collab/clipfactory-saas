@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Page } from "@/components/workspace/page";
 import { PageTitle } from "@/components/workspace/parts";
-import { RefreshWhile } from "@/components/workspace/refresh-while";
+import { RefreshWhile } from "@/components/workspace/refresh";
 import { PageHeader } from "@/components/workspace/shell";
 import { VideoList } from "@/components/workspace/video-list";
 import { formatRelative } from "@/lib/i18n/format";

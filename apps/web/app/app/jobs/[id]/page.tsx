@@ -105,9 +105,7 @@ export default async function VideoPage({ params }: Props) {
             {running ? (
               <VideoProgress
                 videoId={video.id}
-                initialStatus={video.status}
-                initialStep={video.current_step}
-                initialReady={clips.length}
+                shown={{ status: video.status, step: video.current_step, ready: clips.length }}
                 clipCount={video.target_clip_count}
                 minutes={minutes}
               />
