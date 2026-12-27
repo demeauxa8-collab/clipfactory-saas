@@ -86,8 +86,11 @@
 @media (min-width: 980px) {
   .hero {
     grid-template-columns: minmax(0, 1.45fr) minmax(320px, 0.62fr);
-    align-items: end;
     column-gap: clamp(40px, 5vw, 88px);
+  }
+  /* The title starts at the same height on every page; the text beside it ends with it. */
+  .intro {
+    align-self: end;
   }
   .crumbs {
     grid-column: 1 / -1;
@@ -207,6 +210,12 @@
   letter-spacing: -0.024em;
   line-height: 1.12;
   text-wrap: balance;
+}
+
+/* Heavier than `.rest h2:lang(fr)`, the tight leading of the home's titles. */
+.layout .section h2:lang(fr),
+.next > h2:lang(fr):lang(fr) {
+  line-height: 1.14;
 }
 
 .section h3 {
@@ -480,7 +489,6 @@
 .cuts p span {
   margin-left: 4px;
   color: var(--color-muted-foreground);
-  font-variant-numeric: tabular-nums;
 }
 
 .strip {
@@ -509,7 +517,6 @@
   color: var(--color-foreground);
   font-size: 0.875rem;
   font-style: normal;
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1;
 }
@@ -813,7 +820,6 @@
   display: inline-flex;
   min-height: 48px;
   align-items: center;
-  gap: 8px;
   justify-self: start;
   padding: 0 20px;
   border-radius: var(--radius-md);
@@ -828,11 +834,6 @@
 
 .section > .cta {
   margin-top: 28px;
-}
-
-.cta svg {
-  width: 18px;
-  height: 18px;
 }
 
 :is(.section, .start) > .cta:hover {
@@ -982,7 +983,6 @@
   margin: 12px 0 16px;
   color: var(--color-foreground);
   font-size: clamp(2.5rem, 3.4vw, 3rem);
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;

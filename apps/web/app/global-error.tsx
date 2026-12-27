@@ -2,6 +2,10 @@
 
 import * as React from "react";
 
+// This page replaces the root layout, style sheets included: the colours of
+// app/workspace-themes.css are copied here.
+const WHITE = { background: "#ffffff", foreground: "#0f1216", muted: "#596069", action: "#0071e3" };
+
 // Last-resort boundary: replaces the root layout when an error escapes every
 // other boundary (otherwise the browser shows Next's bare "Application error").
 // A full reload, not reset(), is the reliable recovery: the most common cause
@@ -30,53 +34,46 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en" translate="no">
+    <html lang="fr" translate="no">
       <body
         style={{
           margin: 0,
           minHeight: "100dvh",
           display: "grid",
           placeItems: "center",
-          background: "#09090b",
-          color: "#fafafa",
-          fontFamily:
-            "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          background: WHITE.background,
+          color: WHITE.foreground,
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         }}
       >
-        <main
-          style={{ maxWidth: 420, padding: "0 16px", textAlign: "center" }}
-        >
-          <h1 style={{ fontSize: 20, lineHeight: 1.3, margin: "0 0 8px" }}>
-            Something went wrong on this page.
+        <main style={{ maxWidth: 440, padding: "0 20px" }}>
+          <h1 style={{ margin: "0 0 12px", fontSize: 32, fontWeight: 700, letterSpacing: "-0.024em", lineHeight: 1.12 }}>
+            Cette page s’est arrêtée.
           </h1>
-          <p
-            style={{
-              fontSize: 15,
-              lineHeight: 1.55,
-              margin: "0 0 20px",
-              color: "#a1a1aa",
-            }}
-          >
-            Nothing was lost. Reloading usually fixes it, especially right
-            after an update.
+          <p style={{ margin: "0 0 24px", fontSize: 17, lineHeight: 1.55 }}>
+            Rien n’est perdu. Recharge-la : ça suffit presque toujours, surtout juste après une mise à jour.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             style={{
+              minHeight: 44,
+              padding: "0 20px",
+              border: 0,
+              borderRadius: 6,
+              background: WHITE.action,
+              color: WHITE.background,
               font: "inherit",
-              fontSize: 15,
-              fontWeight: 600,
-              padding: "10px 18px",
-              borderRadius: 10,
-              border: "none",
-              background: "#fafafa",
-              color: "#09090b",
+              fontSize: 16,
+              fontWeight: 500,
               cursor: "pointer",
             }}
           >
-            Reload the page
+            Recharger la page
           </button>
+          <p lang="en" style={{ margin: "32px 0 0", color: WHITE.muted, fontSize: 15, lineHeight: 1.55 }}>
+            This page stopped working. Nothing was lost: reload it.
+          </p>
         </main>
       </body>
     </html>

@@ -42,7 +42,6 @@
   background: none;
   color: var(--lit);
   font: inherit;
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
   appearance: textfield;

@@ -123,7 +123,6 @@
   margin: 8px 0 0;
   color: var(--dim);
   font-size: clamp(1.75rem, 3.2vw, 2.75rem);
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;

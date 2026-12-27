@@ -33,6 +33,11 @@
   text-wrap: balance;
 }
 
+/* Heavier than `.rest h2:lang(fr)`, the tight leading of the home's titles. */
+.stage .title:lang(fr) {
+  line-height: 1.2;
+}
+
 .label {
   margin: 4px 0 0;
   color: var(--color-muted-foreground);

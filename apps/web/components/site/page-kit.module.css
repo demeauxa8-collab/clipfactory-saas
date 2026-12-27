@@ -129,6 +129,16 @@
   text-wrap: pretty;
 }
 
+/* `.rest h2:lang(fr)` sets the tight leading of the home's titles. These run to two
+   and three lines, with accents above and descenders below: they keep their own. */
+.page h2:is(.h2, .chapterTitle):lang(fr) {
+  line-height: 1.12;
+}
+
+.page h2:is(.h2Small, .faqGroupTitle):lang(fr) {
+  line-height: 1.16;
+}
+
 /* The line that carries a section, between its title and its text. */
 .claim {
   max-width: 30rem;
@@ -138,6 +148,11 @@
   letter-spacing: -0.015em;
   line-height: 1.3;
   text-wrap: balance;
+}
+
+/* Two sentences: a line never ends inside one of them if it can end between. */
+.claim span {
+  display: inline-block;
 }
 
 .note,
@@ -340,7 +355,6 @@
 .fact strong {
   color: var(--color-foreground);
   font-size: clamp(2rem, 3vw, 2.75rem);
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.028em;
   line-height: 1;
@@ -441,7 +455,6 @@
   margin: 0;
   font-weight: 600;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ── Compare table ── */

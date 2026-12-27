@@ -2,7 +2,7 @@
 
 // What a posted clip costs, with the reader's own numbers. Fields left and result
 // right like incident.io's and beehiiv's calculators (kept references); the row of
-// small vertical frames is the site's own: lit is a clip that went out.
+// small vertical frames is the site's own: in ink, a clip that went out.
 
 import { useState, type CSSProperties } from "react";
 

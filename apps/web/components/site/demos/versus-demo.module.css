@@ -141,7 +141,6 @@
   grid-row: 1;
   color: var(--lit);
   font-size: 2rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.028em;
   line-height: 1;

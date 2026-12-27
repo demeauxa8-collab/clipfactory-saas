@@ -91,6 +91,11 @@
   text-wrap: balance;
 }
 
+/* Heavier than `.rest h2:lang(fr)`, the tight leading of the home's titles. */
+.section .h2:lang(fr):lang(fr) {
+  line-height: 1.16;
+}
+
 .h3 {
   margin: 30px 0 0;
   font-size: 1.1875rem;
@@ -212,7 +217,13 @@
 }
 
 .tableBlock {
-  margin-top: 22px;
+  margin-top: 24px;
+}
+
+/* No column is ours here: the three heads weigh the same. */
+.tableBlock thead th:last-child {
+  color: var(--color-muted-foreground);
+  font-weight: 500;
 }
 
 /* A field the seller has not filled in yet: impossible to miss. */

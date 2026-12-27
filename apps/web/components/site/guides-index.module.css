@@ -29,9 +29,12 @@
   max-width: none;
 }
 
+/* Cropped between two lines, never through one. */
 .list .still .words {
-  align-self: start;
-  padding: 24px;
+  overflow: hidden;
+  height: calc(var(--lines, 6) * 1.4em);
+  margin: 0 20px;
+  padding-left: 4px;
   color: inherit;
   font-size: 1.25rem;
   font-weight: 600;
@@ -76,7 +79,6 @@
   display: block;
   color: var(--color-foreground);
   font-size: 1.75rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 700;
   letter-spacing: -0.024em;
   line-height: 1.2;
@@ -140,6 +142,7 @@
 
 @media (min-width: 980px) {
   .still {
+    --lines: 7;
     height: 264px;
   }
 }

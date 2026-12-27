@@ -162,7 +162,7 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
           <div>
             <h2 className={kit.h2}>{audience.name}</h2>
             <p className={kit.claim}>
-              {audience.titleA} {audience.titleB}
+              <span>{audience.titleA}</span> <span>{audience.titleB}</span>
             </p>
             <p className={kit.bodyLarge}>{audience.body}</p>
             <ul className={kit.points}>

@@ -83,7 +83,6 @@
   background: var(--grip, var(--blue));
   color: var(--color-action-foreground);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -96,7 +95,6 @@
   margin-top: 8px;
   color: var(--color-muted-foreground);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
