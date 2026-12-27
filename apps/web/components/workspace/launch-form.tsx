@@ -165,7 +165,7 @@ function LinkForm({
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-invalid={invalid === index || undefined}
-                  aria-describedby={`${formId}-longest ${formId}-hint`}
+                  aria-describedby={`${formId}-error ${formId}-longest ${formId}-hint`}
                   value={link}
                   placeholder="https://www.youtube.com/watch?v=…"
                   onPaste={(event) => paste(event, index)}
@@ -208,6 +208,10 @@ function LinkForm({
                 : t("ws.launch.submit", { count: clips })}
         </Button>
       </div>
+      {/* Right under the link: further down, a phone's keyboard hides it. */}
+      <div id={`${formId}-error`} className="mt-2 empty:hidden">
+        {launch.feedback}
+      </div>
       {links.length < linkLimit && links.at(-1) ? (
         <Button type="button" variant="ghost" size="sm" onClick={() => change([...links, ""])} className="mt-1.5 -ml-2.5">
           <PlusIcon aria-hidden="true" /> {t("ws.launch.add")}
@@ -249,24 +253,21 @@ function LinkForm({
         </div>
       ) : null}
 
-      <div className="mt-3 space-y-2">
-        {launch.feedback}
-        <p id={`${formId}-hint`} className="text-[13px] leading-relaxed text-pretty text-muted-foreground">
-          {refusal ? (
-            <span className="font-medium text-foreground">{t(`ws.launch.blocked.${refusal.copy}`)}</span>
-          ) : (
-            [
-              several ? t("ws.launch.inTurn") : null,
-              opened && minutes !== null ? t("ws.launch.usual", { minutes }) : null,
-              admission.trial ? t("ws.launch.trial", { count: clipLimit }) : null,
-              !admission.trial && admission.balance !== null ? t("ws.launch.left", { count: admission.balance }) : null,
-              !admission.trial && opened ? t("ws.launch.counted") : null,
-            ]
-              .filter(Boolean)
-              .join(" ")
-          )}
-        </p>
-      </div>
+      <p id={`${formId}-hint`} className="mt-3 text-[13px] leading-relaxed text-pretty text-muted-foreground">
+        {refusal ? (
+          <span className="font-medium text-foreground">{t(`ws.launch.blocked.${refusal.copy}`)}</span>
+        ) : (
+          [
+            several ? t("ws.launch.inTurn") : null,
+            opened && minutes !== null ? t("ws.launch.usual", { minutes }) : null,
+            admission.trial ? t("ws.launch.trial", { count: clipLimit }) : null,
+            !admission.trial && admission.balance !== null ? t("ws.launch.left", { count: admission.balance }) : null,
+            !admission.trial && opened ? t("ws.launch.counted") : null,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        )}
+      </p>
       {launch.dialog}
     </form>
   );
