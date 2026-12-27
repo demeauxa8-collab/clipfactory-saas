@@ -181,7 +181,7 @@ test("a table keeps its columns whatever is switched off", () => {
 test("opened with the first editor, the site promises nothing of the new one", () => {
   const promise = new RegExp(
     [
-      /deux (versions|débuts|montages|textes)|(monté|monte) (\S+ ){0,2}deux fois|chacun en deux|two (versions|openings|edits|lines)|edited twice|each in two|both versions/,
+      /deux (versions|débuts|montages|textes)|montée? de deux façons|(monté|monte) (\S+ ){0,2}deux fois|chacun en deux|two (versions|openings|edits|lines)|opened two ways|edited twice|each in two|both versions/,
       /trois (styles|habillages)|styles? (de|des) (sous-titres|textes)|étiquettes? de couleur|surligné|three (caption )?(looks|styles)|caption (looks|styles)|highlighted/,
       /(remplit|écrit) (la fiche|toute? seule?|une fiche)|(la|sa) fiche (se|:)|corrige la fiche|sur les invités|qui sont les invités|(fills?|writing|correct) (in )?(the|a) sheet|its sheet|the guests/,
       /(titres?|textes?) (pour|du) (le )?haut|titles? for the top/,
