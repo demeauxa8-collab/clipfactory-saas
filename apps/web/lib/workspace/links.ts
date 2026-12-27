@@ -1,7 +1,7 @@
 import { youtubeId } from "./video";
 
 // With its scheme any address will do; without one, only those people paste that way.
-const LINK = /(?:https?:\/\/|(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/)[^\s<>"«»]+/gi;
+const LINK = /(?:https?:\/\/|(?:(?:www|m|music|studio)\.)?(?:youtube\.com|youtu\.be)\/)[^\s<>"«»]+/gi;
 
 /** The links in what somebody pasted: an address, a list, a sentence somebody sent them. */
 export function linksIn(text: string): string[] {
@@ -19,7 +19,7 @@ function withoutPunctuation(link: string): string {
 /** Links are often typed without their scheme. */
 export function withScheme(link: string): string {
   const value = link.trim();
-  return /^(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(value) ? `https://${value}` : value;
+  return /^((www|m|music|studio)\.)?(youtube\.com|youtu\.be)\//i.test(value) ? `https://${value}` : value;
 }
 
 /** The video in what somebody gave the site: its id, its address, or a sentence with the address in it. */

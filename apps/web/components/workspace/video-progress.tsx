@@ -27,13 +27,20 @@ type JobView = {
   waiting: JobWaiting | null;
 };
 
+/** One function for all: given a new one, SWR starts its count again. Nothing is left to ask about a video that is over. */
+function untilNext(latest?: JobView): number {
+  if (latest && !RUNNING_STATUSES.has(latest.job.status)) return 0;
+  return document.hidden ? POLL_HIDDEN_MS : POLL_INTERVAL_MS;
+}
+
 /** People go elsewhere while a video is made: the title of the tab tells them it is over, until they come back. */
 function useNewsInTab(news: string | null) {
   React.useEffect(() => {
     if (!news || !document.hidden) return;
     const title = document.title;
     const back = () => {
-      document.title = title;
+      // The page read again has its own title: the video may have found its name meanwhile.
+      if (document.title === news) document.title = title;
     };
     document.title = news;
     document.addEventListener("visibilitychange", back, { once: true });
@@ -75,7 +82,7 @@ export function VideoProgress({
     `/jobs/${videoId}`,
     (path: string) => apiFetch<JobView>(path),
     {
-      refreshInterval: () => (document.hidden ? POLL_HIDDEN_MS : POLL_INTERVAL_MS),
+      refreshInterval: untilNext,
       refreshWhenHidden: true,
       onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
