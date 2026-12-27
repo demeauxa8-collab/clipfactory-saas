@@ -39,11 +39,10 @@
 
 .storySection {
   position: relative;
-  padding-top: clamp(112px, 11vw, 176px);
-  padding-bottom: clamp(110px, 11vw, 170px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-bg);
 }
-
 
 .sectionIntro,
 .campaignHeading,
@@ -55,30 +54,19 @@
   gap: clamp(48px, 8vw, 136px);
 }
 
-.sectionTitle > p,
-.campaignHeading > div:first-child > p,
-.workflowHeading > p:first-child,
-.strictStatement > div:first-child > p,
-.pricingIntro > div:first-child > p,
-.faqHeading > p {
-  margin: 0 0 22px;
-  color: var(--story-muted);
-  font-size: 0.8125rem;
-  font-weight: 620;
-  letter-spacing: 0.02em;
-}
-
+/* One size for every section: the first screen and the passage are the only larger titles. */
 .sectionTitle h2,
 .campaignHeading h2,
+.workflowHeading h2,
 .strictStatement h2,
-.pricingIntro h2,
+.pricingIntro :is(h1, h2),
 .faqHeading h2 {
   max-width: 1040px;
   margin: 0;
-  font-size: clamp(3.4rem, 7.2vw, 7.15rem);
-  font-weight: 640;
-  letter-spacing: -0.072em;
-  line-height: 0.9;
+  font-size: clamp(2.25rem, 3.9vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
   text-wrap: balance;
 }
 
@@ -644,8 +632,8 @@
 }
 
 .campaignSection {
-  padding-top: clamp(110px, 11vw, 170px);
-  padding-bottom: clamp(110px, 11vw, 170px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-bg);
 }
 
@@ -689,12 +677,12 @@
   position: relative;
   z-index: 0;
   display: grid;
-  min-height: 112px;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  min-height: 88px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
   align-items: center;
-  gap: 4px 10px;
-  padding: 17px 13px;
+  gap: 4px 12px;
+  padding: 16px 12px;
   border: 0;
   border-top: 1px solid var(--story-line-soft);
   background: transparent;
@@ -715,13 +703,6 @@
   background: var(--color-rail-muted);
 }
 
-.campaignRail button > span {
-  grid-row: 1 / 3;
-  color: var(--story-dim);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .campaignRail button > strong {
   color: inherit;
   font-size: 0.9rem;
@@ -730,14 +711,14 @@
 }
 
 .campaignRail button > small {
-  grid-column: 2;
+  grid-column: 1;
   color: var(--story-dim);
   font-size: 0.75rem;
 }
 
 .campaignRail button > svg {
   grid-row: 1 / 3;
-  grid-column: 3;
+  grid-column: 2;
   width: 15px;
   height: 15px;
   opacity: 0;
@@ -895,8 +876,8 @@
 }
 
 .workflowSection {
-  padding-top: clamp(120px, 13vw, 200px);
-  padding-bottom: clamp(110px, 12vw, 190px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-bg);
 }
 
@@ -905,19 +886,6 @@
   max-width: 1100px;
   grid-template-columns: 1fr minmax(270px, 0.42fr);
   gap: 30px clamp(70px, 12vw, 180px);
-}
-
-.workflowHeading > p:first-child {
-  grid-column: 1 / -1;
-  margin-bottom: -4px;
-}
-
-.workflowHeading h2 {
-  margin: 0;
-  font-size: clamp(3.4rem, 6.7vw, 6.8rem);
-  font-weight: 640;
-  letter-spacing: -0.071em;
-  line-height: 0.92;
 }
 
 .workflowHeading > p:last-child {
@@ -933,7 +901,7 @@
   max-width: 1260px;
   grid-template-columns: minmax(460px, 1.05fr) minmax(360px, 0.7fr);
   gap: clamp(70px, 9vw, 130px);
-  margin: 90px auto 0;
+  margin: 64px auto 0;
 }
 
 .workflowSticky {
@@ -1005,27 +973,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.workflowItem small {
-  color: var(--story-muted);
-  font-size: 0.75rem;
-  font-weight: 620;
-}
-
 .workflowItem h3,
 .workflowMobile h3 {
-  margin: 12px 0 0;
-  font-size: clamp(2.4rem, 4vw, 4.4rem);
-  font-weight: 630;
-  letter-spacing: -0.06em;
-  line-height: 0.96;
+  margin: 0;
+  font-size: clamp(1.625rem, 2.3vw, 2.125rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 .workflowItem p,
 .workflowMobile article > p {
   max-width: 420px;
-  margin: 22px 0 0;
+  margin: 12px 0 0;
   color: var(--story-muted);
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1.55;
 }
 
@@ -1071,9 +1034,9 @@
   flex-direction: column;
   justify-content: space-between;
   margin-top: 28px;
-  padding: 22px;
-  border-left: 2px solid var(--story-blue);
-  background: var(--color-rail);
+  padding: 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
   color: var(--story-text);
   font-size: 1rem;
   letter-spacing: -0.02em;
@@ -1352,8 +1315,8 @@
 }
 
 .reliabilitySection {
-  padding-top: clamp(110px, 12vw, 180px);
-  padding-bottom: clamp(110px, 12vw, 180px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-bg);
 }
 
@@ -1548,15 +1511,10 @@
 }
 
 .pricingSection {
-  padding-top: clamp(110px, 12vw, 180px);
-  padding-bottom: clamp(110px, 12vw, 180px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-paper);
   color: var(--story-ink);
-}
-
-.pricingIntro > div:first-child > p,
-.pricingIntro > div:last-child > p {
-  color: var(--story-muted);
 }
 
 .priceLedger {
@@ -1672,8 +1630,8 @@
   display: grid;
   grid-template-columns: minmax(320px, 0.7fr) minmax(500px, 1.3fr);
   gap: clamp(80px, 12vw, 180px);
-  padding-top: clamp(110px, 12vw, 180px);
-  padding-bottom: clamp(110px, 12vw, 180px);
+  padding-top: clamp(72px, 7vw, 104px);
+  padding-bottom: clamp(72px, 7vw, 104px);
   background: var(--story-bg);
 }
 
@@ -1702,10 +1660,10 @@
 
 .faqList summary {
   display: grid;
-  min-height: 104px;
-  grid-template-columns: 38px minmax(0, 1fr) 24px;
+  min-height: 72px;
+  grid-template-columns: minmax(0, 1fr) 24px;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   color: var(--story-text);
   cursor: pointer;
   list-style: none;
@@ -1715,16 +1673,12 @@
   display: none;
 }
 
-.faqList summary > span {
-  color: var(--story-dim);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
 
 .faqList summary > strong {
-  font-size: clamp(0.95rem, 1.5vw, 1.15rem);
-  font-weight: 610;
-  letter-spacing: -0.025em;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
 }
 
 .faqList summary svg {
@@ -1740,45 +1694,30 @@
 
 .faqList details > p {
   max-width: 640px;
-  margin: -8px 42px 32px 58px;
+  margin: 0 48px 24px 0;
   color: var(--story-muted);
-  font-size: 0.82rem;
-  line-height: 1.65;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 
 .closingSection {
-  position: relative;
   display: grid;
-  min-height: min(760px, 88svh);
-  grid-template-columns: minmax(0, 1.4fr) minmax(250px, 0.38fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 80px;
-  overflow: hidden;
-  padding: clamp(100px, 13vw, 180px) max(24px, calc((100vw - 1360px) / 2));
-  background: var(--color-muted);
+  padding: clamp(80px, 8vw, 128px) max(24px, calc((100vw - 1360px) / 2));
+  border-top: 1px solid var(--story-line-soft);
+  background: var(--color-background);
   color: var(--story-ink);
 }
 
-
-.closingCopy,
-.closingAction {
-  position: relative;
-  z-index: 2;
-}
-
-.closingCopy > span {
-  color: var(--story-muted);
-  font-size: 0.8125rem;
-  font-weight: 610;
-}
-
-.closingCopy h2 {
-  max-width: 1000px;
-  margin: 30px 0 0;
-  font-size: clamp(4.1rem, 9vw, 9.8rem);
-  font-weight: 630;
-  letter-spacing: -0.083em;
-  line-height: 0.82;
+.closingSection h2 {
+  max-width: 900px;
+  margin: 0;
+  font-size: clamp(2.75rem, 5vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
   text-wrap: balance;
 }
 
@@ -1805,22 +1744,21 @@
 .closingAction > p span,
 .closingAction small {
   color: var(--story-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .closingAction > a {
   display: inline-flex;
-  min-height: 54px;
+  min-height: 48px;
   align-items: center;
-  gap: 10px;
-  margin-top: 24px;
-  padding-inline: 21px 18px;
-  border-radius: 6px;
-  background: var(--story-blue);
-  box-shadow: none;
-  color: white !important;
-  font-size: 0.8125rem;
-  font-weight: 640;
+  gap: 8px;
+  margin-top: 20px;
+  padding-inline: 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-action);
+  color: var(--color-action-foreground);
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .closingAction > a svg {
@@ -2133,8 +2071,8 @@
 
   .workflowMobile {
     display: grid;
-    gap: 90px;
-    margin-top: 84px;
+    gap: 64px;
+    margin-top: 48px;
   }
 
   .workflowMobile article {
@@ -2148,22 +2086,15 @@
     font-size: 0.75rem;
   }
 
-  .workflowMobile article > small,
   .workflowMobile article > h3,
   .workflowMobile article > p,
   .mobileWorkflowVisual {
     grid-column: 2;
   }
 
-  .workflowMobile article > small {
-    color: var(--story-muted);
-    font-size: 0.75rem;
-    font-weight: 620;
-  }
-
   .mobileWorkflowVisual {
-    height: 560px;
-    margin-top: 34px;
+    height: 460px;
+    margin-top: 24px;
     overflow: hidden;
     border: 1px solid var(--story-line);
     border-radius: 8px;
@@ -2211,7 +2142,7 @@
   .reliabilitySection,
   .pricingSection,
   .faqSection {
-    padding-inline: 18px;
+    padding-inline: 20px;
   }
 
   .storySection,
@@ -2220,8 +2151,8 @@
   .reliabilitySection,
   .pricingSection,
   .faqSection {
-    padding-top: 92px;
-    padding-bottom: 100px;
+    padding-top: 72px;
+    padding-bottom: 72px;
   }
 
   .sectionTitle h2,
@@ -2230,18 +2161,7 @@
   .pricingIntro h2,
   .faqHeading h2,
   .workflowHeading h2 {
-    font-size: clamp(2.9rem, 14vw, 4.15rem);
-    letter-spacing: -0.065em;
-    line-height: 0.92;
-  }
-
-  .sectionTitle > p,
-  .campaignHeading > div:first-child > p,
-  .workflowHeading > p:first-child,
-  .strictStatement > div:first-child > p,
-  .pricingIntro > div:first-child > p,
-  .faqHeading > p {
-    margin-bottom: 17px;
+    font-size: clamp(2.125rem, 9.6vw, 2.75rem);
   }
 
   .assemblyShell {
@@ -2527,26 +2447,17 @@
   }
 
   .faqList summary {
-    min-height: 92px;
-    grid-template-columns: 26px minmax(0, 1fr) 20px;
+    min-height: 64px;
     gap: 12px;
   }
 
   .faqList details > p {
-    margin: -2px 20px 28px 38px;
+    margin-right: 0;
   }
 
   .closingSection {
-    min-height: 720px;
-    gap: 54px;
-    padding: 92px 20px 78px;
-  }
-
-  .closingCopy h2 {
-    margin-top: 22px;
-    font-size: clamp(4.2rem, 20vw, 6.6rem);
-    letter-spacing: -0.075em;
-    line-height: 0.84;
+    gap: 32px;
+    padding: 72px 20px;
   }
 
   .closingTexture {

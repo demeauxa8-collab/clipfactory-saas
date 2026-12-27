@@ -58,7 +58,7 @@ export function AppScene({
 
   // Still behind the film, nothing in it can be reached.
   return (
-    <div id="story" className={s.scene} inert={passage.moves && !passage.arrived}>
+    <div className={s.scene} inert={passage.moves && !passage.arrived}>
       <motion.div className={s.head} style={{ opacity: words, transform: rise }}>
         <h2 id="passage-title">
           <span>{copy.titleA}</span> <span>{copy.titleB}</span>

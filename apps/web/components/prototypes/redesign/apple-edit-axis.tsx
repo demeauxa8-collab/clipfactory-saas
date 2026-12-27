@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   animate,
@@ -626,7 +626,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             {copy.nav.signIn}
           </Link>
           <Link className={styles.navCta} href={startHref}>
-            {copy.nav.start} <ArrowUpRight aria-hidden="true" />
+            {copy.nav.start}
           </Link>
         </div>
       </motion.header>
@@ -692,7 +692,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             <p>{copy.hero.body}</p>
             <div className={styles.heroActions}>
               <Link className={styles.primaryCta} href={startHref}>
-                {copy.hero.primary} <ArrowUpRight aria-hidden="true" />
+                {copy.hero.primary}
               </Link>
               <a className={styles.secondaryCta} href="#story">
                 {copy.hero.secondary} <ChevronRight aria-hidden="true" />

@@ -153,7 +153,7 @@
 
 .header[data-over-film] {
   border-color: transparent;
-  background: transparent;
+  background: var(--film);
   color: var(--film-text);
 }
 
@@ -917,24 +917,13 @@
   }
 
   .header {
-    top: 8px;
-    right: 8px;
-    left: 8px;
     grid-template-columns: 1fr auto;
-    min-height: 50px;
-    padding-left: 13px;
-    border-radius: 17px;
+    padding: 0 8px 0 20px;
   }
 
   .primaryNav,
   .signIn {
     display: none;
-  }
-
-  .navCta {
-    min-height: 36px;
-    padding-inline: 13px 10px;
-    font-size: 0.68rem;
   }
 
   .heroShade {
@@ -1006,12 +995,23 @@
     bottom: 8px;
     left: 8px;
     min-height: 69px;
-    padding: 10px 11px;
+    padding: 10px;
     border-radius: 15px;
   }
 
   .apertureCaption strong {
-    font-size: 0.76rem;
+    font-size: 0.8125rem;
+    text-wrap: balance;
+  }
+
+  .apertureCaption span,
+  .apertureTopbar span {
+    white-space: nowrap;
+  }
+
+  /* The strip under the frame says the same time. */
+  .apertureTopbar > span + span {
+    display: none;
   }
 
   .apertureCaption span {
@@ -1232,7 +1232,6 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .header,
   .attachedReason,
   .timelineDock,
   .apertureTopbar,
@@ -1251,14 +1250,14 @@
 }
 
 @media (max-width: 760px) {
-  .header { padding: 4px 8px 4px 16px; min-height: 56px; }
   .headerActions > .navCta { display: none; }
   .heroStage { min-height: 980px; }
   .heroCopy { top: 88px; left: 20px; right: 20px; }
   .heroCopy h1 { font-size: clamp(2.25rem, 10.5vw, 3rem); line-height: 1.02; }
   .heroCopy > p { font-size: 1rem; line-height: 1.5; margin-top: 16px; }
   .heroActions { margin-top: 24px; gap: 12px; }
-  .primaryCta, .secondaryCta { min-height: 48px; font-size: 0.8125rem; }
+  .primaryCta, .secondaryCta { min-height: 48px; font-size: 1rem; white-space: nowrap; }
+  .primaryCta { padding-inline: 16px; }
   .productEyebrow { font-size: 0.75rem; }
 }
 @media (max-width: 380px) {
@@ -1291,6 +1290,10 @@
 @media (min-width: 960px) and (min-height: 640px) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference) {
   .hero {
     height: 270svh;
+  }
+  /* Nothing slides under the bar here: the film shows through it. */
+  .header[data-over-film] {
+    background: transparent;
   }
   .pin {
     position: sticky;
