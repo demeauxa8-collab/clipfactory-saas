@@ -13,20 +13,9 @@ permissions:
   contents: read
 
 jobs:
-  app-themes:
-    # Every token in every theme, contrasts, and no colour written elsewhere.
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Theme tests
-        run: npm test --prefix apps/web
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       matrix:
         app: [worker, api]
@@ -63,9 +52,17 @@ jobs:
           python -m pip install uv==0.11.11
           uv venv apps/${{ matrix.app }}/.venv --python 3.11
           uv pip sync --python apps/${{ matrix.app }}/.venv/bin/python apps/${{ matrix.app }}/requirements.lock
+      # The tests compare films picture by picture and sound sample by sample: they need the ffmpeg
+      # of the product, 9 or later, from Homebrew as on the Mac. Ubuntu's 8.0 cuts sound elsewhere.
+      # The complete formula: the short one no longer draws text.
       - name: Install media tools
         if: matrix.app == 'worker'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+          /home/linuxbrew/.linuxbrew/bin/brew install --quiet ffmpeg-full
+          full=$(/home/linuxbrew/.linuxbrew/bin/brew --prefix ffmpeg-full)
+          sudo ln -sf "$full/bin/ffmpeg" "$full/bin/ffprobe" /usr/local/bin/
+          ffmpeg -version
       - name: Worker lint and regression tests
         if: matrix.app == 'worker'
         run: |
@@ -83,6 +80,7 @@ jobs:
         run: apps/${{ matrix.app }}/.venv/bin/python -m pytest tests/integration/${{ matrix.app }} -q
 
   site:
+    # Every token in every theme, contrasts, and no colour written elsewhere: among the tests of the site.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
