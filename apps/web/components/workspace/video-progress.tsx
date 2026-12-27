@@ -39,7 +39,8 @@ function useNewsInTab(news: string | null) {
     if (!news || !document.hidden) return;
     const title = document.title;
     const back = () => {
-      document.title = title;
+      // The page read again has its own title: the video may have found its name meanwhile.
+      if (document.title === news) document.title = title;
     };
     document.title = news;
     document.addEventListener("visibilitychange", back, { once: true });
