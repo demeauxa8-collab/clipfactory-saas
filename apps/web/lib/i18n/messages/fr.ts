@@ -645,9 +645,9 @@ export const fr = {
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },
       upgrade_required: {
-        title: "Télécharge tes clips avec Starter.",
+        title: "Télécharge ton clip avec Starter.",
         description:
-          "Ton essai te montre les clips en entier, avec notre nom sur l'image. Les fichiers MP4 sont déjà montés, sans ce nom : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
+          "Ton essai te montre le clip en entier, avec notre nom sur l'image. Son fichier MP4 est déjà monté, sans ce nom : avec un plan payant, il se télécharge dès le paiement confirmé.",
         action: "Débloquer avec Starter",
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },

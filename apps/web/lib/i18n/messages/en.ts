@@ -645,9 +645,9 @@ export const en: Messages = {
         support: "Secure payment by Stripe. Cancel at any time.",
       },
       upgrade_required: {
-        title: "Download your clips with Starter.",
+        title: "Download your clip with Starter.",
         description:
-          "Your trial shows the clips in full, with our name on the picture. The MP4 files are already edited, without it: with a paid plan, they download as soon as the payment is confirmed.",
+          "Your trial shows the clip in full, with our name on the picture. Its MP4 file is already edited, without it: with a paid plan, it downloads as soon as the payment is confirmed.",
         action: "Unlock with Starter",
         support: "Secure payment by Stripe. Cancel at any time.",
       },
