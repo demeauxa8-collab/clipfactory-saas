@@ -11,7 +11,7 @@ import time
 from collections import defaultdict
 from collections.abc import Sequence
 from itertools import count
-from typing import Any
+from typing import Any, NoReturn
 
 import structlog
 
@@ -60,6 +60,8 @@ class Door:
         self._settings = settings
         self._waits = tuple(waits)
         self._places: defaultdict[str, set[int]] = defaultdict(set)  # taken, for the same words
+        self._out: set[asyncio.Future[LLMCallResult]] = set()  # sent, and not answered yet
+        self._gone: ProviderError | None = None  # why nothing more is asked in this attempt
 
     async def editor(self, step: Step, system: str, text: str, about: str) -> Any:
         """What `run.Desk` sends its questions through."""
@@ -128,8 +130,13 @@ class Door:
         a ProviderError: whoever asked may go on without it."""
         started, waits = time.monotonic(), list(self._waits)
         while True:
+            if self._gone:
+                await self._stop(step, self._gone)
+            asked = asyncio.ensure_future(provider.think_json(**question))
+            self._out.add(asked)
+            asked.add_done_callback(self._out.discard)
             try:
-                return await provider.think_json(**question)
+                return await asked
             except ProviderError as exc:
                 self._pay(exc.cost_usd, exc.tokens_in + exc.tokens_out)
                 forbidden = exc.status_code == FORBIDDEN
@@ -139,12 +146,20 @@ class Door:
                 if account_refused(exc) or (
                     (forbidden or late) and not await provider_answers()
                 ):
-                    raise Away(f"{step}: {exc}") from exc
+                    await self._stop(step, exc)
                 if forbidden or late:
                     log.warning("v4.left_out", step=step, about=about, why=exc.kind)
                     raise
                 log.warning("v4.asked_again", step=step, about=about, wait=waits[0], why=exc.kind)
             await asyncio.sleep(waits.pop(0))
+
+    async def _stop(self, step: str, gone: ProviderError) -> NoReturn:
+        """Nothing more is asked, and what is on its way is let in first: dropped with this
+        attempt, it would be asked again by the next one, which would get no further."""
+        self._gone = self._gone or gone
+        if self._out:
+            await asyncio.wait(set(self._out), timeout=TIMEOUT)
+        raise Away(f"{step}: {self._gone}") from self._gone
 
     def _pay(self, cost_usd: float, tokens: int) -> None:
         self._ctx.analysis_cost_usd += cost_usd

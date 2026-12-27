@@ -359,7 +359,7 @@
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}Et si je streame sur Twitch ?{{/twitchLinks}}",
-            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
+            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Au-delà de 15 minutes, YouTube te demande d’abord de valider ton compte. Ne tarde pas : Twitch efface les rediffusions après 7 jours, 14 si tu es affilié. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
           },
           {
             "id": "langues",

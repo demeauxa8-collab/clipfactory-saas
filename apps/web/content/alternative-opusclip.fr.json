@@ -125,7 +125,7 @@
               {
                 "label": "Longueur d’une vidéo",
                 "cells": [
-                  "Plus de deux heures, ça passe",
+                  "10 heures au plus",
                   "{{starterLongest}} au plus, {{proLongest}} avec Pro{{^proOpen}} quand il ouvrira{{/proOpen}}"
                 ]
               },
@@ -139,7 +139,7 @@
               {
                 "label": "Aucun clip à garder",
                 "cells": [
-                  "Les minutes envoyées sont comptées",
+                  "Rien de sorti : les crédits reviennent. Des clips sortis comptent, même si aucun ne te plaît ; avec leur forfait Pro, un projet où tu n’as rien téléchargé se rembourse pendant 14 jours",
                   "{{#twoVersions}}Un clip livré compte, même si aucune version ne te plaît. {{/twoVersions}}Rien de livré, rien de décompté"
                 ]
               },
@@ -174,12 +174,12 @@
               {
                 "label": "Essayer",
                 "cells": [
-                  "Gratuit : 60 minutes par mois, avec un filigrane",
+                  "Leur forfait Pro pendant 7 jours, puis 60 minutes gratuites par mois. Filigrane dans les deux cas",
                   "{{#trial}}{{trialOffer}}, avec notre nom sur l’image. {{#payments}}Pour télécharger, il faut un plan{{/payments}}{{^payments}}Le téléchargement ouvre bientôt{{/payments}}{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
                 ]
               }
             ],
-            "foot": "Lu le 26 décembre 2026 chez OpusClip : [les prix](https://www.opus.pro/fr-fr/pricing), [ce que contient chaque forfait](https://www.opus.pro/blog/best-ai-video-tools-for-content-creators), [comment les minutes sont comptées](https://help.opus.pro/docs/article/how-are-credits-consumed) et [combien de clips sortent](https://help.opus.pro/docs/article/9442054-about-the-result-clips). Un euro valait {{euroRate}} dollar le 24 décembre, selon la [Banque centrale européenne](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). OpusClip est la marque de son éditeur, sans lien avec ClipFactory."
+            "foot": "Lu les 26 et 27 décembre 2026 chez OpusClip : [les prix](https://www.opus.pro/fr-fr/pricing), [ce que contient chaque forfait](https://help.opus.pro/docs/article/plans-and-credits), [comment les minutes sont comptées](https://help.opus.pro/docs/article/how-are-credits-consumed), [quand elles sont rendues](https://help.opus.pro/docs/article/why-did-my-project-fail), [comment se faire rembourser un projet](https://help.opus.pro/docs/article/can-i-reprocess-a-project) et [combien de clips sortent](https://help.opus.pro/docs/article/how-many-clips). Un euro valait {{euroRate}} dollar le 24 décembre, selon la [Banque centrale européenne](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html). OpusClip est la marque de son éditeur, sans lien avec ClipFactory."
           }
         }
       ]
@@ -193,7 +193,7 @@
           "kv": [
             [
               "Tes vidéos sont longues",
-              "Ils découpent aussi celles de plus de deux heures. Avec notre Starter, c’est {{starterLongest}} au plus."
+              "Ils prennent des vidéos jusqu’à 10 heures. Avec notre Starter, c’est {{starterLongest}} au plus."
             ],
             [
               "Tu veux du volume",
@@ -235,8 +235,8 @@
               "Avant de couper, l’outil cherche qui parle et remplit une fiche. Tu corriges ce qui est faux, et la correction sert aux vidéos suivantes de ta chaîne."
             ],
             [
-              "Certaines vidéos ne donnent rien",
-              "Quand aucun clip ne sort, ton mois ne bouge pas : il te reste autant de clips qu’avant."
+              "Tu ne veux qu’un clip ou deux",
+              "Tu choisis combien de clips tu reçois, et eux seuls comptent, que ta vidéo dure dix minutes ou trente. Chez OpusClip, ce sont les minutes que tu lui fais découper."
             ]
           ]
         },
@@ -258,7 +258,7 @@
       "title": "Comment tester avant de résilier ?",
       "blocks": [
         {
-          "p": "Donne la même vidéo aux deux et compare les clips. Rien ne presse : au mois, tes crédits OpusClip restent valables 60 jours. Avant de résilier, demande-leur ce que deviennent ceux qui te restent.",
+          "p": "Donne la même vidéo aux deux et compare les clips. Rien ne presse : sur un forfait OpusClip au mois, les crédits restent valables 60 jours, même si tu résilies entre-temps. Télécharge tes clips avant : OpusClip prévient que tes projets ne sont plus accessibles trois jours après.",
           "src": [
             {
               "label": "Aide OpusClip, les crédits",

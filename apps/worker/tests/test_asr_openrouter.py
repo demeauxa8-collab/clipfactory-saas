@@ -82,6 +82,19 @@ async def test_openrouter_reads_words_nested_in_segments(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_a_sound_that_does_not_fit_beside_our_questions_waits_for_them(monkeypatch, tmp_path):
+    audio = tmp_path / "audio.mp3"
+    audio.write_bytes(b"mp3")
+    no_room = {"error": {"code": 402, "metadata": {"limit_source": "openrouter_in_flight_budget"}}}
+    heard = {"text": "bonjour", "words": [{"word": "bonjour", "start": 0.0, "end": 0.5}]}
+    replies = [httpx.Response(402, json=no_room, headers={"retry-after": "0.01"})] * 5
+    replies.append(httpx.Response(200, json=heard))
+    _patch_http(monkeypatch, lambda _r: replies.pop(0))
+    result = await transcribe._transcribe_openrouter(str(audio), _settings())
+    assert [w.word for w in result.words] == ["bonjour"] and not replies
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("status", "payload", "message"), [
     (402, {"error": "insufficient credits"}, "openrouter_transcription_http_402"),
     (200, {"text": "sans mots", "segments": []}, "openrouter_transcription_no_word_timestamps"),
