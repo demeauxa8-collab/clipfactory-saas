@@ -19,7 +19,7 @@ from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from .campaign import KNOWN_FACES
 from .cut import Cut
 from .material import SIZES, Face, Material, Shot, Spans
-from .voice import Voice, seconds, whole
+from .voice import Voice, whole
 
 MOVES = ("still", "push", "pull", "punch")
 LOOKS = ("none", "bw", "alarm")
@@ -37,7 +37,6 @@ MAX_NOTES, MAX_BIG, MAX_SOUNDS, NOTE_CHARS = 2, 3, 5, 30
 STRIP_SECONDS = (2.4, 4.5)  # on real clips it leaves between three and five seconds
 USUAL_STRIP = 3.0
 CARD_WORDS, CARD_SECONDS, MAX_CARDS = (2, 14), (0.4, 3.0), 2
-BLACK_SECONDS = (0.2, 0.8)
 MAX_PHONES = 3
 STRONG, NEAR = 8, 14  # faces that stop a thumb, faces close to the passage
 STOPS_A_THUMB = 4  # from 1 to 5
@@ -61,7 +60,7 @@ CE QUI COMPTE. Ce sont les mots qui font percer. L'image est là pour qu'on n'en
 
 Règles de l'image :
 1. La première montre la personne qu'on entend, en direct, en "medium" : la bande se pose au-dessus de ses yeux. Seule exception : un visage noté « arrête le pouce » 5/5 qui dit la même chose que la première phrase, 0,8 s au plus, puis elle.
-2. Ça vit tout le temps, et chaque geste tombe sur un mot qui compte. Jamais plus de {calm} s sans qu'il se passe quelque chose : une coupe, un zoom ou un dézoom qui part, un mot énorme, une phrase plein écran, un noir. On coupe quand il y a quelque chose à voir : l'autre répond ; l'autre encaisse la phrase, juste APRÈS qu'elle est tombée, une à deux secondes ; le sens bascule ; une liste avance d'un cran. Alterne les distances : on se rapproche quand ça se resserre, on s'éloigne quand la phrase dure est tombée. {still} s au plus sans bouger, {held} s au plus avec "push" ou "pull".
+2. Ça vit tout le temps, et chaque geste tombe sur un mot qui compte. Jamais plus de {calm} s sans qu'il se passe quelque chose : une coupe, un zoom ou un dézoom qui part, un mot énorme, une phrase plein écran. On coupe quand il y a quelque chose à voir : l'autre répond ; l'autre encaisse la phrase, juste APRÈS qu'elle est tombée, une à deux secondes ; le sens bascule ; une liste avance d'un cran. Alterne les distances : on se rapproche quand ça se resserre, on s'éloigne quand la phrase dure est tombée. {still} s au plus sans bouger, {held} s au plus avec "push" ou "pull".
 3. Deux images de suite ne se ressemblent jamais : la personne change, ou la taille change nettement.
 4. Un plan large sert à respirer ou à montrer la distance entre les deux.
 5. Un effet ("bw", "alarm", "flash", "freeze", "punch") se justifie par le sens. Quatre au plus dans tout le clip, et jamais deux fois le même pour la même raison.
@@ -71,8 +70,7 @@ Règles de l'image :
 LES TEXTES. Les mots prononcés s'affichent tout seuls, un par un, sous le visage.
 - "strip_until" : l'instant où la bande du haut disparaît, quand la réponse ou l'histoire commence vraiment, entre {strip_least} et {strip_most} s.
 - "cards" : 0 à {cards} fois, une phrase entendue s'écrit seule, en très grand, mot par mot, pendant qu'elle est dite. Pour LA phrase qu'on recopierait, ou pour une idée que le visage n'aide pas à voir. De {card_least} à {card_most} mots, {card_seconds} s au plus, jamais pendant la bande. {{"from":mot,"to":mot,"on":"black"}} : "black" sur fond noir, "face" par-dessus le visage assombri.
-- "blacks" : 0 ou 1 fois, l'écran s'éteint juste avant le mot qui fait mal et la voix continue. {{"at","seconds"}}, de 0,2 à 0,8 s.
-- "rewind" : 0 ou 1 silence ("S1"), ou null. Quand le clip s'ouvre sur le milieu de l'histoire puis repart de son début, l'image se rembobine pendant ce silence, avec le bruit de la bande : on comprend tout de suite qu'on revient en arrière. Un noir ("blacks") ou un éclair font aussi la charnière ; choisis-en un seul.
+- "rewind" : 0 ou 1 silence ("S1"), ou null. Quand le clip s'ouvre sur le milieu de l'histoire puis repart de son début, l'image se rembobine pendant ce silence, avec le bruit de la bande : on comprend tout de suite qu'on revient en arrière. Un éclair fait aussi la charnière ; choisis l'un ou l'autre.
 - "notes" : 0 à {notes} indications en jaune, {note} caractères au plus, comme un ami qui chuchote à côté : une ironie, qui joue quel rôle, ce qu'elle pense sans le dire. Jamais ce qu'on voit ou entend déjà (« silence », « elle sourit », « elle ne bouge plus »). S'il n'y a rien à ajouter, zéro. {{"at","until","text"}}
 - "big" : 0 à 2 numéros de mots affichés en énorme : celui qui fait mal, celui de la chute.
 - "counter" : seulement si le clip compte quelque chose. Ce qui s'affiche en haut à partir de "at" : {{"at","text"}}, court, douze caractères au plus, par exemple "🚩", puis "🚩🚩", ou "2/6".
@@ -82,7 +80,7 @@ LES SONS : "sounds", 0 à 4, {{"at","kind"}}. "impact" sur le mot de la chute ; 
 
 Avant de répondre, regarde ton clip dans ta tête, seconde par seconde, comme un inconnu. À quel endroit part-il ? À quel endroit l'image le distrait de la phrase ? Corrige, puis réponds.
 
-Réponds avec un seul objet JSON : {{"pictures":[{{"at":str,"show":str,"who":str,"size":str,"move":str,"look":str,"enter":str,"freeze":bool{mirror_type},"with":null,"why":str}}],"strip_until":str,"cards":[],"blacks":[],"rewind":null,"notes":[],"big":[],"counter":[],"sounds":[],"phone":[]}}"""  # noqa: E501
+Réponds avec un seul objet JSON : {{"pictures":[{{"at":str,"show":str,"who":str,"size":str,"move":str,"look":str,"enter":str,"freeze":bool{mirror_type},"with":null,"why":str}}],"strip_until":str,"cards":[],"rewind":null,"notes":[],"big":[],"counter":[],"sounds":[],"phone":[]}}"""  # noqa: E501
 
 _STARS = f"""{KNOWN_FACES}Chacune de ces personnes se voit avant {{by}} s. Celle qui parle est déjà à l'image. Pour l'autre, deux façons : le clip s'ouvre sur les deux visages, le sien en dessous avec "with", jusqu'à l'instant où la bande part ; ou bien sa réaction, seule à l'image, juste après la première phrase. Puis on revient à elle chaque fois qu'elle encaisse, qu'elle rit ou qu'elle demande.
 
@@ -378,7 +376,6 @@ class Dress:
     counter: list[tuple[float, str]] = field(default_factory=list)
     sounds: list[tuple[float, str]] = field(default_factory=list)
     cards: list[Card] = field(default_factory=list)
-    blacks: list[tuple[float, float]] = field(default_factory=list)
     phones: list[tuple[int, int]] = field(default_factory=list)  # words heard through a telephone
     rewind: tuple[float, float] | None = None  # the silence during which the clip runs back on tape
     problems: list[str] = field(default_factory=list)
@@ -490,7 +487,7 @@ def _check_pictures(
     hidden: list[tuple[float, float]],
     problems: list[str],
 ) -> None:
-    """What an eye would trip on. `hidden`: the times when a card or a black has the screen."""
+    """What an eye would trip on. `hidden`: the times when a card has the screen."""
     for k, (before, after) in enumerate(itertools.pairwise(pictures), 2):
         if before.view == after.view and before.below == after.below and before.look == after.look:
             problems.append(
@@ -596,14 +593,14 @@ def _check_strip(pictures: list[Picture], leaves: float, problems: list[str]) ->
 
 
 def _check_calm(dress: Dress, voice: Voice, problems: list[str]) -> None:
-    """The longest stretch without a cut, a zoom that starts, a huge word, a card or a black."""
+    """The longest stretch without a cut, a zoom that starts, a huge word or a card."""
     times = {0.0, voice.duration}
     for picture in dress.pictures:
         times.add(picture.at)
     times |= {voice.spoken[n - 1].at for n in dress.big}
     times |= {t for t, _ in dress.counter}
-    for a, b in [*(card_times(c, voice) for c in dress.cards), *dress.blacks]:
-        times |= {a, b}
+    for card in dress.cards:
+        times |= set(card_times(card, voice))
     if dress.rewind:
         times |= set(dress.rewind)
     ordered = sorted(times)
@@ -723,12 +720,7 @@ def parse(
         return None
     strip = _strip_until(voice.position(payload.get("strip_until")), cut)
     cards = _cards(payload, voice, strip, problems)
-    blacks = []
-    for raw in _rows(payload, "blacks")[:1]:
-        t, lasts = voice.position(raw.get("at")), seconds(raw.get("seconds"), *BLACK_SECONDS)
-        if t is not None and lasts is not None and t > strip:
-            blacks.append((t, min(voice.duration, t + lasts)))
-    _check_pictures(pictures, known, [*(card_times(c, voice) for c in cards), *blacks], problems)
+    _check_pictures(pictures, known, [card_times(c, voice) for c in cards], problems)
     _check_frames(pictures, m, voice, problems)
     _check_stars(pictures, m, voice, faces, stars, problems)
     _check_strip(pictures, strip, problems)
@@ -751,7 +743,6 @@ def parse(
         counter,
         sounds[:MAX_SOUNDS],
         cards,
-        blacks,
         [span for raw in _rows(payload, "phone") if (span := _word_span(raw, voice))][:MAX_PHONES],
         _rewind(payload.get("rewind"), voice, problems),
         problems,

@@ -745,11 +745,6 @@ def _cards(
     return out
 
 
-def _blacks(dress: Dress, pictures: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    edges = [_on_cuts(a, b, _cuts(pictures)) for a, b in dress.blacks]
-    return [{"at": at, "until": until} for at, until in edges]
-
-
 def build(
     m: Material,
     cut: Cut,
@@ -773,7 +768,6 @@ def build(
         "captions": _captions(m, cut, dress, pictures, duration),
         "sounds": _sounds(dress, music is not None),
         "cards": _cards(m, cut, dress, pictures),
-        "blacks": _blacks(dress, pictures),
         "rewinds": [{"at": ms(dress.rewind[0]), "until": ms(dress.rewind[1]), "to": 0}]
         if dress.rewind
         else [],
@@ -798,8 +792,8 @@ def faults(timeline: dict[str, Any]) -> list[str]:
             if not (0 <= cx <= 1 and 0 <= cy <= 1 and zoom >= WHOLE):
                 out.append(f"crop outside the picture at {picture['at']} ms")
     cuts = _cuts(pictures)
-    for cover in [*timeline["cards"], *timeline["blacks"]]:
-        for t in (cover["at"], cover["until"]):
+    for card in timeline["cards"]:
+        for t in (card["at"], card["until"]):
             if t not in cuts and any(_beside(cut, t) for cut in cuts):
                 out.append(f"a picture flashes beside what covers it at {t} ms")
     voice = timeline["voice"]

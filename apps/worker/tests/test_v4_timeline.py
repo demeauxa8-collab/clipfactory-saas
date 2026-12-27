@@ -426,12 +426,19 @@ def test_a_name_keeps_its_capital_and_a_sentence_loses_its_own():
     assert all(a["at"] < b["at"] for a, b in pairwise(timed))
 
 
-def test_a_picture_that_flashes_beside_a_card_or_a_black_is_named():
+def test_a_picture_that_flashes_beside_a_card_is_named():
     line = built(plain())
     cut = line["pictures"][2]["at"]
-    for kind in ("cards", "blacks"):
-        spoilt = {**line, kind: [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]}
-        assert any("flashes" in f for f in timeline.faults(spoilt))
+    line["cards"] = [{"at": cut + 20, "until": cut + 900, "words": [], "on": "face"}]
+    assert any("flashes" in f for f in timeline.faults(line))
+
+
+def test_the_screen_never_goes_dark_even_when_an_answer_asks_for_it():
+    asked = plain(blacks=[{"at": "20", "seconds": 0.4}])
+    assert dressed(asked) == dressed(plain())
+    line = built(asked)
+    assert line == built(plain()) and read_timeline(line).blacks == ()
+    assert "blacks" not in dressing.system_prompt(mirrors=True, stars=True, beats=True)
 
 
 def test_an_impossible_description_is_named():
