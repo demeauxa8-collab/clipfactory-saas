@@ -314,3 +314,28 @@ async def test_redis_out_of_reach_never_stops_the_loop(db_pool, account, loop_be
     video = await queue_video(db_pool, account)
     await loop_bench.turn(lambda: loop_bench.started)
     assert loop_bench.started == [video]
+
+
+async def test_whether_all_that_could_not_be_fetched_comes_from_one_account(db_pool, account):
+    mine, other = account[0], uuid4()
+    await db_pool.execute("insert into auth.users (id, email) values ($1, 'other@example.com')", other)
+
+    async def one_account_after(user, status, minutes_ago=None, *, tries=0, code=None):
+        await db_pool.execute(
+            """insert into jobs (user_id, source_url, target_clip_count, credits_estimated, status,
+                   retry_count, error_code, finished_at)
+               values ($1, 'https://youtu.be/test', 1, 1, $2::job_status, $3, $4,
+                   now() - make_interval(mins => $5))""",
+            user, status, tries, code, minutes_ago,
+        )
+        return await db_pool.fetchval(worker_status.ONE_ACCOUNT_SQL)
+
+    assert not await db_pool.fetchval(worker_status.ONE_ACCOUNT_SQL)
+    # The first video of all: nothing was ever delivered.
+    assert await one_account_after(mine, "queued", tries=1)
+    assert await one_account_after(mine, "failed", 1, code="source_blocked")
+    assert await one_account_after(other, "queued")  # it only waits its turn
+    assert await one_account_after(other, "failed", 3, code="no_clips_selected")
+    assert await one_account_after(other, "failed", 61, code="source_blocked")
+    assert not await one_account_after(other, "failed", 3, code="source_blocked")
+    assert await one_account_after(other, "completed", 2)  # we could fetch, since
