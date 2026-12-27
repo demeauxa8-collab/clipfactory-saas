@@ -59,7 +59,7 @@ export function ClipWall({
                 ) : kept ? (
                   <span className="flex items-center gap-1.5 font-medium">
                     <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-ok" />
-                    <span className="truncate">
+                    <span className="leading-tight">
                       {alone ? t("ws.campaign.clips.kept") : t("ws.campaign.clips.keptVersion", { number: kept })}
                     </span>
                   </span>
