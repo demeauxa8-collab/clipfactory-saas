@@ -34,6 +34,7 @@ export function useBillingRedirect() {
   const [busy, setBusy] = React.useState<null | "checkout" | "portal">(null);
   const [error, setError] = React.useState<DescribedError | null>(null);
   const [noted, setNoted] = React.useState(false);
+  const off = busy !== null || noted;
 
   async function open(kind: "checkout" | "portal", planCode?: PlanCode) {
     const response = await apiFetch<BillingUrls>(
@@ -46,6 +47,7 @@ export function useBillingRedirect() {
   }
 
   async function go(kind: "checkout" | "portal", planCode?: PlanCode) {
+    if (off) return;
     setBusy(kind);
     setError(null);
     void track("upgrade_clicked", { plan_code: planCode, portal: kind === "portal" });
@@ -77,6 +79,8 @@ export function useBillingRedirect() {
 
   return {
     busy,
+    /** Nothing more to press. For `aria-disabled`: a button turned off for good would drop the keyboard. */
+    off,
     error,
     /** The line of whoever wants to be told has reached us. */
     noted,

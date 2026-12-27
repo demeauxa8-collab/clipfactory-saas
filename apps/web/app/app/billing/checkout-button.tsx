@@ -5,6 +5,7 @@ import { BillingAnswer } from "@/components/product/billing-answer";
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
 import { Button } from "@/components/workspace/ui/button";
 import { useI18n } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 export function CheckoutButton({
   planCode,
@@ -25,9 +26,9 @@ export function CheckoutButton({
       <Button
         size="lg"
         variant={variant}
-        className={portal ? "max-md:w-full" : "w-full"}
+        className={cn("aria-disabled:opacity-50", portal ? "max-md:w-full" : "w-full")}
         onClick={() => void (portal ? billing.portal() : billing.checkout(planCode ?? "starter"))}
-        disabled={billing.busy !== null || billing.noted}
+        aria-disabled={billing.off}
       >
         {billing.busy ? t(portal ? "billing.manage.busy" : "billing.plans.busy") : label}
       </Button>
