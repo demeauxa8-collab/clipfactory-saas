@@ -744,7 +744,7 @@ export const en: Messages = {
       trial_used: "Your trial video has already been used.",
       trials_full:
         "Today's free trials are all taken. A place opens on {when}. With a plan, you start right away.",
-      trials_closed: "Free trials are closed for the moment. With a plan, you start right away.",
+      trials_closed: "Free trials are closed for the moment. Your free clip is still yours, come back soon.",
       upgrade_required: "Downloads come with the paid plans. The preview stays free.",
       clip_count_exceeded: "Your plan allows {count} clips per video at most.",
       concurrent_jobs_exceeded:
