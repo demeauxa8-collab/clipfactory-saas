@@ -153,13 +153,13 @@ class OpenRouterProvider(LLMProvider):
         except ValueError as exc:
             raise ProviderError(f"non-json response: {exc}", kind="parse") from exc
 
-    async def ping(self, model: str) -> None:
+    async def ping(self, model: str, max_tokens: int = 16) -> None:
         """A few words, to know whether anybody answers. It raises like any other question, but for
         lack of room: whoever says so is there."""
         with suppress(NoRoom):
             await self._post_chat({
                 "model": model,
-                "max_tokens": 16,
+                "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": "Answer with the word yes."}],
             })
 

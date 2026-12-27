@@ -20,12 +20,13 @@ YES = httpx.Response(200, json={"choices": [{"message": {"content": "Yes."}}]})
 NOTHING_SAID = httpx.Response(200, json={"text": "", "words": [], "segments": []})
 KEY_SPENT = {"error": {"code": 403, "metadata": {"limit_source": "openrouter_key_limit"}}}
 NO_ROOM = {"error": {"code": 402, "metadata": {"limit_source": "openrouter_in_flight_budget"}}}
+TOO_DEAR = {"error": {"code": 402, "metadata": {"limit_source": "openrouter_credits"}}}
 
 
 @pytest.fixture
 def provider(monkeypatch):
     """Answers every model and every sound, unless `words` or `sound` say otherwise."""
-    bench = SimpleNamespace(words=YES, sound=NOTHING_SAID, models=[], sounds=[])
+    bench = SimpleNamespace(words=YES, sound=NOTHING_SAID, models=[], sounds=[], affords=32_000)
 
     async def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/audio/transcriptions"):
@@ -34,8 +35,10 @@ def provider(monkeypatch):
         else:
             question = json.loads(request.content)
             bench.models.append(question["model"])
-            assert question["max_tokens"] <= 16 and "temperature" not in question
-            reply = bench.words
+            assert question["messages"][0]["content"] == "Answer with the word yes."
+            assert "temperature" not in question
+            dear = question["max_tokens"] > bench.affords
+            reply = httpx.Response(402, json=TOO_DEAR) if dear else bench.words
         if isinstance(reply, float):
             await asyncio.sleep(reply)
             reply = YES
@@ -55,7 +58,7 @@ def provider(monkeypatch):
             "openrouter_http_referer": "", "openrouter_app_name": "", "ffmpeg_bin": "ffmpeg",
             "openrouter_transcribe_model": "ears", "asr_backend": "openrouter",
             "asr_fallback_to_openai": False, "has_full_fallback": False,
-            "needed_models": frozenset({"writer", "opener"}), **values,
+            "needed_models": frozenset({"writer", "opener"}), "selection_method": "v4", **values,
         })
         for module in (provider_probe, openrouter, transcribe):
             monkeypatch.setattr(module, "get_settings", lambda: settings)
@@ -98,6 +101,14 @@ async def test_only_a_refusal_or_a_silence_is_an_outage(provider, asked, reply, 
     assert await provider_answers() is answers
     # Asked once: the patience a video deserves would last longer than this question may.
     assert len(provider.sounds) == 1 and len(provider.models) == 2
+
+
+async def test_a_balance_too_low_for_a_clip_is_found_out_before_a_video_leaves(provider):
+    """A few words would still pass. The video would be fetched, and stop at its first opening."""
+    provider.affords = 31_999
+    assert not await provider_answers()
+    provider.set_up(selection_method="legacy")  # its questions are ten times cheaper
+    assert await provider_answers()
 
 
 async def test_an_outage_told_inside_a_fine_answer_is_one(provider):
