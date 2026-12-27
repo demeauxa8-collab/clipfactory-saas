@@ -5,7 +5,7 @@ import { LaunchButton, LaunchForm } from "@/components/workspace/launch-form";
 import { Page } from "@/components/workspace/page";
 import { Pages, pageNumber } from "@/components/workspace/pages";
 import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
-import { RefreshWhile } from "@/components/workspace/refresh-while";
+import { RefreshWhile } from "@/components/workspace/refresh";
 import { PageHeader } from "@/components/workspace/shell";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
 import { VideoList } from "@/components/workspace/video-list";
@@ -91,7 +91,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
 
         {total === 0 && page === 1 ? (
           <Section id="first-video" title={t("ws.campaign.firstVideo")} meta={t("ws.campaign.firstVideoBody")}>
-            <div className="max-w-[760px] rounded-lg border border-border bg-surface p-5 max-md:p-4">
+            <div className="max-w-[760px] rounded-xl border border-border bg-surface p-5 max-md:p-4">
               <LaunchForm {...form} />
             </div>
           </Section>
@@ -219,7 +219,7 @@ function Brief({ campaign, t }: { campaign: Campaign; t: Translator }) {
       {filled.length === 0 ? (
         <p className="text-[14px] text-muted-foreground">{t("ws.campaign.brief.allEmpty")}</p>
       ) : (
-        <dl className="divide-y divide-border rounded-md border border-border bg-surface text-[14px]">
+        <dl className="divide-y divide-border rounded-lg border border-border bg-surface text-[14px]">
           {filled.map((field) => (
             <div key={field.label} className="grid grid-cols-[176px_minmax(0,1fr)] gap-x-4 px-4 py-3 max-md:grid-cols-1">
               <dt className="text-muted-foreground">{field.label}</dt>

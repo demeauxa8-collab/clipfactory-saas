@@ -104,7 +104,8 @@ func hear(_ file: AVAudioFile, _ locale: Locale, _ model: String) async throws -
     return try await heard
 }
 
-/// What this machine can hear, for the build script and the doctor.
+/// What this machine can hear, for the build script, the worker and the doctor. macOS gives and
+/// takes its models by itself: without any, the tool still works, and the worker does without it.
 @available(macOS 26.0, *)
 func check() async -> Never {
     var ways: [String: Int] = [:]
@@ -112,12 +113,8 @@ func check() async -> Never {
         let languages = await installedLocales(model).compactMap { $0.language.languageCode?.identifier }
         for language in Set(languages) { ways[language, default: 0] += 1 }
     }
-    guard !ways.isEmpty else {
-        say("no language is installed on this Mac")
-        exit(3)
-    }
     let heard = ways.sorted { $0.key < $1.key }.map { "\($0.key) (\($0.value) of \(models.count) models)" }
-    print("ok, hears \(heard.joined(separator: ", "))")
+    print("ok, hears \(heard.isEmpty ? "no language" : heard.joined(separator: ", "))")
     exit(0)
 }
 

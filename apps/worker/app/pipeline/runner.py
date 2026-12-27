@@ -112,6 +112,7 @@ from .failures import (
     network_down,
     provider_unavailable,
     source_blocked,
+    storage_down,
 )
 from .ffmpeg import (
     FFmpegError,
@@ -234,6 +235,9 @@ def _public_failure(exc: Exception) -> tuple[str, str, str]:
 
 _REDIRECT_MAX_HOPS = 4
 _REDIRECT_TIMEOUT = 5.0
+# In Europe, YouTube first sends a visitor without cookies there, from some of its pages. It says
+# nothing against the video, and yt-dlp gets past it by itself.
+_CONSENT_PAGE = "https://consent.youtube.com/"
 
 
 def _host_in_whitelist(hostname: str | None) -> bool:
@@ -298,6 +302,8 @@ async def _validate_url(url: str) -> None:
                     if not location:
                         break
                     next_url = httpx.URL(current_url).join(location)
+                    if str(next_url).startswith(_CONSENT_PAGE):
+                        break
                     if next_url.scheme not in ("http", "https"):
                         raise PipelineFailure(
                             "invalid_url",
@@ -396,7 +402,8 @@ async def _end_attempt(
     if cause is not None:
         away = provider_unavailable(cause) or network_down(cause) or connection_lost(cause)
         # A stalled download already took a quarter of an hour: not three times.
-        restart = away or (source_blocked(cause) and not download_timed_out(cause))
+        restart = (away or storage_down(cause)
+                   or (source_blocked(cause) and not download_timed_out(cause)))
         # Our bill is unpaid, or nobody answers us at all: no video could be made meanwhile,
         # and this one does not pay for it with an attempt.
         counted = not (away and (account_refused(cause) or not await provider_answers()))
@@ -1379,6 +1386,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         return None
 
     except asyncio.CancelledError:
+        again = True  # as long as the database has not said that the video ended
         again = await asyncio.shield(
             _end_attempt(
                 pool,
@@ -1397,6 +1405,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
         else:
             log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
+        again = True  # when nobody can be told, the video is taken again: its memory stays
         again = await _end_attempt(
             pool,
             job_id=job_id,

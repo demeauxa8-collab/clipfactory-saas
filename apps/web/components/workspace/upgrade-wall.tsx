@@ -25,7 +25,7 @@ export function UpgradeWall({
   return (
     <section
       aria-labelledby="upgrade-wall"
-      className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-md border border-primary/25 bg-primary-soft p-5 max-md:p-4"
+      className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border border-primary/25 bg-primary-soft p-5 max-md:p-4"
     >
       <div className="min-w-0 flex-1 basis-80">
         <h2 id="upgrade-wall" className="text-[17px] leading-snug font-semibold tracking-[-0.01em]">

@@ -49,7 +49,7 @@
 
 .badge {
   padding: 4px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-action);
   background: var(--color-muted);
   color: var(--soft);
   font-size: 0.75rem;
@@ -101,7 +101,7 @@
   margin-top: 24px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-action);
   font-size: 1rem;
   font-weight: 500;
   transition:

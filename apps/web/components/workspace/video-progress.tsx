@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { CheckIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
+import { useCatchUp, useReturns } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { describeWait, type JobWaiting } from "@/lib/job-wait";
 import { cn } from "@/lib/utils";
+import { isBehind, type Progress } from "@/lib/workspace/follow";
 import { phaseOf, PHASES, stepText } from "@/lib/workspace/progress";
 
 const POLL_INTERVAL_MS = 5000;
@@ -25,24 +26,22 @@ type JobView = {
 
 /**
  * Live state of one running video, from the statuses and steps the worker
- * writes. No percentage: the worker does not report one. Refreshes the page
- * at each clip that is ready and when the video ends.
+ * writes. No percentage: the worker does not report one. The page around it is
+ * read again whenever it is behind: a new step may have found the title or who
+ * is in the video, a clip can be watched while the others are being made, and
+ * at the end the clips take the place of this block.
  */
 export function VideoProgress({
   videoId,
-  initialStatus,
-  initialStep,
-  initialReady,
+  shown,
   clipCount,
   minutes,
   then,
   bare = false,
 }: {
   videoId: string;
-  initialStatus: string;
-  initialStep: string | null;
-  /** Clips the page already shows. */
-  initialReady: number;
+  /** The video as the page around shows it. */
+  shown: Progress;
   clipCount: number;
   /** How long a video usually takes. */
   minutes: number | null;
@@ -51,47 +50,31 @@ export function VideoProgress({
   /** Part of a block that has its own frame. */
   bare?: boolean;
 }) {
-  const router = useRouter();
   const { t } = useI18n();
   const { data, error, mutate } = useSWR<JobView>(
     `/jobs/${videoId}`,
     (path: string) => apiFetch<JobView>(path),
     {
-      refreshInterval: (latest) =>
-        RUNNING_STATUSES.has(latest?.job.status ?? initialStatus) ? POLL_INTERVAL_MS : 0,
+      refreshInterval: POLL_INTERVAL_MS,
       onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
       },
-      revalidateOnFocus: true,
+      revalidateOnFocus: false,
     },
   );
-  const status = data?.job.status ?? initialStatus;
-  const step = data?.job.current_step ?? initialStep;
-  const ready = data?.clips.length ?? initialReady;
+  const read = data
+    ? { status: data.job.status, step: data.job.current_step, ready: data.clips.length }
+    : shown;
+  const { status, step, ready } = read;
   const ended = !RUNNING_STATUSES.has(status);
   const queued = status === "queued";
   const serverDown = error instanceof ApiError && error.status >= 500;
 
+  const returns = useReturns();
   React.useEffect(() => {
-    if (ended) router.refresh();
-  }, [ended, router]);
-
-  // Each step may have found something the page shows: the title, then who is in the video.
-  const shownStep = React.useRef(initialStep);
-  React.useEffect(() => {
-    if (step === shownStep.current) return;
-    shownStep.current = step;
-    router.refresh();
-  }, [step, router]);
-
-  // A clip can be watched while the others are being made.
-  const shownReady = React.useRef(initialReady);
-  React.useEffect(() => {
-    if (ready > shownReady.current) {
-      shownReady.current = ready;
-      router.refresh();
-    }
-  }, [ready, router]);
+    if (returns > 0) void mutate();
+  }, [returns, mutate]);
+  const missed = useCatchUp(isBehind(shown, read), `${status} ${step} ${ready}`) && ended;
 
   const [canceling, setCanceling] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<string | null>(null);
@@ -129,7 +112,7 @@ export function VideoProgress({
       aria-label={t("ws.video.progress")}
       className={cn(
         "@container",
-        bare ? "border-t border-border" : "overflow-hidden rounded-md border border-border bg-surface",
+        bare ? "border-t border-border" : "overflow-hidden rounded-xl border border-border bg-surface",
       )}
     >
       <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3", side)}>
@@ -139,6 +122,13 @@ export function VideoProgress({
         {queued ? (
           <Button variant="outline" size="sm" onClick={() => void cancel()} disabled={canceling}>
             {t(canceling ? "monitor.canceling" : "monitor.cancel")}
+          </Button>
+        ) : missed ? (
+          // A whole load: the router is what did not bring the page.
+          <Button asChild size="sm">
+            <a href={`/app/jobs/${videoId}`}>
+              {ready > 0 ? t("ws.video.choose", { count: ready }) : t("billing.checkoutReturn.reload")}
+            </a>
           </Button>
         ) : null}
       </div>
@@ -176,16 +166,18 @@ export function VideoProgress({
           );
         })}
       </ol>
-      <p
-        role={error ? "status" : undefined}
-        className={cn(
-          "border-t border-border py-2.5 text-[13px] leading-relaxed text-pretty",
-          side,
-          error ? "bg-wait-soft" : "text-muted-foreground",
-        )}
-      >
-        {note} {then}
-      </p>
+      {missed && !error ? null : (
+        <p
+          role={error ? "status" : undefined}
+          className={cn(
+            "border-t border-border py-2.5 text-[13px] leading-relaxed text-pretty",
+            side,
+            error ? "bg-wait-soft" : "text-muted-foreground",
+          )}
+        >
+          {note} {then}
+        </p>
+      )}
     </section>
   );
 }

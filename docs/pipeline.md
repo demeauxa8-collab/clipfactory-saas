@@ -151,16 +151,16 @@ Modèles : `MONTAGE_SCOUT_MODEL`, `MONTAGE_EDITOR_MODEL`, `MONTAGE_JUDGE_MODEL` 
 
 ## Le monteur V4 (`SELECTION_METHOD=v4`)
 
-Chaque histoire est livrée en **deux versions**, et le client garde celle qu'il préfère. Le code est dans `pipeline/v4/` ; la docstring de chaque fichier dit pourquoi il existe et sur quelle mesure il s'appuie. Les modèles nomment des mots, des images et des formes ; **le code possède les temps, les cadrages et toute règle qui se mesure**.
+Chaque histoire est livrée en **deux versions** au plus, et le client garde celle qu'il préfère. Elle n'en a qu'une quand l'autre a été refusée ou n'a pas pu être rendue. Le code est dans `pipeline/v4/` ; la docstring de chaque fichier dit pourquoi il existe et sur quelle mesure il s'appuie. Les modèles nomment des mots, des images et des formes ; **le code possède les temps, les cadrages et toute règle qui se mesure**.
 
 | # | Étape (`current_step`) | Fichier | Ce qui s'y décide |
 | ---: | --- | --- | --- |
 | V0 | mesures (`edit_watch`) | `episode.py`, `material.py`, `loudness.py` | Plans, visages, silences, bruits hors des mots, place exacte de chaque mot. Aucun modèle payant. C'est tout ce que le monteur « voit » et « entend ». |
-| V1 | campagne (`edit_research`) | `campaign.py` | Qui est dans la vidéo, pour qui, ce qui a déjà percé. Une recherche web. Une personne que ni la page ni la vidéo ne nomme n'existe pas ; un fait sans page lue ne compte pas. Les corrections du client passent devant. Elle ne peut jamais empêcher un clip. |
+| V1 | campagne (`edit_research`) | `campaign.py` | Qui est dans la vidéo, pour qui, ce qui a déjà percé. Une question, qui demande 3 à 6 recherches web ; si elle échoue, la même question sans le web. Une personne que ni la page ni la vidéo ne nomme n'existe pas ; un fait vient d'une page lue, de la vidéo, de sa page ou du client, sinon il ne compte pas. Les corrections du client passent devant. Une fiche vide ou inutilisable n'empêche pas les clips. |
 | V2 | lecture (`edit_read`) | `scout.py`, `passages.py` | Les scènes repérées, et tous les passages qui tiennent seuls, classés par un juge à l'aveugle (`duel.py`). |
 | V3 | écriture (`edit_write`) | `straight.py`, `ideas.py` | Pour chaque bonne place, des coupes simples ; pour les toutes meilleures, trois montages plus osés. Seulement des mots vraiment dits. |
-| V4 | duels (`edit_fight`) | `duel.py` | Tous les scripts les uns contre les autres. Le juge ne lit que les paroles : ni titre, ni auteur. |
-| V5 | début et voix (`edit_tell`) | `opening.py`, `cut.py`, `voice.py` | Plusieurs débuts par histoire. Le code refuse un début sans rien de fort avant la 3ᵉ seconde, une réponse donnée avant la moitié, ou plus de 5 s après elle. Un second lecteur refuse une coupe qui change le sens. |
+| V4 | duels (`edit_fight`) | `duel.py` | Les scripts deux par deux, en cinq tours. Après le troisième, seule la meilleure moitié joue encore, puis le meilleur quart. Le juge ne lit que les paroles : ni titre, ni auteur. |
+| V5 | début et voix (`edit_tell`) | `opening.py`, `cut.py`, `voice.py` | Plusieurs débuts par histoire. Le code refuse un début sans rien de fort avant la 3ᵉ seconde, une réponse donnée avant la moitié, ou plus de 5 s après elle : il s'appuie sur les passages forts et la réponse que le modèle a désignés. Si aucun début ne passe, l'histoire garde celui de son script. Un second lecteur refuse une coupe qui change le sens. |
 | V6 | habillage (`edit_present`) | `headline.py`, `dress.py`, `timeline.py` | Le texte du haut, écrit en dernier et pour tous les clips à la fois ; puis images, textes et sons posés sur la voix ; puis les quatre pistes, en millisecondes. |
 | V7 | rendu (`render`) | `product.py`, `pipeline/tracks/` | Chaque version est rendue et enregistrée, la meilleure histoire d'abord. Une version qui échoue ne coûte qu'elle-même. |
 
@@ -168,13 +168,13 @@ Chaque histoire est livrée en **deux versions**, et le client garde celle qu'il
 
 **Rien n'est acheté deux fois.** Mesures et réponses restent dans la mémoire de la vidéo (`job_memory.py`) : un essai interrompu reprend où il en était, avec les mêmes mots, et relit ce qu'il a déjà payé. Les histoires déjà livrées ne sont pas refaites.
 
-**Quand un modèle ne répond pas.** Une réponse perdue ou inutilisable coûte une version, pas la vidéo. Un fournisseur qui ne répond plus à personne arrête l'essai (`Away`) : un clip auquel il manque une partie n'est jamais livré. Une vidéo n'est dite « sans clip » que si toutes les questions posées ont eu leur réponse.
+**Quand un modèle ne répond pas.** Une question est reposée après 20, 60 puis 120 s. Une réponse perdue ou inutilisable coûte ce qu'elle apportait, pas la vidéo : une version, ou le texte du haut, ou l'habillage choisi (le clip part alors avec un habillage simple). Quand c'est le fournisseur qui n'a pas répondu, le journal le dit (`v4.left_out`). Un fournisseur qui ne répond plus à personne arrête l'essai (`Away`), même pendant la campagne : une panne ne fait jamais livrer des clips incomplets. Une vidéo n'est dite « sans clip » que si toutes les questions posées ont eu leur réponse.
 
 **Ce que le client règle.** Le style des textes, par vidéo (`jobs.look` : `brut`, `etiquettes`, `surligne` ; vide = `brut`), et la fiche de la campagne (`jobs.dossier`, ses corrections dans `jobs.dossier_by_owner`). Une histoire = une ligne de `clips` = un clip décompté, quel que soit le nombre de ses versions.
 
 **Ce qu'il faut sur la machine.** `apps/worker/scripts/build_native.sh` compile l'outil qui voit les visages et celui qui entend où tombe chaque mot. Le worker refuse de démarrer s'ils manquent ou datent d'une version précédente (`ready.py`).
 
-**Fichiers qui restent hors du dépôt.** `EDITOR_PAIRS_FILE` (de vraies paires de clips, elles citent des vidéos d'autres personnes) et `BEATS_DIR` (des musiques sous licence). Vides, le juge décide sans exemple et les clips n'ont pas de musique : c'est l'état du lancement.
+**Fichiers qui restent hors du dépôt.** `EDITOR_PAIRS_FILE` (de vraies paires de clips, elles citent des vidéos d'autres personnes) et `BEATS_DIR` (des musiques sous licence). Vides, le juge décide sans exemple et les clips n'ont pas de musique : c'est l'état du lancement. Remplir `BEATS_DIR` ne suffit pas : `product.py` ne donne pas encore ces musiques au monteur.
 
 **Ce qui n'est pas prouvé.** Le juge a trouvé le bon clip 41 fois sur 51 sur des paires réelles (16 sur 17 quand il était sûr de lui) : il aide à choisir, il ne prédit pas les vues. Le texte du haut n'a été mesuré qu'en français.
 
@@ -368,7 +368,7 @@ Colonnes dans `jobs` (déjà créées en migration 0002 + ajouts 0003) :
 
 - Starter : 1 job concurrent par user
 - Worker : `WORKER_CONCURRENCY` vidéos à la fois (1 par défaut), un processus chacune
-- Retry budget par étape externe : **1** (LLM, vision), **2** par requête de transcription (après 2 s puis 10 s, pannes passagères seulement)
+- Retry budget par étape externe : **1** (LLM, vision), **2** par requête de transcription (après 2 s puis 10 s, pannes passagères seulement) ; le monteur V4 a ses propres attentes (`v4/door.py`)
 - Pipeline story sur vidéo 30 min : cible totale **< 8 minutes wall-time** (transcription dominant)
 - Source téléchargée : supprimée avec le dossier de travail à la fin de chaque tentative (livrée ou échouée), sauf `KEEP_SOURCES=true` (déplacée dans `KEPT_SOURCES_DIR`)
 - Clips livrés : gardés, rien ne les efface automatiquement

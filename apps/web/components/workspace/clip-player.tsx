@@ -70,7 +70,7 @@ export function ClipPlayer({
     return () => controller.abort();
   }, [clipId, version, attempt, t]);
 
-  const frame = "aspect-[9/16] w-full overflow-hidden rounded-lg bg-film text-film-foreground";
+  const frame = "aspect-[9/16] w-full overflow-hidden rounded-(--radius-clip) bg-film text-film-foreground";
 
   if (state.status === "ready")
     return (

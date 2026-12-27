@@ -274,7 +274,7 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-clip);
   aspect-ratio: 9 / 16;
 }
 
@@ -313,7 +313,7 @@
   gap: 6px;
   padding: 0 12px;
   border: 1px solid var(--color-input);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-action);
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;

@@ -20,6 +20,8 @@ from app.pipeline.clip_render import ClipRejected
 from app.pipeline.tracks import looks, read_timeline
 from app.pipeline.v4 import door, product, run
 from app.providers.base import LLMCallResult, ProviderError
+from boto3.exceptions import S3UploadFailedError
+from botocore.exceptions import EndpointConnectionError
 from test_runner_delivery import new_trial_account
 
 # The invented episode and the careful editor of the unit tests.
@@ -274,6 +276,56 @@ async def test_models_that_went_away_put_the_video_back_in_the_queue(
     _, clips, _ = await result(db_pool, job_id)
     assert [len(json.loads(clip["versions"])) for clip in clips] == [2, 2]
     assert all(clip["hook_text"] for clip in clips)
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [EndpointConnectionError(endpoint_url="https://storage.test"), S3UploadFailedError("SlowDown")],
+    ids=["nobody answers", "the file is refused"],
+)
+async def test_a_storage_that_takes_nothing_puts_the_video_back_in_the_queue(
+    db_pool, account, studio, refusal
+):
+    """The clips are made: only their files are sent again, and nothing is bought twice."""
+    store, videos = clip_store.upload_file, []
+
+    def refuses(path, key, *rest):
+        videos.append(key)
+        if len(videos) > 4:  # the first clip is saved, its two versions with their manifests
+            raise refusal
+        return store(path, key, *rest)
+
+    studio.monkeypatch.setattr(clip_store, "upload_file", refuses)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "internal_error"
+    job, clips, _ = await result(db_pool, job_id)
+    assert (job["status"], job["retry_count"], len(clips)) == ("queued", 1, 1)
+    asked = len(studio.provider.asked)
+    studio.monkeypatch.setattr(clip_store, "upload_file", store)
+    assert await runner.run_job(db_pool, job_id) is None
+    job, clips, versions = await result(db_pool, job_id)
+    assert (job["status"], [len(both) for both in versions]) == ("completed", [2, 2])
+    assert len(studio.provider.asked) == asked and await credits(db_pool) == 8
+
+
+async def test_a_database_that_is_gone_at_the_end_does_not_cost_the_memory(
+    db_pool, account, studio
+):
+    """Nobody could write that the video goes on: it does, once its attempt is given up."""
+    end = runner._end_attempt
+    studio.provider.gone = ("dress",)
+    studio.monkeypatch.setattr(runner, "_end_attempt", AsyncMock(side_effect=ConnectionRefusedError))
+    job_id = await new_job(db_pool, account)
+    with pytest.raises(ConnectionRefusedError):
+        await runner.run_job(db_pool, job_id)
+    assert (studio.folder / job_id / "memory").is_dir()
+    await db_pool.execute("update jobs set status = 'queued', worker_id = null")
+    studio.monkeypatch.setattr(runner, "_end_attempt", end)
+    studio.provider.gone = ()
+    assert await runner.run_job(db_pool, job_id) is None
+    answered = studio.provider.answered
+    assert len(set(answered)) == len(answered) and studio.transcribe.await_count == 1
+    assert not (studio.folder / job_id).exists()
 
 
 async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, account, studio):

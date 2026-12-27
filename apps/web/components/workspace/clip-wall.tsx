@@ -81,7 +81,7 @@ export function ClipWall({
               }
               // The whole card opens the clip; the download stays above it.
               className={cn(
-                "line-clamp-2 text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-lg group-hover:underline group-hover:underline-offset-4 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-4 focus-visible:after:ring-offset-background",
+                "line-clamp-2 text-[14px] leading-snug font-medium outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-(--radius-clip) group-hover:underline group-hover:underline-offset-4 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-4 focus-visible:after:ring-offset-background",
                 begun ? "mt-1" : "mt-2.5",
               )}
             >
@@ -116,7 +116,7 @@ function Poster({
       data-poster
       className={cn("relative transition-opacity duration-150 ease-out", dimmed && "opacity-45 group-hover:opacity-80")}
     >
-      <ClipThumb url={url} className="w-full rounded-lg" />
+      <ClipThumb url={url} className="w-full rounded-(--radius-clip)" />
       <span className="absolute bottom-2 left-2 rounded-sm bg-film/90 px-1.5 py-0.5 text-[12px] font-medium text-film-foreground tabular-nums">
         {length}
       </span>

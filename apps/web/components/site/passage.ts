@@ -15,7 +15,9 @@ export type Box = { left: number; top: number; width: number; height: number };
 /** The query of `.pin` in apple-edit-axis.module.css. */
 const ROOM = "(min-width: 960px) and (min-height: 640px) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference)";
 /** The corners of a picture in the app. */
-const CORNER = 8;
+const CORNER = 16;
+/** The corner of a clip for its width, in pixels: --radius-clip, for what is not drawn by the style sheet. */
+export const clipCorner = (width: number) => Math.min(width * 0.1, 32);
 
 const mix = (from: number, to: number, at: number) => from + (to - from) * at;
 /** How far `progress` is between two points of the way, slow at both ends. */
@@ -37,7 +39,7 @@ function boxIn(root: HTMLElement, element: HTMLElement): Box {
 
 export type Passage = ReturnType<typeof usePassage>;
 
-export function usePassage(film: { width: number; height: number }, frame: Box & { corner: number }) {
+export function usePassage(film: { width: number; height: number }, frame: Box) {
   const track = React.useRef<HTMLElement>(null);
   const screen = React.useRef<HTMLDivElement>(null);
   const videoPlace = React.useRef<HTMLDivElement>(null);
@@ -94,11 +96,6 @@ export function usePassage(film: { width: number; height: number }, frame: Box &
     const y = mix(frame.top, travel.clip.top, way) - frame.top;
     return `translate3d(${x}px, ${y}px, 0) scale(${mix(1, travel.clip.width / frame.width, way)})`;
   });
-  const frameCorner = useTransform(() => {
-    const way = at(0.1, 0.8);
-    return travel ? mix(frame.corner, CORNER, way) / mix(1, travel.clip.width / frame.width, way) : frame.corner;
-  });
-
   useMotionValueEvent(scrollYProgress, "change", (progress) => {
     setArrived(Boolean(travel) && progress > 0.6);
     if (!travel) return;
@@ -120,7 +117,6 @@ export function usePassage(film: { width: number; height: number }, frame: Box &
     filmTransform,
     filmCut,
     frameTransform,
-    frameCorner,
     /** What the film carries fades first; its colours come up as it leaves the full screen. */
     written: useTransform(() => 1 - at(0, 0.13)),
     colour: useTransform(() => at(0.04, 0.34)),

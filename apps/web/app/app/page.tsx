@@ -64,7 +64,7 @@ export default async function HomePage({ searchParams }: Props) {
             {making ? (
               <VideoSlot video={making} others={running.length - 1} minutes={minutes} last={refused} />
             ) : refused || page > 1 ? null : (
-              <div className="mb-10 rounded-lg border border-border bg-surface p-5 max-md:mb-8 max-md:p-4">{form}</div>
+              <div className="mb-10 rounded-xl border border-border bg-surface p-5 max-md:mb-8 max-md:p-4">{form}</div>
             )}
             {done.length > 0 ? (
               <>
@@ -109,7 +109,7 @@ function FirstVideo({ account, form, t }: { account: Account; form: React.ReactN
       <p className="mt-3 max-w-[60ch] text-[16px] leading-relaxed text-pretty text-muted-foreground">
         {free ? t("ws.home.first.trial", { count: clips }) : t("ws.home.first.plain")}
       </p>
-      <div className="mt-6 rounded-lg border border-border bg-surface p-5 max-md:p-4">{form}</div>
+      <div className="mt-6 rounded-xl border border-border bg-surface p-5 max-md:p-4">{form}</div>
       <h2 className="mt-10 text-[15px] font-semibold">{t("ws.home.first.next")}</h2>
       <ol className="mt-3 grid grid-cols-3 gap-6 max-md:grid-cols-1 max-md:gap-4">
         {STEPS.map((step) => (

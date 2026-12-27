@@ -19,7 +19,7 @@ export function ViewTabs({
           scroll={false}
           aria-current={item.active ? "page" : undefined}
           className={cn(
-            "-mb-px flex h-11 shrink-0 items-center gap-2 rounded-sm border-b-2 text-[15px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "-mb-px flex h-11 shrink-0 items-center gap-2 rounded-t-sm border-b-2 text-[15px] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             item.active
               ? "border-primary font-semibold"
               : "border-transparent text-muted-foreground hover:text-foreground",

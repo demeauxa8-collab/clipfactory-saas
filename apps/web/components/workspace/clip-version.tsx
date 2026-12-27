@@ -57,7 +57,7 @@ export function ClipVersionFilm({
       <div
         data-film
         className={cn(
-          "rounded-lg ring-offset-2 ring-offset-background transition-[opacity,box-shadow] duration-150 ease-out",
+          "rounded-(--radius-clip) ring-offset-2 ring-offset-background transition-[opacity,box-shadow] duration-150 ease-out",
           kept && !alone && "ring-2 ring-primary",
           aside && "opacity-55 group-focus-within/film:opacity-100 group-hover/film:opacity-100",
         )}

@@ -90,7 +90,7 @@ function Preview({ theme }: { theme: AppTheme }) {
             <ProductMark className="origin-left scale-50" />
             <span className="-ml-[1.6em] max-md:hidden">ClipFactory</span>
           </span>
-          <span className="h-[2.1em] truncate rounded-[0.4em] bg-muted px-[0.6em] py-[0.4em] font-medium">
+          <span className="h-[2.1em] truncate rounded-[0.7em] bg-muted px-[0.6em] py-[0.4em] font-medium">
             <span className="max-md:hidden">{t("ws.theme.sample.campaign")}</span>
           </span>
           <span className="truncate px-[0.6em] py-[0.4em] text-muted-foreground max-md:hidden">{t("ws.theme.sample.other")}</span>
@@ -104,16 +104,16 @@ function Preview({ theme }: { theme: AppTheme }) {
               <span className="truncate text-[1.6em] font-semibold tracking-[-0.02em] max-md:text-[1.4em]">
                 {t("ws.theme.sample.campaign")}
               </span>
-              <span className="flex shrink-0 items-center gap-[0.4em] rounded-[0.5em] bg-action px-[0.8em] py-[0.5em] font-medium text-action-foreground">
+              <span className="flex shrink-0 items-center gap-[0.4em] rounded-full bg-action px-[0.8em] py-[0.5em] font-medium text-action-foreground">
                 <PlusIcon className="size-[1.1em]" />
                 <span className="max-md:hidden">{t("ws.theme.sample.add")}</span>
               </span>
             </span>
-            <span className="block overflow-hidden rounded-[0.6em] border border-border bg-surface">
+            <span className="block overflow-hidden rounded-[1.2em] border border-border bg-surface">
               {CLIPS.map((clip) => (
                 <span key={clip.still} className="flex items-center gap-[1em] border-b border-border p-[0.9em] last:border-0">
                   {/* eslint-disable-next-line @next/next/no-img-element -- 10 KB, already at its size */}
-                  <img src={clip.still} alt="" width={180} height={320} className="h-[7.2em] w-auto shrink-0 rounded-[0.3em]" />
+                  <img src={clip.still} alt="" width={180} height={320} className="h-[7.2em] w-auto shrink-0 rounded-(--radius-clip)" />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 font-medium">{t(clip.title)}</span>
                     <span className="relative mt-[0.8em] block h-[0.7em] bg-track">
@@ -122,7 +122,7 @@ function Preview({ theme }: { theme: AppTheme }) {
                       ))}
                     </span>
                   </span>
-                  <span className="flex shrink-0 items-center gap-[0.3em] rounded-[0.3em] bg-ok-soft px-[0.6em] py-[0.3em] font-medium text-ok max-md:hidden">
+                  <span className="flex shrink-0 items-center gap-[0.3em] rounded-full bg-ok-soft px-[0.6em] py-[0.3em] font-medium text-ok max-md:hidden">
                     <CircleCheckIcon className="size-[1em]" />
                     {t("ws.theme.sample.state")}
                   </span>

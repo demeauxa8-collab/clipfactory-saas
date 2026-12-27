@@ -30,7 +30,7 @@ export function VideoSlot({
   const { locale, t } = useI18n();
   const posters = usePosters(video.clips.map((clip) => clip.id));
   return (
-    <section aria-labelledby="slot" className="@container mb-10 overflow-hidden rounded-lg border border-border bg-surface max-md:mb-8">
+    <section aria-labelledby="slot" className="@container mb-10 overflow-hidden rounded-xl border border-border bg-surface max-md:mb-8">
       <div className="grid gap-x-8 gap-y-4 p-5 max-md:p-4 @min-[720px]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="group relative flex gap-4 max-md:gap-3">
           <VideoThumb source={video.source_url} className="w-32 self-start rounded-md max-md:w-24" />
@@ -56,9 +56,7 @@ export function VideoSlot({
         key={video.id}
         bare
         videoId={video.id}
-        initialStatus={video.status}
-        initialStep={video.current_step}
-        initialReady={video.clips.length}
+        shown={{ status: video.status, step: video.current_step, ready: video.clips.length }}
         clipCount={video.target_clip_count}
         minutes={minutes}
         then={

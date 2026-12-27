@@ -151,7 +151,7 @@ function LinkForm({
                   </span>
                 ) : null}
               </div>
-              <div className="flex items-center gap-1 rounded-md border border-input bg-background pr-1 pl-1.5 transition-colors duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-aria-invalid:border-destructive">
+              <div className="flex items-center gap-1 rounded-full border border-input bg-background pr-1 pl-1.5 transition-colors duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-aria-invalid:border-destructive">
                 {/* The still says at once that it is the right video. */}
                 {youtubeId(withScheme(link)) ? (
                   <VideoThumb source={withScheme(link)} className="w-16" />

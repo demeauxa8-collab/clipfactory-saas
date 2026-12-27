@@ -4,7 +4,7 @@
 
 import type { DocBlock } from "./doc";
 
-export type Source = { label: string; href: string; /** When it was read, "24 décembre 2026". */ read?: string };
+export type Source = { label: string; href: string; /** The day it was read, "2026-12-24". */ read?: string };
 
 export type ArticleBlock =
   | DocBlock
