@@ -1,6 +1,6 @@
 // The list of guides. One full-width row each, with a still of what the reader will
 // move once inside: the words of a cut, the scale of a campaign, the frame on a
-// picture, the line of a brief. Same drawing everywhere: lit is kept, dim is cut.
+// picture, the line of a brief. Same drawing everywhere: ink is kept, grey is cut.
 
 import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";

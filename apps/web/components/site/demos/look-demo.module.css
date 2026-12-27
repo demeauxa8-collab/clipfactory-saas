@@ -22,16 +22,16 @@
   color: var(--lit);
   text-align: left;
   cursor: pointer;
-  transition: opacity 160ms ease-out;
 }
 
-.versions > [data-left] {
+/* The version left aside fades, its words stay readable. */
+.versions > [data-left] .screen {
   opacity: 0.42;
 }
 
 .versions > button:focus-visible {
-  border-radius: 18px;
-  outline: 2px solid var(--blue);
+  border-radius: var(--radius-lg);
+  outline: 2px solid var(--color-ring);
   outline-offset: 4px;
 }
 
@@ -39,21 +39,15 @@
   position: relative;
   display: block;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-clip);
   aspect-ratio: 9 / 16;
-  background: var(--well);
+  background: var(--color-film);
+  transition: opacity 160ms ease-out;
 }
 
-.screen::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: inherit;
-  content: "";
-}
-
-.versions > button[aria-pressed="true"] .screen::after {
-  border: 2px solid var(--blue);
+.versions > button[aria-pressed="true"] .screen {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .screen video {
@@ -68,37 +62,37 @@
   gap: 4px;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.015em;
 }
 
+/* The same button as under a clip in the app (components/workspace/clip-version.tsx). */
 .name > span {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 40px;
   align-items: center;
-  gap: 6px;
-  justify-self: start;
+  justify-content: center;
+  gap: 8px;
   margin-top: 4px;
-  padding: 0 14px;
-  border: 1px solid rgba(246, 246, 248, 0.24);
-  border-radius: 999px;
+  padding: 0 16px;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-action);
   color: var(--lit);
   font-size: 0.875rem;
-  font-weight: 600;
-  transition: border-color 140ms ease-out;
+  font-weight: 500;
+  transition: background-color 140ms ease-out;
 }
 
 .versions > button[aria-pressed="true"] .name > span {
-  border-color: transparent;
-  background: var(--kit-text);
-  color: #111113;
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 @media (hover: hover) {
-  .versions > button:hover {
+  .versions > button:hover .screen {
     opacity: 1;
   }
-  .versions > button:hover .name > span {
-    border-color: rgba(246, 246, 248, 0.6);
+  .versions > button[aria-pressed="false"]:hover .name > span {
+    background: var(--color-muted);
   }
 }
 
@@ -115,12 +109,12 @@
   align-content: start;
   gap: 24px;
   padding: 24px 20px 28px;
-  border-top: 1px solid var(--kit-line-soft);
+  border-top: 1px solid var(--color-border);
 }
 
 .words p {
   margin: 0;
-  color: rgba(246, 246, 248, 0.78);
+  color: var(--color-muted-foreground);
   font-size: 1.0625rem;
   line-height: 1.5;
   text-wrap: pretty;
@@ -132,7 +126,7 @@
 
 .words strong {
   color: var(--lit);
-  font-weight: 640;
+  font-weight: 600;
 }
 
 .scripts {
@@ -147,23 +141,21 @@
   grid-row: span 3;
   grid-template-rows: subgrid;
   gap: 4px;
-  transition: opacity 160ms ease-out;
 }
 
-.scripts > [data-left] {
-  opacity: 0.5;
+.scripts > [data-left] :is(h3, li > button[data-now]) {
+  color: var(--dim);
 }
 
 .scripts h3 {
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  letter-spacing: -0.015em;
   line-height: 1.4;
 }
 
 .scripts section > p {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -174,16 +166,15 @@
   list-style: none;
 }
 
-/* The phrase on screen is lit, the others wait. Blue marks the strongest moment. */
+/* The phrase on screen is in ink, the others wait in grey. Blue marks the strongest moment. */
 .scripts li > button {
   display: inline;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
-  font-weight: 560;
-  letter-spacing: -0.015em;
+  font-weight: 500;
   line-height: 1.6;
   text-align: left;
   cursor: pointer;
@@ -208,14 +199,13 @@
 
 /* ── Time ── */
 
-/* Blue is the strong moment here: the cursor stays white. */
+/* Blue is the strong moment here: the cursor stays in ink. */
 .time {
-  --grip: var(--kit-text);
-  --grip-ink: #111113;
+  --grip: var(--color-foreground);
   display: grid;
   gap: 12px;
   padding: 20px 24px;
-  border-top: 1px solid var(--kit-line);
+  border-top: 1px solid var(--color-border);
 }
 
 .time > .play {
@@ -224,16 +214,15 @@
   align-items: center;
   gap: 8px;
   justify-self: start;
-  padding: 0 20px 0 16px;
+  padding: 0 24px 0 20px;
   border: 0;
-  border-radius: 14px;
-  background: var(--kit-text);
-  color: #111113;
+  border-radius: var(--radius-action);
+  background: var(--color-action);
+  color: var(--color-action-foreground);
   font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms ease-out;
+  transition: background-color 150ms ease-out;
 }
 
 .play svg {
@@ -244,19 +233,19 @@
 }
 
 .time > .play:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--color-ring);
   outline-offset: 3px;
 }
 
 .time > p {
   margin: 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
 }
 
 @media (hover: hover) {
   .time > .play:hover {
-    background: #fff;
+    background: var(--color-action-hover);
   }
 }
 
@@ -282,12 +271,12 @@
   top: 0;
   bottom: 0;
   padding-right: 2px;
-  border-radius: 6px;
-  background: rgba(246, 246, 248, 0.18) content-box;
+  border-radius: calc(var(--radius-sm) / 2);
+  background: var(--off) content-box;
 }
 
 .track i[data-now] {
-  background-color: rgba(246, 246, 248, 0.86);
+  background-color: var(--color-foreground);
 }
 
 .track i[data-strong] {
@@ -311,12 +300,11 @@
     gap: 32px;
     padding: 32px 44px;
     border-top: 0;
-    border-left: 1px solid var(--kit-line-soft);
+    border-left: 1px solid var(--color-border);
   }
   .words > p {
-    font-size: 1.25rem;
-    letter-spacing: -0.015em;
-    line-height: 1.4;
+    font-size: 1.1875rem;
+    line-height: 1.45;
   }
   .scripts {
     gap: 32px;
@@ -358,8 +346,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .versions > button[aria-pressed],
-  .scripts > section {
+  .screen {
     transition: none;
   }
 }

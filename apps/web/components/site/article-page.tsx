@@ -1,8 +1,8 @@
-// Guides and search pages: a promise, something to try, then the text. The frame
-// (title on the left, lead on the right, one wide panel under them) is the home
-// page's own section pattern; the text is set for reading, sources in the margin.
+// Guides and search pages: a promise, something to try, then the text. The title is
+// on the left, the lead on the right, the demo under them; the text is set for
+// reading, sources in the margin.
 
-import { ArrowUpRight, Check, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { Route } from "next";
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
@@ -24,6 +24,7 @@ import { Demo } from "./demos";
 import { Inline } from "./doc-kit";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";
+import { StartField } from "./start-field";
 
 export const longDate = (iso: string, locale: SiteLocale) =>
   new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -184,7 +185,7 @@ function Shots({ items }: { items: Shot[] }) {
 /** The lengths of the sentences in a video where nothing is kept. */
 const SENTENCES = [5, 3, 7, 4, 6, 3, 5, 8, 4, 3, 6, 5, 4, 7, 3, 5];
 
-/** The source itself: lit is kept, dim is lost. */
+/** The source itself: ink is kept, grey is lost. */
 function Scenes({ items }: { items: Scene[] }) {
   return (
     <ul className={`${s.wide} ${s.scenes}`}>
@@ -222,7 +223,7 @@ function Scenes({ items }: { items: Scene[] }) {
 
 type Delay = { label: string; days: number; wait?: number; text: string };
 
-/** How long each step lasts, on one scale: lit while it runs, dim while the money waits. */
+/** How long each step lasts, on one scale: ink while it runs, grey while the money waits. */
 function Delays({ rows }: { rows: Delay[] }) {
   const scale = Math.max(...rows.map((row) => row.days + (row.wait ?? 0)));
   const share = (days: number) => `${(days / scale) * 100}%`;
@@ -352,9 +353,17 @@ function Block({
   if ("scenes" in block) return <Scenes items={block.scenes} />;
   if ("cta" in block) {
     return (
-      <Link className={s.cta} href={block.cta.href as Route}>
-        {block.cta.label} <ArrowUpRight aria-hidden="true" />
+      <Link className={s.cta} href={block.cta.href as Route} data-start="">
+        {block.cta.label}
       </Link>
+    );
+  }
+  if ("start" in block) {
+    return (
+      <div className={s.paste}>
+        <p>{block.start}</p>
+        <StartField locale={locale} />
+      </div>
     );
   }
   if ("checks" in block) {
@@ -429,8 +438,9 @@ export function ArticlePage({
   next: NextRead[];
 }) {
   const parents = crumbs.slice(1, -1);
+  const started = copy.start || copy.sections.some(({ blocks }) => blocks.some((block) => typeof block === "object" && "start" in block));
   return (
-    <SitePage locale={locale} switchHref={switchHref}>
+    <SitePage locale={locale} switchHref={switchHref} closing={!started}>
       <BreadcrumbJsonLd items={crumbs} />
       <script
         type="application/ld+json"
@@ -452,14 +462,6 @@ export function ArticlePage({
         </h1>
         <div className={s.intro}>
           <p className={s.lead}>{copy.lead}</p>
-          {copy.cta ? (
-            <p className={s.start}>
-              <Link className={s.cta} href={copy.cta.href as Route}>
-                {copy.cta.label} <ArrowUpRight aria-hidden="true" />
-              </Link>
-              {copy.cta.note ? <span>{copy.cta.note}</span> : null}
-            </p>
-          ) : null}
           <p className={s.byline}>
             <span>
               {labels.updated} <time dateTime={copy.updatedIso}>{longDate(copy.updatedIso, locale)}</time>
@@ -469,6 +471,11 @@ export function ArticlePage({
             </span>
           </p>
         </div>
+        {copy.start ? (
+          <div className={s.start}>
+            <StartField locale={locale} />
+          </div>
+        ) : null}
       </header>
 
       {copy.demo ? (

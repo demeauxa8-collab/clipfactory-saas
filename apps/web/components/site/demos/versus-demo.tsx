@@ -3,7 +3,7 @@
 // The same link given to two tools: what it costs, and what comes out of it. Fields
 // left, result right, two costs on one scale: the structure of beehiiv's and
 // incident.io's calculators (kept references) and of Deliver Website's savings
-// calculator. The frames are drawn here: one per clip, lit when somebody keeps it.
+// calculator. The frames are drawn here: one per clip, filled when somebody keeps it.
 
 import { useState, type CSSProperties } from "react";
 

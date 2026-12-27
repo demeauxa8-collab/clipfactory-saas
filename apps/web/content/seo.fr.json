@@ -18,11 +18,7 @@
     "titleA": "Outil de clipping IA :",
     "titleB": "la machine coupe, tu tranches.",
     "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà à quoi ça ressemble, sur une histoire inventée.",
-    "cta": {
-      "label": "{{#trial}}Essayer avec une vidéo{{/trial}}{{^trial}}Commencer{{/trial}}",
-      "href": "/login?next=/app",
-      "note": "{{#trial}}{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus.{{/trial}}{{^trial}}{{starterPrice}} par mois, sans engagement.{{/trial}}"
-    },
+    "start": true,
     "demo": {
       "kind": "look",
       "title": "{{#twoVersions}}La même histoire, montée deux fois{{/twoVersions}}{{^twoVersions}}Un clip, du début à la fin{{/twoVersions}}",
@@ -562,7 +558,10 @@
           {
             "note": "Limites lues le 25 décembre 2026 chez [Klap](https://klap.app/how-it-works), [Vizard](https://vizard.ai/pricing) et [Submagic](https://care.submagic.co/en/article/what-is-the-size-and-video-length-limit-for-each-video-in-submagic-gl84of/)."
           },
-          "Un outil de clipping devient intéressant le jour où tu passes plus de temps à chercher le passage qu’à le monter."
+          "Un outil de clipping devient intéressant le jour où tu passes plus de temps à chercher le passage qu’à le monter.",
+          {
+            "start": "Peu de clips, déjà montés ? Juge sur une de tes vidéos."
+          }
         ]
       },
       {
@@ -616,13 +615,7 @@
               ]
             ]
           },
-          "Ce qu’il fait et ce qu’il rate, avec un exemple à manipuler : [l’outil de clipping IA](/clipping-ia).",
-          {
-            "cta": {
-              "label": "{{#trial}}Lui faire passer le test{{/trial}}{{^trial}}Voir les tarifs{{/trial}}",
-              "href": "{{#trial}}/login?next=/app{{/trial}}{{^trial}}/tarifs{{/trial}}"
-            }
-          }
+          "Ce qu’il fait et ce qu’il rate, avec un exemple à manipuler : [l’outil de clipping IA](/clipping-ia)."
         ]
       },
       {

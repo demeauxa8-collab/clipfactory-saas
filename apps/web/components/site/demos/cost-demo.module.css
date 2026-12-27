@@ -1,4 +1,3 @@
-/* uikit-disable arbitrary-spacing: -13px centres a 32px handle on a 6px track */
 .table {
   display: grid;
 }
@@ -12,7 +11,7 @@
   align-content: start;
   gap: 32px;
   padding: 28px 20px;
-  border-top: 1px solid var(--kit-line-soft);
+  border-top: 1px solid var(--color-border);
 }
 
 .posted {
@@ -21,22 +20,22 @@
 }
 
 .posted > span:first-child {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
 }
 
 .posted strong {
-  font-size: 2.5rem;
+  font-size: 2.25rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 640;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  letter-spacing: -0.028em;
   line-height: 1;
 }
 
 .posted small {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -47,13 +46,13 @@
 }
 
 .frames i {
-  border-radius: 2px;
+  border-radius: calc(var(--radius-sm) / 2);
   aspect-ratio: 9 / 16;
-  background: rgba(246, 246, 248, 0.14);
+  background: var(--off);
 }
 
 .frames [data-lit] {
-  background: rgba(246, 246, 248, 0.86);
+  background: var(--color-foreground);
 }
 
 /* The strip's own handle, on a native range. */
@@ -70,36 +69,38 @@
 
 .posted input::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, rgba(246, 246, 248, 0.86) var(--share), rgba(246, 246, 248, 0.18) var(--share));
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--color-foreground) var(--share), var(--off) var(--share));
 }
 
 .posted input::-moz-range-track {
   height: 6px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, rgba(246, 246, 248, 0.86) var(--share), rgba(246, 246, 248, 0.18) var(--share));
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--color-foreground) var(--share), var(--off) var(--share));
 }
 
 .posted input::-webkit-slider-thumb {
   width: 14px;
   height: 32px;
+  /* uikit-disable arbitrary-spacing: centres a 32px handle on a 6px track */
   margin-top: -13px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-action);
   appearance: none;
-  background: linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85)) center / 2px 14px no-repeat var(--blue);
+  background: linear-gradient(var(--color-action-foreground) 0 0) center / 2px 14px no-repeat var(--blue);
 }
 
 .posted input::-moz-range-thumb {
   width: 14px;
   height: 32px;
   border: 0;
-  border-radius: 6px;
-  background: linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85)) center / 2px 14px no-repeat var(--blue);
+  border-radius: var(--radius-action);
+  background: linear-gradient(var(--color-action-foreground) 0 0) center / 2px 14px no-repeat var(--blue);
 }
 
 .posted input:focus-visible {
-  outline: 2px solid var(--blue);
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
   outline-offset: 2px;
 }
 
@@ -109,11 +110,11 @@
   gap: 24px;
   margin: 0;
   padding-top: 28px;
-  border-top: 1px solid var(--kit-line-soft);
+  border-top: 1px solid var(--color-border);
 }
 
 .prices dt {
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
   line-height: 1.35;
 }
@@ -121,10 +122,9 @@
 .prices dd {
   margin: 8px 0 0;
   color: var(--dim);
-  font-size: clamp(2rem, 4.4vw, 4rem);
-  font-variant-numeric: tabular-nums;
-  font-weight: 640;
-  letter-spacing: -0.06em;
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
@@ -135,7 +135,7 @@
 .time {
   max-width: 34rem;
   margin: 0;
-  color: rgba(246, 246, 248, 0.78);
+  color: var(--color-muted-foreground);
   font-size: 1rem;
   line-height: 1.45;
 }
@@ -150,6 +150,6 @@
   .result {
     padding: 32px 44px 36px;
     border-top: 0;
-    border-left: 1px solid var(--kit-line-soft);
+    border-left: 1px solid var(--color-border);
   }
 }

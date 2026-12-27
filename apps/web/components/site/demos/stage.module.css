@@ -1,52 +1,58 @@
-/* The panel around every demo. Same surface as the home page's editing table:
-   raised ground, hairline, 28px corners. */
+/* The panel around every demo: a piece of the app set on the page. */
 
 .stage {
-  --lit: var(--kit-text);
-  /* Left out, still readable: 4.9:1 on the raised ground. */
-  --dim: rgba(246, 246, 248, 0.5);
-  --blue: var(--kit-accent);
-  --well: #0b0c0e;
+  --lit: var(--color-foreground);
+  /* Left out, still readable. */
+  --dim: var(--color-muted-foreground);
+  /* The same, for what is drawn and not written. */
+  --off: color-mix(in srgb, var(--color-tick) 46%, transparent);
+  --blue: var(--color-action);
+  --well: var(--color-rail);
   position: relative;
   /* `clip`, not `hidden`: the time line inside still sticks to the screen. */
   overflow: clip;
-  border: 1px solid var(--kit-line);
-  border-radius: 28px;
-  background: var(--kit-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
 
 .bar {
   display: grid;
   gap: 20px;
   padding: 24px 20px 20px;
-  border-bottom: 1px solid var(--kit-line-soft);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .title {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 620;
-  letter-spacing: -0.035em;
-  line-height: 1.12;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
   text-wrap: balance;
 }
 
+/* Heavier than `.rest h2:lang(fr)`, the tight leading of the home's titles. */
+.stage .title:lang(fr) {
+  line-height: 1.2;
+}
+
 .label {
-  margin: 8px 0 0;
-  color: var(--kit-muted);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  margin: 4px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.45;
 }
 
 /* ── Ready-made examples ── */
 
 .presets {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   padding: 4px;
-  border: 1px solid var(--kit-line);
-  border-radius: 14px;
-  background: var(--well);
+  border-radius: var(--radius-action);
+  background: var(--color-rail-muted);
 }
 
 .presets > button[aria-pressed] {
@@ -54,12 +60,11 @@
   flex: 1 1 auto;
   padding: 4px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-action);
   background: transparent;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
-  font-weight: 560;
-  letter-spacing: -0.01em;
+  font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
   transition:
@@ -68,13 +73,14 @@
 }
 
 .presets > button[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 1px var(--color-border);
   color: var(--lit);
 }
 
 .presets > button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-ring);
+  outline-offset: 1px;
 }
 
 @media (hover: hover) {

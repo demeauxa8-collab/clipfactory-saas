@@ -31,6 +31,8 @@ export type ArticleBlock =
   /** What to check before posting. */
   | { checks: string[] }
   | { cta: { label: string; href: string } }
+  /** The field where a video is pasted, right after the answer. It takes the place of the one that closes every page. */
+  | { start: string }
   /** Facts side by side, one column per thing compared. */
   | { grid: GridCopy }
   /** The plans, with their price in big figures. A plan not on sale is dimmed. */
@@ -257,7 +259,8 @@ export type ArticleCopy = {
   titleB: string;
   lead: string;
   /** The button under the lead, for pages about the tool itself. */
-  cta?: { label: string; href: string; note?: string };
+  /** The search asks for the tool itself: the field where a video is pasted is in the first screen. */
+  start?: boolean;
   publishedIso: string;
   updatedIso: string;
   demo?: DemoCopy;

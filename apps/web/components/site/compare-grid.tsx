@@ -1,6 +1,6 @@
 // Facts side by side: the lines stay aligned on a computer, and a phone gets one
 // card per thing compared. Structure from Arc UI's Comparison table (MIT): a wide
-// first column, one lit column, a header that follows the reading. Drawn here as a
+// first column, one column on a band, a header that follows the reading. Drawn here as a
 // real table without any script, its answers in words, never as ticks.
 
 import type { CSSProperties } from "react";

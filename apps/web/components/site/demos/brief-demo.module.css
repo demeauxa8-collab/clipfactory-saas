@@ -4,7 +4,7 @@
 
 .table h3 {
   margin: 0;
-  color: var(--kit-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   font-weight: 500;
   letter-spacing: 0;
@@ -32,7 +32,7 @@
   gap: 8px;
   padding: 16px 12px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--dim);
   text-align: left;
@@ -43,16 +43,16 @@
 }
 
 .takes q {
-  font-size: 1.25rem;
-  font-weight: 560;
-  letter-spacing: -0.022em;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
   line-height: 1.35;
   quotes: none;
   text-wrap: pretty;
 }
 
 .takes li > button[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--color-muted);
   color: var(--lit);
 }
 
@@ -61,11 +61,10 @@
   gap: 4px;
   margin: 4px 0 8px;
   padding: 12px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--blue) 26%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
   font-size: 1rem;
-  font-weight: 540;
-  letter-spacing: -0.012em;
+  font-weight: 500;
   line-height: 1.4;
   text-wrap: pretty;
 }
@@ -75,7 +74,7 @@
 }
 
 .takes li > button:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--color-ring);
   outline-offset: -2px;
 }
 
@@ -90,23 +89,23 @@
   align-items: center;
   gap: 8px;
   font-size: 0.875rem;
-  font-weight: 560;
+  font-weight: 500;
 }
 
 .takes svg {
   width: 16px;
   height: 16px;
-  color: var(--kit-no);
+  color: var(--color-destructive);
   stroke-width: 2.4;
 }
 
 .takes [data-ok="true"] svg {
-  color: var(--kit-ok);
+  color: var(--color-ok);
 }
 
 .brief {
   padding: 24px 20px 28px;
-  border-top: 1px solid var(--kit-line);
+  border-top: 1px solid var(--color-border);
 }
 
 .brief dl {
@@ -117,7 +116,7 @@
   display: grid;
   gap: 4px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   color: var(--dim);
   transition:
     background-color 160ms ease-out,
@@ -125,7 +124,7 @@
 }
 
 .brief [data-decides] {
-  background: color-mix(in srgb, var(--blue) 26%, transparent);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
   color: var(--lit);
 }
 
@@ -136,8 +135,7 @@
 .brief dd {
   margin: 0;
   font-size: 1rem;
-  font-weight: 540;
-  letter-spacing: -0.012em;
+  font-weight: 500;
   line-height: 1.4;
   text-wrap: pretty;
 }
@@ -145,7 +143,7 @@
 .brief strong {
   display: block;
   margin-top: 8px;
-  font-weight: 640;
+  font-weight: 700;
 }
 
 @media (max-width: 979px) {
@@ -167,7 +165,7 @@
   .brief {
     padding: 28px 32px 32px 20px;
     border-top: 0;
-    border-left: 1px solid var(--kit-line-soft);
+    border-left: 1px solid var(--color-border);
   }
   .brief h3 {
     padding: 0 12px;
