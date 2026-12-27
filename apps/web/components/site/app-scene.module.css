@@ -129,7 +129,10 @@
   object-fit: cover;
 }
 
+/* A hairline inside the edge: the white bands of a highlighted clip stop at the clip, not in the page. */
 .front {
+  outline: 1px solid rgb(12 13 15 / 0.1);
+  outline-offset: -1px;
   background: var(--color-track);
 }
 

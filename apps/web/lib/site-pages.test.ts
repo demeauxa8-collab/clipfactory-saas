@@ -151,7 +151,9 @@ test("every clip and picture a text names is there, with either editor", () => {
   const files: string[] = [];
   for (const live of [LIVE, FIRST_EDITOR]) {
     for (const [locale, landing] of [["fr", landingFr], ["en", landingEn]] as const) {
-      const [, words, , versions] = fillPage(landing, siteFacts(locale, PLANS, live), locale).deliverable.cards;
+      const { deliverable, passage } = fillPage(landing, siteFacts(locale, PLANS, live), locale);
+      const [, words, , versions] = deliverable.cards;
+      for (const { picture, behind } of passage.clips) files.push(`/media/looks/${locale}/${picture}.webp`, `/media/looks/${locale}/${behind}.webp`);
       for (const { id } of words!.looks!) files.push(`/media/looks/${locale}/words-${id}.webp`);
       for (const { picture } of versions!.versions!) files.push(`/media/looks/${locale}/${picture}.webp`);
     }

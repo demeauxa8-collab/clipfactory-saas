@@ -77,16 +77,16 @@
         "alt": "First clip: a desk in front of a tall window."
       },
       {
-        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-2-large{{/karaoke}}",
-        "behind": "open-1",
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}clip-2{{/karaoke}}",
+        "behind": "clip-2",
         "length": "31 s",
-        "alt": "Second clip."
+        "alt": "Second clip{{^karaoke}}: a hand raised in front of a microphone, “Can I pay with a drawing?” written at the top{{/karaoke}}."
       },
       {
-        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-1{{/karaoke}}",
-        "behind": "open-2",
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}clip-3{{/karaoke}}",
+        "behind": "clip-3",
         "length": "27 s",
-        "alt": "Third clip."
+        "alt": "Third clip{{^karaoke}}: the guest sitting, hands together, “Is it supposed to be salty?” written at the top{{/karaoke}}."
       }
     ]
   },

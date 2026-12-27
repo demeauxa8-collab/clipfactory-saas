@@ -77,16 +77,16 @@
         "alt": "Premier clip : un bureau devant une baie vitrée{{^karaoke}}, « 400 litres de glace par terre » écrit en haut{{/karaoke}}."
       },
       {
-        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}b-surligne{{/karaoke}}",
-        "behind": "b-brut",
+        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}clip-2{{/karaoke}}",
+        "behind": "clip-2",
         "length": "31 s",
-        "alt": "Deuxième clip."
+        "alt": "Deuxième clip{{^karaoke}} : une main levée devant un micro, « Je peux payer avec un dessin ? » écrit en haut{{/karaoke}}."
       },
       {
-        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}a-brut{{/karaoke}}",
-        "behind": "a-surligne",
+        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}clip-3{{/karaoke}}",
+        "behind": "clip-3",
         "length": "27 s",
-        "alt": "Troisième clip."
+        "alt": "Troisième clip{{^karaoke}} : l’invité assis, les mains jointes, « C’est normal que ce soit salé ? » écrit en haut{{/karaoke}}."
       }
     ]
   },
