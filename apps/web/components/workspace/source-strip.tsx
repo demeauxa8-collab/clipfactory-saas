@@ -288,7 +288,7 @@ function DenseEdit({
         ))}
       </ol>
       <p className="mt-3 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[13px] text-muted-foreground max-md:min-h-[60px]">
-        <span className="inline-flex items-center gap-1.5 text-foreground tabular-nums">
+        <span className="inline-flex items-center gap-1.5 text-foreground">
           {label(shown)}
           {href && segment ? (
             <a
