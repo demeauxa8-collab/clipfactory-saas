@@ -1,63 +1,31 @@
-/* Plan cards on the site's light "paper" section. Values follow the story
-   module tokens (--story-*); the fallbacks only matter outside `.rest`. */
+/* The plans, in the app's colours. The one most people take has a blue edge and the only blue button. */
 
 .section {
-  --ink: var(--story-ink, #121215);
-  --paper: var(--story-paper, #f0f0f2);
-  --soft: #6e6e74;
-  --hair: rgba(17, 17, 20, 0.1);
-  --accent: var(--story-blue, #0071e3);
-}
-
-/* Same display type as the home's section titles, whether the heading is an
-   h2 (home) or the h1 of the pricing page. */
-.heading {
-  max-width: 1040px;
-  margin: 0;
-  font-size: clamp(3.1rem, 7.2vw, 7.15rem);
-  font-weight: 640;
-  letter-spacing: -0.072em;
-  line-height: 0.92;
-  text-wrap: balance;
+  --ink: var(--color-foreground);
+  --soft: var(--color-muted-foreground);
+  --hair: var(--color-border);
+  --accent: var(--color-action);
 }
 
 .cards {
   display: grid;
-  max-width: 1280px;
   gap: 16px;
-  margin: clamp(56px, 7vw, 96px) auto 0;
+  margin: clamp(40px, 5vw, 72px) 0 0;
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  padding: 28px;
+  padding: 24px;
   border: 1px solid var(--hair);
-  border-radius: 24px;
-  background: #fff;
+  border-radius: var(--radius-xl);
+  background: var(--color-background);
   color: var(--ink);
 }
 
 .featured {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #f6f6f8;
-}
-
-.code {
-  margin: 0 0 28px;
-  color: var(--soft);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-}
-
-.featured .code,
-.featured .summary,
-.featured .meterRow span,
-.featured .price small {
-  color: rgba(246, 246, 248, 0.6);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .top {
@@ -75,74 +43,71 @@
 .name {
   margin: 0;
   font-size: 1.125rem;
-  font-weight: 620;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .badge {
-  padding: 5px 10px;
-  border: 1px solid var(--hair);
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-muted);
   color: var(--soft);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .featured .badge {
-  border-color: rgba(246, 246, 248, 0.28);
-  color: #f6f6f8;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .price {
-  margin: 22px 0 0;
-  font-size: clamp(3rem, 4.6vw, 4.25rem);
-  font-weight: 640;
-  letter-spacing: -0.06em;
-  line-height: 0.95;
+  margin: 20px 0 0;
+  font-size: clamp(2.75rem, 3.6vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .price small {
   margin-left: 8px;
   color: var(--soft);
-  font-size: 0.9375rem;
-  font-weight: 450;
+  font-size: 1rem;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
 /* "Sur devis" is words, not a figure: set it smaller than a price. */
 .priceText {
-  font-size: clamp(2.1rem, 3vw, 2.75rem);
-  letter-spacing: -0.05em;
-  line-height: 1.24;
+  font-size: clamp(2rem, 2.6vw, 2.25rem);
+  line-height: 1.44;
 }
 
 .summary {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   color: var(--soft);
   font-size: 1rem;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .cta {
   display: flex;
-  min-height: 52px;
+  min-height: 44px;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 26px;
-  padding: 0 20px;
+  justify-content: center;
+  margin-top: 24px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: 500;
   transition:
-    background-color 160ms ease-out,
-    border-color 160ms ease-out,
-    transform 160ms ease-out;
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    transform 150ms ease-out;
 }
 
 .cta:active {
@@ -154,46 +119,39 @@
   outline-offset: 3px;
 }
 
-/* Two classes: the page's own link rule would otherwise hand it the card's grey-white, under 4.5:1. */
 .card .ctaPrimary {
   background: var(--accent);
-  color: #fff;
+  color: var(--color-action-foreground);
 }
 
 .card .ctaPrimary:hover {
-  background: #0068d1;
+  background: var(--color-action-hover);
 }
 
 .ctaOutline {
-  border-color: rgba(17, 17, 20, 0.22);
+  border-color: var(--color-input);
   color: var(--ink);
 }
 
 .ctaOutline:hover {
-  border-color: var(--ink);
+  background: var(--color-muted);
 }
 
 .ctaClosed {
-  justify-content: center;
   border-color: var(--hair);
   color: var(--soft);
-  font-weight: 500;
 }
 
 .list {
   display: grid;
   align-content: start;
-  gap: 13px;
-  margin: 30px 0 0;
-  padding: 26px 0 0;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 24px 0 0;
   border-top: 1px solid var(--hair);
-  font-size: 0.9688rem;
-  line-height: 1.4;
+  font-size: 0.9375rem;
+  line-height: 1.45;
   list-style: none;
-}
-
-.featured .list {
-  border-top-color: rgba(246, 246, 248, 0.14);
 }
 
 .list li {
@@ -220,7 +178,7 @@
 
 .missing > span:first-of-type {
   text-decoration: line-through;
-  text-decoration-color: rgba(17, 17, 20, 0.3);
+  text-decoration-color: var(--color-input);
 }
 
 .srOnly {
@@ -234,14 +192,12 @@
 
 .meter {
   --lit: var(--ink);
-  --unlit: rgba(17, 17, 20, 0.1);
   margin-top: auto;
-  padding-top: 34px;
+  padding-top: 32px;
 }
 
 .featured .meter {
   --lit: var(--accent);
-  --unlit: rgba(246, 246, 248, 0.16);
 }
 
 .meterRow {
@@ -263,18 +219,17 @@
 }
 
 .rule {
-  max-width: 1280px;
-  margin: 28px auto 0;
+  margin: 24px 0 0;
   color: var(--soft);
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
-/* The code, the offer, the list and the frames start at the same height on every card of a row. */
+/* The offer, the list and the frames start at the same height on every card of a row. */
 @media (min-width: 900px) {
   .card {
     display: grid;
-    grid-row: span 4;
+    grid-row: span 3;
     grid-template-rows: subgrid;
     gap: 0;
   }
@@ -303,9 +258,6 @@
     max-width: 900px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-left: 0;
-  }
-  .card {
-    padding: 32px;
   }
 }
 

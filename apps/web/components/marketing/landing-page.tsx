@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import {
   FaqJsonLd,
   OrganizationJsonLd,
@@ -48,6 +49,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
   const copy = getLanding(locale);
   return (
     <>
+      <style>{WORKSPACE_FONT}</style>
       <OrganizationJsonLd />
       <WebSiteJsonLd />
       <SoftwareApplicationJsonLd description={copy.meta.description} />

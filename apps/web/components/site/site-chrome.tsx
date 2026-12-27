@@ -1,11 +1,12 @@
 // Header, closing block and footer shared by every marketing page other than
-// the home. They reuse the home's own CSS modules so the floating header pill,
-// the light closing block and the footer are the same objects everywhere.
+// the home. They reuse the home's own CSS modules, so the bar, the closing block
+// and the footer are the same objects everywhere.
 
-import { ArrowUpRight, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
 import hero from "@/components/prototypes/redesign/apple-edit-axis.module.css";
@@ -67,58 +68,56 @@ function SiteHeader({
     { key: "about", label: pages.nav.about },
   ];
   return (
-    <div className={kit.top}>
-      <header className={hero.header}>
-        <Link className={hero.brand} href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
-          <BrandMark /> <span>{SITE.name}</span>
-        </Link>
-        <nav className={hero.primaryNav} aria-label={landing.nav.aria}>
-          {main.map((item) => (
-            <Link
-              key={item.key}
-              href={href(SITE_ROUTES[item.key][locale])}
-              aria-current={item.key === routeKey ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className={hero.headerActions}>
+    <header className={hero.header}>
+      <Link className={hero.brand} href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
+        <BrandMark /> <span>{SITE.name}</span>
+      </Link>
+      <nav className={hero.primaryNav} aria-label={landing.nav.aria}>
+        {main.map((item) => (
           <Link
-            className={`${hero.signIn} ${kit.locale}`}
-            href={href(switchTarget)}
-            hrefLang={other}
-            lang={other}
-            aria-label={landing.nav.switchLabel}
+            key={item.key}
+            href={href(SITE_ROUTES[item.key][locale])}
+            aria-current={item.key === routeKey ? "page" : undefined}
           >
-            {landing.nav.switchCode}
+            {item.label}
           </Link>
-          <Link className={`${hero.signIn} ${kit.desktopOnly}`} href={href(LOGIN_URL)}>
-            {landing.nav.signIn}
-          </Link>
-          <Link className={`${hero.navCta} ${kit.cta}`} href={href(START_URL)}>
-            {landing.nav.start} <ArrowUpRight aria-hidden="true" />
-          </Link>
-          <MobileMenu
-            links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
-            homeHref={SITE_ROUTES.home[locale]}
-            startHref={START_URL}
-            languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
-            labels={{
-              open: landing.nav.menuOpen,
-              close: landing.nav.menuClose,
-              note: landing.nav.menuNote,
-              aria: landing.nav.menuAria,
-              how: pages.nav.how,
-              campaigns: pages.nav.who,
-              pricing: pages.nav.pricing,
-              signIn: landing.nav.signIn,
-              start: landing.nav.start,
-            }}
-          />
-        </div>
-      </header>
-    </div>
+        ))}
+      </nav>
+      <div className={hero.headerActions}>
+        <Link
+          className={`${hero.signIn} ${kit.locale}`}
+          href={href(switchTarget)}
+          hrefLang={other}
+          lang={other}
+          aria-label={landing.nav.switchLabel}
+        >
+          {landing.nav.switchCode}
+        </Link>
+        <Link className={`${hero.signIn} ${kit.desktopOnly}`} href={href(LOGIN_URL)}>
+          {landing.nav.signIn}
+        </Link>
+        <Link className={`${hero.navCta} ${kit.cta}`} href={href(START_URL)}>
+          {landing.nav.start}
+        </Link>
+        <MobileMenu
+          links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
+          homeHref={SITE_ROUTES.home[locale]}
+          startHref={START_URL}
+          languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
+          labels={{
+            open: landing.nav.menuOpen,
+            close: landing.nav.menuClose,
+            note: landing.nav.menuNote,
+            aria: landing.nav.menuAria,
+            how: pages.nav.how,
+            campaigns: pages.nav.who,
+            pricing: pages.nav.pricing,
+            signIn: landing.nav.signIn,
+            start: landing.nav.start,
+          }}
+        />
+      </div>
+    </header>
   );
 }
 
@@ -126,18 +125,14 @@ function SiteClosing({ locale }: { locale: SiteLocale }) {
   const { closing } = getLandingJson(locale);
   return (
     <section className={story.closingSection} aria-labelledby="closing-title">
-      <div className={story.closingTexture} aria-hidden="true" />
-      <div className={story.closingCopy}>
-        <span>{closing.eyebrow}</span>
-        <h2 id="closing-title">{closing.title}</h2>
-      </div>
+      <h2 id="closing-title">{closing.title}</h2>
       <div className={story.closingAction}>
         <p>
           <strong>{closing.price}</strong>
           <span>{closing.perMonth}</span>
         </p>
         <Link href={href(START_URL)}>
-          {closing.cta} <ArrowUpRight />
+          {closing.cta}
         </Link>
         <small>{closing.note}</small>
       </div>
@@ -226,7 +221,8 @@ export function SitePage({
   const pages = getPages(locale);
   const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
-    <div className={`${hero.page} ${kit.page}`} lang={locale}>
+    <div className={`${hero.page} ${kit.page}`} data-site="" lang={locale}>
+      <style>{WORKSPACE_FONT}</style>
       <PageLanguage locale={locale} />
       {routeKey && crumb ? (
         <BreadcrumbJsonLd

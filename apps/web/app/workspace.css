@@ -2,11 +2,13 @@
 
 /* Signed-in app: shape, type and motion. Colours are in workspace-themes.css.
    Everything is scoped to pages that render
-   [data-app="workspace"]. The public site, /login and /admin keep globals.css.
+   [data-app="workspace"]. /admin keeps globals.css. The public site, [data-site],
+   takes the same colours, face and corners: one house on both sides of the door.
    :has() on the root (not a class on the shell) lets dialogs portalled into
    <body> read the same tokens. */
 
-:root:has([data-app="workspace"]) {
+:root:has([data-app="workspace"]),
+[data-site] {
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 6px;
@@ -18,12 +20,20 @@
   scroll-behavior: auto;
 }
 
-:root:has([data-app="workspace"]) body {
+:root:has([data-app="workspace"], [data-site]) body {
   letter-spacing: normal;
   font-synthesis: none;
 }
-:root:has([data-app="workspace"]) body::before {
+:root:has([data-app="workspace"], [data-site]) body::before {
   content: none;
+}
+:root:has([data-site]) {
+  color-scheme: light;
+}
+[data-site] {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
 }
 :root:has([data-app="workspace"]) ::selection {
   background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const css = readFileSync(new URL("../components/site/page-kit.module.css", import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /** Declarations of the first rule written for exactly this selector. */
-function declarations(selector: string): Record<string, string> {
+function declarations(css: string, selector: string): Record<string, string> {
   const body = css.split(`\n${selector} {`)[1]?.split("}")[0] ?? "";
   return Object.fromEntries(
     body
@@ -28,13 +28,23 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-// `.page` takes its colour from two modules, and the one that loads last wins: in production that is the
-// ink of the light home page. A header that only inherits puts a black logo and menu button on black.
-test("the logo and the menu button of the inner pages are readable on their dark header", () => {
-  const page = declarations(".page");
-  const own = declarations(".top").color;
-  assert.ok(own, "the header frame sets its own text colour instead of inheriting it");
-  const colour = own.replace(/^var\((--[\w-]+)\)$/, (_, name: string) => page[name] ?? "");
-  const ratio = contrast(colour, page["--kit-bg"] ?? "");
-  assert.ok(ratio >= 4.5, `contrast is ${ratio.toFixed(2)}, 4.5 is the minimum`);
+const themes = read("../app/workspace-themes.css");
+const app = declarations(themes, '[data-theme-preview="blanc"]');
+const inApp = (value = "") => value.replace(/^var\((--[\w-]+)\)$/, (_, name: string) => app[name] ?? "");
+
+test("the site wears the white of the app", () => {
+  assert.match(themes, /\[data-site\],\n\[data-theme-preview="blanc"\] \{/);
+});
+
+// Two stylesheets colour a page, and the one that loads last wins: a bar that only inherits once put a black
+// logo on black. It names both of its colours, and they are the app's.
+test("the logo and the links of the site's bar are readable on it", () => {
+  const css = read("../components/prototypes/redesign/apple-edit-axis.module.css");
+  const bar = declarations(css, ".header");
+  const [paper, ink, link] = [bar.background, bar.color, declarations(css, ".signIn").color].map(inApp) as [string, string, string];
+  assert.match(paper, /^#[0-9a-f]{6}$/i);
+  for (const colour of [ink, link]) {
+    const ratio = contrast(colour, paper);
+    assert.ok(ratio >= 4.5, `contrast is ${ratio.toFixed(2)}, 4.5 is the minimum`);
+  }
 });

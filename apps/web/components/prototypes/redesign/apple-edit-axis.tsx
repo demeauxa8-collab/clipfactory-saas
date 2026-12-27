@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   animate,
@@ -13,13 +13,16 @@ import {
 } from "motion/react";
 import Image from "next/image";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
+import { AppScene } from "@/components/site/app-scene";
 import { PageLanguage } from "@/components/site/page-language";
+import { usePassage } from "@/components/site/passage";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { fill, getLanding, type LandingCopy, type Locale } from "@/content";
+import { LIVE } from "@/content/launch";
 import { getPages, SITE_ROUTES, START_URL } from "@/content/pages";
 
 import { CampaignLensShader } from "./campaign-lens-shader";
@@ -323,7 +326,6 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   const brandHref = (
     isPreview ? "/preview/redesign?v=6&clean=1" : homeHref
   ) as Route;
-  const heroRef = React.useRef<HTMLElement>(null);
   const stageRef = React.useRef<HTMLDivElement>(null);
   const heroCopyRef = React.useRef<HTMLDivElement>(null);
   const [mobileCopyBottom, setMobileCopyBottom] = React.useState(0);
@@ -354,21 +356,25 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
 
   const mobile = stageSize.width < 760;
   const apertureMargin = mobile ? 12 : 28;
+  // On a narrow screen held upright the frame starts where the words end.
+  const apertureStart = !mobile && stageSize.width < 960
+    ? 42 + stageSize.width * 0.45 + 32
+    : apertureMargin;
   const heightByViewport = stageSize.height * (mobile ? 0.39 : 0.64);
   const apertureHeight = Math.max(
-    mobile ? 286 : 430,
+    mobile ? 286 : 400,
     Math.min(
       heightByViewport,
       mobile ? 338 : 660,
-      Math.max(2, stageSize.width - apertureMargin * 2) / (9 / 16),
+      Math.max(2, stageSize.width - apertureStart - apertureMargin) / (9 / 16),
     ),
   );
   const apertureWidth = apertureHeight * (9 / 16);
   const desiredAxis = stageSize.width * (mobile ? 0.5 : 0.69);
   const apertureLeft = clamp(
     desiredAxis - apertureWidth / 2,
-    apertureMargin,
-    Math.max(apertureMargin, stageSize.width - apertureWidth - apertureMargin),
+    apertureStart,
+    Math.max(apertureStart, stageSize.width - apertureWidth - apertureMargin),
   );
   const axisX = apertureLeft + apertureWidth / 2;
   const apertureCenterYRatio = mobile
@@ -384,21 +390,16 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
     ? apertureLeft + apertureWidth + 16
     : apertureLeft - 232;
 
-  const { scrollYProgress } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
+  const apertureTop = apertureCenterY - apertureHeight / 2;
+  const passage = usePassage(stageSize, {
+    left: apertureLeft,
+    top: apertureTop,
+    width: apertureWidth,
+    height: apertureHeight,
+    corner: mobile ? 24 : 31,
   });
-  const stageTransform = useTransform(
-    scrollYProgress,
-    [0, 1],
-    [
-      "translate3d(0,0,0) scale(1)",
-      reduceMotion
-        ? "translate3d(0,0,0) scale(1)"
-        : "translate3d(0,64px,0) scale(.975)",
-    ],
-  );
-  const stageOpacity = useTransform(scrollYProgress, [0, 0.92], [1, 0.68]);
+  // On a phone the video of the app rises over the foot of the film.
+  const phoneFoot = 96;
 
   React.useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -563,100 +564,113 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   const active = moments[activeMoment];
 
   return (
-    <main id="main-content" className={styles.page} lang={locale}>
+    <main id="main-content" className={styles.page} data-site="" lang={locale}>
       <PageLanguage locale={locale} />
+      <motion.header
+        className={styles.header}
+        data-over-film={passage.barOnFilm ? "" : undefined}
+        initial={
+          reduceMotion
+            ? false
+            : { opacity: 0, transform: "translate3d(0,-10px,0)" }
+        }
+        animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.48,
+          ease: [0.23, 1, 0.32, 1],
+        }}
+      >
+        <Link
+          className={styles.brand}
+          href={brandHref}
+          aria-label={copy.nav.home}
+        >
+          <BrandMark /> <span>ClipFactory</span>
+        </Link>
+        <nav className={styles.primaryNav} aria-label={copy.nav.aria}>
+          {siteLinks.map((link) => (
+            <Link key={link.href} href={link.href as Route}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <div className={styles.headerActions}>
+          <MobileMenu
+            links={siteLinks}
+            homeHref={homeHref}
+            startHref={startHref}
+            pricingHref={`${homeHref}#pricing`}
+            labels={{
+              open: copy.nav.menuOpen,
+              close: copy.nav.menuClose,
+              note: copy.nav.menuNote,
+              aria: copy.nav.menuAria,
+              how: copy.nav.how,
+              campaigns: copy.nav.campaigns,
+              pricing: copy.nav.pricing,
+              signIn: copy.nav.signIn,
+              start: copy.nav.start,
+            }}
+            languageLink={{
+              href: switchHref,
+              label: copy.nav.switchLabel,
+              lang: otherLocale,
+            }}
+          />
+          <Link
+            className={styles.signIn}
+            href={switchHref}
+            hrefLang={otherLocale}
+            lang={otherLocale}
+            aria-label={copy.nav.switchLabel}
+          >
+            {copy.nav.switchCode}
+          </Link>
+          <Link className={styles.signIn} href={signInHref}>
+            {copy.nav.signIn}
+          </Link>
+          <Link className={styles.navCta} href={startHref}>
+            {copy.nav.start}
+          </Link>
+        </div>
+      </motion.header>
+
       <section
-        ref={heroRef}
+        ref={passage.refs.track}
         className={styles.hero}
         aria-labelledby="edit-axis-title"
       >
-        <motion.div
-          ref={stageRef}
-          className={styles.heroStage}
-          style={{ transform: stageTransform, opacity: stageOpacity, minHeight: mobile ? Math.max(980, mobileCopyBottom + 24 + 338 + 220) : undefined }}
-        >
-          <CampaignLensShader
-            imageSrc="/media/podcast/source-16x9.webp"
-            alt={copy.hero.sourceAlt}
-            lensProgress={apertureSpatialProgress}
-            lensHeightPx={apertureHeight}
-            lensWidthPx={apertureWidth}
-            lensSideMarginPx={apertureMargin}
-            lensCenterYRatio={apertureCenterYRatio}
-            lensRadiusPx={mobile ? 24 : 31}
-            priority
-            className={styles.heroShader}
-          />
-          <div className={styles.heroShade} aria-hidden="true" />
-
-          <motion.header
-            className={styles.header}
-            initial={
-              reduceMotion
-                ? false
-                : { opacity: 0, transform: "translate3d(0,-10px,0)" }
-            }
-            animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.48,
-              ease: [0.23, 1, 0.32, 1],
-            }}
+        <div ref={passage.refs.screen} className={styles.pin}>
+          <div
+            ref={stageRef}
+            className={styles.heroStage}
+            style={{ minHeight: mobile ? Math.max(980, mobileCopyBottom + 24 + 338 + 220) + phoneFoot : undefined }}
           >
-            <Link
-              className={styles.brand}
-              href={brandHref}
-              aria-label={copy.nav.home}
+            <motion.div
+              className={styles.film}
+              style={{ transform: passage.filmTransform, clipPath: passage.filmCut }}
             >
-              <BrandMark /> <span>ClipFactory</span>
-            </Link>
-            <nav className={styles.primaryNav} aria-label={copy.nav.aria}>
-              {siteLinks.map((link) => (
-                <Link key={link.href} href={link.href as Route}>
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-            <div className={styles.headerActions}>
-              <MobileMenu
-                links={siteLinks}
-                homeHref={homeHref}
-                startHref={startHref}
-                pricingHref={`${homeHref}#pricing`}
-                labels={{
-                  open: copy.nav.menuOpen,
-                  close: copy.nav.menuClose,
-                  note: copy.nav.menuNote,
-                  aria: copy.nav.menuAria,
-                  how: copy.nav.how,
-                  campaigns: copy.nav.campaigns,
-                  pricing: copy.nav.pricing,
-                  signIn: copy.nav.signIn,
-                  start: copy.nav.start,
-                }}
-                languageLink={{
-                  href: switchHref,
-                  label: copy.nav.switchLabel,
-                  lang: otherLocale,
-                }}
+              <CampaignLensShader
+                imageSrc="/media/podcast/source-16x9.webp"
+                alt={copy.hero.sourceAlt}
+                lensProgress={apertureSpatialProgress}
+                lensHeightPx={apertureHeight}
+                lensWidthPx={apertureWidth}
+                lensSideMarginPx={apertureMargin}
+                lensCenterYRatio={apertureCenterYRatio}
+                lensRadiusPx={mobile ? 24 : 31}
+                priority
+                className={styles.heroShader}
               />
-              <Link
-                className={styles.signIn}
-                href={switchHref}
-                hrefLang={otherLocale}
-                lang={otherLocale}
-                aria-label={copy.nav.switchLabel}
-              >
-                {copy.nav.switchCode}
-              </Link>
-              <Link className={styles.signIn} href={signInHref}>
-                {copy.nav.signIn}
-              </Link>
-              <Link className={styles.navCta} href={startHref}>
-                {copy.nav.start} <ArrowUpRight aria-hidden="true" />
-              </Link>
-            </div>
-          </motion.header>
+              <div className={styles.heroShade} aria-hidden="true" />
+              {passage.moves ? (
+                <motion.div className={styles.filmColour} style={{ opacity: passage.colour }} aria-hidden="true">
+                  <Image src="/media/podcast/source-16x9.webp" alt="" fill sizes="100vw" />
+                </motion.div>
+              ) : null}
+            </motion.div>
 
+            <motion.div className={styles.stageFront} style={{ opacity: passage.written }} inert={passage.arrived}>
           <motion.div
             ref={heroCopyRef}
             className={styles.heroCopy}
@@ -682,7 +696,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             <p>{copy.hero.body}</p>
             <div className={styles.heroActions}>
               <Link className={styles.primaryCta} href={startHref}>
-                {copy.hero.primary} <ArrowUpRight aria-hidden="true" />
+                {copy.hero.primary}
               </Link>
               <a className={styles.secondaryCta} href="#story">
                 {copy.hero.secondary} <ChevronRight aria-hidden="true" />
@@ -699,22 +713,94 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             }}
           />
 
+          <motion.aside
+            className={styles.attachedReason}
+            data-side={reasonOnRight ? "right" : "left"}
+            style={{
+              left: reasonLeft,
+              top: apertureCenterY - 70,
+            }}
+            initial={
+              reduceMotion
+                ? false
+                : { opacity: 0, transform: "translate3d(8px,0,0) scale(.98)" }
+            }
+            animate={{ opacity: 1, transform: "translate3d(0,0,0) scale(1)" }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.44,
+              delay: reduceMotion ? 0 : 0.44,
+              ease: [0.23, 1, 0.32, 1],
+            }}
+          >
+            <span className={styles.reasonPlace}>{activeMoment + 1}</span>
+            <AnimatePresence initial={false}>
+              <motion.div
+                key={active.id}
+                initial={{ opacity: 0, transform: "translate3d(4px,0,0)" }}
+                animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
+                exit={{ opacity: 0, transform: "translate3d(-4px,0,0)" }}
+                transition={{
+                  duration: isScrubbing ? 0 : 0.16,
+                  ease: [0.23, 1, 0.32, 1],
+                }}
+              >
+                <small>{copy.hero.reasonEyebrow}</small>
+                <strong>{active.label}</strong>
+                <p>{active.reason}</p>
+              </motion.div>
+            </AnimatePresence>
+          </motion.aside>
+
+          <div
+            className={styles.dragPrompt}
+            data-hidden={hasInteracted ? "" : undefined}
+          >
+            <span aria-hidden="true">↔</span> {copy.hero.dragHint}
+          </div>
+
+          <SourceTimeline
+            progress={sourceProgress}
+            activeMoment={activeMoment}
+            activeFrame={activeFrame}
+            axisX={axisX}
+            timelineScale={timelineScale}
+            inset={timelineInset}
+            isScrubbing={isScrubbing}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerEnd={handlePointerEnd}
+            onSelectMoment={selectMoment}
+            onKeyboardProgress={handleKeyboardProgress}
+          />
+          </motion.div>
+
+          <motion.div
+            className={styles.apertureWay}
+            style={{
+              top: apertureTop,
+              left: apertureLeft,
+              width: apertureWidth,
+              height: apertureHeight,
+              transform: passage.frameTransform,
+              borderRadius: passage.frameCorner,
+              opacity: passage.frame,
+            }}
+            inert={passage.arrived}
+          >
           <motion.div
             className={styles.aperture}
             data-scrubbing={isScrubbing ? "" : undefined}
             data-campaign-lens=""
-            style={{
-              top: apertureCenterY,
-              left: apertureLeft,
-              width: apertureWidth,
-              height: apertureHeight,
-            }}
             initial={
               reduceMotion
                 ? false
                 : { opacity: 0, clipPath: "inset(48% 0 round 31px)" }
             }
-            animate={{ opacity: 1, clipPath: "inset(0% 0 round 31px)" }}
+            animate={{
+              opacity: 1,
+              clipPath: "inset(0% 0 round 31px)",
+              transitionEnd: { clipPath: "none" },
+            }}
             transition={{
               duration: reduceMotion ? 0 : 0.64,
               delay: reduceMotion ? 0 : 0.22,
@@ -783,67 +869,23 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               </div>
             </div>
           </motion.div>
-
-          <motion.aside
-            className={styles.attachedReason}
-            data-side={reasonOnRight ? "right" : "left"}
-            style={{
-              left: reasonLeft,
-              top: apertureCenterY - 70,
-            }}
-            initial={
-              reduceMotion
-                ? false
-                : { opacity: 0, transform: "translate3d(8px,0,0) scale(.98)" }
-            }
-            animate={{ opacity: 1, transform: "translate3d(0,0,0) scale(1)" }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.44,
-              delay: reduceMotion ? 0 : 0.44,
-              ease: [0.23, 1, 0.32, 1],
-            }}
-          >
-            <span className={styles.reasonPlace}>{activeMoment + 1}</span>
-            <AnimatePresence initial={false}>
-              <motion.div
-                key={active.id}
-                initial={{ opacity: 0, transform: "translate3d(4px,0,0)" }}
-                animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
-                exit={{ opacity: 0, transform: "translate3d(-4px,0,0)" }}
-                transition={{
-                  duration: isScrubbing ? 0 : 0.16,
-                  ease: [0.23, 1, 0.32, 1],
-                }}
-              >
-                <small>{copy.hero.reasonEyebrow}</small>
-                <strong>{active.label}</strong>
-                <p>{active.reason}</p>
-              </motion.div>
-            </AnimatePresence>
-          </motion.aside>
-
-          <div
-            className={styles.dragPrompt}
-            data-hidden={hasInteracted ? "" : undefined}
-          >
-            <span aria-hidden="true">↔</span> {copy.hero.dragHint}
+          {passage.moves ? (
+            <motion.div className={styles.finishedClip} style={{ opacity: passage.clip }} aria-hidden="true">
+              <Image src={`/media/looks/${locale}/${copy.passage.clips[0]!.picture}.webp`} alt="" fill sizes="380px" />
+              <motion.span style={{ opacity: passage.others }}>{copy.passage.clips[0]!.length}</motion.span>
+            </motion.div>
+          ) : null}
+          </motion.div>
           </div>
-
-          <SourceTimeline
-            progress={sourceProgress}
-            activeMoment={activeMoment}
-            activeFrame={activeFrame}
-            axisX={axisX}
-            timelineScale={timelineScale}
-            inset={timelineInset}
-            isScrubbing={isScrubbing}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerEnd={handlePointerEnd}
-            onSelectMoment={selectMoment}
-            onKeyboardProgress={handleKeyboardProgress}
+          <AppScene
+            copy={copy.passage}
+            locale={locale}
+            source={{ src: "/media/podcast/source-16x9.webp", alt: copy.hero.sourceAlt }}
+            twice={LIVE.twoVersions}
+            action={{ href: startHref, label: copy.hero.primary }}
+            passage={passage}
           />
-        </motion.div>
+        </div>
       </section>
 
       <EditAxisStory

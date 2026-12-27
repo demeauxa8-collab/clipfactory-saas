@@ -29,7 +29,7 @@
     "primary": "Make my first clip",
     "secondary": "Watch the assembly",
     "sourceAlt": "Two hosts record a podcast face to face, with boom microphones and headphones, in a glass-walled studio.",
-    "frameLabel": "9:16 · AUTO FRAME",
+    "frameLabel": "9:16 · Auto frame",
     "candidate": "moment {n} of 3",
     "reasonEyebrow": "Nearest moment",
     "dragHint": "Drag inside the frame"
@@ -62,8 +62,35 @@
       "reason": "The conclusion answers the opening problem. The clip ends on an idea, not on a loose sentence."
     }
   ],
+  "passage": {
+    "titleA": "One video goes in.",
+    "titleB": "Three clips come out.",
+    "body": "Paste the link. ClipFactory picks the moments, edits them and captions them.{{#twoVersions}} Every clip comes in two versions: keep the one you would post.{{/twoVersions}}",
+    "video": "Ep. 42 · The ice cream maker with no freezer",
+    "source": "Back of the Shop · 18 min",
+    "ready": "3 clips ready{{#twoVersions}}, two versions each{{/twoVersions}}",
+    "clips": [
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-1-large{{/karaoke}}",
+        "behind": "open-2",
+        "length": "42 s",
+        "alt": "First clip: a desk in front of a tall window."
+      },
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}clip-2{{/karaoke}}",
+        "behind": "clip-2",
+        "length": "31 s",
+        "alt": "Second clip{{^karaoke}}: a hand raised in front of a microphone, “Can I pay with a drawing?” written at the top{{/karaoke}}."
+      },
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}clip-3{{/karaoke}}",
+        "behind": "clip-3",
+        "length": "27 s",
+        "alt": "Third clip{{^karaoke}}: the guest sitting, hands together, “Is it supposed to be salty?” written at the top{{/karaoke}}."
+      }
+    ]
+  },
   "story": {
-    "eyebrow": "The assembly",
     "titleA": "Three distant moments.",
     "titleB": "One inevitable cut.",
     "body": "A good line does not make a good clip. ClipFactory connects the tension, the proof and the payoff, even ten minutes apart, before it builds the vertical edit.",
@@ -78,23 +105,20 @@
     "cropAlt": "Example vertical crop of the selected moment",
     "located": "Words found in the transcript",
     "why": "What it does in the clip",
-    "assembly": "ASSEMBLY",
+    "assembly": "Assembly",
     "assemblyNote": "Cut on the spoken words"
   },
   "deliverable": {
-    "eyebrow": "The deliverable",
     "titleA": "You get a finished clip.",
     "titleB": "Not a rough draft.",
     "body": "Every clip comes out framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}. You choose, you download, you post.",
     "cards": [
       {
-        "tag": "Render preview",
         "title": "Framed on whoever is speaking",
         "body": "The face stays centred in the vertical frame. If the video mostly shows a screen, the full picture is kept over a blurred background.",
         "meta": "1080 × 1920 · MP4"
       },
       {
-        "tag": "Captions",
         "title": "Synced to the word",
         "body": "{{#threeStyles}}Three looks to choose from. {{/threeStyles}}{{#karaoke}}Three words at most at a time, and the spoken one turns green. In French and in English.{{/karaoke}}{{^karaoke}}They follow the voice, in French and in English.{{/karaoke}}",
         "sample": [
@@ -120,7 +144,6 @@
         "looksAlt": "{{#threeStyles}}The same moment, “A hundred gallons”, in the three looks: “gallons” alone, in white, then the three words on an orange label, then on a white band with a yellow marker.{{/threeStyles}}{{^threeStyles}}{{#karaoke}}The words “A hundred gallons”, in white, the spoken word in green.{{/karaoke}}{{^karaoke}}The word “gallons”, large and white.{{/karaoke}}{{/threeStyles}}"
       },
       {
-        "tag": "Checks",
         "title": "Checked before you see it",
         "body": "Every render passes the same checks.",
         "checks": [
@@ -132,7 +155,6 @@
         "result": "4 of 4 checks"
       },
       {
-        "tag": "{{#twoVersions}}Two versions{{/twoVersions}}{{^twoVersions}}The edit{{/twoVersions}}",
         "title": "{{#twoVersions}}Same story, two openings{{/twoVersions}}{{^twoVersions}}Told in the right order{{/twoVersions}}",
         "body": "{{#twoVersions}}Every clip is edited twice, with another opening and another line on top. Keep the one you would post.{{/twoVersions}}{{^twoVersions}}The strong moment first, the answer last.{{/twoVersions}}",
         "choose": "{{#twoVersions}}Pick a version{{/twoVersions}}{{^twoVersions}}The clip{{/twoVersions}}",
@@ -172,7 +194,6 @@
     ]
   },
   "campaign": {
-    "eyebrow": "The campaign brief",
     "titleA": "Same video.",
     "titleB": "Different campaign.",
     "body": "{{#autoCampaign}}ClipFactory fills in the sheet by itself: who is talking, who it is for, what to stay away from. Clipping for one campaign? Write your own brief, and it goes looking for other moments in the same video.{{/autoCampaign}}{{^autoCampaign}}Write down who you are clipping for, in what tone, and what to stay away from. ClipFactory picks the moments with your brief in hand. Change the brief, and it goes looking for other ones in the same video.{{/autoCampaign}}",
@@ -226,7 +247,6 @@
     ]
   },
   "workflow": {
-    "eyebrow": "How it works",
     "title": "From link to clip, with no black box.",
     "body": "The AI proposes lines. The transcript fixes every cut to the word. The final edit is checked again after each adjustment.",
     "file": "episode-42.mp4",
@@ -279,12 +299,10 @@
       "ready": "Ready to download",
       "filename": "clipfactory-proof-01.mp4",
       "captions": "Burned-in captions",
-      "noWatermark": "No watermark",
-      "download": "Download example"
+      "noWatermark": "No watermark"
     }
   },
   "states": {
-    "eyebrow": "Reliable by design",
     "title": "Strict where it matters.",
     "body": "Good automation knows when to stop. When the evidence is thin, you get a clear state, not a weak clip that looks sure of itself.",
     "tabsAria": "Product state examples",
@@ -322,7 +340,6 @@
     "footNote": "Nothing weak is added to make up the number"
   },
   "pricing": {
-    "eyebrow": "Pricing",
     "titleA": "{{starterClips}} clips a month,",
     "titleB": "{{starterPrice}}.",
     "body": "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}. Nothing delivered, nothing counted.",
@@ -412,7 +429,6 @@
     "agencySubject": "ClipFactory Agency plan"
   },
   "faq": {
-    "eyebrow": "Questions",
     "title": "Straight answers.",
     "items": [
       {
@@ -442,7 +458,6 @@
     ]
   },
   "closing": {
-    "eyebrow": "ClipFactory, the edit guided by your campaign",
     "title": "Make the cut you can defend.",
     "price": "{{starterPrice}}",
     "perMonth": "a month, {{starterClips}} clips",

@@ -1,26 +1,16 @@
 .page {
-  --black: #050506;
-  --graphite: #111214;
-  --graphite-raised: #191a1d;
-  --white: #f8f8fa;
-  --silver: #f0f0f2;
-  --ink: #121215;
-  --muted: #6d6d73;
-  --blue: #0071e3;
+  /* The film is dark; the paper around it is the app's (app/workspace-themes.css). */
+  --film: var(--color-film);
+  --film-text: var(--color-film-foreground);
+  --film-quiet: rgb(255 255 255 / 0.72);
+  --film-line: rgb(255 255 255 / 0.18);
+  --blue: var(--color-action);
   --signal: var(--blue);
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   min-height: 100svh;
   overflow: clip;
-  background: var(--silver);
-  color: var(--ink);
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "SF Pro Display",
-    "SF Pro Text",
-    sans-serif;
-  font-optical-sizing: auto;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
 }
 
 .page,
@@ -30,7 +20,7 @@
   box-sizing: border-box;
 }
 
-.page a {
+:where(.page) a {
   color: inherit;
   text-decoration: none;
 }
@@ -42,20 +32,78 @@
 
 .hero {
   position: relative;
-  min-height: 100svh;
-  background: var(--black);
-  color: var(--white);
+  /* The bar lies over the film. */
+  margin-top: -56px;
 }
 
 .heroStage {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100svh;
   min-height: 760px;
+  pointer-events: none;
+}
+
+/* The film and what is written on it part ways as the page goes down: components/site/passage.ts. */
+.film {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: #070708;
-  transform-origin: 50% 100%;
-  will-change: transform;
+  background: var(--film);
+  transform-origin: 0 0;
+}
+
+.filmColour,
+.stageFront,
+.finishedClip {
+  position: absolute;
+  inset: 0;
+}
+
+.filmColour {
+  z-index: 2;
+}
+
+.filmColour img,
+.finishedClip img {
+  object-fit: cover;
+}
+
+.stageFront {
+  z-index: 2;
+  color: var(--film-text);
+}
+
+.stageFront > *,
+.aperture {
+  pointer-events: auto;
+}
+
+.apertureWay {
+  position: absolute;
+  z-index: 10;
+  color: var(--film-text);
+  transform-origin: 0 0;
+}
+
+.finishedClip {
+  z-index: 10;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* The length of the clip, at the size and place the app writes it once the frame has shrunk. */
+.finishedClip span {
+  position: absolute;
+  bottom: 3%;
+  left: 5%;
+  padding: 0.35em 0.5em;
+  border-radius: 4px;
+  background: rgb(12 13 15 / 0.9);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
 }
 
 .heroShader {
@@ -86,34 +134,39 @@
 }
 
 .header {
-  position: absolute;
-  z-index: 30;
-  top: 14px;
-  right: max(18px, calc((100vw - 1540px) / 2));
-  left: max(18px, calc((100vw - 1540px) / 2));
+  position: sticky;
+  z-index: 40;
+  top: 0;
   display: grid;
+  height: 56px;
   grid-template-columns: 1fr auto 1fr;
-  min-height: 52px;
   align-items: center;
-  padding: 6px 7px 6px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 19px;
-  background: rgba(22, 22, 25, 0.62);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.08) inset,
-    0 14px 40px rgba(0, 0, 0, 0.24);
-  backdrop-filter: blur(26px) saturate(145%);
+  padding-inline: max(20px, calc((100vw - 1360px) / 2));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  transition:
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out;
+}
+
+.header[data-over-film] {
+  border-color: transparent;
+  background: var(--film);
+  color: var(--film-text);
 }
 
 .brand,
 .footerBrand {
   display: inline-flex;
   width: max-content;
+  min-height: 44px;
   align-items: center;
-  gap: 10px;
-  font-size: 0.82rem;
-  font-weight: 680;
-  letter-spacing: -0.015em;
+  gap: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .brandMark {
@@ -150,18 +203,22 @@
 .primaryNav {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: rgba(248, 248, 250, 0.68);
-  font-size: 0.75rem;
-  font-weight: 530;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .primaryNav a {
-  padding: 9px 12px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--color-muted-foreground);
   transition:
-    color 160ms ease-out,
-    background-color 160ms ease-out;
+    color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.header[data-over-film] :is(.primaryNav a, .signIn) {
+  color: var(--film-quiet);
 }
 
 .headerActions {
@@ -172,10 +229,12 @@
 }
 
 .signIn {
-  padding: 9px 10px;
-  color: rgba(248, 248, 250, 0.72) !important;
-  font-size: 0.75rem;
-  font-weight: 540;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: color 150ms ease-out;
 }
 
 .navCta,
@@ -184,21 +243,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border-radius: 999px;
-  font-weight: 650;
+  gap: 6px;
+  border-radius: var(--radius-md);
+  background: var(--color-action);
+  color: var(--color-action-foreground);
+  font-weight: 500;
   transition:
-    transform 140ms ease-out,
-    background-color 180ms ease-out,
-    color 180ms ease-out;
+    transform 150ms ease-out,
+    background-color 150ms ease-out,
+    color 150ms ease-out;
 }
 
 .navCta {
-  min-height: 38px;
-  padding-inline: 15px 12px;
-  background: rgba(248, 248, 250, 0.95);
-  color: #111114 !important;
-  font-size: 0.74rem;
+  min-height: 36px;
+  padding-inline: 14px;
+  font-size: 0.875rem;
+}
+
+.header[data-over-film] .navCta {
+  background: var(--film-text);
+  color: var(--film);
 }
 
 .navCta svg,
@@ -221,11 +285,11 @@
 .productEyebrow {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 18px;
-  color: rgba(248, 248, 250, 0.74);
-  font-size: 0.77rem;
-  font-weight: 640;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--film-quiet);
+  font-size: 0.875rem;
+  font-weight: 500;
 }
 
 .productEyebrow > span {
@@ -233,37 +297,31 @@
   height: 7px;
   border-radius: 50%;
   background: var(--signal);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 12%, transparent);
 }
 
 .productEyebrow > small {
-  margin-left: 3px;
-  padding: 4px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 999px;
-  color: rgba(248, 248, 250, 0.46);
-  font-size: 0.54rem;
-  font-weight: 570;
+  color: var(--film-quiet);
+  font-size: 0.875rem;
 }
 
 .heroCopy h1 {
-  max-width: 560px;
+  max-width: 620px;
   margin: 0;
-  color: white;
-  font-size: clamp(3.45rem, 5.7vw, 5.9rem);
-  font-weight: 645;
-  letter-spacing: -0.065em;
+  color: var(--film-text);
+  font-size: clamp(3.45rem, 6vw, 6.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
   line-height: 0.94;
   text-wrap: balance;
 }
 
 .heroCopy > p {
   max-width: 490px;
-  margin: 22px 0 0;
-  color: rgba(248, 248, 250, 0.66);
-  font-size: clamp(0.96rem, 1.25vw, 1.13rem);
-  letter-spacing: -0.012em;
-  line-height: 1.48;
+  margin: 24px 0 0;
+  color: var(--film-quiet);
+  font-size: clamp(1rem, 1.25vw, 1.125rem);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .heroActions {
@@ -275,22 +333,18 @@
 
 .primaryCta {
   min-height: 48px;
-  padding-inline: 20px 16px;
-  background: var(--blue);
-  box-shadow: 0 9px 28px color-mix(in srgb, var(--blue) 24%, transparent);
-  color: white !important;
-  font-size: 0.85rem;
+  padding-inline: 20px;
+  font-size: 1rem;
 }
 
 .secondaryCta {
   display: inline-flex;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
   gap: 4px;
-  color: rgba(248, 248, 250, 0.72) !important;
-  font-size: 0.82rem;
-  font-weight: 620;
-  transition: color 160ms ease-out;
+  color: var(--film-text);
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .opticalAxis {
@@ -309,13 +363,11 @@
 
 .aperture {
   position: absolute;
-  z-index: 10;
-  min-width: 160px;
+  inset: 0;
+  border-radius: inherit;
   touch-action: none;
   cursor: ew-resize;
-  transform: translate3d(0, -50%, 0);
   user-select: none;
-  will-change: clip-path;
 }
 
 .apertureSurface {
@@ -323,7 +375,7 @@
   inset: 0;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.76);
-  border-radius: 31px;
+  border-radius: inherit;
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.16),
     0 36px 86px rgba(0, 0, 0, 0.42),
@@ -401,7 +453,7 @@
   background: rgba(17, 17, 19, 0.58);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
   color: rgba(255, 255, 255, 0.74);
-  font-size: 0.59rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 640;
   letter-spacing: 0.01em;
@@ -431,14 +483,13 @@
 .apertureCaption strong {
   font-size: clamp(0.8rem, 1vw, 0.95rem);
   font-weight: 630;
-  letter-spacing: -0.018em;
   line-height: 1.24;
 }
 
 .apertureCaption span {
   margin-top: 5px;
   color: rgba(255, 255, 255, 0.5);
-  font-size: 0.58rem;
+  font-size: 0.75rem;
   font-weight: 560;
 }
 
@@ -546,7 +597,7 @@
 
 .attachedReason small {
   color: rgba(255, 255, 255, 0.46);
-  font-size: 0.57rem;
+  font-size: 0.75rem;
   font-weight: 560;
 }
 
@@ -561,7 +612,7 @@
   overflow: hidden;
   margin: 7px 0 0;
   color: rgba(255, 255, 255, 0.56);
-  font-size: 0.59rem;
+  font-size: 0.75rem;
   line-height: 1.42;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -580,7 +631,7 @@
   border-radius: 999px;
   background: rgba(8, 8, 9, 0.62);
   color: rgba(255, 255, 255, 0.65);
-  font-size: 0.61rem;
+  font-size: 0.75rem;
   font-weight: 580;
   opacity: 1;
   pointer-events: none;
@@ -616,8 +667,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(255, 255, 255, 0.42);
-  font-size: 0.56rem;
+  color: var(--film-quiet);
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 560;
 }
@@ -721,7 +772,7 @@
   bottom: 0;
   left: 0;
   overflow: hidden;
-  font-size: 0.51rem;
+  font-size: 0.75rem;
   font-weight: 580;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -756,7 +807,7 @@
   border-radius: 7px;
   background: rgba(14, 14, 15, 0.92);
   color: rgba(255, 255, 255, 0.86);
-  font-size: 0.52rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   text-align: center;
@@ -766,19 +817,17 @@
 .opticalPlayhead > i {
   position: absolute;
   top: 24px;
-  bottom: 2px;
   left: 0;
   width: 2px;
+  /* Down to the foot of the frames: the name of the moment is written under them. */
+  height: 20px;
   border-radius: 999px;
   background: var(--signal);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--signal) 68%, transparent);
   transform: translateX(-50%);
 }
 
 .opticalPlayhead[data-focus] > i {
-  box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.88),
-    0 0 18px color-mix(in srgb, var(--signal) 80%, transparent);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.88);
 }
 
 .keyboardRange {
@@ -866,24 +915,13 @@
   }
 
   .header {
-    top: 8px;
-    right: 8px;
-    left: 8px;
     grid-template-columns: 1fr auto;
-    min-height: 50px;
-    padding-left: 13px;
-    border-radius: 17px;
+    padding: 0 8px 0 20px;
   }
 
   .primaryNav,
   .signIn {
     display: none;
-  }
-
-  .navCta {
-    min-height: 36px;
-    padding-inline: 13px 10px;
-    font-size: 0.68rem;
   }
 
   .heroShade {
@@ -940,9 +978,6 @@
     font-size: 0.71rem;
   }
 
-  .apertureSurface {
-    border-radius: 24px;
-  }
 
   .apertureTopbar {
     top: 8px;
@@ -950,7 +985,7 @@
     left: 8px;
     min-height: 27px;
     padding-inline: 9px;
-    font-size: 0.51rem;
+    font-size: 0.75rem;
   }
 
   .apertureCaption {
@@ -958,26 +993,38 @@
     bottom: 8px;
     left: 8px;
     min-height: 69px;
-    padding: 10px 11px;
+    padding: 10px;
     border-radius: 15px;
   }
 
   .apertureCaption strong {
-    font-size: 0.76rem;
+    font-size: 0.8125rem;
+    text-wrap: balance;
+  }
+
+  .apertureCaption span,
+  .apertureTopbar span {
+    white-space: nowrap;
+  }
+
+  /* The strip under the frame says the same time. */
+  .apertureTopbar > span + span {
+    display: none;
   }
 
   .apertureCaption span {
-    font-size: 0.52rem;
+    font-size: 0.75rem;
   }
 
   .dragPrompt {
-    bottom: 190px;
-    font-size: 0.56rem;
+    bottom: 250px;
+    font-size: 0.75rem;
   }
 
   .timelineDock {
     right: 8px;
-    bottom: 52px;
+    /* The video of the app rises 88 px over the foot of the film (app-scene.module.css). */
+    bottom: 112px;
     left: 8px;
     height: 126px;
     padding: 10px 10px 8px;
@@ -991,11 +1038,11 @@
 
   .timelineMeta,
   .timelineFooter {
-    font-size: 0.5rem;
+    font-size: 0.75rem;
   }
 
   .timelineMoment small {
-    font-size: 0.47rem;
+    font-size: 0.75rem;
     opacity: 0;
   }
 
@@ -1004,7 +1051,7 @@
   }
 
   .opticalAxis {
-    bottom: 179px;
+    bottom: 239px;
   }
 
   .proofSection {
@@ -1039,7 +1086,7 @@
   .workspaceBar {
     min-height: 47px;
     padding-inline: 13px;
-    font-size: 0.57rem;
+    font-size: 0.75rem;
   }
 
   .workspaceBar > span:last-child {
@@ -1158,7 +1205,7 @@
   }
 
   .stateSwitcher button {
-    font-size: 0.52rem;
+    font-size: 0.75rem;
   }
 
   .agreementRows > div {
@@ -1184,7 +1231,6 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .header,
   .attachedReason,
   .timelineDock,
   .apertureTopbar,
@@ -1203,14 +1249,14 @@
 }
 
 @media (max-width: 760px) {
-  .header { padding: 4px 8px 4px 16px; min-height: 56px; }
   .headerActions > .navCta { display: none; }
   .heroStage { min-height: 980px; }
   .heroCopy { top: 88px; left: 20px; right: 20px; }
   .heroCopy h1 { font-size: clamp(2.25rem, 10.5vw, 3rem); line-height: 1.02; }
   .heroCopy > p { font-size: 1rem; line-height: 1.5; margin-top: 16px; }
   .heroActions { margin-top: 24px; gap: 12px; }
-  .primaryCta, .secondaryCta { min-height: 48px; font-size: 0.8125rem; }
+  .primaryCta, .secondaryCta { min-height: 48px; font-size: 1rem; white-space: nowrap; }
+  .primaryCta { padding-inline: 16px; }
   .productEyebrow { font-size: 0.75rem; }
 }
 @media (max-width: 380px) {
@@ -1236,4 +1282,28 @@
 /* The hero title is two short sentences: each keeps its own line(s). */
 .titleBeat {
   display: block;
+}
+
+/* Room for the passage (ROOM in components/site/passage.ts): the screen stays while the film becomes
+   the video of the app. */
+@media (min-width: 960px) and (min-height: 640px) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference) {
+  .hero {
+    height: 270svh;
+  }
+  /* Nothing slides under the bar here: the film shows through it. */
+  .header[data-over-film] {
+    background: transparent;
+  }
+  .pin {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .heroStage {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+  }
 }
