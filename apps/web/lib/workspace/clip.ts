@@ -212,9 +212,12 @@ export function lengthOf(segments: ClipSegment[]): number {
   return segments.reduce((sum, segment) => sum + (segment.end - segment.start), 0);
 }
 
+/** Written between the words for the judge of the editor (heard, in v4/voice.py): a cut, a silence. */
+const EDITOR_MARKS = /\||\(\d+,\d s de silence\)/g;
+
 /** The first words of a clip, cut between two of them. */
 export function openingWords(said: string, most = 72): string {
-  const words = said.replace(/\s+/g, " ").trim();
+  const words = said.replace(EDITOR_MARKS, " ").replace(/\s+/g, " ").trim();
   if (words.length <= most) return words;
   const cut = words.lastIndexOf(" ", most);
   return `${words.slice(0, cut > 0 ? cut : most).replace(/[\s,;:.!?…]+$/, "")}…`;
