@@ -550,7 +550,7 @@ export const fr = {
     },
     trialUsed: {
       title: "{{#payments}}Choisis ton plan{{/payments}}{{^payments}}Les plans ouvrent bientôt{{/payments}}",
-      lead: "Ton essai est utilisé. Avec un plan, tu télécharges tes clips et tu lances d'autres vidéos.",
+      lead: "Tu as lancé ta vidéo offerte. Avec un plan, tu télécharges tes clips et tu lances d'autres vidéos.",
     },
     none: { title: "{{#payments}}Choisis ton plan{{/payments}}{{^payments}}Les plans ouvrent bientôt{{/payments}}", lead: "Sans engagement : tu résilies quand tu veux." },
     ended: {

@@ -326,7 +326,7 @@
       },
       {
         "title": "L’abonnement",
-        "body": "{{#payments}}Paiement par carte chaque mois, géré par Stripe, avec une facture à ton nom ou à celui de ton entreprise. Tu arrêtes quand tu veux, depuis la page Facturation.{{/payments}}{{^payments}}Les paiements ouvrent bientôt. Ce sera par carte, chaque mois, avec Stripe, et une facture à ton nom ou à celui de ton entreprise. Tu arrêteras quand tu voudras, depuis la page Facturation.{{/payments}}"
+        "body": "{{#payments}}Paiement par carte chaque mois, géré par Stripe, avec une facture à ton nom ou à celui de ton entreprise. Tu arrêtes quand tu veux, depuis la page Abonnement.{{/payments}}{{^payments}}Les paiements ouvrent bientôt. Ce sera par carte, chaque mois, avec Stripe, et une facture à ton nom ou à celui de ton entreprise. Tu arrêteras quand tu voudras, depuis la page Abonnement.{{/payments}}"
       },
       {
         "title": "Moins de 18 ans",
@@ -433,7 +433,7 @@
           {
             "id": "arret",
             "q": "Puis-je arrêter mon abonnement ?",
-            "a": "Oui, à tout moment, depuis la page Facturation de ton compte. Le paiement est géré par Stripe."
+            "a": "Oui, à tout moment, depuis la page Abonnement de ton compte. Le paiement est géré par Stripe."
           },
           {
             "id": "mineur",

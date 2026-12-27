@@ -550,7 +550,7 @@ export const en: Messages = {
     },
     trialUsed: {
       title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}",
-      lead: "Your trial is used. With a plan you download your clips and start more videos.",
+      lead: "You have sent your free video. With a plan you download your clips and start more videos.",
     },
     none: { title: "{{#payments}}Choose your plan{{/payments}}{{^payments}}Plans open soon{{/payments}}", lead: "No commitment: cancel whenever you want." },
     ended: {
@@ -582,7 +582,7 @@ export const en: Messages = {
         clips: "Clips a month",
         pace: "Pace",
         length: "Length of a video",
-        inTurn: "Videos in a row",
+        inTurn: "Videos queued at once",
       },
       pace: { trial: "A trial", starter: "About 3 a week", pro: "More than one a day" },
       both: "You get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
