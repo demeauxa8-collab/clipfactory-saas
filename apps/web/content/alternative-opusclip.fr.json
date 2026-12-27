@@ -9,18 +9,18 @@
     "text": "Le même lien chez les deux : ce que ça coûte, ce qui en sort, et les cas où il vaut mieux rester."
   },
   "publishedIso": "2026-12-26",
-  "updatedIso": "2026-12-26",
+  "updatedIso": "2026-12-27",
   "meta": {
     "title": "Alternative à OpusClip : quand changer, quand rester",
     "description": "OpusClip compte les minutes que tu envoies, ClipFactory les clips que tu reçois. Compare les deux sur ta vidéo, et regarde les cas où OpusClip reste le bon choix."
   },
   "titleA": "Alternative à OpusClip :",
   "titleB": "quand changer, quand rester.",
-  "lead": "OpusClip te compte les minutes que tu envoies et te rend beaucoup de clips. ClipFactory te compte les clips que tu reçois et en rend peu{{#twoVersions}}, chacun monté deux fois{{/twoVersions}}. Règle ta vidéo : tu verras les deux.",
+  "lead": "ClipFactory est une alternative française à OpusClip, pour ceux qui veulent peu de clips, déjà montés : {{starterClips}} par mois pour {{starterPrice}}{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Si tu veux du volume, garde OpusClip : 150 minutes de vidéo pour 15 $ par mois.",
   "demo": {
     "kind": "versus",
     "title": "Le même lien chez les deux",
-    "label": "Forfaits Starter, au mois. Prix lus le 26 décembre 2026{{#pricePerClip}}, dollars convertis en euros{{/pricePerClip}}.",
+    "label": "Règle ta vidéo. Forfaits Starter, au mois, prix lus le 26 décembre 2026{{#pricePerClip}}, dollars convertis en euros{{/pricePerClip}}.",
     "minutesLabel": "Ta vidéo dure",
     "minutesUnit": "min",
     "clipsLabel": "Clips reçus chez ClipFactory",
@@ -95,7 +95,7 @@
   "sections": [
     {
       "id": "cote-a-cote",
-      "title": "Côte à côte",
+      "title": "OpusClip ou ClipFactory : quelles différences ?",
       "blocks": [
         {
           "grid": {
@@ -185,7 +185,7 @@
     },
     {
       "id": "rester",
-      "title": "Reste sur OpusClip si",
+      "title": "Quand rester sur OpusClip ?",
       "blocks": [
         {
           "kv": [
@@ -219,7 +219,7 @@
     },
     {
       "id": "changer",
-      "title": "Viens voir ici si",
+      "title": "Quand passer à ClipFactory ?",
       "blocks": [
         {
           "kv": [
@@ -244,15 +244,15 @@
     },
     {
       "id": "prix",
-      "title": "{{#pricePerClip}}Pourquoi un clip coûte plus cher ici{{/pricePerClip}}{{^pricePerClip}}Ce que tu reçois pour ce prix{{/pricePerClip}}",
+      "title": "{{#pricePerClip}}Pourquoi un clip coûte-t-il plus cher ici ?{{/pricePerClip}}{{^pricePerClip}}Que reçois-tu pour ce prix ?{{/pricePerClip}}",
       "blocks": [
-        "{{#pricePerClip}}Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
-        "{{#twoVersions}}Tu paies deux montages de la même histoire, avec deux débuts et deux textes, et la soirée que tu ne passes pas à trier. {{/twoVersions}}Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
+        "{{#pricePerClip}}Parce que tu paies {{#twoVersions}}deux montages de la même histoire, avec deux débuts et deux textes, et {{/twoVersions}}la soirée que tu ne passes pas à trier. Chez nous, un clip revient à {{starterPerClip}}. Chez OpusClip, une vidéo d’une demi-heure met le clip entre 13 et 56 centimes. L’écart est réel, autant le lire ici.{{/pricePerClip}}{{^pricePerClip}}Pour {{starterPrice}} par mois, tu reçois {{starterClips}} histoires{{#twoVersions}}, montées deux fois chacune{{/twoVersions}}. Avec 15 $ chez OpusClip, tu envoies 150 minutes de vidéo et tu tries ce qui en sort.{{/pricePerClip}}",
+        "Si tu postes dix extraits par jour, garde OpusClip. Si tu en postes trois par semaine et que chacun compte, fais le test."
       ]
     },
     {
       "id": "test",
-      "title": "Teste avant de résilier",
+      "title": "Comment tester avant de résilier ?",
       "blocks": [
         {
           "p": "Rien ne presse : sur un forfait OpusClip au mois, les crédits restent valables 60 jours. Avant de résilier, demande-leur ce que deviennent ceux qui te restent.",

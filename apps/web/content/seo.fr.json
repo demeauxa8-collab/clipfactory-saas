@@ -10,14 +10,14 @@
       "text": "{{#twoVersions}}Une histoire montée de deux façons{{/twoVersions}}{{^twoVersions}}Un clip du début à la fin{{/twoVersions}}, le partage du travail, et les ratés que tu verras un jour."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-26",
+    "updatedIso": "2026-12-27",
     "meta": {
       "title": "Outil de clipping IA : la machine coupe, tu tranches",
       "description": "Colle un lien YouTube, reçois des clips verticaux sous-titrés. Ce que l’IA fait bien, ce qu’elle rate, ce que ça coûte, et un exemple à manipuler avant de t’inscrire."
     },
     "titleA": "Outil de clipping IA :",
     "titleB": "la machine coupe, tu tranches.",
-    "lead": "Colle le lien d’une de tes vidéos YouTube : ClipFactory te rend des clips verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais. Voilà à quoi ça ressemble, sur une histoire inventée.",
+    "lead": "ClipFactory est un outil de clipping IA en français. Tu colles le lien d’une vidéo YouTube et tu reçois trois clips au plus, verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais.",
     "start": true,
     "demo": {
       "kind": "look",
@@ -195,9 +195,9 @@
     "sections": [
       {
         "id": "partage",
-        "title": "Ce qu’il fait, ce qui te reste",
+        "title": "Que fait un outil de clipping IA ?",
         "blocks": [
-          "Le clipping, c’est sortir d’une longue vidéo le passage qu’on comprend sans avoir vu le reste, et le monter en vertical pour TikTok, Reels ou Shorts. Un outil de clipping IA prend la partie longue : écouter, chercher, couper. L’avis reste à toi.",
+          "Il prend la partie longue : écouter, chercher, couper. Le clipping, c’est sortir d’une longue vidéo le passage qu’on comprend sans avoir vu le reste, et le monter en vertical pour TikTok, Reels ou Shorts. L’avis reste à toi.",
           {
             "grid": {
               "cards": "rows",
@@ -262,7 +262,7 @@
       },
       {
         "id": "etapes",
-        "title": "Du lien au fichier",
+        "title": "Comment ça marche ?",
         "blocks": [
           {
             "ol": [
@@ -284,9 +284,9 @@
       },
       {
         "id": "rates",
-        "title": "Quatre ratés que tu verras un jour",
+        "title": "Où une IA se trompe-t-elle ?",
         "blocks": [
-          "Une IA se trompe sans prévenir. Voilà où regarder avant de poster.",
+          "À quatre endroits, et sans prévenir. Regarde-les avant de poster.",
           {
             "scenes": [
               {
@@ -326,7 +326,7 @@
       },
       {
         "id": "videos",
-        "title": "Les vidéos qui donnent de bons clips",
+        "title": "Quelles vidéos donnent de bons clips ?",
         "blocks": [
           "Celles où quelqu’un raconte : un podcast, une interview, un vlog commenté, un direct où tu parles à ton chat. Plus il s’y passe quelque chose, plus il y a à couper.",
           {
@@ -350,8 +350,9 @@
       },
       {
         "id": "prix",
-        "title": "Ce que ça coûte",
+        "title": "Combien ça coûte ?",
         "blocks": [
+          "Tu paies au clip reçu : {{starterPrice}} par mois pour {{starterClips}} clips.{{#trial}} Avant de payer, tu en regardes un en entier, sans carte.{{/trial}}",
           {
             "offers": [
               {
@@ -392,6 +393,10 @@
         "title": "Questions",
         "blocks": [
           {
+            "h3": "Il marche en français ?"
+          },
+          "Oui, et en anglais. Dans les sous-titres français, les élisions restent entières (« j’ai », « c’est »). Relis quand même les noms propres et les chiffres.",
+          {
             "h3": "Un clip fait par une IA peut percer ?"
           },
           "Comme n’importe quel clip. Personne ne peut te le promettre, nous non plus. Tu passes moins de temps à chercher le passage, c’est tout.",
@@ -426,14 +431,14 @@
       "text": "Minute, clip ou vidéo : calcule ce que te coûte un clip que tu postes vraiment."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-26",
+    "updatedIso": "2026-12-27",
     "meta": {
       "title": "Outils de clipping IA : calcule le prix d’un clip posté",
       "description": "Minute, clip ou vidéo : chaque outil pro de clipping compte à sa façon. Un calcul à faire avec tes chiffres, un test en six étapes et cinq outils comparés."
     },
     "titleA": "Outils de clipping :",
     "titleB": "compte ce que tu postes.",
-    "lead": "Un outil peut te rendre trente clips et te faire perdre ta soirée. Le prix qui compte est celui du clip que tu postes, temps de tri et de retouche compris. Mets tes chiffres.",
+    "lead": "Le meilleur outil de clipping est celui dont tu postes vraiment les clips : compte ce qu’un clip posté te coûte, tri et retouche compris. OpusClip et Vizard comptent la minute de vidéo envoyée, Klap et ClipFactory le clip, Submagic la vidéo.",
     "demo": {
       "kind": "cost",
       "title": "Un clip reçu n’est pas un clip posté",
@@ -460,9 +465,9 @@
     "sections": [
       {
         "id": "unites",
-        "title": "Ce que chaque outil te compte",
+        "title": "Combien coûte un outil de clipping ?",
         "blocks": [
-          "La minute, le clip ou la vidéo : deux abonnements au même prix ne te donnent pas la même chose. Cherche l’unité avant de regarder le montant.",
+          "De 15 à 29 $ par mois pour le premier forfait payant des quatre autres, {{starterPrice}} chez nous. Ils ne comptent pas la même chose, la minute, le clip ou la vidéo : cherche l’unité avant de regarder le montant.",
           {
             "grid": {
               "cards": "rows",
@@ -566,9 +571,9 @@
       },
       {
         "id": "test",
-        "title": "Le même test pour tous",
+        "title": "Comment comparer deux outils de clipping ?",
         "blocks": [
-          "Les vidéos de démonstration sont choisies pour marcher. Prends la tienne.",
+          "Donne-leur la même vidéo, la tienne. Celles des démonstrations sont choisies pour marcher.",
           {
             "ol": [
               "**Choisis une vidéo que tu connais par cœur**, et que tu as le droit d’utiliser.",
@@ -626,6 +631,19 @@
             "h3": "Quel est le meilleur outil de clipping ?"
           },
           "Celui dont tu postes le plus de clips. Un outil parfait pour des interviews peut être mauvais sur une partie de jeu vidéo, et aucun classement ne connaît tes vidéos. Pars plutôt de [ton cas](#choisir).",
+          {
+            "h3": "Vaut-il mieux payer un clippeur ou un outil ?"
+          },
+          {
+            "p": "Un clippeur regarde avec ses yeux, apprend ta chaîne et retouche quand tu le demandes. Compte de 15 à 33 € le clip : ce sont les prix de départ de neuf annonces. Un outil coûte moins cher par clip, et c’est toi qui tries. Pour choisir, donne-leur la même vidéo.",
+            "src": [
+              {
+                "label": "ComeUp, neuf annonces",
+                "href": "https://comeup.com/fr",
+                "read": "2026-12-25"
+              }
+            ]
+          },
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
