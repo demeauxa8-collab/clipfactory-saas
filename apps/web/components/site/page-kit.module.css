@@ -288,7 +288,7 @@
 
 .points {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   max-width: 36rem;
   margin: 24px 0 0;
   padding: 0;
@@ -301,7 +301,7 @@
 
 .points li {
   position: relative;
-  padding-left: 22px;
+  padding-left: 24px;
   line-height: 1.5;
 }
 
@@ -443,7 +443,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 20px;
-  padding: 18px 0;
+  padding: 20px 0;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -479,7 +479,7 @@
 }
 
 .table thead th {
-  padding: 14px 0;
+  padding: 12px 0;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
   font-weight: 500;

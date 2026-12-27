@@ -67,6 +67,7 @@
 .length input::-webkit-slider-thumb {
   width: 24px;
   height: 24px;
+  /* uikit-disable arbitrary-spacing: centres a 24px handle on a 6px track */
   margin-top: -9px;
   border: 0;
   border-radius: 50%;
@@ -158,7 +159,7 @@
   display: flex;
   grid-column: 1 / -1;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   margin: 16px 0 8px;
 }
 
@@ -193,7 +194,7 @@
 }
 
 .pair + .pair {
-  margin-left: 10px;
+  margin-left: 12px;
 }
 
 .verdict {

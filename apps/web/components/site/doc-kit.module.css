@@ -48,7 +48,7 @@
 
 .toc a {
   display: block;
-  padding: 7px 0;
+  padding: 8px 0;
   color: var(--color-muted-foreground);
   line-height: 1.3;
   transition: color 150ms var(--ease-out);
@@ -97,7 +97,7 @@
 }
 
 .h3 {
-  margin: 30px 0 0;
+  margin: 32px 0 0;
   font-size: 1.1875rem;
   font-weight: 600;
   letter-spacing: -0.012em;
@@ -118,7 +118,7 @@
 }
 
 .h3 + .p {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .body a {
@@ -140,7 +140,7 @@
 .list {
   display: grid;
   gap: 12px;
-  margin: 18px 0 0;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -208,8 +208,8 @@
 }
 
 .note {
-  margin: 26px 0 0;
-  padding-top: 18px;
+  margin: 28px 0 0;
+  padding-top: 20px;
   border-top: 1px solid var(--color-border);
   color: var(--color-muted-foreground);
   font-size: 0.9375rem;
@@ -228,7 +228,7 @@
 
 /* A field the seller has not filled in yet: impossible to miss. */
 .todo {
-  padding: 1px 6px;
+  padding: 0 4px;
   border: 1px dashed var(--color-primary);
   border-radius: var(--radius-sm);
   background: var(--color-primary-soft);
@@ -238,7 +238,7 @@
 }
 
 .crumbs {
-  margin: 0 0 22px;
+  margin: 0 0 24px;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
 }

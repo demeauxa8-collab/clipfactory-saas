@@ -1,4 +1,3 @@
-/* uikit-disable arbitrary-spacing: -13px centres a 32px handle on a 6px track */
 .table {
   display: grid;
 }
@@ -83,6 +82,7 @@
 .posted input::-webkit-slider-thumb {
   width: 14px;
   height: 32px;
+  /* uikit-disable arbitrary-spacing: centres a 32px handle on a 6px track */
   margin-top: -13px;
   border: 0;
   border-radius: var(--radius-sm);

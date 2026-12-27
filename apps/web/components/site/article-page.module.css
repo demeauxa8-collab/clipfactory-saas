@@ -1,4 +1,3 @@
-/* uikit-disable arbitrary-spacing: -3px is optical, a tick sits higher than its box */
 /* Guides and search pages, in the app's colours (app/workspace-themes.css). Text is
    set for reading: 17 to 18px, about 65 characters a line, sources in the margin.
    One drawing everywhere: ink is kept, grey is left out, blue is what decides. */
@@ -67,6 +66,7 @@
   margin: 24px 0 0;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
+  text-wrap: balance;
 }
 
 .byline {
@@ -884,6 +884,7 @@
 .checks input::before {
   width: 6px;
   height: 11px;
+  /* uikit-disable arbitrary-spacing: a tick sits higher than its box */
   margin-top: -3px;
   border: solid var(--color-action-foreground);
   border-width: 0 2px 2px 0;

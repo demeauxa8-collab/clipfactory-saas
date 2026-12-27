@@ -50,6 +50,7 @@
 .presets {
   display: flex;
   gap: 2px;
+  /* uikit-disable arbitrary-spacing: the pressed choice sits inside the corner of its box */
   padding: 3px;
   border-radius: var(--radius-md);
   background: var(--color-rail-muted);

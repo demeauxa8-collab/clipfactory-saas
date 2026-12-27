@@ -31,6 +31,7 @@
 
 /* Cropped between two lines, never through one. */
 .list .still .words {
+  align-self: center;
   overflow: hidden;
   height: calc(var(--lines, 6) * 1.4em);
   margin: 0 20px;
