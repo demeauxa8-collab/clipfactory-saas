@@ -104,6 +104,7 @@ export function ClipBench({
     if (target.closest("input, textarea, [role=dialog]") || document.fullscreenElement) return;
     const key = event.key.toLowerCase();
     if (versions[Number(key) - 1]) {
+      slideTo(Number(key));
       keep(Number(key));
       return;
     }
@@ -230,7 +231,11 @@ export function ClipBench({
                         );
                     }}
                     onPlay={() => show(version.number)}
-                    onKeep={() => keep(version.number)}
+                    onKeep={() => {
+                      // Kept without being played: the texts to copy are those of this one too.
+                      show(version.number);
+                      keep(version.number);
+                    }}
                   />
                 ))}
               </Films>
