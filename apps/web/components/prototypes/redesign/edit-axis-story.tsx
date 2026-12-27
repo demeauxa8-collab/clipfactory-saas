@@ -480,7 +480,7 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
                   src={moment.frame}
                   alt={copy.campaign.frameAlt}
                   fill
-                  sizes="(max-width: 900px) 80vw, 320px"
+                  sizes="(max-width: 900px) 90vw, 420px"
                 />
               </motion.div>
             </AnimatePresence>
