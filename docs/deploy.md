@@ -229,7 +229,7 @@ The login page has a "Continue with Google" button. To activate it:
 
 ### Verify
 
-Open `http://localhost:3000/login` (dev) → click "Continue with Google" → Google consent screen → redirected back to `/app`. Profile row is auto-created by the `handle_new_user` trigger; the email auto-flips `is_admin = true` for `demeauxa8@gmail.com`.
+Open `http://localhost:3000/login` (dev) → click "Continue with Google" → Google consent screen → redirected back to `/app`. Profile row is auto-created by the `handle_new_user` trigger. Administrators are named by hand (`docs/admin.md`).
 
 Common pitfalls:
 - Forgot to add the production origin → button works locally but 400 in prod.

@@ -309,7 +309,7 @@ github.com/demeauxa8-collab/clipfactory-saas  (remote)
 - 5 nouvelles pages marketing : `/about`, `/features`, `/pricing`, `/faq` (15 Q/A avec JSON-LD FAQPage), `/changelog`.
 - SEO foundation : metadata + sitemap + robots + OG dynamique + JSON-LD (Organization, SoftwareApplication, BreadcrumbList, FAQPage).
 - Source de vérité site `apps/web/lib/site.ts`.
-- Migration 0004 : `profiles.is_admin`, vue `public.public_stats`, trigger `handle_new_user` flippe `is_admin = true` pour `demeauxa8@gmail.com` au signup.
+- Migration 0004 : `profiles.is_admin` (donné à la main, jamais à l'inscription), vue `public.public_stats`.
 - Endpoints `GET /public/stats` (anon) + `/admin/{overview,users,jobs,finance}` (gated `admin_required`).
 - UI admin : `/admin`, `/admin/users`, `/admin/jobs?status=`, `/admin/finance`. Triple gate (middleware + layout server check + API dep).
 - Public stats counters live sur la landing via `<PublicStats />`.
@@ -614,7 +614,7 @@ COST_TEXT_CENTS_PER_1K_TOKENS=0.03
 2. `uvicorn app.main:app --reload --port 8000` dans `apps/api`.
 3. `python -m app.main` dans `apps/worker`.
 4. `redis-server` local (ou docker).
-5. Sign up avec `demeauxa8@gmail.com` → magic-link → tu seras auto-admin.
+5. Sign up → magic-link → se donner `is_admin` à la main (`docs/admin.md`).
 6. Aller sur `/app/billing` → Stripe Checkout en mode test → carte test `4242 4242 4242 4242` → credits 300 doivent arriver.
 7. Créer une campagne sur `/app/campaigns/new`.
 8. Submit une vidéo YouTube **< 5 min** (par exemple un trailer court) → vérifier `jobs.primary_provider`, `clips.segments` (length 1) en DB.

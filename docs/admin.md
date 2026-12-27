@@ -4,8 +4,8 @@
 
 ## Who has access
 
-- The trigger `public.handle_new_user` (see migration 0004) auto-grants `is_admin = true` to the founder email `demeauxa8@gmail.com` at first signup.
-- To promote another user manually, run:
+- Signing up never makes anybody an administrator: `is_admin` is given by hand, in the database.
+- To promote a user, run:
   ```sql
   update public.profiles set is_admin = true where email = 'someone@example.com';
   ```
