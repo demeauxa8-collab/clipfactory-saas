@@ -29,6 +29,7 @@ Worker         ── pipeline stage events ──────┘        │
 - **No raw PII** in `analytics_events`: we store `user_id` (FK) but never email/name.
 - Analytics **stays small** — the API writes at most 2,000 lines a day for one account, and
   nothing for somebody who is not signed in. An event of the site holds 4,000 letters at most.
+  A browser cannot write to the table by itself.
 
 ## Event taxonomy
 
