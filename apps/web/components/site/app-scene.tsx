@@ -74,7 +74,7 @@ export function AppScene({
             <h3>{copy.video}</h3>
             <p>{copy.source}</p>
             <p className={s.ready}>{copy.ready}</p>
-            <Link className={s.action} href={action.href}>
+            <Link className={s.action} href={action.href} data-start="">
               {action.label}
             </Link>
           </motion.div>

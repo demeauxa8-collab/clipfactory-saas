@@ -35,10 +35,10 @@
 }
 /* What shows when somebody pulls the page past its end: the page itself, or the film above it. */
 :root:has([data-site]) body {
-  background: #ffffff;
+  background: var(--color-surface);
 }
 :root:has([data-over-film]) body {
-  background: #0c0d0f;
+  background: var(--color-film);
 }
 [data-site] {
   background: var(--color-background);

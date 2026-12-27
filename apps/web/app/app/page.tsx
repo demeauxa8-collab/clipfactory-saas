@@ -12,10 +12,11 @@ import { RUNNING_STATUSES } from "@/lib/job-status";
 import { requireAccount, type Account } from "@/lib/workspace/account";
 import { clipsPerVideo, knownRefusal } from "@/lib/workspace/admission";
 import { decisionOf, isOpen } from "@/lib/workspace/clip";
+import { pastedVideo } from "@/lib/workspace/links";
 import { usualMinutes } from "@/lib/workspace/pace";
 import { listCampaigns, listVideos, VIDEOS_PER_PAGE } from "@/lib/workspace/queries";
 
-type Props = { searchParams: Promise<{ page?: string }> };
+type Props = { searchParams: Promise<{ page?: string; video?: string }> };
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -24,7 +25,8 @@ export async function generateMetadata() {
 
 /** Paste a link, find every video again: the first page of the app, for everyone. */
 export default async function HomePage({ searchParams }: Props) {
-  const page = pageNumber((await searchParams).page);
+  const query = await searchParams;
+  const page = pageNumber(query.page);
   const [{ t }, account, { videos, total }, campaigns, minutes] = await Promise.all([
     getI18n(),
     requireAccount(),
@@ -49,6 +51,7 @@ export default async function HomePage({ searchParams }: Props) {
       minutes={minutes}
       quiet={choosing}
       compact={total > 0}
+      video={pastedVideo(query.video)}
     />
   );
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { safeProtectedPath, signInDestination } from "./redirect";
+import { pageAfterSignIn, safeProtectedPath, signInDestination, videoWaiting } from "./redirect";
 
 const SITE = "https://www.example.com";
 
@@ -53,4 +53,23 @@ test("no address leads out of the app", () => {
       `inside: ${address}`,
     );
   }
+});
+
+test("the video pasted on the site is waiting in the app after sign-in", () => {
+  const address = "https://www.youtube.com/watch?v=abcdefghijk&list=PL123";
+  for (const video of ["abcdefghijk", address, `Regarde ${address}`, "youtu.be/abcdefghijk"]) {
+    const page = pageAfterSignIn({ video });
+    assert.equal(page, "/app?video=abcdefghijk", video);
+    assert.equal(videoWaiting(page), "abcdefghijk");
+    // By e-mail, or back from Google: the same page.
+    assert.equal(signInDestination(`${SITE}/auth/callback?next=${encodeURIComponent(page)}`), page);
+  }
+});
+
+test("anything else pasted there is dropped, and the page asked for is kept", () => {
+  for (const video of ["", "un titre", "https://www.youtube.com/@chaine", "https://evil.example/app", null, undefined]) {
+    assert.equal(pageAfterSignIn({ video, next: "/app/billing" }), "/app/billing");
+  }
+  assert.equal(pageAfterSignIn({ next: "https://evil.example" }), "/app");
+  assert.equal(videoWaiting("/app/billing"), null);
 });

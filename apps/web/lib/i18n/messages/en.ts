@@ -145,6 +145,7 @@ export const en: Messages = {
       busy: "Starting…",
       missing: "Paste the link of a YouTube video.",
       invalid: "This link is not complete. Copy the address of the video on YouTube and paste it here.",
+      twitch: "We cannot read Twitch yet. Put your replay on YouTube, then paste its link here.",
       duplicate: "This video is already in the list.",
       tooMany: {
         one: "Your plan takes {count} link at a time: only the first one was kept.",
@@ -669,6 +670,7 @@ export const en: Messages = {
     metaDescription: "Sign in to ClipFactory to find your videos and your clips.",
     title: "Sign in or create your account",
     lead: "{{#trial}}No password, no bank card.{{/trial}}{{^trial}}No password to remember.{{/trial}}",
+    video: "Your video is kept. It is waiting on the next page.",
     google: "Continue with Google",
     googleBusy: "Opening Google…",
     lastTime: {

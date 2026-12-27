@@ -9,7 +9,7 @@
 
 .frames i {
   aspect-ratio: 9 / 16;
-  border-radius: 5px;
+  border-radius: calc(var(--radius-sm) / 2);
   background: var(--unlit, var(--color-track));
   transition: background-color 260ms ease-out;
 }

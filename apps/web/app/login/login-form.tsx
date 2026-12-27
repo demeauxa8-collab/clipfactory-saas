@@ -3,6 +3,7 @@
 import * as React from "react";
 import Script from "next/script";
 import { Notice } from "@/components/workspace/parts";
+import { VideoThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import { Input } from "@/components/workspace/ui/input";
 import { track } from "@/lib/analytics";
@@ -45,10 +46,13 @@ const RESEND_AFTER_S = 60;
 
 export function LoginForm({
   searchParams,
+  video,
   lastMethod,
   legal,
 }: {
   searchParams: { next?: string; error?: string; auth?: string };
+  /** Pasted on the site: shown here, so that nobody fears having lost it. */
+  video: string | null;
   lastMethod: SignInMethod | null;
   /** What continuing means: said with the buttons, gone with them. */
   legal: React.ReactNode;
@@ -323,6 +327,12 @@ export function LoginForm({
           <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
             {t(lastMethod ? `login.lastTime.${lastMethod}` : "login.lead")}
           </p>
+          {video ? (
+            <p className="mt-5 flex items-center gap-3 text-[14px] leading-snug font-medium">
+              <VideoThumb source={`https://youtu.be/${video}`} className="w-20" />
+              {t("login.video")}
+            </p>
+          ) : null}
 
           {/* The middleware sends people here when it cannot reach Supabase: their session may be fine. */}
           {searchParams.auth === "unavailable" || !authConfigured ? (

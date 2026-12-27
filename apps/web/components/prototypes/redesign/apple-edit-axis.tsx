@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   animate,
@@ -16,6 +15,8 @@ import { MobileMenu } from "@/components/marketing/mobile-menu";
 import { AppScene } from "@/components/site/app-scene";
 import { PageLanguage } from "@/components/site/page-language";
 import { clipCorner, usePassage } from "@/components/site/passage";
+import { StartBar } from "@/components/site/start-bar";
+import { StartForm } from "@/components/site/start-form";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
@@ -685,21 +686,13 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
               ease: [0.23, 1, 0.32, 1],
             }}
           >
-            <div className={styles.productEyebrow}>
-              <span /> {copy.hero.chip} <small>{copy.hero.chipNote}</small>
-            </div>
             <h1 id="edit-axis-title">
               <span className={styles.titleBeat}>{copy.hero.titleA}</span>{" "}
               <span className={styles.titleBeat}>{copy.hero.titleB}</span>
             </h1>
             <p>{copy.hero.body}</p>
-            <div className={styles.heroActions}>
-              <Link className={styles.primaryCta} href={startHref}>
-                {copy.hero.primary}
-              </Link>
-              <a className={styles.secondaryCta} href="#story">
-                {copy.hero.secondary} <ChevronRight aria-hidden="true" />
-              </a>
+            <div className={styles.heroStart}>
+              <StartForm copy={copy.start} onFilm />
             </div>
           </motion.div>
 
@@ -880,7 +873,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             locale={locale}
             source={{ src: "/media/podcast/source-16x9.webp", alt: copy.hero.sourceAlt }}
             twice={LIVE.twoVersions}
-            action={{ href: startHref, label: copy.hero.primary }}
+            action={{ href: startHref, label: copy.start.button }}
             passage={passage}
           />
         </div>
@@ -892,6 +885,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
         signInHref={signInHref}
         homeHref={homeHref}
       />
+      <StartBar copy={copy.start} />
     </main>
   );
 }

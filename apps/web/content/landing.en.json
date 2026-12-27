@@ -11,7 +11,7 @@
     "campaigns": "Campaigns",
     "pricing": "Pricing",
     "signIn": "Sign in",
-    "start": "Make a clip",
+    "start": "Make my clip",
     "switchLabel": "Français",
     "switchCode": "FR",
     "menuOpen": "Open navigation menu",
@@ -20,23 +20,29 @@
     "menuAria": "Mobile navigation"
   },
   "hero": {
-    "chip": "AI editor",
-    "chipNote": "Example analysis",
     "title": "One link. A pro’s cut.",
     "titleA": "One link.",
     "titleB": "A pro’s cut.",
-    "body": "ClipFactory {{#autoCampaign}}watches{{/autoCampaign}}{{^autoCampaign}}listens to{{/autoCampaign}} your whole video, picks the moments that serve your campaign and returns vertical clips, framed and captioned. Drag the strip: you see what it sees.",
-    "primary": "Make my first clip",
-    "secondary": "Watch the assembly",
+    "body": "ClipFactory {{#autoCampaign}}watches{{/autoCampaign}}{{^autoCampaign}}listens to{{/autoCampaign}} your whole video, picks the strong moments and returns vertical clips, cut and captioned.",
     "sourceAlt": "Two hosts record a podcast face to face, with boom microphones and headphones, in a glass-walled studio.",
     "frameLabel": "9:16 · Auto frame",
     "candidate": "moment {n} of 3",
     "reasonEyebrow": "Nearest moment",
     "dragHint": "Drag inside the frame"
   },
+  "start": {
+    "label": "The link to your YouTube video",
+    "longest": "{{#trial}}{{trialLongest}}{{/trial}}{{^trial}}{{starterLongest}}{{/trial}} at most",
+    "placeholder": "youtube.com/watch?v=…",
+    "button": "Make my clip",
+    "wrong": "That is not the link to a YouTube video. Open the video and copy its address: a channel or a playlist does not work.",
+    "twitch": "We cannot read Twitch yet. Put your replay on YouTube, then paste its link here.",
+    "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips a month, {{starterPrice}}.{{/trial}}",
+    "terms": "{{#trial}}{{trialWatch}} To download: {{starterPrice}} a month, {{starterClips}} clips, and you stop whenever you like.{{/trial}}{{^trial}}No watermark, and you stop whenever you like.{{/trial}}"
+  },
   "timeline": {
     "file": "episode-42.mp4",
-    "meta": "18:42 · source video",
+    "meta": "Example · 18:42",
     "aria": "Move through the source video",
     "hint": "Drag the strip to move through the video",
     "frame": "Frame {n} / 6",
@@ -352,7 +358,7 @@
         "price": "€0",
         "period": "{{trialCount}}",
         "summary": "To judge on your own video",
-        "cta": "Try it on my video",
+        "cta": "Make my clip",
         "features": [
           "{{trialCount}}{{#twoVersions}}, edited in two versions{{/twoVersions}}",
           "{{trialSeen}}",
@@ -373,7 +379,7 @@
         "badge": "Open",
         "price": "{{starterPrice}}",
         "period": "/ month",
-        "summary": "To post {{starterRhythm}}",
+        "summary": "{{#pricePerClip}}{{starterPerClip}} a clip. {{/pricePerClip}}To post {{starterRhythm}}",
         "cta": "Choose Starter",
         "features": [
           "{{starterClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
@@ -393,7 +399,7 @@
         "badge": "{{#proOpen}}Open{{/proOpen}}{{^proOpen}}Coming soon{{/proOpen}}",
         "price": "{{proPrice}}",
         "period": "/ month",
-        "summary": "To post {{proRhythm}}",
+        "summary": "{{#pricePerClip}}{{proPerClip}} a clip. {{/pricePerClip}}To post {{proRhythm}}",
         "cta": "{{#proOpen}}Choose Pro{{/proOpen}}{{^proOpen}}Not open yet{{/proOpen}}",
         "features": [
           "{{proClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
@@ -433,7 +439,15 @@
     "items": [
       {
         "q": "Which videos can I use?",
-        "a": "A public YouTube video, a finished live or a Short: you paste the link. On Starter, a video can last {{starterLongest}} at most. File upload and other platforms are not available yet."
+        "a": "A public YouTube video, a finished live or a Short: you paste the link. {{#trial}}A video can last {{trialLongest}} at most for the trial, {{starterLongest}} at most on Starter.{{/trial}}{{^trial}}On Starter, a video can last {{starterLongest}} at most.{{/trial}} File upload and other platforms are not available yet."
+      },
+      {
+        "q": "{{#trial}}Is the trial really free?{{/trial}}",
+        "a": "Yes, and we ask for no card. {{trialWatch}} If you like it, take a plan and download the same clip, without our name."
+      },
+      {
+        "q": "How long does it take?",
+        "a": "About twenty minutes, more when others are ahead of you. You can close the page: your clips wait in your space."
       },
       {
         "q": "{{#twoVersions}}Why two versions of the same clip?{{/twoVersions}}",
@@ -448,6 +462,10 @@
         "a": "A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}. Starter gives you {{starterClips}} a month for {{starterPrice}}. {{#proOpen}}Pro gives you {{proClips}} for {{proPrice}}.{{/proOpen}}{{^proOpen}}The Pro plan, planned at {{proPrice}} for {{proClips}} clips, is not open yet.{{/proOpen}}"
       },
       {
+        "q": "Can I stop whenever I like?",
+        "a": "Yes, from your space, without writing to us. You keep your plan until the end of the month you paid for, and your clips stay there afterwards."
+      },
+      {
         "q": "What is in the delivered file?",
         "a": "A vertical MP4, 1080 × 1920, with burned-in captions and no watermark.{{#topTexts}} ClipFactory also suggests titles for the top of the clip: copy the one you like.{{/topTexts}}"
       },
@@ -458,11 +476,7 @@
     ]
   },
   "closing": {
-    "title": "Make the cut you can defend.",
-    "price": "{{starterPrice}}",
-    "perMonth": "a month, {{starterClips}} clips",
-    "cta": "Make my first clip",
-    "note": "{{#trial}}{{trialLine}}{{/trial}}{{^trial}}A YouTube link is enough. No watermark.{{/trial}}"
+    "title": "Your next clip is already in your video."
   },
   "footer": {
     "aria": "Footer",

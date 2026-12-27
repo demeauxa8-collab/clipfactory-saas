@@ -21,7 +21,7 @@ import { LIVE } from "@/content/launch";
 import { useI18n } from "@/lib/i18n/client";
 import { formatLength } from "@/lib/i18n/format";
 import { clipsPerVideo, knownRefusal, type Admission } from "@/lib/workspace/admission";
-import { linksIn, withScheme } from "@/lib/workspace/links";
+import { isTwitch, linksIn, withScheme } from "@/lib/workspace/links";
 import type { Look } from "@/lib/workspace/looks";
 import { youtubeId } from "@/lib/workspace/video";
 
@@ -42,6 +42,8 @@ type Props = {
   quiet?: boolean;
   /** Somebody who has done this before: the choices come with the link. */
   compact?: boolean;
+  /** Pasted on the site before signing in: its link is already here. */
+  video?: string | null;
 };
 
 export function LaunchForm(props: Props) {
@@ -71,14 +73,15 @@ function LinkForm({
   minutes = null,
   quiet = false,
   compact = false,
+  video = null,
 }: Props) {
   const { t } = useI18n();
   const [campaign, setCampaign] = React.useState(campaignId ?? "");
   const launch = useLaunch({ campaignId: campaign || undefined, admission, plan });
   const linkLimit = Math.min(5, Math.max(1, admission.maxSources));
   const clipLimit = clipsPerVideo(admission);
-  const [links, setLinks] = React.useState([""]);
-  const [opened, setOpened] = React.useState(!compact);
+  const [links, setLinks] = React.useState([video ? `https://www.youtube.com/watch?v=${video}` : ""]);
+  const [opened, setOpened] = React.useState(!compact || video !== null);
   const [clipCount, setClipCount] = React.useState(clipLimit);
   const [look, setLook] = React.useState<Look>(lastLook ?? "brut");
   const [invalid, setInvalid] = React.useState<number | null>(null);
@@ -91,6 +94,8 @@ function LinkForm({
     setInvalid(null);
     launch.clear();
   }
+
+  const notAVideo = (link: string) => t(isTwitch(link) ? "ws.launch.twitch" : "errors.codes.unsupported_source");
 
   function refuse(index: number, message: string) {
     setInvalid(index);
@@ -112,7 +117,7 @@ function LinkForm({
     change(next.slice(0, linkLimit));
     const wrong = next.findIndex((link) => !youtubeId(link));
     if (next.length > linkLimit) launch.fail(t("ws.launch.tooMany", { count: linkLimit }));
-    else if (wrong >= 0) refuse(wrong, t("errors.codes.unsupported_source"));
+    else if (wrong >= 0) refuse(wrong, notAVideo(next[wrong]!));
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -123,8 +128,8 @@ function LinkForm({
     const videos = urls.map(youtubeId);
     for (const [index, url] of urls.entries()) {
       if (!url) return refuse(index, t("ws.launch.missing"));
-      if (!URL.canParse(url)) return refuse(index, t("ws.launch.invalid"));
-      if (!videos[index]) return refuse(index, t("errors.codes.unsupported_source"));
+      if (!URL.canParse(url) && !isTwitch(url)) return refuse(index, t("ws.launch.invalid"));
+      if (!videos[index]) return refuse(index, notAVideo(url));
       if (videos.indexOf(videos[index]) !== index) return refuse(index, t("ws.launch.duplicate"));
     }
     void launch.launch(urls, clipCount, LIVE.threeStyles ? look : null);

@@ -139,7 +139,7 @@ export function PricingPlans({
   const plans = copy.plans.filter((plan) => trialEnabled || plan.id !== "trial");
   const contactHref = `mailto:${contactEmail}?subject=${encodeURIComponent(copy.agencySubject)}`;
   return (
-    <section id="pricing" className={`${story.pricingSection} ${s.section}`} aria-labelledby="pricing-title">
+    <section id="pricing" className={`${story.pricingSection} ${s.section}`} aria-labelledby="pricing-title" data-start="">
       <div className={story.pricingIntro}>
         <div>
           <Heading id="pricing-title">

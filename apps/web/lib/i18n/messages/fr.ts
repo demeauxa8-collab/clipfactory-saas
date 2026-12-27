@@ -145,6 +145,7 @@ export const fr = {
       busy: "On lance…",
       missing: "Colle le lien d'une vidéo YouTube.",
       invalid: "Ce lien n'est pas complet. Copie l'adresse de la vidéo sur YouTube et colle-la ici.",
+      twitch: "On ne lit pas encore Twitch. Mets ton replay sur YouTube, puis colle son lien ici.",
       duplicate: "Cette vidéo est déjà dans la liste.",
       tooMany: {
         one: "Ton plan prend {count} lien à la fois : seul le premier est gardé.",
@@ -669,6 +670,7 @@ export const fr = {
     metaDescription: "Connecte-toi à ClipFactory pour retrouver tes vidéos et tes clips.",
     title: "Connecte-toi ou crée ton compte",
     lead: "{{#trial}}Sans mot de passe ni carte bancaire.{{/trial}}{{^trial}}Pas de mot de passe à retenir.{{/trial}}",
+    video: "Ta vidéo est gardée. Elle t'attend juste après.",
     google: "Continuer avec Google",
     googleBusy: "Ouverture de Google…",
     lastTime: {

@@ -239,7 +239,6 @@
 }
 
 .navCta,
-.primaryCta,
 .closingAction > a {
   display: inline-flex;
   align-items: center;
@@ -267,8 +266,6 @@
 }
 
 .navCta svg,
-.primaryCta svg,
-.secondaryCta svg,
 .closingAction svg {
   width: 14px;
   height: 14px;
@@ -281,28 +278,6 @@
   top: clamp(132px, 18vh, 180px);
   left: max(42px, calc((100vw - 1420px) / 2));
   width: min(41vw, 565px);
-}
-
-.productEyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
-  color: var(--film-quiet);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-.productEyebrow > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--signal);
-}
-
-.productEyebrow > small {
-  color: var(--film-quiet);
-  font-size: 0.875rem;
 }
 
 .heroCopy h1 {
@@ -325,27 +300,8 @@
   text-wrap: pretty;
 }
 
-.heroActions {
-  display: flex;
-  align-items: center;
-  gap: 19px;
-  margin-top: 27px;
-}
-
-.primaryCta {
-  min-height: 48px;
-  padding-inline: 20px;
-  font-size: 1rem;
-}
-
-.secondaryCta {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  gap: 4px;
-  color: var(--film-text);
-  font-size: 1rem;
-  font-weight: 500;
+.heroStart {
+  margin-top: 24px;
 }
 
 .opticalAxis {
@@ -853,7 +809,6 @@
 }
 
 .navCta:active,
-.primaryCta:active,
 .closingAction > a:active,
 .beatRail button:active,
 .stateSwitcher button:active,
@@ -870,17 +825,8 @@
   }
 
   .navCta:hover,
-  .primaryCta:hover,
   .closingAction > a:hover {
     transform: translate3d(0, -1px, 0);
-  }
-
-  .primaryCta:hover {
-    background: #248ff5;
-  }
-
-  .secondaryCta:hover {
-    color: white !important;
   }
 
   .aperture:hover .apertureCorners span {
@@ -944,11 +890,6 @@
     width: auto;
   }
 
-  .productEyebrow {
-    margin-bottom: 10px;
-    font-size: 0.66rem;
-  }
-
   .heroCopy h1 {
     max-width: 355px;
     font-size: clamp(2.6rem, 11.6vw, 3.2rem);
@@ -962,23 +903,6 @@
     font-size: 0.86rem;
     line-height: 1.42;
   }
-
-  .heroActions {
-    gap: 14px;
-    margin-top: 16px;
-  }
-
-  .primaryCta {
-    min-height: 42px;
-    padding-inline: 16px 13px;
-    font-size: 0.74rem;
-  }
-
-  .secondaryCta {
-    min-height: 40px;
-    font-size: 0.71rem;
-  }
-
 
   .apertureTopbar {
     top: 8px;
@@ -1197,14 +1121,6 @@
     font-size: 0.82rem;
   }
 
-  .heroActions {
-    margin-top: 13px;
-  }
-
-  .secondaryCta {
-    font-size: 0.68rem;
-  }
-
   .stateSwitcher button {
     font-size: 0.75rem;
   }
@@ -1255,14 +1171,8 @@
   .heroCopy { top: 88px; left: 20px; right: 20px; }
   .heroCopy h1 { font-size: clamp(2.25rem, 10.5vw, 3rem); line-height: 1.02; }
   .heroCopy > p { font-size: 1rem; line-height: 1.5; margin-top: 16px; }
-  .heroActions { margin-top: 24px; gap: 12px; }
-  .primaryCta, .secondaryCta { min-height: 48px; font-size: 1rem; white-space: nowrap; }
-  .primaryCta { padding-inline: 16px; }
-  .productEyebrow { font-size: 0.75rem; }
 }
 @media (max-width: 380px) {
-  .heroActions { display: grid; grid-template-columns: 1fr; gap: 8px; }
-  .heroActions > a { width: 100%; justify-content: center; }
 }
 
 /* Typesetting for the French copy, longer than the English it replaced. */

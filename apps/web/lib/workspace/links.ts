@@ -1,3 +1,5 @@
+import { youtubeId } from "./video";
+
 // With its scheme any address will do; without one, only those people paste that way.
 const LINK = /(?:https?:\/\/|(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/)[^\s<>"«»]+/gi;
 
@@ -11,4 +13,15 @@ export function linksIn(text: string): string[] {
 export function withScheme(link: string): string {
   const value = link.trim();
   return /^(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(value) ? `https://${value}` : value;
+}
+
+/** The video in what somebody gave the site: its id, its address, or a sentence with the address in it. */
+export function pastedVideo(text: unknown): string | null {
+  const value = typeof text === "string" ? text.trim() : "";
+  return /^[A-Za-z0-9_-]{11}$/.test(value) ? value : youtubeId(linksIn(value)[0] ?? "");
+}
+
+/** The site people stream on, and paste from: it deserves its own answer. */
+export function isTwitch(link: string): boolean {
+  return /^(https?:\/\/)?([a-z]+\.)?twitch\.tv\//i.test(link.trim());
 }

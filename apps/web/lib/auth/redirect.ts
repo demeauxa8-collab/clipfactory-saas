@@ -1,3 +1,5 @@
+import { pastedVideo } from "@/lib/workspace/links";
+
 const AUTH_REDIRECT_BASE = "https://clipfactory.local";
 
 /**
@@ -25,6 +27,17 @@ export function safeProtectedPath(value?: string | null): string {
   } catch {
     return "/app";
   }
+}
+
+/** Where the sign-in page leads: the page that asked for it, or the form with the video pasted on the site. */
+export function pageAfterSignIn({ next, video }: { next?: string | null; video?: string | null }): string {
+  const id = pastedVideo(video);
+  return id ? `/app?video=${id}` : safeProtectedPath(next);
+}
+
+/** The video waiting on that page, if there is one. */
+export function videoWaiting(path: string): string | null {
+  return pastedVideo(new URL(path, AUTH_REDIRECT_BASE).searchParams.get("video"));
 }
 
 /**
