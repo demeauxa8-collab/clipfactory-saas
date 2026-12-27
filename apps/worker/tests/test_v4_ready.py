@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from structlog.testing import capture_logs
 
 from app.pipeline.v4.ready import require_tools
 from app.settings import Settings, get_settings
@@ -40,6 +41,17 @@ async def test_tools_that_answer_let_the_worker_start(machine):
     build, start, _ = machine
     build()
     await start()
+
+
+@pytest.mark.parametrize("machine", ["wordmap"], indirect=True)
+@pytest.mark.parametrize("heard, told", [("fr (2 of 2 models)", 0), ("no language", 1)])
+async def test_a_mac_without_speech_models_starts_and_says_so(machine, heard, told):
+    """The cuts are less precise without them; a video that waits for nobody is worse."""
+    build, start, _ = machine
+    build(answer=f"echo 'ok, hears {heard}'")
+    with capture_logs() as said:
+        await start()
+    assert [line["event"] for line in said].count("worker.no_speech_model") == told
 
 
 async def test_a_missing_tool_says_how_to_build_it(machine):

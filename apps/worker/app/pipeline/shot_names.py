@@ -371,6 +371,8 @@ def _banners(
     pieces = [piece for sentence in sentences for piece in sentence]
     for person in known:
         ways = ["".join(map(plain, way)) for way in person.name.ways]
+        if not ways:
+            continue  # "Ben", or a single letter: too short to be told from another word
         shown: dict[str, tuple[float, float, str]] = {}  # who -> when it began, how long, text
         for who in persons:
             for text in who.get("texts") or ():
