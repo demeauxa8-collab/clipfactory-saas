@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { CheckIcon } from "lucide-react";
-import { useTheme } from "@/components/workspace/theme-root";
 import { Button } from "@/components/workspace/ui/button";
 import {
   Dialog,
@@ -13,11 +12,11 @@ import {
   DialogTrigger,
 } from "@/components/workspace/ui/dialog";
 import { Textarea } from "@/components/workspace/ui/input";
-import { apiFetch } from "@/lib/api";
+import { useReport } from "@/components/workspace/use-report";
 import { describeApiError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { SITE } from "@/lib/site";
-import { REPORT_MAX, reportBody, saysSomething, type ReportSubject } from "@/lib/workspace/report";
+import { REPORT_MAX, saysSomething, type ReportSubject } from "@/lib/workspace/report";
 
 /** The letters left are worth a line only near the end. */
 const COUNT_FROM = 200;
@@ -27,8 +26,8 @@ let draft = "";
 
 /** "This does not work", from wherever it is seen. The button is the child. */
 export function ReportProblem({ subject = {}, children }: { subject?: ReportSubject; children: React.ReactElement }) {
-  const { locale, t } = useI18n();
-  const { theme } = useTheme();
+  const { t } = useI18n();
+  const report = useReport();
   const id = React.useId();
   const field = React.useRef<HTMLTextAreaElement>(null);
   const [message, setMessage] = React.useState("");
@@ -52,17 +51,7 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
     setStatus("sending");
     setProblem(null);
     try {
-      await apiFetch("/reports", {
-        method: "POST",
-        json: reportBody(message, subject, {
-          path: window.location.pathname,
-          width: window.innerWidth,
-          height: window.innerHeight,
-          locale,
-          theme,
-          version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
-        }),
-      });
+      await report(message, subject);
       write("");
       setStatus("sent");
     } catch (caught) {
@@ -112,6 +101,8 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
               id={id}
               value={message}
               onChange={(event) => write(event.target.value)}
+              // What was kept goes on where it stopped.
+              onFocus={({ currentTarget: { value }, currentTarget }) => currentTarget.setSelectionRange(value.length, value.length)}
               placeholder={t("ws.report.example")}
               maxLength={REPORT_MAX}
               readOnly={status === "sending"}

@@ -38,3 +38,10 @@ test("a Twitch address is told apart from the others, with or without its scheme
   assert.ok(!isTwitch("https://youtu.be/abcdefghijk"));
   assert.ok(!isTwitch("https://example.com/twitch.tv/"));
 });
+
+test("a long row of dots is read at once, on our server too", () => {
+  const from = performance.now();
+  assert.deepEqual(linksIn(`https://youtu.be/${".".repeat(100_000)}a`).length, 1);
+  assert.deepEqual(linksIn("voilà (https://youtu.be/abcdefghijk)...!"), ["https://youtu.be/abcdefghijk"]);
+  assert.ok(performance.now() - from < 1000);
+});

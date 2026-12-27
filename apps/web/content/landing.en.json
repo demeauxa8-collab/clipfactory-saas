@@ -38,7 +38,7 @@
     "wrong": "That is not the link to a YouTube video. Open the video and copy its address: a channel or a playlist does not work.",
     "twitch": "We cannot read Twitch yet. Put your replay on YouTube, then paste its link here.",
     "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips a month, {{starterPrice}}.{{/trial}}",
-    "terms": "{{#trial}}{{trialWatch}} To download: {{starterPrice}} a month, {{starterClips}} clips, and you stop whenever you like.{{/trial}}{{^trial}}No watermark, and you stop whenever you like.{{/trial}}"
+    "terms": "{{#trial}}{{trialWatch}} {{#payments}}To download: {{starterPrice}} a month, {{starterClips}} clips, and you stop whenever you like.{{/payments}}{{^payments}}Downloads open soon: {{starterPrice}} a month, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}No watermark, and you stop whenever you like.{{/trial}}"
   },
   "timeline": {
     "file": "episode-42.mp4",
@@ -376,11 +376,11 @@
         "id": "starter",
         "code": "02 / STARTER",
         "name": "Starter",
-        "badge": "Open",
+        "badge": "{{#payments}}Open{{/payments}}{{^payments}}Coming soon{{/payments}}",
         "price": "{{starterPrice}}",
         "period": "/ month",
         "summary": "{{#pricePerClip}}{{starterPerClip}} a clip. {{/pricePerClip}}To post {{starterRhythm}}",
-        "cta": "Choose Starter",
+        "cta": "{{#payments}}Choose Starter{{/payments}}{{^payments}}{{#trial}}Try it first{{/trial}}{{^trial}}Create my account{{/trial}}{{/payments}}",
         "features": [
           "{{starterClips}} clips a month{{#twoVersions}}, each in two versions{{/twoVersions}}",
           "{{#threeStyles}}All three caption looks{{/threeStyles}}",
@@ -443,7 +443,7 @@
       },
       {
         "q": "{{#trial}}Is the trial really free?{{/trial}}",
-        "a": "Yes, and we ask for no card. {{trialWatch}} If you like it, take a plan and download the same clip, without our name."
+        "a": "Yes, and we ask for no card. {{trialWatch}} {{#payments}}If you like it, take a plan and download the same clip, without our name.{{/payments}}{{^payments}}Downloads, without our name, open soon with the Starter plan.{{/payments}}"
       },
       {
         "q": "How long does it take?",

@@ -412,7 +412,6 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
   color: rgba(255, 255, 255, 0.74);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 640;
   letter-spacing: 0.01em;
   backdrop-filter: blur(16px) saturate(145%);
@@ -634,8 +633,13 @@
   justify-content: space-between;
   color: var(--film-quiet);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 560;
+}
+
+/* Fixed-width digits only where a number changes in place: they widen ":" and "." too. */
+.apertureTopbar > span:last-child,
+.timelineFooter > span:last-child {
+  font-variant-numeric: tabular-nums;
 }
 
 .timelineViewport {

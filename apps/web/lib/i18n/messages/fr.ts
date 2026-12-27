@@ -382,15 +382,15 @@ export const fr = {
     },
     upgrade: {
       title: {
-        one: "Ton clip est prêt. Télécharge-le avec Starter.",
-        other: "Tes clips sont prêts. Télécharge-les avec Starter.",
+        one: "Ton clip est prêt. {{#payments}}Télécharge-le avec Starter.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt.{{/payments}}",
+        other: "Tes clips sont prêts. {{#payments}}Télécharge-les avec Starter.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt.{{/payments}}",
       },
       body: {
-        one: "Tu le regardes en entier ici, gratuitement. Le fichier est déjà monté, sans notre nom : il se télécharge dès que le paiement est passé.",
-        other: "Tu les regardes en entier ici, gratuitement. Les fichiers sont déjà montés, sans notre nom : ils se téléchargent dès que le paiement est passé.",
+        one: "Tu le regardes en entier ici, gratuitement. Le fichier est déjà monté, sans notre nom : il se télécharge {{#payments}}dès que le paiement est passé{{/payments}}{{^payments}}avec Starter, dès son ouverture{{/payments}}.",
+        other: "Tu les regardes en entier ici, gratuitement. Les fichiers sont déjà montés, sans notre nom : ils se téléchargent {{#payments}}dès que le paiement est passé{{/payments}}{{^payments}}avec Starter, dès son ouverture{{/payments}}.",
       },
       facts: { one: "{count} clip par mois, des vidéos jusqu'à {length}, {price} par mois.", other: "{count} clips par mois, des vidéos jusqu'à {length}, {price} par mois." },
-      cta: "Passer à Starter",
+      cta: "{{#payments}}Passer à Starter{{/payments}}{{^payments}}Me prévenir{{/payments}}",
       secondary: "Comparer les plans",
     },
   },
@@ -546,12 +546,12 @@ export const fr = {
       action: "Lancer ma vidéo",
     },
     trialUsed: {
-      title: "Choisis ton plan",
+      title: "{{#payments}}Choisis ton plan{{/payments}}{{^payments}}Les plans ouvrent bientôt{{/payments}}",
       lead: "Ton essai est utilisé. Avec un plan, tu télécharges tes clips et tu lances d'autres vidéos.",
     },
-    none: { title: "Choisis ton plan", lead: "Sans engagement : tu résilies quand tu veux." },
+    none: { title: "{{#payments}}Choisis ton plan{{/payments}}{{^payments}}Les plans ouvrent bientôt{{/payments}}", lead: "Sans engagement : tu résilies quand tu veux." },
     ended: {
-      title: "Choisis ton plan",
+      title: "{{#payments}}Choisis ton plan{{/payments}}{{^payments}}Les plans ouvrent bientôt{{/payments}}",
       lead: "Ton abonnement est terminé. Tes clips restent là ; il faut un plan pour lancer d'autres vidéos.",
     },
     loadError: "Une partie de ton abonnement n'a pas pu être chargée. Recharge la page.",
@@ -584,9 +584,12 @@ export const fr = {
       pace: { trial: "Un essai", starter: "Environ 3 par semaine", pro: "Plus d'un par jour" },
       both: "Tu reçois des fichiers MP4 sans notre nom, et tes vidéos passent l'une après l'autre. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}.",
       terms:
-        "Paiement sécurisé par Stripe, facture à ton nom ou à celui de ton entreprise. Tu résilies quand tu veux. Moins de 18 ans ? C'est à un parent de choisir le plan et de payer.",
-      choose: "Choisir",
-      busy: "Ouverture…",
+        "{{#payments}}Paiement{{/payments}}{{^payments}}À l'ouverture : paiement{{/payments}} sécurisé par Stripe, facture à ton nom ou à celui de ton entreprise. Tu résilies quand tu veux. Moins de 18 ans ? C'est à un parent de choisir le plan et de payer.",
+      choose: "{{#payments}}Choisir{{/payments}}{{^payments}}Me prévenir{{/payments}}",
+      busy: "{{#payments}}Ouverture…{{/payments}}{{^payments}}Un instant…{{/payments}}",
+      // The line a customer leaves us, then what they read once it has arrived.
+      wish: "Préviens-moi quand {plan} ouvre.",
+      noted: "C'est noté. On t'écrit à l'adresse de ton compte dès l'ouverture.",
     },
     manage: {
       busy: "Ouverture…",
@@ -648,24 +651,24 @@ export const fr = {
     planAria: "Plan {plan}",
     reasons: {
       no_subscription: {
-        title: "Choisis un plan pour lancer cette vidéo.",
+        title: "{{#payments}}Choisis un plan pour lancer cette vidéo.{{/payments}}{{^payments}}Les plans ouvrent bientôt.{{/payments}}",
         description:
           "Ta campagne est prête. Un plan lance l'analyse complète et livre jusqu'à {clips} clips par vidéo, à télécharger en MP4.",
-        action: "Continuer vers le paiement",
-        support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
+        action: "{{#payments}}Continuer vers le paiement{{/payments}}{{^payments}}Me prévenir{{/payments}}",
+        support: "{{#payments}}Paiement sécurisé par Stripe. Résiliable à tout moment.{{/payments}}{{^payments}}Rien à payer aujourd'hui.{{/payments}}",
       },
       trial_used: {
         title: "Ta vidéo d'essai est déjà utilisée.",
-        description: "Pour analyser d'autres vidéos et télécharger tes clips, passe à Starter.",
-        action: "Passer à Starter",
-        support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
+        description: "Pour analyser d'autres vidéos et télécharger tes clips, {{#payments}}passe à Starter{{/payments}}{{^payments}}il faut Starter, qui ouvre bientôt{{/payments}}.",
+        action: "{{#payments}}Passer à Starter{{/payments}}{{^payments}}Me prévenir{{/payments}}",
+        support: "{{#payments}}Paiement sécurisé par Stripe. Résiliable à tout moment.{{/payments}}{{^payments}}Rien à payer aujourd'hui.{{/payments}}",
       },
       upgrade_required: {
-        title: "Télécharge ton clip avec Starter.",
+        title: "{{#payments}}Télécharge ton clip avec Starter.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt.{{/payments}}",
         description:
-          "Ton essai te montre le clip en entier, avec notre nom sur l'image. Son fichier MP4 est déjà monté, sans ce nom : avec un plan payant, il se télécharge dès le paiement confirmé.",
-        action: "Débloquer avec Starter",
-        support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
+          "Ton essai te montre le clip en entier, avec notre nom sur l'image. Son fichier MP4 est déjà monté, sans ce nom : {{#payments}}avec un plan payant, il se télécharge dès le paiement confirmé{{/payments}}{{^payments}}il se télécharge avec Starter, dès son ouverture{{/payments}}.",
+        action: "{{#payments}}Débloquer avec Starter{{/payments}}{{^payments}}Me prévenir{{/payments}}",
+        support: "{{#payments}}Paiement sécurisé par Stripe. Résiliable à tout moment.{{/payments}}{{^payments}}Rien à payer aujourd'hui.{{/payments}}",
       },
       insufficient_credits: {
         title: "Tu as utilisé tous tes clips.",
@@ -761,7 +764,7 @@ export const fr = {
       too_many_empty_videos: "Tes dernières vidéos n'ont donné aucun clip. Tu pourras en lancer une autre le {when}.",
       trial_used: "Ta vidéo d'essai est déjà utilisée.",
       trials_full:
-        "Les essais gratuits du jour sont tous pris. Une place se libère le {when}. Avec un plan, tu commences tout de suite.",
+        "Les essais gratuits du jour sont tous pris. Une place se libère le {when}.{{#payments}} Avec un plan, tu commences tout de suite.{{/payments}}",
       trials_closed: "Les essais gratuits sont fermés pour le moment. Ton clip gratuit reste à toi, reviens bientôt.",
       upgrade_required: "Le téléchargement est inclus dans les plans payants. L'aperçu reste gratuit.",
       clip_count_exceeded: "Ton plan permet {count} clips par vidéo au plus.",

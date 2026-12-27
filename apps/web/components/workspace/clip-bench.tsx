@@ -298,9 +298,9 @@ export function ClipBench({
                       onClick={() => seek(index)}
                       title={t("ws.bench.playFrom")}
                       aria-current={position?.index === index ? "true" : undefined}
-                      className="group grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-1.5 text-left text-[14px] leading-snug outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:text-primary max-md:py-3"
+                      className="group grid w-full grid-cols-[minmax(36px,auto)_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-1.5 text-left text-[14px] leading-snug outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:text-primary max-md:py-3"
                     >
-                      <span className="pt-px text-[13px] text-muted-foreground tabular-nums group-aria-[current=true]:text-primary">
+                      <span className="pt-px text-[13px] text-muted-foreground group-aria-[current=true]:text-primary">
                         {formatClock(segment.start)}
                       </span>
                       <span className="[overflow-wrap:anywhere]">

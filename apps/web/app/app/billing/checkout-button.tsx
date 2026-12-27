@@ -1,6 +1,7 @@
 "use client";
 
 import type * as React from "react";
+import { BillingAnswer } from "@/components/product/billing-answer";
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
 import { Button } from "@/components/workspace/ui/button";
 import { useI18n } from "@/lib/i18n/client";
@@ -26,15 +27,11 @@ export function CheckoutButton({
         variant={variant}
         className={portal ? "max-md:w-full" : "w-full"}
         onClick={() => void (portal ? billing.portal() : billing.checkout(planCode ?? "starter"))}
-        disabled={billing.busy !== null}
+        disabled={billing.busy !== null || billing.noted}
       >
         {billing.busy ? t(portal ? "billing.manage.busy" : "billing.plans.busy") : label}
       </Button>
-      {billing.error ? (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
-          {billing.error}
-        </p>
-      ) : null}
+      <BillingAnswer billing={billing} className="mt-2" />
     </div>
   );
 }

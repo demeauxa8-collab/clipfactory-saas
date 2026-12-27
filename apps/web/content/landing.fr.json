@@ -38,7 +38,7 @@
     "wrong": "Ce n’est pas le lien d’une vidéo YouTube. Ouvre la vidéo et copie son adresse : une chaîne ou une playlist ne marche pas.",
     "twitch": "On ne lit pas encore Twitch. Mets ton replay sur YouTube, puis colle son lien ici.",
     "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips par mois, {{starterPrice}}.{{/trial}}",
-    "terms": "{{#trial}}{{trialWatch}} Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/trial}}{{^trial}}Sans filigrane, et tu arrêtes quand tu veux.{{/trial}}"
+    "terms": "{{#trial}}{{trialWatch}} {{#payments}}Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt : {{starterPrice}} par mois, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}Sans filigrane, et tu arrêtes quand tu veux.{{/trial}}"
   },
   "timeline": {
     "file": "episode-42.mp4",
@@ -376,11 +376,11 @@
         "id": "starter",
         "code": "02 / STARTER",
         "name": "Starter",
-        "badge": "Ouvert",
+        "badge": "{{#payments}}Ouvert{{/payments}}{{^payments}}Bientôt{{/payments}}",
         "price": "{{starterPrice}}",
         "period": "/ mois",
         "summary": "{{#pricePerClip}}{{starterPerClip}} le clip. {{/pricePerClip}}Pour poster {{starterRhythm}}",
-        "cta": "Choisir Starter",
+        "cta": "{{#payments}}Choisir Starter{{/payments}}{{^payments}}{{#trial}}Essayer d’abord{{/trial}}{{^trial}}Créer mon compte{{/trial}}{{/payments}}",
         "features": [
           "{{starterClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
           "{{#threeStyles}}Les trois styles de sous-titres{{/threeStyles}}",
@@ -443,7 +443,7 @@
       },
       {
         "q": "{{#trial}}L’essai est-il vraiment gratuit ?{{/trial}}",
-        "a": "Oui, et on ne te demande aucune carte bancaire. {{trialWatch}} S’il te plaît, tu prends un plan et tu télécharges le même clip, sans notre nom."
+        "a": "Oui, et on ne te demande aucune carte bancaire. {{trialWatch}} {{#payments}}S’il te plaît, tu prends un plan et tu télécharges le même clip, sans notre nom.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
       },
       {
         "q": "En combien de temps est-ce prêt ?",

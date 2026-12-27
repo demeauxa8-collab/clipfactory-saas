@@ -21,6 +21,8 @@ Toutes les réponses sont JSON. Erreurs métier renvoient `{ "detail": { "code":
 
 ### Authenticated (Bearer Supabase JWT)
 
+Every write has a rate limit, by account: 60/min where the table gives none (`LIMIT_CHANGES`).
+
 | Method | Path | Body | Returns | Rate limit |
 | --- | --- | --- | --- | --- |
 | GET | `/me` | — | `MeResponse` (profile + sub + credits) | — |

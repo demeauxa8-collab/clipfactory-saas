@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckIcon } from "lucide-react";
+import { BillingAnswer } from "@/components/product/billing-answer";
 import { useBillingRedirect } from "@/components/product/use-billing-redirect";
 import { Button } from "@/components/workspace/ui/button";
 import {
@@ -125,7 +126,7 @@ export function PaywallDialog({
               if (opensBilling) router.push("/app/billing");
               else void billing.checkout(plan.code);
             }}
-            disabled={billing.busy !== null}
+            disabled={billing.busy !== null || billing.noted}
           >
             {billing.busy ? t("billing.plans.busy") : t(`${copy}.action`)}
           </Button>
@@ -135,11 +136,7 @@ export function PaywallDialog({
             </Button>
           </DialogClose>
         </div>
-        {billing.error ? (
-          <p className="mt-3 text-[14px] text-destructive" role="alert">
-            {billing.error}
-          </p>
-        ) : null}
+        <BillingAnswer billing={billing} className="mt-3 text-[14px]" />
         <p className="mt-3 text-[13px] text-muted-foreground">{t(`${copy}.support`)}{" "}
           {opensBilling ? null : (
             <Link

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StripeRefresh } from "@/components/product/stripe-refresh";
 import { Badge, ButtonLink, Notice, PageTitle } from "@/components/workspace/parts";
+import { LIVE } from "@/content/launch";
 import type { Locale } from "@/lib/i18n/config";
 import { formatDate, formatEuros, formatLength } from "@/lib/i18n/format";
 import type { Translator } from "@/lib/i18n/translate";
@@ -279,7 +280,7 @@ function Plans({
                     planCode={plan.code as "starter" | "pro"}
                     label={
                       <span>
-                        {t("billing.plans.choose")} <span className="max-md:sr-only">{plan.name}</span>
+                        {t("billing.plans.choose")} <span className={LIVE.payments ? "max-md:sr-only" : "sr-only"}>{plan.name}</span>
                       </span>
                     }
                     variant={index === 0 && !heading ? "default" : "outline"}

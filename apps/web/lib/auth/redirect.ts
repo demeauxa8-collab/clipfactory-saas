@@ -6,8 +6,9 @@ const AUTH_REDIRECT_BASE = "https://clipfactory.local";
  * Keep post-authentication redirects inside authenticated ClipFactory routes.
  * URL parsing also rejects protocol-relative and malformed destinations.
  */
-export function safeProtectedPath(value?: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+export function safeProtectedPath(value?: unknown): string {
+  // Written twice in the address, it is a list.
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return "/app";
   }
 
