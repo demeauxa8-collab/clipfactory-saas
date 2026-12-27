@@ -6,7 +6,14 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qs, urlparse
 
-YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
+YOUTUBE_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "studio.youtube.com",
+    "youtu.be",
+}
 
 
 def youtube_id(url: str) -> str | None:
@@ -18,6 +25,9 @@ def youtube_id(url: str) -> str | None:
     video = ""
     if parsed.hostname == "youtu.be" and len(path) == 1:
         video = path[0]
+    elif parsed.hostname == "studio.youtube.com":
+        # The address bar of whoever made the video: /video/<id>/edit, /video/<id>/analytics.
+        video = path[1] if path[0] == "video" and len(path) > 1 else ""
     elif parsed.path == "/watch":
         video = parse_qs(parsed.query).get("v", [""])[0]
     elif len(path) == 2 and path[0] in {"shorts", "live", "embed"}:
