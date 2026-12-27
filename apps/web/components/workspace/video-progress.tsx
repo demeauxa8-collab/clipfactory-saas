@@ -16,6 +16,8 @@ import { isBehind, type Progress } from "@/lib/workspace/follow";
 import { phaseOf, PHASES, stepText } from "@/lib/workspace/progress";
 
 const POLL_INTERVAL_MS = 5000;
+/** Behind another tab, only the title of this one is seen. */
+const POLL_HIDDEN_MS = 30_000;
 // SWR's own retries back off to twenty minutes: long after we are back, the page would not know.
 const RETRY_INTERVAL_MS = 10000;
 
@@ -24,6 +26,23 @@ type JobView = {
   clips: unknown[];
   waiting: JobWaiting | null;
 };
+
+/** People go elsewhere while a video is made: the title of the tab tells them it is over, until they come back. */
+function useNewsInTab(news: string | null) {
+  React.useEffect(() => {
+    if (!news || !document.hidden) return;
+    const title = document.title;
+    const back = () => {
+      document.title = title;
+    };
+    document.title = news;
+    document.addEventListener("visibilitychange", back, { once: true });
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      back();
+    };
+  }, [news]);
+}
 
 /**
  * Live state of one running video, from the statuses and steps the worker
@@ -56,7 +75,8 @@ export function VideoProgress({
     `/jobs/${videoId}`,
     (path: string) => apiFetch<JobView>(path),
     {
-      refreshInterval: POLL_INTERVAL_MS,
+      refreshInterval: () => (document.hidden ? POLL_HIDDEN_MS : POLL_INTERVAL_MS),
+      refreshWhenHidden: true,
       onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
         window.setTimeout(() => void revalidate({ retryCount }), RETRY_INTERVAL_MS);
       },
@@ -76,6 +96,7 @@ export function VideoProgress({
     if (returns > 0) void mutate();
   }, [returns, mutate]);
   const missed = useCatchUp(isBehind(shown, read), `${status} ${step} ${ready}`) && ended;
+  useNewsInTab(ended ? (ready > 0 ? t("ws.video.tabReady", { count: ready }) : t("ws.video.tabStopped")) : null);
 
   const [canceling, setCanceling] = React.useState(false);
   const [cancelError, setCancelError] = React.useState<DescribedError | null>(null);

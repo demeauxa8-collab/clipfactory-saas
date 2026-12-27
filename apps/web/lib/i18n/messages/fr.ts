@@ -173,6 +173,9 @@ export const fr = {
       launched: "Lancée {when}",
       progress: "Avancement",
       leave: "Tu peux fermer la page, ça continue sans toi.",
+      // The title of the tab, for whoever is on another one.
+      tabReady: { one: "Ton clip est prêt", other: "Tes clips sont prêts" },
+      tabStopped: "Ta vidéo s'est arrêtée",
       usual: "En général, c'est prêt en {minutes} minutes, même si tu fermes la page.",
       next: "Tu pourras lancer la suivante dès qu'elle est finie.",
       lost: "Le suivi en direct est coupé. Dernier état connu affiché ; nouvel essai automatique.",

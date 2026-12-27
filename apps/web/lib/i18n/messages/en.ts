@@ -173,6 +173,9 @@ export const en: Messages = {
       launched: "Started {when}",
       progress: "Progress",
       leave: "You can close the page, it goes on without you.",
+      // The title of the tab, for whoever is on another one.
+      tabReady: { one: "Your clip is ready", other: "Your clips are ready" },
+      tabStopped: "Your video stopped",
       usual: "It usually takes about {minutes} minutes, even if you close the page.",
       next: "You can start the next one as soon as it is done.",
       lost: "Live updates are down. Showing the last known state; retrying on its own.",
