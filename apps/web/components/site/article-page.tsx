@@ -16,6 +16,7 @@ import type { SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import { KEPT } from "@/lib/crop";
 import { clock, lengthOf, unitsOf } from "@/lib/cut";
+import { longDate } from "@/lib/long-date";
 import { articleData } from "@/lib/structured-data";
 
 import s from "./article-page.module.css";
@@ -25,11 +26,6 @@ import { Inline } from "./doc-kit";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";
 import { StartField } from "./start-field";
-
-export const longDate = (iso: string, locale: SiteLocale) =>
-  new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
 
 /* ── Blocks ── */
 

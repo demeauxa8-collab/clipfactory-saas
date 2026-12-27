@@ -112,6 +112,12 @@
   text-wrap: pretty;
 }
 
+.updated {
+  margin: 16px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+}
+
 .body {
   max-width: 40rem;
   margin: 8px 0 0;

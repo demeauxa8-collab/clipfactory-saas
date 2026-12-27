@@ -4,13 +4,19 @@ import { SITE } from "@/lib/site";
 
 import { listedPages } from "./articles";
 import { fillText, type Facts } from "./fill";
-import { getPages, LEGAL_ROUTE_KEYS, SITE_ROUTES, type SiteRouteKey } from "./pages";
+import { getPages, LEGAL_ROUTE_KEYS, SITE_ROUTES, type PagesCopy } from "./pages";
 
 const link = (title: string, path: string) => `[${title}](${SITE.url}${path})`;
 
-/** A page in both languages: "- [Tarifs](…) · [Pricing](…)". */
-const pair = (key: SiteRouteKey, name: "how" | "who" | "pricing" | "compare" | "faq" | "about") =>
-  `- ${link(getPages("fr").nav[name], SITE_ROUTES[key].fr)} · ${link(getPages("en").nav[name], SITE_ROUTES[key].en)}`;
+type PageName = keyof PagesCopy["nav"];
+const [fr, en] = [getPages("fr"), getPages("en")];
+
+/** The answer a page opens on. The prices have their own part, the questions are too many. */
+const LEADS: Partial<Record<PageName, string>> = { how: en.how.lead, who: en.who.lead, compare: en.compare.lead, about: en.about.lead };
+
+/** A page in both languages: "- [Comparatif](…) · [Compare](…): ClipFactory gives you few clips…". */
+const pair = (name: PageName) =>
+  [`- ${link(fr.nav[name], SITE_ROUTES[name].fr)} · ${link(en.nav[name], SITE_ROUTES[name].en)}`, LEADS[name]].filter(Boolean).join(": ");
 
 // Same facts, same switches as the pages: a line about a feature that is off disappears.
 const LINES = [
@@ -35,7 +41,7 @@ const LINES = [
   "- {{proName}}: {{proPrice}} a month, {{proClips}} clips.{{^proOpen}} Announced, not on sale yet.{{/proOpen}}",
   "- {{#trial}}Free trial: {{trialOffer}}. Files without the ClipFactory name need a paid plan.{{/trial}}",
   "- Longest video: {{starterLongest}} on {{starterName}}, {{proLongest}} on {{proName}}{{#trial}}, {{trialLongest}} on the free trial{{/trial}}.",
-  "- Monthly, paid by card through Stripe, cancelled by the customer from the billing page.",
+  "- Monthly, paid by card through Stripe, cancelled by the customer from the billing page.{{^payments}} Payments are not open yet: today every start button leads to the free clip.{{/payments}}",
   "",
   "## What it does not do",
   "",
@@ -46,16 +52,16 @@ const LINES = [
   "## Pages",
   "",
   `- ${link("Accueil", SITE_ROUTES.home.fr)} · ${link("Home", SITE_ROUTES.home.en)}`,
-  pair("how", "how"),
-  pair("who", "who"),
-  pair("pricing", "pricing"),
-  pair("compare", "compare"),
-  pair("faq", "faq"),
-  pair("about", "about"),
+  pair("how"),
+  pair("who"),
+  pair("pricing"),
+  pair("compare"),
+  pair("faq"),
+  pair("about"),
   "",
   "## Guides",
   "",
-  ...listedPages().map(({ path, locale, meta }) => `- ${link(meta.title, path)} (${locale === "fr" ? "French" : "English"}): ${meta.description}`),
+  ...listedPages().map(({ path, locale, meta, lead }) => `- ${link(meta.title, path)} (${locale === "fr" ? "French" : "English"}): ${lead}`),
   "",
   "## Legal and contact",
   "",

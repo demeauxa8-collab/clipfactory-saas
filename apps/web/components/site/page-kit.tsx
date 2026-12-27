@@ -3,11 +3,13 @@
 
 import Image from "next/image";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 
 import { FaqJsonLd } from "@/components/marketing/json-ld";
 import { fill } from "@/content";
-import { getLandingJson, getPages, START_URL, type PagesCopy, type SiteLocale } from "@/content/pages";
+import { getLandingJson, getPages, PAGES_UPDATED, START_URL, type DatedPage, type PagesCopy, type SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
+import { longDate } from "@/lib/long-date";
 import { SITE } from "@/lib/site";
 
 import { ClipFrames } from "./clip-frames";
@@ -20,7 +22,16 @@ import { StartField } from "./start-field";
 
 /* ───────── Shared pieces ───────── */
 
-function PageHero({ titleA, titleB, lead }: { titleA: string; titleB: string; lead?: string }) {
+/** Prices, limits and comparisons age: the page says when they were last read over. */
+function Updated({ page, locale }: { page: DatedPage; locale: SiteLocale }) {
+  return (
+    <p className={kit.updated}>
+      {getPages(locale).updated} <time dateTime={PAGES_UPDATED[page]}>{longDate(PAGES_UPDATED[page], locale)}</time>
+    </p>
+  );
+}
+
+function PageHero({ titleA, titleB, lead, children }: { titleA: string; titleB: string; lead?: string; children?: ReactNode }) {
   return (
     <header className={kit.hero}>
       <h1 className={kit.h1}>
@@ -32,6 +43,7 @@ function PageHero({ titleA, titleB, lead }: { titleA: string; titleB: string; le
         </span>
       </h1>
       {lead ? <p className={kit.lead}>{lead}</p> : null}
+      {children}
     </header>
   );
 }
@@ -107,7 +119,9 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
   const { how } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="how">
-      <PageHero titleA={how.titleA} titleB={how.titleB} lead={how.lead} />
+      <PageHero titleA={how.titleA} titleB={how.titleB} lead={how.lead}>
+        <Updated page="how" locale={locale} />
+      </PageHero>
       <div className={kit.bleed}>
         <Photo
           src="/media/podcast/source-16x9.jpg"
@@ -207,7 +221,9 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
   const { compare } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="compare" closing={false}>
-      <PageHero titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
+      <PageHero titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead}>
+        <Updated page="compare" locale={locale} />
+      </PageHero>
       <section className={`${kit.section} ${kit.twoLists}`}>
         <div>
           <h2 className={kit.h2Small}>{compare.pickEyebrow}</h2>
@@ -352,6 +368,7 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
           {pricingPage.rulesTitle}
         </h2>
         <RuledList items={pricingPage.rules} locale={locale} />
+        <Updated page="pricing" locale={locale} />
       </section>
     </SitePage>
   );
@@ -365,7 +382,9 @@ export function FaqPage({ locale }: { locale: SiteLocale }) {
   return (
     <SitePage locale={locale} routeKey="faq">
       <FaqJsonLd items={all.map(({ q, a }) => ({ q, a }))} />
-      <PageHero titleA={faqPage.titleA} titleB={faqPage.titleB} />
+      <PageHero titleA={faqPage.titleA} titleB={faqPage.titleB}>
+        <Updated page="faq" locale={locale} />
+      </PageHero>
       <section className={`${kit.section} ${kit.faq}`}>
         {faqPage.groups.map((group) => (
           <div key={group.title} className={kit.faqGroup}>

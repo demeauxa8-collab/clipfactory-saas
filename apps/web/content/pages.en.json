@@ -1,5 +1,6 @@
 {
   "locale": "en",
+  "updated": "Updated",
   "nav": {
     "how": "How it works",
     "who": "Who it’s for",
@@ -16,7 +17,7 @@
     "eyebrow": "How it works",
     "titleA": "You paste a link.",
     "titleB": "It does the rest.",
-    "lead": "Here is exactly what happens between the moment you paste your link and the moment you download your clips. No magic: six steps, always the same.",
+    "lead": "ClipFactory listens to the whole video, keeps the passages that make sense on their own, cuts them to the word, crops them to vertical and adds the captions. Six steps, always the same, from the YouTube link to the MP4 file.",
     "photoAlt": "Two hosts record a podcast face to face in a glass-walled studio.",
     "chapters": [
       {
@@ -108,7 +109,7 @@
     "eyebrow": "Who it’s for",
     "titleA": "Built for people",
     "titleB": "who post often.",
-    "lead": "Three jobs, one need: getting good clips out without losing a night to it. Here is what ClipFactory changes for each, and what it does not.",
+    "lead": "ClipFactory is for the creator who wants to show their best moments, the agency that clips for several clients, and the clipper who is paid per view. Here is what it changes for each, and what it does not.",
     "audiences": [
       {
         "id": "creators",
@@ -162,7 +163,7 @@
     "eyebrow": "Compare",
     "titleA": "ClipFactory is not",
     "titleB": "for everyone.",
-    "lead": "It is a precise tool. Here is what it does differently, and the cases where another tool will serve you better. We would rather tell you first.",
+    "lead": "ClipFactory gives you few clips, three at most per video, already edited{{#twoVersions}} and each in two versions{{/twoVersions}}. If you want a full editor, dozens of extracts or automatic posting, pick another tool.",
     "pickEyebrow": "Choose ClipFactory if",
     "pick": [
       {
@@ -374,6 +375,11 @@
             "id": "brief",
             "q": "Do I have to write a brief?",
             "a": "{{#autoCampaign}}No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips.{{/autoCampaign}}{{^autoCampaign}}No, but it helps. Without one, ClipFactory works from the video alone. With one, it knows who you are talking to and what to avoid: two different briefs give different clips.{{/autoCampaign}} Here is [how to write a clipping brief](/guides/video-clipping-campaign-brief), with an example to adapt."
+          },
+          {
+            "id": "agency",
+            "q": "I run an agency: does it work with several clients?",
+            "a": "Yes, with one brief per campaign. ClipFactory keeps it from one video to the next and picks the moments with it in mind. Videos go one after the other, and there is no team space yet. For your clippers, here is [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
           }
         ]
       },
@@ -452,7 +458,7 @@
     "eyebrow": "About",
     "titleA": "Four principles",
     "titleB": "we do not negotiate.",
-    "lead": "ClipFactory is a young tool, made in France. It does few things, and it tries to do them honestly. Here is what guides it.",
+    "lead": "ClipFactory is a tool made in France that turns a YouTube video into vertical, captioned clips. It is young, it does few things, and it tries to do them honestly.",
     "principles": [
       {
         "title": "The word is the truth",
