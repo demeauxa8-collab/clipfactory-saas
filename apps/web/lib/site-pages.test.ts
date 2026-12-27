@@ -3,7 +3,7 @@
 // nowhere, a sentence about a feature that is off.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 
 import opusclipFr from "@/content/alternative-opusclip.fr.json";
@@ -21,7 +21,7 @@ import pagesFr from "@/content/pages.fr.json";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, START_URL } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
-import { shareImage } from "@/lib/page-metadata";
+import { shareImage, SITE_IMAGE } from "@/lib/page-metadata";
 
 const WEB = new URL("../", import.meta.url).pathname;
 const pages = listedPages();
@@ -49,6 +49,12 @@ test("every page has its own title, description and address, short enough for a 
     assert.ok(meta.title.length >= 20 && meta.title.length <= 62, `${path}: title of ${meta.title.length} characters`);
     assert.ok(meta.description.length >= 90 && meta.description.length <= 175, `${path}: description of ${meta.description.length} characters`);
   }
+});
+
+test("the site is shared with a picture in each language, light enough for every messenger", () => {
+  const files = [SITE_IMAGE.fr, SITE_IMAGE.en].map(({ url }) => `public${url}`);
+  assert.deepEqual(twice(files), []);
+  for (const file of files) assert.ok(statSync(`${WEB}${file}`).size < 300_000, `${file} is over 300 KB`);
 });
 
 test("a page with a demonstration is shared with its own picture", () => {

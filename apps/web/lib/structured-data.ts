@@ -18,7 +18,7 @@ export function articleData(locale: SiteLocale, path: string, copy: ArticleCopy)
     inLanguage: locale,
     datePublished: copy.publishedIso,
     dateModified: copy.updatedIso,
-    image: `${SITE.url}${copy.demo ? shareImage(path) : SITE_IMAGE}`,
+    image: `${SITE.url}${copy.demo ? shareImage(path) : SITE_IMAGE[locale].url}`,
     author: { ...organization, url: `${SITE.url}${SITE_ROUTES.about[locale]}` },
     publisher: organization,
   };
