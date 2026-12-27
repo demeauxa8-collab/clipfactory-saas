@@ -39,8 +39,9 @@
   --color-scrim: rgb(12 13 15 / 0.3);
 }
 
-/* Blanc: a white page, a pale menu, the blue of the site. The default. */
+/* Blanc: a white page, a pale menu, the blue of the site. The default, and the public site's own colours. */
 :root:has([data-app="workspace"]),
+[data-site],
 [data-theme-preview="blanc"] {
   --color-background: #ffffff;
   --color-foreground: #0f1216;

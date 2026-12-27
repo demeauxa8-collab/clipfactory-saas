@@ -62,6 +62,34 @@
       "reason": "The conclusion answers the opening problem. The clip ends on an idea, not on a loose sentence."
     }
   ],
+  "passage": {
+    "titleA": "One video goes in.",
+    "titleB": "Three clips come out.",
+    "body": "Paste the link. ClipFactory picks the moments, edits them and captions them.{{#twoVersions}} Every clip comes in two versions: keep the one you would post.{{/twoVersions}}",
+    "video": "Ep. 42 · The ice cream maker with no freezer",
+    "source": "Back of the Shop · 18 min",
+    "ready": "3 clips ready{{#twoVersions}}, two versions each{{/twoVersions}}",
+    "clips": [
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-1-large{{/karaoke}}",
+        "behind": "open-2",
+        "length": "42 s",
+        "alt": "First clip: a desk in front of a tall window."
+      },
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-2-large{{/karaoke}}",
+        "behind": "open-1",
+        "length": "31 s",
+        "alt": "Second clip."
+      },
+      {
+        "picture": "{{#karaoke}}open-karaoke{{/karaoke}}{{^karaoke}}open-1{{/karaoke}}",
+        "behind": "open-2",
+        "length": "27 s",
+        "alt": "Third clip."
+      }
+    ]
+  },
   "story": {
     "eyebrow": "The assembly",
     "titleA": "Three distant moments.",

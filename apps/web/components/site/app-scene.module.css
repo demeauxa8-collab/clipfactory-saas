@@ -1,0 +1,227 @@
+/* Pinned under the film on a wide screen, below it everywhere else (.pin, apple-edit-axis.module.css). */
+.scene {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  gap: 32px;
+  padding: 0 20px 72px;
+}
+
+.head h2 {
+  margin: 0;
+  font-size: clamp(2.375rem, 10vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.head h2 span {
+  display: block;
+}
+
+.head p {
+  max-width: 34rem;
+  margin: 16px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.row {
+  display: contents;
+}
+
+/* The video rises over the edge of the film: half in the dark, half on the page. */
+.video {
+  display: contents;
+}
+
+.source {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  order: -1;
+  overflow: hidden;
+  margin-top: -88px;
+  border-radius: 8px;
+  background: var(--color-track);
+}
+
+.source img {
+  object-fit: cover;
+}
+
+.about h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.about p {
+  margin: 4px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.about .ready {
+  margin-top: 12px;
+  color: var(--color-foreground);
+  font-size: 1rem;
+}
+
+.action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  padding-inline: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-action);
+  color: var(--color-action-foreground);
+  font-size: 1rem;
+  font-weight: 500;
+  transition:
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.action:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--color-action-hover);
+  }
+}
+
+.clips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clip {
+  position: relative;
+  aspect-ratio: 9 / 16;
+}
+
+.front,
+.behind,
+.whole {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.front {
+  background: var(--color-track);
+}
+
+/* The other version, as the app shows it: a corner behind the first. */
+.behind {
+  opacity: 0.6;
+  transform: translate3d(8px, -8px, 0);
+}
+
+.length {
+  position: absolute;
+  z-index: 4;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: rgb(12 13 15 / 0.9);
+  color: var(--color-film-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (min-width: 640px) {
+  .scene {
+    padding-inline: max(40px, calc((100vw - 1360px) / 2));
+  }
+  .clips {
+    gap: 16px;
+  }
+}
+
+@media (min-width: 960px) {
+  .scene {
+    --clip: min(18.5vw, 272px);
+    gap: 48px;
+    padding-top: 96px;
+    padding-bottom: 96px;
+  }
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 24rem);
+    align-items: end;
+    gap: 64px;
+  }
+  .head h2 {
+    font-size: clamp(3rem, 4.9vw, 4.5rem);
+    letter-spacing: -0.04em;
+  }
+  .head p {
+    margin: 0 0 6px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 48px;
+  }
+  .video {
+    display: flex;
+    flex-direction: column;
+  }
+  .source {
+    order: 0;
+    margin-top: 0;
+  }
+  .about {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+  .about h3 {
+    font-size: 1.375rem;
+    letter-spacing: -0.015em;
+  }
+  .about p {
+    font-size: 1rem;
+  }
+  .about .ready {
+    margin-top: auto;
+    padding-top: 20px;
+  }
+  .clips {
+    grid-template-columns: repeat(3, var(--clip));
+    gap: 24px;
+  }
+}
+
+/* The query of ROOM in passage.ts: the same picture, under the film and as tall as the window. */
+@media (min-width: 960px) and (min-height: 640px) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference) {
+  .scene {
+    --clip: min(18.5vw, 288px, calc((100svh - 344px) * 0.5625));
+    position: absolute;
+    inset: 0;
+    align-content: center;
+    padding-block: 72px 24px;
+  }
+}
