@@ -167,8 +167,8 @@ class Settings(BaseSettings):
     # Pairs of real clips with the one that did better, which its judge reads before it decides.
     # They quote other people's videos, kept out of this repository. Empty: it judges without.
     editor_pairs_file: str = ""
-    # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py). They
-    # are licensed files, kept out of this repository. Empty: no clip has music.
+    # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py): licensed
+    # files, kept out of this repository. No job reads this yet: a clip never has music.
     beats_dir: str = ""
 
     # ---------------- App ----------------
