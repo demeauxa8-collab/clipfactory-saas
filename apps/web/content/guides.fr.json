@@ -38,7 +38,7 @@
       },
       "titleA": "Clipper un podcast :",
       "titleB": "où entrer, où sortir.",
-      "lead": "Pour clipper un podcast, trouve une phrase qui se comprend sans l’épisode, entre dessus et sors quand la réponse tombe. Ensuite, recadre sur la personne qui parle et ajoute les sous-titres. Essaie la coupe sur cet extrait.",
+      "lead": "Pour clipper un podcast, entre sur une phrase qui se comprend sans l’épisode et qui soulève une question, puis sors dès qu’on a la réponse. Ensuite, recadre sur la personne qui parle et ajoute les sous-titres.",
       "demo": {
         "kind": "cut",
         "title": "Déplace l’entrée et la sortie",
@@ -306,9 +306,9 @@
           "id": "reperer",
           "title": "Comment trouver le bon passage ?",
           "blocks": [
-            "Cherche une phrase qui arrête le scroll. « Le passage où il parle d’argent », c’est un sujet, et un sujet ne se monte pas.",
+            "Lis la transcription et cherche une phrase qui arrête le scroll. « Le passage où il parle d’argent », c’est un sujet, et un sujet ne se monte pas.",
             {
-              "p": "Le plus rapide, c’est de lire l’épisode. Sur ordinateur, ouvre la description de la vidéo YouTube et clique sur **Afficher la transcription**. Descends le texte et note le timecode de chaque phrase qui ressemble à celles-là :",
+              "p": "Sur ordinateur, ouvre la description de la vidéo YouTube et clique sur **Afficher la transcription**. Descends le texte et note le timecode de chaque phrase qui ressemble à celles-là :",
               "src": [
                 {
                   "label": "Aide YouTube",
@@ -348,7 +348,7 @@
           "id": "test",
           "title": "Comment savoir si un passage tient seul ?",
           "blocks": [
-            "Envoie ta première phrase à quelqu’un qui n’a pas vu l’épisode. Juste elle, sans explication. Sa réponse te dit si tu tiens ton entrée, avant même d’ouvrir ton logiciel.",
+            "Envoie ta première phrase à quelqu’un qui n’a pas vu l’épisode. Juste elle, sans explication. Sa réponse te dit si tu tiens ton entrée, avant même que tu ouvres ton logiciel.",
             {
               "answers": {
                 "head": [
@@ -359,7 +359,7 @@
                 "rows": [
                   {
                     "said": "« Quatre cents litres de glace par terre. »",
-                    "reply": "« Hein ? Et il a fait quoi ? »",
+                    "reply": "« Hein ? Il s’est passé quoi ? »",
                     "todo": "Tu gardes.",
                     "ok": true
                   },
@@ -379,7 +379,7 @@
           "id": "entree",
           "title": "Où faire commencer le clip ?",
           "blocks": [
-            "Juste après l’élan. À l’oral, on en prend toujours avant de raconter : « Euh… alors, faut que je remette un peu le contexte. » Sur une heure d’épisode, personne ne le remarque. Dans un clip, c’est là qu’on te scrolle.",
+            "Juste après l’élan, le « Euh… alors, faut que je remette un peu le contexte » qu’on dit toujours avant de raconter. Sur une heure d’épisode, personne ne le remarque. Dans un clip, c’est là qu’on te scrolle.",
             "Dans notre extrait, l’élan dure neuf secondes. Après lui, deux entrées marchent. Regarde où tombe la phrase la plus forte :",
             {
               "cuts": {
@@ -404,7 +404,7 @@
           "id": "sortie",
           "title": "Où couper la fin ?",
           "blocks": [
-            "Sur la réponse. Ta première phrase pose une question, même sans point d’interrogation. Ici, c’est : comment il s’en est sorti ? La réponse arrive tout à la fin. Tu coupes là.",
+            "Juste après la réponse à la question que soulève ta première phrase, même sans point d’interrogation. Ici, c’est : comment il s’en est sorti ? La réponse arrive tout à la fin. Tu coupes là.",
             {
               "take": "On a vendu plus ce jour-là que tout le mois d’août. ~~C’est fou. Et du coup, les congélateurs, tu les as changés ?~~",
               "ok": true,
@@ -416,9 +416,9 @@
         },
         {
           "id": "milieu",
-          "title": "Que peut-on enlever au milieu ?",
+          "title": "Au milieu, enlève le gras",
           "blocks": [
-            "Les « euh », les « du coup », les « en fait ». Personne ne les regrettera.",
+            "Les « euh », les « du coup », les « en fait » peuvent partir. Personne ne les regrettera.",
             {
               "take": "~~Euh, du coup, en fait,~~ j’ai sorti l’ardoise ~~tu vois~~ et j’ai écrit : glace fondue, prix libre.",
               "ok": true,
@@ -435,9 +435,9 @@
         },
         {
           "id": "cadre",
-          "title": "Qui montrer à l’image ?",
+          "title": "Montre celui qui compte",
           "blocks": [
-            "La personne qui parle. Une vidéo YouTube est en largeur, un clip est en hauteur, et deux personnes face à face n’y tiennent pas.",
+            "Une vidéo YouTube est en largeur, un clip est en hauteur. Deux personnes face à face n’y tiennent pas.",
             {
               "frame": {
                 "at": 33.5,
@@ -445,14 +445,14 @@
                 "caption": "Le cadre vertical garde 32 % de la largeur. Le reste disparaît."
               }
             },
-            "Passe sur l’autre quand sa tête en dit plus que la phrase. Pour voir ce que tu perds selon l’endroit où tu poses le cadre, déplace-le toi-même dans [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts)."
+            "Cadre la personne qui parle. Passe sur l’autre quand sa tête en dit plus que la phrase. Pour voir ce que tu perds selon l’endroit où tu poses le cadre, déplace-le toi-même dans [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts)."
           ]
         },
         {
           "id": "combien",
           "title": "Combien de clips, et de quelle durée ?",
           "blocks": [
-            "Autant que de phrases qui passent le test. Certains épisodes en donnent plusieurs, d’autres aucun. Et si deux clips racontent la même histoire, garde le meilleur.",
+            "Autant que de phrases qui se comprennent seules. Certains épisodes en donnent plusieurs, d’autres aucun. Et si deux clips racontent la même histoire, garde le meilleur.",
             "Pour la durée, suis l’histoire. La nôtre tient en vingt secondes parce que la réponse arrive vite. S’il lui faut une minute, laisse-lui une minute."
           ]
         },
@@ -460,7 +460,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Tu colles le lien YouTube de l’épisode, {{starterLongest}} au plus avec Starter. ClipFactory lit tout l’échange, cherche les passages qui se comprennent seuls, coupe au mot près et te rend des clips verticaux, sous-titrés.{{#autoCampaign}} Il repère tout seul qui parle et à qui la vidéo s’adresse.{{/autoCampaign}}",
+            "Tu colles le lien YouTube de l’épisode, {{starterLongest}} au plus avec Starter. ClipFactory lit tout l’échange, cherche les passages qui se comprennent seuls, coupe au mot près et te rend trois clips au plus, verticaux et sous-titrés.{{#autoCampaign}} Il repère tout seul qui parle et à qui la vidéo s’adresse.{{/autoCampaign}}",
             {
               "kv": [
                 [
@@ -592,7 +592,7 @@
           "id": "methodes",
           "title": "Quelle méthode choisir ?",
           "blocks": [
-            "La bonne dépend surtout d’une chose : est-ce que la vidéo est à toi ?",
+            "L’appli YouTube si la vidéo est à toi, un logiciel pour tout régler, un outil de clipping pour trouver les passages.",
             {
               "grid": {
                 "cards": "columns",
@@ -650,7 +650,7 @@
                     "cells": [
                       "Rien",
                       "Ton temps, et ton logiciel s’il est payant",
-                      "{{#trial}}Un premier clip offert, puis {{/trial}}{{starterPrice}} par mois pour {{starterClips}} clips"
+                      "{{#trial}}Un clip offert, à regarder, puis {{/trial}}{{starterPrice}} par mois pour {{starterClips}} clips"
                     ]
                   }
                 ],
@@ -693,7 +693,7 @@
             {
               "ol": [
                 "Pose ta vidéo et agrandis-la jusqu’à ce qu’elle remplisse la hauteur.",
-                "Place le visage dans le tiers du haut. Le bas est pour les sous-titres.",
+                "Place le visage dans le tiers du haut. Les sous-titres vont dessous, au-dessus des boutons de l’appli.",
                 "À chaque changement de personne, coupe et déplace l’image. Une coupe franche passe mieux qu’un glissement."
               ]
             },
@@ -769,7 +769,7 @@
           "title": "A-t-on le droit de clipper la vidéo de quelqu’un d’autre ?",
           "blocks": [
             {
-              "p": "En règle générale, seulement avec son accord. Un lien public n’est pas une autorisation : un extrait de film, la vidéo d’un ami, le direct d’une autre chaîne, ça se demande. Citer la personne en légende ne suffit pas, et ne prendre que quelques secondes non plus.",
+              "p": "En règle générale, seulement avec son accord. Un lien public n’est pas une autorisation : un extrait de film, la vidéo d’un ami, le direct d’une autre chaîne, ça se demande. Citer la personne en légende ne suffit pas, même pour quelques secondes.",
               "src": [
                 {
                   "label": "Aide YouTube, les idées reçues",
@@ -784,7 +784,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
+            "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, trois au plus, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
             {
               "scenes": [
                 {
@@ -919,7 +919,7 @@
           {
             "id": "pay",
             "label": "Paiement",
-            "text": "1 $ les mille vues, dès 2 000 vues, 150 $ au plus par clip. Toutes les vues comptent."
+            "text": "1,50 $ les mille vues, dès 1 000 vues, 200 $ au plus par clip. Toutes les vues comptent."
           }
         ],
         "accepted": "Accepté",
@@ -936,7 +936,7 @@
           "id": "modele",
           "title": "Que mettre dans un brief de clipping ?",
           "blocks": [
-            "Dix lignes, sur une seule page. Pour chacune, une version trop vague et une version qui tranche.",
+            "Ce que tu cherches, ce que tu refuses, ce que tu paies. Voici les dix lignes, chacune en version trop vague, puis en version utile.",
             {
               "grid": {
                 "cards": "rows",
@@ -1008,7 +1008,7 @@
                     "cells": [
                       "Tarif, minimum, plafond",
                       "Rémunération aux vues",
-                      "1 $ les mille vues, dès 2 000 vues, 150 $ au plus par clip"
+                      "1,50 $ les mille vues, dès 1 000 vues, 200 $ au plus par clip"
                     ]
                   },
                   {
@@ -1045,7 +1045,7 @@
           "id": "refus",
           "title": "Par quelle ligne commencer ?",
           "blocks": [
-            "Par les refus. Celui que le clippeur découvre après avoir posté, c’est son travail perdu et ta messagerie qui déborde. Écris cette ligne en pensant au clip qui te ferait honte.",
+            "Par ce que tu refuses. Un clippeur qui l’apprend après avoir posté a travaillé pour rien, et ta messagerie déborde. Écris cette ligne en pensant au clip qui te ferait honte.",
             {
               "p": "C’est aussi ce qui te protège : sur Content Rewards, une marque ne peut refuser un clip que pour une raison écrite dans le brief.",
               "src": [
@@ -1069,7 +1069,7 @@
           "title": "Combien payer un clippeur pour 1 000 vues ?",
           "blocks": [
             {
-              "p": "Environ 1,10 $, si tu te cales sur les autres. Content Rewards publie l’état de ses campagnes : regarde-le avant de fixer ton tarif.",
+              "p": "Environ 1,10 $ : c’était le tarif médian des campagnes de clipping sur Content Rewards, le 23 décembre 2026. Regarde l’état de leurs campagnes avant de fixer le tien.",
               "src": [
                 {
                   "label": "Content Rewards, comment les clips sont payés",
@@ -1105,7 +1105,7 @@
           "title": "Comment lancer une campagne de clipping ?",
           "blocks": [
             {
-              "p": "Le brief est prêt, il te reste cinq étapes. Les voici sur Content Rewards, où les clippeurs viennent chercher leurs campagnes.",
+              "p": "Sur une plateforme comme Content Rewards, tu poses un budget, tu règles le tarif, tu publies, puis tu relis chaque clip. Dans l’ordre :",
               "src": [
                 {
                   "label": "Content Rewards, trouver des clippeurs",
@@ -1116,15 +1116,15 @@
             },
             {
               "ol": [
-                "**Pose le budget :** 1 000 $ au moins. À chaque clip payé, la plateforme y prend 10 %. Des frais de paiement s’ajoutent au départ.",
+                "**Pose le budget :** 1 000 $ au moins, plus les frais de paiement. La plateforme garde 10 % de chaque clip payé.",
                 "**Règle le tarif, le minimum et le plafond**, puis publie. La campagne apparaît dès que ton paiement est passé.",
                 "**Laisse les clippeurs poster** sur leurs comptes. Ils t’envoient le lien de chaque clip.",
-                "**Relis chaque clip sous sept jours.** Rien n’est accepté tout seul, et un refus s’appuie sur une ligne du brief.",
+                "**Relis chaque clip sous sept jours.** Aucun n’est accepté sans toi, et si tu refuses, cite la ligne du brief.",
                 "**Au bout d’une semaine, repère les meilleurs**, et propose-leur un prix au clip ou au mois."
               ]
             },
             {
-              "p": "Tu arrêtes avant la fin ? L’argent qui n’a pas servi se redemande, et il revient en cinq à sept jours ouvrés.",
+              "p": "Tu arrêtes avant la fin ? Demande le remboursement du reste : il arrive en cinq à sept jours ouvrés.",
               "src": [
                 {
                   "label": "Content Rewards, questions fréquentes",
@@ -1139,7 +1139,7 @@
           "id": "clippeur",
           "title": "Que regarde un clippeur en premier ?",
           "blocks": [
-            "Le bas de la page : le paiement, les pays comptés, les refus. Le sujet vient après. S’il ne trouve ni minimum ni plafond, il passe à la campagne d’à côté.",
+            "D’abord le paiement, puis les pays comptés et les refus. Le sujet vient après. S’il ne trouve ni minimum ni plafond, il passe à la campagne d’à côté.",
             "Le jour où tu en lances plusieurs, garde les mêmes lignes dans le même ordre d’un brief à l’autre. Tes clippeurs sauront où regarder, et toi ce qui a changé."
           ]
         },
@@ -1147,8 +1147,8 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "{{#autoCampaign}}ClipFactory remplit une ligne du brief à ta place : « Pour qui ». À partir de ta vidéo, il note qui parle et à qui les clips s’adressent, puis il choisit les passages pour ces gens-là.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il choisit les passages avec.{{/autoCampaign}}",
-            "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner. Garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
+            "{{#autoCampaign}}Donne ton brief à ClipFactory une fois par campagne : il s’en sert pour choisir les passages de chaque vidéo que tu y ajoutes. Il note aussi qui parle et à qui la vidéo s’adresse, et tu corriges si besoin.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il s’en sert pour choisir les passages.{{/autoCampaign}}",
+            "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner : écris-les, et garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",
@@ -1197,7 +1197,7 @@
       },
       "titleA": "Gagner de l’argent",
       "titleB": "avec le clipping.",
-      "lead": "Un clippeur payé aux vues touche le tarif de la campagne pour chaque tranche de mille vues, entre un minimum et un plafond. Le 23 décembre 2026, la moitié des campagnes de clipping de Content Rewards payaient 1,10 $ ou moins les mille vues.",
+      "lead": "Un clippeur poste sur ses comptes des extraits pour une marque, un artiste ou un streamer. Il touche un tarif fixé pour mille vues, entre un minimum et un plafond. Le 23 décembre 2026, la moitié des campagnes de clipping de Content Rewards payaient 1,10 $ ou moins les mille vues.",
       "demo": {
         "kind": "campaign",
         "title": "Lis la fiche avant de monter",
@@ -1268,7 +1268,7 @@
           "id": "paiement",
           "title": "Comment un clippeur est-il payé ?",
           "blocks": [
-            "Aux vues, le plus souvent. Une marque, un artiste ou un streamer pose un budget, tu postes des clips sur tes comptes, et tu touches une somme pour chaque tranche de mille vues : c’est le tarif de la campagne, son CPM. Les règles changent d’une plateforme à l’autre. Voici celles de Content Rewards, qui publie les siennes.",
+            "Aux vues, le plus souvent. La marque pose un budget, tu postes, et chaque tranche de mille vues te rapporte la même somme : c’est le tarif de la campagne, son CPM. Les règles changent d’une plateforme à l’autre. Voici celles de Content Rewards, qui publie les siennes.",
             {
               "p": "Elle n’accepte personne avant 18 ans, même avec l’accord d’un parent. Si c’est ton cas, commence par [ce qui te concerne](#moins-de-18-ans).",
               "src": [
@@ -1330,7 +1330,7 @@
           "id": "fiche",
           "title": "Comment choisir une campagne ?",
           "blocks": [
-            "Lis cinq lignes de sa fiche avant d’ouvrir ton logiciel.",
+            "Regarde le minimum, le plafond, le budget restant, les pays comptés et le nombre de clippeurs, avant même d’ouvrir ton logiciel.",
             {
               "kv": [
                 [
@@ -1434,7 +1434,7 @@
           "id": "combien",
           "title": "Combien gagne un clippeur ?",
           "blocks": [
-            "Nous n’avons trouvé aucune moyenne publiée avec sa méthode. Quand on t’en donne une, demande d’où elle sort.",
+            "On n’a trouvé aucune moyenne fiable : quand on t’en donne une, demande d’où elle sort. Sur quatre campagnes de Content Rewards lues le 24 décembre 2026, l’argent versé faisait, en moyenne, de 1 à 202 $ par clippeur.",
             {
               "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues. Et dans la moitié des campagnes payées aux vues, il en faut environ 2 000 ou plus avant de toucher quoi que ce soit.",
               "src": [
@@ -1493,7 +1493,7 @@
           "id": "moins-de-18-ans",
           "title": "Peut-on être clippeur à moins de 18 ans ?",
           "blocks": [
-            "Ça dépend de la plateforme. Content Rewards refuse avant 18 ans, même avec l’accord d’un parent. Whop accepte dès 13 ans, mais ne verse rien tant qu’un parent n’a pas fait vérifier son identité. La loi française s’ajoute par-dessus : lis le tout avec un parent avant ton premier clip. Après, c’est ton travail qui est perdu.",
+            "Pas sur Content Rewards, même avec l’accord d’un parent. Sur Whop, oui, dès 13 ans, mais rien n’est versé tant qu’un parent n’a pas fait vérifier son identité. La loi française ajoute ses règles : lis-les avec un parent avant ton premier clip.",
             {
               "kv": [
                 [
@@ -1506,7 +1506,7 @@
                 ],
                 [
                   "En France, avant 16 ans",
-                  "Tu dois être employé par une entreprise agréée. Tes parents peuvent l’être. 90 % de l’argent reste bloqué jusqu’à ta majorité. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
+                  "Tu dois être employé par une entreprise, ou par tes parents, et cet employeur doit d’abord avoir l’autorisation du préfet. 90 % de l’argent reste bloqué jusqu’à ta majorité. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
                 ],
                 [
                   "En France, de 16 à 18 ans",
@@ -1523,7 +1523,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois des clips verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
+            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois trois clips au plus, verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
             {
               "kv": [
                 [
@@ -1532,7 +1532,7 @@
                 ],
                 [
                   "Pour le rembourser",
-                  "Plus de {{starterViews}} vues payées à 1 $ les mille, une fois les 10 % de la plateforme retirés, en comptant un dollar pour un euro"
+                  "Plus de {{starterViews}} vues payées à 1 $ les mille, une fois les 10 % de la plateforme retirés. Un euro valait {{euroRate}} dollar le 24 décembre 2026"
                 ],
                 [
                   "Une vidéo qui ne donne rien",

@@ -17,7 +17,7 @@
     "eyebrow": "Fonctionnement",
     "titleA": "Tu colles un lien.",
     "titleB": "Il fait le reste.",
-    "lead": "ClipFactory écoute toute la vidéo, garde les passages qu’on comprend seuls, les coupe au mot près, les recadre en vertical et les sous-titre. Six étapes, toujours les mêmes, du lien YouTube au fichier MP4.",
+    "lead": "ClipFactory écoute toute la vidéo, garde les passages qui se comprennent seuls, les coupe au mot près, les recadre en vertical et les sous-titre. Du lien YouTube au fichier MP4, toujours dans le même ordre.",
     "photoAlt": "Deux animateurs enregistrent un podcast face à face dans un studio vitré.",
     "chapters": [
       {
@@ -109,7 +109,7 @@
     "eyebrow": "Pour qui",
     "titleA": "Fait pour ceux",
     "titleB": "qui publient souvent.",
-    "lead": "ClipFactory sert au créateur qui veut montrer ses meilleurs passages, à l’agence qui clippe pour plusieurs clients et au clippeur payé aux vues. Voici ce qu’il change pour chacun, et ce qu’il ne change pas.",
+    "lead": "ClipFactory sert au créateur qui veut montrer ses meilleurs passages, à l’agence qui clippe pour plusieurs clients et au clippeur payé aux vues. Il transforme une vidéo YouTube en trois clips au plus, verticaux et sous-titrés.",
     "audiences": [
       {
         "id": "createurs",
@@ -163,7 +163,7 @@
     "eyebrow": "Comparatif",
     "titleA": "ClipFactory n’est pas fait",
     "titleB": "pour tout le monde.",
-    "lead": "ClipFactory rend peu de clips, trois au plus par vidéo, déjà montés{{#twoVersions}} et chacun en deux versions{{/twoVersions}}. Si tu veux un éditeur complet, des dizaines d’extraits ou la publication automatique, prends un autre outil.",
+    "lead": "ClipFactory rend peu de clips, trois au plus par vidéo, déjà montés{{#twoVersions}} et chacun en deux versions{{/twoVersions}}. Si tu veux un éditeur, des dizaines d’extraits ou la publication automatique, prends un autre outil.",
     "pickEyebrow": "Choisis ClipFactory si",
     "pick": [
       {
@@ -364,7 +364,7 @@
           {
             "id": "langues",
             "q": "Dans quelles langues ça fonctionne ?",
-            "a": "En français et en anglais. Les sous-titres français gèrent les élisions (« j’ai », « c’est ») et les mots longs."
+            "a": "En français et en anglais. Les sous-titres français ne coupent pas « j’ai » ou « c’est » en deux. Relis quand même les noms propres et les chiffres."
           },
           {
             "id": "delai",
@@ -379,7 +379,7 @@
           {
             "id": "agence",
             "q": "Je gère une agence : ça marche avec plusieurs clients ?",
-            "a": "Oui, avec un brief par campagne. ClipFactory le garde d’une vidéo à l’autre et choisit les passages avec. Les vidéos passent l’une après l’autre, et il n’y a pas d’espace d’équipe. Pour tes clippeurs, on a [un brief de clipping à copier](/guides/brief-campagne-de-clipping)."
+            "a": "Oui, avec un brief par campagne. ClipFactory le garde d’une vidéo à l’autre et s’en sert pour choisir les passages. Les vidéos passent l’une après l’autre, et il n’y a pas d’espace d’équipe. Pour tes clippeurs, on a [un brief de clipping à copier](/guides/brief-campagne-de-clipping)."
           }
         ]
       },
@@ -404,7 +404,7 @@
           {
             "id": "format",
             "q": "Dans quel format sortent les clips ?",
-            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Tu as aussi des titres pour le haut du clip, à copier.{{/topTexts}}"
+            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Avec chaque clip, tu as aussi des idées de titre à copier pour ta légende.{{/topTexts}}"
           },
           {
             "id": "modifier",
@@ -463,7 +463,7 @@
     "eyebrow": "À propos",
     "titleA": "Quatre principes",
     "titleB": "qu’on ne négocie pas.",
-    "lead": "ClipFactory est un outil conçu en France : il transforme une vidéo YouTube en clips verticaux sous-titrés. Il est jeune, il fait peu de choses, et il essaie de les faire honnêtement.",
+    "lead": "ClipFactory est un outil conçu en France : il transforme une vidéo YouTube en clips verticaux sous-titrés. Il est jeune et fait peu de choses : trois clips au plus par vidéo, sans éditeur.",
     "principles": [
       {
         "title": "Le mot fait foi",

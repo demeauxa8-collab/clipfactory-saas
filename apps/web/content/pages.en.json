@@ -17,7 +17,7 @@
     "eyebrow": "How it works",
     "titleA": "You paste a link.",
     "titleB": "It does the rest.",
-    "lead": "ClipFactory listens to the whole video, keeps the passages that make sense on their own, cuts them to the word, crops them to vertical and adds the captions. Six steps, always the same, from the YouTube link to the MP4 file.",
+    "lead": "ClipFactory listens to the whole video, keeps the passages that make sense on their own, cuts them to the word, crops them to vertical and adds the captions. From the YouTube link to the MP4 file, always in the same order.",
     "photoAlt": "Two hosts record a podcast face to face in a glass-walled studio.",
     "chapters": [
       {
@@ -109,7 +109,7 @@
     "eyebrow": "Who it’s for",
     "titleA": "Built for people",
     "titleB": "who post often.",
-    "lead": "ClipFactory is for the creator who wants to show their best moments, the agency that clips for several clients, and the clipper who is paid per view. Here is what it changes for each, and what it does not.",
+    "lead": "ClipFactory is for the creator who wants to show their best moments, the agency that clips for several clients, and the clipper who is paid per view. It turns a YouTube video into three clips at most, vertical and captioned.",
     "audiences": [
       {
         "id": "creators",
@@ -163,7 +163,7 @@
     "eyebrow": "Compare",
     "titleA": "ClipFactory is not",
     "titleB": "for everyone.",
-    "lead": "ClipFactory gives you few clips, three at most per video, already edited{{#twoVersions}} and each in two versions{{/twoVersions}}. If you want a full editor, dozens of extracts or automatic posting, pick another tool.",
+    "lead": "ClipFactory gives you few clips, three at most per video, already edited{{#twoVersions}} and each in two versions{{/twoVersions}}. If you want an editor, dozens of extracts or automatic posting, pick another tool.",
     "pickEyebrow": "Choose ClipFactory if",
     "pick": [
       {
@@ -364,7 +364,7 @@
           {
             "id": "languages",
             "q": "Which languages work?",
-            "a": "French and English. French captions handle elisions (“j’ai”, “c’est”) and long words."
+            "a": "French and English. French captions never split “j’ai” or “c’est” in two. Still check names and figures yourself."
           },
           {
             "id": "turnaround",
@@ -404,7 +404,7 @@
           {
             "id": "format",
             "q": "What format do the clips come in?",
-            "a": "Vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} You also get titles for the top of the clip, ready to copy.{{/topTexts}}"
+            "a": "Vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} Each clip also comes with title ideas to copy into your caption.{{/topTexts}}"
           },
           {
             "id": "edit",
@@ -458,7 +458,7 @@
     "eyebrow": "About",
     "titleA": "Four principles",
     "titleB": "we do not negotiate.",
-    "lead": "ClipFactory is a tool made in France that turns a YouTube video into vertical, captioned clips. It is young, it does few things, and it tries to do them honestly.",
+    "lead": "ClipFactory is a tool made in France that turns a YouTube video into vertical, captioned clips. It is young and does few things: three clips at most per video, and no editor.",
     "principles": [
       {
         "title": "The word is the truth",
