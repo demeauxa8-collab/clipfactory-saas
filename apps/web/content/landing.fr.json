@@ -327,7 +327,7 @@
     "ready": {
       "eyebrow": "Contrôles qualité validés",
       "title": "Tes clips sont prêts{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
-      "body": "Regarde{{#twoVersions}} les deux, garde ta préférée{{/twoVersions}} et télécharge le fichier.",
+      "body": "Regarde{{#twoVersions}} les deux, garde ta préférée{{/twoVersions}}{{^twoVersions}}-les{{/twoVersions}}{{#payments}} et télécharge le fichier{{/payments}}.",
       "action": "Ouvrir les clips"
     },
     "empty": {
@@ -430,7 +430,7 @@
         "meter": "Sur mesure"
       }
     ],
-    "rule": "Prix toutes taxes comprises. Paiement par carte chaque mois, et tu arrêtes quand tu veux.",
+    "rule": "Prix toutes taxes comprises. {{#payments}}Paiement par carte chaque mois, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Ce sera par carte, chaque mois, et tu arrêteras quand tu voudras.{{/payments}}",
     "notIncluded": "non inclus",
     "agencySubject": "Plan Agence ClipFactory"
   },
@@ -467,7 +467,7 @@
       },
       {
         "q": "Que contient le fichier livré ?",
-        "a": "Un MP4 vertical de 1080 × 1920, avec les sous-titres incrustés et sans filigrane.{{#topTexts}} ClipFactory te propose aussi des titres pour le haut du clip : tu copies celui qui te plaît.{{/topTexts}}"
+        "a": "Un MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} ClipFactory te propose aussi des titres pour le haut du clip : tu copies celui qui te plaît.{{/topTexts}}"
       },
       {
         "q": "Et si l’analyse échoue ?",
