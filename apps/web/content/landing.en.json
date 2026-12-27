@@ -38,7 +38,7 @@
     "wrong": "That is not the link to a YouTube video. Open the video and copy its address: a channel or a playlist does not work.",
     "twitch": "We cannot read Twitch yet. Put your replay on YouTube, then paste its link here.",
     "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips a month, {{starterPrice}}.{{/trial}}",
-    "terms": "{{#trial}}{{trialWatch}} {{#payments}}To download: {{starterPrice}} a month, {{starterClips}} clips, and you stop whenever you like.{{/payments}}{{^payments}}Downloads open soon: {{starterPrice}} a month, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}No watermark, and you stop whenever you like.{{/trial}}"
+    "terms": "{{#trial}}{{trialWatch}} {{#payments}}To download: {{starterPrice}} a month, {{starterClips}} clips, and you stop whenever you like.{{/payments}}{{^payments}}Downloads open soon: {{starterPrice}} a month, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}No watermark{{#payments}}, and you stop whenever you like.{{/payments}}{{^payments}}. Plans open soon.{{/payments}}{{/trial}}"
   },
   "timeline": {
     "file": "episode-42.mp4",
