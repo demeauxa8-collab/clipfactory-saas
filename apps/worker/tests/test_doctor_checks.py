@@ -153,6 +153,8 @@ def test_a_language_macos_took_away_is_named():
     assert checks.heard_languages(both) == both
     alone = checks.heard_languages("ok, hears en (1 of 2 models)")
     assert "WARN" in alone and "French" in alone and "English" not in alone
+    deaf = checks.heard_languages("ok, hears no language")
+    assert "WARN" in deaf and "French nor English" in deaf
     absent = "WARN: not built, only the editor needs it"
     assert checks.heard_languages(absent) == absent, "one reason is enough"
 
