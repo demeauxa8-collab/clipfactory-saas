@@ -576,7 +576,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
           style={{ transform: stageTransform, opacity: stageOpacity, minHeight: mobile ? Math.max(980, mobileCopyBottom + 24 + 338 + 220) : undefined }}
         >
           <CampaignLensShader
-            imageSrc="/media/podcast/source-16x9.jpg"
+            imageSrc="/media/podcast/source-16x9.webp"
             alt={copy.hero.sourceAlt}
             lensProgress={apertureSpatialProgress}
             lensHeightPx={apertureHeight}
