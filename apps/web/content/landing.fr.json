@@ -29,7 +29,7 @@
     "primary": "Créer mon premier clip",
     "secondary": "Voir le montage",
     "sourceAlt": "Deux animateurs enregistrent un podcast face à face, micros sur bras et casques, dans un studio vitré.",
-    "frameLabel": "9:16 · CADRAGE AUTO",
+    "frameLabel": "9:16 · Cadrage auto",
     "candidate": "moment {n} sur 3",
     "reasonEyebrow": "Moment le plus proche",
     "dragHint": "Fais glisser dans le cadre"
@@ -91,7 +91,6 @@
     ]
   },
   "story": {
-    "eyebrow": "Le montage",
     "titleA": "Trois moments.",
     "titleB": "Un seul montage.",
     "body": "Une bonne phrase ne fait pas un bon clip. ClipFactory relie la tension, la preuve et la chute, même à dix minutes d’écart, avant de monter le format vertical.",
@@ -106,23 +105,20 @@
     "cropAlt": "Exemple de recadrage vertical du moment sélectionné",
     "located": "Mots retrouvés dans la transcription",
     "why": "Son rôle dans le clip",
-    "assembly": "MONTAGE",
+    "assembly": "Montage",
     "assemblyNote": "Coupé sur les mots prononcés"
   },
   "deliverable": {
-    "eyebrow": "Le livrable",
     "titleA": "Tu reçois un clip fini.",
     "titleB": "Pas un brouillon.",
     "body": "Chaque clip sort cadré, sous-titré et vérifié{{#twoVersions}}, en deux versions{{/twoVersions}}. Tu choisis, tu télécharges, tu postes.",
     "cards": [
       {
-        "tag": "Aperçu du rendu",
         "title": "Cadré sur la personne qui parle",
         "body": "Le visage reste au centre du format vertical. Si la vidéo montre surtout un écran, l’image entière est gardée sur fond flou.",
         "meta": "1080 × 1920 · MP4"
       },
       {
-        "tag": "Sous-titres",
         "title": "Calés au mot près",
         "body": "{{#threeStyles}}Trois styles au choix. {{/threeStyles}}{{#karaoke}}Trois mots au plus à la fois, et le mot prononcé passe au vert. En français comme en anglais.{{/karaoke}}{{^karaoke}}Ils suivent la voix, en français comme en anglais.{{/karaoke}}",
         "sample": [
@@ -148,7 +144,6 @@
         "looksAlt": "{{#threeStyles}}Le même moment, « Quatre cents litres », dans les trois styles : « litres » seul, en blanc, puis les trois mots sur une étiquette orange, puis sur un bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}{{#karaoke}}Les mots « Quatre cents litres », en blanc, le mot prononcé en vert.{{/karaoke}}{{^karaoke}}Le mot « litres », en grand et en blanc.{{/karaoke}}{{/threeStyles}}"
       },
       {
-        "tag": "Contrôles",
         "title": "Vérifié avant de t’être montré",
         "body": "Chaque rendu passe les mêmes contrôles.",
         "checks": [
@@ -160,7 +155,6 @@
         "result": "4 contrôles sur 4"
       },
       {
-        "tag": "{{#twoVersions}}Deux versions{{/twoVersions}}{{^twoVersions}}Montage{{/twoVersions}}",
         "title": "{{#twoVersions}}La même histoire, deux débuts{{/twoVersions}}{{^twoVersions}}Raconté dans le bon ordre{{/twoVersions}}",
         "body": "{{#twoVersions}}Chaque clip est monté deux fois : un autre début, un autre texte. Garde celui que tu posterais.{{/twoVersions}}{{^twoVersions}}Le moment fort au début, la réponse à la fin.{{/twoVersions}}",
         "choose": "{{#twoVersions}}Choisis une version{{/twoVersions}}{{^twoVersions}}Le clip{{/twoVersions}}",
@@ -200,7 +194,6 @@
     ]
   },
   "campaign": {
-    "eyebrow": "Le brief de campagne",
     "titleA": "Même vidéo.",
     "titleB": "Autre campagne.",
     "body": "{{#autoCampaign}}ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu clippes pour une campagne précise ? Écris ton brief. Il ira chercher d’autres moments dans la même vidéo.{{/autoCampaign}}{{^autoCampaign}}Écris pour qui tu clippes, sur quel ton, et ce qu’il faut éviter. ClipFactory choisit les moments avec ton brief. Change de brief, et il ira en chercher d’autres dans la même vidéo.{{/autoCampaign}}",
@@ -254,7 +247,6 @@
     ]
   },
   "workflow": {
-    "eyebrow": "Fonctionnement",
     "title": "Du lien au clip, sans boîte noire.",
     "body": "L’IA propose des phrases. La transcription fixe chaque coupe au mot près. Le montage final est revérifié après chaque ajustement.",
     "file": "episode-42.mp4",
@@ -307,12 +299,10 @@
       "ready": "Prêt à télécharger",
       "filename": "clipfactory-preuve-01.mp4",
       "captions": "Sous-titres incrustés",
-      "noWatermark": "Sans filigrane",
-      "download": "Télécharger l’exemple"
+      "noWatermark": "Sans filigrane"
     }
   },
   "states": {
-    "eyebrow": "Fiable par conception",
     "title": "Exigeant là où ça compte.",
     "body": "Une bonne automatisation sait s’arrêter. Quand les preuves manquent, tu obtiens un état clair, pas un clip faible qui a l’air sûr de lui.",
     "tabsAria": "Exemples d’états du produit",
@@ -350,7 +340,6 @@
     "footNote": "Rien de faible n’est ajouté pour faire le compte"
   },
   "pricing": {
-    "eyebrow": "Tarifs",
     "titleA": "{{starterClips}} clips par mois,",
     "titleB": "{{starterPrice}}.",
     "body": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Rien de livré, rien de décompté.",
@@ -440,7 +429,6 @@
     "agencySubject": "Plan Agence ClipFactory"
   },
   "faq": {
-    "eyebrow": "Questions",
     "title": "Réponses, sans détour.",
     "items": [
       {
@@ -470,7 +458,6 @@
     ]
   },
   "closing": {
-    "eyebrow": "ClipFactory, le montage guidé par ta campagne",
     "title": "Fais le clip que tu peux défendre.",
     "price": "{{starterPrice}}",
     "perMonth": "par mois, {{starterClips}} clips",

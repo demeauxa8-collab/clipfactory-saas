@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   AnimatePresence,
   animate,
@@ -356,21 +356,25 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
 
   const mobile = stageSize.width < 760;
   const apertureMargin = mobile ? 12 : 28;
+  // On a narrow screen held upright the frame starts where the words end.
+  const apertureStart = !mobile && stageSize.width < 960
+    ? 42 + stageSize.width * 0.45 + 32
+    : apertureMargin;
   const heightByViewport = stageSize.height * (mobile ? 0.39 : 0.64);
   const apertureHeight = Math.max(
     mobile ? 286 : 400,
     Math.min(
       heightByViewport,
       mobile ? 338 : 660,
-      Math.max(2, stageSize.width - apertureMargin * 2) / (9 / 16),
+      Math.max(2, stageSize.width - apertureStart - apertureMargin) / (9 / 16),
     ),
   );
   const apertureWidth = apertureHeight * (9 / 16);
   const desiredAxis = stageSize.width * (mobile ? 0.5 : 0.69);
   const apertureLeft = clamp(
     desiredAxis - apertureWidth / 2,
-    apertureMargin,
-    Math.max(apertureMargin, stageSize.width - apertureWidth - apertureMargin),
+    apertureStart,
+    Math.max(apertureStart, stageSize.width - apertureWidth - apertureMargin),
   );
   const axisX = apertureLeft + apertureWidth / 2;
   const apertureCenterYRatio = mobile
@@ -626,7 +630,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             {copy.nav.signIn}
           </Link>
           <Link className={styles.navCta} href={startHref}>
-            {copy.nav.start} <ArrowUpRight aria-hidden="true" />
+            {copy.nav.start}
           </Link>
         </div>
       </motion.header>
@@ -692,7 +696,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             <p>{copy.hero.body}</p>
             <div className={styles.heroActions}>
               <Link className={styles.primaryCta} href={startHref}>
-                {copy.hero.primary} <ArrowUpRight aria-hidden="true" />
+                {copy.hero.primary}
               </Link>
               <a className={styles.secondaryCta} href="#story">
                 {copy.hero.secondary} <ChevronRight aria-hidden="true" />

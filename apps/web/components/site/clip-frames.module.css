@@ -10,7 +10,7 @@
 .frames i {
   aspect-ratio: 9 / 16;
   border-radius: 3px;
-  background: var(--unlit, rgba(17, 17, 20, 0.1));
+  background: var(--unlit, var(--color-track));
   transition: background-color 260ms ease-out;
 }
 
@@ -19,11 +19,11 @@
 }
 
 :global([data-waiting]) .frames i[data-lit] {
-  background: var(--unlit, rgba(17, 17, 20, 0.1));
+  background: var(--unlit, var(--color-track));
 }
 
 .frames[data-open] i {
-  border: 1px dashed var(--open, rgba(17, 17, 20, 0.28));
+  border: 1px dashed var(--open, var(--color-input));
   background: none;
 }
 

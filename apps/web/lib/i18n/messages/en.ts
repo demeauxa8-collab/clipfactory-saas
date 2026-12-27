@@ -700,6 +700,10 @@ export const en: Messages = {
       title: "We can't send the email right now.",
       body: "Sign in with Google, or try again in a few minutes.",
     },
+    robotCheck: {
+      title: "We couldn't check that you're not a robot.",
+      body: "An ad blocker can get in the way. Turn it off for this page, reload it, then try again.",
+    },
     tooManyLinks: {
       title: "Too many links asked for at once.",
       body: "Wait a minute, then try again.",

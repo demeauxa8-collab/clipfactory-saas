@@ -18,7 +18,7 @@ import type { SiteLocale } from "@/content/pages";
 import s from "./deliverable-bento.module.css";
 
 type DeliverableCopy = (typeof landing)["deliverable"];
-type Text = { tag: string; title: string; body: string };
+type Text = { title: string; body: string };
 type Cards = [
   Text & { meta: string },
   Text & { sample: string[]; looks: { id: string; name: string }[]; looksAlt: string },
@@ -135,7 +135,6 @@ export function DeliverableBento({
       <section id="deliverable" className={s.section} aria-labelledby="deliverable-title">
         <div className={story.sectionIntro}>
           <div className={story.sectionTitle}>
-            <p>{copy.eyebrow}</p>
             <h2 id="deliverable-title">
               {copy.titleA}
               <br />
@@ -174,19 +173,15 @@ export function DeliverableBento({
               </p>
             </div>
             <div className={s.sheet}>
-              <p className={s.tagRow}>
-                <span className={s.tag}>{frame.tag}</span>
-                <span className={s.meta}>{frame.meta}</span>
-              </p>
               <h3 className={s.title}>{frame.title}</h3>
               <p className={s.body}>{frame.body}</p>
+              <p className={s.meta}>{frame.meta}</p>
             </div>
           </motion.article>
 
           {/* B · the captions, as the renderer draws them */}
           <motion.article className={`${s.card} ${s.b}`} variants={RISE}>
             <div className={s.bText}>
-              <span className={s.tag}>{captions.tag}</span>
               <h3 className={s.title}>{captions.title}</h3>
               <p className={s.body}>{captions.body}</p>
             </div>
@@ -204,7 +199,6 @@ export function DeliverableBento({
 
           {/* C · checks that pass before delivery */}
           <motion.article className={`${s.card} ${s.c}`} variants={RISE}>
-            <span className={s.tag}>{checks.tag}</span>
             <h3 className={s.title}>{checks.title}</h3>
             <p className={s.body}>{checks.body}</p>
             <div ref={checkRun.ref}>
@@ -237,7 +231,6 @@ export function DeliverableBento({
 
           {/* D · the two versions of one clip */}
           <motion.article className={`${s.card} ${s.d}`} variants={RISE}>
-            <span className={s.tag}>{versions.tag}</span>
             <h3 className={s.title}>{versions.title}</h3>
             <p className={s.body}>{versions.body}</p>
             <TwoVersions copy={versions} locale={locale} />

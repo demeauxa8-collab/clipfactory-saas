@@ -2,7 +2,7 @@
 // the home. They reuse the home's own CSS modules, so the bar, the closing block
 // and the footer are the same objects everywhere.
 
-import { ArrowUpRight, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 
@@ -97,7 +97,7 @@ function SiteHeader({
           {landing.nav.signIn}
         </Link>
         <Link className={`${hero.navCta} ${kit.cta}`} href={href(START_URL)}>
-          {landing.nav.start} <ArrowUpRight aria-hidden="true" />
+          {landing.nav.start}
         </Link>
         <MobileMenu
           links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
@@ -125,18 +125,14 @@ function SiteClosing({ locale }: { locale: SiteLocale }) {
   const { closing } = getLandingJson(locale);
   return (
     <section className={story.closingSection} aria-labelledby="closing-title">
-      <div className={story.closingTexture} aria-hidden="true" />
-      <div className={story.closingCopy}>
-        <span>{closing.eyebrow}</span>
-        <h2 id="closing-title">{closing.title}</h2>
-      </div>
+      <h2 id="closing-title">{closing.title}</h2>
       <div className={story.closingAction}>
         <p>
           <strong>{closing.price}</strong>
           <span>{closing.perMonth}</span>
         </p>
         <Link href={href(START_URL)}>
-          {closing.cta} <ArrowUpRight />
+          {closing.cta}
         </Link>
         <small>{closing.note}</small>
       </div>

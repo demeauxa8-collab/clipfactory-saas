@@ -1,7 +1,7 @@
 /* Pinned under the film on a wide screen, below it everywhere else (.pin, apple-edit-axis.module.css). */
 .scene {
   position: relative;
-  z-index: 0;
+  z-index: 2;
   display: grid;
   gap: 32px;
   padding: 0 20px 72px;
@@ -49,6 +49,10 @@
 
 .source img {
   object-fit: cover;
+}
+
+.about {
+  order: 2;
 }
 
 .about h3 {
@@ -101,6 +105,7 @@
 
 .clips {
   display: grid;
+  order: 1;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
@@ -158,6 +163,15 @@
   }
 }
 
+@media (min-width: 760px) {
+  .scene {
+    padding-top: 56px;
+  }
+  .source {
+    margin-top: 0;
+  }
+}
+
 @media (min-width: 960px) {
   .scene {
     --clip: min(18.5vw, 272px);
@@ -189,7 +203,6 @@
   }
   .source {
     order: 0;
-    margin-top: 0;
   }
   .about {
     display: flex;
@@ -220,6 +233,7 @@
   .scene {
     --clip: min(18.5vw, 288px, calc((100svh - 344px) * 0.5625));
     position: absolute;
+    z-index: 0;
     inset: 0;
     align-content: center;
     padding-block: 72px 24px;

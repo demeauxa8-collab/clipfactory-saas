@@ -3,7 +3,6 @@
 import {
   AlertCircle,
   ArrowRight,
-  ArrowUpRight,
   Check,
   ChevronDown,
   CirclePlay,
@@ -128,7 +127,6 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.sectionIntro}>
         <Reveal className={styles.sectionTitle}>
-          <p>{copy.story.eyebrow}</p>
           <h2 id="story-title">
             {copy.story.titleA}
             <br />
@@ -383,7 +381,6 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.campaignHeading}>
         <Reveal>
-          <p>{copy.campaign.eyebrow}</p>
           <h2 id="campaign-title">
             {copy.campaign.titleA}
             <br />
@@ -416,7 +413,6 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
                   }}
                 />
               ) : null}
-              <span>{String(index + 1).padStart(2, "0")}</span>
               <strong>{copy.campaign.items[index].name}</strong>
               <small>{copy.campaign.items[index].role}</small>
               <ArrowRight />
@@ -629,9 +625,6 @@ function WorkflowVisual({
           <span>{visual.captions}</span>
           <span>{visual.noWatermark}</span>
         </div>
-        <button type="button">
-          {visual.download} <ArrowUpRight />
-        </button>
       </div>
     </div>
   );
@@ -674,7 +667,6 @@ function WorkflowItem({
     >
       <span>{String(index + 1).padStart(2, "0")}</span>
       <div>
-        <small>{step.eyebrow}</small>
         <h3>{step.title}</h3>
         <p>{step.body}</p>
       </div>
@@ -694,7 +686,6 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
       aria-labelledby="workflow-title"
     >
       <div className={styles.workflowHeading}>
-        <p>{copy.workflow.eyebrow}</p>
         <h2 id="workflow-title">{copy.workflow.title}</h2>
         <p>{copy.workflow.body}</p>
       </div>
@@ -769,7 +760,6 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
         {WORKFLOW.map((item, index) => (
           <article key={item.id}>
             <span>{String(index + 1).padStart(2, "0")}</span>
-            <small>{copy.workflow.steps[index].eyebrow}</small>
             <h3>{copy.workflow.steps[index].title}</h3>
             <p>{copy.workflow.steps[index].body}</p>
             <div className={styles.mobileWorkflowVisual}>
@@ -859,7 +849,7 @@ function StateContent({
         <p>{copy.ready.body}</p>
       </div>
       <Link href={resultHref}>
-        {copy.ready.action} <ArrowUpRight />
+        {copy.ready.action}
       </Link>
     </div>
   );
@@ -886,7 +876,6 @@ function ReliabilitySection({
     >
       <div className={styles.strictStatement}>
         <Reveal>
-          <p>{copy.eyebrow}</p>
           <h2 id="strict-title">{copy.title}</h2>
         </Reveal>
         <Reveal delay={0.08}>
@@ -975,7 +964,6 @@ function FaqSection() {
       aria-labelledby="faq-title-v6"
     >
       <div className={styles.faqHeading}>
-        <p>{copy.eyebrow}</p>
         <h2 id="faq-title-v6">{copy.title}</h2>
       </div>
       <div className={styles.faqList}>
@@ -992,7 +980,6 @@ function FaqSection() {
             }}
           >
             <summary>
-              <span>{String(index + 1).padStart(2, "0")}</span>
               <strong>{item.q}</strong>
               <ChevronDown />
             </summary>
@@ -1024,18 +1011,14 @@ function ClosingSection({
         className={styles.closingSection}
         aria-labelledby="closing-title-v6"
       >
-        <div className={styles.closingTexture} aria-hidden="true" />
-        <div className={styles.closingCopy}>
-          <span>{copy.closing.eyebrow}</span>
-          <h2 id="closing-title-v6">{copy.closing.title}</h2>
-        </div>
+        <h2 id="closing-title-v6">{copy.closing.title}</h2>
         <div className={styles.closingAction}>
           <p>
             <strong>{copy.closing.price}</strong>
             <span>{copy.closing.perMonth}</span>
           </p>
           <Link href={startHref}>
-            {copy.closing.cta} <ArrowUpRight />
+            {copy.closing.cta}
           </Link>
           <small>{copy.closing.note}</small>
         </div>
