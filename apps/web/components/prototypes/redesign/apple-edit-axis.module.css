@@ -275,7 +275,8 @@
 .heroCopy {
   position: absolute;
   z-index: 6;
-  top: clamp(132px, 18vh, 180px);
+  /* 162 px on a laptop's full screen, less when the browser takes its share: the offer stays above the strip. */
+  top: clamp(88px, calc(32vh - 126px), 180px);
   left: max(42px, calc((100vw - 1420px) / 2));
   width: min(41vw, 565px);
 }
@@ -599,6 +600,13 @@
 
 .dragPrompt[data-hidden] {
   opacity: 0;
+}
+
+/* On a short screen it would lie on the offer, and the strip says the same. */
+@media (max-height: 800px) and (min-width: 761px) {
+  .dragPrompt {
+    display: none;
+  }
 }
 
 .timelineDock {

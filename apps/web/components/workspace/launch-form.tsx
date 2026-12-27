@@ -141,7 +141,7 @@ function LinkForm({
   return (
     <form onSubmit={handleSubmit} noValidate aria-label={t("ws.launch.name")}>
       {/* The button stands at the end of the last link, where the hand already is. */}
-      <div className="grid items-end gap-x-2 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-2 gap-y-3 md:grid-cols-[minmax(0,1fr)_auto]">
         {links.map((link, index) => {
           const id = `${formId}-link-${index}`;
           return (
