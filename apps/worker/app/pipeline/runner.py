@@ -112,6 +112,7 @@ from .failures import (
     network_down,
     provider_unavailable,
     source_blocked,
+    storage_down,
 )
 from .ffmpeg import (
     FFmpegError,
@@ -401,7 +402,8 @@ async def _end_attempt(
     if cause is not None:
         away = provider_unavailable(cause) or network_down(cause) or connection_lost(cause)
         # A stalled download already took a quarter of an hour: not three times.
-        restart = away or (source_blocked(cause) and not download_timed_out(cause))
+        restart = (away or storage_down(cause)
+                   or (source_blocked(cause) and not download_timed_out(cause)))
         # Our bill is unpaid, or nobody answers us at all: no video could be made meanwhile,
         # and this one does not pay for it with an attempt.
         counted = not (away and (account_refused(cause) or not await provider_answers()))

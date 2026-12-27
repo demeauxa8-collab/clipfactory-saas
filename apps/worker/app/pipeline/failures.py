@@ -6,6 +6,8 @@ from collections.abc import Iterator
 
 import asyncpg
 import httpx
+from boto3.exceptions import S3UploadFailedError
+from botocore.exceptions import BotoCoreError
 
 from ..providers import ProviderError
 
@@ -81,3 +83,9 @@ def connection_lost(exc: BaseException) -> bool:
         )
         for cause in _causes(exc)
     )
+
+
+def storage_down(exc: BaseException) -> bool:
+    """Our storage did not take a file, after all the tries of its own library. The clip is made:
+    the next attempt finds every answer in the memory of the job, and renders it again."""
+    return any(isinstance(cause, (BotoCoreError, S3UploadFailedError)) for cause in _causes(exc))
