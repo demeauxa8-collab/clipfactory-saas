@@ -1111,24 +1111,28 @@
                   "label": "Content Rewards, trouver des clippeurs",
                   "href": "https://contentrewards.com/articles/how-to-hire-clippers",
                   "read": "2026-12-27"
-                },
-                {
-                  "label": "Content Rewards, questions fréquentes",
-                  "href": "https://contentrewards.com/faqs",
-                  "read": "2026-12-27"
                 }
               ]
             },
             {
               "ol": [
-                "**Pose le budget :** 1 000 $ au moins. La plateforme prend 10 % sur ce que tu verses, et des frais de paiement s’ajoutent.",
+                "**Pose le budget :** 1 000 $ au moins. À chaque clip payé, la plateforme y prend 10 %. Des frais de paiement s’ajoutent au départ.",
                 "**Règle le tarif, le minimum et le plafond**, puis publie. La campagne apparaît dès que ton paiement est passé.",
                 "**Laisse les clippeurs poster** sur leurs comptes. Ils t’envoient le lien de chaque clip.",
                 "**Relis chaque clip sous sept jours.** Rien n’est accepté tout seul, et un refus s’appuie sur une ligne du brief.",
                 "**Au bout d’une semaine, repère les meilleurs**, et propose-leur un prix au clip ou au mois."
               ]
             },
-            "Tu arrêtes avant la fin ? L’argent qui n’a pas servi se redemande, et il revient en cinq à sept jours ouvrés."
+            {
+              "p": "Tu arrêtes avant la fin ? L’argent qui n’a pas servi se redemande, et il revient en cinq à sept jours ouvrés.",
+              "src": [
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-27"
+                }
+              ]
+            }
           ]
         },
         {

@@ -50,12 +50,14 @@ export const guidePath = (slug: string) => `/guides/${slug}`;
 
 export type SiteRouteKey = keyof typeof SITE_ROUTES;
 
-/** The day the facts of a page were last read over. The page shows it, and the sitemap gives the same one. */
+/** The day the facts of a product page were last read over. The page shows it, and the sitemap gives the same one. */
 export const PAGES_UPDATED = {
   how: "2026-12-27",
+  who: "2026-12-27",
   pricing: "2026-12-27",
   compare: "2026-12-27",
   faq: "2026-12-27",
+  about: "2026-12-27",
 } as const satisfies Partial<Record<SiteRouteKey, string>>;
 export type DatedPage = keyof typeof PAGES_UPDATED;
 export type SeoRouteKey = keyof typeof SEO_ROUTES;
