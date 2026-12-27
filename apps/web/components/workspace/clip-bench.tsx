@@ -355,7 +355,7 @@ export function ClipBench({
         {state === "kept" ? (
           <div className="sticky bottom-0 z-20 flex gap-2 border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] @min-[960px]:hidden">
             <div className="min-w-0 flex-1">{file}</div>
-            {next}
+            {next ? <div className="flex shrink-0">{next}</div> : null}
           </div>
         ) : null}
       </main>
