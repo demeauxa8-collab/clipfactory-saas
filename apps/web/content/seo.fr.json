@@ -7,7 +7,7 @@
     },
     "card": {
       "title": "Ce que fait un outil de clipping IA",
-      "text": "Une histoire montée de deux façons, le partage du travail, et les ratés que tu verras un jour."
+      "text": "{{#twoVersions}}Une histoire montée de deux façons{{/twoVersions}}{{^twoVersions}}Un clip du début à la fin{{/twoVersions}}, le partage du travail, et les ratés que tu verras un jour."
     },
     "publishedIso": "2026-12-21",
     "updatedIso": "2026-12-26",

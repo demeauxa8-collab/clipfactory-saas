@@ -8,6 +8,7 @@
 import { useState, type CSSProperties } from "react";
 
 import type { VersusDemoCopy } from "@/content/article";
+import { LIVE } from "@/content/launch";
 import type { SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import { costOf, crossing, given, VIDEO, type Month } from "@/lib/versus";
@@ -97,12 +98,16 @@ export function VersusDemo({ copy, locale }: { copy: VersusDemoCopy; locale: Sit
             </h3>
             {cheaper ? <p className={s.cost}>{money(cost.ours)}</p> : null}
             <div className={s.frames} aria-hidden="true">
-              {times(copy.most).map((i) => (
-                <span key={i} className={s.pair}>
-                  <i data-state={i < clips ? "kept" : "none"} />
-                  <i data-state={i < clips ? "sure" : "none"} />
-                </span>
-              ))}
+              {times(copy.most).map((i) =>
+                LIVE.twoVersions ? (
+                  <span key={i} className={s.pair}>
+                    <i data-state={i < clips ? "kept" : "none"} />
+                    <i data-state={i < clips ? "sure" : "none"} />
+                  </span>
+                ) : (
+                  <i key={i} data-state={i < clips ? "kept" : "none"} />
+                ),
+              )}
             </div>
             <p className={s.gives}>{(clips > 1 ? copy.ours.clips.many : copy.ours.clips.one).replace("{count}", String(clips))}</p>
             <p>{month(copy.ours, ours, clips)}</p>
