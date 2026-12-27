@@ -112,6 +112,8 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
               id={id}
               value={message}
               onChange={(event) => write(event.target.value)}
+              // What was kept goes on where it stopped.
+              onFocus={({ currentTarget: { value }, currentTarget }) => currentTarget.setSelectionRange(value.length, value.length)}
               placeholder={t("ws.report.example")}
               maxLength={REPORT_MAX}
               readOnly={status === "sending"}
