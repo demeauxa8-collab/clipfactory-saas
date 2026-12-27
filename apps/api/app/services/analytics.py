@@ -5,12 +5,16 @@ Design rules:
 - Analytics must NOT add latency. Domain events are scheduled fire-and-forget on
   their own connection, never inside a domain transaction.
 - PostHog is an optional mirror: a no-op unless POSTHOG_API_KEY is set.
+- What one account writes in a day is bounded: past it, its requests still work and
+  are no longer counted.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+from collections import Counter
+from time import monotonic
 from typing import Any
 
 import asyncpg
@@ -23,6 +27,27 @@ log = structlog.get_logger()
 
 # Keep a strong ref to in-flight background tasks so they are not GC'd mid-flight.
 _background: set[asyncio.Task[Any]] = set()
+
+MOST_A_DAY = 2000  # lines of one account; a long day of work makes a few hundred
+
+
+class Seen:
+    """How many times a thing came in the current period. In memory: one process answers."""
+
+    def __init__(self, seconds: int) -> None:
+        self.seconds = seconds
+        self.period = -1
+        self.times: Counter[Any] = Counter()
+
+    def again(self, thing: Any) -> int:
+        if (period := int(monotonic() // self.seconds)) != self.period:
+            self.times.clear()
+            self.period = period
+        self.times[thing] += 1
+        return self.times[thing]
+
+
+_lines = Seen(seconds=86_400)  # by account
 
 
 def fire_and_forget(coro: Any) -> None:
@@ -87,6 +112,9 @@ async def track_with_pool(
     **kwargs: Any,
 ) -> None:
     """Acquire a short-lived connection and record one event. Best-effort."""
+    user_id = kwargs.get("user_id")
+    if user_id and _lines.again(user_id) > MOST_A_DAY:
+        return
     try:
         async with pool.acquire() as conn:
             await record_event(conn, event_name=event_name, **kwargs)

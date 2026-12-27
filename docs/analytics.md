@@ -27,6 +27,8 @@ Worker         ── pipeline stage events ──────┘        │
 - Analytics **never adds latency** — events are scheduled fire-and-forget on their own
   DB connection, never inside a domain transaction.
 - **No raw PII** in `analytics_events`: we store `user_id` (FK) but never email/name.
+- Analytics **stays small** — the API writes at most 2,000 lines a day for one account, and
+  nothing for somebody who is not signed in. An event of the site holds 4,000 letters at most.
 
 ## Event taxonomy
 
@@ -38,7 +40,7 @@ Worker         ── pipeline stage events ──────┘        │
 | `job_submit_clicked` | web | `campaign_id`, `target_clip_count` |
 | `clip_download_clicked` | web | `clip_id` |
 | `clip_feedback_clicked` | web | `clip_id`, `kind` |
-| `api_request` | api | `method`, `route` (template), `status` — **auto on every call** |
+| `api_request` | api | `method`, `route` (template), `status` — **auto**, once an hour for each account, route and status: who uses what, not how many calls |
 | `job_created` | api | `job_id`, `campaign_id`, `target_clip_count`, `source_host` |
 | `campaign_created` | api | `campaign_id`, `niche`, `tone` |
 | `checkout_started` | api | `plan_code` |
