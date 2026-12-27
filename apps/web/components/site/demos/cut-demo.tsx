@@ -129,7 +129,8 @@ export function CutDemo({ copy }: { copy: CutDemoCopy }) {
           ))}
         </div>
 
-        <div className={s.timeline}>
+        {/* It holds to the foot of the screen on a phone, where the start bar would cover the two handles: marked, the bar steps aside. */}
+        <div className={s.timeline} data-start="">
           <div className={s.reading}>
             <p className={s.length}>
               <strong>{length} s</strong>
