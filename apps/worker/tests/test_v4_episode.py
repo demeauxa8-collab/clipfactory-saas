@@ -30,6 +30,9 @@ def test_the_measures_become_what_the_editor_reads(plans):
     assert m.speaker(5.0, 6.0) == ONE
     assert m.cameras[shot.camera] != shot.camera, "a camera is told by what it shows"
     assert {face.who for face in m.faces} == {ONE, TWO}
+    assert {(s.start, s.scene) for s in m.shots} == {
+        (raw["from"], raw.get("scene")) for raw in plans["shots"]}
+    assert {face.scene for face in m.faces} == {m.shot_at(5.0).scene} != {None}
     assert all(face.crop.most >= face.crop.zoom and face.eyes for face in m.faces)
     assert [(s.what, s.silent) for s in m.sounds] == [("un silence", True), ("un rire", False)]
     assert m.units and m.gaps.seconds(0) >= 0

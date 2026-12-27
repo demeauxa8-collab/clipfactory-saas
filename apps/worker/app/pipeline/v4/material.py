@@ -31,7 +31,9 @@ SHARPEST = 2.2  # a frame closer than this is blurred on a phone, unless the map
 FRAME = 81 / 256  # width of a 9:16 frame in a 16:9 picture, at zoom 1
 HEAD = 0.7  # of the width of the tightest frame of a face: the head and its hair
 GLIMPSE = 0.1  # seconds: a place taken for less than this does not decide of a frame
+SAME_MOMENT = 30.0  # seconds: how long a voice may go on over inserted pictures
 Spans = tuple[tuple[int, int], ...]  # the runs of words a clip may use, inclusive
+NOBODY = ("", "?", "les deux")  # who speaks, when the map does not hear one known person
 _ENDS = ".?!…"
 
 
@@ -122,6 +124,7 @@ class Shot:
     titles: Times = ()  # while the show has its own text on the picture
     rows: tuple[Row, ...] = ()  # what is written in a picture of nobody
     away: dict[str, dict[str, Times]] = field(default_factory=dict)  # who -> size -> out of frame
+    scene: int | None = None  # one for all the cameras of a place at a moment; None: unknown
 
     def places(self, start: float, end: float) -> list[Shot | Part]:
         """Where people sit during a stretch of the shot, in order."""
@@ -160,6 +163,7 @@ class Face:
     talks: bool = False  # the mouth moves: only good for a very short shot
     peak: float | None = None  # the exact frame to open on, or to freeze
     writing: bool | None = None  # letters can be read in it; None: nobody looked
+    scene: int | None = None  # where it was filmed, as for a shot
 
 
 @dataclass(frozen=True)
@@ -194,6 +198,7 @@ class Material:
         self._heard = [sound.start for sound in self.sounds]
         self._turns = [turn[0] for turn in self.turns]
         self._names = _names(self)
+        self._seen = {(who, s.scene) for s in self.shots if s.scene is not None for who in s.crops}
 
     # --- pictures
 
@@ -205,6 +210,32 @@ class Material:
     def shot_at(self, t: float) -> Shot | None:
         i = bisect_right(self._starts, t + 1e-6) - 1
         return self.shots[i] if i >= 0 else None
+
+    def scenes(self, spans: Spans) -> set[int] | None:
+        """Where the people heard in these passages are while they speak: somebody filmed there
+        hears them, and nobody else does. None when nobody can tell."""
+        words = self.transcript.words
+        voices = {
+            (who, shot.start): (who, shot, word.start)
+            for a, b in spans
+            for word in words[a : b + 1]
+            if (who := self.speaker(word.start, word.end)) not in NOBODY
+            and (shot := self.shot_at(word.start + 0.05))
+            and shot.scene is not None
+        }
+        places = {self._scene_of(who, shot, t) for who, shot, t in voices.values()}
+        return places - {None} if voices else None
+
+    def _scene_of(self, who: str, shot: Shot, t: float) -> int | None:
+        """The scene of somebody who is heard at `t`. The picture may be of something else for a
+        while, laid over their voice: it is then the nearest one where they are seen."""
+        if (who, shot.scene) in self._seen:
+            return shot.scene
+        seen = [s for s in self.shots if s.scene is not None and who in s.crops]
+        gap, scene = min(
+            ((max(s.start - t, t - s.end), s.scene) for s in seen), default=(math.inf, None)
+        )
+        return scene if gap <= SAME_MOMENT else None
 
     def camera_cuts(self, start: float, end: float) -> list[float]:
         return [s for s in self._starts if start + 1e-6 < s < end - 1e-6]
@@ -472,4 +503,5 @@ def shot_from(raw: dict[str, Any], cameras: dict[str, Any]) -> Shot:
             who: {size: _times(spans) for size, spans in own.items()}
             for who, own in by_person(raw.get("sort"), (*SIZES, "titled")).items()
         },
+        scene=raw.get("scene"),
     )

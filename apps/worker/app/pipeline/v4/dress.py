@@ -18,7 +18,7 @@ from typing import Any
 from ..editorial import BRIEF_IS_DATA, USER_SUFFIX
 from .campaign import KNOWN_FACES
 from .cut import Cut
-from .material import SIZES, Face, Material, Shot, Spans
+from .material import NOBODY, SIZES, Face, Material, Shot, Spans
 from .voice import Voice, whole
 
 MOVES = ("still", "push", "pull", "punch")
@@ -51,7 +51,7 @@ CE QUI COMPTE. Ce sont les mots qui font percer. L'image est là pour qu'on n'en
 
 {stars}L'IMAGE : "pictures", dans l'ordre. Chaque image commence à "at" et dure jusqu'à la suivante ; la première est à "1".
 - "at" : un numéro de mot ("12") ou de silence ("S1"), avec un décalage en secondes si besoin ("S1+0.8", "12-0.2").
-- "show" : "live" (ce que la caméra filme à cet instant de la voix) ou une image de la banque ("E04", "R02", "I07"). La banque dit ce que chaque visage ressent et où il ne faut jamais le mettre : un sourire sous une phrase cruelle fait passer pour une moquerie, un visage grave sous une blague tue la blague. Chaque image de la banque ne sert qu'une fois.
+- "show" : "live" (ce que la caméra filme à cet instant de la voix) ou une image de la banque ("E04", "R02", "I07"). La banque dit ce que chaque visage ressent et où il ne faut jamais le mettre : un sourire sous une phrase cruelle fait passer pour une moquerie, un visage grave sous une blague tue la blague. Chaque image de la banque ne sert qu'une fois. Une banque vide : tout se monte en "live".
 - "who" : la personne à cadrer. "size" : "wide" | "medium" | "close".
 - "move" : "still" | "push" (se rapproche doucement : la tension monte) | "pull" (s'éloigne doucement : on découvre, on relâche) | "punch" (l'image claque sur la coupe).
 - "look" : "none" | "bw" (noir et blanc) | "alarm" (lumière rouge qui tourne). "enter" : "cut" | "flash" (éclair blanc). "freeze" : true fige l'image.{mirror}
@@ -151,16 +151,24 @@ def _away(m: Material, spans: Spans) -> Callable[[Face], float]:
     return lambda face: min(max(0.0, a - face.end, face.start - b) for a, b in places)
 
 
+def _there(m: Material, spans: Spans) -> Callable[[Shot | Face], bool]:
+    """Is whoever is filmed there where the clip is said? Around a table everybody hears everybody.
+    In a video that moves about, a silent face of another place listens to nothing of this."""
+    scenes = m.scenes(spans)
+    return lambda filmed: scenes is None or filmed.scene is None or filmed.scene in scenes
+
+
 def deal(m: Material, clips: Mapping[str, Spans]) -> dict[str, list[Face]]:
     """The pictures each clip of a batch may use. The faces that stop a thumb are dealt like cards,
     the best first: whoever watches two clips of one episode never sees the same one twice."""
     left = [face for face in m.faces if face.stop >= STOPS_A_THUMB]
     hands: dict[str, list[Face]] = {name: [] for name in clips}
     away = {name: _away(m, spans) for name, spans in clips.items()}
+    there = {name: _there(m, spans) for name, spans in clips.items()}
     for _ in range(STRONG):
         for name, hand in hands.items():
-            if left:
-                hand.append(min(left, key=lambda f: (-f.stop, away[name](f))))
+            if mine := [face for face in left if there[name](face)]:
+                hand.append(min(mine, key=lambda f: (-f.stop, away[name](f))))
                 left.remove(hand[-1])
     others = {n: {f.id for k, hand in hands.items() if k != n for f in hand} for n in hands}
     undealt = {face.id for face in left}  # more strong faces than hands hold: shown by nobody
@@ -176,15 +184,17 @@ def bank(
     never: Collection[str] = (),
     near: int = NEAR,
 ) -> list[Face]:
-    """Pictures for one clip: the ones that stop a thumb anywhere in the episode (`best`, when they
-    were shared out), then the faces nearest to its passages, then listening shots when nobody
-    chose faces by hand. `never`: the faces of the other clips."""
-    away = _away(m, spans)
+    """Pictures for one clip, all of people who are where it is said: the ones that stop a thumb
+    anywhere in the episode (`best`, when they were shared out), then the faces nearest to its
+    passages, then listening shots when nobody chose faces by hand. `never`: the faces of the other
+    clips."""
+    away, there = _away(m, spans), _there(m, spans)
+    faces = [f for f in m.faces if there(f)]
     if best is None:
-        strongest = (f for f in m.faces if f.stop >= STOPS_A_THUMB)
+        strongest = (f for f in faces if f.stop >= STOPS_A_THUMB)
         best = sorted(strongest, key=lambda f: (-f.stop, away(f)))[:STRONG]
     best = list(best)
-    calm = [f for f in m.faces if f not in best and f.id not in never and not f.talks]
+    calm = [f for f in faces if f not in best and f.id not in never and not f.talks]
     # as many of each person: a clip needs somebody to look at when the other one speaks
     people_ = sorted({f.who for f in calm})
     close: list[Face] = []
@@ -196,7 +206,7 @@ def bank(
     listening = []
     films = Counter(shot.camera for shot in m.shots)
     for n, shot in enumerate(m.shots):
-        if shot.end - shot.start < 1.0 or shot.speaks in ("", "?", "les deux"):
+        if shot.end - shot.start < 1.0 or shot.speaks in NOBODY or not there(shot):
             continue
         if films[shot.camera] < 2:  # seen once: a picture the show inserted, nobody listens there
             continue
@@ -214,6 +224,7 @@ def bank(
                     f"écoute{', ' + shot.note if shot.note else ''}"
                     f"{'' if alone else ' (plan large recadré)'}",
                     crop,
+                    scene=shot.scene,
                 )
             )
     listening.sort(key=lambda f: ("recadré" in f.what, away(f)))

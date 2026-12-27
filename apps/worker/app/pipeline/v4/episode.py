@@ -80,6 +80,7 @@ def _face(raw: Mapping[str, Any]) -> Face:
         talks=bool(raw.get("talks")),
         peak=raw.get("peak"),
         writing=raw.get("ecrit"),
+        scene=raw.get("scene"),
     )
 
 
