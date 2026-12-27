@@ -53,6 +53,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   clip_not_found: "errors.codes.clip_not_found",
   job_not_found: "errors.codes.job_not_found",
   not_waiting: "errors.codes.not_waiting",
+  too_many_reports: "errors.codes.too_many_reports",
 };
 
 const SESSION_CODES = new Set([

@@ -3,6 +3,7 @@
 import { RotateCcwIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { ButtonLink, Notice } from "@/components/workspace/parts";
+import { ReportProblem } from "@/components/workspace/report-problem";
 import { Button } from "@/components/workspace/ui/button";
 import { useLaunch } from "@/components/workspace/use-launch";
 import { useI18n } from "@/lib/i18n/client";
@@ -12,7 +13,7 @@ import type { Video } from "@/lib/workspace/queries";
 
 type FailedVideo = Pick<
   Video,
-  "campaign_id" | "source_url" | "status" | "target_clip_count" | "look" | "error_code" | "error_message"
+  "id" | "campaign_id" | "source_url" | "status" | "target_clip_count" | "look" | "error_code" | "error_message"
 >;
 
 /** Sends the same video again, as it was asked for the first time. */
@@ -89,6 +90,11 @@ export function VideoFailure({
               {t("common.seePlans")}
             </ButtonLink>
           ) : null}
+          {canceled ? null : (
+            <ReportProblem subject={{ jobId: video.id, error: `${code} ${copy.title}` }}>
+              <Button variant="outline">{t("ws.report.open")}</Button>
+            </ReportProblem>
+          )}
         </>
       }
     >

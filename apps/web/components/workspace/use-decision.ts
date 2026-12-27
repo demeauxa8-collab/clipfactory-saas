@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/workspace/refresh";
 import { track } from "@/lib/analytics";
 import { apiFetch } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -11,7 +11,7 @@ import { decisionOf, type ClipDetail, type Decision, type Vote } from "@/lib/wor
 /** The one decision about a clip: keep a version of it, or none. Shown at once, taken back if the save fails. */
 export function useDecision(clip: ClipDetail) {
   const { t } = useI18n();
-  const router = useRouter();
+  const refresh = useRefresh();
   const [decision, setDecision] = React.useState(() => decisionOf(clip));
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -24,7 +24,7 @@ export function useDecision(clip: ClipDetail) {
     setDecision(next);
     try {
       await send();
-      router.refresh();
+      refresh();
       return true;
     } catch (caught) {
       setDecision(before);
