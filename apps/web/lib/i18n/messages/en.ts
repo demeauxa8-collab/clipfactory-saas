@@ -566,7 +566,7 @@ export const en: Messages = {
         inTurn: "Videos in a row",
       },
       pace: { trial: "A trial", starter: "About 3 a week", pro: "More than one a day" },
-      both: "In both, you get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
+      both: "You get MP4 files without our name, and your videos go one after the other. A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}.",
       terms:
         "Secure payment by Stripe, invoices in your name or your company's. Cancel whenever you want. Under 18? A parent has to choose the plan and pay.",
       choose: "Choose",
@@ -746,7 +746,7 @@ export const en: Messages = {
       trial_used: "Your trial video has already been used.",
       trials_full:
         "Today's free trials are all taken. A place opens on {when}. With a plan, you start right away.",
-      trials_closed: "Free trials are closed for the moment. With a plan, you start right away.",
+      trials_closed: "Free trials are closed for the moment. Your free clip is still yours, come back soon.",
       upgrade_required: "Downloads come with the paid plans. The preview stays free.",
       clip_count_exceeded: "Your plan allows {count} clips per video at most.",
       concurrent_jobs_exceeded:

@@ -46,7 +46,8 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   video_too_long: "errors.codes.video_too_long",
   subscription_exists: "errors.codes.subscription_exists",
   plan_unavailable: "errors.codes.plan_unavailable",
-  billing_unavailable: "errors.codes.billing_unavailable",
+  // No payment is set up here yet: waiting a few minutes changes nothing.
+  billing_unavailable: "errors.codes.plan_unavailable",
   billing_provider_unavailable: "errors.codes.billing_unavailable",
   customer_not_found: "errors.codes.customer_not_found",
   clip_not_found: "errors.codes.clip_not_found",
