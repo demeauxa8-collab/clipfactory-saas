@@ -45,6 +45,8 @@ test("a plan that is not open is announced, never offered", () => {
   const offered = planOffers().map(({ name, price }) => [name, price]);
   const open = [PLANS.starter, PLANS.pro].filter((plan) => plan.open).map(({ name, price }) => [name, String(price)]);
   assert.deepEqual(offered, open);
+  for (const offer of planOffers(undefined, false)) assert.ok(!("availability" in offer), "nothing is in stock while payments are closed");
+  for (const offer of planOffers(undefined, true)) assert.ok("availability" in offer);
 
   const opened = siteFacts("fr", { ...PLANS, pro: { ...PLANS.pro, open: true } });
   assert.equal(siteFacts("fr").proOpen, PLANS.pro.open);
