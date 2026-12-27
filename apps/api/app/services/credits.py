@@ -20,11 +20,13 @@ async def insert_ledger(
     job_id: str | None = None,
     subscription_id: str | None = None,
     note: str | None = None,
+    stripe_invoice_id: str | None = None,
 ) -> None:
     await conn.execute(
         """
-        insert into credit_ledger (user_id, delta, reason, job_id, subscription_id, note)
-        values ($1, $2, $3, $4, $5, $6)
+        insert into credit_ledger
+          (user_id, delta, reason, job_id, subscription_id, note, stripe_invoice_id)
+        values ($1, $2, $3, $4, $5, $6, $7)
         """,
         user_id,
         delta,
@@ -32,4 +34,5 @@ async def insert_ledger(
         job_id,
         subscription_id,
         note,
+        stripe_invoice_id,
     )

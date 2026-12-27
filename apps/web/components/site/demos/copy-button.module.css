@@ -1,0 +1,59 @@
+button.copy[type="button"] {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--color-input);
+  border-radius: var(--radius-action);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+button.copy:hover {
+  background: var(--color-muted);
+}
+
+button.copy:active {
+  transform: scale(0.98);
+}
+
+button.copy:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.copy svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.labels {
+  display: grid;
+  text-align: left;
+}
+
+.labels > span {
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+
+.labels > [data-on] {
+  visibility: visible;
+}
+
+.said {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0 0 0 0);
+}

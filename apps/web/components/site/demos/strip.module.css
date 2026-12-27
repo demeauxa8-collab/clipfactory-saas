@@ -1,0 +1,133 @@
+/* Blue is the only colour on the strip and it means one thing: what counts. */
+
+.wrap {
+  padding-top: 24px;
+}
+
+.strip {
+  position: relative;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.strip[data-held] {
+  cursor: grabbing;
+}
+
+.lit {
+  position: absolute;
+  inset: 0 calc((100 - var(--to)) * 1%) 0 calc(var(--from) * 1%);
+  border-block: 2px solid var(--blue);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  pointer-events: none;
+}
+
+.grip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--at) * 1%);
+  width: 0;
+}
+
+.handle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: -22px;
+  display: grid;
+  width: 44px;
+  place-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.handle::before {
+  width: 10px;
+  height: 100%;
+  border-radius: var(--radius-action);
+  background: var(--grip, var(--blue));
+  content: "";
+}
+
+.handle::after {
+  position: absolute;
+  width: 2px;
+  height: 16px;
+  border-radius: var(--radius-action);
+  background: var(--color-action-foreground);
+  content: "";
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+.handle:focus-visible::before {
+  outline: 2px solid var(--lit);
+  outline-offset: 2px;
+}
+
+.chip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--grip, var(--blue));
+  color: var(--color-action-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.ruler {
+  position: relative;
+  height: 20px;
+  margin-top: 8px;
+  color: var(--color-muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.ruler span {
+  position: absolute;
+  top: 0;
+  padding-top: 8px;
+  white-space: nowrap;
+}
+
+.ruler span::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 4px;
+  background: var(--color-tick);
+  content: "";
+}
+
+/* A mark at the very end reads inwards, so it never leaves the panel. */
+.ruler [data-end] {
+  transform: translateX(-100%);
+}
+
+.ruler [data-end]::before {
+  right: 0;
+  left: auto;
+}
+
+/* On a phone the last two marks would touch: the end keeps its number, the one before keeps its tick. */
+@media (max-width: 479px) {
+  .ruler span:has(+ [data-end]) {
+    color: transparent;
+  }
+}

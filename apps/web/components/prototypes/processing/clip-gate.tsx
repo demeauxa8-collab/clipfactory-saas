@@ -10,6 +10,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { PLANS } from "@/content/plans";
+
 import styles from "./clip-gate.module.css";
 
 type ClipGateProps = {
@@ -173,8 +175,8 @@ export function ClipGate({
           </DialogDescription>
 
           <div className={styles.price}>
-            <strong>29€</strong>
-            <span>per month · 300 credits included</span>
+            <strong>€{PLANS.starter.price}</strong>
+            <span>per month · {PLANS.starter.clips} clips included</span>
           </div>
 
           <ul className={styles.reasons}>

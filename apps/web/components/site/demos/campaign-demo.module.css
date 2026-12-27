@@ -1,0 +1,201 @@
+.table {
+  display: grid;
+}
+
+.sheet {
+  padding: 12px 20px 28px;
+}
+
+.facts {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  font-size: 1rem;
+}
+
+.facts p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+}
+
+.facts p span {
+  color: var(--color-muted-foreground);
+  line-height: 1.35;
+}
+
+.facts strong {
+  flex: none;
+  font-weight: 600;
+}
+
+.facts a {
+  justify-self: start;
+  padding: 4px 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.facts a:hover {
+  color: var(--lit);
+}
+
+/* In ink: what the line above names, the money already paid out. */
+.budget {
+  display: block;
+  overflow: hidden;
+  height: 8px;
+  border-radius: var(--radius-action);
+  background: var(--off);
+}
+
+.budget i {
+  display: block;
+  height: 100%;
+  background: var(--color-foreground);
+}
+
+.edited {
+  margin: 24px 0 0;
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.result {
+  display: grid;
+  align-content: space-between;
+  gap: 28px;
+  padding: 28px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.limits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 0;
+}
+
+.limits dt {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+}
+
+.limits dd {
+  margin: 8px 0 0;
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.limits small {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.verdict {
+  display: grid;
+  min-height: 3.9em;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 500;
+  letter-spacing: -0.008em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.verdict svg {
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  color: var(--color-destructive);
+  stroke-width: 2.2;
+}
+
+.verdict[data-ok="true"] svg {
+  color: var(--color-ok);
+}
+
+.scale {
+  padding: 20px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.scale > p {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  overflow: hidden;
+  align-items: center;
+  padding-left: 16px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.zone[data-paid] {
+  color: var(--lit);
+  font-weight: 600;
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: 420px minmax(0, 1fr);
+    grid-template-areas: "sheet result" "scale scale";
+  }
+  .sheet {
+    grid-area: sheet;
+    padding: 20px 32px 32px;
+  }
+  .result {
+    grid-area: result;
+    padding: 36px 44px 32px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .limits dd {
+    margin-top: 12px;
+  }
+  .verdict {
+    font-size: 1.25rem;
+    letter-spacing: -0.012em;
+  }
+  .scale {
+    display: grid;
+    grid-template-columns: 116px minmax(0, 1fr);
+    align-items: center;
+    gap: 24px;
+    grid-area: scale;
+    padding: 12px 44px 20px 32px;
+  }
+  .scale > p {
+    margin: 0;
+  }
+}
+
+/* Too narrow for words in the outer zones: the ruler and the verdict say it. */
+@media (max-width: 599px) {
+  .zone:not([data-paid]) {
+    font-size: 0;
+  }
+}

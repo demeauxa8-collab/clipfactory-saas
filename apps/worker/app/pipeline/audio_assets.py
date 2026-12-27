@@ -13,10 +13,12 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 MANIFEST_VERSION = 1
+SFX_PACK = Path(__file__).resolve().parents[1] / "assets" / "sfx"
 AssetKind = Literal["music", "sfx"]
 
 # Deliberately stricter than a filesystem name.  IDs are safe to log, expose to
@@ -365,3 +367,12 @@ def load_audio_asset_manifest(
     except json.JSONDecodeError as exc:
         raise AudioAssetError("audio asset manifest is not valid JSON") from exc
     return parse_audio_asset_manifest(document, asset_root=asset_root)
+
+
+@lru_cache(maxsize=1)
+def shipped_sfx_pack() -> AudioAssetRegistry:
+    """The sound effects delivered with the worker, every file checked once."""
+    registry = load_audio_asset_manifest(SFX_PACK / "manifest.json", asset_root=SFX_PACK)
+    for item in registry.llm_catalog():
+        registry.resolve(str(item["id"]))
+    return registry

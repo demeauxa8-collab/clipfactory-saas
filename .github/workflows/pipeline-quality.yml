@@ -6,7 +6,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ['apps/worker/**', 'apps/api/**', 'db/**', 'tests/integration/**', '.github/workflows/pipeline-quality.yml']
+    paths: ['apps/worker/**', 'apps/api/**', 'apps/web/**', 'db/**', 'tests/integration/**', '.github/workflows/pipeline-quality.yml']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       matrix:
         app: [worker, api]
@@ -52,17 +52,25 @@ jobs:
           python -m pip install uv==0.11.11
           uv venv apps/${{ matrix.app }}/.venv --python 3.11
           uv pip sync --python apps/${{ matrix.app }}/.venv/bin/python apps/${{ matrix.app }}/requirements.lock
+      # The tests compare films picture by picture and sound sample by sample: they need the ffmpeg
+      # of the product, 9 or later, from Homebrew as on the Mac. Ubuntu's 8.0 cuts sound elsewhere.
+      # The complete formula: the short one no longer draws text.
       - name: Install media tools
         if: matrix.app == 'worker'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core
+          /home/linuxbrew/.linuxbrew/bin/brew install --quiet ffmpeg-full
+          full=$(/home/linuxbrew/.linuxbrew/bin/brew --prefix ffmpeg-full)
+          sudo ln -sf "$full/bin/ffmpeg" "$full/bin/ffprobe" /usr/local/bin/
+          ffmpeg -version
       - name: Worker lint and regression tests
         if: matrix.app == 'worker'
         run: |
           apps/worker/.venv/bin/ruff check apps/worker/app apps/worker/tests apps/worker/scripts/benchmark_clipping.py apps/worker/scripts/golden_*.py tests/integration
           apps/worker/.venv/bin/python -m pytest apps/worker/tests -q
-      - name: API admission lint
+      - name: API lint
         if: matrix.app == 'api'
-        run: apps/api/.venv/bin/ruff check apps/api/app/services/jobs.py apps/api/app/routers/jobs.py apps/api/app/routers/clips.py
+        run: apps/api/.venv/bin/ruff check apps/api
       - name: API unit and series PostgreSQL tests
         if: matrix.app == 'api'
         run: |
@@ -70,3 +78,20 @@ jobs:
           apps/api/.venv/bin/python -m pytest apps/api/tests -q
       - name: PostgreSQL integration and permissions
         run: apps/${{ matrix.app }}/.venv/bin/python -m pytest tests/integration/${{ matrix.app }} -q
+
+  site:
+    # Every token in every theme, contrasts, and no colour written elsewhere: among the tests of the site.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm test

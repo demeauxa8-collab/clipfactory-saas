@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
+import { PLANS } from "@/content/plans";
 import { ArrowUpRight, Check } from "lucide-react";
 import mobile from "./pricing-mobile.module.css";
 import styles from "@/components/prototypes/redesign/edit-axis-story.module.css";
@@ -26,18 +27,18 @@ export function PricingSection({ startHref, standalone = false }: { startHref: R
       </div>
 
       <nav className={mobile.planNav} aria-label="Choose a plan">
-        <a href="#starter-plan">Starter <span>€29 / month</span></a>
-        <a href="#pro-plan">Pro <span>€79 · Coming soon</span></a>
+        <a href="#starter-plan">Starter <span>€{PLANS.starter.price} / month</span></a>
+        <a href="#pro-plan">Pro <span>€{PLANS.pro.price} · Coming soon</span></a>
       </nav>
 
       <div id="starter-plan" className={`${styles.priceLedger} ${mobile.plan}`}>
         <div className={styles.priceAmount} data-pricing-amount>
           <span>Starter</span>
           <div>
-            <strong>€29</strong>
+            <strong>€{PLANS.starter.price}</strong>
             <small>per month</small>
           </div>
-          <p>300 credits each month</p>
+          <p>{PLANS.starter.clips} clips each month</p>
           <Link href={startHref}>
             Create your campaign <ArrowUpRight />
           </Link>
@@ -45,14 +46,14 @@ export function PricingSection({ startHref, standalone = false }: { startHref: R
         <div className={styles.priceRules} data-pricing-rules>
           {[
             [
-              "Credits",
-              "300 credits each month",
-              "Credit use is confirmed after the source duration is read.",
+              "Clips",
+              `${PLANS.starter.clips} clips each month`,
+              "A clip is counted once delivered, and its two versions count as one.",
             ],
             [
               "Source",
               "Up to 3 videos per series",
-              "Up to 30 minutes per source. One shared campaign brief.",
+              "One shared campaign brief.",
             ],
             [
               "Cuts",
@@ -84,10 +85,10 @@ export function PricingSection({ startHref, standalone = false }: { startHref: R
         <div className={styles.priceAmount} data-pricing-amount>
           <span>Pro · Coming soon</span>
           <div>
-            <strong>€79</strong>
+            <strong>€{PLANS.pro.price}</strong>
             <small>per month</small>
           </div>
-          <p>1,000 credits each month</p>
+          <p>{PLANS.pro.clips} clips each month</p>
           {standalone ? (
             <a href="mailto:clipfactoryas@gmail.com?subject=Pro%20plan%20waitlist">
               Get notified <ArrowUpRight aria-hidden="true" />
@@ -100,14 +101,14 @@ export function PricingSection({ startHref, standalone = false }: { startHref: R
         <div className={styles.priceRules} data-pricing-rules>
           {[
             [
-              "Credits",
-              "1,000 credits each month",
-              "Credit use is confirmed after the source duration is read.",
+              "Clips",
+              `${PLANS.pro.clips} clips each month`,
+              "A clip is counted once delivered, and its two versions count as one.",
             ],
             [
               "Source",
               "Up to 5 videos per series",
-              "YouTube videos, up to 60 minutes each. One shared campaign brief.",
+              "YouTube videos. One shared campaign brief.",
             ],
             [
               "Cuts",

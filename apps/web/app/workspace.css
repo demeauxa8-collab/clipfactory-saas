@@ -1,0 +1,122 @@
+@import "./workspace-themes.css";
+
+/* Signed-in app: shape, type and motion. Colours are in workspace-themes.css.
+   Everything is scoped to pages that render
+   [data-app="workspace"]. /admin keeps globals.css. The public site, [data-site],
+   takes the same colours, face and corners: one house on both sides of the door.
+   :has() on the root (not a class on the shell) lets dialogs portalled into
+   <body> read the same tokens. */
+
+:root:has([data-app="workspace"]),
+[data-site] {
+  /* One scale. A corner inside another is the outer one minus the space between them. */
+  --radius-sm: 8px; /* a tag, a small picture, what lives in a menu or a field */
+  --radius-md: 12px; /* a field, a row, a menu */
+  --radius-lg: 16px; /* a picture, a video, a card */
+  --radius-xl: 24px; /* a panel, a plan, a dialog */
+  --radius-action: 999px; /* what one presses */
+  --radius-clip: min(10%, 32px) / min(5.625%, 32px); /* a 9:16 clip: the corner of a phone screen, at every size */
+  --font-sans: var(--font-workspace), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  scroll-behavior: auto;
+}
+
+:root:has([data-app="workspace"], [data-site]) body {
+  letter-spacing: normal;
+  font-synthesis: none;
+}
+:root:has([data-app="workspace"], [data-site]) body::before {
+  content: none;
+}
+:root:has([data-site]) {
+  color-scheme: light;
+}
+/* What shows when somebody pulls the page past its end: the page itself, or the film above it. */
+:root:has([data-site]) body {
+  background: var(--color-surface);
+}
+:root:has([data-over-film]) body {
+  background: var(--color-film);
+}
+[data-site] {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+}
+:root:has([data-app="workspace"]) ::selection {
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--color-surface));
+  color: var(--color-foreground);
+}
+
+@layer base {
+  [data-app="workspace"] :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+  [data-app="workspace"] p {
+    text-wrap: pretty;
+  }
+}
+
+/* Dialogs: opacity and a short rise; the drawer slides from its edge. */
+@keyframes ws-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ws-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes ws-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.ws-overlay[data-state="open"] {
+  animation: ws-fade 200ms ease-out;
+}
+.ws-overlay[data-state="closed"] {
+  animation: ws-fade 140ms ease-out reverse forwards;
+}
+.ws-dialog[data-state="open"] {
+  animation: ws-rise 220ms var(--ease-out);
+}
+.ws-dialog[data-state="closed"] {
+  animation: ws-fade 140ms ease-out reverse forwards;
+}
+.ws-drawer[data-state="open"] {
+  animation: ws-slide 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ws-drawer[data-state="closed"] {
+  animation: ws-slide 180ms ease-out reverse forwards;
+}
+
+/* Most pages arrive before this: no skeleton flash on a fast one. */
+.ws-late {
+  animation: ws-fade 150ms ease-out 300ms backwards;
+}
+
+/* What a click puts in place of a form. */
+.ws-appear {
+  animation: ws-fade 180ms ease-out;
+}
+
+/* Another theme: the whole screen fades to it, nothing moves. Components keep
+   their own colour transitions out of the way meanwhile. */
+:root:has([data-app="workspace"])::view-transition-old(root),
+:root:has([data-app="workspace"])::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+:root[data-theme-switching] * {
+  transition: none !important;
+}
+
+/* The first visit covers the page behind it. */
+:root:has([data-first-run]) {
+  overflow: hidden;
+}

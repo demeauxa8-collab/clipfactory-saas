@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
 import structlog
@@ -97,6 +97,9 @@ class SnapReport:
     segments_seen: int
     segments_changed: int
     segments_failed: int = 0
+    # Why each failed snap gave up (closed codes), so "9 failed out of 16" is
+    # diagnosable from the job log instead of a bare count.
+    failure_reasons: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -899,10 +902,10 @@ def _snap_with_index(
     min_duration_seconds: float,
     max_duration_seconds: float,
     min_retained_fraction: float,
-) -> tuple[float, float, bool]:
-    """Core snap. Returns (start, end, failed)."""
+) -> tuple[float, float, bool, str]:
+    """Core snap. Returns (start, end, failed, failure_reason)."""
     if end <= start or not index.words or not index.phrases:
-        return start, end, True
+        return start, end, True, "empty_window_or_index"
 
     start_word = _select_start_word(index, start)
     start_time = index.words[start_word].start
@@ -916,18 +919,18 @@ def _snap_with_index(
         extension_max_duration=end_extension_max_duration,
     )
     if end_word is None or end_word < start_word:
-        return start, end, True
+        return start, end, True, "no_phrase_end_in_reach"
 
     snapped_start = max(0.0, start_time - preroll_seconds)
     snapped_end = index.words[end_word].end + padding_seconds
 
     duration = snapped_end - snapped_start
     if duration < min_duration_seconds or duration > max_duration_seconds:
-        return start, end, True
+        return start, end, True, "duration_out_of_bounds"
     if duration < min_retained_fraction * (end - start):
         # Aligning is not worth amputating the moment: keep what was asked.
-        return start, end, True
-    return snapped_start, snapped_end, False
+        return start, end, True, "would_drop_too_much"
+    return snapped_start, snapped_end, False, ""
 
 
 def snap_segment(
@@ -952,7 +955,7 @@ def snap_segment(
     complete thought. If no valid window is found, the original is returned.
     """
     index = build_phrase_index(words, sentences)
-    snapped_start, snapped_end, _failed = _snap_with_index(
+    snapped_start, snapped_end, _failed, _reason = _snap_with_index(
         index,
         start,
         end,
@@ -988,15 +991,17 @@ def snap_arc_segments(
     changed = 0
     failed = 0
     seen = 0
+    reasons: dict[str, int] = {}
 
     for arc in arcs:
         snapped_segments: list[ArcSegmentSpec] = []
         for segment in arc.segments:
             seen += 1
+            reason = ""
             if segment.start_anchor_resolved and segment.end_anchor_resolved:
                 start, end, seg_failed = segment.start, segment.end, False
             else:
-                start, end, seg_failed = _snap_with_index(
+                start, end, seg_failed, reason = _snap_with_index(
                     index,
                     segment.start,
                     segment.end,
@@ -1029,8 +1034,10 @@ def snap_arc_segments(
                     # Leave the unsafe range for the render gate to reject;
                     # never silently remove a previously complete selected word.
                     start, end, seg_failed = previous_start, previous_end, True
+                    reason = "no_silent_padding"
             if seg_failed:
                 failed += 1
+                reasons[reason or "unknown"] = reasons.get(reason or "unknown", 0) + 1
             if abs(start - segment.start) > 0.001 or abs(end - segment.end) > 0.001:
                 changed += 1
             snapped_segments.append(replace(segment, start=start, end=end))
@@ -1041,4 +1048,5 @@ def snap_arc_segments(
         segments_seen=seen,
         segments_changed=changed,
         segments_failed=failed,
+        failure_reasons=reasons,
     )

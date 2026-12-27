@@ -1,0 +1,155 @@
+.list {
+  padding: 0 var(--kit-pad) clamp(72px, 9vw, 128px);
+}
+
+/* What waits inside each guide, cropped like a still. */
+.still {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  height: 224px;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-rail);
+  color: var(--color-muted-foreground);
+  transition: border-color 160ms ease-out;
+}
+
+.list a:hover .still {
+  border-color: var(--color-input);
+}
+
+.still [data-lit] {
+  color: var(--color-foreground);
+}
+
+/* The page's row styles its own paragraphs; a still is not one of them. */
+.list .still p {
+  max-width: none;
+}
+
+/* Cropped between two lines, never through one. */
+.list .still .words {
+  align-self: center;
+  overflow: hidden;
+  height: calc(var(--lines, 6) * 1.4em);
+  margin: 0 20px;
+  padding-left: 4px;
+  color: inherit;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  line-height: 1.4;
+}
+
+.words [data-lit]:first-of-type,
+.words span:not([data-lit]) + [data-lit] {
+  box-shadow: -3px 0 0 -1px var(--color-action);
+}
+
+.pay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 24px;
+}
+
+.scale {
+  position: relative;
+  overflow: hidden;
+  height: 52px;
+  grid-column: 1 / -1;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-tick) 26%, transparent);
+}
+
+.scale i {
+  position: absolute;
+  inset: 0 calc((100 - var(--until)) * 1%) 0 calc(var(--from) * 1%);
+  border-radius: var(--radius-md);
+  background: var(--color-foreground);
+}
+
+.list .pay p {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+}
+
+.pay strong {
+  display: block;
+  color: var(--color-foreground);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+}
+
+.frame img {
+  object-fit: cover;
+}
+
+.frame::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--left);
+  width: var(--kept);
+  border: 2px solid var(--color-action);
+  border-radius: var(--radius-clip);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-film) 72%, transparent);
+  content: "";
+}
+
+.brief {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 12px;
+}
+
+.brief div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+}
+
+.brief [data-lit] {
+  background: color-mix(in srgb, var(--color-action) 14%, var(--color-surface));
+}
+
+.brief dt {
+  font-size: 0.875rem;
+}
+
+.brief dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+@media (max-width: 979px) {
+  .still:has(.brief) {
+    height: auto;
+  }
+}
+
+@media (min-width: 980px) {
+  .still {
+    --lines: 7;
+    height: 264px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .still {
+    transition: none;
+  }
+}

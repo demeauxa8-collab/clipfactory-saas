@@ -1,57 +1,12 @@
 export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.clipsfactory.app",
-  // The free first video (trial plan + paid download) ships behind this flag so
+  // The free trial (trial plan + paid download) ships behind this flag so
   // the marketing copy never promises it before the product does it.
   trialEnabled: process.env.NEXT_PUBLIC_TRIAL_ENABLED === "1",
+  // Turned on once a real payment has gone through, from the button to the clips.
+  paymentsOpen: process.env.NEXT_PUBLIC_PAYMENTS_OPEN === "1",
   name: "ClipFactory",
   legalName: "ClipFactory",
-  shortDescription:
-    "AI clip maker for creators. Turn long YouTube videos, podcasts, webinars and interviews into a focused series of Shorts, Reels and TikToks.",
-  longDescription:
-    "ClipFactory is an AI video clipping tool that turns long videos into a focused series of short vertical clips for TikTok, Instagram Reels and YouTube Shorts. Paste a public YouTube link, explain who the clips are for and what the series should achieve, and ClipFactory finds strong moments, checks what happens on screen, connects moments when the edit needs it, adds captions and gives each clip a simple score.",
-  tagline: "Long video in. Clip series out.",
-  twitter: "@clipfactoryapp",
   contactEmail: "clipfactoryas@gmail.com",
   founder: "Augustin Demeaux",
-  pricingFromEur: 29,
-  freeTrialDays: 0,
-  keywords: [
-    "AI clipping tool",
-    "AI clip maker",
-    "AI video clip maker",
-    "AI video clipping",
-    "AI shorts generator",
-    "AI montage tool",
-    "AI vision video clipping",
-    "context-aware AI clipper",
-    "YouTube Shorts generator",
-    "AI clipping for marketing campaigns",
-    "YouTube to Shorts AI",
-    "podcast to shorts AI",
-    "webinar to shorts AI",
-    "interview to shorts AI",
-    "long video to shorts",
-    "AI viral clip generator",
-    "AI video editing for creators",
-    "AI shorts for agencies",
-    "explainable AI clipping score",
-    "vertical short generator",
-    "TikTok Reels Shorts generator",
-    "AI clip from long video",
-    "EU hosted AI clipping",
-    "campaign brief AI editor",
-    "narrative arcs AI clipping",
-    "multi-segment AI clipping",
-    "story-first AI shorts",
-    "AI montage long video",
-    "automatic vertical clip",
-  ],
 } as const;
-
-export const NAV_PRIMARY = [
-  { href: "/features", label: "Features" },
-  { href: "/use-cases", label: "Use cases" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/vs/opusclip", label: "vs OpusClip" },
-  { href: "/about", label: "About" },
-] as const;

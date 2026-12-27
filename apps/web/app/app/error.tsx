@@ -1,22 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, RefreshCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { RefreshCwIcon } from "lucide-react";
+import { Notice } from "@/components/workspace/parts";
+import { useRefresh } from "@/components/workspace/refresh";
+import { ReportProblem } from "@/components/workspace/report-problem";
+import { PageHeader } from "@/components/workspace/shell";
+import { Button } from "@/components/workspace/ui/button";
 import { track } from "@/lib/analytics";
-import {
-  ProductPanel,
-  ProductStatus,
-} from "@/components/product/product-primitives";
+import { useI18n } from "@/lib/i18n/client";
+import { SITE } from "@/lib/site";
 
-export default function AppError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  // Report the crash so failures in the workspace become visible in analytics.
+export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const { t } = useI18n();
+  const refresh = useRefresh();
+  const [retrying, startRetry] = React.useTransition();
+
   // Only the digest, error name and a short message leave the browser.
   React.useEffect(() => {
     void track("app_error", {
@@ -28,20 +27,37 @@ export default function AppError({
   }, [error]);
 
   return (
-    <div className="cf-page cf-route-error">
-      <ProductPanel tone="signal">
-        <ProductStatus tone="danger">Workspace interrupted</ProductStatus>
-        <AlertTriangle aria-hidden="true" />
-        <h1>We could not load this part of the source thread.</h1>
-        <p>
-          Nothing was changed. Retry the request; your campaign, source and
-          delivered cuts remain in their last confirmed state.
-        </p>
-        <Button type="button" onClick={reset}>
-          <RefreshCcw aria-hidden="true" />
-          Try again
-        </Button>
-      </ProductPanel>
-    </div>
+    <>
+      <PageHeader crumbs={[{ label: t("ws.home.title"), href: "/app" }]} />
+      <main id="main-content" className="mx-auto w-full max-w-[1180px] px-8 pt-6 pb-16 max-md:px-4">
+        <Notice
+          role="alert"
+          tone="bad"
+          title={t("ws.fault.title")}
+          action={
+            <>
+              <Button
+                disabled={retrying}
+                // The failed read happened on the server: reset alone would show the same result.
+                onClick={() =>
+                  startRetry(() => {
+                    refresh();
+                    reset();
+                  })
+                }
+              >
+                <RefreshCwIcon aria-hidden="true" />
+                {t("ws.fault.retry")}
+              </Button>
+              <ReportProblem subject={{ error: [error.digest, error.name, error.message].filter(Boolean).join(" ") }}>
+                <Button variant="outline">{t("ws.report.open")}</Button>
+              </ReportProblem>
+            </>
+          }
+        >
+          {t("ws.fault.body", { email: SITE.contactEmail })}
+        </Notice>
+      </main>
+    </>
   );
 }

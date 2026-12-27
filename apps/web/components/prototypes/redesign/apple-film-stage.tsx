@@ -860,7 +860,7 @@ export function AppleFilmStage() {
 
       <section className={styles.closing} aria-labelledby="closing-title">
         <div>
-          <p>Starter · 300 source minutes</p>
+          <p>Starter · 12 clips a month</p>
           <h2 id="closing-title">Ship the clips you meant to make.</h2>
         </div>
         <div className={styles.closingAction}>

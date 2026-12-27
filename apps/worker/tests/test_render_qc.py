@@ -43,6 +43,42 @@ async def test_temporal_qc_catches_black_edges_despite_a_bright_middle(tmp_path,
     assert not report.ok
 
 
+@pytest.mark.parametrize("edge,span", [("opening", (0.0, 0.5)), ("ending", (1.5, 2.0))])
+async def test_a_black_the_edit_asked_for_is_reported_and_never_refused(tmp_path, edge, span):
+    path = tmp_path / f"wanted_{edge}.mp4"
+    await make_clip(path, black_edge=edge)  # a quarter of the clip
+    report = await validate_rendered_clip(
+        path=str(path), expected_duration_seconds=2, dark_on_purpose=[span])
+    assert report.ok, report.problems
+    assert report.black_intervals == (pytest.approx(span, abs=0.04),)
+    # The darkness that goes on after the one that was asked for is a fault again.
+    short = (span[0], span[0] + 0.2)
+    report = await validate_rendered_clip(
+        path=str(path), expected_duration_seconds=2, dark_on_purpose=[short])
+    assert f"black_{edge}" in report.problems
+
+
+async def test_temporal_qc_counts_only_the_darkness_nobody_asked_for(tmp_path):
+    path = tmp_path / "middle.mp4"
+    code, _, err = await _run([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+        "color=c=white:s=160x284:r=25:d=2,drawbox=color=black:t=fill:enable='between(t,0.8,1.38)'",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+        "-ar", "48000", "-ac", "2", str(path)])
+    assert code == 0, err
+
+    async def problems(**asked) -> list[str]:
+        return (await validate_rendered_clip(
+            path=str(path), expected_duration_seconds=2, **asked)).problems
+
+    assert await problems(expected_fps=25, dark_on_purpose=[(0.8, 1.4)]) == []
+    assert await problems(expected_fps=25) == ["excessive_black_coverage"]
+    # A clip in 25 frames per second is only right for who asked for 25.
+    assert "unexpected output frame rate" in " ".join(
+        await problems(dark_on_purpose=[(0.8, 1.4)]))
+
+
 async def test_temporal_qc_catches_silent_opening_despite_audible_average(tmp_path):
     path = tmp_path / "silence.mp4"
     await make_clip(path, silent_opening=True)

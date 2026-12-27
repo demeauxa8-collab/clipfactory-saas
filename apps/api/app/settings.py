@@ -1,12 +1,18 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# As long as the signature it makes (RFC 7518): anybody can guess an empty one.
+SHARED_SECRET_BYTES = 32
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # A refusal at the start goes to a log: it names the setting, never what it holds.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     # Postgres
     database_url: str
@@ -25,6 +31,9 @@ class Settings(BaseSettings):
     stripe_secret_key: str
     stripe_webhook_secret: str
     stripe_starter_price_id: str
+    # Customer portal configuration created by ops/stripe/bootstrap.py (bpc_...).
+    # Empty: Stripe's default portal configuration.
+    stripe_portal_configuration_id: str = ""
 
     # R2
     storage_backend: Literal["r2", "local"] = "r2"
@@ -50,9 +59,23 @@ class Settings(BaseSettings):
     cors_allow_origin_regex: str = ""
     log_level: str = "INFO"
 
+    # Videos of free trials taken in 24 hours, for the whole product. 0: no trial.
+    trial_videos_per_day: int = 25
+
     # Analytics — first-party always on; PostHog mirror optional (empty key = off)
     posthog_api_key: str = ""
     posthog_host: str = "https://eu.posthog.com"
+
+    @field_validator("supabase_jwt_secret")
+    @classmethod
+    def _validate_shared_secret(cls, secret: str) -> str:
+        if secret and len(secret.encode("utf-8")) < SHARED_SECRET_BYTES:
+            raise ValueError(
+                f"SUPABASE_JWT_SECRET holds {len(secret)} characters and needs at least "
+                f"{SHARED_SECRET_BYTES}: copy it whole from Supabase (Settings > JWT Keys), "
+                "or leave it empty when the project signs with its own keys"
+            )
+        return secret
 
     @model_validator(mode="after")
     def _validate_storage(self) -> "Settings":

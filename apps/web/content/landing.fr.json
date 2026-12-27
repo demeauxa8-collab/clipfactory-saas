@@ -1,8 +1,8 @@
 {
   "locale": "fr",
   "meta": {
-    "title": "ClipFactory — Outil de clipping IA pour clippeurs",
-    "description": "Outil de clipping IA : colle un lien YouTube, décris ta campagne et reçois des clips verticaux sous-titrés, avec la raison de chaque choix."
+    "title": "ClipFactory : un lien YouTube, des clips prêts à poster",
+    "description": "Colle le lien d’une vidéo YouTube : ClipFactory choisit les moments forts et te rend des clips verticaux sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}."
   },
   "nav": {
     "aria": "Navigation principale",
@@ -11,7 +11,7 @@
     "campaigns": "Campagnes",
     "pricing": "Tarifs",
     "signIn": "Se connecter",
-    "start": "Créer un clip",
+    "start": "Créer mon clip",
     "switchLabel": "English",
     "switchCode": "EN",
     "menuOpen": "Ouvrir le menu",
@@ -20,23 +20,29 @@
     "menuAria": "Navigation mobile"
   },
   "hero": {
-    "chip": "Monteur IA",
-    "chipNote": "Exemple d’analyse",
     "title": "Un lien. Le montage d’un pro.",
     "titleA": "Un lien.",
     "titleB": "Le montage d’un pro.",
-    "body": "ClipFactory regarde ta vidéo en entier, choisit les moments qui servent ta campagne et te rend des clips verticaux, cadrés et sous-titrés. Fais glisser la bande : tu vois ce qu’il voit.",
-    "primary": "Créer mon premier clip",
-    "secondary": "Voir le montage",
+    "body": "ClipFactory {{#autoCampaign}}regarde{{/autoCampaign}}{{^autoCampaign}}écoute{{/autoCampaign}} ta vidéo en entier, choisit les moments forts et te rend des clips verticaux, montés et sous-titrés.",
     "sourceAlt": "Deux animateurs enregistrent un podcast face à face, micros sur bras et casques, dans un studio vitré.",
-    "frameLabel": "9:16 · CADRAGE AUTO",
+    "frameLabel": "9:16 · Cadrage auto",
     "candidate": "moment {n} sur 3",
     "reasonEyebrow": "Moment le plus proche",
     "dragHint": "Fais glisser dans le cadre"
   },
+  "start": {
+    "label": "Le lien de ta vidéo YouTube",
+    "longest": "{{#trial}}{{trialLongest}}{{/trial}}{{^trial}}{{starterLongest}}{{/trial}} au plus",
+    "placeholder": "youtube.com/watch?v=…",
+    "button": "Créer mon clip",
+    "wrong": "Ce n’est pas le lien d’une vidéo YouTube. Ouvre la vidéo et copie son adresse : une chaîne ou une playlist ne marche pas.",
+    "twitch": "On ne lit pas encore Twitch. Mets ton replay sur YouTube, puis colle son lien ici.",
+    "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips par mois, {{starterPrice}}.{{/trial}}",
+    "terms": "{{#trial}}{{trialWatch}} {{#payments}}Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt : {{starterPrice}} par mois, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}Sans filigrane, et tu arrêtes quand tu veux.{{/trial}}"
+  },
   "timeline": {
     "file": "episode-42.mp4",
-    "meta": "18:42 · vidéo source",
+    "meta": "Exemple · 18:42",
     "aria": "Parcourir la vidéo source",
     "hint": "Fais glisser la bande pour parcourir la vidéo",
     "frame": "Image {n} / 6",
@@ -47,38 +53,50 @@
       "id": "tension",
       "label": "La tension",
       "quote": "On a arrêté de chercher ce qui pouvait devenir viral.",
-      "reason": "Il pose le problème avant la solution. On reste pour connaître la suite.",
-      "breakdown": [
-        "Accroche",
-        "Brief",
-        "Image"
-      ]
+      "reason": "Il pose le problème avant la solution. On reste pour connaître la suite."
     },
     {
       "id": "proof",
       "label": "La preuve",
       "quote": "Regarde le chiffre : il est à l’écran avant que je le dise.",
-      "reason": "Il montre le résultat pendant qu’il en parle. L’image et la phrase se renforcent.",
-      "breakdown": [
-        "Accroche",
-        "Brief",
-        "Image"
-      ]
+      "reason": "Il montre le résultat pendant qu’il en parle. L’image et la phrase se renforcent."
     },
     {
       "id": "payoff",
       "label": "La chute",
       "quote": "C’est là que j’ai compris pourquoi on le faisait.",
-      "reason": "La conclusion répond au problème du début. Le clip finit sur une idée, pas sur une phrase en l’air.",
-      "breakdown": [
-        "Accroche",
-        "Brief",
-        "Image"
-      ]
+      "reason": "La conclusion répond au problème du début. Le clip finit sur une idée, pas sur une phrase en l’air."
     }
   ],
+  "passage": {
+    "titleA": "Une vidéo entre.",
+    "titleB": "Trois clips sortent.",
+    "body": "Tu colles le lien. ClipFactory choisit les moments, les monte et les sous-titre.{{#twoVersions}} Chaque clip arrive en deux versions : tu gardes celle que tu posterais.{{/twoVersions}}",
+    "video": "Ép. 42 · Le glacier sans congélateur",
+    "source": "Arrière-boutique · 18 min",
+    "ready": "3 clips prêts{{#twoVersions}}, deux versions chacun{{/twoVersions}}",
+    "clips": [
+      {
+        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}open-1-large{{/karaoke}}",
+        "behind": "open-2",
+        "length": "42 s",
+        "alt": "Premier clip : un bureau devant une baie vitrée{{^karaoke}}, « 400 litres de glace par terre » écrit en haut{{/karaoke}}."
+      },
+      {
+        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}clip-2{{/karaoke}}",
+        "behind": "clip-2",
+        "length": "31 s",
+        "alt": "Deuxième clip{{^karaoke}} : une main levée devant un micro, « Je peux payer avec un dessin ? » écrit en haut{{/karaoke}}."
+      },
+      {
+        "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}clip-3{{/karaoke}}",
+        "behind": "clip-3",
+        "length": "27 s",
+        "alt": "Troisième clip{{^karaoke}} : l’invité assis, les mains jointes, « C’est normal que ce soit salé ? » écrit en haut{{/karaoke}}."
+      }
+    ]
+  },
   "story": {
-    "eyebrow": "Le montage",
     "titleA": "Trois moments.",
     "titleB": "Un seul montage.",
     "body": "Une bonne phrase ne fait pas un bon clip. ClipFactory relie la tension, la preuve et la chute, même à dix minutes d’écart, avant de monter le format vertical.",
@@ -88,38 +106,50 @@
     "locks": "3 moments repérés",
     "example": "Exemple d’analyse",
     "colSource": "Moments de la vidéo",
-    "colRanked": "Classés pour ce brief",
+    "colRanked": "Place dans le clip",
     "colEdit": "Montage vertical",
     "cropAlt": "Exemple de recadrage vertical du moment sélectionné",
     "located": "Mots retrouvés dans la transcription",
-    "why": "Pourquoi on le garde",
-    "assembly": "MONTAGE",
+    "why": "Son rôle dans le clip",
+    "assembly": "Montage",
     "assemblyNote": "Coupé sur les mots prononcés"
   },
   "deliverable": {
-    "eyebrow": "Le livrable",
     "titleA": "Tu reçois un clip fini.",
     "titleB": "Pas un brouillon.",
-    "body": "Chaque clip sort cadré, sous-titré, vérifié et noté. Tu le télécharges, tu le postes.",
+    "body": "Chaque clip sort cadré, sous-titré et vérifié{{#twoVersions}}, en deux versions{{/twoVersions}}.{{#payments}} Tu choisis, tu télécharges, tu postes.{{/payments}}{{^payments}}{{#twoVersions}} Tu gardes ta préférée.{{/twoVersions}}{{/payments}}",
     "cards": [
       {
-        "tag": "Aperçu du rendu",
         "title": "Cadré sur la personne qui parle",
         "body": "Le visage reste au centre du format vertical. Si la vidéo montre surtout un écran, l’image entière est gardée sur fond flou.",
         "meta": "1080 × 1920 · MP4"
       },
       {
-        "tag": "Sous-titres",
         "title": "Calés au mot près",
-        "body": "En majuscules, découpés sur les pauses, le mot prononcé surligné. Français et anglais.",
+        "body": "{{#threeStyles}}Trois styles au choix. {{/threeStyles}}{{#karaoke}}Trois mots au plus à la fois, et le mot prononcé passe au vert. En français comme en anglais.{{/karaoke}}{{^karaoke}}Ils suivent la voix, en français comme en anglais.{{/karaoke}}",
         "sample": [
-          "ON A ARRÊTÉ",
-          "DE CHERCHER",
-          "LE VIRAL"
-        ]
+          "On a arrêté",
+          "de chercher le viral"
+        ],
+        "looks": [
+          {
+            "id": "{{#karaoke}}karaoke{{/karaoke}}{{^karaoke}}brut{{/karaoke}}",
+            "name": "{{#karaoke}}Mot par mot{{/karaoke}}{{^karaoke}}Brut{{/karaoke}}"
+          },
+          {
+            "if": "threeStyles",
+            "id": "etiquettes",
+            "name": "Étiquettes"
+          },
+          {
+            "if": "threeStyles",
+            "id": "surligne",
+            "name": "Surligné"
+          }
+        ],
+        "looksAlt": "{{#threeStyles}}Le même moment, « Quatre cents litres », dans les trois styles : « litres » seul, en blanc, puis les trois mots sur une étiquette orange, puis sur un bandeau blanc surligné en jaune.{{/threeStyles}}{{^threeStyles}}{{#karaoke}}Les mots « Quatre cents litres », en blanc, le mot prononcé en vert.{{/karaoke}}{{^karaoke}}Le mot « litres », en grand et en blanc.{{/karaoke}}{{/threeStyles}}"
       },
       {
-        "tag": "Contrôles",
         "title": "Vérifié avant de t’être montré",
         "body": "Chaque rendu passe les mêmes contrôles.",
         "checks": [
@@ -131,46 +161,48 @@
         "result": "4 contrôles sur 4"
       },
       {
-        "tag": "Score",
-        "title": "Un score, et sa raison",
-        "body": "Six critères, toujours les mêmes, pour décider quoi poster en premier.",
-        "criteria": [
+        "title": "{{#twoVersions}}La même histoire, deux débuts{{/twoVersions}}{{^twoVersions}}Raconté dans le bon ordre{{/twoVersions}}",
+        "body": "{{#twoVersions}}Chaque clip est monté deux fois : un autre début, un autre texte. Garde celui que tu posterais.{{/twoVersions}}{{^twoVersions}}Le moment fort au début, la réponse à la fin.{{/twoVersions}}",
+        "choose": "{{#twoVersions}}Choisis une version{{/twoVersions}}{{^twoVersions}}Le clip{{/twoVersions}}",
+        "versions": [
           {
-            "name": "Ce qu’on voit à l’image",
-            "weight": 26
+            "picture": "{{#karaoke}}a-karaoke{{/karaoke}}{{^karaoke}}open-1{{/karaoke}}",
+            "text": "400 litres de glace par terre",
+            "alt": "Un bureau devant une baie vitrée. {{^karaoke}}En haut : « 400 litres de glace par terre ». {{/karaoke}}En bas : « Quatre cents litres ».",
+            "order": [
+              0,
+              1,
+              2
+            ]
           },
           {
-            "name": "Le lien avec ton brief",
-            "weight": 20
-          },
-          {
-            "name": "La force de l’accroche",
-            "weight": 18
-          },
-          {
-            "name": "La chute",
-            "weight": 16
-          },
-          {
-            "name": "La continuité du montage",
-            "weight": 10
-          },
-          {
-            "name": "L’envie de rester",
-            "weight": 10
+            "if": "twoVersions",
+            "picture": "open-2",
+            "text": "Glace fondue, prix libre",
+            "alt": "Un bras de micro en gros plan. En haut : « Glace fondue, prix libre ». En bas : « Alors j’ai sorti l’ardoise ».",
+            "order": [
+              1,
+              0,
+              2
+            ]
           }
         ],
-        "note": "Ce n’est pas une promesse de vues, c’est un classement.",
-        "reasonLabel": "Exemple de raison",
-        "reason": "La phrase contredit ce qu’on attend et laisse la question ouverte : on veut la suite."
+        "kept": "Gardée",
+        "keep": "Garder",
+        "order": "Ordre des moments",
+        "moments": [
+          "La panne",
+          "L’ardoise",
+          "Les pailles"
+        ],
+        "note": "Les deux comptent pour un seul clip."
       }
     ]
   },
   "campaign": {
-    "eyebrow": "Le brief de campagne",
     "titleA": "Même vidéo.",
     "titleB": "Autre campagne.",
-    "body": "Le brief dit pour qui tu clippes et ce que les clips doivent provoquer. Change-le : le classement change avec. Il fait partie du montage, ce n’est pas une note ajoutée après coup.",
+    "body": "{{#autoCampaign}}ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu clippes pour une campagne précise ? Écris ton brief. Il ira chercher d’autres moments dans la même vidéo.{{/autoCampaign}}{{^autoCampaign}}Écris pour qui tu clippes, sur quel ton, et ce qu’il faut éviter. ClipFactory choisit les moments avec ton brief. Change de brief, et il ira en chercher d’autres dans la même vidéo.{{/autoCampaign}}",
     "choose": "Choisis la campagne",
     "briefTitle": "Brief de campagne",
     "live": "Saisie en direct",
@@ -181,7 +213,7 @@
       "avoid": "À éviter",
       "hook": "Exemple d’accroche"
     },
-    "ranking": "Le classement utilise ce brief",
+    "ranking": "Le choix des moments suit ce brief",
     "topRole": "Rôle principal",
     "example": "Exemple",
     "frameAlt": "Image de la vidéo retenue pour la campagne active",
@@ -221,15 +253,14 @@
     ]
   },
   "workflow": {
-    "eyebrow": "Fonctionnement",
     "title": "Du lien au clip, sans boîte noire.",
     "body": "L’IA propose des phrases. La transcription fixe chaque coupe au mot près. Le montage final est revérifié après chaque ajustement.",
     "file": "episode-42.mp4",
     "steps": [
       {
-        "eyebrow": "Brief de campagne",
-        "title": "Viser la série",
-        "body": "Audience, objectif, ton, limites : tout est posé avant qu’un seul moment soit classé."
+        "eyebrow": "{{#autoCampaign}}La fiche{{/autoCampaign}}{{^autoCampaign}}Le brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}Comprendre la vidéo{{/autoCampaign}}{{^autoCampaign}}Savoir pour qui{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}Qui parle, à qui, ce qu’il faut éviter : ClipFactory l’écrit d’abord, après une recherche sur les invités. Tu peux tout corriger.{{/autoCampaign}}{{^autoCampaign}}À qui tu parles, sur quel ton, ce qu’il faut éviter : tu l’écris une fois, et ClipFactory choisit les moments avec.{{/autoCampaign}}"
       },
       {
         "eyebrow": "Vidéo entière",
@@ -244,7 +275,7 @@
       {
         "eyebrow": "Livraison verticale",
         "title": "Livrer le clip",
-        "body": "Chaque plan est recadré, les sous-titres sont recalés sur le montage final, et la raison du choix reste attachée au clip."
+        "body": "Chaque plan est recadré, les sous-titres sont recalés sur le montage final, et tu vois d’où vient chaque passage dans ta vidéo."
       }
     ],
     "visual": {
@@ -274,12 +305,10 @@
       "ready": "Prêt à télécharger",
       "filename": "clipfactory-preuve-01.mp4",
       "captions": "Sous-titres incrustés",
-      "noWatermark": "Sans filigrane",
-      "download": "Télécharger l’exemple"
+      "noWatermark": "Sans filigrane"
     }
   },
   "states": {
-    "eyebrow": "Fiable par conception",
     "title": "Exigeant là où ça compte.",
     "body": "Une bonne automatisation sait s’arrêter. Quand les preuves manquent, tu obtiens un état clair, pas un clip faible qui a l’air sûr de lui.",
     "tabsAria": "Exemples d’états du produit",
@@ -291,95 +320,96 @@
     },
     "analyzing": {
       "eyebrow": "Vidéo entière",
-      "title": "Lecture de la vidéo avant le classement",
+      "title": "La vidéo est lue en entier avant de choisir",
       "body": "Transcription, structure du récit et preuves visuelles restent dans le même traitement.",
       "progress": "Progression d’exemple : 62 %"
     },
     "ready": {
       "eyebrow": "Contrôles qualité validés",
-      "title": "Trois clips distincts prêts à être revus",
-      "body": "Les extraits, la raison du choix et les sous-titres accompagnent chaque rendu.",
-      "action": "Ouvrir les résultats"
+      "title": "Tes clips sont prêts{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+      "body": "Regarde{{#twoVersions}} les deux, garde ta préférée{{/twoVersions}}{{^twoVersions}}-les{{/twoVersions}}{{#payments}} et télécharge le fichier{{/payments}}.",
+      "action": "Ouvrir les clips"
     },
     "empty": {
       "eyebrow": "Aucun moment retenu",
       "title": "Ta vidéo reste. Le clip faible ne sort pas.",
-      "body": "Ajuste le brief, ou essaie une vidéo où les preuves sont plus nettes.",
+      "body": "Rien n’est décompté. {{#autoCampaign}}Corrige la fiche{{/autoCampaign}}{{^autoCampaign}}Revois ton brief{{/autoCampaign}}, ou essaie une vidéo où il se passe plus de choses.",
       "action": "Écrire un autre brief"
     },
     "error": {
       "eyebrow": "L’audio n’a pas pu être lu",
       "title": "Ta vidéo reste attachée à la campagne.",
-      "body": "Reviens à l’étape vidéo pour remplacer le lien ou relancer une analyse.",
+      "body": "Rien n’est décompté. Reviens à l’étape vidéo pour changer le lien ou relancer.",
       "action": "Retour à la vidéo"
     },
     "footLabel": "Exemples d’états du produit",
     "footNote": "Rien de faible n’est ajouté pour faire le compte"
   },
   "pricing": {
-    "eyebrow": "Tarifs",
-    "titleA": "Une minute de vidéo,",
-    "titleB": "un crédit.",
-    "body": "Tu paies la durée des vidéos que tu fais analyser, pas le nombre de clips que tu télécharges.",
-    "perMonth": "/mois",
-    "meterLabel": "Minutes de vidéo",
+    "titleA": "{{starterClips}} clips par mois,",
+    "titleB": "{{starterPrice}}.",
+    "body": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Rien de livré, rien de décompté.",
+    "perMonth": "/ mois",
     "plans": [
       {
         "id": "trial",
         "code": "01 / ESSAI",
         "name": "Essai",
-        "price": "0 €",
-        "period": "une vidéo",
+        "price": "0 €",
+        "period": "{{trialCount}}",
         "summary": "Pour juger sur ta propre vidéo",
-        "cta": "Essayer sur ma vidéo",
+        "cta": "Créer mon clip",
         "features": [
-          "Une vidéo jusqu’à 15 minutes",
-          "Jusqu’à 3 clips montés et notés",
-          "Sous-titres incrustés",
-          "Aperçu complet de chaque clip"
+          "{{trialCount}}{{#twoVersions}}, monté en deux versions{{/twoVersions}}",
+          "{{trialSeen}}",
+          "Sans carte bancaire",
+                    "Vidéo de {{trialLongest}} au plus"
         ],
         "missing": [
-          "Téléchargement des fichiers"
+          "Téléchargement"
         ],
-        "meter": "15 min",
+        "meterLabel": "Offert",
+        "meter": "{{trialCount}}",
         "badge": ""
       },
       {
         "id": "starter",
         "code": "02 / STARTER",
         "name": "Starter",
-        "badge": "Ouvert",
-        "price": "29 €",
-        "period": "/mois",
-        "summary": "Pour clipper chaque semaine",
-        "cta": "Choisir Starter",
+        "badge": "{{#payments}}Ouvert{{/payments}}{{^payments}}Bientôt{{/payments}}",
+        "price": "{{starterPrice}}",
+        "period": "/ mois",
+        "summary": "{{#pricePerClip}}{{starterPerClip}} le clip. {{/pricePerClip}}Pour poster {{starterRhythm}}",
+        "cta": "{{#payments}}Choisir Starter{{/payments}}{{^payments}}{{#trial}}Essayer d’abord{{/trial}}{{^trial}}Créer mon compte{{/trial}}{{/payments}}",
         "features": [
-          "300 minutes de vidéo par mois",
-          "Vidéos jusqu’à 30 minutes",
-          "Jusqu’à 3 clips par vidéo",
-          "Séries de 3 vidéos avec le même brief",
-          "Téléchargement sans filigrane"
+          "{{starterClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+          "{{#threeStyles}}Les trois styles de sous-titres{{/threeStyles}}",
+          "Téléchargement en MP4, sans filigrane",
+          "Jusqu’à {{starterVideos}} vidéos d’un coup",
+                    "Vidéos de {{starterLongest}} au plus"
         ],
         "missing": [],
-        "meter": "300 / mois"
+        "meterLabel": "Clips par mois",
+        "meter": "{{starterClips}}"
       },
       {
         "id": "pro",
         "code": "03 / PRO",
         "name": "Pro",
-        "badge": "Bientôt",
-        "price": "79 €",
-        "period": "/mois",
-        "summary": "Pour les gros volumes et les vidéos longues",
-        "cta": "Pas encore ouvert",
+        "badge": "{{#proOpen}}Ouvert{{/proOpen}}{{^proOpen}}Bientôt{{/proOpen}}",
+        "price": "{{proPrice}}",
+        "period": "/ mois",
+        "summary": "{{#pricePerClip}}{{proPerClip}} le clip. {{/pricePerClip}}Pour poster {{proRhythm}}",
+        "cta": "{{#proOpen}}Choisir Pro{{/proOpen}}{{^proOpen}}Pas encore ouvert{{/proOpen}}",
         "features": [
-          "1 000 minutes de vidéo par mois",
-          "Vidéos jusqu’à 60 minutes",
-          "Séries de 5 vidéos avec le même brief",
+          "{{proClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
+          "Jusqu’à {{proVideos}} vidéos d’un coup",
+                    "Vidéos de {{proLongest}} au plus",
           "Tout ce qui est dans Starter"
         ],
         "missing": [],
-        "meter": "1 000 / mois"
+        "meterLabel": "Clips par mois",
+        "meter": "{{proClips}}"
       },
       {
         "id": "agency",
@@ -388,59 +418,65 @@
         "badge": "Sur devis",
         "price": "Sur devis",
         "period": "",
-        "summary": "Pour les agences qui clippent pour plusieurs clients",
+        "summary": "Pour clipper les vidéos de plusieurs clients",
         "cta": "Nous écrire",
         "features": [
-          "Un volume de minutes sur mesure",
-          "Une campagne par client, avec son brief",
+          "Le nombre de clips qu’il te faut",
           "Un contact direct avec nous",
           "Une facturation adaptée à ton agence"
         ],
         "missing": [],
+        "meterLabel": "Clips par mois",
         "meter": "Sur mesure"
       }
     ],
-    "rule": "1 crédit = 1 minute de vidéo analysée, toute minute commencée compte. Si une analyse échoue, ses crédits te sont rendus.",
+    "rule": "Prix toutes taxes comprises. {{#payments}}Paiement par carte chaque mois, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Ce sera par carte, chaque mois, et tu arrêteras quand tu voudras.{{/payments}}",
     "notIncluded": "non inclus",
     "agencySubject": "Plan Agence ClipFactory"
   },
   "faq": {
-    "eyebrow": "Questions",
     "title": "Réponses, sans détour.",
     "items": [
       {
-        "q": "Quelles vidéos puis-je utiliser ?",
-        "a": "Des vidéos YouTube, publiques ou non répertoriées, à partir de leur lien. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+        "q": "Quelles vidéos puis-je utiliser ?",
+        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{trialLongest}} au plus pour l’essai, {{starterLongest}} au plus avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
       },
       {
-        "q": "Que veut dire le score ?",
-        "a": "C’est un classement sur 100 pour le brief que tu as donné. Il t’aide à choisir quoi poster en premier. Ce n’est pas une promesse de vues."
+        "q": "{{#trial}}L’essai est-il vraiment gratuit ?{{/trial}}",
+        "a": "Oui, et on ne te demande aucune carte bancaire. {{trialWatch}} {{#payments}}S’il te plaît, tu prends un plan et tu télécharges le même clip, sans notre nom.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
       },
       {
-        "q": "Combien de clips vais-je recevoir ?",
-        "a": "Jusqu’à trois par vidéo. Si la vidéo ne contient pas trois bons moments distincts, tu en reçois moins : aucun clip faible n’est ajouté pour faire le compte."
+        "q": "En combien de temps est-ce prêt ?",
+        "a": "Compte une vingtaine de minutes, plus s’il y a du monde devant toi. Tu peux fermer la page : tes clips t’attendent dans ton espace."
       },
       {
-        "q": "Comment fonctionnent les crédits ?",
-        "a": "Un crédit correspond à une minute de vidéo analysée. Starter donne 300 crédits par mois pour 29 €, pour des vidéos jusqu’à 30 minutes. Le plan Pro, prévu à 79 €, n’est pas encore ouvert."
+        "q": "{{#twoVersions}}Pourquoi deux versions du même clip ?{{/twoVersions}}",
+        "a": "Parce qu’un clip se joue souvent sur son début, et que tu connais ton public mieux que nous. La même histoire arrive avec deux débuts et deux textes : tu gardes celle que tu posterais."
       },
       {
-        "q": "Que contient le fichier livré ?",
-        "a": "Un MP4 vertical 1080 × 1920 de 12 à 60 secondes, avec les sous-titres incrustés, sans filigrane, accompagné de sa note et de la raison du choix."
+        "q": "Combien de clips vais-je recevoir ?",
+        "a": "Trois au plus par vidéo. Si elle ne contient qu’un bon moment, tu en reçois un. Si elle n’en contient aucun, ClipFactory te le dit et rien n’est décompté."
       },
       {
-        "q": "Et si l’analyse échoue ?",
-        "a": "L’échec est affiché clairement et les crédits de cette vidéo te sont rendus. Si aucun moment n’est assez bon, ClipFactory te le dit au lieu de livrer un clip faible."
+        "q": "Comment sont comptés les clips ?",
+        "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}. {{#proOpen}}Pro en donne {{proClips}} pour {{proPrice}}.{{/proOpen}}{{^proOpen}}Le plan Pro, prévu à {{proPrice}} pour {{proClips}} clips, n’est pas encore ouvert.{{/proOpen}}"
+      },
+      {
+        "q": "Puis-je arrêter quand je veux ?",
+        "a": "Oui, depuis ton espace, sans nous écrire. Tu gardes ton plan jusqu’à la fin du mois payé, et tes clips restent là après."
+      },
+      {
+        "q": "Que contient le fichier livré ?",
+        "a": "Un MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} ClipFactory te propose aussi des titres pour le haut du clip : tu copies celui qui te plaît.{{/topTexts}}"
+      },
+      {
+        "q": "Et si l’analyse échoue ?",
+        "a": "L’échec est affiché clairement et rien n’est décompté. Tu peux relancer la vidéo ou en essayer une autre."
       }
     ]
   },
   "closing": {
-    "eyebrow": "ClipFactory, le montage guidé par ta campagne",
-    "title": "Fais le clip que tu peux défendre.",
-    "price": "29 €",
-    "perMonth": "par mois",
-    "cta": "Créer mon premier clip",
-    "note": "Un lien YouTube suffit. Sans filigrane."
+    "title": "Ton prochain clip est déjà dans ta vidéo."
   },
   "footer": {
     "aria": "Pied de page",
@@ -457,6 +493,8 @@
     "sales": "CGV",
     "notice": "Mentions légales",
     "guides": "Guides",
-    "clippingIa": "Clipping IA"
+    "clippingIa": "Clipping IA",
+    "clippingTools": "Outils de clipping",
+    "opusclip": "Alternative à OpusClip"
   }
 }

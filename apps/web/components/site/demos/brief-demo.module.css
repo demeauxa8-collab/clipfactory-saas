@@ -1,0 +1,185 @@
+.table {
+  display: grid;
+}
+
+.table h3 {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.takes {
+  padding: 24px 12px 20px;
+}
+
+.takes h3 {
+  padding: 0 12px;
+}
+
+.takes ul {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.takes li > button[aria-pressed] {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  padding: 16px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--dim);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease-out,
+    color 140ms ease-out;
+}
+
+.takes q {
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+  quotes: none;
+  text-wrap: pretty;
+}
+
+.takes li > button[aria-pressed="true"] {
+  background: var(--color-muted);
+  color: var(--lit);
+}
+
+.near {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.takes .near span {
+  font-weight: 500;
+}
+
+.takes li > button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .takes li > button:hover {
+    color: var(--lit);
+  }
+}
+
+.takes button span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.takes svg {
+  width: 16px;
+  height: 16px;
+  color: var(--color-destructive);
+  stroke-width: 2.4;
+}
+
+.takes [data-ok="true"] svg {
+  color: var(--color-ok);
+}
+
+.brief {
+  padding: 24px 20px 28px;
+  border-top: 1px solid var(--color-border);
+}
+
+.brief dl {
+  margin: 12px 0 0;
+}
+
+.brief dl > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  color: var(--dim);
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out;
+}
+
+.brief [data-decides] {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--lit);
+}
+
+.brief dt {
+  font-size: 0.875rem;
+}
+
+.brief dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.brief strong {
+  display: block;
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+@media (max-width: 979px) {
+  .brief strong {
+    display: none;
+  }
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr);
+  }
+  .takes {
+    padding: 28px 20px 32px;
+  }
+  .near {
+    display: none;
+  }
+  .brief {
+    padding: 28px 32px 32px 20px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .brief h3 {
+    padding: 0 12px;
+  }
+  .brief dl > div {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .takes li > button[aria-pressed],
+  .brief dl > div {
+    transition: none;
+  }
+}

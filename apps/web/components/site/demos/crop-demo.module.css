@@ -1,0 +1,134 @@
+.table {
+  display: grid;
+}
+
+.picture {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.picture[data-held] {
+  cursor: grabbing;
+}
+
+.picture img,
+.kept img {
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc((var(--centre) - var(--kept) / 2) * 100%);
+  width: calc(var(--kept) * 100%);
+  border: 2px solid var(--blue);
+  border-radius: var(--radius-clip);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--color-film) 72%, transparent);
+}
+
+.window:focus-visible {
+  outline: 2px solid var(--color-film-foreground);
+  outline-offset: -6px;
+}
+
+.table[data-whole] .window {
+  left: 0;
+  width: 100%;
+  border-radius: var(--radius-lg);
+}
+
+.side {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: end;
+  gap: 20px;
+  padding: 24px 20px 28px;
+}
+
+.phone p {
+  margin: 0 0 12px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-clip);
+  aspect-ratio: 9 / 16;
+  background: var(--color-film);
+}
+
+/* The same picture at the size where its height fills the phone, slid so the
+   window's part shows. */
+.kept {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc((0.5 - var(--centre) / var(--kept)) * 100%);
+  width: calc(100% / var(--kept));
+}
+
+.table[data-whole] .kept {
+  top: 34%;
+  bottom: 34%;
+  left: 0;
+  width: 100%;
+}
+
+.verdict {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.verdict svg {
+  width: 24px;
+  height: 24px;
+  color: var(--color-destructive);
+  stroke-width: 2.2;
+}
+
+.verdict[data-ok="true"] svg {
+  color: var(--color-ok);
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: minmax(0, 1fr) 396px;
+  }
+  .picture {
+    align-self: stretch;
+    height: 100%;
+    min-height: 480px;
+    aspect-ratio: auto;
+  }
+  .side {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 24px;
+    padding: 28px 32px 32px;
+    border-left: 1px solid var(--color-border);
+  }
+  .phone {
+    width: 212px;
+  }
+  .verdict {
+    min-height: 8.4em;
+    align-content: start;
+    font-size: 1.1875rem;
+    letter-spacing: -0.008em;
+    line-height: 1.4;
+  }
+}

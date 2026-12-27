@@ -1,22 +1,13 @@
-import en from "./landing.en.json";
-import fr from "./landing.fr.json";
+import { getLandingJson, type LandingJson, type SiteLocale } from "./pages";
 
-export type Locale = "fr" | "en";
+export type Locale = SiteLocale;
 
 export const LOCALES: readonly Locale[] = ["fr", "en"];
 
 /** The French file is the master: every locale must match its shape. */
-export type LandingCopy = typeof fr;
+export type LandingCopy = LandingJson;
 
-// Typed assignment: tsc fails here if the English file drifts from the
-// French shape (missing key, wrong type).
-const english: LandingCopy = en;
-
-const LANDING: Record<Locale, LandingCopy> = { fr, en: english };
-
-export function getLanding(locale: Locale): LandingCopy {
-  return LANDING[locale];
-}
+export const getLanding: (locale: Locale) => LandingCopy = getLandingJson;
 
 /** Replaces `{name}` placeholders. Unknown placeholders are left as written. */
 export function fill(

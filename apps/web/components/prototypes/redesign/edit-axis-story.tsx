@@ -3,7 +3,6 @@
 import {
   AlertCircle,
   ArrowRight,
-  ArrowUpRight,
   Check,
   ChevronDown,
   CirclePlay,
@@ -20,7 +19,7 @@ import {
   useScroll,
   useTransform,
 } from "motion/react";
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 import * as React from "react";
@@ -28,7 +27,9 @@ import * as React from "react";
 import styles from "./edit-axis-story.module.css";
 import { DeliverableBento } from "@/components/site/deliverable-bento";
 import { PricingPlans } from "@/components/site/pricing-plans";
-import { getPages, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
+import { StartForm } from "@/components/site/start-form";
+import { LIVE } from "@/content/launch";
+import { getPages, GUIDES_ROUTE, LEGAL_ROUTE_KEYS, SEO_ROUTES, SITE_ROUTES, type SiteLocale } from "@/content/pages";
 import { SITE } from "@/lib/site";
 import { useLandingCopy } from "./landing-copy";
 
@@ -36,11 +37,9 @@ export type EditAxisMoment = {
   id: string;
   label: string;
   atSeconds: number;
-  score: number;
   frame: string;
   quote: string;
   reason: string;
-  breakdown: readonly (readonly [string, number])[];
 };
 
 type ProductState = "analyzing" | "ready" | "empty" | "error";
@@ -112,6 +111,9 @@ function Reveal({
   );
 }
 
+/** The picture at the size of a track segment, on a sharp screen: the whole photograph weighs five times as much. */
+const small = (src: string) => getImageProps({ src, alt: "", width: 320, height: 270 }).props.src;
+
 function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
   const copy = useLandingCopy();
   const reduceMotion = useReducedMotion();
@@ -126,7 +128,6 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.sectionIntro}>
         <Reveal className={styles.sectionTitle}>
-          <p>{copy.story.eyebrow}</p>
           <h2 id="story-title">
             {copy.story.titleA}
             <br />
@@ -200,7 +201,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
                     <strong>{moment.label}</strong>
                     <span>{moment.quote}</span>
                   </span>
-                  <span className={styles.sourceScore}>{moment.score}</span>
+                  <span className={styles.sourcePlace}>{index + 1}</span>
                 </motion.button>
               ))}
             </div>
@@ -343,7 +344,7 @@ function StoryAssembly({ moments }: { moments: readonly EditAxisMoment[] }) {
               >
                 <span
                   style={{
-                    backgroundImage: `url(${moment.frame})`,
+                    backgroundImage: `url("${small(moment.frame)}")`,
                   }}
                 />
                 <small>{moment.label}</small>
@@ -381,7 +382,6 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
     >
       <div className={styles.campaignHeading}>
         <Reveal>
-          <p>{copy.campaign.eyebrow}</p>
           <h2 id="campaign-title">
             {copy.campaign.titleA}
             <br />
@@ -414,7 +414,6 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
                   }}
                 />
               ) : null}
-              <span>{String(index + 1).padStart(2, "0")}</span>
               <strong>{copy.campaign.items[index].name}</strong>
               <small>{copy.campaign.items[index].role}</small>
               <ArrowRight />
@@ -482,7 +481,7 @@ function CampaignSection({ moments }: { moments: readonly EditAxisMoment[] }) {
                   src={moment.frame}
                   alt={copy.campaign.frameAlt}
                   fill
-                  sizes="(max-width: 900px) 80vw, 320px"
+                  sizes="(max-width: 900px) 90vw, 420px"
                 />
               </motion.div>
             </AnimatePresence>
@@ -627,9 +626,6 @@ function WorkflowVisual({
           <span>{visual.captions}</span>
           <span>{visual.noWatermark}</span>
         </div>
-        <button type="button">
-          {visual.download} <ArrowUpRight />
-        </button>
       </div>
     </div>
   );
@@ -672,7 +668,6 @@ function WorkflowItem({
     >
       <span>{String(index + 1).padStart(2, "0")}</span>
       <div>
-        <small>{step.eyebrow}</small>
         <h3>{step.title}</h3>
         <p>{step.body}</p>
       </div>
@@ -680,7 +675,9 @@ function WorkflowItem({
   );
 }
 
-function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
+// This section and the next left the home page on 27 December: it now goes from the clip to the price.
+// Kept until the shorter page is confirmed.
+export function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
   const copy = useLandingCopy();
   const reduceMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = React.useState(0);
@@ -692,7 +689,6 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
       aria-labelledby="workflow-title"
     >
       <div className={styles.workflowHeading}>
-        <p>{copy.workflow.eyebrow}</p>
         <h2 id="workflow-title">{copy.workflow.title}</h2>
         <p>{copy.workflow.body}</p>
       </div>
@@ -767,7 +763,6 @@ function WorkflowSection({ moments }: { moments: readonly EditAxisMoment[] }) {
         {WORKFLOW.map((item, index) => (
           <article key={item.id}>
             <span>{String(index + 1).padStart(2, "0")}</span>
-            <small>{copy.workflow.steps[index].eyebrow}</small>
             <h3>{copy.workflow.steps[index].title}</h3>
             <p>{copy.workflow.steps[index].body}</p>
             <div className={styles.mobileWorkflowVisual}>
@@ -857,13 +852,13 @@ function StateContent({
         <p>{copy.ready.body}</p>
       </div>
       <Link href={resultHref}>
-        {copy.ready.action} <ArrowUpRight />
+        {copy.ready.action}
       </Link>
     </div>
   );
 }
 
-function ReliabilitySection({
+export function ReliabilitySection({
   resultHref,
   briefHref,
   sourceHref,
@@ -884,7 +879,6 @@ function ReliabilitySection({
     >
       <div className={styles.strictStatement}>
         <Reveal>
-          <p>{copy.eyebrow}</p>
           <h2 id="strict-title">{copy.title}</h2>
         </Reveal>
         <Reveal delay={0.08}>
@@ -973,7 +967,6 @@ function FaqSection() {
       aria-labelledby="faq-title-v6"
     >
       <div className={styles.faqHeading}>
-        <p>{copy.eyebrow}</p>
         <h2 id="faq-title-v6">{copy.title}</h2>
       </div>
       <div className={styles.faqList}>
@@ -990,7 +983,6 @@ function FaqSection() {
             }}
           >
             <summary>
-              <span>{String(index + 1).padStart(2, "0")}</span>
               <strong>{item.q}</strong>
               <ChevronDown />
             </summary>
@@ -1003,11 +995,9 @@ function FaqSection() {
 }
 
 function ClosingSection({
-  startHref,
   signInHref,
   homeHref,
 }: {
-  startHref: Route;
   signInHref: Route;
   homeHref: Route;
 }) {
@@ -1022,24 +1012,11 @@ function ClosingSection({
         className={styles.closingSection}
         aria-labelledby="closing-title-v6"
       >
-        <div className={styles.closingTexture} aria-hidden="true" />
-        <div className={styles.closingCopy}>
-          <span>{copy.closing.eyebrow}</span>
-          <h2 id="closing-title-v6">{copy.closing.title}</h2>
-        </div>
-        <div className={styles.closingAction}>
-          <p>
-            <strong>{copy.closing.price}</strong>
-            <span>{copy.closing.perMonth}</span>
-          </p>
-          <Link href={startHref}>
-            {copy.closing.cta} <ArrowUpRight />
-          </Link>
-          <small>{copy.closing.note}</small>
-        </div>
+        <h2 id="closing-title-v6">{copy.closing.title}</h2>
+        <StartForm copy={copy.start} />
       </section>
 
-      <footer className={styles.footer} aria-label={copy.footer.aria}>
+      <footer className={styles.footer} aria-label={copy.footer.aria} data-start="">
         <Link href={homeHref} aria-label={copy.nav.home}>
           <Wordmark />
         </Link>
@@ -1055,8 +1032,14 @@ function ClosingSection({
             <span>{copy.footer.support}</span>
             <Link href={SITE_ROUTES.faq[locale] as Route}>{pages.nav.faq}</Link>
             <Link href={SITE_ROUTES.about[locale] as Route}>{pages.nav.about}</Link>
-            <Link href={SEO_ROUTES.guides as Route}>{copy.footer.guides}</Link>
-            {locale === "fr" ? <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link> : null}
+            <Link href={GUIDES_ROUTE[locale] as Route}>{copy.footer.guides}</Link>
+            {locale === "fr" ? (
+              <>
+                <Link href={SEO_ROUTES.clippingIa as Route}>{copy.footer.clippingIa}</Link>
+                <Link href={SEO_ROUTES.clippingTools as Route}>{copy.footer.clippingTools}</Link>
+                {LIVE.opusclipPage ? <Link href={SEO_ROUTES.opusclip as Route}>{copy.footer.opusclip}</Link> : null}
+              </>
+            ) : null}
             <Link href={signInHref}>{copy.nav.signIn}</Link>
             <a href={`mailto:${SITE.contactEmail}`}>{copy.footer.contact}</a>
           </div>
@@ -1091,39 +1074,17 @@ export function EditAxisStory({
   signInHref: Route;
   homeHref?: Route;
 }) {
-  const briefHref = (
-    startHref.toString().startsWith("/preview/")
-      ? "/preview/journey?screen=brief"
-      : startHref
-  ) as Route;
-  const sourceHref = (
-    startHref.toString().startsWith("/preview/")
-      ? "/preview/journey?screen=source"
-      : "/login?next=/app"
-  ) as Route;
-  const resultHref = (
-    startHref.toString().startsWith("/preview/")
-      ? "/preview/journey?screen=result"
-      : "/login?next=/app"
-  ) as Route;
-
   const copy = useLandingCopy();
 
   return (
     <div className={styles.rest}>
-      <StoryAssembly moments={moments} />
       <DeliverableBento
         copy={copy.deliverable}
-        frameAlt={copy.hero.sourceAlt}
         locale={copy.locale as SiteLocale}
+        frameAlt={copy.hero.sourceAlt}
       />
+      <StoryAssembly moments={moments} />
       <CampaignSection moments={moments} />
-      <WorkflowSection moments={moments} />
-      <ReliabilitySection
-        resultHref={resultHref}
-        briefHref={briefHref}
-        sourceHref={sourceHref}
-      />
       <PricingPlans
         copy={copy.pricing}
         startHref={startHref}
@@ -1133,7 +1094,6 @@ export function EditAxisStory({
       />
       <FaqSection />
       <ClosingSection
-        startHref={startHref}
         signInHref={signInHref}
         homeHref={homeHref}
       />

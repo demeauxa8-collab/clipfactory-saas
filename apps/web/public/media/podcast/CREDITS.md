@@ -16,9 +16,26 @@ here anyway, and shown in the site footer.
 
 ## Derived files
 
+`mic-host.jpg` and `mic-guest.jpg` are two crops of `stage-wide.jpg` (cottonbro
+studio, Pexels License), cut on 2026-12-24. Nobody is in them: they carry the
+words of invented examples.
+
 `source-16x9.jpg` and `frame-1.jpg` … `frame-6.jpg` are crops of the two
 Cody Board photos above (same recording session), used by the hero film strip.
+`source-16x9.webp` is the same picture as the JPEG, at the same size, lighter.
+
+`../looks/brut`, `etiquettes` and `surligne` (`.mp4` and `.webp`) are a crop of
+`studio-host.jpg` with an invented sentence written on it by the product. The face stops
+under the eyes, so that no words are given to a person anybody could recognise, and
+two brand names are erased. Made by `apps/worker/scripts/make_look_tiles.py`.
 
 The award plaques visible in the studio carried a real person's name, company
 names and a brand. That text is blurred in `studio-wide.jpg`, `studio-host.jpg`
 and every crop made from them.
+
+`../app/theme-clip-1.jpg` (cottonbro studio) and `../app/theme-clip-2.jpg` (Cody
+Board) are 180 x 320 crops of the photos above, shown in the previews of the
+app's theme picker.
+
+`../app/choisir-*.webp` are captures of the app itself, with an invented account and episode
+(`ops/local-app`): the clip page with two versions, and with one, on a computer and on a phone.

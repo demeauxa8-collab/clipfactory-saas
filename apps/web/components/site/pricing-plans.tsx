@@ -1,26 +1,34 @@
 "use client";
 
 // Pricing plans. Mechanics adapted from Originkit's "Nightreel Pricing" section
-// (plan cards with an annotation, a struck "not included" row and an animated
-// minutes meter). The neon glow, pixel fields, custom fonts and the yearly
+// (plan cards with an annotation, a struck "not included" row and a meter that
+// fills on screen). The neon glow, pixel fields, custom fonts and the yearly
 // toggle of the original are dropped: ClipFactory has no yearly billing, and
-// this page follows the project's own light "paper" section and SF type.
+// the cards wear the app's colours. The meter is one frame per clip, drawn
+// from content/plans.ts.
 
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import type { Route } from "next";
+import { useState } from "react";
 
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
 import type landing from "@/content/landing.fr.json";
+import { LIVE } from "@/content/launch";
+import { PLANS } from "@/content/plans";
 
+import { ClipFrames } from "./clip-frames";
 import s from "./pricing-plans.module.css";
+
+/** Whoever chooses a paid plan arrives on the plans, not on the free clip. */
+const PLANS_URL = "/login?next=/app/billing" as Route;
 
 type PricingCopy = (typeof landing)["pricing"];
 type Plan = PricingCopy["plans"][number];
 
-/** Share of the largest plan's monthly minutes, so the three meters compare honestly. */
-const METER_FILL: Record<string, number> = { trial: 0.05, starter: 0.3, pro: 1, agency: 0 };
-const EASE = [0.22, 1, 0.36, 1] as const;
+/** A row of frames is a month of Starter; every card shows as many frames as the largest plan has clips. */
+const FRAMES = { columns: PLANS.starter.clips, total: PLANS.pro.clips };
+const CLIPS: Record<string, number> = { trial: PLANS.trial.clips, starter: PLANS.starter.clips, pro: PLANS.pro.clips };
 
 function Mark({ included }: { included: boolean }) {
   return (
@@ -33,7 +41,6 @@ function Mark({ included }: { included: boolean }) {
 function PlanCard({
   plan,
   index,
-  meterLabel,
   notIncluded,
   startHref,
   contactHref,
@@ -41,17 +48,15 @@ function PlanCard({
 }: {
   plan: Plan;
   index: number;
-  meterLabel: string;
   notIncluded: string;
   startHref: Route;
   contactHref: string;
   animate: boolean;
 }) {
+  const [seen, setSeen] = useState(!animate);
   const featured = plan.id === "starter";
-  const closed = plan.id === "pro";
+  const closed = plan.id === "pro" && !PLANS.pro.open;
   const custom = plan.id === "agency";
-  // Numbered from its place on screen, so the row always starts at 01.
-  const code = `${String(index + 1).padStart(2, "0")} / ${plan.name.toUpperCase()}`;
   return (
     <motion.article
       id={`${plan.id}-plan`}
@@ -61,7 +66,6 @@ function PlanCard({
       viewport={{ once: true, margin: "0px 0px -12% 0px" }}
       transition={{ type: "spring", bounce: 0, duration: 0.7, delay: index * 0.08 }}
     >
-      <p className={s.code}>{code}</p>
       <header className={s.top}>
         <div className={s.names}>
           <h3 className={s.name}>{plan.name}</h3>
@@ -77,12 +81,10 @@ function PlanCard({
         ) : custom ? (
           <a href={contactHref} className={`${s.cta} ${s.ctaOutline}`}>
             {plan.cta}
-            <span aria-hidden="true">→</span>
           </a>
         ) : (
-          <Link href={startHref} className={`${s.cta} ${featured ? s.ctaPrimary : s.ctaOutline}`}>
+          <Link href={featured && LIVE.payments ? PLANS_URL : startHref} className={`${s.cta} ${featured ? s.ctaPrimary : s.ctaOutline}`}>
             {plan.cta}
-            <span aria-hidden="true">→</span>
           </Link>
         )}
       </header>
@@ -103,20 +105,18 @@ function PlanCard({
         ))}
       </ul>
 
-      <div className={s.meter}>
-        <div className={s.meterRow}>
-          <span>{meterLabel}</span>
+      <motion.div
+        className={s.meter}
+        data-waiting={seen ? undefined : ""}
+        onViewportEnter={() => setSeen(true)}
+        viewport={{ once: true, amount: 0.6 }}
+      >
+        <p className={s.meterRow}>
+          <span>{plan.meterLabel}</span>
           <b>{plan.meter}</b>
-        </div>
-        <div className={`${s.track} ${custom ? s.trackOpen : ""}`} aria-hidden="true">
-          <motion.i
-            initial={animate ? { scaleX: 0 } : { scaleX: METER_FILL[plan.id] ?? 0 }}
-            whileInView={{ scaleX: METER_FILL[plan.id] ?? 0 }}
-            viewport={{ once: true, margin: "0px 0px -12% 0px" }}
-            transition={{ duration: 1.2, ease: EASE, delay: 0.35 + index * 0.1 }}
-          />
-        </div>
-      </div>
+        </p>
+        <ClipFrames lit={CLIPS[plan.id] ?? 0} {...FRAMES} open={custom} />
+      </motion.div>
     </motion.article>
   );
 }
@@ -139,15 +139,14 @@ export function PricingPlans({
 }) {
   const reduceMotion = useReducedMotion();
   const Heading = headingLevel;
-  // The free first video only appears once the product really grants it.
+  // The free trial only appears once the product really grants it.
   const plans = copy.plans.filter((plan) => trialEnabled || plan.id !== "trial");
   const contactHref = `mailto:${contactEmail}?subject=${encodeURIComponent(copy.agencySubject)}`;
   return (
-    <section id="pricing" className={`${story.pricingSection} ${s.section}`} aria-labelledby="pricing-title">
+    <section id="pricing" className={`${story.pricingSection} ${s.section}`} aria-labelledby="pricing-title" data-start="">
       <div className={story.pricingIntro}>
         <div>
-          <p>{copy.eyebrow}</p>
-          <Heading id="pricing-title" className={s.heading}>
+          <Heading id="pricing-title">
             {copy.titleA}
             <br />
             {copy.titleB}
@@ -164,7 +163,6 @@ export function PricingPlans({
             key={plan.id}
             plan={plan}
             index={index}
-            meterLabel={copy.meterLabel}
             notIncluded={notIncluded}
             startHref={startHref}
             contactHref={contactHref}

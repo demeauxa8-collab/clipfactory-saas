@@ -1,3 +1,4 @@
+import { planOffers } from "@/lib/plan-offers";
 import { SITE } from "@/lib/site";
 
 export function OrganizationJsonLd() {
@@ -6,8 +7,7 @@ export function OrganizationJsonLd() {
     "@type": "Organization",
     name: SITE.name,
     url: SITE.url,
-    logo: `${SITE.url}/opengraph-image`,
-    sameAs: [`https://twitter.com/${SITE.twitter.replace("@", "")}`],
+    logo: `${SITE.url}/apple-icon`,
     founder: { "@type": "Person", name: SITE.founder },
     contactPoint: [
       {
@@ -25,28 +25,7 @@ export function OrganizationJsonLd() {
   );
 }
 
-export function SoftwareApplicationJsonLd({
-  description = SITE.longDescription,
-}: {
-  /** Localized description; defaults to the site-wide English one. */
-  description?: string;
-} = {}) {
-  // The real plans, in euros per month. Pro is listed on the pricing page; its
-  // opening is announced there, so no availability is claimed for it here.
-  const offer = (name: string, price: number, extra: object = {}) => ({
-    "@type": "Offer",
-    name,
-    price: price.toString(),
-    priceCurrency: "EUR",
-    priceSpecification: {
-      "@type": "UnitPriceSpecification",
-      price: price.toString(),
-      priceCurrency: "EUR",
-      billingDuration: "P1M",
-      unitCode: "MON",
-    },
-    ...extra,
-  });
+export function SoftwareApplicationJsonLd({ description }: { description: string }) {
   const data = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
@@ -56,10 +35,7 @@ export function SoftwareApplicationJsonLd({
     inLanguage: ["fr", "en"],
     description,
     url: SITE.url,
-    offers: [
-      offer("Starter", 29, { availability: "https://schema.org/InStock" }),
-      offer("Pro", 79),
-    ],
+    offers: planOffers(),
   };
   return (
     <script
@@ -86,6 +62,9 @@ export function WebSiteJsonLd() {
   );
 }
 
+/** A text without its links: their words stay. */
+const words = (text: string) => text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+
 export function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
   const data = {
     "@context": "https://schema.org",
@@ -93,7 +72,7 @@ export function FaqJsonLd({ items }: { items: { q: string; a: string }[] }) {
     mainEntity: items.map((i) => ({
       "@type": "Question",
       name: i.q,
-      acceptedAnswer: { "@type": "Answer", text: i.a },
+      acceptedAnswer: { "@type": "Answer", text: words(i.a) },
     })),
   };
   return (

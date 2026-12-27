@@ -1,0 +1,291 @@
+/* Phone first: one card per column, or per row. From 720px, one aligned table. */
+
+.grid {
+  --band: var(--color-muted);
+  margin: 0;
+}
+
+.grid caption,
+.grid[data-cards="rows"] thead {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip: rect(0 0 0 0);
+}
+
+.grid table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+
+.grid th,
+.grid td {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  vertical-align: baseline;
+}
+
+.grid td[data-own] {
+  font-weight: 500;
+}
+
+.grid td[data-dim] {
+  color: var(--color-muted-foreground);
+}
+
+.grid :is(th, td, figcaption) a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 140ms ease-out;
+}
+
+.grid :is(th, td, figcaption) a:hover {
+  text-decoration-color: currentColor;
+}
+
+.grid a:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+.grid small {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.grid figcaption {
+  max-width: 33rem;
+  margin-top: 16px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+/* Several sources in one sentence: each is as tall as its line. */
+.grid figcaption a {
+  padding-block: 4px;
+}
+
+/* ── Cards ── */
+
+@media (max-width: 719px) {
+  .corner {
+    display: none;
+  }
+
+  .grid td::before {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--color-muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+    content: attr(data-label) / "";
+  }
+
+  /* One card per column: the cells are dealt again, column after column. */
+  .grid[data-cards="columns"] table {
+    display: grid;
+  }
+
+  .grid[data-cards="columns"] :is(thead, tbody, tr) {
+    display: contents;
+  }
+
+  .grid[data-cards="columns"] th[scope="row"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip: rect(0 0 0 0);
+  }
+
+  .grid[data-cards="columns"] :is(th[scope="col"], td) {
+    order: var(--order);
+    padding: 12px 20px;
+    border: solid var(--color-border);
+    border-width: 0 1px;
+  }
+
+  .grid[data-cards="columns"] th[scope="col"] {
+    padding-top: 20px;
+    border-top-width: 1px;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.016em;
+  }
+
+  .grid[data-cards="columns"] th[scope="col"] ~ th[scope="col"] {
+    margin-top: 12px;
+  }
+
+  .grid[data-cards="columns"] tr:last-child td {
+    padding-bottom: 24px;
+    border-bottom-width: 1px;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  }
+
+  .grid[data-cards="columns"] :is(th, td)[data-own] {
+    background: var(--band);
+  }
+
+  /* One card per row. */
+  .grid[data-cards="rows"] :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .grid[data-cards="rows"] tr {
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+  }
+
+  .grid[data-cards="rows"] tr + tr {
+    margin-top: 12px;
+  }
+
+  .grid tr[data-own] {
+    background: var(--band);
+  }
+
+  .grid[data-cards="rows"] th[scope="row"] {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.016em;
+  }
+
+  .grid[data-cards="rows"] td {
+    margin-top: 12px;
+  }
+
+  /* Many short facts: two side by side. */
+  .grid[data-many][data-cards="rows"] tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 20px;
+  }
+
+  .grid[data-many][data-cards="rows"] th[scope="row"] {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Table ── */
+
+@media (min-width: 720px) {
+  .grid table {
+    table-layout: fixed;
+  }
+
+  .grid thead :is(th, td) {
+    padding: 20px 20px 16px;
+    font-size: 1rem;
+    font-weight: 600;
+    vertical-align: bottom;
+  }
+
+  .grid[data-cards="columns"] thead th {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.016em;
+    line-height: 1.2;
+  }
+
+  .grid[data-cards="rows"] thead {
+    position: static;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+
+  .grid[data-cards="rows"] thead th {
+    color: var(--color-muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .grid .corner {
+    width: 24%;
+  }
+
+  .grid tbody :is(th, td) {
+    padding: 16px 20px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .grid tbody tr:first-child :is(th, td) {
+    border-top-color: var(--color-border);
+  }
+
+  .grid tbody tr:last-child :is(th, td) {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .grid tbody th,
+  .grid .corner {
+    padding-left: 0;
+  }
+
+  .grid tbody th {
+    color: var(--color-muted-foreground);
+  }
+
+  .grid[data-many] :is(th, td) {
+    padding-inline: 12px;
+  }
+
+  .grid[data-many] :is(tbody th, .corner) {
+    padding-left: 0;
+  }
+
+  .grid[data-cards="rows"] tbody th {
+    color: var(--color-foreground);
+    font-weight: 600;
+  }
+
+  .grid [data-own] {
+    background: var(--band);
+  }
+
+  .grid thead [data-own] {
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    color: var(--color-foreground);
+  }
+
+  .grid tbody tr:last-child [data-own] {
+    border-bottom-color: transparent;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  }
+
+  /* Our row: the band runs past the first column, the text stays aligned. */
+  .grid tr[data-own] {
+    background: none;
+  }
+
+  .grid tr[data-own] :is(th, td) {
+    border-color: transparent;
+    background: var(--band);
+  }
+
+  .grid tr[data-own] th {
+    border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+    box-shadow: -20px 0 0 var(--band);
+  }
+
+  .grid tr[data-own] td:last-child {
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+  }
+}

@@ -10,7 +10,12 @@ from app.pipeline.captions import (
     MIN_FONT_SIZE,
     write_ass_for_montage,
 )
-from app.pipeline.transcribe import MAX_JOINED_CHARS, build_transcript, merge_french_elisions
+from app.pipeline.transcribe import (
+    MAX_JOINED_CHARS,
+    attach_lone_signs,
+    build_transcript,
+    merge_french_elisions,
+)
 
 APOS = "’"  # noqa: RUF001 (typographic apostrophe is intentional data)
 
@@ -170,6 +175,50 @@ def test_a_joined_word_spans_its_tokens_and_fits_a_caption() -> None:
     # A longer token would get its whole clip rejected by the caption renderer.
     assert MAX_JOINED_CHARS == MAX_LINE_CHARS * BASE_FONT_SIZE // MIN_FONT_SIZE
     assert _merged(" anticonstitutionnelle", "-ment") == ["anticonstitutionnelle", "-ment"]
+
+
+@pytest.mark.parametrize(("tokens", "words"), [
+    ("où ? Viens", ["où ?", "Viens"]),
+    ("dire : « Viens », et", ["dire :", "« Viens »,", "et"]),
+    ("parti. » Alors", ["parti.»", "Alors"]),  # still reads as a sentence end
+    ("vrai ? » Alors", ["vrai ?»", "Alors"]),
+    ("fini ... Bon", ["fini...", "Bon"]),
+    ("bien – oui", ["bien –", "oui"]),  # noqa: RUF001
+    ("- Bonjour", ["Bonjour"]),
+    ("80 % des", ["80 %", "des"]),
+    ("10 000 euros", ["10 000", "euros"]),
+    ("1 000 000. Tu", ["1 000 000.", "Tu"]),
+    ("« 50 000, 100 000 €", ["« 50 000,", "100 000 €"]),
+    ("en 2010 500 euros", ["en", "2010", "500", "euros"]),
+    ("anticonstitutionnellement ?", ["anticonstitutionnellement", "?"]),  # 27 characters
+    ("« anticonstitutionnellement", ["anticonstitutionnellement"]),
+    ("...", ["..."]),
+])
+def test_a_lone_sign_goes_with_its_word(tokens, words) -> None:
+    raw = [TranscriptWord(t, i * 0.2, i * 0.2 + 0.2) for i, t in enumerate(tokens.split())]
+    assert [w.word for w in attach_lone_signs(raw)] == words
+    assert [w.word for w in raw] == tokens.split()
+
+
+def test_the_time_of_a_sign_stays_speech() -> None:
+    def spans(*tokens):
+        return [(w.word, w.start, w.end)
+                for w in attach_lone_signs([TranscriptWord(*t) for t in tokens])]
+
+    assert spans(("dit", 1.0, 1.2), (":", 1.2, 1.3), ("«", 1.3, 1.5), ("Viens", 1.5, 1.8)) == [
+        ("dit :", 1.0, 1.5), ("« Viens", 1.5, 1.8)]
+    # A sign timed far away from its word does not stretch it over the pause.
+    assert spans(("fin", 1.0, 1.2), ("...", 9.0, 9.5), ("Bon", 9.6, 9.9)) == [
+        ("fin...", 1.0, 1.2), ("Bon", 9.6, 9.9)]
+    assert spans(("10", 1.0, 1.2), ("000", 3.0, 3.4)) == [("10", 1.0, 1.2), ("000", 3.0, 3.4)]
+
+
+def test_every_asr_reply_goes_through_it() -> None:
+    raw = [{"word": w, "start": i * 0.3, "end": i * 0.3 + 0.3}
+           for i, w in enumerate((" On", " mange", " où", " ?", " Ici"))]
+    words = build_transcript(text="", raw_words=raw, raw_segments=None,
+                             language="fr", backend="openrouter").words
+    assert [w.word for w in words] == ["On", "mange", "où ?", "Ici"]
 
 
 def test_merge_input_not_mutated() -> None:

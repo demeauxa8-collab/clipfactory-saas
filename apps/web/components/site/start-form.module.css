@@ -1,0 +1,200 @@
+/* A white pill in both places: on the film it is the one thing that shines, on the page it wears the app's field. */
+.start {
+  --start-text: var(--color-foreground);
+  --start-quiet: var(--color-muted-foreground);
+  --start-line: var(--color-input);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 560px;
+}
+
+.start[data-on-film] {
+  --start-text: var(--color-film-foreground);
+  --start-quiet: color-mix(in srgb, var(--color-film-foreground) 80%, transparent);
+  --start-line: transparent;
+}
+
+.labels {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: var(--start-text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.labels span {
+  color: var(--start-quiet);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Narrow: the button is under the field, both as wide as the thumb can wish. */
+.shape {
+  display: grid;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  height: 52px;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 16px;
+  border: 1px solid var(--start-line);
+  border-radius: var(--radius-action);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+}
+
+.field:has(img),
+.field:has([class*="aspect-video"]) {
+  padding-left: 8px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+
+.start .field input {
+  height: 100%;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  /* uikit-disable outline-none: the shape around it takes the focus ring */
+  outline: none;
+  text-overflow: ellipsis;
+}
+
+.start .field input::placeholder {
+  color: var(--color-muted-foreground);
+  opacity: 1;
+}
+
+.field:has(input:focus-visible) {
+  outline: 3px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.shape[data-wrong] .field {
+  border-color: var(--color-destructive);
+}
+
+.shape .send {
+  height: 52px;
+  padding-inline: 24px;
+  border-radius: var(--radius-action);
+  background: var(--color-action);
+  color: var(--color-action-foreground);
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    transform 150ms ease-out,
+    background-color 150ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.shape .send:active {
+  transform: scale(0.98);
+}
+
+/* A page that opens at once shows nothing; one that takes its time says it heard. */
+.shape .send[aria-disabled] {
+  opacity: 0.7;
+  transition-delay: 300ms;
+}
+
+/* Wide enough for both: one shape, the button inside. */
+@container (min-width: 416px) {
+  .shape {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--start-line);
+    border-radius: var(--radius-action);
+    background: var(--color-surface);
+  }
+
+  .field {
+    height: 46px;
+    flex: 1;
+    border: 0;
+    background: none;
+  }
+
+  .field:has(input:focus-visible) {
+    outline: none;
+  }
+
+  .shape:has(input:focus-visible) {
+    outline: 3px solid var(--color-action);
+    outline-offset: 2px;
+  }
+
+  .shape[data-wrong] {
+    border-color: var(--color-destructive);
+  }
+
+  .shape .send {
+    height: 46px;
+  }
+}
+
+.problem {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--color-destructive);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.start[data-on-film] .problem {
+  color: var(--color-film-foreground);
+  font-weight: 500;
+}
+
+.problem svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.offer {
+  margin: 12px 0 0;
+  color: var(--start-quiet);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.offer strong {
+  color: var(--start-text);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shape .send:hover {
+    background: var(--color-action-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape .send {
+    transition: none;
+  }
+}

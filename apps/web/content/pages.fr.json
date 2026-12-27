@@ -11,21 +11,21 @@
   "how": {
     "meta": {
       "title": "Fonctionnement de l’outil de clipping IA",
-      "description": "Ce que fait ClipFactory entre le moment où tu colles ton lien et celui où tu télécharges tes clips : six étapes, expliquées sans jargon."
+      "description": "Ce que fait ClipFactory entre le moment où tu colles ton lien et celui où tes clips sont prêts : six étapes, expliquées sans jargon."
     },
     "eyebrow": "Fonctionnement",
     "titleA": "Tu colles un lien.",
     "titleB": "Il fait le reste.",
-    "lead": "Voici exactement ce qui se passe entre le moment où tu colles ton lien et celui où tu télécharges tes clips. Pas de magie : six étapes, toujours les mêmes.",
+    "lead": "Voici exactement ce qui se passe entre le moment où tu colles ton lien et celui où tes clips sont prêts. Pas de magie : six étapes, toujours les mêmes.",
     "photoAlt": "Deux animateurs enregistrent un podcast face à face dans un studio vitré.",
     "chapters": [
       {
-        "kicker": "Le brief",
-        "title": "Il lit ce que tu attends",
-        "body": "Avant de regarder la vidéo, ClipFactory lit ton brief : pour qui tu clippes, ce que les clips doivent provoquer, le ton à tenir, ce qu’il faut éviter. C’est ce brief qui servira à classer les moments.",
+        "kicker": "{{#autoCampaign}}La fiche{{/autoCampaign}}{{^autoCampaign}}Le brief{{/autoCampaign}}",
+        "title": "{{#autoCampaign}}Il comprend ta vidéo{{/autoCampaign}}{{^autoCampaign}}Il part de ton brief{{/autoCampaign}}",
+        "body": "{{#autoCampaign}}ClipFactory commence par écrire une fiche : qui parle, à qui s’adresse la vidéo, ce qu’il faut éviter. Il cherche aussi qui sont les invités. Tu relis, et tu corriges ce qui ne va pas.{{/autoCampaign}}{{^autoCampaign}}Écris pour qui tu clippes, sur quel ton, et ce qu’il faut éviter. ClipFactory choisit les moments avec ces lignes sous les yeux. Pas de brief ? Colle ton lien : il part de la vidéo seule.{{/autoCampaign}}",
         "points": [
-          "Quatre lignes suffisent.",
-          "Le même brief sert pour toute une série de vidéos."
+          "{{#autoCampaign}}Tes corrections servent aux vidéos suivantes de la même chaîne.{{/autoCampaign}}{{^autoCampaign}}Un brief sert pour toutes les vidéos de la même campagne.{{/autoCampaign}}",
+          "{{#autoCampaign}}Tu clippes pour une campagne ? Écris ton propre brief.{{/autoCampaign}}{{^autoCampaign}}Un autre brief donne d’autres moments, dans la même vidéo.{{/autoCampaign}}"
         ]
       },
       {
@@ -34,6 +34,7 @@
         "body": "Toute la vidéo est transcrite, avec l’instant précis de chaque mot. Cette transcription devient l’horloge du montage : c’est elle, et rien d’autre, qui dira où couper.",
         "points": [
           "Français et anglais.",
+                    "Avec Starter, une vidéo dure {{starterLongest}} au plus.",
           "Les élisions comme « j’ai » ou « c’est » restent correctes dans les sous-titres."
         ]
       },
@@ -42,17 +43,17 @@
         "title": "Il regarde ce qu’on voit",
         "body": "Une bonne phrase sur une image vide ne fait pas un bon clip. ClipFactory regarde donc l’écran : qui parle, où se trouve le visage, ce qui est montré.",
         "points": [
-          "Sert au cadrage vertical.",
-          "Les passages sans personne à l’écran sont pénalisés."
+          "Le cadrage vertical suit la personne qui parle.",
+          "Si la vidéo montre surtout un écran, l’image entière est gardée sur fond flou."
         ]
       },
       {
         "kicker": "Le choix",
-        "title": "Il garde les moments qui servent ton brief",
-        "body": "Il repère les passages forts, puis les classe avec six critères, toujours les mêmes. Quand il le faut, il relie jusqu’à trois moments éloignés dans un seul clip : la question à la minute 2, la réponse à la minute 9.",
+        "title": "Il garde ce qui tient tout seul",
+        "body": "Il cherche les passages qu’on comprend sans avoir vu le reste. Quand il le faut, il relie des moments éloignés dans un seul clip : la question à la minute 2, la réponse à la minute 9.",
         "points": [
-          "Chaque clip reçoit un score sur 100 et sa raison.",
-          "Si YouTube montre les passages les plus revus, il en tient compte."
+          "Si YouTube montre les passages les plus revus, il en tient compte.",
+          "Rien d’assez fort ? Il te le dit, et rien n’est décompté."
         ]
       },
       {
@@ -60,23 +61,22 @@
         "title": "Il coupe au mot près",
         "body": "Aucune coupe ne repose sur une durée devinée par l’IA. Chaque début et chaque fin sont recalés sur les mots réellement prononcés : le clip commence sur un mot et finit sur une phrase terminée.",
         "points": [
-          "Des clips de 12 à 60 secondes.",
           "Pas de phrase coupée en plein milieu."
         ]
       },
       {
         "kicker": "La livraison",
-        "title": "Il monte, vérifie et livre",
-        "body": "Recadrage vertical sur la personne qui parle, sous-titres incrustés calés sur la voix, puis une série de contrôles avant de te montrer quoi que ce soit. Tu reçois jusqu’à trois clips prêts à poster.",
+        "title": "{{#twoVersions}}Il le monte deux fois{{/twoVersions}}{{^twoVersions}}Il monte, vérifie et livre{{/twoVersions}}",
+        "body": "{{#twoVersions}}Chaque clip est monté en deux versions : la même histoire, deux débuts, deux textes. {{/twoVersions}}Les sous-titres sont calés sur la voix, et une série de contrôles passe avant de te montrer quoi que ce soit.{{#twoVersions}} Tu gardes la version que tu préfères.{{/twoVersions}}",
         "points": [
-          "MP4 vertical 1080 × 1920, sans filigrane.",
-          "Si rien n’est assez bon, il te le dit."
+          "{{#threeStyles}}Trois styles de sous-titres : Brut, Étiquettes, Surligné.{{/threeStyles}}",
+          "{{#payments}}Avec un plan, le fichier : un MP4 vertical de 1080 × 1920, sans filigrane.{{/payments}}{{^payments}}Un MP4 vertical de 1080 × 1920. Le téléchargement ouvre bientôt, avec le plan Starter.{{/payments}}"
         ]
       }
     ],
     "fact": {
-      "value": "11 min 31",
-      "label": "pour un podcast de 23 minutes : 3 clips livrés. Mesuré sur un vrai traitement, pas sur une démo."
+      "value": "{{starterClips}}",
+      "label": "clips par mois avec Starter, pour {{starterPrice}}. Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}."
     },
     "limitsEyebrow": "En toute franchise",
     "limitsTitleA": "Ce qu’il ne fait pas.",
@@ -84,15 +84,15 @@
     "limits": [
       {
         "title": "Pas d’éditeur intégré",
-        "body": "Tu notes chaque clip, tu le télécharges, et tu le retouches dans ton outil si tu veux aller plus loin."
+        "body": "Pour retoucher un clip, tu ouvres le MP4 dans ton outil de montage."
       },
       {
         "title": "YouTube seulement",
-        "body": "Un lien public ou non répertorié. L’envoi de fichiers et les autres plateformes ne sont pas encore là."
+        "body": "Une vidéo publique, un live terminé ou un Short. L’envoi de fichiers et les autres plateformes ne sont pas encore là."
       },
       {
-        "title": "Trois clips par vidéo",
-        "body": "C’est un maximum voulu : on préfère trois bons clips à dix moyens. Pour plus de volume, enchaîne plusieurs vidéos dans une série."
+        "title": "Trois clips au plus par vidéo",
+        "body": "Si la vidéo n’a pas trois bons moments, tu en reçois moins. Pour en sortir davantage, lance plusieurs vidéos."
       },
       {
         "title": "Pas de publication automatique",
@@ -102,8 +102,8 @@
   },
   "who": {
     "meta": {
-      "title": "Clipping : clippeurs, créateurs, agences",
-      "description": "ClipFactory pour les clippeurs payés à la vue, les créateurs et podcasteurs qui publient chaque semaine, et les agences qui gèrent plusieurs clients."
+      "title": "Clipping pour créateurs, agences et clippeurs",
+      "description": "Le streamer ou le créateur qui veut percer, l’agence qui gère plusieurs campagnes, le clippeur payé à la vue : ce que ClipFactory change pour chacun."
     },
     "eyebrow": "Pour qui",
     "titleA": "Fait pour ceux",
@@ -111,50 +111,53 @@
     "lead": "Trois métiers, un même besoin : sortir de bons clips sans y passer la nuit. Voici ce que ClipFactory change pour chacun, et ce qu’il ne change pas.",
     "audiences": [
       {
-        "id": "clippeurs",
-        "name": "Clippeurs",
-        "titleA": "Tu es payé à la vue.",
-        "titleB": "Chaque heure compte.",
-        "body": "Chaque campagne a ses règles : le sujet, le ton, ce qu’il ne faut surtout pas montrer. Colle ces règles dans le brief, et ClipFactory cherche les moments qui les respectent. Tu passes ton temps à poster, plus à fouiller des heures de vidéo.",
-        "points": [
-          "Le brief de la campagne devient le critère de tri.",
-          "Un score et une raison pour choisir quoi poster en premier.",
-          "Des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
-        ],
-        "limit": "À savoir : trois clips au maximum par vidéo. Pour du volume, lance plusieurs vidéos dans une même série."
-      },
-      {
         "id": "createurs",
-        "name": "Créateurs et podcasteurs",
-        "titleA": "Un épisode par semaine.",
-        "titleB": "Zéro temps de montage.",
-        "body": "Tu as déjà fait le plus dur : enregistrer. Écris ton brief une fois, garde-le pour toute ta série, et récupère tes clips après chaque épisode. Ils parlent à ton audience, pas à tout le monde.",
+        "name": "Streamers et créateurs",
+        "titleA": "Des heures de vidéo.",
+        "titleB": "Une minute à montrer.",
+        "body": "Tu as fait le plus dur : enregistrer. Colle le lien de ta vidéo ou de ton live terminé, et ClipFactory cherche les moments qui donnent envie de te suivre. Tu choisis, tu postes.",
         "points": [
-          "Le même brief d’un épisode à l’autre.",
+          "{{#twoVersions}}Deux versions de chaque clip : tu gardes celle qui te ressemble.{{/twoVersions}}",
           "Le cadrage suit la personne qui parle, même à deux micros.",
-          "Des sous-titres propres en français comme en anglais."
+          "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
-        "limit": "À savoir : les vidéos de plus de 30 minutes demandent le plan Pro, qui n’est pas encore ouvert."
+        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}",
+        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast)."
       },
       {
         "id": "agences",
         "name": "Agences",
         "titleA": "Plusieurs clients.",
-        "titleB": "Une explication pour chaque clip.",
-        "body": "Une campagne par client, avec son audience, son ton et ses interdits. Quand le client demande pourquoi ce passage et pas un autre, tu as la réponse : chaque clip arrive avec son score et sa raison.",
+        "titleB": "Un brief pour chacun.",
+        "body": "Écris un brief par campagne, avec son audience, son ton et ses interdits : ClipFactory choisit les moments avec ces lignes sous les yeux. Ton équipe relit des clips montés, au lieu de repartir de la vidéo entière.",
         "points": [
-          "Une campagne par client, réutilisable.",
-          "Une raison écrite à montrer au client.",
+          "Un brief par campagne, gardé d’une vidéo à l’autre.",
+          "{{#twoVersions}}Deux versions à proposer au client pour chaque clip.{{/twoVersions}}",
           "Aucun clip faible ajouté pour faire le compte."
         ],
-        "limit": "À savoir : une analyse à la fois sur le plan Starter, et pas encore d’espace d’équipe."
+        "limit": "À savoir : les vidéos passent l’une après l’autre, et il n’y a pas encore d’espace d’équipe.",
+        "read": "Pour ta prochaine campagne : [un brief de clipping rempli, à copier](/guides/brief-campagne-de-clipping)."
+      },
+      {
+        "id": "clippeurs",
+        "name": "Clippeurs",
+        "titleA": "Tu es payé à la vue.",
+        "titleB": "Chaque heure compte.",
+        "body": "Chaque campagne a ses règles : le sujet, le ton, ce qu’il ne faut surtout pas montrer. Colle-les dans le brief, et ClipFactory cherche les moments qui les respectent. Tu passes ton temps à choisir et à poster, plus à fouiller des heures de vidéo.",
+        "points": [
+          "Les règles de la campagne guident le choix des moments.",
+          "{{#twoVersions}}Deux débuts par clip, pour garder le plus fort.{{/twoVersions}}",
+          "Avec un plan, des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
+        ],
+        "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens.",
+        "read": "Avant de choisir une campagne : [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping), ses règles et ses plafonds."
       }
     ]
   },
   "compare": {
     "meta": {
-      "title": "ClipFactory vs un clipper classique",
-      "description": "Ce que ClipFactory fait différemment des autres outils de clipping, et les cas où un autre outil te servira mieux."
+      "title": "Comparatif : cet outil est-il fait pour toi ?",
+      "description": "Ce que ClipFactory fait autrement que les autres outils de clipping, et les cas où un autre outil te servira mieux."
     },
     "eyebrow": "Comparatif",
     "titleA": "ClipFactory n’est pas fait",
@@ -167,12 +170,12 @@
         "body": "Tu sais pour qui tu clippes et pourquoi. Tu veux que l’outil en tienne compte, pas qu’il cherche « du viral » au hasard."
       },
       {
-        "title": "Tu veux comprendre le choix",
-        "body": "Un score seul ne te suffit pas. Tu veux savoir pourquoi ce moment a été gardé, pour pouvoir le défendre."
+        "title": "{{#twoVersions}}Tu veux avoir le dernier mot{{/twoVersions}}",
+        "body": "Chaque clip arrive en deux versions, avec deux débuts et deux textes. C’est toi qui gardes la bonne."
       },
       {
-        "title": "Tu préfères trois bons clips à vingt moyens",
-        "body": "Tu n’as pas envie de trier une longue liste. Tu veux peu de clips, mais postables."
+        "title": "Tu n’aimes pas trier",
+        "body": "Une liste de trente extraits à regarder un par un, c’est encore du travail. Ici, tu reçois peu de clips, et ils sont montés."
       },
       {
         "title": "Tu veux des coupes propres",
@@ -187,103 +190,158 @@
       },
       {
         "title": "Tu veux publier automatiquement",
-        "body": "Pas de calendrier ni de publication programmée. Tu télécharges, tu postes."
+        "body": "Pas de calendrier ni de publication programmée. C’est toi qui postes."
       },
       {
         "title": "Tes vidéos ne sont pas sur YouTube",
         "body": "Aujourd’hui, ClipFactory part d’un lien YouTube. Pas d’envoi de fichiers, pas d’autres plateformes."
       },
       {
-        "title": "Tu veux des dizaines de clips par vidéo",
-        "body": "Le maximum est de trois par vidéo. C’est un choix, pas une limite technique."
+        "title": "Tes vidéos sont longues",
+          "body": "Avec Starter, une vidéo dure {{starterLongest}} au plus. Une émission de deux heures se coupe avant de passer ici."
+        },
+        {
+          "title": "Tu veux des dizaines de clips par vidéo",
+        "body": "ClipFactory en livre trois au plus par vidéo. D’autres outils en sortent beaucoup plus."
       }
     ],
+    "startA": "Toujours là ?",
+    "startB": "Juge sur une de tes vidéos.",
     "tableEyebrow": "Deux façons de clipper",
     "tableTitle": "La différence tient en cinq lignes.",
     "cols": [
       "",
-      "Un clipper classique",
+      "Un outil de découpe",
       "ClipFactory"
     ],
     "rows": [
       {
         "label": "Point de départ",
-        "other": "La vidéo seule",
-        "us": "La vidéo et ton brief"
+        "other": "La vidéo",
+        "us": "{{#autoCampaign}}La vidéo et sa fiche : qui parle, à qui, quoi éviter{{/autoCampaign}}{{^autoCampaign}}La vidéo et ton brief : à qui tu parles, sur quel ton, quoi éviter{{/autoCampaign}}"
       },
       {
         "label": "Ce que tu reçois",
-        "other": "Souvent une longue liste à trier",
-        "us": "Jusqu’à trois clips choisis"
+        "other": "Une liste d’extraits à trier",
+        "us": "Peu de clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}"
       },
       {
-        "label": "L’explication",
-        "other": "Un score",
-        "us": "Un score et sa raison"
+        "label": "Ce que tu paies",
+        "other": "Souvent, les minutes que tu envoies",
+        "us": "Les clips que tu reçois"
       },
       {
         "label": "Les coupes",
-        "other": "À vérifier une par une",
-        "us": "Recalées sur les mots prononcés"
+        "other": "Selon l’outil",
+        "us": "Calées sur les mots prononcés"
       },
       {
         "label": "Quand rien n’est bon",
-        "other": "Des clips quand même",
-        "us": "Il te le dit"
+        "other": "Selon l’outil",
+        "us": "Rien n’est livré, rien n’est décompté"
       }
     ],
-    "note": "« Un clipper classique » décrit le fonctionnement le plus courant de ces outils, pas un produit en particulier. Le mieux reste d’essayer les deux sur la même vidéo."
+    "note": "« Un outil de découpe » décrit le fonctionnement le plus courant, pas un produit en particulier. Pour comparer avec des noms, on a mis [cinq outils côte à côte](/clipping-tools){{#opusclipPage}}, et [OpusClip face à ClipFactory](/alternative-opusclip){{/opusclipPage}}."
   },
   "pricingPage": {
     "meta": {
-      "title": "Tarifs : clipping IA dès 29 €/mois",
-      "description": "ClipFactory Starter : 29 € par mois pour 300 minutes de vidéo analysées. Une minute de vidéo, un crédit. Sans filigrane, sans engagement."
+      "title": "Tarifs : {{starterClips}} clips par mois pour {{starterPrice}}",
+      "description": "ClipFactory Starter : {{starterPrice}} par mois pour {{starterClips}} clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Un clip est décompté une fois livré.{{#trial}} {{trialLine}}{{/trial}}"
     },
-    "examplesEyebrow": "En pratique",
-    "examplesTitle": "Ce que tu peux faire avec 300 minutes.",
-    "examples": [
+    "startA": "{{#trial}}Regarde ton premier clip,{{/trial}}{{^trial}}Colle ta première vidéo,{{/trial}}",
+    "startB": "{{#trial}}choisis après.{{/trial}}{{^trial}}puis choisis ton plan.{{/trial}}",
+    "countsTitleA": "Décompté,",
+    "countsTitleB": "ou pas ?",
+    "countsCols": [
+      "La situation",
+      "Décompté"
+    ],
+    "countsUnit": {
+      "one": "clip",
+      "none": "clip"
+    },
+    "counts": [
       {
-        "label": "Un podcast de 25 minutes",
-        "value": "25 crédits"
+        "case": "Un clip livré",
+        "why": "{{#twoVersions}}Avec ses deux versions. Tu en gardes une, il compte pour un.{{/twoVersions}}{{^twoVersions}}Il est livré, il compte pour un.{{/twoVersions}}",
+        "clips": 1
       },
       {
-        "label": "Quatre épisodes de 30 minutes dans le mois",
-        "value": "120 crédits"
+        "case": "{{#twoVersions}}Un clip livré dont aucune version ne te plaît{{/twoVersions}}{{^twoVersions}}Un clip livré qui ne te plaît pas{{/twoVersions}}",
+        "why": "Il est monté, il compte.{{#trial}} L’essai est là pour juger avant de payer.{{/trial}}",
+        "clips": 1
       },
       {
-        "label": "Dix vidéos de 12 minutes",
-        "value": "120 crédits"
+        "case": "Un clip que tu télécharges une deuxième fois",
+        "why": "Il a déjà été compté le jour où il est arrivé.",
+        "clips": 0
       },
       {
-        "label": "Une analyse qui échoue",
-        "value": "0 crédit"
+        "case": "Une vidéo sans moment assez fort",
+        "why": "Aucun clip ne sort, et on te le dit.",
+        "clips": 0
+      },
+      {
+        "case": "Un montage qui échoue",
+        "why": "Tu relances la vidéo quand tu veux.",
+        "clips": 0
       }
     ],
-    "rulesEyebrow": "Les règles",
-    "rulesTitle": "Sans astérisque.",
-    "rules": [
+    "monthsTitleA": "Un mois,",
+    "monthsTitleB": "trois façons de clipper.",
+    "months": [
       {
-        "title": "Le décompte",
-        "body": "Les crédits sont débités une fois la durée réelle de la vidéo connue. Une vidéo de 12 min 20 s coûte 13 crédits."
+        "who": "Tifenn, streameuse",
+        "plan": "starter",
+        "group": "Semaine",
+        "groups": 4,
+        "columns": 3,
+        "body": "Un live par semaine, dont elle met le meilleur passage sur YouTube. Elle [transforme la vidéo en Shorts](/guides/transformer-une-video-youtube-en-shorts), trois au plus, et en poste un tous les deux jours."
       },
       {
-        "title": "Les échecs",
-        "body": "Si l’analyse échoue, les crédits de cette vidéo te sont rendus automatiquement."
+        "who": "Loïs, clippeur",
+        "plan": "starter",
+        "group": "Campagne",
+        "groups": 2,
+        "columns": 6,
+        "body": "Deux campagnes en même temps, le soir. Avant de s’engager, il a regardé [ce qu’une campagne de clipping peut verser](/guides/gagner-de-l-argent-avec-le-clipping). Six clips pour chacune, relus avec le brief sous les yeux."
+      },
+      {
+        "who": "Wassila, à la tête d’une agence",
+        "plan": "pro",
+        "group": "Client",
+        "groups": 4,
+        "columns": 3,
+        "body": "Quatre clients, neuf clips et [un brief de campagne](/guides/brief-campagne-de-clipping) pour chacun. {{#twoVersions}}Elle choisit la version et l’envoie au client.{{/twoVersions}}{{^twoVersions}}Elle regarde les clips et les envoie au client.{{/twoVersions}}"
+      }
+    ],
+    "monthsPlan": "{plan}, {clips} clips",
+    "monthsClosed": "pas encore ouvert",
+    "monthsNote": "Trois exemples inventés, pour te donner l’échelle.",
+    "rulesTitle": "Avant de payer.",
+    "rules": [
+      {
+        "title": "{{#trial}}L’essai{{/trial}}",
+        "body": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. {{#payments}}Il se regarde sur le site : pour le télécharger, il faut un plan.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
       },
       {
         "title": "L’abonnement",
-        "body": "Paiement mensuel par carte, géré par Stripe. Tu peux arrêter à tout moment depuis la page Facturation."
+        "body": "{{#payments}}Paiement par carte chaque mois, géré par Stripe, avec une facture à ton nom ou à celui de ton entreprise. Tu arrêtes quand tu veux, depuis la page Abonnement.{{/payments}}{{^payments}}Les paiements ouvrent bientôt. Ce sera par carte, chaque mois, avec Stripe, et une facture à ton nom ou à celui de ton entreprise. Tu arrêteras quand tu voudras, depuis la page Abonnement.{{/payments}}"
       },
       {
-        "title": "Les limites",
-        "body": "Une analyse à la fois sur Starter. Les vidéos de plus de 30 minutes demandent le plan Pro, qui n’est pas encore ouvert."
+        "title": "Moins de 18 ans",
+        "body": "C’est à un parent de choisir le plan et de payer."
+      },
+      {
+        "title": "Tes vidéos",
+        "body": "Starter accepte {{starterVideos}} liens d’un coup, et les vidéos passent l’une après l’autre. Chacune dure {{starterLongest}} au plus et donne trois clips au plus. Ton épisode est plus long ? Commence par [trouver le bon passage d’un podcast](/guides/clipper-un-podcast#reperer)."
       }
     ]
   },
   "faqPage": {
     "meta": {
       "title": "Questions fréquentes sur le clipping IA",
-      "description": "Vidéos acceptées, crédits, sous-titres, délais, échecs et remboursement : les réponses aux questions sur ClipFactory."
+      "description": "Vidéos acceptées, {{#twoVersions}}versions, {{/twoVersions}}{{#threeStyles}}styles de sous-titres, {{/threeStyles}}clips décomptés, échecs, abonnement : les réponses aux questions sur ClipFactory."
     },
     "eyebrow": "Questions",
     "titleA": "Des réponses,",
@@ -294,23 +352,28 @@
         "items": [
           {
             "id": "videos",
-            "q": "Quelles vidéos puis-je utiliser ?",
-            "a": "Des vidéos YouTube, publiques ou non répertoriées, à partir de leur lien. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+            "q": "Quelles vidéos puis-je utiliser ?",
+            "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. Avec Starter, une vidéo dure {{starterLongest}} au plus. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+          },
+          {
+            "id": "twitch",
+            "q": "{{^twitchLinks}}Et si je streame sur Twitch ?{{/twitchLinks}}",
+            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
           },
           {
             "id": "langues",
-            "q": "Dans quelles langues ça fonctionne ?",
-            "a": "En français et en anglais. Les sous-titres français gèrent les élisions (« j’ai », « c’est ») et les mots longs."
+            "q": "Dans quelles langues ça fonctionne ?",
+            "a": "En français et en anglais. Les sous-titres français gèrent les élisions (« j’ai », « c’est ») et les mots longs."
           },
           {
             "id": "delai",
-            "q": "Combien de temps faut-il attendre ?",
-            "a": "Compte une dizaine de minutes pour une vidéo de vingt minutes. Sur un vrai traitement, un podcast de 23 minutes a donné 3 clips en 11 min 31 s. Tu peux fermer la page pendant l’analyse."
+            "q": "Combien de temps faut-il attendre ?",
+            "a": "Ça dépend de la longueur de la vidéo. Tu peux fermer la page : le travail continue, et tes clips t’attendent à ton retour."
           },
           {
             "id": "brief",
-            "q": "À quoi sert le brief de campagne ?",
-            "a": "Il dit pour qui tu clippes et ce que les clips doivent provoquer. ClipFactory s’en sert pour classer les moments. Deux briefs différents sur la même vidéo donnent des clips différents."
+            "q": "Faut-il écrire un brief ?",
+            "a": "{{#autoCampaign}}Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents.{{/autoCampaign}}{{^autoCampaign}}Non, mais ça aide. Sans brief, ClipFactory choisit d’après la vidéo seule. Avec un brief, il sait à qui tu parles et ce qu’il faut éviter : deux briefs différents donnent des clips différents.{{/autoCampaign}} Voici [un exemple de brief de campagne, à copier](/guides/brief-campagne-de-clipping)."
           }
         ]
       },
@@ -318,49 +381,69 @@
         "title": "Les clips",
         "items": [
           {
+            "id": "versions",
+            "q": "{{#twoVersions}}Pourquoi deux versions de chaque clip ?{{/twoVersions}}",
+            "a": "Parce qu’un clip se joue souvent sur son début, et que tu connais ton public mieux que nous. C’est la même histoire, avec deux débuts et deux textes. Tu gardes celle que tu posterais, ou aucune des deux."
+          },
+          {
             "id": "nombre",
-            "q": "Combien de clips vais-je recevoir ?",
-            "a": "Jusqu’à trois par vidéo. Si la vidéo ne contient pas trois bons moments distincts, tu en reçois moins : aucun clip faible n’est ajouté pour faire le compte."
+            "q": "Combien de clips vais-je recevoir ?",
+            "a": "Trois au plus par vidéo. Si elle ne contient qu’un bon moment, tu en reçois un. Si elle n’en contient aucun, ClipFactory te le dit et rien n’est décompté. Pour repérer toi-même un bon moment, vois [où couper dans un podcast](/guides/clipper-un-podcast)."
+          },
+          {
+            "id": "styles",
+            "q": "{{#threeStyles}}Quels styles de sous-titres puis-je choisir ?{{/threeStyles}}",
+            "a": "Trois : Brut (des mots blancs, sans décor), Étiquettes (les mots posés sur une étiquette de couleur) et Surligné (la phrase entière, avec un surligneur qui suit la voix)."
           },
           {
             "id": "format",
-            "q": "Dans quel format sortent les clips ?",
-            "a": "En MP4 vertical 1080 × 1920, de 12 à 60 secondes, avec les sous-titres incrustés et sans filigrane."
-          },
-          {
-            "id": "score",
-            "q": "Que veut dire le score ?",
-            "a": "C’est un classement sur 100 qui additionne six critères : ce qu’on voit à l’image, le lien avec ton brief, l’accroche, la chute, la continuité du montage et l’envie de rester. Ce n’est pas une promesse de vues."
+            "q": "Dans quel format sortent les clips ?",
+            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Tu as aussi des titres pour le haut du clip, à copier.{{/topTexts}}"
           },
           {
             "id": "modifier",
-            "q": "Puis-je modifier un clip ?",
-            "a": "Pas encore dans ClipFactory. Tu peux noter chaque clip, puis retoucher le fichier téléchargé dans ton outil de montage."
+            "q": "Puis-je modifier un clip ?",
+            "a": "Pas encore dans ClipFactory. Dans ton outil de montage, tu peux raccourcir le MP4 ou lui ajouter un son ; les sous-titres, eux, font partie de l’image. Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
           }
         ]
       },
       {
-        "title": "Crédits et paiement",
+        "title": "Prix et paiement",
         "items": [
           {
-            "id": "credits",
-            "q": "Comment fonctionnent les crédits ?",
-            "a": "Un crédit correspond à une minute de vidéo analysée, toute minute commencée comptant. Starter donne 300 crédits par mois pour 29 €."
+            "id": "decompte",
+            "q": "Comment sont comptés les clips ?",
+            "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}."
+          },
+          {
+            "id": "opusclip",
+            "q": "{{#opusclipPage}}Quelle différence avec OpusClip ?{{/opusclipPage}}",
+            "a": "OpusClip décompte les minutes de la vidéo que tu donnes. ClipFactory décompte les clips qu’il te livre. On a mis [OpusClip et ClipFactory côte à côte, sur la même vidéo](/alternative-opusclip) : les prix, leur date, et dans quel cas rester chez eux."
           },
           {
             "id": "echec",
-            "q": "Que se passe-t-il si une analyse échoue ?",
-            "a": "L’échec est affiché clairement et les crédits de cette vidéo te sont rendus automatiquement."
+            "q": "Que se passe-t-il si une analyse échoue ?",
+            "a": "L’échec est affiché clairement et rien n’est décompté. Tu peux relancer la vidéo ou en essayer une autre."
+          },
+          {
+            "id": "essai",
+            "q": "{{#trial}}Que contient l’essai gratuit ?{{/trial}}",
+            "a": "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. {{trialSeen}}. {{#payments}}Pour le télécharger, il faut un plan, et le fichier arrive sans notre nom.{{/payments}}{{^payments}}Le téléchargement, sans notre nom, ouvre bientôt avec le plan Starter.{{/payments}}"
           },
           {
             "id": "arret",
-            "q": "Puis-je arrêter mon abonnement ?",
-            "a": "Oui, à tout moment, depuis la page Facturation de ton compte. Le paiement est géré par Stripe."
+            "q": "Puis-je arrêter mon abonnement ?",
+            "a": "Oui, à tout moment, depuis la page Abonnement de ton compte. Le paiement est géré par Stripe."
+          },
+          {
+            "id": "mineur",
+            "q": "J’ai moins de 18 ans, je peux prendre un plan ?",
+            "a": "C’est à un parent de choisir le plan et de payer. Et si tu veux [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans), chaque programme a aussi son âge minimum."
           },
           {
             "id": "pro",
-            "q": "Quand le plan Pro sera-t-il ouvert ?",
-            "a": "Il est prévu à 79 € par mois pour 1 000 minutes et des vidéos jusqu’à 60 minutes. Il n’est pas encore ouvert et nous n’annonçons pas de date."
+            "q": "{{^proOpen}}Quand le plan Pro sera-t-il ouvert ?{{/proOpen}}",
+            "a": "Il est prévu à {{proPrice}} par mois pour {{proClips}} clips. Il n’est pas encore ouvert et nous n’annonçons pas de date."
           }
         ]
       }
@@ -369,7 +452,7 @@
   "about": {
     "meta": {
       "title": "À propos",
-      "description": "Les quatre principes de ClipFactory : le mot fait foi, le brief d’abord, mieux vaut rien qu’un clip faible, aucune promesse de vues."
+      "description": "Les quatre principes de ClipFactory : le mot fait foi, comprendre avant de couper, mieux vaut rien qu’un clip faible, aucune promesse de vues."
     },
     "eyebrow": "À propos",
     "titleA": "Quatre principes",
@@ -381,16 +464,16 @@
         "body": "Une IA se trompe facilement de quelques secondes, et quelques secondes suffisent à ruiner un clip. Chez nous, aucune coupe ne part d’une durée estimée : elle part des mots réellement prononcés."
       },
       {
-        "title": "Le brief d’abord",
-        "body": "« Viral » ne veut rien dire tant qu’on ne sait pas pour qui. Avant de classer un seul moment, ClipFactory lit ton audience et ton objectif."
+        "title": "Comprendre avant de couper",
+        "body": "« Viral » ne veut rien dire tant qu’on ne sait pas pour qui. {{#autoCampaign}}Avant de choisir un seul moment, ClipFactory écrit ce qu’il a compris de ta vidéo : qui parle, à qui, ce qu’il faut éviter.{{/autoCampaign}}{{^autoCampaign}}C’est à ça que sert ton brief : à qui tu parles, sur quel ton, ce qu’il faut éviter. ClipFactory choisit les moments avec.{{/autoCampaign}}"
       },
       {
         "title": "Mieux vaut rien qu’un clip faible",
-        "body": "Un outil qui livre toujours quelque chose finit par livrer n’importe quoi. Si la vidéo ne contient pas de bon moment, on te le dit."
+        "body": "Un outil qui livre toujours quelque chose finit par livrer n’importe quoi. Si la vidéo ne contient pas de bon moment, on te le dit, et rien n’est décompté."
       },
       {
         "title": "Aucune promesse de vues",
-        "body": "Personne ne peut garantir qu’un clip va marcher. Le score est un classement pour t’aider à choisir, pas une prédiction."
+        "body": "Personne ne peut garantir qu’un clip va marcher.{{#twoVersions}} On te donne deux versions, et c’est toi qui choisis.{{/twoVersions}}"
       }
     ],
     "statusEyebrow": "Où on en est",
@@ -398,19 +481,19 @@
     "status": [
       {
         "label": "Vidéos acceptées",
-        "value": "YouTube, jusqu’à 30 minutes"
+        "value": "YouTube, par lien public"
       },
       {
         "label": "Langues",
         "value": "Français et anglais"
       },
       {
-        "label": "Plan ouvert",
-        "value": "Starter, 29 € par mois"
+        "label": "Plan Starter",
+        "value": "{{^payments}}Bientôt : {{/payments}}{{starterPrice}} par mois, {{starterClips}} clips"
       },
       {
         "label": "Plan Pro",
-        "value": "Prévu, pas encore ouvert"
+        "value": "{{#proOpen}}{{proPrice}} par mois, {{proClips}} clips{{/proOpen}}{{^proOpen}}Prévu, pas encore ouvert{{/proOpen}}"
       },
       {
         "label": "Éditeur intégré",

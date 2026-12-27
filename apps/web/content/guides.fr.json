@@ -1,0 +1,1525 @@
+{
+  "index": {
+    "meta": {
+      "title": "Guides de clipping : couper, cadrer, se faire payer",
+      "description": "Des guides de clipping pour créateurs, agences et clippeurs : où couper un podcast, comment passer une vidéo YouTube en Shorts, écrire un brief, lire une campagne."
+    },
+    "titleA": "Guides de clipping.",
+    "titleB": "",
+    "lead": "Tu fais des vidéos, tu gères des clippeurs ou tu clippes : chaque guide s’ouvre sur un exemple à bouger toi-même, le texte vient après.",
+    "labels": {
+      "toc": "Dans cette page",
+      "updated": "Mis à jour le",
+      "reading": "de lecture",
+      "source": "Source",
+      "read": "lue le",
+      "next": "À lire ensuite"
+    }
+  },
+  "guides": [
+    {
+      "slug": "clipper-un-podcast",
+      "reader": {
+        "who": "creator",
+        "query": "clipper un podcast",
+        "leaves": "un extrait de son épisode, coupé au bon mot"
+      },
+      "twin": "podcast-clips-for-social-media",
+      "category": "Montage",
+      "publishedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
+      "card": {
+        "title": "Clipper un podcast",
+        "text": "Le mot où tu entres, le mot où tu sors, ce que tu peux enlever au milieu."
+      },
+      "meta": {
+        "title": "Clipper un podcast : où entrer, où sortir",
+        "description": "Comment choisir les moments à clipper dans un podcast, sur quel mot entrer et sur quel mot sortir. Avec un extrait à couper toi-même, phrase par phrase."
+      },
+      "titleA": "Clipper un podcast :",
+      "titleB": "où entrer, où sortir.",
+      "lead": "Un podcast est plein de phrases fortes. Les clips qui tiennent sont plus rares. Tout se joue sur deux mots : celui où tu entres et celui où tu sors. Essaie sur cet extrait.",
+      "demo": {
+        "kind": "cut",
+        "title": "Déplace l’entrée et la sortie",
+        "label": "Touche une phrase ou tire les poignées. Dialogue inventé pour ce guide.",
+        "presetsLabel": "Trois coupes du même extrait",
+        "presets": [
+          {
+            "id": "rough",
+            "label": "Premier jet",
+            "start": 2,
+            "end": 13
+          },
+          {
+            "id": "order",
+            "label": "Dans l’ordre",
+            "start": 4,
+            "end": 14
+          },
+          {
+            "id": "strong",
+            "label": "Le plus fort",
+            "start": 5,
+            "end": 14
+          }
+        ],
+        "inLabel": "Entrée",
+        "outLabel": "Sortie",
+        "of": "sur",
+        "good": "Cette coupe tient.",
+        "firstFrame": "Première image",
+        "lastFrame": "Dernière image",
+        "speakers": {
+          "host": "Animatrice",
+          "guest": "Glacier"
+        },
+        "turns": [
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Et là, tu te dis quoi ?",
+                "from": 0,
+                "to": 1.6
+              },
+              {
+                "text": "Tu fermes ?",
+                "from": 1.6,
+                "to": 2.6
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Euh… alors, faut que je remette un peu le contexte, parce que c’était juste après l’été.",
+                "from": 3.0,
+                "to": 8.2
+              },
+              {
+                "text": "On avait trois congélateurs, des vieux, rachetés à un restaurant.",
+                "from": 8.2,
+                "to": 12.0
+              },
+              {
+                "text": "Un matin j’arrive, y en a un qui est mort dans la nuit.",
+                "from": 12.0,
+                "to": 15.4
+              },
+              {
+                "text": "Quatre cents litres de glace par terre.",
+                "from": 15.4,
+                "to": 18.0
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Quatre cents ?",
+                "from": 18.2,
+                "to": 19.0
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Quatre cents.",
+                "from": 19.2,
+                "to": 20.0
+              },
+              {
+                "text": "Tout le stock du week-end.",
+                "from": 20.0,
+                "to": 21.6
+              },
+              {
+                "text": "Et le samedi, il faisait trente-deux.",
+                "from": 21.6,
+                "to": 23.8
+              },
+              {
+                "text": "Alors j’ai sorti l’ardoise et j’ai écrit : « Glace fondue, prix libre. »",
+                "from": 23.8,
+                "to": 28.4
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Non.",
+                "from": 28.6,
+                "to": 29.1
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Si.",
+                "from": 29.3,
+                "to": 29.8
+              },
+              {
+                "text": "Les gens la buvaient à la paille.",
+                "from": 29.8,
+                "to": 32.0
+              },
+              {
+                "text": "On a vendu plus ce jour-là que tout le mois d’août.",
+                "from": 32.0,
+                "to": 35.4
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "C’est fou.",
+                "from": 35.8,
+                "to": 36.8
+              },
+              {
+                "text": "Et du coup, les congélateurs, tu les as changés ?",
+                "from": 36.8,
+                "to": 39.4
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Ouais, ouais, après j’ai pris un crédit, enfin bref.",
+                "from": 39.8,
+                "to": 43.2
+              }
+            ]
+          }
+        ],
+        "entries": [
+          {
+            "to": 1,
+            "ok": false,
+            "text": "Tu entres sur la question. Elle répond à ce qui vient d’être dit, et la personne qui scrolle n’y était pas."
+          },
+          {
+            "to": 2,
+            "ok": false,
+            "text": "Tu entres sur l’élan : « Euh… alors ». Neuf secondes passent avant que l’histoire commence."
+          },
+          {
+            "to": 3,
+            "ok": false,
+            "text": "Tu entres sur les congélateurs. On ne sait pas encore pourquoi ça compte."
+          },
+          {
+            "to": 4,
+            "ok": true,
+            "text": "Tu entres au début de l’histoire. On sent que ça va mal tourner."
+          },
+          {
+            "to": 5,
+            "ok": true,
+            "text": "Tu entres sur l’image la plus forte. On veut déjà la suite."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "Tu entres sur la réaction. Quatre cents quoi ? L’image est restée dehors."
+          },
+          {
+            "to": 9,
+            "ok": false,
+            "text": "Tu entres après l’accroche. La glace par terre, c’était elle."
+          },
+          {
+            "to": 14,
+            "ok": false,
+            "text": "Tu entres au milieu. Il reste la fin d’une histoire que personne n’a vue commencer."
+          },
+          {
+            "to": 17,
+            "ok": false,
+            "text": "L’histoire est finie. Il ne reste que la conversation d’après."
+          }
+        ],
+        "exits": [
+          {
+            "to": 3,
+            "ok": false,
+            "text": "Tu sors avant que l’histoire commence."
+          },
+          {
+            "to": 4,
+            "ok": false,
+            "text": "Tu sors sur la panne. Personne n’a encore vu la glace par terre."
+          },
+          {
+            "to": 9,
+            "ok": false,
+            "text": "Tu sors sur l’accident. C’est triste, et ça s’arrête là."
+          },
+          {
+            "to": 12,
+            "ok": false,
+            "text": "Tu sors sur l’ardoise. Et alors, ça a marché ?"
+          },
+          {
+            "to": 13,
+            "ok": false,
+            "text": "Tu sors sur la paille. Il manque une phrase, et c’est la réponse."
+          },
+          {
+            "to": 14,
+            "ok": true,
+            "text": "Tu sors sur la réponse. Rien à ajouter."
+          },
+          {
+            "to": 15,
+            "ok": false,
+            "text": "Tu gardes « C’est fou ». La chute est déjà passée."
+          },
+          {
+            "to": 16,
+            "ok": false,
+            "text": "Tu gardes la question d’après. Le clip finit sur un nouveau sujet."
+          },
+          {
+            "to": 17,
+            "ok": false,
+            "text": "Tu gardes la suite. Le clip finit sur un crédit et un « enfin bref »."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "reperer",
+          "title": "Cherche une phrase",
+          "blocks": [
+            "« Fais un clip sur le passage où il parle d’argent. » Ça, c’est un sujet, et un sujet ne se monte pas. Il te faut la phrase qui arrête le scroll.",
+            {
+              "p": "Le plus rapide, c’est de lire l’épisode. Sur ordinateur, ouvre la description de la vidéo YouTube et clique sur **Afficher la transcription**. Descends le texte et note le timecode de chaque phrase qui ressemble à celles-là :",
+              "src": [
+                {
+                  "label": "Aide YouTube",
+                  "href": "https://support.google.com/youtube/answer/15930243?hl=fr",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "lines": [
+                [
+                  "« Quatre cents litres de glace par terre. »",
+                  "Un chiffre qu’on voit"
+                ],
+                [
+                  "« J’ai caché les clés du camion pour qu’il ne parte pas. »",
+                  "Un aveu"
+                ],
+                [
+                  "« Sauf que ce n’était pas lui au téléphone. »",
+                  "Un retournement"
+                ],
+                [
+                  "« Elle me regarde et elle me dit : t’es viré. »",
+                  "Une phrase rapportée"
+                ],
+                [
+                  "« Arrête. Il pleurait dans le vestiaire, j’y étais. »",
+                  "Un désaccord"
+                ]
+              ]
+            },
+            "Dans les cinq, tu vois une scène. Le reste, laisse-le passer : les conseils déjà entendus partout, les résumés, les belles idées sans exemple."
+          ]
+        },
+        {
+          "id": "test",
+          "title": "Le test de la phrase seule",
+          "blocks": [
+            "Avant d’ouvrir ton logiciel, envoie ta première phrase à quelqu’un qui n’a pas vu l’épisode. Juste elle, sans explication. Sa réponse te dit si tu tiens ton entrée.",
+            {
+              "answers": {
+                "head": [
+                  "Ta première phrase",
+                  "On te répond",
+                  "Toi"
+                ],
+                "rows": [
+                  {
+                    "said": "« Quatre cents litres de glace par terre. »",
+                    "reply": "« Hein ? Et il a fait quoi ? »",
+                    "todo": "Tu gardes.",
+                    "ok": true
+                  },
+                  {
+                    "said": "« Et le samedi, il faisait trente-deux. »",
+                    "reply": "« De quoi tu parles ? »",
+                    "todo": "Tu changes d’entrée.",
+                    "ok": false
+                  }
+                ]
+              }
+            },
+            "Refais-le avec ta dernière phrase. Si on te demande la suite, tu es sorti trop tôt."
+          ]
+        },
+        {
+          "id": "entree",
+          "title": "Saute l’élan",
+          "blocks": [
+            "À l’oral, on prend de l’élan avant de raconter : « Euh… alors, faut que je remette un peu le contexte. » Sur une heure d’épisode, personne ne le remarque. Dans un clip, c’est là qu’on te scrolle.",
+            "Dans notre extrait, l’élan dure neuf secondes. Après lui, deux entrées marchent. Regarde où tombe la phrase la plus forte :",
+            {
+              "cuts": {
+                "strong": 5,
+                "rows": [
+                  {
+                    "preset": "order",
+                    "text": "On entre sur la panne. La glace par terre arrive juste après."
+                  },
+                  {
+                    "preset": "strong",
+                    "text": "On entre sur la glace par terre. La panne saute, et on comprend quand même."
+                  }
+                ]
+              }
+            },
+            "Monte les deux, laisse passer une nuit, et garde celle que tu regardes jusqu’au bout.{{#twoVersions}} ClipFactory fait pareil : chaque clip arrive en deux versions, et c’est toi qui choisis.{{/twoVersions}}",
+            "S’il manque du contexte, écris-le à l’écran en quelques mots : « Un glacier, trente-deux degrés. » C’est plus rapide que de le laisser dire."
+          ]
+        },
+        {
+          "id": "sortie",
+          "title": "Sors sur la réponse",
+          "blocks": [
+            "Ta première phrase pose une question, même sans point d’interrogation. Ici, c’est : comment il s’en est sorti ? La réponse arrive tout à la fin. Tu coupes là.",
+            {
+              "take": "On a vendu plus ce jour-là que tout le mois d’août. ~~C’est fou. Et du coup, les congélateurs, tu les as changés ?~~",
+              "ok": true,
+              "verdict": "La réponse est la dernière chose qu’on entend."
+            },
+            "Le piège, c’est le « C’est fou » de l’animatrice. On a envie de le garder, parce qu’elle réagit. Sauf que la réponse est tombée, et que ton clip finit dans le vide.",
+            "Laisse quand même respirer le dernier mot : un clip coupé au ras de la voix, ça s’entend. Et si la réaction est la vraie réponse, un fou rire ou un long silence, garde-la."
+          ]
+        },
+        {
+          "id": "milieu",
+          "title": "Au milieu, enlève le gras",
+          "blocks": [
+            "Les « euh », les « du coup », les « en fait » peuvent partir. Personne ne les regrettera.",
+            {
+              "take": "~~Euh, du coup, en fait,~~ j’ai sorti l’ardoise ~~tu vois~~ et j’ai écrit : glace fondue, prix libre.",
+              "ok": true,
+              "verdict": "La même phrase, plus courte."
+            },
+            "Les nuances restent. Imagine que notre glacier ait dit ça :",
+            {
+              "take": "Quatre cents litres de glace par terre~~, enfin, un peu moins~~.",
+              "ok": false,
+              "verdict": "Tu viens de lui faire dire un faux chiffre."
+            },
+            "Même chose pour « je crois », « à l’époque » ou « sauf que ». Et ne colle jamais deux réponses pour en fabriquer une troisième. Ton invité finira par voir ton clip."
+          ]
+        },
+        {
+          "id": "cadre",
+          "title": "Montre celui qui compte",
+          "blocks": [
+            "Une vidéo YouTube est en largeur, un clip est en hauteur. Deux personnes face à face n’y tiennent pas.",
+            {
+              "frame": {
+                "at": 33.5,
+                "alt": "Un plateau de podcast filmé en largeur : seul un tiers de l’image, autour de la personne de gauche, entre dans le cadre vertical.",
+                "caption": "Le cadre vertical garde 32 % de la largeur. Le reste disparaît."
+              }
+            },
+            "Cadre la personne qui parle. Passe sur l’autre quand sa tête en dit plus que la phrase. Pour voir ce que tu perds selon l’endroit où tu poses le cadre, déplace-le toi-même dans [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts)."
+          ]
+        },
+        {
+          "id": "combien",
+          "title": "Combien de clips, et de quelle durée ?",
+          "blocks": [
+            "Autant que de phrases qui passent le test. Certains épisodes en donnent plusieurs, d’autres aucun. Et si deux clips racontent la même histoire, garde le meilleur.",
+            "Pour la durée, suis l’histoire. La nôtre tient en vingt secondes parce que la réponse arrive vite. S’il lui faut une minute, laisse-lui une minute."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Avec ClipFactory",
+          "blocks": [
+            "Tu colles le lien YouTube de l’épisode, {{starterLongest}} au plus avec Starter. ClipFactory lit tout l’échange, cherche les passages qui se comprennent seuls, coupe au mot près et te rend des clips verticaux, sous-titrés.{{#autoCampaign}} Il repère tout seul qui parle et à qui la vidéo s’adresse.{{/autoCampaign}}",
+            {
+              "kv": [
+                [
+                  "Deux versions",
+                  "{{#twoVersions}}Chaque clip arrive monté de deux façons, tu gardes celle que tu préfères{{/twoVersions}}"
+                ],
+                [
+                  "Trois styles",
+                  "{{#threeStyles}}Brut, Étiquettes ou Surligné, pour le texte à l’écran{{/threeStyles}}"
+                ],
+                [
+                  "Un épisode sans bon passage",
+                  "Il ne te coûte rien"
+                ]
+              ]
+            },
+            "Regarde quand même l’entrée et la sortie avant de poster : tu connais l’épisode mieux que lui.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
+            {
+              "cta": {
+                "label": "Créer mon clip",
+                "href": "/login?next=/app"
+              }
+            }
+          ]
+        },
+        {
+          "id": "avant-de-poster",
+          "title": "Avant de poster",
+          "blocks": [
+            {
+              "checks": [
+                "On comprend la première phrase sans avoir vu l’épisode.",
+                "La dernière phrase répond à la première.",
+                "Rien de ce que j’ai coupé ne change un chiffre, une date ou un avis.",
+                "Le visage est entier, et les sous-titres ne passent pas sous les boutons de l’appli.",
+                "Mon invité sait que je publie des extraits."
+              ]
+            }
+          ]
+        }
+      ],
+      "next": [
+        "transformer-une-video-youtube-en-shorts",
+        "/clipping-ia"
+      ]
+    },
+    {
+      "slug": "transformer-une-video-youtube-en-shorts",
+      "reader": {
+        "who": "creator",
+        "query": "transformer une vidéo YouTube en Shorts",
+        "leaves": "la méthode qui convient à sa vidéo, et le bon cadre"
+      },
+      "twin": "youtube-video-to-shorts",
+      "category": "Cadrage",
+      "publishedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
+      "card": {
+        "title": "Transformer une vidéo YouTube en Shorts",
+        "text": "Ce que le cadre vertical garde, ce qu’il jette, et les trois façons de s’y prendre."
+      },
+      "meta": {
+        "title": "Transformer une vidéo YouTube en Shorts : 3 méthodes",
+        "description": "Dans l’appli YouTube, à la main ou avec un outil : quand choisir quoi, les limites de chaque méthode, et un cadre 9:16 à déplacer pour voir ce que tu perds."
+      },
+      "titleA": "Transformer une vidéo",
+      "titleB": "YouTube en Shorts.",
+      "lead": "Une vidéo filmée en largeur n’entre pas dans un téléphone tenu debout. Tu en gardes à peine un tiers, et c’est toi qui choisis lequel. Déplace le cadre pour voir ce que tu perds.",
+      "demo": {
+        "kind": "crop",
+        "title": "Déplace le cadre",
+        "label": "Tire la fenêtre sur l’image, ou pars d’un des quatre cadrages.",
+        "alt": "Deux personnes assises face à face autour d’une table noire, un micro devant chacune, sur un plateau de podcast filmé en largeur.",
+        "presetsLabel": "Quatre cadrages",
+        "presets": [
+          {
+            "id": "centre",
+            "label": "Centre",
+            "at": 0.5
+          },
+          {
+            "id": "left",
+            "label": "Gauche",
+            "at": 0.36
+          },
+          {
+            "id": "right",
+            "label": "Droite",
+            "at": 0.73
+          },
+          {
+            "id": "whole",
+            "label": "Entière"
+          }
+        ],
+        "handle": "Position du cadre vertical",
+        "screen": "Sur le téléphone",
+        "zones": [
+          {
+            "to": 0.24,
+            "ok": false,
+            "text": "Tu cadres la plante et le projecteur. La personne sort par le bord."
+          },
+          {
+            "to": 0.42,
+            "ok": true,
+            "text": "Une personne entière, et de la place devant son regard. On devine qu’elle répond à quelqu’un."
+          },
+          {
+            "to": 0.62,
+            "ok": false,
+            "text": "Un rideau et deux moitiés de gens. C’est ce que donne un recadrage au centre, celui qu’on oublie de régler."
+          },
+          {
+            "to": 0.8,
+            "ok": true,
+            "text": "L’autre personne, entière. Passe d’un cadre à l’autre quand la parole change de côté."
+          },
+          {
+            "to": 1,
+            "ok": false,
+            "text": "La moitié d’un fauteuil et du matériel. La personne regarde hors du cadre."
+          }
+        ],
+        "whole": "On voit tout le monde, en tout petit : l’image n’occupe plus que 32 % de l’écran. Garde ça pour une démo qu’il faut voir en entier."
+      },
+      "sections": [
+        {
+          "id": "methodes",
+          "title": "Trois façons de faire",
+          "blocks": [
+            "La bonne dépend surtout d’une chose : est-ce que la vidéo est à toi ?",
+            {
+              "grid": {
+                "cards": "columns",
+                "caption": "Trois façons de passer d’une vidéo YouTube à un Short",
+                "columns": [
+                  {
+                    "name": "L’appli YouTube",
+                    "note": "Convertir en Short"
+                  },
+                  {
+                    "name": "Ton logiciel",
+                    "note": "CapCut, Premiere, DaVinci"
+                  },
+                  {
+                    "name": "ClipFactory",
+                    "note": "Un outil de clipping",
+                    "own": true
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Quelles vidéos",
+                    "cells": [
+                      "Les tiennes, longues et publiques",
+                      "Tes fichiers",
+                      "Un lien YouTube public que tu as le droit d’utiliser"
+                    ]
+                  },
+                  {
+                    "label": "Combien de passages",
+                    "cells": [
+                      "Un à la fois",
+                      "Autant que tu en montes",
+                      "Ceux qui se comprennent seuls, trouvés pour toi"
+                    ]
+                  },
+                  {
+                    "label": "Durée",
+                    "cells": [
+                      "60 secondes au plus",
+                      "Jusqu’à 3 minutes pour rester un Short",
+                      "Celle de l’histoire"
+                    ]
+                  },
+                  {
+                    "label": "Le cadre",
+                    "cells": [
+                      "Une mise en page à choisir",
+                      "Toi, plan par plan",
+                      "Sur le visage, à vérifier"
+                    ]
+                  },
+                  {
+                    "label": "Ça te coûte",
+                    "cells": [
+                      "Rien",
+                      "Ton temps, et ton logiciel s’il est payant",
+                      "{{#trial}}Un premier clip offert, puis {{/trial}}{{starterPrice}} par mois pour {{starterClips}} clips"
+                    ]
+                  }
+                ],
+                "foot": "Limites de YouTube lues dans son aide officielle le 24 décembre 2026."
+              }
+            }
+          ]
+        },
+        {
+          "id": "youtube",
+          "title": "Dans l’appli YouTube, gratuitement",
+          "blocks": [
+            {
+              "p": "Si la vidéo est à toi, commence par là. Sur ton téléphone :",
+              "src": [
+                {
+                  "label": "Aide YouTube, convertir en Short",
+                  "href": "https://support.google.com/youtube/answer/12836917?hl=fr",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Ouvre ta vidéo dans l’appli, touche **Remix**, puis **Convertir en Short**.",
+                "Choisis ton passage : 60 secondes au plus, d’un seul tenant.",
+                "Touche **Suivant**, puis règle la **mise en page** pour choisir ce qui reste dans le cadre.",
+                "Ajoute ton texte et mets le Short en ligne."
+              ]
+            },
+            "Ça ne marche pas avec une vidéo privée, non répertoriée ou revendiquée. La musique prise dans la bibliothèque YouTube ne suit pas.",
+            "Pas de bouton Remix ? Sur ordinateur, ouvre YouTube Studio, puis Contenu, ta vidéo, **Plus**, et autorise les utilisateurs à sampler ce contenu."
+          ]
+        },
+        {
+          "id": "main",
+          "title": "À la main, dans ton logiciel",
+          "blocks": [
+            "Crée un projet vertical dès le départ, en 1080 × 1920. Si tu montes en largeur et que tu recadres à l’export, tu choisis le cadre une fois pour tout le clip, et il est faux la moitié du temps.",
+            {
+              "ol": [
+                "Pose ta vidéo et agrandis-la jusqu’à ce qu’elle remplisse la hauteur.",
+                "Place le visage dans le tiers du haut. Le bas est pour les sous-titres.",
+                "À chaque changement de personne, coupe et déplace l’image. Une coupe franche passe mieux qu’un glissement."
+              ]
+            },
+            "Agrandir, ça se paie. Remplir un écran vertical étire ton image :",
+            {
+              "kv": [
+                [
+                  "Source en 1080p",
+                  "1,8 fois. Le visage devient mou si tu zoomes encore."
+                ],
+                [
+                  "Source en 1440p",
+                  "1,3 fois. Ça passe."
+                ],
+                [
+                  "Source en 4K",
+                  "Rien à étirer. Tu as même de quoi te rapprocher."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "erreurs",
+          "title": "Quatre erreurs qui se voient",
+          "blocks": [
+            {
+              "shots": [
+                {
+                  "at": 50,
+                  "title": "Le cadre au milieu",
+                  "note": "Deux moitiés de gens autour d’un rideau."
+                },
+                {
+                  "title": "Toute la largeur",
+                  "note": "L’image n’occupe qu’un tiers de l’écran."
+                },
+                {
+                  "caption": "Quatre cents litres de glace par terre.",
+                  "title": "Le texte tout en bas",
+                  "note": "Les boutons de l’appli passent dessus."
+                },
+                {
+                  "at": 36,
+                  "outside": "Voix hors champ",
+                  "title": "Le cadre qui ne bouge pas",
+                  "note": "On écoute quelqu’un qu’on ne voit pas."
+                }
+              ]
+            },
+            "Le cadre ne sauve pas un mauvais passage. Si la première phrase ne veut rien dire sans la vidéo, commence par [choisir où entrer et où sortir](/guides/clipper-un-podcast)."
+          ]
+        },
+        {
+          "id": "duree",
+          "title": "Combien de temps peut durer un Short ?",
+          "blocks": [
+            {
+              "p": "Trois minutes, pour une vidéo verticale ou carrée mise en ligne depuis le 15 octobre 2024. La conversion depuis l’appli, elle, s’arrête à 60 secondes.",
+              "src": [
+                {
+                  "label": "Aide YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe."
+          ]
+        },
+        {
+          "id": "droits",
+          "title": "Et la vidéo de quelqu’un d’autre ?",
+          "blocks": [
+            "Un lien public n’est pas une autorisation. Un extrait de film, la vidéo d’un ami, le direct d’une autre chaîne : il te faut l’accord de la personne. La citer en légende ne le remplace pas."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Avec ClipFactory",
+          "blocks": [
+            "Tu colles le lien d’une vidéo de {{starterLongest}} au plus, avec Starter. ClipFactory cherche les passages, place le cadre sur un visage à chaque plan et incruste les sous-titres.{{#twoVersions}} Chaque clip arrive en deux versions, tu gardes celle que tu préfères.{{/twoVersions}}",
+            {
+              "scenes": [
+                {
+                  "photo": "stage",
+                  "at": 36,
+                  "title": "Un plan, un cadre",
+                  "note": "Il se pose sur un visage."
+                },
+                {
+                  "photo": "studio",
+                  "at": 84,
+                  "title": "Le plan change, le cadre aussi",
+                  "note": "Il est choisi de nouveau sur la nouvelle image."
+                }
+              ]
+            },
+            "Quand deux personnes sont dans le même plan, regarde s’il a choisi la bonne. Un tableau, un écran ou un objet tenu à bout de bras peuvent aussi sortir du champ.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
+            {
+              "cta": {
+                "label": "Créer mon clip",
+                "href": "/login?next=/app"
+              }
+            }
+          ]
+        },
+        {
+          "id": "avant-de-poster",
+          "title": "Avant de poster",
+          "blocks": [
+            {
+              "checks": [
+                "On voit la personne qui parle, en entier.",
+                "Ce qu’elle montre est dans le cadre.",
+                "Le texte se lit sur un vrai téléphone, sans passer sous les boutons.",
+                "On comprend le début sans la vidéo d’origine.",
+                "J’ai le droit de publier ce passage."
+              ]
+            }
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-podcast",
+        "/clipping-ia"
+      ]
+    },
+    {
+      "slug": "brief-campagne-de-clipping",
+      "reader": {
+        "who": "agency",
+        "query": "brief campagne de clipping",
+        "leaves": "un brief prêt à envoyer aux clippeurs"
+      },
+      "twin": "video-clipping-campaign-brief",
+      "category": "Campagnes",
+      "publishedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
+      "card": {
+        "title": "Écrire un brief de campagne",
+        "text": "Un brief rempli, le même vide à copier, et les extraits que chaque ligne accepte ou refuse."
+      },
+      "meta": {
+        "title": "Brief de campagne de clipping : exemple rempli, modèle",
+        "description": "Un exemple de brief de campagne de clipping rempli ligne par ligne, avec les extraits qu’il accepte et ceux qu’il refuse. Et le même, vide, à copier en un clic."
+      },
+      "titleA": "Brief de campagne de clipping :",
+      "titleB": "un exemple rempli.",
+      "lead": "Un brief sert à dire non avant que quelqu’un ait monté pour rien. Touche un extrait : la ligne qui décide s’allume. Le modèle vide se copie avec le bouton.",
+      "demo": {
+        "kind": "brief",
+        "title": "Quel extrait passe ?",
+        "label": "Campagne et extraits inventés pour ce guide.",
+        "takesTitle": "Extraits proposés",
+        "takes": [
+          {
+            "text": "« Cette année-là, on a fait quatre-vingt mille euros. »",
+            "line": "no",
+            "ok": false,
+            "verdict": "Un chiffre d’affaires. C’est écrit, le clippeur le savait avant de monter."
+          },
+          {
+            "text": "« Quatre cents litres de glace par terre. »",
+            "line": "yes",
+            "ok": true,
+            "verdict": "L’accident est là, et la suite raconte comment il a tout vendu."
+          },
+          {
+            "text": "« Mon conseil, c’est de négocier ton bail. »",
+            "line": "yes",
+            "ok": false,
+            "verdict": "Pas d’accident, personne ne s’en sort. C’est un conseil, et le public en voit cent par jour."
+          },
+          {
+            "text": "« Le camion est parti avec toutes mes robes. »",
+            "line": "format",
+            "ok": false,
+            "verdict": "Bon début, mais le clip s’arrête avant qu’elle les retrouve. L’histoire n’est pas entière."
+          }
+        ],
+        "briefTitle": "Le brief",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Sujet",
+            "text": "Un podcast où des commerçants racontent leur pire journée."
+          },
+          {
+            "id": "who",
+            "label": "Pour qui",
+            "text": "Quelqu’un qui tient un commerce, ou qui en rêve."
+          },
+          {
+            "id": "yes",
+            "label": "On cherche",
+            "text": "Un accident, puis comment la personne s’en est sortie."
+          },
+          {
+            "id": "no",
+            "label": "On refuse",
+            "text": "Les chiffres d’affaires et les noms de fournisseurs."
+          },
+          {
+            "id": "format",
+            "label": "Format",
+            "text": "Vertical, sous-titré, 15 à 60 secondes, une histoire entière."
+          },
+          {
+            "id": "screen",
+            "label": "À l’écran",
+            "text": "Le métier de la personne dès la première seconde. La mention « collaboration commerciale »."
+          },
+          {
+            "id": "pay",
+            "label": "Paiement",
+            "text": "1 $ les mille vues, dès 2 000 vues, 150 $ au plus par clip. Toutes les vues comptent."
+          }
+        ],
+        "accepted": "Accepté",
+        "refused": "Refusé",
+        "copy": {
+          "idle": "Copier le brief vide",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "BRIEF DE CLIPPING\n\nSujet :\nPour qui :\nOn cherche :\nOn refuse :\nFormat : vertical, sous-titré, de … à … secondes, une histoire entière\nÀ l’écran : la mention « publicité » ou « collaboration commerciale », le nom de la marque, …\nPaiement : … les mille vues, dès … vues, … au plus par clip\nPays : …\nVidéos : (liens), utilisables pour cette campagne jusqu’au …\nContact : … répond sous … jours"
+      },
+      "sections": [
+        {
+          "id": "modele",
+          "title": "Le modèle, ligne par ligne",
+          "blocks": [
+            "Dix lignes, une page. Une ligne est bonne quand deux personnes la lisent et refusent le même clip.",
+            {
+              "grid": {
+                "cards": "rows",
+                "caption": "Les dix lignes d’un brief de campagne : ce qu’on y met, une version trop vague, une version utile",
+                "columns": [
+                  {
+                    "name": "Ce que tu y mets"
+                  },
+                  {
+                    "name": "Trop vague",
+                    "dim": true
+                  },
+                  {
+                    "name": "Utile",
+                    "own": true
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Sujet",
+                    "cells": [
+                      "Ce que raconte la vidéo, en une phrase",
+                      "Un podcast business",
+                      "Un podcast où des commerçants racontent leur pire journée"
+                    ]
+                  },
+                  {
+                    "label": "Pour qui",
+                    "cells": [
+                      "Une situation. Un âge ne dit rien",
+                      "Les 18-35 ans",
+                      "Quelqu’un qui tient un commerce, ou qui en rêve"
+                    ]
+                  },
+                  {
+                    "label": "On cherche",
+                    "cells": [
+                      "Ce qui doit se passer dans le clip",
+                      "Des moments forts",
+                      "Un accident, puis comment la personne s’en est sortie"
+                    ]
+                  },
+                  {
+                    "label": "On refuse",
+                    "cells": [
+                      "Des sujets et des mots précis",
+                      "Rien de négatif",
+                      "Les chiffres d’affaires et les noms de fournisseurs"
+                    ]
+                  },
+                  {
+                    "label": "Format",
+                    "cells": [
+                      "Cadre, sous-titres, durée",
+                      "Format court",
+                      "Vertical, sous-titré, 15 à 60 secondes, une histoire entière"
+                    ]
+                  },
+                  {
+                    "label": "À l’écran",
+                    "cells": [
+                      "Ce qui doit se lire, et quand",
+                      "Respecter la charte",
+                      "Le métier dès la première seconde, la mention « collaboration commerciale »"
+                    ]
+                  },
+                  {
+                    "label": "Paiement",
+                    "cells": [
+                      "Tarif, minimum, plafond",
+                      "Rémunération aux vues",
+                      "1 $ les mille vues, dès 2 000 vues, 150 $ au plus par clip"
+                    ]
+                  },
+                  {
+                    "label": "Pays",
+                    "cells": [
+                      "Les vues que tu paies",
+                      "Audience francophone",
+                      "Toutes les vues comptent, quel que soit le pays"
+                    ]
+                  },
+                  {
+                    "label": "Vidéos",
+                    "cells": [
+                      "Les liens, et le droit de s’en servir",
+                      "Voir la chaîne",
+                      "Trois liens, utilisables jusqu’à la fin de la campagne"
+                    ]
+                  },
+                  {
+                    "label": "Contact",
+                    "cells": [
+                      "Qui répond, et en combien de temps",
+                      "On revient vers toi",
+                      "Une adresse, une réponse sous trois jours"
+                    ]
+                  }
+                ],
+                "foot": "Exemple inventé pour ce guide. Le bouton « Copier le brief vide », en haut, te donne ces lignes à remplir."
+              }
+            }
+          ]
+        },
+        {
+          "id": "refus",
+          "title": "Écris les refus d’abord",
+          "blocks": [
+            "Un refus que le clippeur découvre après avoir posté, c’est son travail perdu et ta messagerie qui déborde. Écris cette ligne avant toutes les autres, en pensant au clip qui te ferait honte.",
+            {
+              "p": "C’est aussi ce qui te protège : sur Content Rewards, une marque ne peut refuser un clip que pour une raison écrite dans le brief.",
+              "src": [
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            "Et quand tu refuses, cite la ligne. Le clippeur corrige en cinq minutes au lieu de te demander pourquoi :",
+            {
+              "take": "Refusé, ligne « On refuse » : tu gardes un chiffre d’affaires. Coupe ~~« on a fait quatre-vingt mille euros »~~ et renvoie-le, le reste est bon.",
+              "ok": true,
+              "verdict": "Un refus utile dit quoi, où et comment repasser."
+            }
+          ]
+        },
+        {
+          "id": "tarif",
+          "title": "Combien payer ?",
+          "blocks": [
+            {
+              "p": "Regarde ce que paient les autres avant de fixer ton tarif. Content Rewards publie l’état de ses campagnes.",
+              "src": [
+                {
+                  "label": "Content Rewards, comment les clips sont payés",
+                  "href": "https://contentrewards.com/articles/clipping-payouts-explained",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "kv": [
+                [
+                  "Le tarif",
+                  "La moitié des 456 campagnes de clipping ouvertes le 23 décembre 2026 payaient 1,10 $ ou moins les mille vues."
+                ],
+                [
+                  "Le minimum",
+                  "42 % des campagnes payées aux vues versaient dès 1 000 vues ou moins, le 23 novembre 2026. Plus il est haut, plus les petits comptes passent leur tour."
+                ],
+                [
+                  "Le plafond",
+                  "200 $ par clip, c’est le plus courant. Sans plafond, une seule vidéo peut vider le budget."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clippeur",
+          "title": "Relis-le comme un clippeur",
+          "blocks": [
+            "Lui commence par le bas : le paiement, les pays comptés, les refus. Le sujet vient après. S’il ne trouve ni minimum ni plafond, il passe à la campagne d’à côté.",
+            "Le jour où tu en lances plusieurs, garde les mêmes lignes dans le même ordre d’un brief à l’autre. Tes clippeurs sauront où regarder, et toi ce qui a changé."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Avec ClipFactory",
+          "blocks": [
+            "{{#autoCampaign}}ClipFactory remplit une ligne du brief à ta place : « Pour qui ». À partir de ta vidéo, il note qui parle et à qui les clips s’adressent, puis il choisit les passages pour ces gens-là.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il choisit les passages avec.{{/autoCampaign}}",
+            "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner. Garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
+            {
+              "cta": {
+                "label": "Créer mon clip",
+                "href": "/login?next=/app"
+              }
+            }
+          ]
+        },
+        {
+          "id": "avant-d-envoyer",
+          "title": "Avant d’envoyer ton brief",
+          "blocks": [
+            {
+              "checks": [
+                "Il tient sur une page.",
+                "Quelqu’un d’autre l’a lu, et refuserait les mêmes clips que moi.",
+                "Le tarif, le minimum, le plafond et les pays sont écrits.",
+                "Les liens des vidéos marchent, et j’ai le droit de les donner.",
+                "On sait à qui poser une question."
+              ]
+            }
+          ]
+        }
+      ],
+      "next": [
+        "gagner-de-l-argent-avec-le-clipping"
+      ]
+    },
+    {
+      "slug": "gagner-de-l-argent-avec-le-clipping",
+      "reader": {
+        "who": "clipper",
+        "query": "gagner de l’argent avec le clipping",
+        "leaves": "de quoi trier les campagnes avant de monter pour elles"
+      },
+      "category": "Campagnes",
+      "publishedIso": "2026-12-24",
+      "updatedIso": "2026-12-26",
+      "card": {
+        "title": "Gagner de l’argent avec le clipping",
+        "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
+      },
+      "meta": {
+        "title": "Gagner de l’argent avec le clipping : le vrai calcul",
+        "description": "Combien gagne un clippeur payé aux vues ? Lis une fiche de campagne : tarif, minimum, plafond, budget. Avec un calculateur et de vraies fiches datées."
+      },
+      "titleA": "Gagner de l’argent",
+      "titleB": "avec le clipping.",
+      "lead": "Une campagne te paie aux mille vues. Entre tes vues et ton argent, il y a un minimum, un plafond, un budget qui se vide et des clips refusés. Tout est écrit sur la fiche. Change les chiffres pour voir ce qu’ils font.",
+      "demo": {
+        "kind": "campaign",
+        "title": "Lis la fiche avant de monter",
+        "label": "Change un chiffre ou déplace tes vues. Fiches publiques lues le 24 décembre 2026, montants avant frais.",
+        "presetsLabel": "Trois campagnes réelles",
+        "presets": [
+          {
+            "id": "nba",
+            "label": "NBA France",
+            "rate": 1,
+            "min": 2,
+            "max": 150,
+            "paid": 3525,
+            "budget": 10000,
+            "clippers": 142,
+            "href": "https://contentrewards.com/c/campaigns/214bf1e1-be34-4cb0-be20-2fff2e2c9c35"
+          },
+          {
+            "id": "samsung",
+            "label": "Samsung",
+            "rate": 2,
+            "min": 2,
+            "max": 500,
+            "paid": 13169,
+            "budget": 15000,
+            "clippers": 410,
+            "href": "https://contentrewards.com/c/campaigns/491167cf-de51-4f1a-aa8a-e2d5dd1b3dad"
+          },
+          {
+            "id": "usher",
+            "label": "Usher",
+            "rate": 2,
+            "min": 0.01,
+            "max": 2,
+            "paid": 811,
+            "budget": 1000,
+            "clippers": 787,
+            "href": "https://contentrewards.com/c/campaigns/ae377015-7086-449b-9bb1-8aec8fbf9cc2"
+          }
+        ],
+        "fields": {
+          "rate": "Pour 1 000 vues",
+          "min": "Versement minimum",
+          "max": "Plafond par clip"
+        },
+        "views": 1200,
+        "viewsLabel": "Tes vues",
+        "viewsUnit": "vues",
+        "from": "Rien avant",
+        "until": "Plus rien après",
+        "zones": {
+          "under": "pas payé",
+          "paid": "payé",
+          "over": "plafonné"
+        },
+        "verdicts": {
+          "under": "À {views} vues, ce clip ne rapporte rien. Il lui manque {missing} vues.",
+          "paid": "À {views} vues, ce clip vaut {amount}, si la marque l’accepte.",
+          "over": "À {views} vues, il est payé comme à {cap} : {amount}."
+        },
+        "spent": "Déjà versé",
+        "average": "En moyenne, pour {clippers} clippeurs affichés",
+        "sheetLink": "Ouvrir la fiche sur Content Rewards",
+        "edited": "C’est ta fiche, maintenant. Regarde aussi ce qu’il reste du budget, et divise l’argent déjà versé par le nombre de clippeurs."
+      },
+      "sections": [
+        {
+          "id": "paiement",
+          "title": "Comment on te paie",
+          "blocks": [
+            "Une marque, un artiste ou un streamer pose un budget. Tu postes des clips sur tes comptes et tu touches une somme pour chaque tranche de mille vues : c’est le tarif de la campagne, son CPM. Les règles changent d’une plateforme à l’autre. Voici celles de Content Rewards, qui publie les siennes.",
+            {
+              "p": "Elle n’accepte personne avant 18 ans, même avec l’accord d’un parent. Si c’est ton cas, commence par [ce qui te concerne](#moins-de-18-ans).",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions du 17 novembre 2026, article 2.1",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-25"
+                }
+              ]
+            },
+            {
+              "p": "Le calcul tient sur une ligne : vues comptées ÷ 1 000 × tarif, jusqu’au plafond du clip. La plateforme garde 10 %.",
+              "src": [
+                {
+                  "label": "Content Rewards, comment les clips sont payés",
+                  "href": "https://contentrewards.com/articles/clipping-payouts-explained",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "delays": [
+                {
+                  "label": "30 minutes",
+                  "days": 0.02,
+                  "text": "Pour envoyer le lien, une fois le clip posté."
+                },
+                {
+                  "label": "7 jours",
+                  "days": 7,
+                  "text": "Pour que la marque te réponde. Elle ne peut refuser que ce qui ne suit pas le brief."
+                },
+                {
+                  "label": "7 jours + 3",
+                  "days": 7,
+                  "wait": 3,
+                  "text": "Un tour de comptage, puis trois jours d’attente avant que l’argent soit à toi."
+                },
+                {
+                  "label": "30 jours",
+                  "days": 30,
+                  "text": "La vie d’un clip. Après, ses vues ne rapportent plus."
+                }
+              ]
+            },
+            {
+              "p": "Et si le budget de la marque est vide avant la fin, les nouvelles vues ne paient plus, sauf si elle remet de l’argent.",
+              "src": [
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-24"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fiche",
+          "title": "Cinq lignes à lire avant de monter",
+          "blocks": [
+            {
+              "kv": [
+                [
+                  "Le minimum",
+                  "À 1 $ les mille vues, avec un minimum de 2 $, un clip à 1 900 vues ne rapporte rien. Regarde tes derniers posts : combien le passent ?"
+                ],
+                [
+                  "Le plafond",
+                  "Au-dessus, ton clip continue de monter, ton paiement s’arrête. À 2 $ les mille vues, un plafond de 2 $ paie un clip à mille vues comme un clip à un million."
+                ],
+                [
+                  "Le budget restant",
+                  "Une campagne presque vide peut s’arrêter pendant que ton clip grimpe. Prends-en une qui a encore de quoi payer."
+                ],
+                [
+                  "Les pays comptés",
+                  "Certaines fiches ne paient que les vues des États-Unis et du Canada, comme celle de [Sega](https://contentrewards.com/c/campaigns/aa0b3e29-0080-42c8-9e0d-a1cce1d3a738) le 24 décembre 2026. Avec un compte en français, tu travailles pour rien."
+                ],
+                [
+                  "Les clippeurs",
+                  "Divise l’argent déjà versé par leur nombre. Tu sauras si la campagne nourrit du monde ou si tout le monde se partage des miettes."
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "exemples",
+          "title": "Quatre campagnes, le même jour",
+          "blocks": [
+            "Même plateforme, même après-midi. La meilleure moyenne vient d’une campagne à 1 $ les mille vues, et la plus basse d’une campagne à 2 $.",
+            {
+              "grid": {
+                "cards": "rows",
+                "caption": "Quatre campagnes ouvertes sur Content Rewards le 24 décembre 2026",
+                "columns": [
+                  {
+                    "name": "Tarif, 1 000 vues"
+                  },
+                  {
+                    "name": "Rien avant"
+                  },
+                  {
+                    "name": "Plus rien après"
+                  },
+                  {
+                    "name": "Déjà versé"
+                  },
+                  {
+                    "name": "Moyenne par clippeur"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "[Call of Duty, en français](https://contentrewards.com/c/campaigns/18496202-6029-4a29-a44c-9fc33678fcb9)",
+                    "cells": [
+                      "1 $",
+                      "3 000 vues",
+                      "100 000 vues",
+                      "19 591 $ sur 23 000 $",
+                      "202 $"
+                    ]
+                  },
+                  {
+                    "label": "[Samsung Galaxy](https://contentrewards.com/c/campaigns/491167cf-de51-4f1a-aa8a-e2d5dd1b3dad)",
+                    "cells": [
+                      "2 $",
+                      "1 000 vues",
+                      "250 000 vues",
+                      "13 169 $ sur 15 000 $",
+                      "32 $"
+                    ]
+                  },
+                  {
+                    "label": "[NBA France](https://contentrewards.com/c/campaigns/214bf1e1-be34-4cb0-be20-2fff2e2c9c35)",
+                    "cells": [
+                      "1 $",
+                      "2 000 vues",
+                      "150 000 vues",
+                      "3 525 $ sur 10 000 $",
+                      "25 $"
+                    ]
+                  },
+                  {
+                    "label": "[Usher](https://contentrewards.com/c/campaigns/ae377015-7086-449b-9bb1-8aec8fbf9cc2)",
+                    "cells": [
+                      "2 $",
+                      "5 vues",
+                      "1 000 vues",
+                      "811 $ sur 1 000 $",
+                      "1 $"
+                    ]
+                  }
+                ],
+                "foot": "Montants avant frais, lus sur les fiches publiques. La moyenne divise l’argent versé par le nombre de clippeurs affichés, ceux qui postent tous les jours comme ceux qui n’ont rien posté. Elle ne dit pas ce que tu gagneras. ClipFactory n’a aucun lien avec ces campagnes."
+              }
+            }
+          ]
+        },
+        {
+          "id": "combien",
+          "title": "Combien gagne un clippeur ?",
+          "blocks": [
+            "Nous n’avons trouvé aucune moyenne publiée avec sa méthode. Quand on t’en donne une, demande d’où elle sort.",
+            {
+              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues. Et dans la moitié des campagnes payées aux vues, il en faut environ 2 000 ou plus avant de toucher quoi que ce soit.",
+              "src": [
+                {
+                  "label": "Content Rewards, comment les clips sont payés",
+                  "href": "https://contentrewards.com/articles/clipping-payouts-explained",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            "Pars de tes vues à toi, et oublie ton meilleur clip. Ouvre tes dix derniers posts et compte ceux qui passent le minimum de la campagne. C’est avec ceux-là que tu gagnes de l’argent."
+          ]
+        },
+        {
+          "id": "loi",
+          "title": "Ce que la loi te demande",
+          "blocks": [
+            {
+              "p": "Un clip payé, posté sur ton compte, c’est de la publicité, même avec deux cents abonnés. Écris « publicité » ou « collaboration commerciale » sur le post et nomme la marque. Sans cette mention, tu risques jusqu’à deux ans de prison et 300 000 € d’amende.",
+              "src": [
+                {
+                  "label": "economie.gouv.fr, suis-je influenceur ?",
+                  "href": "https://www.economie.gouv.fr/suis-je-influenceur-demarches",
+                  "read": "2026-12-24"
+                },
+                {
+                  "label": "economie.gouv.fr, mes devoirs",
+                  "href": "https://www.economie.gouv.fr/influenceurs-quels-sont-mes-devoirs",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "p": "Certains sujets sont interdits de publicité, entre autres les placements risqués, les abonnements à des pronostics sportifs et la nicotine. Pour la crypto, l’entreprise doit être autorisée par l’AMF. Pour les paris, le site doit être sur la liste des opérateurs agréés : faire la publicité d’un site illégal, c’est 100 000 € d’amende.",
+              "src": [
+                {
+                  "label": "Autorité nationale des jeux, opérateurs agréés",
+                  "href": "https://anj.fr/offre-de-jeu-et-marche/operateurs-agrees",
+                  "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "p": "Et ces revenus sont imposables dès le premier euro. Garde les relevés de ta plateforme au fur et à mesure.",
+              "src": [
+                {
+                  "label": "impots.gouv.fr",
+                  "href": "https://www.impots.gouv.fr/revenus-de-plateformes-collaboratives-0",
+                  "read": "2026-12-24"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "moins-de-18-ans",
+          "title": "Si tu as moins de 18 ans",
+          "blocks": [
+            "Chaque plateforme a sa règle, et la loi française s’ajoute par-dessus. Lis les deux avec un parent avant ton premier clip : après, c’est ton travail qui est perdu.",
+            {
+              "kv": [
+                [
+                  "Sur Content Rewards",
+                  "Interdit, même avec l’accord d’un parent. Le compte d’un mineur est fermé, et l’argent en attente peut être gardé. [Conditions du 17 novembre 2026](https://contentrewards.com/terms)"
+                ],
+                [
+                  "Sur Whop",
+                  "Un compte est possible dès 13 ans. Rien n’est versé avant 18 ans tant qu’un parent n’a pas fait vérifier son identité et donné son accord. [whop.com](https://whop.com/youth-safety-policy)"
+                ],
+                [
+                  "En France, avant 16 ans",
+                  "Tu dois être employé par une entreprise agréée. Tes parents peuvent l’être. 90 % de l’argent reste bloqué jusqu’à ta majorité. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
+                ],
+                [
+                  "En France, de 16 à 18 ans",
+                  "Il faut l’autorisation de tes parents, comme salarié ou à ton compte. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches) Et à ton compte, la micro-entreprise t’est fermée tant que tu n’es pas émancipé : il faut créer une société. [service-public.gouv.fr](https://entreprendre.service-public.gouv.fr/vosdroits/F31627)"
+                ]
+              ]
+            },
+            {
+              "note": "Pages lues du 24 au 26 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
+            }
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Avec ClipFactory",
+          "blocks": [
+            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois des clips verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
+            {
+              "kv": [
+                [
+                  "Un mois",
+                  "{{starterPrice}} pour {{starterClips}} clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}"
+                ],
+                [
+                  "Pour le rembourser",
+                  "Plus de {{starterViews}} vues payées à 1 $ les mille, une fois les 10 % de la plateforme retirés, en comptant un dollar pour un euro"
+                ],
+                [
+                  "Une vidéo qui ne donne rien",
+                  "Aucun clip décompté"
+                ]
+              ]
+            },
+            "Fais ce calcul avec tes vues avant de dépenser quoi que ce soit.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
+            {
+              "cta": {
+                "label": "Créer mon clip",
+                "href": "/login?next=/app"
+              }
+            }
+          ]
+        },
+        {
+          "id": "avant-de-monter",
+          "title": "Avant de monter",
+          "blocks": [
+            {
+              "checks": [
+                "J’ai regardé le minimum, et mes clips le passent d’habitude.",
+                "Il reste assez de budget pour que mon clip ait le temps de tourner.",
+                "Les pays comptés sont ceux de mes abonnés.",
+                "J’ai le brief ouvert à côté de mon montage.",
+                "La mention et le nom de la marque sont prêts pour le post."
+              ]
+            }
+          ]
+        }
+      ],
+      "next": [
+        "/clipping-tools",
+        "brief-campagne-de-clipping"
+      ]
+    }
+  ]
+}

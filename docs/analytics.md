@@ -27,6 +27,9 @@ Worker         ── pipeline stage events ──────┘        │
 - Analytics **never adds latency** — events are scheduled fire-and-forget on their own
   DB connection, never inside a domain transaction.
 - **No raw PII** in `analytics_events`: we store `user_id` (FK) but never email/name.
+- Analytics **stays small** — the API writes at most 2,000 lines a day for one account, and
+  nothing for somebody who is not signed in. An event of the site holds 4,000 letters at most.
+  A browser cannot write to the table by itself.
 
 ## Event taxonomy
 
@@ -38,12 +41,14 @@ Worker         ── pipeline stage events ──────┘        │
 | `job_submit_clicked` | web | `campaign_id`, `target_clip_count` |
 | `clip_download_clicked` | web | `clip_id` |
 | `clip_feedback_clicked` | web | `clip_id`, `kind` |
-| `api_request` | api | `method`, `route` (template), `status` — **auto on every call** |
+| `api_request` | api | `method`, `route` (template), `status` — **auto**, once an hour for each account, route and status: who uses what, not how many calls |
 | `job_created` | api | `job_id`, `campaign_id`, `target_clip_count`, `source_host` |
 | `campaign_created` | api | `campaign_id`, `niche`, `tone` |
 | `checkout_started` | api | `plan_code` |
 | `billing_webhook` | api | `type` (Stripe event type) |
 | `clip_download` | api | `clip_id` |
+| `app_theme_shown` | api | `theme`: the first-visit question appeared |
+| `app_theme_chosen` | api | `theme`, `from` (`first_run` \| `dismissed` \| `menu`) |
 | `clip_feedback` | api | `clip_id`, `kind` |
 | `job_started` | worker | `job_id`, `target_clip_count`, `primary_provider` |
 | `job_completed` | worker | `clips`, `mode`, `duration_seconds`, `cost_cents`, `credits_charged`, `fallback_used` |
@@ -55,6 +60,9 @@ that is the "track everything" layer with no manual instrumentation.
 ## Reading the data
 
 - SQL: query `public.analytics_events` or the `public.analytics_daily` rollup view.
+- Which theme wins: `select app_theme, count(*) from profiles group by 1` for what people
+  use; `app_theme_chosen` with `from <> 'dismissed'` for what they picked. The default is
+  stored when the question is shown, so a closed question counts as `blanc` in the first.
 - API: `GET /admin/analytics?days=14` (admin-only) returns event volume + unique users.
 - PostHog: funnels, retention, session replay (when the key is configured).
 

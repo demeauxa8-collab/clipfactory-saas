@@ -1,24 +1,26 @@
 // Header, closing block and footer shared by every marketing page other than
-// the home. They reuse the home's own CSS modules so the floating header pill,
-// the light closing block and the footer are the same objects everywhere.
+// the home. They reuse the home's own CSS modules, so the bar, the closing block
+// and the footer are the same objects everywhere.
 
-import { ArrowUpRight, Clock3 } from "lucide-react";
-import type { Metadata, Route } from "next";
+import { Clock3 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 
+import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 import { MobileMenu } from "@/components/marketing/mobile-menu";
 import hero from "@/components/prototypes/redesign/apple-edit-axis.module.css";
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
+import { LIVE } from "@/content/launch";
 import {
   getLandingJson,
   getPages,
+  GUIDES_ROUTE,
   LOGIN_URL,
   otherSiteLocale,
   LEGAL_ROUTE_KEYS,
   SEO_ROUTES,
   SITE_ROUTES,
-  siteAlternates,
   START_URL,
   type SiteLocale,
   type SiteRouteKey,
@@ -26,54 +28,13 @@ import {
 import { SITE } from "@/lib/site";
 
 import kit from "./page-kit.module.css";
+import { PageLanguage } from "./page-language";
+import { StartBar } from "./start-bar";
+import { StartField } from "./start-field";
+
+export { pageMetadata, siteMetadata } from "@/lib/page-metadata";
 
 const href = (path: string) => path as Route;
-
-export function siteMetadata(
-  locale: SiteLocale,
-  key: SiteRouteKey,
-  meta: { title: string; description: string },
-): Metadata {
-  const alternates = siteAlternates(key, locale);
-  return {
-    title: meta.title,
-    description: meta.description,
-    alternates,
-    openGraph: {
-      type: "website",
-      siteName: SITE.name,
-      locale: locale === "fr" ? "fr_FR" : "en_US",
-      url: alternates.canonical,
-      title: `${meta.title} · ${SITE.name}`,
-      description: meta.description,
-      // A page-level openGraph replaces the layout's, so the card image is restated.
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
-    },
-  };
-}
-
-/** Metadata for a page that is not one of SITE_ROUTES (articles, guides). */
-export function pageMetadata(
-  locale: SiteLocale,
-  path: string,
-  meta: { title: string; description: string },
-  options: { article?: boolean; languages?: Record<string, string> } = {},
-): Metadata {
-  return {
-    title: meta.title,
-    description: meta.description,
-    alternates: { canonical: path, ...(options.languages ? { languages: options.languages } : {}) },
-    openGraph: {
-      type: options.article ? "article" : "website",
-      siteName: SITE.name,
-      locale: locale === "fr" ? "fr_FR" : "en_US",
-      url: path,
-      title: `${meta.title} · ${SITE.name}`,
-      description: meta.description,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name }],
-    },
-  };
-}
 
 function BrandMark() {
   return (
@@ -109,57 +70,56 @@ function SiteHeader({
     { key: "about", label: pages.nav.about },
   ];
   return (
-    <div className={kit.top}>
-      <header className={hero.header}>
-        <Link className={hero.brand} href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
-          <BrandMark /> <span>{SITE.name}</span>
-        </Link>
-        <nav className={hero.primaryNav} aria-label={landing.nav.aria}>
-          {main.map((item) => (
-            <Link
-              key={item.key}
-              href={href(SITE_ROUTES[item.key][locale])}
-              aria-current={item.key === routeKey ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className={hero.headerActions}>
+    <header className={hero.header}>
+      <Link className={hero.brand} href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
+        <BrandMark /> <span>{SITE.name}</span>
+      </Link>
+      <nav className={hero.primaryNav} aria-label={landing.nav.aria}>
+        {main.map((item) => (
           <Link
-            className={`${hero.signIn} ${kit.locale}`}
-            href={href(switchTarget)}
-            hrefLang={other}
-            lang={other}
-            aria-label={landing.nav.switchLabel}
+            key={item.key}
+            href={href(SITE_ROUTES[item.key][locale])}
+            aria-current={item.key === routeKey ? "page" : undefined}
           >
-            {landing.nav.switchCode}
+            {item.label}
           </Link>
-          <Link className={`${hero.signIn} ${kit.desktopOnly}`} href={href(LOGIN_URL)}>
-            {landing.nav.signIn}
-          </Link>
-          <Link className={`${hero.navCta} ${kit.cta}`} href={href(START_URL)}>
-            {landing.nav.start} <ArrowUpRight aria-hidden="true" />
-          </Link>
-          <MobileMenu
-            links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
-            homeHref={SITE_ROUTES.home[locale]}
-            languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
-            labels={{
-              open: landing.nav.menuOpen,
-              close: landing.nav.menuClose,
-              note: landing.nav.menuNote,
-              aria: landing.nav.menuAria,
-              how: pages.nav.how,
-              campaigns: pages.nav.who,
-              pricing: pages.nav.pricing,
-              signIn: landing.nav.signIn,
-              start: landing.nav.start,
-            }}
-          />
-        </div>
-      </header>
-    </div>
+        ))}
+      </nav>
+      <div className={hero.headerActions}>
+        <Link
+          className={`${hero.signIn} ${kit.locale}`}
+          href={href(switchTarget)}
+          hrefLang={other}
+          lang={other}
+          aria-label={landing.nav.switchLabel}
+        >
+          {landing.nav.switchCode}
+        </Link>
+        <Link className={`${hero.signIn} ${kit.desktopOnly}`} href={href(LOGIN_URL)}>
+          {landing.nav.signIn}
+        </Link>
+        <Link className={`${hero.navCta} ${kit.cta}`} href={href(START_URL)}>
+          {landing.nav.start}
+        </Link>
+        <MobileMenu
+          links={[...main, ...more].map((item) => ({ href: SITE_ROUTES[item.key][locale], label: item.label }))}
+          homeHref={SITE_ROUTES.home[locale]}
+          startHref={START_URL}
+          languageLink={{ href: switchTarget, label: landing.nav.switchLabel, lang: other }}
+          labels={{
+            open: landing.nav.menuOpen,
+            close: landing.nav.menuClose,
+            note: landing.nav.menuNote,
+            aria: landing.nav.menuAria,
+            how: pages.nav.how,
+            campaigns: pages.nav.who,
+            pricing: pages.nav.pricing,
+            signIn: landing.nav.signIn,
+            start: landing.nav.start,
+          }}
+        />
+      </div>
+    </header>
   );
 }
 
@@ -167,21 +127,8 @@ function SiteClosing({ locale }: { locale: SiteLocale }) {
   const { closing } = getLandingJson(locale);
   return (
     <section className={story.closingSection} aria-labelledby="closing-title">
-      <div className={story.closingTexture} aria-hidden="true" />
-      <div className={story.closingCopy}>
-        <span>{closing.eyebrow}</span>
-        <h2 id="closing-title">{closing.title}</h2>
-      </div>
-      <div className={story.closingAction}>
-        <p>
-          <strong>{closing.price}</strong>
-          <span>{closing.perMonth}</span>
-        </p>
-        <Link href={href(START_URL)}>
-          {closing.cta} <ArrowUpRight />
-        </Link>
-        <small>{closing.note}</small>
-      </div>
+      <h2 id="closing-title">{closing.title}</h2>
+      <StartField locale={locale} />
     </section>
   );
 }
@@ -195,7 +142,7 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
     </Link>
   );
   return (
-    <footer className={story.footer} aria-label={landing.footer.aria}>
+    <footer className={story.footer} aria-label={landing.footer.aria} data-start="">
       <Link href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
         <span className={story.wordmark}>
           <span className={story.wordmarkIcon} aria-hidden="true">
@@ -218,8 +165,14 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           <span>{landing.footer.support}</span>
           {link("faq", pages.nav.faq)}
           {link("about", pages.nav.about)}
-          <Link href={href(SEO_ROUTES.guides)}>{landing.footer.guides}</Link>
-          {locale === "fr" ? <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link> : null}
+          <Link href={href(GUIDES_ROUTE[locale])}>{landing.footer.guides}</Link>
+          {locale === "fr" ? (
+            <>
+              <Link href={href(SEO_ROUTES.clippingIa)}>{landing.footer.clippingIa}</Link>
+              <Link href={href(SEO_ROUTES.clippingTools)}>{landing.footer.clippingTools}</Link>
+              {LIVE.opusclipPage ? <Link href={href(SEO_ROUTES.opusclip)}>{landing.footer.opusclip}</Link> : null}
+            </>
+          ) : null}
           <Link href={href(LOGIN_URL)}>{landing.nav.signIn}</Link>
           <a href={`mailto:${SITE.contactEmail}`}>{landing.footer.contact}</a>
         </div>
@@ -249,6 +202,7 @@ export function SitePage({
   locale,
   routeKey,
   switchHref,
+  closing = true,
   children,
 }: {
   locale: SiteLocale;
@@ -256,12 +210,17 @@ export function SitePage({
   routeKey?: SiteRouteKey;
   /** Target of the language switch for pages without a twin. */
   switchHref?: string;
+  /** False on a page that already asks for the link higher up: the same field twice is once too many. */
+  closing?: boolean;
   children: React.ReactNode;
 }) {
   const pages = getPages(locale);
+  const legal = LEGAL_ROUTE_KEYS.some((key) => key === routeKey);
   const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
-    <div className={`${hero.page} ${kit.page}`} lang={locale}>
+    <div className={`${hero.page} ${kit.page}`} data-site="" lang={locale}>
+      <style>{WORKSPACE_FONT}</style>
+      <PageLanguage locale={locale} />
       {routeKey && crumb ? (
         <BreadcrumbJsonLd
           items={[
@@ -273,9 +232,10 @@ export function SitePage({
       <SiteHeader locale={locale} routeKey={routeKey} switchHref={switchHref} />
       <div className={story.rest}>
         <main id="main-content">{children}</main>
-        <SiteClosing locale={locale} />
+        {closing ? <SiteClosing locale={locale} /> : null}
         <SiteFooter locale={locale} />
       </div>
+      {legal ? null : <StartBar copy={getLandingJson(locale).start} />}
     </div>
   );
 }

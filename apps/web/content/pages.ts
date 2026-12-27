@@ -1,3 +1,4 @@
+import { fillPage, siteFacts } from "./fill";
 import landingEn from "./landing.en.json";
 import landingFr from "./landing.fr.json";
 import pagesEn from "./pages.en.json";
@@ -7,16 +8,15 @@ export type SiteLocale = "fr" | "en";
 export type PagesCopy = typeof pagesFr;
 export type LandingJson = typeof landingFr;
 
-const PAGES: Record<SiteLocale, PagesCopy> = { fr: pagesFr, en: pagesEn as PagesCopy };
-const LANDING: Record<SiteLocale, LandingJson> = { fr: landingFr, en: landingEn as LandingJson };
-
-export function getPages(locale: SiteLocale): PagesCopy {
-  return PAGES[locale];
+/** The written texts, once each, with the prices and features of today in place. */
+function withFacts<T>(written: Record<SiteLocale, T>) {
+  const ready: Partial<Record<SiteLocale, T>> = {};
+  return (locale: SiteLocale): T => (ready[locale] ??= fillPage(written[locale], siteFacts(locale), locale));
 }
 
-export function getLandingJson(locale: SiteLocale): LandingJson {
-  return LANDING[locale];
-}
+// Typed on purpose: tsc fails here when an English file drifts from the French one.
+export const getPages = withFacts<PagesCopy>({ fr: pagesFr, en: pagesEn });
+export const getLandingJson = withFacts<LandingJson>({ fr: landingFr, en: landingEn });
 
 /** Public URL of every marketing page, per language. French lives at the root. */
 export const SITE_ROUTES = {
@@ -37,20 +37,23 @@ export const SITE_ROUTES = {
 /** Legal pages, in the order the footer lists them. */
 export const LEGAL_ROUTE_KEYS = ["notice", "terms", "sales", "privacy"] as const;
 
-/**
- * SEO pages that have no exact twin in the other language (the French articles
- * and the English guides cover the same topics, they are not translations).
- */
+/** Search pages written for French readers only. */
 export const SEO_ROUTES = {
   clippingIa: "/clipping-ia",
   clippingTools: "/clipping-tools",
-  guides: "/guides",
+  opusclip: "/alternative-opusclip",
 } as const;
 
+/** The list of guides, per language. A guide keeps one address whatever its language. */
+export const GUIDES_ROUTE = { fr: "/guides", en: "/en/guides" } as const;
+export const guidePath = (slug: string) => `/guides/${slug}`;
+
 export type SiteRouteKey = keyof typeof SITE_ROUTES;
+export type SeoRouteKey = keyof typeof SEO_ROUTES;
 
 export const LOGIN_URL = "/login";
-export const START_URL = "/login?next=/app/campaigns/new";
+/** Where every start button leads: the app opens on “paste a video”. */
+export const START_URL = "/login?next=/app";
 
 export function otherSiteLocale(locale: SiteLocale): SiteLocale {
   return locale === "fr" ? "en" : "fr";

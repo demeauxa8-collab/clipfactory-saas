@@ -1,8 +1,15 @@
+import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.pipeline import ffmpeg
+from app.pipeline.job_state import JobStateError
+
+URL = "https://www.youtube.com/watch?v=example"
 
 
 @pytest.mark.asyncio
@@ -24,7 +31,7 @@ async def test_download_retries_with_another_format_after_403(tmp_path, monkeypa
         return 0, "", ""
 
     monkeypatch.setattr(ffmpeg, "_run", fake_run)
-    path = await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
+    path = await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
 
     assert path == str((tmp_path / "source.mp4").resolve())
     assert len(commands) == 2
@@ -51,7 +58,7 @@ async def test_download_requests_1080p_by_default(tmp_path, monkeypatch):
         return 0, "", ""
 
     monkeypatch.setattr(ffmpeg, "_run", fake_run)
-    await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
+    await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
 
     selector = commands[0][commands[0].index("-f") + 1]
     assert "height<=1080" in selector
@@ -71,7 +78,8 @@ def test_source_height_cap_is_configurable_and_bounded():
     ("stderr", "category"),
     [
         ("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies",  # noqa: RUF001
-         "login_required"),
+         "bot_check"),
+        ("ERROR: unable to write data: [Errno 28] No space left on device", "disk_full"),
         ("ERROR: [youtube] abc: Private video. Sign in if you've been granted access",
          "login_required"),
         ("ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate",
@@ -108,9 +116,9 @@ async def test_failed_download_carries_category_and_last_error_line(tmp_path, mo
 
     monkeypatch.setattr(ffmpeg, "_run", fake_run)
     with pytest.raises(ffmpeg.YtDlpError) as raised:
-        await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
-    assert raised.value.category == "login_required"
-    assert str(raised.value).startswith("[login_required] yt-dlp: [youtube] abc: Sign in")
+        await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
+    assert raised.value.category == "bot_check"
+    assert str(raised.value).startswith("[bot_check] yt-dlp: [youtube] abc: Sign in")
     assert "WARNING" not in str(raised.value)
     assert "cookies are no longer valid" in raised.value.stderr_tail
 
@@ -125,7 +133,7 @@ async def test_first_attempt_diagnosis_survives_an_unhelpful_second_error(tmp_pa
 
     monkeypatch.setattr(ffmpeg, "_run", fake_run)
     with pytest.raises(ffmpeg.YtDlpError) as raised:
-        await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
+        await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
     assert raised.value.category == "http_403"
 
 
@@ -138,7 +146,7 @@ async def test_stalled_download_is_categorised_as_timeout(tmp_path, monkeypatch)
 
     monkeypatch.setattr(ffmpeg, "_run", fake_run)
     with pytest.raises(ffmpeg.YtDlpError) as raised:
-        await ffmpeg.yt_dlp_download("https://www.youtube.com/watch?v=example", str(tmp_path))
+        await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
     assert raised.value.category == "timeout"
 
 
@@ -153,3 +161,125 @@ def test_default_yt_dlp_is_the_pinned_one_installed_next_to_python(tmp_path, mon
     # Outside an environment that ships it, the PATH lookup is kept.
     monkeypatch.setattr(settings_module.sys, "executable", str(tmp_path / "python"))
     assert settings_module._bundled_tool("yt-dlp") == "yt-dlp"
+
+
+@pytest.mark.asyncio
+async def test_download_never_skips_the_parts_it_could_not_fetch(tmp_path, monkeypatch):
+    """yt-dlp's default leaves holes in the video: the picture freezes, the sound drifts."""
+    monkeypatch.setattr(ffmpeg, "get_settings", lambda: _settings())
+    commands = []
+
+    async def fake_run(cmd):
+        commands.append(cmd)
+        (tmp_path / "source.mp4").write_bytes(b"finished video")
+        return 0, "", ""
+
+    monkeypatch.setattr(ffmpeg, "_run", fake_run)
+    await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
+    assert "--abort-on-unavailable-fragments" in commands[0]
+
+
+@pytest.mark.asyncio
+async def test_a_cut_off_file_is_recognised_behind_its_full_length(tmp_path):
+    whole = tmp_path / "whole.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=10:d=20",
+         "-f", "lavfi", "-i", "sine=d=12", "-c:v", "libx264", "-preset", "ultrafast",
+         "-c:a", "aac", "-movflags", "+faststart", str(whole)],
+        check=True,
+    )
+    cut = tmp_path / "cut.mp4"
+    cut.write_bytes(whole.read_bytes()[: whole.stat().st_size * 6 // 10])
+    probe = await ffmpeg.probe_media(str(cut))
+    assert probe.duration_seconds == pytest.approx(20, abs=0.2)  # what the file says of itself
+    assert await ffmpeg.is_cut_off(str(cut), probe)
+    # A sound track shorter than the picture is not a cut-off file.
+    assert not await ffmpeg.is_cut_off(str(whole), await ffmpeg.probe_media(str(whole)))
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    """A video site on this machine, for the real yt-dlp: what it says, not what we think it says.
+
+    ``/<minutes>.m3u8`` is a finished video of that length, ``/live.m3u8`` one still on air.
+    """
+    segment = tmp_path / "segment.ts"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=10:d=1",
+         "-f", "lavfi", "-i", "sine=d=1", "-c:v", "libx264", "-preset", "ultrafast",
+         "-c:a", "aac", str(segment)],
+        check=True,
+    )
+    fetched = []
+
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            name = self.path.strip("/").removesuffix(".m3u8")
+            if self.path.endswith(".ts"):
+                fetched.append(self.path)
+                body = segment.read_bytes()
+            elif name == "live":
+                body = b"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n0.ts\n"
+            else:
+                body = (f"#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:{float(name) * 60},\n0.ts\n"
+                        "#EXT-X-ENDLIST\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header(
+                "Content-Type",
+                "video/mp2t" if self.path.endswith(".ts") else "application/vnd.apple.mpegurl",
+            )
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(body)
+
+        do_HEAD = do_GET
+
+        def log_message(self, *_):
+            pass
+
+    # Followed by mistake, the stream would go on until the longest time a command may take.
+    settings = ffmpeg.get_settings().model_copy(update={"subprocess_timeout_seconds": 20.0})
+    monkeypatch.setattr(ffmpeg, "get_settings", lambda: settings)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield SimpleNamespace(url=f"http://127.0.0.1:{server.server_port}", fetched=fetched)
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("video", "code"), [("240", "video_too_long"), ("live", "video_not_finished")]
+)
+async def test_what_the_page_already_rules_out_is_never_fetched(site, tmp_path, video, code):
+    with pytest.raises(JobStateError) as raised:
+        await ffmpeg.yt_dlp_download(
+            f"{site.url}/{video}.m3u8", str(tmp_path / "work"), max_minutes=30
+        )
+    assert raised.value.code == code
+    assert site.fetched == []
+
+
+@pytest.mark.asyncio
+async def test_an_announced_video_is_asked_for_once(tmp_path, monkeypatch):
+    commands = []
+
+    async def fake_run(cmd):
+        commands.append(cmd)
+        return 1, "", "ERROR: [youtube] abc: Premieres in 3 hours"
+
+    monkeypatch.setattr(ffmpeg, "_run", fake_run)
+    with pytest.raises(JobStateError) as raised:
+        await ffmpeg.yt_dlp_download(URL, str(tmp_path), max_minutes=30)
+    assert raised.value.code == "video_not_finished"
+    assert len(commands) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_video_near_the_limit_is_measured_on_its_file(site, tmp_path):
+    path = await ffmpeg.yt_dlp_download(
+        f"{site.url}/30.5.m3u8", str(tmp_path / "work"), max_minutes=30
+    )
+    assert Path(path).stat().st_size > 0
+    assert site.fetched

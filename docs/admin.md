@@ -4,8 +4,8 @@
 
 ## Who has access
 
-- The trigger `public.handle_new_user` (see migration 0004) auto-grants `is_admin = true` to the founder email `demeauxa8@gmail.com` at first signup.
-- To promote another user manually, run:
+- Signing up never makes anybody an administrator: `is_admin` is given by hand, in the database.
+- To promote a user, run:
   ```sql
   update public.profiles set is_admin = true where email = 'someone@example.com';
   ```
@@ -39,8 +39,9 @@ See `docs/api-contract.md` section "Admin". Implemented in `apps/api/app/routers
 
 ## Limits and known gaps (V1 → V2)
 
-- No edit / write actions yet. To refund credits, `insert into credit_ledger (..., reason = 'manual_adjustment')` via SQL editor.
-- No banning. To suspend a user, drop their active subscription manually + revoke remaining credits via ledger entry.
+- No edit / write actions yet. To refund credits, `insert into credit_ledger (..., reason = 'manual_adjustment')` via SQL editor, `delta` in clips.
+- No banning. To suspend a user, cancel their subscription in Stripe + revoke remaining credits via ledger entry.
+- Deleting an account: cancel its subscription in Stripe first, **immediately** (not at the period end), wait until it reads `canceled` here, then delete the user in Supabase. The database refuses to delete an account, or a `subscriptions` row, that Stripe could still charge (`trg_subscriptions_keep_live`).
 - No real-time refresh. Pages are server-rendered; refresh to see new data. (V2: SWR + `?live=1`.)
 - No drill-down on individual job (`/admin/jobs/:id`) yet — for now click into the user's regular `/app/jobs/:id` view as the same user (requires impersonation, V2).
 - No audit log of admin actions. To add before scaling the admin team.

@@ -10,7 +10,7 @@ const CASES = [
     bullets: [
       "1 long video -> 3 short clips",
       "Your tone, hooks and goals",
-      "Simple score so you know what to post",
+      "Two versions of each clip to choose from",
     ],
     href: "/use-cases/creators",
   },
@@ -18,7 +18,7 @@ const CASES = [
     icon: Mic,
     persona: "Coaches &amp; podcasters",
     title: "Cut strong moments from long episodes.",
-    body: "Find the best questions, reactions and before-and-after moments inside a 60 to 90 minute conversation. Each clip is ready for TikTok, Reels and Shorts.",
+    body: "Find the best questions, reactions and before-and-after moments inside a long conversation. Each clip is ready for TikTok, Reels and Shorts.",
     bullets: [
       "Multi-part clips when the story needs it",
       "Captions included, no manual cleanup",
@@ -33,8 +33,8 @@ const CASES = [
     body: "Create a simple brief for each client, process videos in a queue, and show why each clip was selected. Less debating, faster delivery.",
     bullets: [
       "One brief per client",
-      "Score and explanation for sign-off",
-      "Predictable video-minute cost",
+      "Two versions to show for sign-off",
+      "You pay for delivered clips",
     ],
     href: "/use-cases/agencies",
   },

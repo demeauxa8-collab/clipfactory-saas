@@ -1,5 +1,4 @@
-// Long-form page: a title, a table of contents and numbered sections. Used by
-// the legal texts, the French SEO articles and the English guides.
+// Long-form page: a title, a table of contents and sections. Used by the legal texts.
 
 import type { Route } from "next";
 import Link from "next/link";
@@ -7,6 +6,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
 import type { DocBlock, DocPageCopy } from "@/content/doc";
+import { frenchSpaces } from "@/content/fill";
 import type { SiteLocale, SiteRouteKey } from "@/content/pages";
 import { identityValue, isIdentityKey } from "@/lib/legal-identity";
 
@@ -18,7 +18,9 @@ import { SitePage } from "./site-chrome";
 
 const INLINE = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|\{\{(\w+)\}\}/g;
 
-export function Inline({ text, locale }: { text: string; locale: SiteLocale }): ReactNode {
+export function Inline({ text: written, locale }: { text: string; locale: SiteLocale }): ReactNode {
+  // The legal texts come as they were written: a line would start with « : » without this.
+  const text = locale === "fr" ? frenchSpaces(written) : written;
   const out: ReactNode[] = [];
   let last = 0;
   let index = 0;
@@ -197,7 +199,6 @@ export function DocPage({
       ) : null}
       <header className={styles.hero}>
         {crumbs ? <p className={styles.crumbs}>{crumbs}</p> : null}
-        <p className={kit.eyebrow}>{copy.eyebrow}</p>
         <h1 className={styles.title}>
           {copy.titleA}
           {copy.titleB ? (
@@ -246,5 +247,3 @@ export function DocPage({
     </SitePage>
   );
 }
-
-export { styles as docStyles };

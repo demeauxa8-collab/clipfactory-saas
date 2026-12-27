@@ -171,7 +171,7 @@ Valeurs à **ajuster pour le Mac Studio** (édite les fichiers sans les afficher
 | api | `WEB_BASE_URL` | `https://clipfactory-saas.vercel.app` |
 | worker | `WORKER_TMP_DIR` | `/Users/<compte>/clipfactory-work` (créer le dossier) |
 | worker | `FFMPEG_BIN` / `FFPROBE_BIN` / `YT_DLP_BIN` | chemins absolus `/opt/homebrew/bin/...` (launchd n'a pas ton PATH) |
-| worker | `WORKER_CONCURRENCY` | `1` |
+| worker | `WORKER_CONCURRENCY` | `1` (`2` : deux vidéos à la fois, un processus chacune) |
 | worker | `YT_DLP_COOKIES_FROM_BROWSER` | vide au départ ; `chrome` seulement si YouTube renvoie des 403 ET qu'Augustin est connecté à YouTube dans Chrome sur ce Mac |
 | worker | `ASR_BACKEND` (nouveau, §6) | `mlx_whisper` |
 | api + worker | `STORAGE_BACKEND` | `local` |

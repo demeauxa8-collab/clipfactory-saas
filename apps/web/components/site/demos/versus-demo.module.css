@@ -1,0 +1,246 @@
+/* What goes in on the left, what comes out on the right. Blue: kept. Grey: to be
+   sorted. Hollow: may come out, by the tool's own table. */
+
+.table {
+  display: grid;
+}
+
+.fields {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  padding: 24px 20px 28px;
+}
+
+.length {
+  display: grid;
+  gap: 8px;
+}
+
+.length > span,
+.count > span {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+}
+
+.length strong {
+  font-size: 2.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.length small {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.length .longer {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+
+.length input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.length input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
+}
+
+.length input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
+}
+
+.length input::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  /* uikit-disable arbitrary-spacing: centres a 24px handle on a 6px track */
+  margin-top: -9px;
+  border: 0;
+  border-radius: var(--radius-action);
+  background: var(--lit);
+  appearance: none;
+}
+
+.length input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-action);
+  background: var(--lit);
+}
+
+.length input:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.count {
+  display: grid;
+  gap: 12px;
+}
+
+.result {
+  display: grid;
+  border-top: 1px solid var(--color-border);
+}
+
+.tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 8px 24px;
+  padding: 24px 20px 28px;
+}
+
+.tool + .tool {
+  border-top: 1px solid var(--color-border);
+}
+
+.tool h3 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+
+.tool h3 span {
+  display: block;
+  margin-top: 8px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.tool > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.tool > .cost {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--lit);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1;
+}
+
+.tool > .gives {
+  color: var(--lit);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+.frames {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 0 8px;
+}
+
+.frames i {
+  width: 22px;
+  border-radius: calc(var(--radius-sm) / 2);
+  aspect-ratio: 9 / 16;
+  transition:
+    background-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+
+.frames [data-state="sure"] {
+  background: var(--color-tick);
+}
+
+.frames [data-state="maybe"] {
+  box-shadow: inset 0 0 0 1.5px var(--color-tick);
+}
+
+.frames [data-state="none"] {
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.frames [data-state="kept"] {
+  background: var(--blue);
+}
+
+.pair {
+  display: flex;
+  gap: 2px;
+}
+
+.pair + .pair {
+  margin-left: 12px;
+}
+
+.verdict {
+  margin: 0;
+  padding: 20px 20px 24px;
+  border-top: 1px solid var(--color-border);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.verdict .aside {
+  color: var(--color-muted-foreground);
+  font-weight: 400;
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  .fields {
+    gap: 44px;
+    padding: 36px 32px;
+  }
+  .result {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .tool {
+    padding: 36px 32px 32px;
+  }
+  .tool + .tool {
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .verdict {
+    grid-column: 1 / -1;
+    padding: 24px 32px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frames i {
+    transition: none;
+  }
+}

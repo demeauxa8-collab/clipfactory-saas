@@ -4,29 +4,30 @@
       "title": "Video clipping guides for creators",
       "description": "Practical guides to turning YouTube videos and podcasts into short clips: choose complete moments, review captions and write a useful campaign brief."
     },
-    "eyebrow": "The editing notebook",
     "titleA": "Good clips start",
     "titleB": "before the cut.",
     "lead": "Practical video clipping guides. Find the complete thought, keep the source in view, and give every short a reason to exist.",
-    "toolsCta": "Choose a clipping tool (in French)",
-    "frenchCta": "Découvrir le clipping IA en français"
+    "labels": {
+      "toc": "On this page",
+      "updated": "Updated",
+      "reading": "read",
+      "source": "Source",
+      "read": "read on",
+      "next": "Read next"
+    }
   },
   "guides": [
     {
       "slug": "youtube-video-to-shorts",
       "category": "Source to short",
-      "summary": "A practical workflow to pick complete moments from a long YouTube video, check the vertical crop, review captions and prepare a clip series.",
       "meta": {
         "title": "How to turn a YouTube video into Shorts",
         "description": "A practical workflow to pick complete moments from a long YouTube video, check the vertical crop, review captions and prepare a clip series."
       },
-      "eyebrow": "Source to short",
       "titleA": "How to turn a YouTube video into Shorts",
       "titleB": "",
       "lead": "Start with a moment that makes sense to someone who has never seen your channel. A useful Short answers one question or delivers one complete idea. The job is to keep that idea intact as you shorten the source and change the frame.",
-      "updated": "By ClipFactory · Updated 21 December 2026",
-      "updatedIso": "2026-12-21",
-      "tocLabel": "In this guide",
+      "updatedIso": "2026-12-25",
       "sections": [
         {
           "id": "section-1",
@@ -64,8 +65,8 @@
           "id": "section-5",
           "title": "Use ClipFactory for candidate selection and review",
           "blocks": [
-            "In ClipFactory, create a campaign brief and paste a public YouTube link. Starter accepts videos up to 30 minutes and delivers up to three clips per video. You can receive fewer when the source does not contain enough distinct moments that pass the quality checks.",
-            "Review each clip, its source timestamps and the reason it was selected before you download it. The score helps you compare candidates for your brief; it does not predict views. Publishing and scheduling stay manual: ClipFactory gives you the files."
+            "Paste a public YouTube link in ClipFactory, for a video of {{starterLongest}} at most on Starter.{{#autoCampaign}} It fills in a sheet on its own: who is speaking, what is known about the guests, who the video is for.{{/autoCampaign}}{{#twoVersions}} Every clip then arrives in two versions, the same story opened two ways, and you keep the one you would post.{{/twoVersions}} When a video holds no story worth a clip, you get none and it costs you nothing.",
+            "Watch each clip to the end before you post it, because nobody can tell you in advance how many views it will get. Posting stays in your hands: ClipFactory gives you MP4 files, vertical, with the captions already in the picture."
           ]
         },
         {
@@ -83,37 +84,30 @@
               ]
             }
           ]
-        },
-        {
-          "id": "continue",
-          "title": "Continue with your source",
-          "blocks": [
-            {
-              "ul": [
-                "[Clipping for creators](/en/who-its-for)",
-                "[Write a campaign brief](/guides/video-clipping-campaign-brief)",
-                "[Source limits and pricing](/en/pricing)"
-              ]
-            }
-          ]
         }
+      ],
+      "publishedIso": "2026-09-06",
+      "twin": "transformer-une-video-youtube-en-shorts",
+      "card": {
+        "title": "How to turn a YouTube video into Shorts",
+        "text": "A practical workflow to pick complete moments from a long YouTube video, check the vertical crop, review captions and prepare a clip series."
+      },
+      "next": [
+        "podcast-clips-for-social-media",
+        "video-clipping-campaign-brief"
       ]
     },
     {
       "slug": "podcast-clips-for-social-media",
       "category": "Editorial selection",
-      "summary": "Build a podcast clip series with distinct ideas, enough context and a clear ending. Use a practical selection checklist for interviews and video podcasts.",
       "meta": {
         "title": "How to choose podcast clips for social media",
         "description": "Build a podcast clip series with distinct ideas, enough context and a clear ending. Use a practical selection checklist for interviews and video podcasts."
       },
-      "eyebrow": "Editorial selection",
       "titleA": "How to choose podcast clips for social media",
       "titleB": "",
       "lead": "An episode can contain several useful short clips without every clip repeating its biggest quote. Plan a small series in which each moment does a different job: introduce a problem, show an example or explain a decision.",
-      "updated": "By ClipFactory · Updated 21 December 2026",
-      "updatedIso": "2026-12-21",
-      "tocLabel": "In this guide",
+      "updatedIso": "2026-12-25",
       "sections": [
         {
           "id": "section-1",
@@ -152,14 +146,14 @@
           "title": "Turn your candidates into a coherent series",
           "blocks": [
             "Give each selected clip a one-sentence purpose and compare them side by side. One can explain the problem, one can show the practical method, and one can cover a limitation. Each should stand alone, since viewers may encounter the clips in any order.",
-            "In ClipFactory, use the campaign brief to specify the audience, tone, objective and topics to avoid. Supply the video podcast through a public YouTube link. File and audio uploads are not available yet, and Starter accepts videos up to 30 minutes."
+            "ClipFactory works from a public YouTube link to the video podcast, {{starterLongest}} at most on Starter; file and audio uploads are not available.{{#autoCampaign}} It writes the sheet for the episode itself: who is speaking, what is known about the guest, who the clips are for.{{/autoCampaign}}"
           ]
         },
         {
           "id": "section-6",
           "title": "Review the series before publishing",
           "blocks": [
-            "ClipFactory returns clips with source timestamps and a written reason for each one. Use them as the starting point for your own review. A high score is not a guarantee of reach, and the maximum of three clips per video does not mean three distinct moments will always pass the checks.",
+            "{{#twoVersions}}ClipFactory returns each clip in two versions, the same story with two different openings. Use them as the starting point for your own review: keep the one you would post, or neither.{{/twoVersions}} No tool can promise reach, and a quiet episode may only hold one story worth cutting.",
             {
               "ul": [
                 "Each clip delivers a different complete idea.",
@@ -171,37 +165,30 @@
               ]
             }
           ]
-        },
-        {
-          "id": "continue",
-          "title": "Continue with your source",
-          "blocks": [
-            {
-              "ul": [
-                "[Creator and podcast workflow](/en/who-its-for)",
-                "[Turn YouTube videos into Shorts](/guides/youtube-video-to-shorts)",
-                "[How clip selection works](/en/how-it-works)"
-              ]
-            }
-          ]
         }
+      ],
+      "publishedIso": "2026-09-06",
+      "card": {
+        "title": "How to choose podcast clips for social media",
+        "text": "Build a podcast clip series with distinct ideas, enough context and a clear ending. Use a practical selection checklist for interviews and video podcasts."
+      },
+      "twin": "clipper-un-podcast",
+      "next": [
+        "youtube-video-to-shorts",
+        "video-clipping-campaign-brief"
       ]
     },
     {
       "slug": "video-clipping-campaign-brief",
       "category": "Campaign planning",
-      "summary": "Use a concrete campaign brief to guide AI clip selection: audience, objective, tone and boundaries, with an example you can adapt.",
       "meta": {
         "title": "How to write a brief for AI video clipping",
         "description": "Use a concrete campaign brief to guide AI clip selection: audience, objective, tone and boundaries, with an example you can adapt."
       },
-      "eyebrow": "Campaign planning",
       "titleA": "How to write a brief for AI video clipping",
       "titleB": "",
       "lead": "‘Find the best clips’ leaves the most important decision unanswered: best for whom? A campaign brief makes the selection criteria explicit so that you can judge the output against the same objective you gave the tool.",
-      "updated": "By ClipFactory · Updated 21 December 2026",
-      "updatedIso": "2026-12-21",
-      "tocLabel": "In this guide",
+      "updatedIso": "2026-12-25",
       "sections": [
         {
           "id": "section-1",
@@ -248,8 +235,8 @@
           "id": "section-6",
           "title": "Evaluate the output against the brief",
           "blocks": [
-            "In ClipFactory, the campaign keeps the audience, objective, tone and boundaries attached to the source. Review the selected words, timestamps and reason for each delivered clip. Ask whether the result follows the brief and remains faithful to the source.",
-            "A recorded thumbs-up or thumbs-down is feedback for review. It does not silently retrain the system. If the output misses the objective, revise the brief explicitly before the next source or job.",
+            "Put each delivered clip next to the brief and read the brief line by line. Ask whether the result follows it and remains faithful to the source. If two people review, let them judge separately first: where they disagree is usually where the brief is vague.",
+            "{{#autoCampaign}}ClipFactory writes a sheet like this one for every video you paste: who is speaking, what is known about them, who the clips are for. {{/autoCampaign}}If the output misses the objective, fix the brief in writing before the next video.",
             {
               "ul": [
                 "The intended viewer is specific.",
@@ -261,20 +248,17 @@
               ]
             }
           ]
-        },
-        {
-          "id": "continue",
-          "title": "Continue with your source",
-          "blocks": [
-            {
-              "ul": [
-                "[Campaign clipping features](/en/how-it-works)",
-                "[Clipping for agencies](/en/who-its-for)",
-                "[Choose podcast moments](/guides/podcast-clips-for-social-media)"
-              ]
-            }
-          ]
         }
+      ],
+      "publishedIso": "2026-09-06",
+      "twin": "brief-campagne-de-clipping",
+      "card": {
+        "title": "How to write a brief for AI video clipping",
+        "text": "Use a concrete campaign brief to guide AI clip selection: audience, objective, tone and boundaries, with an example you can adapt."
+      },
+      "next": [
+        "youtube-video-to-shorts",
+        "podcast-clips-for-social-media"
       ]
     }
   ]

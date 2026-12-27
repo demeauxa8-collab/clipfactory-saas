@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -22,6 +23,60 @@ def web_origin(url: str) -> str:
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise CheckError("WEB_BASE_URL is not an absolute http(s) URL")
     return f"{parts.scheme}://{parts.netloc}"
+
+
+def service_health(answer: dict) -> str:
+    """Can the service work now? Reads the API's /health answer.
+
+    Videos lost or late are worth a warning, not a failed update: they may be the
+    very reason for it.
+    """
+    worker, videos = answer.get("worker"), answer.get("videos")
+    if worker != "ready" or videos in (None, "unknown"):
+        raise CheckError(f"worker {worker}, videos {videos}")
+    credit = answer.get("credit")
+    detail = f"worker ready, videos {videos}, model credit {credit}"
+    return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
+
+
+def videos_at_once(service: str, parents: str, wanted: int) -> str:
+    """How many videos are really made at once. Beside each other, the workers are children of
+    the one process launchd knows (``launchctl print``): it runs even when they do not."""
+    if wanted > 1:
+        pid = re.search(r"\bpid = (\d+)", service)
+        alive = parents.split().count(pid[1]) if pid else 0
+        if alive < wanted:
+            raise CheckError(f"{alive} of {wanted} workers running")
+    return f"{wanted} video(s) at a time"
+
+
+def stripe_mode(
+    *, secret_key: str, webhook_secret: str, starter_price: str, portal_configuration: str
+) -> str:
+    """Mode of the API's Stripe configuration: off, test or live.
+
+    A half-filled configuration fails: Checkout would take payments whose webhooks
+    are refused. The reason names the variables, never their values.
+    """
+    if not _looks_real(secret_key, "sk_test_", "sk_live_", "rk_test_", "rk_live_"):
+        return "off"
+    missing = [
+        name
+        for name, value, prefix in (
+            ("STRIPE_WEBHOOK_SECRET", webhook_secret, "whsec_"),
+            ("STRIPE_STARTER_PRICE_ID", starter_price, "price_"),
+            ("STRIPE_PORTAL_CONFIGURATION_ID", portal_configuration, "bpc_"),
+        )
+        if not _looks_real(value, prefix)
+    ]
+    if missing:
+        raise CheckError("missing or placeholder: " + ", ".join(missing))
+    return "live" if secret_key.startswith(("sk_live_", "rk_live_")) else "test"
+
+
+def _looks_real(value: str, *prefixes: str) -> bool:
+    """Right kind of identifier, and longer than the placeholders of .env.example."""
+    return value.startswith(prefixes) and len(value) >= 16
 
 
 def yt_dlp_release_date(version: str) -> date:
@@ -51,3 +106,28 @@ def yt_dlp_freshness(
         warnings.append(f"requirements.lock pins {pinned}")
     detail = f"{version} ({age} days old)"
     return detail + (" WARN: " + "; ".join(warnings) if warnings else "")
+
+
+def native_tool_state(
+    tool: Path, run: Callable[..., str], without: str, *, required: bool = False
+) -> str:
+    """Detail for the doctor. It only warns about a tool the worker does without."""
+    try:
+        if tool.is_file():
+            return run(str(tool), "--check").strip()
+        missing = "not built (apps/worker/scripts/build_native.sh)"
+    except Exception:  # noqa: BLE001 - whatever the reason, the answer is the same
+        missing = "built but macOS does not answer it"
+    if required:
+        raise CheckError(f"{missing}, {without}")
+    return f"WARN: {missing}, {without}"
+
+
+def heard_languages(detail: str) -> str:
+    """The word tool names the languages it hears, "fr (2 of 2 models)". macOS gives and takes
+    their models by itself: a video in another language is cut on less precise times."""
+    ours = {"fr": "French", "en": "English"}
+    deaf = " nor ".join(name for code, name in ours.items() if f"{code} (" not in detail)
+    if "WARN" in detail or not deaf:
+        return detail
+    return f"{detail} WARN: no model of {deaf} on this Mac, its videos are cut less well"

@@ -10,7 +10,11 @@ import tempfile
 from pathlib import Path
 from uuid import UUID
 
-from .pipeline.job_state import fail_job
+import structlog
+
+from .pipeline.job_state import restart_or_fail
+
+log = structlog.get_logger()
 
 
 class AttemptJournal:
@@ -67,7 +71,15 @@ class AttemptJournal:
             os.close(descriptor)
 
     async def recover(self, pool) -> bool:
-        attempt = self.pending()
+        try:
+            attempt = self.pending()
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            # Kept for a look, out of the way: a file nobody can read must not stop
+            # every customer's video. Its attempt ends when its lease expires.
+            os.replace(self.path, self.directory / "attempt.unreadable.json")
+            self._sync_directory()
+            log.error("worker.attempt_journal.unreadable", error_type=type(exc).__name__)
+            return True
         if attempt is None:
             return False
         async with pool.acquire() as conn:
@@ -76,10 +88,10 @@ class AttemptJournal:
                 UUID(attempt["job_id"]), attempt["token"],
             )
             if row is not None:
-                await fail_job(
+                await restart_or_fail(
                     conn, job_id=attempt["job_id"], user_id=str(row["user_id"]),
                     token=attempt["token"], code="worker_interrupted", step="interrupted",
-                    message="Worker restarted before completion. Reserved credits were refunded.",
+                    message="The worker restarted before the end.",
                 )
         # UUID validation above keeps cleanup inside this attempt's temp folder.
         shutil.rmtree(

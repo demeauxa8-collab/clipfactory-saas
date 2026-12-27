@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { safeProtectedPath } from "@/lib/auth/redirect";
+import { pageAfterSignIn, safeProtectedPath } from "@/lib/auth/redirect";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -127,9 +127,10 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && isAuthRoute && path === "/login") {
+    const query = request.nextUrl.searchParams;
     return NextResponse.redirect(
       new URL(
-        safeProtectedPath(request.nextUrl.searchParams.get("next")),
+        pageAfterSignIn({ next: query.get("next"), video: query.get("video") }),
         request.url,
       ),
     );

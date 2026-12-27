@@ -30,7 +30,8 @@ export type IdentityKey =
   | "mediatorWebsite"
   | "retentionSources"
   | "retentionClips"
-  | "retentionAccount";
+  | "retentionAccount"
+  | "unusedClips";
 
 export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   /** Company name, or first and last name of the individual seller. */
@@ -52,9 +53,9 @@ export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   /** Seller contact e-mail. Left null: the pages fall back to SITE.contactEmail. */
   email: null,
   /** Registered address of Vercel, the web host. Copy it from vercel.com/legal. */
-  vercelAddress: null,
-  /** Registered address of Supabase, the database host. Copy it from supabase.com/privacy. */
-  supabaseAddress: null,
+  vercelAddress: "440 N Barranca Avenue #4133, Covina, CA 91723, USA",
+  /** Registered address of Supabase, the database host. Copy it from supabase.com/terms. */
+  supabaseAddress: "65 Chulia Street #38-02/03, OCBC Centre, Singapore 049513",
   /** Country and city of the server that processes the videos (the publisher's own server). */
   processingLocation: null,
   /** Consumer mediator — mandatory for B2C sales (art. L. 612-1 Code de la consommation). */
@@ -65,6 +66,9 @@ export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   retentionSources: null,
   retentionClips: null,
   retentionAccount: null,
+  /** What happens to the clips left at the end of a paid month (« restent sur le compte »).
+   *  The product keeps them; the terms used to say they were lost. */
+  unusedClips: null,
 };
 
 export type Locale = "fr" | "en";
@@ -88,6 +92,7 @@ const LABELS: Record<IdentityKey, Record<Locale, string>> = {
   retentionSources: { fr: "durée de conservation des vidéos sources", en: "source video retention period" },
   retentionClips: { fr: "durée de conservation des clips", en: "clip retention period" },
   retentionAccount: { fr: "durée de conservation du compte après clôture", en: "account retention period after closure" },
+  unusedClips: { fr: "ce que deviennent les clips non utilisés", en: "what happens to unused clips" },
 };
 
 export const IDENTITY_KEYS = Object.keys(LEGAL_IDENTITY) as IdentityKey[];

@@ -1,0 +1,155 @@
+.table {
+  display: grid;
+}
+
+.fields {
+  padding: 12px 20px 24px;
+}
+
+.result {
+  display: grid;
+  align-content: start;
+  gap: 32px;
+  padding: 28px 20px;
+  border-top: 1px solid var(--color-border);
+}
+
+.posted {
+  display: grid;
+  gap: 12px;
+}
+
+.posted > span:first-child {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+}
+
+.posted strong {
+  font-size: 2.25rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1;
+}
+
+.posted small {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.frames {
+  display: grid;
+  max-width: 560px;
+  gap: 4px;
+}
+
+.frames i {
+  border-radius: calc(var(--radius-sm) / 2);
+  aspect-ratio: 9 / 16;
+  background: var(--off);
+}
+
+.frames [data-lit] {
+  background: var(--color-foreground);
+}
+
+/* The strip's own handle, on a native range. */
+.posted input {
+  --share: calc((var(--posted) - 1) / max(1, var(--received) - 1) * 100%);
+  width: 100%;
+  max-width: 560px;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.posted input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--color-foreground) var(--share), var(--off) var(--share));
+}
+
+.posted input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--color-foreground) var(--share), var(--off) var(--share));
+}
+
+.posted input::-webkit-slider-thumb {
+  width: 14px;
+  height: 32px;
+  /* uikit-disable arbitrary-spacing: centres a 32px handle on a 6px track */
+  margin-top: -13px;
+  border: 0;
+  border-radius: var(--radius-action);
+  appearance: none;
+  background: linear-gradient(var(--color-action-foreground) 0 0) center / 2px 14px no-repeat var(--blue);
+}
+
+.posted input::-moz-range-thumb {
+  width: 14px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-action);
+  background: linear-gradient(var(--color-action-foreground) 0 0) center / 2px 14px no-repeat var(--blue);
+}
+
+.posted input:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.prices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-border);
+}
+
+.prices dt {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.prices dd {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.prices [data-real] dd {
+  color: var(--lit);
+}
+
+.time {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: 420px minmax(0, 1fr);
+  }
+  .fields {
+    padding: 20px 32px 32px;
+  }
+  .result {
+    padding: 32px 44px 36px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+}

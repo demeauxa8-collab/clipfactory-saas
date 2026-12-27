@@ -12,8 +12,9 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from .db import close_pool, get_pool, init_pool
-from .log_sanitize import scrub_email_values
+from .log_sanitize import scrub_email_values, short_address
 from .rate_limit import limiter
+from .request_size import RequestSize
 from .routers import (
     admin,
     auth,
@@ -28,17 +29,18 @@ from .routers import (
     me,
     media,
     public,
+    reports,
     series,
 )
 from .services import analytics
 from .settings import get_settings
 
-# Paths we never record as analytics (noise / infra).
-_SKIP_PREFIXES = ("/health", "/docs", "/openapi", "/redoc")
+_uses = analytics.Seen(seconds=3600)  # who, how, which route, which answer
 
 
 def _configure_logging(level: str) -> None:
     logging.basicConfig(level=level.upper())
+    logging.getLogger("uvicorn.access").addFilter(short_address)
     structlog.configure(
         processors=[
             structlog.processors.TimeStamper(fmt="iso"),
@@ -74,26 +76,22 @@ def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONRespons
 
 
 def _record_api_request(request: Request, status_code: int) -> None:
-    """Schedule an analytics event for one API call. Best-effort, non-blocking."""
-    if request.method == "OPTIONS":
+    """Schedule an analytics event for what a customer uses: once an hour, by the name of the
+    route. A page asks again every few seconds and says nothing new; nobody's address is written,
+    it is as long as whoever asks wants it to be. Best-effort, non-blocking."""
+    user_id = getattr(request.state, "user_id", None)
+    route = getattr(request.scope.get("route"), "path", None)
+    if not user_id or not route or route == "/events":
         return
-    path = request.url.path
-    if path == "/events" or path.startswith(_SKIP_PREFIXES):
+    if _uses.again((user_id, request.method, route, status_code)) > 1:
         return
-    route = request.scope.get("route")
-    route_template = getattr(route, "path", path)
     analytics.fire_and_forget(
         analytics.track_with_pool(
             get_pool(),
             event_name="api_request",
             source="api",
-            user_id=getattr(request.state, "user_id", None),
-            properties={
-                "method": request.method,
-                "route": route_template,
-                "status": status_code,
-            },
-            path=path,
+            user_id=user_id,
+            properties={"method": request.method, "route": route, "status": status_code},
         )
     )
 
@@ -109,6 +107,8 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.is_dev else None,
         redoc_url=None,
     )
+
+    app.add_middleware(RequestSize)
 
     # Rate limit must be wired before routers
     app.state.limiter = limiter
@@ -136,11 +136,12 @@ def create_app() -> FastAPI:
     app.include_router(clips.router)
     app.include_router(media.router)
     app.include_router(feedback.router)
+    app.include_router(reports.router)
     app.include_router(billing.router)
     app.include_router(events.router)
     app.include_router(admin.router)
 
-    # Auto-track every API call (route template + status). Runs after the route so
+    # Auto-track what customers use (route template + status). Runs after the route so
     # request.state.user_id (stashed by the auth dep) is available for attribution.
     @app.middleware("http")
     async def track_requests(request: Request, call_next):  # type: ignore[no-untyped-def]

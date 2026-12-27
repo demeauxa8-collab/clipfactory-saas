@@ -67,6 +67,22 @@ provider = "openrouter"
 model = "google/gemini-3.1-pro-preview"
 env = "CLIP_JUDGE_MODEL"
 
+[stages.campaign]
+provider = "openrouter"
+model = "anthropic/claude-opus-5.6"
+env = "CAMPAIGN_MODEL"
+
+[stages.editor]
+# The editor with the larger model at every step (pipeline/v4/).
+provider = "openrouter"
+model = "anthropic/claude-opus-5.6"
+env = "EDITOR_MODEL"
+
+[stages.editor_opening]
+provider = "openrouter"
+model = "anthropic/claude-opus-5.6"
+env = "EDITOR_OPENING_MODEL"
+
 # Per-model call handling (see models.lock.toml for the field semantics).
 # GPT-6 / Gemini 3.1 Pro are reasoning models: their thinking tokens count
 # against max_tokens, so keep a generous output floor. reasoning_max_tokens
@@ -84,11 +100,17 @@ reasoning_max_tokens = 2000
 usd_per_mtok_input = 2.0
 usd_per_mtok_output = 12.0
 
+[models."anthropic/claude-opus-5.6"]
+usd_per_mtok_input = 4.00
+usd_per_mtok_output = 20.00
+
 [models."google/gemini-3.8-flash"]
 min_output_tokens = 6000
 reasoning_max_tokens = 0
-usd_per_mtok_input = 0.75
-usd_per_mtok_output = 3.75
+# OpenRouter catalog on 2026-12-21 (was 0.75 / 3.75). Google announced
+# 1.50 / 7.50 for 2027-01-01, to confirm on OpenRouter before it applies.
+usd_per_mtok_input = 0.825
+usd_per_mtok_output = 4.125
 
 [models."qwen/qwen3-vl-30b-a3b-instruct"]
 min_output_tokens = 0

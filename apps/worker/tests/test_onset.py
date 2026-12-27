@@ -239,3 +239,16 @@ def test_prepared_edit_takes_its_lead_from_the_decision():
             _candidate(1.0, 15.0), transcript, source_duration_seconds=30.0,
             framings=[("fit_blur", 0.5)], leads=[],
         )
+
+
+def test_a_real_pause_after_the_last_word_is_found_and_flowing_speech_is_not():
+    # Last word 0.00-0.40 s, then 160 ms of quiet, then the next sentence.
+    paused = onset.frame_levels_db(
+        _signal([(0.0, 0.40, -12.0), (0.56, 0.90, -12.0)], seconds=0.9)
+    )
+    found = onset.find_end_pause(paused, word_start_s=0.0, word_end_s=0.40)
+    assert found is not None and 0 <= found <= 15
+    flowing = onset.frame_levels_db(
+        _signal([(0.0, 0.40, -12.0), (0.43, 0.90, -12.0)], seconds=0.9)
+    )
+    assert onset.find_end_pause(flowing, word_start_s=0.0, word_end_s=0.40) is None

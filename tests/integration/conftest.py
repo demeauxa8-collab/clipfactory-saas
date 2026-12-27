@@ -9,9 +9,17 @@ import pytest
 import pytest_asyncio
 from apply_schema import apply_schema
 
+# The worker's loop waits when the disk is nearly full: not the one that runs the tests.
+os.environ["MIN_FREE_DISK_GB"] = "0"
+# No test may reach YouTube: a page nobody simulated is a page that does not answer.
+os.environ["YT_DLP_BIN"] = "/usr/bin/false"
+# Nor the model provider: nobody listens on this port, so it is away unless a test answers for it.
+os.environ["OPENROUTER_BASE_URL"] = "http://127.0.0.1:9/api/v1"
+
 
 @pytest_asyncio.fixture
-async def db_pool():
+async def db_pool(request):
+    """Parametrized with a migration's name, the schema stops just before it."""
     dsn = os.environ.get("CLIPFACTORY_TEST_DATABASE_URL")
     if not dsn:
         pytest.skip(
@@ -40,7 +48,7 @@ async def db_pool():
             test_dsn, min_size=1, max_size=5, command_timeout=15
         )
         async with pool.acquire() as conn:
-            await apply_schema(conn)
+            await apply_schema(conn, before=getattr(request, "param", None))
         yield pool
     finally:
         if pool is not None:

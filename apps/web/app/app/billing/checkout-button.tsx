@@ -1,51 +1,38 @@
 "use client";
 
-import * as React from "react";
-import { Button } from "@/components/ui/button";
-import { apiFetch, ApiError } from "@/lib/api";
-import { track } from "@/lib/analytics";
-
-type BillingResp = { checkout_url?: string; portal_url?: string };
+import type * as React from "react";
+import { BillingAnswer } from "@/components/product/billing-answer";
+import { useBillingRedirect } from "@/components/product/use-billing-redirect";
+import { Button } from "@/components/workspace/ui/button";
+import { useI18n } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 export function CheckoutButton({
   planCode,
   label,
   portal = false,
+  variant = "default",
 }: {
   planCode?: "starter" | "pro";
-  label: string;
+  label: React.ReactNode;
   portal?: boolean;
+  variant?: "default" | "outline";
 }) {
-  const [busy, setBusy] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-
-  async function start() {
-    setBusy(true);
-    setError(null);
-    void track("upgrade_clicked", { plan_code: planCode, portal });
-    try {
-      const r = await apiFetch<BillingResp>(portal ? "/billing/portal" : "/billing/checkout", {
-        method: "POST",
-        ...(portal ? {} : { json: { plan_code: planCode } }),
-      });
-      const url = portal ? r.portal_url : r.checkout_url;
-      if (!url) throw new Error("missing_billing_url");
-      window.location.href = url;
-    } catch (err) {
-      const detail = err instanceof ApiError
-        ? (err.detail as { detail?: { message?: string } } | undefined)?.detail
-        : undefined;
-      setError(detail?.message ?? "Billing is unavailable. Please try again later.");
-      setBusy(false);
-    }
-  }
+  const { t } = useI18n();
+  const billing = useBillingRedirect();
 
   return (
-    <div className="flex items-center gap-3">
-      <Button onClick={start} disabled={busy}>
-        {busy ? "Opening Stripe…" : label}
+    <div>
+      <Button
+        size="lg"
+        variant={variant}
+        className={cn("aria-disabled:opacity-50", portal ? "max-md:w-full" : "w-full")}
+        onClick={() => void (portal ? billing.portal() : billing.checkout(planCode ?? "starter"))}
+        aria-disabled={billing.off}
+      >
+        {billing.busy ? t(portal ? "billing.manage.busy" : "billing.plans.busy") : label}
       </Button>
-      {error && <span role="alert" className="text-sm text-[var(--color-danger)]">{error}</span>}
+      <BillingAnswer billing={billing} narrow={!portal} className="mt-2" />
     </div>
   );
 }

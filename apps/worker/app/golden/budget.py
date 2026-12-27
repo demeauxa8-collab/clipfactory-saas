@@ -7,10 +7,13 @@ No provider key settings or production provider code are changed.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextvars
 import importlib
 import json
 import math
+import struct
 import time
 from contextlib import contextmanager
 from decimal import Decimal
@@ -18,12 +21,53 @@ from pathlib import Path
 
 import httpx
 
+from ..pipeline.asr_chunks import CHUNK_MAX_SECONDS, OVERLAP_SECONDS, SINGLE_PASS_SECONDS
+
 source_context = contextvars.ContextVar("golden_source", default="")
 duration_context = contextvars.ContextVar("golden_duration", default=0.0)
+# Selection method of the job being run, so every ledger entry says which
+# variant paid for it (the shared ASR pass is tagged with the first variant).
+variant_context = contextvars.ContextVar("golden_variant", default="")
 
 
 class BudgetExceeded(RuntimeError):
     pass
+
+
+def inline_video_seconds(part: dict) -> float | None:
+    """The duration written in an inline mp4 (its ``mvhd`` box): a clip of 20 s
+    is not reserved at the price of the hour it was cut from. None when the
+    part is not an inline mp4 we can read."""
+    url = str((part.get("video_url") or {}).get("url") or "")
+    if not url.startswith("data:video/mp4;base64,"):
+        return None
+    try:
+        data = base64.b64decode(url.split(",", 1)[1], validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    at = data.find(b"mvhd")
+    if at < 0 or at + 36 > len(data):
+        return None
+    if data[at + 4] == 1:  # 64-bit times
+        timescale, duration = struct.unpack(">IQ", data[at + 24:at + 36])
+    else:
+        timescale, duration = struct.unpack(">II", data[at + 16:at + 24])
+    return duration / timescale if timescale else None
+
+
+def _asr_bound() -> Decimal:
+    """Ceiling of one transcription request, at whisper-1's $0.0001 per second.
+
+    OpenRouter's observed price is 3 to 13 times lower. A source over 30 minutes
+    is sent in chunks: each request is bounded by the longest chunk, not by the
+    whole source again.
+    """
+    seconds = duration_context.get()
+    if seconds <= 0:
+        raise ValueError("ASR requires known source duration")
+    if seconds > SINGLE_PASS_SECONDS:
+        seconds = CHUNK_MAX_SECONDS + 2 * OVERLAP_SECONDS
+    return Decimal(math.ceil(seconds + 1)) * Decimal("0.0001")
 
 
 class Budget:
@@ -67,6 +111,7 @@ class Budget:
             self.entries.append(
                 {
                     "source": source_context.get(),
+                    "variant": variant_context.get(),
                     "stage": stage,
                     "model": model,
                     "charged_or_reserved_usd": "0",
@@ -78,6 +123,7 @@ class Budget:
             raise BudgetExceeded("request blocked before sending: golden budget exhausted")
         entry = {
             "source": source_context.get(),
+            "variant": variant_context.get(),
             "stage": stage,
             "model": model,
             "reserved_usd": str(amount),
@@ -121,10 +167,11 @@ class Budget:
                 if value.get("type") in {"image_url", "image"}:
                     return 4096
                 if value.get("type") == "video_url":
-                    if duration_context.get() <= 0:
+                    seconds = inline_video_seconds(value) or duration_context.get()
+                    if seconds <= 0:
                         raise ValueError("video cost requires known duration")
-                    # >10x documented default 1 fps video+audio tokenization.
-                    return math.ceil(duration_context.get() + 1) * 4096
+                    # >3x documented default 1 fps video+audio tokenization.
+                    return math.ceil(seconds + 1) * 1024
                 return sum(tokens(v) for v in value.values())
             return 0
 
@@ -167,18 +214,11 @@ class Budget:
             }:
                 return await original(client, request, *args, **kwargs)
             if host == "api.openai.com" and request.url.path == "/v1/audio/transcriptions":
-                if duration_context.get() <= 0:
-                    raise ValueError("ASR requires known source duration")
-                model, stage = "whisper-1", "transcription"
-                bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
+                model, stage, bound = "whisper-1", "transcription", _asr_bound()
             elif host == "openrouter.ai" and request.url.path.endswith("/audio/transcriptions"):
-                # OpenRouter STT (production ASR). Billed per second of audio;
-                # reserve at whisper-1's tariff (4x the observed price), settle
-                # on the usage.cost the reply carries.
-                if duration_context.get() <= 0:
-                    raise ValueError("ASR requires known source duration")
-                model, stage = "openrouter_stt", "transcription"
-                bound = Decimal(math.ceil(duration_context.get() + 1)) * Decimal("0.0001")
+                # OpenRouter STT (production ASR): settled on the usage.cost the
+                # reply carries.
+                model, stage, bound = "openrouter_stt", "transcription", _asr_bound()
             elif request.url.path.endswith(("/chat/completions", "/messages")):
                 body = json.loads(await request.aread())
                 model, stage, bound = budget.quote(body)
