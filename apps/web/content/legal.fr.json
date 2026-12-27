@@ -410,8 +410,8 @@
     "eyebrow": "Légal",
     "titleA": "Politique de",
     "titleB": "confidentialité",
-    "updated": "Dernière mise à jour : 25 décembre 2026",
-    "updatedIso": "2026-12-25",
+    "updated": "Dernière mise à jour : 27 décembre 2026",
+    "updatedIso": "2026-12-27",
     "tocLabel": "Sommaire",
     "sections": [
       {
@@ -433,7 +433,7 @@
               "**Tes vidéos et ce qui en est tiré** : la vidéo téléchargée depuis le lien YouTube, sa transcription, des images extraites, les clips produits. Ces contenus peuvent contenir des données personnelles de tiers (voix, visages) ; c’est ta responsabilité d’avoir le droit de les soumettre (voir les [CGU](/cgu)).",
               "**Ton abonnement** : offre, statut, dates de renouvellement, identifiant client Stripe. Les données de carte bancaire sont collectées par Stripe, pas par nous.",
               "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté.",
-              "**Tes messages** : ce que tu nous écris."
+              "**Tes messages** : ce que tu nous écris. Quand tu signales un problème depuis l’espace connecté, nous recevons aussi la page où tu étais, la vidéo ou le clip concerné, l’erreur affichée, la taille de ton écran, ta langue, ton thème et le nom de ton navigateur."
             ]
           }
         ]

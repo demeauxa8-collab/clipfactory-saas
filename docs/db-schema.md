@@ -19,6 +19,7 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261225100000_clip_versions.sql` — un clip garde toutes ses versions et celle que son propriétaire choisit ; sa ligne décrit celle qui sert.
 - `db/migrations/20261225110000_campaign_of_each_video.sql` — une campagne est créée avec chaque vidéo envoyée sans campagne ; le titre, la chaîne et le dossier trouvés restent avec la vidéo.
 - `db/migrations/20261225230000_look_of_each_video.sql` — `jobs.look`, le style d'écriture choisi pour les clips d'une vidéo (vide : le style par défaut du worker). À jouer avant de démarrer l'API et le worker, qui lisent la colonne. Retour arrière : `db/rollbacks/20261225230000_look_of_each_video.sql`.
+- `db/migrations/20261227150000_problem_reports.sql` — `problem_reports`, ce que les clients signalent (`POST /reports`). L'API seule y écrit ; aucun rôle client n'y touche, aucune route ne la relit : `ops/reports.py` la lit sur notre machine. Une ligne part avec son compte, et reste sans lien quand sa vidéo ou son clip part. À jouer avant de démarrer l'API. Revenir à l'API précédente ne demande rien : la table reste, personne ne la lit. Pour l'effacer : `db/rollbacks/20261227150000_problem_reports.sql`.
 
 ## Overview
 

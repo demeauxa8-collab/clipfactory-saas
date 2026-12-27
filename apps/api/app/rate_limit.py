@@ -25,6 +25,7 @@ limiter = Limiter(key_func=_key, default_limits=[])
 LIMIT_JOBS_CREATE = "10/minute"
 LIMIT_CAMPAIGNS_CREATE = "30/hour"
 LIMIT_FEEDBACK_CREATE = "60/minute"
+LIMIT_REPORTS_CREATE = "6/minute"
 # A buyer who hesitates comes and goes: five an hour shut the door on a sale.
 LIMIT_BILLING_CHECKOUT = "20/hour"
 LIMIT_BILLING_SYNC = "120/hour"  # a late activation keeps asking, every 10 s
