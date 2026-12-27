@@ -53,9 +53,9 @@ export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   /** Seller contact e-mail. Left null: the pages fall back to SITE.contactEmail. */
   email: null,
   /** Registered address of Vercel, the web host. Copy it from vercel.com/legal. */
-  vercelAddress: null,
-  /** Registered address of Supabase, the database host. Copy it from supabase.com/privacy. */
-  supabaseAddress: null,
+  vercelAddress: "440 N Barranca Avenue #4133, Covina, CA 91723, USA",
+  /** Registered address of Supabase, the database host. Copy it from supabase.com/terms. */
+  supabaseAddress: "65 Chulia Street #38-02/03, OCBC Centre, Singapore 049513",
   /** Country and city of the server that processes the videos (the publisher's own server). */
   processingLocation: null,
   /** Consumer mediator — mandatory for B2C sales (art. L. 612-1 Code de la consommation). */
