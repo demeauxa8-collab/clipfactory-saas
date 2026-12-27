@@ -173,9 +173,9 @@ d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
 | --- | --- | --- |
 | `is_admin` | `boolean not null default false` | Gate l'accès à `/admin/*` côté API (dep `admin_required`) et côté layout Next.js. Index partiel `where is_admin = true`. |
 
-### Trigger `handle_new_user` mis à jour
+### Donner le rôle d'administrateur
 
-Auto-flip `is_admin = true` au signup pour `email = 'demeauxa8@gmail.com'`. Le trigger est idempotent — il préserve `is_admin = true` si déjà set en cas de réexécution.
+À la main, dans la base (`docs/admin.md`). S'inscrire ne le donne jamais : `handle_new_user` crée le profil et rien de plus de ce côté.
 
 ### Vue `public.public_stats`
 

@@ -477,7 +477,7 @@
                 ]
               ]
             },
-            "Regarde quand même l’entrée et la sortie avant de poster : tu connais l’épisode mieux que lui.{{#trial}} {{trialLine}}{{/trial}}",
+            "Regarde quand même l’entrée et la sortie avant de poster : tu connais l’épisode mieux que lui.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",
@@ -801,7 +801,7 @@
                 }
               ]
             },
-            "Quand deux personnes sont dans le même plan, regarde s’il a choisi la bonne. Un tableau, un écran ou un objet tenu à bout de bras peuvent aussi sortir du champ.{{#trial}} {{trialLine}}{{/trial}}",
+            "Quand deux personnes sont dans le même plan, regarde s’il a choisi la bonne. Un tableau, un écran ou un objet tenu à bout de bras peuvent aussi sortir du champ.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",
@@ -1148,7 +1148,7 @@
           "title": "Avec ClipFactory",
           "blocks": [
             "{{#autoCampaign}}ClipFactory remplit une ligne du brief à ta place : « Pour qui ». À partir de ta vidéo, il note qui parle et à qui les clips s’adressent, puis il choisit les passages pour ces gens-là.{{/autoCampaign}}{{^autoCampaign}}Dans ClipFactory, tu écris ton brief, puis tu colles le lien de la vidéo. Il choisit les passages avec.{{/autoCampaign}}",
-            "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner. Garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}}{{/trial}}",
+            "Les droits, les montants et les refus d’une marque, il ne peut pas les deviner. Garde ton brief ouvert quand tu regardes les clips.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",
@@ -1436,7 +1436,7 @@
           "blocks": [
             "Nous n’avons trouvé aucune moyenne publiée avec sa méthode. Quand on t’en donne une, demande d’où elle sort.",
             {
-              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues, et la moitié demandaient environ 2 000 vues ou plus avant de payer quoi que ce soit.",
+              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues. Et dans la moitié des campagnes payées aux vues, il en faut environ 2 000 ou plus avant de toucher quoi que ce soit.",
               "src": [
                 {
                   "label": "Content Rewards, comment les clips sont payés",
@@ -1540,7 +1540,7 @@
                 ]
               ]
             },
-            "Fais ce calcul avec tes vues avant de dépenser quoi que ce soit.{{#trial}} {{trialLine}}{{/trial}}",
+            "Fais ce calcul avec tes vues avant de dépenser quoi que ce soit.{{#trial}} {{trialLine}} {{trialWatch}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",

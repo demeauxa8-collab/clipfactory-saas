@@ -522,7 +522,7 @@
                   "cells": [
                     "Le clip livré",
                     "{{#twoVersions}}Deux versions comptent pour un clip. {{/twoVersions}}Une vidéo sans clip ne coûte rien.",
-                    "{{#trial}}{{trialOffer}}{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
+                    "{{#trial}}{{trialOffer}}, à regarder sur le site. {{#payments}}Pour télécharger, il faut un plan{{/payments}}{{^payments}}Le téléchargement ouvre bientôt{{/payments}}{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
                   ]
                 }
               ],
