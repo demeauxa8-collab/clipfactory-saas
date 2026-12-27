@@ -308,6 +308,26 @@ async def test_a_storage_that_takes_nothing_puts_the_video_back_in_the_queue(
     assert len(studio.provider.asked) == asked and await credits(db_pool) == 8
 
 
+async def test_a_database_that_is_gone_at_the_end_does_not_cost_the_memory(
+    db_pool, account, studio
+):
+    """Nobody could write that the video goes on: it does, once its attempt is given up."""
+    end = runner._end_attempt
+    studio.provider.gone = ("dress",)
+    studio.monkeypatch.setattr(runner, "_end_attempt", AsyncMock(side_effect=ConnectionRefusedError))
+    job_id = await new_job(db_pool, account)
+    with pytest.raises(ConnectionRefusedError):
+        await runner.run_job(db_pool, job_id)
+    assert (studio.folder / job_id / "memory").is_dir()
+    await db_pool.execute("update jobs set status = 'queued', worker_id = null")
+    studio.monkeypatch.setattr(runner, "_end_attempt", end)
+    studio.provider.gone = ()
+    assert await runner.run_job(db_pool, job_id) is None
+    answered = studio.provider.answered
+    assert len(set(answered)) == len(answered) and studio.transcribe.await_count == 1
+    assert not (studio.folder / job_id).exists()
+
+
 async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, account, studio):
     seen = {}
 

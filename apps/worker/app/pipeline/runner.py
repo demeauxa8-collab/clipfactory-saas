@@ -1386,6 +1386,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         return None
 
     except asyncio.CancelledError:
+        again = True  # as long as the database has not said that the video ended
         again = await asyncio.shield(
             _end_attempt(
                 pool,
@@ -1404,6 +1405,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
         else:
             log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
+        again = True  # when nobody can be told, the video is taken again: its memory stays
         again = await _end_attempt(
             pool,
             job_id=job_id,
