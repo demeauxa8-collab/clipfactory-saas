@@ -24,6 +24,7 @@ import { Demo } from "./demos";
 import { Inline } from "./doc-kit";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";
+import { StartField } from "./start-field";
 
 export const longDate = (iso: string, locale: SiteLocale) =>
   new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -352,9 +353,17 @@ function Block({
   if ("scenes" in block) return <Scenes items={block.scenes} />;
   if ("cta" in block) {
     return (
-      <Link className={s.cta} href={block.cta.href as Route}>
+      <Link className={s.cta} href={block.cta.href as Route} data-start="">
         {block.cta.label}
       </Link>
+    );
+  }
+  if ("start" in block) {
+    return (
+      <div className={s.paste}>
+        <p>{block.start}</p>
+        <StartField locale={locale} />
+      </div>
     );
   }
   if ("checks" in block) {
@@ -429,8 +438,9 @@ export function ArticlePage({
   next: NextRead[];
 }) {
   const parents = crumbs.slice(1, -1);
+  const started = copy.start || copy.sections.some(({ blocks }) => blocks.some((block) => typeof block === "object" && "start" in block));
   return (
-    <SitePage locale={locale} switchHref={switchHref}>
+    <SitePage locale={locale} switchHref={switchHref} closing={!started}>
       <BreadcrumbJsonLd items={crumbs} />
       <script
         type="application/ld+json"
@@ -452,14 +462,6 @@ export function ArticlePage({
         </h1>
         <div className={s.intro}>
           <p className={s.lead}>{copy.lead}</p>
-          {copy.cta ? (
-            <p className={s.start}>
-              <Link className={s.cta} href={copy.cta.href as Route}>
-                {copy.cta.label}
-              </Link>
-              {copy.cta.note ? <span>{copy.cta.note}</span> : null}
-            </p>
-          ) : null}
           <p className={s.byline}>
             <span>
               {labels.updated} <time dateTime={copy.updatedIso}>{longDate(copy.updatedIso, locale)}</time>
@@ -469,6 +471,11 @@ export function ArticlePage({
             </span>
           </p>
         </div>
+        {copy.start ? (
+          <div className={s.start}>
+            <StartField locale={locale} />
+          </div>
+        ) : null}
       </header>
 
       {copy.demo ? (

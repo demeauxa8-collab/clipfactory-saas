@@ -16,6 +16,7 @@ import counts from "./pricing-counts.module.css";
 import { PricingPlans } from "./pricing-plans";
 import kit from "./page-kit.module.css";
 import { SitePage } from "./site-chrome";
+import { StartField } from "./start-field";
 
 /* ───────── Shared pieces ───────── */
 
@@ -85,6 +86,18 @@ function RuledList({ items, locale }: { items: { title: string; body: string }[]
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The field where a video is pasted, right after the answer: these pages do without the closing one. */
+function StartHere({ copy, locale }: { copy: { startA: string; startB: string }; locale: SiteLocale }) {
+  return (
+    <section className={kit.start}>
+      <p>
+        <span>{copy.startA}</span> <span>{copy.startB}</span>
+      </p>
+      <StartField locale={locale} />
+    </section>
   );
 }
 
@@ -193,7 +206,7 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
 export function ComparePage({ locale }: { locale: SiteLocale }) {
   const { compare } = getPages(locale);
   return (
-    <SitePage locale={locale} routeKey="compare">
+    <SitePage locale={locale} routeKey="compare" closing={false}>
       <PageHero titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
       <section className={`${kit.section} ${kit.twoLists}`}>
         <div>
@@ -205,6 +218,7 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
           <RuledList items={compare.skip} locale={locale} />
         </div>
       </section>
+      <StartHere copy={compare} locale={locale} />
 
       <section className={kit.section}>
         <SectionHead titleA={compare.tableTitle} />
@@ -314,7 +328,7 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
   const { pricingPage } = getPages(locale);
   const { pricing } = getLandingJson(locale);
   return (
-    <SitePage locale={locale} routeKey="pricing">
+    <SitePage locale={locale} routeKey="pricing" closing={false}>
       <PricingPlans
         copy={pricing}
         startHref={START_URL as Route}
@@ -323,6 +337,7 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
         contactEmail={SITE.contactEmail}
         headingLevel="h1"
       />
+      <StartHere copy={pricingPage} locale={locale} />
       <section className={`${kit.section} ${counts.split}`} id="counts" aria-labelledby="counts-title">
         <SectionHead titleA={pricingPage.countsTitleA} titleB={pricingPage.countsTitleB} id="counts-title" />
         <Counts copy={pricingPage} />

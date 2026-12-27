@@ -236,6 +236,9 @@
               "Quand aucun clip ne sort, ton mois ne bouge pas : il te reste autant de clips qu’avant."
             ]
           ]
+        },
+        {
+          "start": "Reprends une vidéo déjà passée chez OpusClip, et compare les deux."
         }
       ]
     },
@@ -269,13 +272,7 @@
             "**Regarde chaque clip en entier**, et demande-toi si tu le posterais sans y toucher."
           ]
         },
-        "La méthode complète, avec sa feuille à remplir, est dans [Comparer les outils de clipping](/clipping-tools#test).",
-        {
-          "cta": {
-            "label": "{{#trial}}Faire le test avec ma vidéo{{/trial}}{{^trial}}Voir les tarifs{{/trial}}",
-            "href": "{{#trial}}/login?next=/app{{/trial}}{{^trial}}/tarifs{{/trial}}"
-          }
-        }
+        "La méthode complète, avec sa feuille à remplir, est dans [Comparer les outils de clipping](/clipping-tools#test)."
       ]
     },
     {

@@ -205,6 +205,8 @@
         "body": "ClipFactory en livre trois au plus par vidéo. D’autres outils en sortent beaucoup plus."
       }
     ],
+    "startA": "Toujours là ?",
+    "startB": "Juge sur une de tes vidéos.",
     "tableEyebrow": "Deux façons de clipper",
     "tableTitle": "La différence tient en cinq lignes.",
     "cols": [
@@ -246,6 +248,8 @@
       "title": "Tarifs : {{starterClips}} clips par mois pour {{starterPrice}}",
       "description": "ClipFactory Starter : {{starterPrice}} par mois pour {{starterClips}} clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Un clip est décompté une fois livré.{{#trial}} {{trialLine}}{{/trial}}"
     },
+    "startA": "{{#trial}}Regarde ton premier clip,{{/trial}}{{^trial}}Colle ta première vidéo,{{/trial}}",
+    "startB": "{{#trial}}choisis après.{{/trial}}{{^trial}}puis choisis ton plan.{{/trial}}",
     "countsTitleA": "Décompté,",
     "countsTitleB": "ou pas ?",
     "countsCols": [

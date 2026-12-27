@@ -69,8 +69,13 @@
   margin-top: 16px;
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
-  line-height: 1.5;
+  line-height: 1.75;
   text-wrap: pretty;
+}
+
+/* Several sources in one sentence: each is as tall as its line. */
+.grid figcaption a {
+  padding-block: 4px;
 }
 
 /* ── Cards ── */

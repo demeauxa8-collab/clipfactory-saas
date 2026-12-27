@@ -205,6 +205,34 @@
   scroll-margin-top: var(--kit-bar);
 }
 
+/* The field where a video is pasted, right after the answer. */
+.start {
+  display: grid;
+  gap: 24px 64px;
+  padding: clamp(48px, 5vw, 72px) var(--kit-pad);
+  border-top: 1px solid var(--color-border);
+}
+
+.start > p {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.16;
+}
+
+.start > p > span {
+  display: block;
+  text-wrap: balance;
+}
+
+@media (min-width: 980px) {
+  .start {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+    align-items: center;
+  }
+}
+
 .sectionHead {
   margin-bottom: clamp(32px, 4vw, 56px);
 }
