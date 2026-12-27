@@ -6,7 +6,7 @@ import { LIVE } from "@/content/launch";
 import { PLANS } from "@/content/plans";
 import { ApiError, apiFetch } from "@/lib/api";
 import { track } from "@/lib/analytics";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 
 type BillingUrls = { checkout_url?: string; portal_url?: string };
@@ -32,7 +32,7 @@ export function useBillingRedirect() {
   const { locale, t } = useI18n();
   const report = useReport();
   const [busy, setBusy] = React.useState<null | "checkout" | "portal">(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<DescribedError | null>(null);
   const [noted, setNoted] = React.useState(false);
 
   async function open(kind: "checkout" | "portal", planCode?: PlanCode) {
@@ -59,19 +59,19 @@ export function useBillingRedirect() {
         return;
       }
       const closed = !LIVE.payments && NOT_OPEN.has(code);
-      setError(closed && planCode ? await leaveWish(planCode) : describeApiError(caught, t).message);
+      setError(closed && planCode ? await leaveWish(planCode) : describeApiError(caught, t));
       setBusy(null);
     }
   }
 
   /** What went wrong, or null: the line has reached us. */
-  async function leaveWish(planCode: PlanCode): Promise<string | null> {
+  async function leaveWish(planCode: PlanCode): Promise<DescribedError | null> {
     try {
       await report(t("billing.plans.wish", { plan: PLANS[planCode].name }));
       setNoted(true);
       return null;
     } catch (caught) {
-      return describeApiError(caught, t).message;
+      return describeApiError(caught, t);
     }
   }
 

@@ -3,11 +3,12 @@
 import * as React from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import { Problem } from "@/components/workspace/problem";
 import { useRefresh } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { Input, Textarea } from "@/components/workspace/ui/input";
 import { apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 
 const list = (value: string, separator: string) =>
@@ -23,7 +24,7 @@ export function NewCampaignForm() {
   const refresh = useRefresh();
   const nameRef = React.useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<DescribedError | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -55,7 +56,7 @@ export function NewCampaignForm() {
       // The menu lists campaigns: read it again with the new one.
       refresh();
     } catch (caught) {
-      setError(describeApiError(caught, t).message);
+      setError(describeApiError(caught, t));
       setBusy(false);
     }
   }
@@ -125,11 +126,7 @@ export function NewCampaignForm() {
         />
       </Field>
       <div className="border-t border-border pt-5">
-        {error ? (
-          <p role="alert" className="mb-3 text-[14px] text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Problem error={error} className="mb-3 text-[14px]" /> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button type="submit" size="lg" disabled={busy} className="max-md:w-full">
             {t(busy ? "ws.create.busy" : "ws.create.submit")}

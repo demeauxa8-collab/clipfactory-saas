@@ -3,9 +3,10 @@
 import * as React from "react";
 import { DownloadIcon, LoaderCircleIcon, LockIcon } from "lucide-react";
 import { PaywallDialog, type PaywallPlan } from "@/components/product/paywall-dialog";
+import { Problem } from "@/components/workspace/problem";
 import { Button } from "@/components/workspace/ui/button";
 import { apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ export function DownloadClip({
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<DescribedError | null>(null);
   const [paywallOpen, setPaywallOpen] = React.useState(false);
 
   async function download() {
@@ -58,7 +59,7 @@ export function DownloadClip({
     } catch (caught) {
       const described = describeApiError(caught, t);
       if (described.paywall === "upgrade_required" && plan) setPaywallOpen(true);
-      setError(described.message);
+      setError(described);
     } finally {
       setBusy(false);
     }
@@ -96,11 +97,7 @@ export function DownloadClip({
       <span role="status" className={compact ? "sr-only" : "text-[13px] text-muted-foreground empty:hidden"}>
         {message}
       </span>
-      {error ? (
-        <span role="alert" className="mt-1 block text-[13px] text-destructive">
-          {error}
-        </span>
-      ) : null}
+      {error ? <Problem error={error} className="mt-1" /> : null}
       {paywallOpen && plan ? (
         <PaywallDialog reason="upgrade_required" plan={plan} open onOpenChange={setPaywallOpen} />
       ) : null}

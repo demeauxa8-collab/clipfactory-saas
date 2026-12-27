@@ -1,21 +1,20 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import type { Route } from "next";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   PaywallDialog,
   type PaywallPlan,
   type PaywallReason,
 } from "@/components/product/paywall-dialog";
+import { Problem } from "@/components/workspace/problem";
 import { useRefresh } from "@/components/workspace/refresh";
 import { apiFetch } from "@/lib/api";
 import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
 import type { Admission } from "@/lib/workspace/admission";
-import { cn } from "@/lib/utils";
 import type { Look } from "@/lib/workspace/looks";
 
 /** Starts one video or a series, and opens the paywall when the answer is a plan. */
@@ -31,7 +30,6 @@ export function useLaunch({
 }) {
   const router = useRouter();
   const refresh = useRefresh();
-  const pathname = usePathname();
   const { locale, t } = useI18n();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<DescribedError | null>(null);
@@ -72,21 +70,7 @@ export function useLaunch({
     }
   }
 
-  const link = "font-medium underline underline-offset-4";
-  const feedback = error ? (
-    <p role="alert" className={cn("text-[14px]", !error.plans && "text-destructive")}>
-      {error.message}{" "}
-      {error.paywall || error.plans ? (
-        <Link href="/app/billing" className={link}>
-          {t("common.seePlans")}
-        </Link>
-      ) : error.signIn ? (
-        <Link href={`/login?next=${encodeURIComponent(pathname)}` as Route} className={link}>
-          {t("common.signInAgain")}
-        </Link>
-      ) : null}
-    </p>
-  ) : null;
+  const feedback = error ? <Problem error={error} className="text-[14px]" /> : null;
 
   const dialog =
     paywall && plan ? (
