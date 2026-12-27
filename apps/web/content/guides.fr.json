@@ -1523,7 +1523,7 @@
           "id": "clipfactory",
           "title": "Avec ClipFactory",
           "blocks": [
-            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois des clips verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo avant de t’abonner : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
+            "Quand la campagne donne une vidéo YouTube, tu colles son lien dans ClipFactory et tu reçois des clips verticaux et sous-titrés. Si elle donne des fichiers, il ne les prend pas. Regarde aussi la longueur de la vidéo : {{starterLongest}} au plus avec Starter. Choisir la campagne, ajouter la mention publicitaire, tenir le compte et faire les vues, ça reste ton travail.",
             {
               "kv": [
                 [
@@ -1540,7 +1540,7 @@
                 ]
               ]
             },
-            "Fais ce calcul avec tes vues avant de t’abonner.{{#trial}} {{trialLine}}{{/trial}}",
+            "Fais ce calcul avec tes vues avant de dépenser quoi que ce soit.{{#trial}} {{trialLine}}{{/trial}}",
             {
               "cta": {
                 "label": "Créer mon clip",

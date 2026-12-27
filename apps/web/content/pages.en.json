@@ -12,7 +12,7 @@
   "how": {
     "meta": {
       "title": "How the AI clipping tool works",
-      "description": "What ClipFactory does between the moment you paste your link and the moment you download your clips: six steps, explained without jargon."
+      "description": "What ClipFactory does between the moment you paste your link and the moment your clips are ready: six steps, explained without jargon."
     },
     "eyebrow": "How it works",
     "titleA": "You paste a link.",
@@ -71,7 +71,7 @@
         "body": "{{#twoVersions}}Every clip comes in two versions: the same story, two openings, two lines on top. {{/twoVersions}}Captions are set on the voice, and a round of checks runs before you see anything.{{#twoVersions}} You keep the version you prefer.{{/twoVersions}}",
         "points": [
           "{{#threeStyles}}Three caption looks: Plain, Labels, Highlighted.{{/threeStyles}}",
-          "A vertical 1080 × 1920 MP4, with no watermark on a paid plan."
+          "{{#payments}}On a paid plan, the file: a vertical 1080 × 1920 MP4 with no watermark.{{/payments}}{{^payments}}A vertical 1080 × 1920 MP4. Downloads open soon, with the Starter plan.{{/payments}}"
         ]
       }
     ],
@@ -85,7 +85,7 @@
     "limits": [
       {
         "title": "No built-in editor",
-        "body": "{{#twoVersions}}You pick your version, download it{{/twoVersions}}{{^twoVersions}}You download the clip{{/twoVersions}}, and polish it in your own tool if you want to go further."
+        "body": "To retouch a clip, open the MP4 in your own editing tool."
       },
       {
         "title": "YouTube only",
@@ -148,7 +148,7 @@
         "points": [
           "The campaign’s rules guide the pick.",
           "{{#twoVersions}}Two openings per clip, so you can keep the stronger one.{{/twoVersions}}",
-          "Files with no watermark, ready for TikTok, Reels and Shorts."
+          "On a paid plan, files with no watermark, ready for TikTok, Reels and Shorts."
         ],
         "limit": "Good to know: three clips per video at most, and it is always the campaign that accepts or refuses yours.",
         "read": "To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
@@ -191,7 +191,7 @@
       },
       {
         "title": "You want automatic posting",
-        "body": "No calendar, no scheduled publishing. You download, you post."
+        "body": "No calendar, no scheduled publishing. You post it yourself."
       },
       {
         "title": "Your videos are not on YouTube",
@@ -313,7 +313,7 @@
         "group": "Client",
         "groups": 4,
         "columns": 3,
-        "body": "Four clients, each with nine clips and [a campaign brief](/guides/video-clipping-campaign-brief). {{#twoVersions}}She picks the version, downloads it and sends it to the client.{{/twoVersions}}{{^twoVersions}}She downloads the clips and sends them to the client.{{/twoVersions}}"
+        "body": "Four clients, each with nine clips and [a campaign brief](/guides/video-clipping-campaign-brief). {{#twoVersions}}She picks the version and sends it to the client.{{/twoVersions}}{{^twoVersions}}She watches the clips and sends them to the client.{{/twoVersions}}"
       }
     ],
     "monthsPlan": "{plan}, {clips} clips",
@@ -323,11 +323,11 @@
     "rules": [
       {
         "title": "{{#trial}}The trial{{/trial}}",
-        "body": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. It plays on the site: to download it, you need a plan."
+        "body": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. {{#payments}}It plays on the site: to download it, you need a plan.{{/payments}}{{^payments}}Downloads, without our name, open soon with the Starter plan.{{/payments}}"
       },
       {
         "title": "The subscription",
-        "body": "Paid by card every month through Stripe, with an invoice in your name or your company’s. Stop whenever you want from the Billing page."
+        "body": "{{#payments}}Paid by card every month through Stripe, with an invoice in your name or your company’s. Stop whenever you want from the Billing page.{{/payments}}{{^payments}}Payments open soon. They will be by card, every month, through Stripe, with an invoice in your name or your company’s. You will stop whenever you want from the Billing page.{{/payments}}"
       },
       {
         "title": "Under 18",
@@ -404,12 +404,12 @@
           {
             "id": "format",
             "q": "What format do the clips come in?",
-            "a": "Vertical MP4, 1080 × 1920, with burned-in captions and no watermark.{{#topTexts}} You also get titles for the top of the clip, ready to copy.{{/topTexts}}"
+            "a": "Vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} You also get titles for the top of the clip, ready to copy.{{/topTexts}}"
           },
           {
             "id": "edit",
             "q": "Can I edit a clip?",
-            "a": "Not inside ClipFactory yet. Download the {{#twoVersions}}version you keep{{/twoVersions}}{{^twoVersions}}clip{{/twoVersions}}, then finish it in your own editing tool. To check the framing yourself, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
+            "a": "Not inside ClipFactory yet. In your own editing tool, you can shorten the MP4 or add a sound; the captions are part of the picture. To check the framing yourself, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
           }
         ]
       },
@@ -429,7 +429,7 @@
           {
             "id": "trial",
             "q": "{{#trial}}What is in the free trial?{{/trial}}",
-            "a": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. To download it, you need a plan, and the file comes without our name."
+            "a": "{{trialOffer}}, on a video of {{trialLongest}} at most. {{trialSeen}}. {{#payments}}To download it, you need a plan, and the file comes without our name.{{/payments}}{{^payments}}Downloads, without our name, open soon with the Starter plan.{{/payments}}"
           },
           {
             "id": "cancel",
@@ -490,7 +490,7 @@
       },
       {
         "label": "Starter plan",
-        "value": "{{starterPrice}} a month, {{starterClips}} clips"
+        "value": "{{^payments}}Coming soon: {{/payments}}{{starterPrice}} a month, {{starterClips}} clips"
       },
       {
         "label": "Pro plan",

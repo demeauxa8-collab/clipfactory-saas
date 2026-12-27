@@ -66,7 +66,7 @@
           "title": "Use ClipFactory for candidate selection and review",
           "blocks": [
             "Paste a public YouTube link in ClipFactory, for a video of {{starterLongest}} at most on Starter.{{#autoCampaign}} It fills in a sheet on its own: who is speaking, what is known about the guests, who the video is for.{{/autoCampaign}}{{#twoVersions}} Every clip then arrives in two versions, the same story opened two ways, and you keep the one you would post.{{/twoVersions}} When a video holds no story worth a clip, you get none and it costs you nothing.",
-            "Watch each clip to the end before you download it, because nobody can tell you in advance how many views it will get. Posting stays in your hands: ClipFactory gives you MP4 files, vertical, with the captions already in the picture."
+            "Watch each clip to the end before you post it, because nobody can tell you in advance how many views it will get. Posting stays in your hands: ClipFactory gives you MP4 files, vertical, with the captions already in the picture."
           ]
         },
         {

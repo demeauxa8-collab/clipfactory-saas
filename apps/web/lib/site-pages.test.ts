@@ -135,6 +135,18 @@ test("a feature that is off leaves no trace in the texts", () => {
   }
 });
 
+test("while payments are closed, no page tells anybody to pay or to download", () => {
+  const now = /pour (le |la |les )télécharger|\*\*télécharge\*\*|\btu (le |la |les )?télécharges (le|la|ta) |t’abonner|il faut un (plan|abonnement)|tu paies au |paiement par carte chaque mois, géré|to download (it|them)|\bdownload (it|the)\b|you need a plan|paid by card/i;
+  const said = (locale: "fr" | "en", written: object, payments: boolean) =>
+    strings(fillPage(written, siteFacts(locale, PLANS, { ...LIVE, trial: true, payments }), locale)).filter((text) => now.test(text.replaceAll("\u00a0", " ")));
+  // The home page has its own test, in lib/plans.test.ts.
+  for (const [locale, written] of WRITTEN) if (written !== landingFr && written !== landingEn) assert.deepEqual(said(locale, written, false), []);
+  for (const [locale, written] of [["fr", pagesFr], ["en", pagesEn], ["fr", seoFr]] as const) assert.ok(said(locale, written, true).length, "open, the page says how to get the file");
+
+  const answers = [...pages.map(({ lead }) => lead), ...[pagesFr, pagesEn].flatMap(({ how, who, compare, about }) => [how.lead, who.lead, compare.lead, about.lead])];
+  for (const lead of answers) assert.doesNotMatch(lead, /télécharg|\bpaies?\b|\bpayer\b|abonne|download|\bpay(?!é)\b|subscri/i);
+});
+
 type Grid = { columns: unknown[]; rows: { label: string; cells: unknown[] }[] };
 const grids = (node: unknown): Grid[] => {
   if (!node || typeof node !== "object") return [];

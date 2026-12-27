@@ -270,7 +270,7 @@
               "{{#autoCampaign}}**La fiche se remplit toute seule :** qui parle, ce qu’on sait des invités, à qui la vidéo s’adresse.{{/autoCampaign}}{{^autoCampaign}}**Ajoute ton brief** si tu clippes pour une campagne : le choix des passages le suit.{{/autoCampaign}}",
               "**Ferme la page si tu veux.** Tes clips t’attendent dans ton espace.",
               "**Regarde et choisis.**{{#twoVersions}} Deux versions par histoire{{#threeStyles}}, trois styles d’écriture{{/threeStyles}}.{{/twoVersions}}",
-              "**Télécharge** le MP4 : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane avec un abonnement."
+              "{{#payments}}**Télécharge** le MP4 : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane avec un abonnement.{{/payments}}{{^payments}}**Le fichier** est un MP4 vertical, 1080 × 1920, sous-titres incrustés. Le téléchargement ouvre bientôt, avec le plan Starter.{{/payments}}"
             ]
           },
           {
@@ -352,7 +352,7 @@
         "id": "prix",
         "title": "Combien ça coûte ?",
         "blocks": [
-          "Tu paies au clip reçu : {{starterPrice}} par mois pour {{starterClips}} clips.{{#trial}} Avant de payer, tu en regardes un en entier, sans carte.{{/trial}}",
+          "{{starterPrice}} par mois pour {{starterClips}} clips{{#payments}} : tu paies au clip reçu.{{#trial}} Avant de payer, tu en regardes un en entier, sans carte.{{/trial}}{{/payments}}{{^payments}}. Les abonnements ouvrent bientôt{{#trial}} ; d’ici là, tu regardes un clip en entier, sans carte{{/trial}}.{{/payments}}",
           {
             "offers": [
               {
@@ -373,7 +373,7 @@
             "kv": [
               [
                 "{{#trial}}Essai{{/trial}}",
-                "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. Tu le regardes en entier ; pour le télécharger, il faut un abonnement"
+                "{{trialOffer}}, sur une vidéo de {{trialLongest}} au plus. Tu le regardes en entier{{#payments}} ; pour le télécharger, il faut un abonnement{{/payments}}"
               ],
               [
                 "Un clip",
@@ -407,7 +407,7 @@
           {
             "h3": "Il poste à ma place ?"
           },
-          "Non. Tu télécharges, tu postes sur ton compte.",
+          "Non. C’est toi qui postes, sur ton compte.",
           {
             "h3": "Je peux mettre la vidéo d’une autre chaîne ?"
           },
