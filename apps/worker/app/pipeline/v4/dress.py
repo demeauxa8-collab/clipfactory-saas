@@ -51,7 +51,7 @@ CE QUI COMPTE. Ce sont les mots qui font percer. L'image est là pour qu'on n'en
 
 {stars}L'IMAGE : "pictures", dans l'ordre. Chaque image commence à "at" et dure jusqu'à la suivante ; la première est à "1".
 - "at" : un numéro de mot ("12") ou de silence ("S1"), avec un décalage en secondes si besoin ("S1+0.8", "12-0.2").
-- "show" : "live" (ce que la caméra filme à cet instant de la voix) ou une image de la banque ("E04", "R02", "I07"). La banque dit ce que chaque visage ressent et où il ne faut jamais le mettre : un sourire sous une phrase cruelle fait passer pour une moquerie, un visage grave sous une blague tue la blague. Chaque image de la banque ne sert qu'une fois. Une banque vide : tout se monte en "live".
+- "show" : "live" (ce que la caméra filme à cet instant de la voix) ou une image de la banque ("E04", "R02", "I07"). La banque dit ce que chaque visage ressent et où il ne faut jamais le mettre : un sourire sous une phrase cruelle fait passer pour une moquerie, un visage grave sous une blague tue la blague. Chaque image de la banque ne sert qu'une fois. Si la banque est vide, monte tout le clip en "live".
 - "who" : la personne à cadrer. "size" : "wide" | "medium" | "close".
 - "move" : "still" | "push" (se rapproche doucement : la tension monte) | "pull" (s'éloigne doucement : on découvre, on relâche) | "punch" (l'image claque sur la coupe).
 - "look" : "none" | "bw" (noir et blanc) | "alarm" (lumière rouge qui tourne). "enter" : "cut" | "flash" (éclair blanc). "freeze" : true fige l'image.{mirror}
@@ -421,7 +421,7 @@ def _view(
         problems.append(
             f"{name} : {who} n'est pas filmée en direct à cet instant "
             f"(on voit {' et '.join(seen)}). "
-            "Prends un visage de la banque."
+            + ("Prends un visage de la banque." if faces else "Montre qui on voit.")
         )
     return View("live", shown(shot, who), size, mirror)
 
@@ -542,9 +542,16 @@ def _check_pictures(
 
 
 def _check_frames(
-    pictures: list[Picture], m: Material, voice: Voice, problems: list[str]
+    pictures: list[Picture],
+    known: dict[str, Face],
+    m: Material,
+    voice: Voice,
+    problems: list[str],
 ) -> None:
-    """A head that sways out of every frame the map knows cannot be shown at that moment."""
+    """A head that sways out of every frame the map knows cannot be shown at that moment. Without
+    another face to show instead there is nothing to ask for: the picture stays."""
+    if not known:
+        return
     for k, picture in enumerate(pictures, 1):
         if picture.view.show != "live" or picture.freeze:
             continue
@@ -731,7 +738,7 @@ def parse(
     strip = _strip_until(voice.position(payload.get("strip_until")), cut)
     cards = _cards(payload, voice, strip, problems)
     _check_pictures(pictures, known, [card_times(c, voice) for c in cards], problems)
-    _check_frames(pictures, m, voice, problems)
+    _check_frames(pictures, known, m, voice, problems)
     _check_stars(pictures, m, voice, faces, stars, problems)
     _check_strip(pictures, strip, problems)
     counter = [

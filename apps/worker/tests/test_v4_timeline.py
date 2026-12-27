@@ -11,7 +11,7 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import FRAME, Face, Row, frame, shot_from
+from app.pipeline.v4.material import FRAME, SIZES, Face, Row, frame, shot_from
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
@@ -271,6 +271,17 @@ def test_a_face_that_leaves_every_frame_is_told_to_the_editor():
     told = dressing.parse(plain(), m, CUT, m.faces).problems
     assert any("sort du cadre" in p for p in told)
     assert not any("sort du cadre" in p for p in dressed(plain()).problems)
+
+
+def test_an_editor_without_a_bank_is_not_asked_for_a_face_of_the_bank():
+    """Nobody listens in this clip. What cannot be corrected is not a mistake to pay twice for."""
+    m, asked = material(), plain()
+    m.shots[0] = replace(m.shots[0], away={"Odile": {k: ((0.9, 2.0),) for k in SIZES}})
+    asked["pictures"][0]["who"] = "Bastien"
+    with_a_bank = " ".join(dressing.parse(asked, m, CUT, m.faces).problems)
+    without = " ".join(dressing.parse(asked, m, CUT, []).problems)
+    assert "sort du cadre" in with_a_bank and "Prends un visage de la banque" in with_a_bank
+    assert "Bastien n'est pas filmée" in without and "banque" not in without
 
 
 def test_two_faces_share_the_screen_and_the_strip_goes_between_them():
