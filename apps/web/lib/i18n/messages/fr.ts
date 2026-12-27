@@ -344,7 +344,7 @@ export const fr = {
     rendering: "Montage",
     completed: "Prêt",
     failed: "Échec",
-    canceled: "Annulé",
+    canceled: "Annulée",
     waiting: "En attente",
   },
   campaign: {

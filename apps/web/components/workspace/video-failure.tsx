@@ -69,7 +69,7 @@ export function VideoFailure({
 
   return (
     <Notice
-      tone="bad"
+      tone={canceled ? "still" : "bad"}
       title={copy.title}
       action={
         <>
