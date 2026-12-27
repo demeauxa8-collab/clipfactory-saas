@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-type Problem = "linkExpired" | "failed" | "emailNotSent" | "tooManyLinks";
+type Problem = "linkExpired" | "failed" | "emailNotSent" | "tooManyLinks" | "robotCheck" | "unavailable";
 
 /** Supabase refuses a second e-mail to the same address within a minute. */
 const RESEND_AFTER_S = 60;
@@ -66,6 +66,7 @@ export function LoginForm({
   const problemRef = React.useRef<HTMLDivElement | null>(null);
   const widgetRef = React.useRef<HTMLDivElement | null>(null);
   const widgetIdRef = React.useRef<TurnstileWidgetId | null>(null);
+  const scriptBlockedRef = React.useRef(false);
   const turnstilePromiseRef = React.useRef<{
     resolve: (token: string) => void;
     reject: (error: Error) => void;
@@ -114,10 +115,9 @@ export function LoginForm({
     renderTurnstile();
   }, [renderTurnstile]);
 
-  async function executeTurnstile(): Promise<string | null> {
-    if (!turnstileEnabled) return null;
+  async function executeTurnstile(): Promise<string> {
     // The check may still be on its way: the click waits for it, ten seconds at most.
-    for (let tries = 0; !widgetIdRef.current && tries < 100; tries++) {
+    for (let tries = 0; !widgetIdRef.current && !scriptBlockedRef.current && tries < 100; tries++) {
       await new Promise((resolve) => window.setTimeout(resolve, 100));
     }
     const widgetId = widgetIdRef.current;
@@ -148,20 +148,21 @@ export function LoginForm({
     });
   }
 
-  async function verifyTurnstile() {
-    const token = await executeTurnstile();
-    if (!token) return;
+  /** What stands in the way of the robot check. Null: the visitor may go on. */
+  async function robotProblem(): Promise<Problem | null> {
+    if (!turnstileEnabled) return null;
+    const token = await executeTurnstile().catch(() => null);
+    if (!token) return "robotCheck";
     const response = await fetch(`${API_URL}/auth/turnstile/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
-    });
+    }).catch(() => null);
     if (widgetIdRef.current) {
       window.turnstile?.reset(widgetIdRef.current);
     }
-    if (!response.ok) {
-      throw new Error("Bot protection failed. Please try again.");
-    }
+    if (response?.ok) return null;
+    return response?.status === 403 ? "robotCheck" : "unavailable";
   }
 
   React.useEffect(() => {
@@ -179,8 +180,13 @@ export function LoginForm({
     setBusy("google");
     setProblem(null);
     void track("login_attempt", { method: "google" });
+    const refused = await robotProblem();
+    if (refused) {
+      setBusy(null);
+      setProblem(refused);
+      return;
+    }
     try {
-      await verifyTurnstile();
       const { error } = await createSupabaseBrowserClient().auth.signInWithOAuth({
         provider: "google",
         // Nothing here reads Google on the visitor's behalf: they pick an account, and that is all.
@@ -200,7 +206,11 @@ export function LoginForm({
     setProblem(null);
     void track("login_attempt", { method: "magic_link" });
     try {
-      await verifyTurnstile();
+      const refused = await robotProblem();
+      if (refused) {
+        setProblem(refused);
+        return;
+      }
       const { error } = await createSupabaseBrowserClient().auth.signInWithOtp({
         email,
         options: { emailRedirectTo: callbackUrl() },
@@ -259,6 +269,9 @@ export function LoginForm({
             defer
             // Not onLoad: it says nothing to a page opened again without a reload.
             onReady={() => setTurnstileReady(true)}
+            onError={() => {
+              scriptBlockedRef.current = true;
+            }}
           />
           <div ref={widgetRef} className="size-0 overflow-hidden" />
         </>

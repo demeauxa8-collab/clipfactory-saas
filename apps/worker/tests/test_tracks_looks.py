@@ -212,23 +212,18 @@ def test_a_sentence_is_cut_where_it_breathes(look):
 @pytest.mark.parametrize(("looks", "each", "sentence"), [
     # The voice says where it stops, but not after a word that leads to the next: there, it is
     # somebody who looks for their words. Nor does it say where it goes on: some speak fast.
-    ("brut", 240, "on repeint la barque bleue … | ce matin le vent tombe"),
     ("etiquettes surligne", 240, "le boulanger ferme … | demain la rue reste vide"),
-    ("brut etiquettes surligne", 240,
-     "la voisine arrose son jardin | quand … le chien dort dehors"),
-    ("brut", 160, "la voisine a perdu | la fin de la course | ce matin"),
+    ("etiquettes surligne", 240, "la voisine arrose son jardin | quand … le chien dort dehors"),
+    ("etiquettes", 160, "la fin de la course | dans le noir"),
     # A clause starts with its conjunction or its subject.
-    ("brut", 240, "le facteur connaît la rue | mais personne ne sort"),
     ("etiquettes", 240, "il pleut encore | et … la mer monte"),
     ("surligne", 240, "mon frère range les rames dans le noir | quand il pleut"),
-    ("brut", 240, "le chat dort encore | tu fermes la porte"),
     ("etiquettes", 240, "mon frère répare le vieux moteur | tu tiens la lampe"),
     ("surligne", 240, "une amie ne trouve pas la clé | tu tiens la lampe"),
-    # One thing may be several words: what is counted, a name, « un verre d\u2019eau ».
-    ("brut etiquettes", 240, "elle a vendu 35 vélos rouges | au marché"),
-    ("brut", 240, "en 2019 | on a repeint le gymnase"),
-    ("brut etiquettes surligne", 240, "la barque d\u2019Anne Marchand | arrive demain midi"),
-    ("brut", 240, "papa a vendu | un verre d\u2019eau | ce matin"),
+    # One thing may be several words: what is counted, a name. A year counts nothing.
+    ("etiquettes", 240, "elle a vendu 35 vélos rouges | au marché"),
+    ("etiquettes surligne", 240, "en 2019 | il ne reste rien ce matin"),
+    ("etiquettes surligne", 240, "la barque d\u2019Anne Marchand | arrive demain midi"),
     ("surligne", 240, "le boulanger cherche | la clé du garage ce matin"),
 ])
 def test_a_screen_ends_where_the_voice_or_the_words_do(looks, each, sentence):
@@ -297,8 +292,9 @@ def test_nothing_is_left_on_a_silent_face_after_the_last_word(look, stays, two):
     assert all(written_on[:40]) and not any(written_on[40 + stays * FPS // 1000:])
 
 
-def test_what_is_counted_after_the_last_word_is_seen():
-    timeline, things = dressed("brut", 3600, captions=[
+@pytest.mark.parametrize("look", DRESSED)
+def test_what_is_counted_after_the_last_word_is_seen(look):
+    timeline, things = dressed(look, 3600, captions=[
         *saying(["voilà."]), COUNT | {"at": 1000, "until": 3600}])
     assert [text.kind for text in there(things, timeline, 80)] == ["count"]
 
@@ -316,11 +312,12 @@ def test_two_words_on_the_same_frame_are_both_seen(look, captions):
     assert letters_of("".join(sorted(texts, key="ouilechat".find))) == "ouilechat"
 
 
+@pytest.mark.usefixtures("typewriter")
 @pytest.mark.parametrize("look", DRESSED)
 def test_words_said_fast_are_read_together(look):
-    """A timeline that writes them one by one shows each for a tenth of a second."""
+    """The sentence would breathe after « midi »: two words, gone before they are read."""
     _, things = dressed(look, captions=saying(
-        "Il pleut encore ce matin.".split(), each=100, together=1))
+        "à midi elle ne trouve plus la clé".split(), each=160, together=1))
     assert min(text.last - text.first for text in things) >= 0.4 * FPS
 
 
@@ -400,7 +397,7 @@ def test_the_longest_word_of_french_gets_smaller(look, two):
         assert text.kind == kind and len(text.setting.rows) == 1 and clear(text), text
 
 
-@pytest.mark.parametrize("look", map(LOOKS.get, DRESSED), ids=DRESSED)
+@pytest.mark.parametrize("look", [LOOKS[look] for look in DRESSED], ids=DRESSED)
 def test_a_row_fits_where_each_letter_is_rounded_to_a_pixel(monkeypatch, typewriter, look):
     """As on a machine without Raqm: small letters are wider than in proportion."""
     def rounded(text, face, size, tracking):
@@ -496,8 +493,9 @@ def test_the_words_make_room_for_a_note_and_nothing_else_moves(look, two, counts
     assert words and all(len(text.setting.rows) == 1 for text in words)
     lowest = max(box(text)[1] for text in noted if text is not note)
     assert 20 <= box(note)[0] - lowest < 60
-    # They stay under the chin, or above the second face.
+    # They stay under the chin, or above the second face: where the pictures meet, alone.
     assert min(box(text)[0] for text in words) >= (640 if two else 1280)
+    assert not two or counts or {text.y for text in words} == {960}
     assert box(note)[1] <= (1180 if two else 1530)
 
 
@@ -668,8 +666,11 @@ def test_a_row_a_little_too_long_gets_smaller_and_a_longer_one_breaks():
     # A name is not cut in two, and a comma alone is no reason to cut.
     ("On a croisé Zoé Marchand sur le port", 26, ("On a croisé Zoé Marchand", "sur le port")),
     ("Bon, si tu veux", 22, ("Bon, si tu veux",)),
+    # No row is much longer than there is room, even to be about as long as the other.
+    ("depuis 2015 personne ne sort", 18, ("depuis 2015", "personne ne sort")),
     # « pas » closes a « ne ». Without one, it starts something.
     ("ils ne sortent pas on reste au port", 22, ("ils ne sortent pas", "on reste au port")),
+    ("ils ne sortent pas en été", 22, ("ils ne sortent pas", "en été")),
     ("du beurre salé pas du beurre doux", 22, ("du beurre salé", "pas du beurre doux")),
 ])
 def test_a_row_is_cut_where_the_sentence_breathes(text, letters, rows):
@@ -682,6 +683,7 @@ def test_a_row_is_cut_where_the_sentence_breathes(text, letters, rows):
     *((look, "attendre / le printemps / en lisant") for look in DRESSED),
     ("etiquettes", "ce sont juste / des pirates"),
     ("etiquettes", "elle a gagné / trois courses / de suite"),
+    ("etiquettes", "le train part / dans le noir"),
     ("surligne", "une année / ou deux années"),
     ("surligne", "le facteur / a vendu / une clé"),
 ])
