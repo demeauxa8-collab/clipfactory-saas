@@ -43,7 +43,13 @@ export function UpgradeWall({
       </div>
       <div className="max-md:w-full">
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" variant={quiet ? "outline" : "default"} className="max-md:flex-1" onClick={() => void billing.checkout(plan.code)} disabled={billing.busy !== null || billing.noted}>
+          <Button
+            size="lg"
+            variant={quiet ? "outline" : "default"}
+            className="aria-disabled:opacity-50 max-md:flex-1"
+            onClick={() => void billing.checkout(plan.code)}
+            aria-disabled={billing.off}
+          >
             {billing.busy ? t("billing.plans.busy") : t("job.upgrade.cta")}
           </Button>
           <ButtonLink href="/app/billing" size="lg" variant="ghost">

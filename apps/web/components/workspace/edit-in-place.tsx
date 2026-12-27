@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { CheckIcon, PencilIcon } from "lucide-react";
+import { Problem } from "@/components/workspace/problem";
 import { Button } from "@/components/workspace/ui/button";
+import type { DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 
 /** How long the pencil shows that the correction is saved. */
@@ -88,14 +90,14 @@ export function EditForm({
   /** What is wrong with the first field, before anything is sent. */
   check?: () => string | null;
   /** Null once saved, else the reason. */
-  onSave: () => Promise<string | null>;
+  onSave: () => Promise<DescribedError | null>;
   onClose: CloseEdit;
-  remove?: { label: string; run: () => Promise<string | null> };
+  remove?: { label: string; run: () => Promise<DescribedError | null> };
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
   const [wrong, setWrong] = React.useState<string | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<DescribedError | null>(null);
   const form = React.useRef<HTMLFormElement>(null);
   const focusFirst = () =>
     (
@@ -105,7 +107,7 @@ export function EditForm({
 
   React.useEffect(focusFirst, []);
 
-  async function run(action: () => Promise<string | null>) {
+  async function run(action: () => Promise<DescribedError | null>) {
     if (busy) return;
     setBusy(true);
     const reason = await action();
@@ -141,11 +143,7 @@ export function EditForm({
         </p>
       ) : null}
       {children}
-      {error ? (
-        <p role="alert" className="text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Problem error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={busy}>
           {t(busy ? "ws.edit.saving" : "ws.edit.save")}

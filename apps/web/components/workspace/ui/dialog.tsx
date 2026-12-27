@@ -23,11 +23,16 @@ function DialogContent({
   children,
   closeLabel,
   variant = "center",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   closeLabel: string
   variant?: keyof typeof VARIANTS
 }) {
+  // Radix only gives the focus back to a DialogTrigger: a window opened from code would leave
+  // the keyboard at the top of the page.
+  const opener = React.useRef<Element | null>(null)
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="ws-overlay fixed inset-0 z-50 bg-scrim" />
@@ -37,6 +42,17 @@ function DialogContent({
           VARIANTS[variant],
           className
         )}
+        onOpenAutoFocus={(event) => {
+          opener.current = document.activeElement
+          onOpenAutoFocus?.(event)
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          const from = opener.current
+          if (event.defaultPrevented || !(from instanceof HTMLElement) || from === document.body) return
+          event.preventDefault()
+          from.focus()
+        }}
         {...props}
       >
         {children}

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRefresh } from "@/components/workspace/refresh";
 import { track } from "@/lib/analytics";
 import { apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { decisionOf, type ClipDetail, type Decision, type Vote } from "@/lib/workspace/clip";
 
@@ -13,7 +13,7 @@ export function useDecision(clip: ClipDetail) {
   const { t } = useI18n();
   const refresh = useRefresh();
   const [decision, setDecision] = React.useState(() => decisionOf(clip));
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<DescribedError | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   async function save(next: Decision, send: () => Promise<unknown>): Promise<boolean> {
@@ -28,7 +28,7 @@ export function useDecision(clip: ClipDetail) {
       return true;
     } catch (caught) {
       setDecision(before);
-      setError(describeApiError(caught, t).message);
+      setError(describeApiError(caught, t));
       return false;
     } finally {
       setBusy(false);

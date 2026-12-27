@@ -3,10 +3,11 @@
 import * as React from "react";
 import useSWR from "swr";
 import { CheckIcon, CircleIcon, LoaderCircleIcon } from "lucide-react";
+import { Problem } from "@/components/workspace/problem";
 import { useCatchUp, useReturns } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { RUNNING_STATUSES } from "@/lib/job-status";
 import { describeWait, type JobWaiting } from "@/lib/job-wait";
@@ -77,14 +78,14 @@ export function VideoProgress({
   const missed = useCatchUp(isBehind(shown, read), `${status} ${step} ${ready}`) && ended;
 
   const [canceling, setCanceling] = React.useState(false);
-  const [cancelError, setCancelError] = React.useState<string | null>(null);
+  const [cancelError, setCancelError] = React.useState<DescribedError | null>(null);
   async function cancel() {
     setCanceling(true);
     setCancelError(null);
     try {
       await apiFetch(`/jobs/${videoId}/cancel`, { method: "POST" });
     } catch (caught) {
-      setCancelError(describeApiError(caught, t).message);
+      setCancelError(describeApiError(caught, t));
     }
     await mutate();
     setCanceling(false);
@@ -132,11 +133,7 @@ export function VideoProgress({
           </Button>
         ) : null}
       </div>
-      {cancelError ? (
-        <p role="alert" className={cn("pb-3 text-[14px] text-destructive", side)}>
-          {cancelError}
-        </p>
-      ) : null}
+      {cancelError ? <Problem error={cancelError} className={cn("pb-3 text-[14px]", side)} /> : null}
       <ol className="grid grid-cols-6 border-t border-border">
         {PHASES.map((key, index) => {
           const state = ended || index < active ? "done" : index === active ? "active" : "pending";

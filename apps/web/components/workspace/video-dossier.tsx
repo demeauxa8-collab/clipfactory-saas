@@ -9,6 +9,7 @@ import { Button } from "@/components/workspace/ui/button";
 import { EditableLines, useEditableLines } from "@/components/workspace/ui/editable-lines";
 import { Textarea } from "@/components/workspace/ui/input";
 import { useDossier, type SaveDossier } from "@/components/workspace/use-dossier";
+import type { DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { typeset } from "@/lib/typeset";
 import { LIMITS, type Dossier } from "@/lib/workspace/dossier";
@@ -159,7 +160,7 @@ function TextForm({
   value: string;
   maxLength?: number;
   check?: (value: string) => string | null;
-  onSave: (value: string) => Promise<string | null>;
+  onSave: (value: string) => Promise<DescribedError | null>;
   onClose: CloseEdit;
 }) {
   const id = React.useId();

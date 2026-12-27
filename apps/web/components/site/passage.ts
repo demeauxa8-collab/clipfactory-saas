@@ -16,6 +16,8 @@ export type Box = { left: number; top: number; width: number; height: number };
 const ROOM = "(min-width: 960px) and (min-height: 640px) and (min-aspect-ratio: 6/5) and (prefers-reduced-motion: no-preference)";
 /** The corners of a picture in the app. */
 const CORNER = 16;
+/** How far down the words, the field and the strip of the film are gone. */
+const FADED = 0.13;
 /** The corner of a clip for its width, in pixels: --radius-clip, for what is not drawn by the style sheet. */
 export const clipCorner = (width: number) => Math.min(width * 0.1, 32);
 
@@ -46,7 +48,9 @@ export function usePassage(film: { width: number; height: number }, frame: Box) 
   const clipPlace = React.useRef<HTMLDivElement>(null);
   const moves = useMedia(ROOM);
   const [places, setPlaces] = React.useState<{ video: Box; clip: Box } | null>(null);
-  /** The app has taken the place of the film: what was written on it is gone. */
+  /** What was written on the film can no longer be seen: a click there must not find its button. */
+  const [faded, setFaded] = React.useState(false);
+  /** The app has taken the place of the film. */
   const [arrived, setArrived] = React.useState(false);
   const [barOnFilm, setBarOnFilm] = React.useState(true);
 
@@ -97,6 +101,7 @@ export function usePassage(film: { width: number; height: number }, frame: Box) 
     return `translate3d(${x}px, ${y}px, 0) scale(${mix(1, travel.clip.width / frame.width, way)})`;
   });
   useMotionValueEvent(scrollYProgress, "change", (progress) => {
+    setFaded(Boolean(travel) && progress > FADED);
     setArrived(Boolean(travel) && progress > 0.6);
     if (!travel) return;
     const { top, cutY, scale } = filmBox();
@@ -106,19 +111,22 @@ export function usePassage(film: { width: number; height: number }, frame: Box) 
     if (!travel) setBarOnFilm(y < film.height - 56);
   });
   React.useEffect(() => {
-    if (!moves) setArrived(false);
+    if (moves) return;
+    setFaded(false);
+    setArrived(false);
   }, [moves]);
 
   return {
     refs: { track, screen, videoPlace, clipPlace },
     moves: Boolean(travel),
+    faded,
     arrived,
     barOnFilm,
     filmTransform,
     filmCut,
     frameTransform,
     /** What the film carries fades first; its colours come up as it leaves the full screen. */
-    written: useTransform(() => 1 - at(0, 0.13)),
+    written: useTransform(() => 1 - at(0, FADED)),
     colour: useTransform(() => at(0.04, 0.34)),
     /** The frame becomes the finished clip, lands on the clip of the app, and leaves it the place. */
     clip: useTransform(() => at(0.5, 0.74)),
