@@ -174,7 +174,7 @@
                 "label": "Essayer",
                 "cells": [
                   "Gratuit : 60 minutes par mois, avec un filigrane",
-                  "{{#trial}}{{trialOffer}}, avec notre nom sur l’image{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
+                  "{{#trial}}{{trialOffer}}, avec notre nom sur l’image. {{#payments}}Pour télécharger, il faut un plan{{/payments}}{{^payments}}Le téléchargement ouvre bientôt{{/payments}}{{/trial}}{{^trial}}Pas d’essai pour l’instant{{/trial}}"
                 ]
               }
             ],
