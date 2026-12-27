@@ -1230,3 +1230,94 @@
     min-height: 0;
   }
 }
+
+/* The first screen opens on its own, from the first paint and before any script. The words only slide:
+   they can be read at once. */
+.header,
+.heroCopy {
+  transform: translate3d(0, 0, 0);
+  animation: arrive 480ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+.header {
+  --from: -10px;
+}
+
+.heroCopy {
+  --from: 20px;
+  animation-duration: 700ms;
+  animation-delay: 100ms;
+}
+
+.aperture {
+  animation: open 640ms cubic-bezier(0.23, 1, 0.32, 1) 220ms backwards;
+}
+
+@keyframes arrive {
+  from {
+    transform: translate3d(0, var(--from), 0);
+  }
+}
+
+@keyframes open {
+  from {
+    clip-path: inset(48% 0 round var(--radius-clip));
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0 round var(--radius-clip));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .heroCopy,
+  .aperture {
+    animation: none;
+  }
+}
+
+/* The place of the frame follows the window: it opens once measured, and its picture is there by then. */
+.heroStage:not([data-placed]) .aperture {
+  animation: none;
+  visibility: hidden;
+}
+
+/* What the script calls a phone. Until it has measured the screen, the places it will find are written here:
+   under the words come 24 px, the frame, the strip, and the foot the video of the app rises over.
+   The page of the server carries those of a wide screen, hence the !important. */
+@media (max-width: 759px) {
+  .heroStage:not([data-placed]) {
+    display: grid;
+    height: auto;
+    min-height: max(1076px, 100svh);
+  }
+
+  .heroStage:not([data-placed]) .stageFront {
+    position: relative;
+    padding: 88px 20px calc(24px + 338px + 220px + 96px);
+  }
+
+  .heroStage:not([data-placed]) .heroCopy {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+  }
+
+  .heroStage:not([data-placed]) .opticalAxis {
+    top: auto !important;
+    left: 50% !important;
+    height: 69px;
+  }
+
+  .heroStage:not([data-placed]) :is(.sourceStrip, .opticalPlayhead, .keyboardRange) {
+    left: calc(50% - 0.5px) !important;
+  }
+
+  /* At 9:32 of 18:42, the moment it opens on. */
+  .heroStage:not([data-placed]) .sourceStrip {
+    width: max(135vw, 480px) !important;
+    transform: translate3d(-50.98%, 0, 0) !important;
+  }
+}

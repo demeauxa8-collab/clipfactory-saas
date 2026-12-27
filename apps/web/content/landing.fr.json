@@ -38,7 +38,7 @@
     "wrong": "Ce n’est pas le lien d’une vidéo YouTube. Ouvre la vidéo et copie son adresse : une chaîne ou une playlist ne marche pas.",
     "twitch": "On ne lit pas encore Twitch. Mets ton replay sur YouTube, puis colle son lien ici.",
     "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips par mois, {{starterPrice}}.{{/trial}}",
-    "terms": "{{#trial}}{{trialWatch}} {{#payments}}Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt : {{starterPrice}} par mois, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}Sans filigrane, et tu arrêtes quand tu veux.{{/trial}}"
+    "terms": "{{#trial}}{{trialWatch}} {{#payments}}Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt : {{starterPrice}} par mois, {{starterClips}} clips.{{/payments}}{{/trial}}{{^trial}}Sans filigrane{{#payments}}, et tu arrêtes quand tu veux.{{/payments}}{{^payments}}. L’abonnement ouvre bientôt.{{/payments}}{{/trial}}"
   },
   "timeline": {
     "file": "episode-42.mp4",

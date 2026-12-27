@@ -76,6 +76,12 @@ function localizeMoments(copy: LandingCopy): EditAxisMoment[] {
   });
 }
 
+/**
+ * The server cannot know the screen: it writes the places of a wide one. Until the first measure,
+ * a phone takes its own from the style sheet (`:not([data-placed])`), and nothing moves when it comes.
+ */
+const UNMEASURED = { width: 1440, height: 900 };
+
 const TICKS = Array.from({ length: 61 }, (_, index) => index);
 const TIMELINE_CELL_COUNT = 12;
 
@@ -342,10 +348,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   const progressAnimationRef = React.useRef<{ stop: () => void } | null>(null);
   const activeMomentRef = React.useRef(1);
   const activeFrameRef = React.useRef(3);
-  const [stageSize, setStageSize] = React.useState({
-    width: 1440,
-    height: 900,
-  });
+  const [stageSize, setStageSize] = React.useState(UNMEASURED);
   const [activeMoment, setActiveMoment] = React.useState(1);
   const [activeFrame, setActiveFrame] = React.useState(3);
   const [isScrubbing, setIsScrubbing] = React.useState(false);
@@ -566,19 +569,9 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
   return (
     <main id="main-content" className={styles.page} data-site="" lang={locale}>
       <PageLanguage locale={locale} />
-      <motion.header
+      <header
         className={styles.header}
         data-over-film={passage.barOnFilm ? "" : undefined}
-        initial={
-          reduceMotion
-            ? false
-            : { opacity: 0, transform: "translate3d(0,-10px,0)" }
-        }
-        animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
-        transition={{
-          duration: reduceMotion ? 0 : 0.48,
-          ease: [0.23, 1, 0.32, 1],
-        }}
       >
         <Link
           className={styles.brand}
@@ -633,7 +626,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             {copy.nav.start}
           </Link>
         </div>
-      </motion.header>
+      </header>
 
       <section
         ref={passage.refs.track}
@@ -644,6 +637,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
           <div
             ref={stageRef}
             className={styles.heroStage}
+            data-placed={stageSize === UNMEASURED ? undefined : ""}
             style={{ minHeight: mobile ? Math.max(980, mobileCopyBottom + 24 + 338 + 220) + phoneFoot : undefined }}
           >
             <motion.div
@@ -671,21 +665,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             </motion.div>
 
             <motion.div className={styles.stageFront} style={{ opacity: passage.written }} inert={passage.faded}>
-          <motion.div
-            ref={heroCopyRef}
-            className={styles.heroCopy}
-            initial={
-              reduceMotion
-                ? false
-                : { opacity: 0, transform: "translate3d(0,20px,0)" }
-            }
-            animate={{ opacity: 1, transform: "translate3d(0,0,0)" }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.7,
-              delay: reduceMotion ? 0 : 0.1,
-              ease: [0.23, 1, 0.32, 1],
-            }}
-          >
+          <div ref={heroCopyRef} className={styles.heroCopy}>
             <h1 id="edit-axis-title">
               <span className={styles.titleBeat}>{copy.hero.titleA}</span>{" "}
               <span className={styles.titleBeat}>{copy.hero.titleB}</span>
@@ -694,7 +674,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             <div className={styles.heroStart}>
               <StartForm copy={copy.start} onFilm />
             </div>
-          </motion.div>
+          </div>
 
           <div
             className={styles.opticalAxis}
@@ -778,25 +758,10 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
             }}
             inert={passage.arrived}
           >
-          <motion.div
+          <div
             className={styles.aperture}
             data-scrubbing={isScrubbing ? "" : undefined}
             data-campaign-lens=""
-            initial={
-              reduceMotion
-                ? false
-                : { opacity: 0, clipPath: `inset(48% 0 round ${clipCorner(apertureWidth)}px)` }
-            }
-            animate={{
-              opacity: 1,
-              clipPath: `inset(0% 0 round ${clipCorner(apertureWidth)}px)`,
-              transitionEnd: { clipPath: "none" },
-            }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.64,
-              delay: reduceMotion ? 0 : 0.22,
-              ease: [0.23, 1, 0.32, 1],
-            }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerEnd}
@@ -859,7 +824,7 @@ function AppleEditAxisPage({ locale }: { locale: Locale }) {
                 <span />
               </div>
             </div>
-          </motion.div>
+          </div>
           {passage.moves ? (
             <motion.div className={styles.finishedClip} style={{ opacity: passage.clip }} aria-hidden="true">
               <Image src={`/media/looks/${locale}/${copy.passage.clips[0]!.picture}.webp`} alt="" fill sizes="380px" />
