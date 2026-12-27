@@ -589,7 +589,8 @@ export const en: Messages = {
       busy: "{{#payments}}Opening…{{/payments}}{{^payments}}One moment…{{/payments}}",
       // The line a customer leaves us, then what they read once it has arrived.
       wish: "Tell me when {plan} opens.",
-      noted: "Noted. We will write to the address of your account when it opens.",
+      noted: "Noted.",
+      notedHow: "We will write to the address of your account when it opens.",
     },
     manage: {
       busy: "Opening…",

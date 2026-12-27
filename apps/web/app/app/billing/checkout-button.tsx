@@ -32,7 +32,7 @@ export function CheckoutButton({
       >
         {billing.busy ? t(portal ? "billing.manage.busy" : "billing.plans.busy") : label}
       </Button>
-      <BillingAnswer billing={billing} className="mt-2" />
+      <BillingAnswer billing={billing} narrow={!portal} className="mt-2" />
     </div>
   );
 }

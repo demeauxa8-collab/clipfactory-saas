@@ -1,5 +1,6 @@
 import type { Viewport } from "next";
 import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
+import { PageLanguage } from "@/components/site/page-language";
 import { WorkspaceShell } from "@/components/workspace/shell";
 import { ThemeRoot } from "@/components/workspace/theme-root";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -29,6 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <I18nProvider locale={locale}>
+      <PageLanguage locale={locale} />
       <style>{WORKSPACE_FONT}</style>
       <ThemeRoot initial={theme} owner={account.key} lang={locale}>
         <WorkspaceShell

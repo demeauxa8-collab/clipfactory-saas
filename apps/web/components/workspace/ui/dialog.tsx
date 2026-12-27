@@ -70,7 +70,7 @@ function DialogContent({
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("pr-10 text-[17px] leading-snug font-semibold tracking-[-0.01em]", className)}
+      className={cn("pr-10 text-[17px] leading-snug font-semibold tracking-[-0.01em] text-balance", className)}
       {...props}
     />
   )
