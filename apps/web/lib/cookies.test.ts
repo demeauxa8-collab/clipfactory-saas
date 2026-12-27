@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..");
-/** Read by the app, set by nothing yet: the day a page sets it, it leaves this list. */
-const NEVER_SET = new Set(["cf_locale"]);
 
 function* sources(folder: string): Generator<string> {
   for (const entry of readdirSync(join(ROOT, folder), { withFileTypes: true })) {
@@ -24,7 +22,7 @@ test("whatever we leave in a browser is named in the privacy policy, in both lan
   assert.ok(kept.has("cf_app_theme"), "the search finds nothing any more: check how the names are written");
   for (const locale of ["fr", "en"]) {
     const policy = readFileSync(join(ROOT, `content/legal.${locale}.json`), "utf8");
-    const missing = [...kept].filter((name) => !NEVER_SET.has(name) && !policy.includes(name));
+    const missing = [...kept].filter((name) => !policy.includes(name));
     assert.deepEqual(missing, [], locale);
   }
 });

@@ -20,6 +20,8 @@ export const LIVE = {
   twitchLinks: false,
   /** The free trial. Same switch as the trial card of the pricing page. */
   trial: SITE.trialEnabled,
+  /** Whether a plan can be paid for. False: the button of a paid plan leads to the free clip first. */
+  payments: SITE.paymentsOpen,
   /** How the comparisons say our price: per clip (true), or what a month contains (false). */
   pricePerClip: true,
   /** The page « alternative à OpusClip ». False: its address answers 404, and its links and its lines in the sitemap and llms.txt go with it. */

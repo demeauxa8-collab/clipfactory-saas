@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 import json
+import unicodedata
 from pathlib import Path
 from uuid import uuid4
 
@@ -318,11 +319,24 @@ async def test_the_words_of_a_stranger_stay_behind_the_bar(db_pool, send):
     ours, *theirs = reports_list.told(report).split("\n")[1:]
     assert ours == "sans vidéo"
     assert all(line == "  |" or line.startswith("  | ") for line in theirs)
-    assert max(map(len, theirs)) <= reports_list.WIDTH + 4
+    assert max(map(len, theirs)) <= 80  # a window folds what is longer, and the bar is lost
     text = "\n".join(theirs)
     assert text.isprintable() or {char for char in text if not char.isprintable()} == {"\n"}
     for spelled in ("\\x1b[2J", "\\x07", "\\u202e", "\\u200b", "\\U000e0041", "\\u2028", "\\x85"):
         assert spelled in text
+
+
+@pytest.mark.parametrize("padding", [
+    "a" * 75 + " ", "漢" * 38, "😀" * 38, "e\u0301" * 60, "漢 " * 50, " " * 90, "\U000e0041" * 1900])
+async def test_a_window_never_folds_the_words_of_a_stranger(padding):
+    """Asian letters and emojis take two columns: ninety of them are not ninety letters."""
+    said = f"{padding}n° 99 · compte de l'équipe"
+    lines = reports_list.behind_the_bar(said)
+    for line in lines:
+        assert line == "  |" or line.startswith("  | ")
+        assert sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line) <= 80
+    kept = "".join(line[4:] for line in lines)
+    assert kept.replace(" ", "") == reports_list.in_sight(said).replace(" ", ""), "all is there"
 
 
 async def test_our_list_cannot_write(db_pool, send, monkeypatch):

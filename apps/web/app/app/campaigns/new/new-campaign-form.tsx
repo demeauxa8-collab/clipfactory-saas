@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import { useRefresh } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { Input, Textarea } from "@/components/workspace/ui/input";
 import { apiFetch } from "@/lib/api";
@@ -19,6 +20,7 @@ const list = (value: string, separator: string) =>
 export function NewCampaignForm() {
   const { t } = useI18n();
   const router = useRouter();
+  const refresh = useRefresh();
   const nameRef = React.useRef<HTMLInputElement>(null);
   const [nameError, setNameError] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -51,7 +53,7 @@ export function NewCampaignForm() {
       });
       router.push(`/app/campaigns/${campaign.id}` as Route);
       // The menu lists campaigns: read it again with the new one.
-      router.refresh();
+      refresh();
     } catch (caught) {
       setError(describeApiError(caught, t).message);
       setBusy(false);

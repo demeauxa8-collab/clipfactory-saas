@@ -14,10 +14,14 @@ import { useState } from "react";
 
 import story from "@/components/prototypes/redesign/edit-axis-story.module.css";
 import type landing from "@/content/landing.fr.json";
+import { LIVE } from "@/content/launch";
 import { PLANS } from "@/content/plans";
 
 import { ClipFrames } from "./clip-frames";
 import s from "./pricing-plans.module.css";
+
+/** Whoever chooses a paid plan arrives on the plans, not on the free clip. */
+const PLANS_URL = "/login?next=/app/billing" as Route;
 
 type PricingCopy = (typeof landing)["pricing"];
 type Plan = PricingCopy["plans"][number];
@@ -79,7 +83,7 @@ function PlanCard({
             {plan.cta}
           </a>
         ) : (
-          <Link href={startHref} className={`${s.cta} ${featured ? s.ctaPrimary : s.ctaOutline}`}>
+          <Link href={featured && LIVE.payments ? PLANS_URL : startHref} className={`${s.cta} ${featured ? s.ctaPrimary : s.ctaOutline}`}>
             {plan.cta}
           </Link>
         )}

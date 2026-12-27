@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse
 from .db import close_pool, get_pool, init_pool
 from .log_sanitize import scrub_email_values
 from .rate_limit import limiter
+from .request_size import RequestSize
 from .routers import (
     admin,
     auth,
@@ -110,6 +111,8 @@ def create_app() -> FastAPI:
         docs_url="/docs" if settings.is_dev else None,
         redoc_url=None,
     )
+
+    app.add_middleware(RequestSize)
 
     # Rate limit must be wired before routers
     app.state.limiter = limiter

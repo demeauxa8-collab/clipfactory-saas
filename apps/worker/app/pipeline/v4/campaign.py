@@ -27,7 +27,7 @@ from ..editorial import BRIEF_IS_DATA, USER_SUFFIX, language_name
 from ..phrases import normalize_token
 from .asking import trusted
 from .headline import numbers_in
-from .material import Material, episode_text
+from .material import NOBODY, Material, episode_text
 
 HOST, GUEST, OTHER = "host", "guest", "other"
 PAGE, VIDEO, OWNER = "page", "video", "owner"  # where a fact comes from, when it is not the web
@@ -36,7 +36,6 @@ SEARCHES = (3, 6)
 MAX_PEOPLE, MAX_STARS, MAX_FACTS, MAX_WORKS, MAX_WORDS, MAX_AVOID = 5, 2, 5, 6, 12, 8
 LINE, KNOWN_CHARS = 260, 90  # characters of one fact, and of what a person is known for
 LIKE_SAID = 0.8  # a name counts as said when the transcription misspelt it
-_NOBODY = ("", "?", "les deux")
 _LINK = re.compile(r"\S*(?:https?://|www\.)\S*|\S+@\S+\.\S+")
 
 # What every step that chooses or shows something is told of the known faces, before its own line.
@@ -267,7 +266,7 @@ def system_prompt(language: str | None, *, web: bool = True) -> str:
 def labels(m: Material) -> list[str]:
     """What the map calls the people one hears."""
     heard = [who for _, _, who in m.turns] + [shot.speaks for shot in m.shots]
-    return sorted({who for who in heard if who not in _NOBODY})
+    return sorted({who for who in heard if who not in NOBODY})
 
 
 def request(

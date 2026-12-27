@@ -124,7 +124,8 @@ export const fr = {
       brief: {
         title: "Brief",
         lead: "Ce que ClipFactory lit avant de choisir les passages.",
-        allEmpty: "Le brief est vide : les passages sont choisis sans savoir pour qui.",
+        allEmpty:
+          "{{#autoCampaign}}Rien d'écrit pour l'instant. Pour chaque vidéo, on cherche qui parle et à qui les clips s'adressent, et tu peux corriger sur sa page.{{/autoCampaign}}{{^autoCampaign}}Le brief est vide : les passages sont choisis sans savoir pour qui.{{/autoCampaign}}",
       },
     },
     launch: {
@@ -187,6 +188,21 @@ export const fr = {
     series: {
       title: { one: "Série de {count} vidéo", other: "Série de {count} vidéos" },
       order: "Traitées l'une après l'autre. Un échec n'arrête pas les suivantes.",
+    },
+    report: {
+      open: "Signaler un problème",
+      clip: "Signaler un problème sur ce clip",
+      title: "Signaler un problème",
+      label: "Qu'est-ce qui s'est passé ?",
+      example: "J'ai touché « Télécharger », et rien ne s'est passé.",
+      left: { one: "{count} caractère restant", other: "{count} caractères restants" },
+      empty: "Écris quelques mots, pour qu'on sache quoi chercher.",
+      joined:
+        "On reçoit aussi la page où tu es, l'erreur affichée et des infos sur ton écran et ton navigateur. N'écris ni mot de passe ni numéro de carte.",
+      send: "Envoyer",
+      sending: "Envoi…",
+      sentTitle: "C'est envoyé, merci.",
+      sentBody: "On lit chaque message, et les corrections sortent chaque semaine. Si tu attends une réponse, écris à {email}.",
     },
     theme: {
       title: "Choisis ton ambiance",
@@ -331,8 +347,8 @@ export const fr = {
       body: "Rien n'a été modifié ni perdu. Réessaie ; si ça continue, écris-nous à {email}.",
       retry: "Réessayer",
       missingTitle: "Cette page n'existe pas, ou plus.",
-      missingBody: "Le lien est peut-être incomplet, ou la campagne appartient à un autre compte.",
-      missingAction: "Voir mes campagnes",
+      missingBody: "Le lien est peut-être incomplet, ou la page appartient à un autre compte.",
+      missingAction: "Voir mes vidéos",
       loading: "Chargement",
     },
   },
@@ -344,7 +360,7 @@ export const fr = {
     rendering: "Montage",
     completed: "Prêt",
     failed: "Échec",
-    canceled: "Annulé",
+    canceled: "Annulée",
     waiting: "En attente",
   },
   campaign: {
@@ -645,9 +661,9 @@ export const fr = {
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },
       upgrade_required: {
-        title: "Télécharge tes clips avec Starter.",
+        title: "Télécharge ton clip avec Starter.",
         description:
-          "Ton essai te montre les clips en entier, avec notre nom sur l'image. Les fichiers MP4 sont déjà montés, sans ce nom : avec un plan payant, ils se téléchargent dès le paiement confirmé.",
+          "Ton essai te montre le clip en entier, avec notre nom sur l'image. Son fichier MP4 est déjà monté, sans ce nom : avec un plan payant, il se télécharge dès le paiement confirmé.",
         action: "Débloquer avec Starter",
         support: "Paiement sécurisé par Stripe. Résiliable à tout moment.",
       },
@@ -766,6 +782,7 @@ export const fr = {
       customer_not_found: "Aucun compte de facturation n'est encore lié à ton profil.",
       clip_not_found: "Ce clip n'est plus disponible.",
       job_not_found: "Cette analyse n'existe plus.",
+      too_many_reports: "Tu as envoyé beaucoup de messages aujourd'hui, et on les lit. Garde celui-ci pour demain.",
       not_waiting: "Ta vidéo vient de démarrer : elle ne peut plus être annulée.",
     },
   },
@@ -776,7 +793,7 @@ export const fr = {
     },
     video_too_long: {
       title: "Cette vidéo est trop longue.",
-      body: "Ton plan accepte des vidéos de {minutes} minutes au plus. Choisis une vidéo plus courte.",
+      body: "Elle doit durer {minutes} minutes au plus. Choisis une vidéo plus courte.",
       bodyNoLimit: "Choisis une vidéo plus courte, ou un plan qui accepte des vidéos plus longues.",
     },
     no_clips_selected: {

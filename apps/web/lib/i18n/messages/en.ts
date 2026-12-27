@@ -124,7 +124,8 @@ export const en: Messages = {
       brief: {
         title: "Brief",
         lead: "What ClipFactory reads before choosing passages.",
-        allEmpty: "The brief is empty: passages are chosen without knowing who they are for.",
+        allEmpty:
+          "{{#autoCampaign}}Nothing written yet. For each video, we find out who speaks and who the clips are for, and you can correct it on its page.{{/autoCampaign}}{{^autoCampaign}}The brief is empty: passages are chosen without knowing who they are for.{{/autoCampaign}}",
       },
     },
     launch: {
@@ -187,6 +188,21 @@ export const en: Messages = {
     series: {
       title: { one: "Series of {count} video", other: "Series of {count} videos" },
       order: "Handled one after the other. A failure does not stop the next ones.",
+    },
+    report: {
+      open: "Report a problem",
+      clip: "Report a problem with this clip",
+      title: "Report a problem",
+      label: "What happened?",
+      example: "I pressed “Download” and nothing happened.",
+      left: { one: "{count} character left", other: "{count} characters left" },
+      empty: "Write a few words, so we know what to look for.",
+      joined:
+        "We also get the page you are on, the error shown and a few details about your screen and browser. Never write a password or a card number.",
+      send: "Send",
+      sending: "Sending…",
+      sentTitle: "Sent, thank you.",
+      sentBody: "We read every message, and fixes come out every week. If you need an answer, write to {email}.",
     },
     theme: {
       title: "Pick your look",
@@ -331,8 +347,8 @@ export const en: Messages = {
       body: "Nothing was changed or lost. Try again; if it keeps happening, write to {email}.",
       retry: "Try again",
       missingTitle: "This page doesn't exist, or not anymore.",
-      missingBody: "The link may be incomplete, or the campaign belongs to another account.",
-      missingAction: "See my campaigns",
+      missingBody: "The link may be incomplete, or the page belongs to another account.",
+      missingAction: "See my videos",
       loading: "Loading",
     },
   },
@@ -645,9 +661,9 @@ export const en: Messages = {
         support: "Secure payment by Stripe. Cancel at any time.",
       },
       upgrade_required: {
-        title: "Download your clips with Starter.",
+        title: "Download your clip with Starter.",
         description:
-          "Your trial shows the clips in full, with our name on the picture. The MP4 files are already edited, without it: with a paid plan, they download as soon as the payment is confirmed.",
+          "Your trial shows the clip in full, with our name on the picture. Its MP4 file is already edited, without it: with a paid plan, it downloads as soon as the payment is confirmed.",
         action: "Unlock with Starter",
         support: "Secure payment by Stripe. Cancel at any time.",
       },
@@ -766,6 +782,7 @@ export const en: Messages = {
       customer_not_found: "No billing account is linked to your profile yet.",
       clip_not_found: "This clip is no longer available.",
       job_not_found: "This analysis no longer exists.",
+      too_many_reports: "You have sent many messages today, and we are reading them. Keep this one for tomorrow.",
       not_waiting: "Your video has just started: it can no longer be canceled.",
     },
   },
@@ -776,7 +793,7 @@ export const en: Messages = {
     },
     video_too_long: {
       title: "This video is too long.",
-      body: "Your plan accepts videos of {minutes} minutes at most. Choose a shorter video.",
+      body: "It must be {minutes} minutes long at most. Choose a shorter video.",
       bodyNoLimit: "Choose a shorter video, or a plan that accepts longer videos.",
     },
     no_clips_selected: {

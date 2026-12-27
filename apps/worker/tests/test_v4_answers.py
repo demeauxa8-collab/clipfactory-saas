@@ -124,7 +124,7 @@ ANSWERS = {
             {"at": "7", "show": "R2", "size": "close", "move": "still"},
             {"at": "13", "show": "live", "size": "close", "move": "pull"}],
          "strip_until": "6", "cards": [span(19, 23, on="black")],
-         "blacks": [{"at": "20", "seconds": 0.4}], "rewind": "S1",
+         "rewind": "S1",
          "notes": [{"at": "8", "until": "10", "text": "aïe"}], "big": [12],
          "counter": [{"at": "3", "text": "1"}], "sounds": [{"at": "9", "kind": "pop"}],
          "phone": [span(4, 6)]},

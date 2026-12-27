@@ -15,7 +15,6 @@ import asyncio
 import json
 import os
 import sys
-import textwrap
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
@@ -23,7 +22,7 @@ from pathlib import Path
 import asyncpg
 
 API = Path(__file__).resolve().parents[1] / "apps/api"
-WIDTH = 96  # of a line of theirs, bar not counted
+WIDTH = 76  # columns of a line of theirs: with the bar, the 80 of an ordinary window
 # Kinds of characters: orders to the terminal, marks nobody sees, what has no shape, line ends.
 UNSEEN = {"Cc", "Cf", "Cn", "Co", "Cs", "Zl", "Zp"}
 
@@ -47,12 +46,27 @@ def in_sight(text: str) -> str:
     )
 
 
+def columns(text: str) -> int:
+    """An Asian letter or an emoji takes two."""
+    return sum(2 if unicodedata.east_asian_width(char) in "WF" else 1 for char in text)
+
+
+def folded(line: str) -> list[str]:
+    """Cut between two words, or anywhere in a longer one. A window would fold it by itself, and
+    what comes after would stand without its bar."""
+    parts = []
+    while len(line) > WIDTH or columns(line) > WIDTH:
+        end = next(n for n in range(min(len(line), WIDTH), 0, -1) if columns(line[:n]) <= WIDTH)
+        blank = line.rfind(" ", 0, end + 1)
+        parts.append(line[: blank if blank > 0 else end])
+        line = line[blank + 1 if blank > 0 else end :]
+    return [*parts, line]
+
+
 def behind_the_bar(text: str) -> list[str]:
     """Each line of theirs, the folded ones too: no text can pretend that it has ended."""
     return [
-        f"  | {part}".rstrip()
-        for line in in_sight(text).split("\n")
-        for part in textwrap.wrap(line, WIDTH) or [""]
+        f"  | {part}".rstrip() for line in in_sight(text).split("\n") for part in folded(line)
     ]
 
 

@@ -108,6 +108,50 @@ def token(user_id) -> dict[str, str]:
     return {"Authorization": f"Bearer {jwt.encode(claims, TOKENS, 'HS256')}"}
 
 
+async def in_pieces(body: bytes):
+    """A body whose size is not announced."""
+    for at in range(0, len(body), 50_000):
+        yield body[at : at + 50_000]
+
+
+@pytest.mark.parametrize("path", ["/jobs", "/campaigns", "/reports", "/events", "/stripe/webhook"])
+async def test_a_huge_request_is_refused_before_it_is_read(application, path):
+    huge = b'{"name": "' + b"a" * 1_000_000 + b'"}'
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://api"
+    ) as http:
+        for body in (huge, in_pieces(huge)):
+            answer = await http.post(path, content=body, headers={
+                "content-type": "application/json", "stripe-signature": "t=1,v1=0"})
+            assert (answer.status_code, answer.json()["detail"]["code"]) == (
+                413, "request_too_large")
+
+
+async def test_the_largest_requests_we_expect_go_through(application, db_pool, account):
+    """An event of Stripe with the longest invoice, signed on its raw bytes; the longest dossier."""
+    line = {"id": "il_" + "1" * 24, "description": "é" * 500, "metadata": {
+        f"key{n}": "v" * 500 for n in range(50)}}
+    event = json.dumps({"id": "evt_long", "object": "event", "type": "invoice.upcoming",
+                        "data": {"object": {"id": "in_1", "lines": {"data": [line] * 10}}}},
+                       ensure_ascii=False).encode()
+    said = {"people": [{"name": "é" * 60, "role": "guest", "voice": "é" * 60, "known_for": "é" * 90,
+                        "facts": [{"says": "é" * 260}] * 5}] * 5, "stars": ["é" * 60] * 2,
+            "avoid": ["é" * 260] * 8, "words": ["é" * 40] * 12, "audience": "é" * 400}
+    assert 250_000 < len(event) < 300_000 and len(json.dumps(said)) > 60_000
+    at = str(int(time.time()))
+    signed = hmac.new(WEBHOOKS.encode(), f"{at}.".encode() + event, hashlib.sha256).hexdigest()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://api"
+    ) as http:
+        for body in (event, in_pieces(event)):
+            answer = await http.post("/stripe/webhook", content=body, headers={
+                "stripe-signature": f"t={at},v1={signed}"})
+            assert answer.status_code == 200, answer.text
+        # Read whole, and nothing in it is refused: only the video does not exist.
+        answer = await http.patch(f"/jobs/{uuid4()}/dossier", json=said, headers=token(account[0]))
+        assert answer.status_code == 404, answer.text
+
+
 async def test_a_whole_visit_asks_every_route_and_none_fails(
     application, db_pool, account, tmp_path
 ):

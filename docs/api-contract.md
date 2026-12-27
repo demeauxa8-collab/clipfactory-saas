@@ -401,6 +401,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `invalid_url` | 422 | source_url scheme/host not allowed |
 | `admin_required` | 403 | endpoint /admin/* without profiles.is_admin = true |
 | `rate_limit_exceeded` | 429 | per-user or per-IP slowapi limit hit |
+| `request_too_large` | 413 | body over 1 MB, on any route, refused before it is read |
 
 ---
 

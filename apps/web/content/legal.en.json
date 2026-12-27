@@ -542,6 +542,11 @@
                   "Google",
                   "Sign-in with a Google account, if you choose it",
                   "Google’s privacy policy applies to your Google account"
+                ],
+                [
+                  "YouTube (Google)",
+                  "Picture of the video whose link you paste: your browser fetches it from YouTube, which then sees your IP address",
+                  "Google’s privacy policy"
                 ]
               ]
             }
@@ -626,6 +631,11 @@
                 [
                   "Appearance cookie (“cf_app_theme”)",
                   "Remember the theme you chose for your signed-in area.",
+                  "One year"
+                ],
+                [
+                  "Language cookie (“cf_locale”)",
+                  "Keep, in your signed-in area, the language of the pages you read, when it is not your browser’s.",
                   "One year"
                 ],
                 [

@@ -94,6 +94,7 @@ export function EditForm({
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
+  const [wrong, setWrong] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const form = React.useRef<HTMLFormElement>(null);
   const focusFirst = () =>
@@ -118,11 +119,13 @@ export function EditForm({
       ref={form}
       noValidate
       className="space-y-4"
+      onChange={() => setWrong(null)}
       onSubmit={(event) => {
         event.preventDefault();
-        const wrong = check?.() ?? null;
-        setError(wrong);
-        if (wrong) focusFirst();
+        const reason = check?.() ?? null;
+        setWrong(reason);
+        setError(null);
+        if (reason) focusFirst();
         else void run(onSave);
       }}
       onKeyDown={(event) => {
@@ -131,6 +134,12 @@ export function EditForm({
         onClose(false);
       }}
     >
+      {/* Said above the field it is about, which takes the focus: beside the button, a phone has scrolled past it. */}
+      {wrong ? (
+        <p role="alert" className="text-[13px] text-destructive">
+          {wrong}
+        </p>
+      ) : null}
       {children}
       {error ? (
         <p role="alert" className="text-[13px] text-destructive">
