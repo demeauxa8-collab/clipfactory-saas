@@ -3,6 +3,7 @@
 import asyncio
 import json
 import random
+from contextlib import suppress
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ from app.pipeline.job_memory import JobMemory
 from app.pipeline.model_trace import initialize_trace
 from app.pipeline.v4 import door as doors
 from app.pipeline.v4 import run
+from app.pipeline.v4.asking import together
 from app.pipeline.v4.door import Away, Door
 from app.providers.base import LLMCallResult, ProviderError
 from app.settings import get_settings
@@ -321,6 +323,72 @@ def test_the_next_attempt_at_an_episode_asks_nobody_in_whatever_order_the_answer
     assert second.asked == 0 and 0.3 < known <= paid
     assert attempt(open_door, third) == clips and third.asked == 0
     assert ctx.analysis_cost_usd == pytest.approx(known)
+
+
+class Unpaid(Provider):
+    """Refuses question 0 at once, and answers the others after a moment."""
+
+    def __init__(self, moment=0.01):
+        super().__init__()
+        self.moment = moment
+
+    async def think_json(self, **question):
+        if question["user"] == "0":
+            self.asked.append(question)
+            raise failure(402)
+        await asyncio.sleep(self.moment)
+        return await super().think_json(**question)
+
+
+async def six(door):
+    """Six at once, each with a second question behind the first."""
+
+    async def one(n):
+        await door.editor(run.CUT, "the rules", str(n), "1a")
+        return await door.editor(run.TITLE, "the rules", f"then {n}", "1a")
+
+    return await together(*(one(n) for n in range(6)))
+
+
+def test_what_is_on_its_way_is_let_in_before_the_attempt_stops(open_door):
+    provider, back = Unpaid(), Provider()
+    with pytest.raises(Away) as stopped:
+        asyncio.run(six(open_door(provider)))
+    assert account_refused(stopped.value), "whoever says it, it is the refusal that stopped us"
+    assert sorted(q["user"] for q in provider.asked) == ["0", "1", "2", "3", "4", "5"]
+    asyncio.run(six(open_door(back)))
+    assert sorted(q["user"] for q in back.asked) == ["0", *(f"then {n}" for n in range(6))]
+
+
+def test_an_answer_that_never_comes_does_not_hold_the_attempt(open_door, monkeypatch):
+    monkeypatch.setattr(doors, "TIMEOUT", 0.05)
+    with pytest.raises(Away):
+        asyncio.run(asyncio.wait_for(six(open_door(Unpaid(moment=60))), 5))
+
+
+def test_every_attempt_goes_further_than_the_one_before(open_door, tmp_path):
+    """An account that pays for two questions at once, and an editor that sends eight."""
+
+    class Poor(Behind):
+        out = 0
+
+        async def think_json(self, **question):
+            if self.out == 2:
+                raise failure(402)
+            self.out += 1
+            try:
+                return await super().think_json(**question)
+            finally:
+                self.out -= 1
+
+    bought, clips = 0, None
+    while clips is None:
+        provider = Poor(1)
+        with suppress(Away):
+            clips = attempt(open_door, provider)
+        bought += provider.asked
+        assert bought == len(list((tmp_path / "memory").glob("*.json"))), "an answer was lost"
+    assert clips
 
 
 def silent_about_every_clip(texts, clip):
