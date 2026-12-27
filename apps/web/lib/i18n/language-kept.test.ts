@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { unstable_doesMiddlewareMatch as goesThrough } from "next/experimental/testing/server.js";
 import { NextRequest } from "next/server";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES } from "@/content/pages";
 import { localeOfPage } from "@/lib/i18n/config";
-import { middleware } from "@/middleware";
+import { config, middleware } from "@/middleware";
 
 const HOST = "www.clipsfactory.app";
 
@@ -51,4 +52,15 @@ test("nothing is kept when there is nothing to remember", async () => {
     ["a broken address", "/login", { from: "not an address", browser: "en" }],
   ] as const)
     assert.equal((await open(path, visit)).left, undefined, why);
+});
+
+test("a page that only shows the link to the sign-in page leaves nothing", () => {
+  const asked = (path: string, headers = {}) =>
+    goesThrough({ config, nextConfig: {}, url: `https://${HOST}${path}`, headers });
+  const ahead = { "next-router-prefetch": "1", rsc: "1" };
+  assert.ok(asked("/login") && asked("/login?next=/app", { rsc: "1" }), "somebody goes there");
+  assert.ok(!asked("/login", ahead) && !asked("/login?next=/app", ahead), "Next asks in advance");
+  for (const path of ["/app", "/app/billing", "/admin/users", "/auth/callback"])
+    assert.ok(asked(path) && asked(path, ahead), `${path} is checked either way`);
+  for (const path of ["/", "/en/pricing", "/guides/x", "/tarifs"]) assert.ok(!asked(path), path);
 });
