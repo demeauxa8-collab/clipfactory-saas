@@ -681,7 +681,7 @@
                 "Ajoute ton texte et mets le Short en ligne."
               ]
             },
-            "Ça ne marche pas avec une vidéo privée, non répertoriée ou revendiquée. La musique prise dans la bibliothèque YouTube ne suit pas.",
+            "Ça ne marche pas avec une vidéo privée, non répertoriée ou revendiquée. Et tu ne peux pas y mettre de son de la bibliothèque YouTube.",
             "Pas de bouton Remix ? Sur ordinateur, ouvre YouTube Studio, puis Contenu, ta vidéo, **Plus**, et autorise les utilisateurs à sampler ce contenu."
           ]
         },
@@ -768,7 +768,16 @@
           "id": "droits",
           "title": "Et la vidéo de quelqu’un d’autre ?",
           "blocks": [
-            "Un lien public n’est pas une autorisation. Un extrait de film, la vidéo d’un ami, le direct d’une autre chaîne : il te faut l’accord de la personne. La citer en légende ne le remplace pas."
+            {
+              "p": "Un lien public n’est pas une autorisation. Un extrait de film, la vidéo d’un ami, le direct d’une autre chaîne : il te faut l’accord de la personne. La citer en légende ne le remplace pas.",
+              "src": [
+                {
+                  "label": "Aide YouTube, le droit d’auteur",
+                  "href": "https://support.google.com/youtube/answer/2797449?hl=fr",
+                  "read": "2026-12-27"
+                }
+              ]
+            }
           ]
         },
         {
@@ -1298,7 +1307,7 @@
                 ],
                 [
                   "Les pays comptés",
-                  "Certaines fiches ne paient que les vues des États-Unis et du Canada, comme celle de [Sega](https://contentrewards.com/c/campaigns/aa0b3e29-0080-42c8-9e0d-a1cce1d3a738) le 24 décembre 2026. Avec un compte en français, tu travailles pour rien."
+                  "Certaines fiches ne paient que les vues des États-Unis et du Canada, comme celle de [Sega](https://contentrewards.com/c/campaigns/aa0b3e29-0080-42c8-9e0d-a1cce1d3a738) le 27 décembre 2026. Si ceux qui te regardent sont en France, tu travailles pour rien."
                 ],
                 [
                   "Les clippeurs",
@@ -1387,7 +1396,7 @@
           "blocks": [
             "Nous n’avons trouvé aucune moyenne publiée avec sa méthode. Quand on t’en donne une, demande d’où elle sort.",
             {
-              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues. Et dans la moitié des campagnes payées aux vues, il en faut environ 2 000 ou plus avant de toucher quoi que ce soit.",
+              "p": "Ce que Content Rewards publie, c’est l’état de ses campagnes. Le 23 décembre 2026, la moitié de celles réservées au clipping payaient 1,10 $ ou moins les mille vues. Et le 23 novembre, dans la moitié des campagnes payées aux vues, il en fallait environ 2 000 ou plus avant de toucher quoi que ce soit.",
               "src": [
                 {
                   "label": "Content Rewards, comment les clips sont payés",
@@ -1404,7 +1413,7 @@
           "title": "Ce que la loi te demande",
           "blocks": [
             {
-              "p": "Un clip payé, posté sur ton compte, c’est de la publicité, même avec deux cents abonnés. Écris « publicité » ou « collaboration commerciale » sur le post et nomme la marque. Sans cette mention, tu risques jusqu’à deux ans de prison et 300 000 € d’amende.",
+              "p": "Un clip payé, posté sur ton compte, c’est de la publicité, même avec deux cents abonnés. Écris « publicité » ou « collaboration commerciale » sur le post et nomme la marque. Sans cette mention, c’est une pratique commerciale trompeuse. Le maximum est de deux ans de prison et 300 000 € d’amende, et il monte encore pour ce qui est publié en ligne.",
               "src": [
                 {
                   "label": "economie.gouv.fr, suis-je influenceur ?",
@@ -1415,16 +1424,31 @@
                   "label": "economie.gouv.fr, mes devoirs",
                   "href": "https://www.economie.gouv.fr/influenceurs-quels-sont-mes-devoirs",
                   "read": "2026-12-24"
+                },
+                {
+                  "label": "service-public.gouv.fr, pratique commerciale trompeuse",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34344",
+                  "read": "2026-12-27"
                 }
               ]
             },
             {
-              "p": "Certains sujets sont interdits de publicité, entre autres les placements risqués, les abonnements à des pronostics sportifs et la nicotine. Pour la crypto, l’entreprise doit être autorisée par l’AMF. Pour les paris, le site doit être sur la liste des opérateurs agréés : faire la publicité d’un site illégal, c’est 100 000 € d’amende.",
+              "p": "Certains sujets sont interdits de publicité, entre autres les placements risqués, les abonnements à des pronostics sportifs et la nicotine. Pour la crypto, l’entreprise doit être sur la liste blanche de l’AMF. Pour les paris, le site doit être sur la liste des opérateurs agréés, et la plateforme où tu postes doit bloquer les moins de 18 ans. Faire la publicité d’un site illégal, c’est jusqu’à 100 000 € d’amende.",
               "src": [
                 {
                   "label": "Autorité nationale des jeux, opérateurs agréés",
                   "href": "https://anj.fr/offre-de-jeu-et-marche/operateurs-agrees",
                   "read": "2026-12-24"
+                },
+                {
+                  "label": "Autorité nationale des jeux, publicité pour un site illégal",
+                  "href": "https://anj.fr/promotion-dune-offre-de-jeux-dargent-illegale-blocage-du-site-polymarket",
+                  "read": "2026-12-27"
+                },
+                {
+                  "label": "ARPP, recommandation crypto-actifs",
+                  "href": "https://www.arpp.org/nous-consulter/regles/regles-de-deontologie/recommandation-crypto-actifs-v3/",
+                  "read": "2026-12-27"
                 }
               ]
             },
@@ -1435,6 +1459,11 @@
                   "label": "impots.gouv.fr",
                   "href": "https://www.impots.gouv.fr/revenus-de-plateformes-collaboratives-0",
                   "read": "2026-12-24"
+                },
+                {
+                  "label": "service-public.gouv.fr, revenu accessoire",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F31725",
+                  "read": "2026-12-27"
                 }
               ]
             }

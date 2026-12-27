@@ -496,7 +496,7 @@
                   "cells": [
                     "La minute de vidéo envoyée",
                     "Pareil : la durée de la source décide.",
-                    "Sans filigrane, en 720p"
+                    "Avec un filigrane, en 720p. Un projet disparaît au bout de 3 jours"
                   ]
                 },
                 {
@@ -504,7 +504,7 @@
                   "cells": [
                     "Le clip",
                     "La durée de la vidéo ne consomme rien. Chaque clip généré compte, posté ou pas.",
-                    "Pour télécharger, il faut un forfait"
+                    "Il faut un forfait dès le premier clip, remboursable le premier mois"
                   ]
                 },
                 {
@@ -512,7 +512,7 @@
                   "cells": [
                     "Des crédits par vidéo",
                     "Le forfait Starter contient 15 vidéos à sous-titrer, ou 5 longues vidéos à découper.",
-                    "Essai sans carte"
+                    "Gratuit, sans carte : 5 vidéos sous-titrées par mois, avec un filigrane"
                   ]
                 },
                 {
@@ -525,7 +525,7 @@
                   ]
                 }
               ],
-              "foot": "Lu sur les pages de prix officielles les 24 et 25 décembre 2026. Ces offres bougent souvent : ouvre la page avant de payer. ClipFactory est notre outil, les quatre autres n’ont aucun lien avec nous."
+              "foot": "Lu sur les pages officielles les 24, 25 et 27 décembre 2026. Ces offres bougent souvent : ouvre la page avant de payer. ClipFactory est notre outil, les quatre autres n’ont aucun lien avec nous."
             }
           }
         ]
@@ -543,7 +543,7 @@
               ],
               [
                 "Des lives de plusieurs heures",
-                "Klap prend 3 heures au plus, Vizard 10 heures avec un forfait payant. Les deux lisent un lien Twitch"
+                "Klap prend 3 heures au plus, OpusClip 10 heures, et Vizard 10 heures avec un forfait payant. Les trois lisent un lien Twitch, OpusClip avec son forfait Pro"
               ],
               [
                 "Des clips déjà coupés, à sous-titrer",
@@ -555,12 +555,12 @@
               ],
               [
                 "Deux clips par semaine, de vidéos que tu connais",
-                "CapCut, Premiere ou DaVinci. Tu choisis chaque coupe, et ça ne te coûte que du temps. On te montre [comment recadrer](/guides/transformer-une-video-youtube-en-shorts) et [où couper dans un podcast](/guides/clipper-un-podcast)"
+                "CapCut ou DaVinci, en version gratuite. Tu choisis chaque coupe, et ça ne te coûte que du temps. Premiere marche aussi, mais sur ordinateur c’est un abonnement. On te montre [comment recadrer](/guides/transformer-une-video-youtube-en-shorts) et [où couper dans un podcast](/guides/clipper-un-podcast)"
               ]
             ]
           },
           {
-            "note": "Limites lues le 25 décembre 2026 chez [Klap](https://klap.app/how-it-works), [Vizard](https://vizard.ai/pricing) et [Submagic](https://care.submagic.co/en/article/what-is-the-size-and-video-length-limit-for-each-video-in-submagic-gl84of/)."
+            "note": "Limites lues le 27 décembre 2026 chez [Klap](https://klap.app/how-it-works), [Vizard](https://vizard.ai/pricing), [OpusClip](https://help.opus.pro/docs/article/video-length) et [Submagic](https://care.submagic.co/en/article/what-is-the-size-and-video-length-limit-for-each-video-in-submagic-gl84of/)."
           },
           "Un outil de clipping devient intéressant le jour où tu passes plus de temps à chercher le passage qu’à le monter.",
           {
