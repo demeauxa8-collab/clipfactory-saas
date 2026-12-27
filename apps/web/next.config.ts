@@ -38,6 +38,10 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: "/api/backend/:path*", destination: `${apiOrigin}/:path*` }];
   },
+  async redirects() {
+    // Links shared before the pictures moved to public/media/share still ask for this one.
+    return [{ source: "/opengraph-image", destination: "/media/share/clipfactory.jpg", permanent: true }];
+  },
   async headers() {
     return [
       {

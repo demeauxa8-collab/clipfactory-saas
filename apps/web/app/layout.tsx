@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { SITE } from "@/lib/site";
 import { getLanding } from "@/content";
+import { SITE_IMAGE } from "@/lib/page-metadata";
 import { Analytics } from "@/components/analytics";
 import "./globals.css";
 import "./product.css";
@@ -16,7 +17,7 @@ const inter = Inter({
 
 // What a page without its own texts says: the home's, in French, the master language.
 const home = getLanding("fr").meta;
-const shareImage = { url: "/opengraph-image", width: 1200, height: 630, alt: SITE.name };
+const shareImage = SITE_IMAGE.fr;
 
 export const metadata: Metadata = {
   other: { google: "notranslate" },
