@@ -382,8 +382,8 @@ export const fr = {
     },
     upgrade: {
       title: {
-        one: "Ton clip est prêt. {{#payments}}Télécharge-le avec Starter.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt.{{/payments}}",
-        other: "Tes clips sont prêts. {{#payments}}Télécharge-les avec Starter.{{/payments}}{{^payments}}Le téléchargement ouvre bientôt.{{/payments}}",
+        one: "Ton clip est prêt. {{#payments}}Télécharge-le avec Starter.{{/payments}}{{^payments}}Le\u00a0téléchargement ouvre bientôt.{{/payments}}",
+        other: "Tes clips sont prêts. {{#payments}}Télécharge-les avec Starter.{{/payments}}{{^payments}}Le\u00a0téléchargement ouvre bientôt.{{/payments}}",
       },
       body: {
         one: "Tu le regardes en entier ici, gratuitement. Le fichier est déjà monté, sans notre nom : il se télécharge {{#payments}}dès que le paiement est passé{{/payments}}{{^payments}}avec Starter, dès son ouverture{{/payments}}.",
@@ -589,7 +589,8 @@ export const fr = {
       busy: "{{#payments}}Ouverture…{{/payments}}{{^payments}}Un instant…{{/payments}}",
       // The line a customer leaves us, then what they read once it has arrived.
       wish: "Préviens-moi quand {plan} ouvre.",
-      noted: "C'est noté. On t'écrit à l'adresse de ton compte dès l'ouverture.",
+      noted: "C'est noté.",
+      notedHow: "On t'écrit à l'adresse de ton compte dès l'ouverture.",
     },
     manage: {
       busy: "Ouverture…",
