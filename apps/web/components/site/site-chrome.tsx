@@ -29,6 +29,8 @@ import { SITE } from "@/lib/site";
 
 import kit from "./page-kit.module.css";
 import { PageLanguage } from "./page-language";
+import { StartBar } from "./start-bar";
+import { StartField } from "./start-field";
 
 export { pageMetadata, siteMetadata } from "@/lib/page-metadata";
 
@@ -126,16 +128,7 @@ function SiteClosing({ locale }: { locale: SiteLocale }) {
   return (
     <section className={story.closingSection} aria-labelledby="closing-title">
       <h2 id="closing-title">{closing.title}</h2>
-      <div className={story.closingAction}>
-        <p>
-          <strong>{closing.price}</strong>
-          <span>{closing.perMonth}</span>
-        </p>
-        <Link href={href(START_URL)}>
-          {closing.cta}
-        </Link>
-        <small>{closing.note}</small>
-      </div>
+      <StartField locale={locale} />
     </section>
   );
 }
@@ -149,7 +142,7 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
     </Link>
   );
   return (
-    <footer className={story.footer} aria-label={landing.footer.aria}>
+    <footer className={story.footer} aria-label={landing.footer.aria} data-start="">
       <Link href={href(SITE_ROUTES.home[locale])} aria-label={landing.nav.home}>
         <span className={story.wordmark}>
           <span className={story.wordmarkIcon} aria-hidden="true">
@@ -209,6 +202,7 @@ export function SitePage({
   locale,
   routeKey,
   switchHref,
+  closing = true,
   children,
 }: {
   locale: SiteLocale;
@@ -216,9 +210,12 @@ export function SitePage({
   routeKey?: SiteRouteKey;
   /** Target of the language switch for pages without a twin. */
   switchHref?: string;
+  /** False on a page that already asks for the link higher up: the same field twice is once too many. */
+  closing?: boolean;
   children: React.ReactNode;
 }) {
   const pages = getPages(locale);
+  const legal = LEGAL_ROUTE_KEYS.some((key) => key === routeKey);
   const crumb = routeKey && routeKey in pages.nav ? pages.nav[routeKey as keyof typeof pages.nav] : null;
   return (
     <div className={`${hero.page} ${kit.page}`} data-site="" lang={locale}>
@@ -235,9 +232,10 @@ export function SitePage({
       <SiteHeader locale={locale} routeKey={routeKey} switchHref={switchHref} />
       <div className={story.rest}>
         <main id="main-content">{children}</main>
-        <SiteClosing locale={locale} />
+        {closing ? <SiteClosing locale={locale} /> : null}
         <SiteFooter locale={locale} />
       </div>
+      {legal ? null : <StartBar copy={getLandingJson(locale).start} />}
     </div>
   );
 }

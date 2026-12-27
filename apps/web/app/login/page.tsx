@@ -6,6 +6,7 @@ import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { ProductMark } from "@/components/product/product-primitives";
 import { LIVE } from "@/content/launch";
 import { SITE_ROUTES } from "@/content/pages";
+import { pageAfterSignIn, videoWaiting } from "@/lib/auth/redirect";
 import { I18nProvider } from "@/lib/i18n/client";
 import { Rich } from "@/lib/i18n/rich";
 import { getI18n } from "@/lib/i18n/server";
@@ -40,9 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string; auth?: string }>;
+  searchParams: Promise<{ next?: string; video?: string; error?: string; auth?: string }>;
 }) {
   const [query, { locale, t }, store] = await Promise.all([searchParams, getI18n(), cookies()]);
+  const next = pageAfterSignIn(query);
   const legalPage = (page: "terms" | "sales" | "privacy") => (
     <Link
       href={SITE_ROUTES[page][locale]}
@@ -77,7 +79,8 @@ export default async function LoginPage({
         <div className="mx-auto flex w-full max-w-[424px] flex-1 flex-col justify-center px-5 pt-6 pb-10 lg:max-w-[392px] lg:pb-20">
           <I18nProvider locale={locale}>
             <LoginForm
-              searchParams={query}
+              searchParams={{ ...query, next }}
+              video={videoWaiting(next)}
               lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
               legal={
                 <Rich

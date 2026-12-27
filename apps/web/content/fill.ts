@@ -126,12 +126,14 @@ const trialWords = (clips: number, minutes: string, locale: SiteLocale): Facts =
     ? {
         trialCount: clips > 1 ? `${clips} clips` : "1 clip",
         trialSeen: clips > 1 ? `Tu les vois en entier, avec notre nom sur l’image` : "Tu le vois en entier, avec notre nom sur l’image",
+        trialWatch: clips > 1 ? "Tu les regardes en entier, avec notre nom sur l’image." : "Tu le regardes en entier, avec notre nom sur l’image.",
         trialOffer: clips > 1 ? `${clips} clips offerts, sans carte` : "Un clip offert, sans carte",
         trialLine: clips > 1 ? `Les ${clips} premiers clips sont offerts, sans carte, sur une vidéo de ${minutes} au plus.` : `Le premier clip est offert, sans carte, sur une vidéo de ${minutes} au plus.`,
       }
     : {
         trialCount: clips > 1 ? `${clips} clips` : "1 clip",
         trialSeen: clips > 1 ? "You watch them in full, with our name on the picture" : "You watch it in full, with our name on the picture",
+        trialWatch: clips > 1 ? "Watch them in full, with our name on the picture." : "Watch it in full, with our name on the picture.",
         trialOffer: clips > 1 ? `${clips} free clips, no card` : "One free clip, no card",
         trialLine: clips > 1 ? `Your first ${clips} clips are free, no card needed, on a video of ${minutes} at most.` : `Your first clip is free, no card needed, on a video of ${minutes} at most.`,
       };

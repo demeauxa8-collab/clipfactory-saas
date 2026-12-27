@@ -11,7 +11,7 @@
     "campaigns": "Campagnes",
     "pricing": "Tarifs",
     "signIn": "Se connecter",
-    "start": "Créer un clip",
+    "start": "Créer mon clip",
     "switchLabel": "English",
     "switchCode": "EN",
     "menuOpen": "Ouvrir le menu",
@@ -20,23 +20,29 @@
     "menuAria": "Navigation mobile"
   },
   "hero": {
-    "chip": "Monteur IA",
-    "chipNote": "Exemple d’analyse",
     "title": "Un lien. Le montage d’un pro.",
     "titleA": "Un lien.",
     "titleB": "Le montage d’un pro.",
-    "body": "ClipFactory {{#autoCampaign}}regarde{{/autoCampaign}}{{^autoCampaign}}écoute{{/autoCampaign}} ta vidéo en entier, choisit les moments qui servent ta campagne et te rend des clips verticaux, cadrés et sous-titrés. Fais glisser la bande : tu vois ce qu’il voit.",
-    "primary": "Créer mon premier clip",
-    "secondary": "Voir le montage",
+    "body": "ClipFactory {{#autoCampaign}}regarde{{/autoCampaign}}{{^autoCampaign}}écoute{{/autoCampaign}} ta vidéo en entier, choisit les moments forts et te rend des clips verticaux, montés et sous-titrés.",
     "sourceAlt": "Deux animateurs enregistrent un podcast face à face, micros sur bras et casques, dans un studio vitré.",
     "frameLabel": "9:16 · Cadrage auto",
     "candidate": "moment {n} sur 3",
     "reasonEyebrow": "Moment le plus proche",
     "dragHint": "Fais glisser dans le cadre"
   },
+  "start": {
+    "label": "Le lien de ta vidéo YouTube",
+    "longest": "{{#trial}}{{trialLongest}}{{/trial}}{{^trial}}{{starterLongest}}{{/trial}} au plus",
+    "placeholder": "youtube.com/watch?v=…",
+    "button": "Créer mon clip",
+    "wrong": "Ce n’est pas le lien d’une vidéo YouTube. Ouvre la vidéo et copie son adresse : une chaîne ou une playlist ne marche pas.",
+    "twitch": "On ne lit pas encore Twitch. Mets ton replay sur YouTube, puis colle son lien ici.",
+    "offer": "{{#trial}}{{trialOffer}}.{{/trial}}{{^trial}}{{starterClips}} clips par mois, {{starterPrice}}.{{/trial}}",
+    "terms": "{{#trial}}{{trialWatch}} Pour télécharger : {{starterPrice}} par mois, {{starterClips}} clips, et tu arrêtes quand tu veux.{{/trial}}{{^trial}}Sans filigrane, et tu arrêtes quand tu veux.{{/trial}}"
+  },
   "timeline": {
     "file": "episode-42.mp4",
-    "meta": "18:42 · vidéo source",
+    "meta": "Exemple · 18:42",
     "aria": "Parcourir la vidéo source",
     "hint": "Fais glisser la bande pour parcourir la vidéo",
     "frame": "Image {n} / 6",
@@ -352,7 +358,7 @@
         "price": "0 €",
         "period": "{{trialCount}}",
         "summary": "Pour juger sur ta propre vidéo",
-        "cta": "Essayer sur ma vidéo",
+        "cta": "Créer mon clip",
         "features": [
           "{{trialCount}}{{#twoVersions}}, monté en deux versions{{/twoVersions}}",
           "{{trialSeen}}",
@@ -373,7 +379,7 @@
         "badge": "Ouvert",
         "price": "{{starterPrice}}",
         "period": "/ mois",
-        "summary": "Pour poster {{starterRhythm}}",
+        "summary": "{{#pricePerClip}}{{starterPerClip}} le clip. {{/pricePerClip}}Pour poster {{starterRhythm}}",
         "cta": "Choisir Starter",
         "features": [
           "{{starterClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
@@ -393,7 +399,7 @@
         "badge": "{{#proOpen}}Ouvert{{/proOpen}}{{^proOpen}}Bientôt{{/proOpen}}",
         "price": "{{proPrice}}",
         "period": "/ mois",
-        "summary": "Pour poster {{proRhythm}}",
+        "summary": "{{#pricePerClip}}{{proPerClip}} le clip. {{/pricePerClip}}Pour poster {{proRhythm}}",
         "cta": "{{#proOpen}}Choisir Pro{{/proOpen}}{{^proOpen}}Pas encore ouvert{{/proOpen}}",
         "features": [
           "{{proClips}} clips par mois{{#twoVersions}}, chacun en deux versions{{/twoVersions}}",
@@ -433,7 +439,15 @@
     "items": [
       {
         "q": "Quelles vidéos puis-je utiliser ?",
-        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. Avec Starter, une vidéo dure {{starterLongest}} au plus. L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{trialLongest}} au plus pour l’essai, {{starterLongest}} au plus avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+      },
+      {
+        "q": "{{#trial}}L’essai est-il vraiment gratuit ?{{/trial}}",
+        "a": "Oui, et on ne te demande aucune carte bancaire. {{trialWatch}} S’il te plaît, tu prends un plan et tu télécharges le même clip, sans notre nom."
+      },
+      {
+        "q": "En combien de temps est-ce prêt ?",
+        "a": "Compte une vingtaine de minutes, plus s’il y a du monde devant toi. Tu peux fermer la page : tes clips t’attendent dans ton espace."
       },
       {
         "q": "{{#twoVersions}}Pourquoi deux versions du même clip ?{{/twoVersions}}",
@@ -448,6 +462,10 @@
         "a": "Un clip est décompté une fois livré{{#twoVersions}}, et ses deux versions comptent pour un seul{{/twoVersions}}. Starter en donne {{starterClips}} par mois pour {{starterPrice}}. {{#proOpen}}Pro en donne {{proClips}} pour {{proPrice}}.{{/proOpen}}{{^proOpen}}Le plan Pro, prévu à {{proPrice}} pour {{proClips}} clips, n’est pas encore ouvert.{{/proOpen}}"
       },
       {
+        "q": "Puis-je arrêter quand je veux ?",
+        "a": "Oui, depuis ton espace, sans nous écrire. Tu gardes ton plan jusqu’à la fin du mois payé, et tes clips restent là après."
+      },
+      {
         "q": "Que contient le fichier livré ?",
         "a": "Un MP4 vertical de 1080 × 1920, avec les sous-titres incrustés et sans filigrane.{{#topTexts}} ClipFactory te propose aussi des titres pour le haut du clip : tu copies celui qui te plaît.{{/topTexts}}"
       },
@@ -458,11 +476,7 @@
     ]
   },
   "closing": {
-    "title": "Fais le clip que tu peux défendre.",
-    "price": "{{starterPrice}}",
-    "perMonth": "par mois, {{starterClips}} clips",
-    "cta": "Créer mon premier clip",
-    "note": "{{#trial}}{{trialLine}}{{/trial}}{{^trial}}Un lien YouTube suffit. Sans filigrane.{{/trial}}"
+    "title": "Ton prochain clip est déjà dans ta vidéo."
   },
   "footer": {
     "aria": "Pied de page",
