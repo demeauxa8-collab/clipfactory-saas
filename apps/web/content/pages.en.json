@@ -358,7 +358,7 @@
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}What if I stream on Twitch?{{/twitchLinks}}",
-            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Is your stream too long? Make a Twitch highlight of the best part, and export that."
+            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Past 15 minutes, YouTube asks you to verify your account first. Don’t wait: Twitch deletes replays after 7 days, 14 for Affiliates. Is your stream too long? Make a Twitch highlight of the best part, and export that."
           },
           {
             "id": "languages",
