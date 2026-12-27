@@ -124,7 +124,8 @@ export const en: Messages = {
       brief: {
         title: "Brief",
         lead: "What ClipFactory reads before choosing passages.",
-        allEmpty: "The brief is empty: passages are chosen without knowing who they are for.",
+        allEmpty:
+          "{{#autoCampaign}}Nothing written yet. For each video, we find out who speaks and who the clips are for, and you can correct it on its page.{{/autoCampaign}}{{^autoCampaign}}The brief is empty: passages are chosen without knowing who they are for.{{/autoCampaign}}",
       },
     },
     launch: {

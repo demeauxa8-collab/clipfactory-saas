@@ -124,7 +124,8 @@ export const fr = {
       brief: {
         title: "Brief",
         lead: "Ce que ClipFactory lit avant de choisir les passages.",
-        allEmpty: "Le brief est vide : les passages sont choisis sans savoir pour qui.",
+        allEmpty:
+          "{{#autoCampaign}}Rien d'écrit pour l'instant. Pour chaque vidéo, on cherche qui parle et à qui les clips s'adressent, et tu peux corriger sur sa page.{{/autoCampaign}}{{^autoCampaign}}Le brief est vide : les passages sont choisis sans savoir pour qui.{{/autoCampaign}}",
       },
     },
     launch: {
