@@ -375,6 +375,15 @@ def test_a_sound_nobody_could_read_is_said(tool, monkeypatch):
     assert [row["event"] for row in said] == ["shot_plans.no_sound"]
 
 
+def test_pictures_macos_gave_up_reading_are_said_and_the_rest_is_kept(tool, monkeypatch):
+    minute = [(0.0, 60.0)]
+    report = json.loads(json.dumps(tool.show.report(minute)))
+    monkeypatch.setattr(tool.show, "report", lambda *_: report | {"unread": 3})
+    with capture_logs() as said:
+        assert asyncio.run(shot_plans._measured(tool.source, minute, 6, 20)) == report
+    assert [(row["event"], row["pictures"]) for row in said] == [("shot_plans.unread", 3)]
+
+
 def test_a_tool_that_fails_says_why(tool, monkeypatch):
     async def broken(command, timeout_seconds):
         return 1, "", "facemap: cannot read the video file\n"

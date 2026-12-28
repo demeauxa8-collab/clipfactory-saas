@@ -146,6 +146,7 @@ struct Report: Encodable {
     let decoder: String
     let width: Int
     let height: Int
+    let unread: Int          // pictures macOS gave up reading
     let windows: [WindowReport]
 }
 
@@ -733,9 +734,20 @@ struct MeltSeries {
 
 // MARK: - Faces
 
+/// Whether macOS still reads what is written in a picture. On a loaded machine it gives up after
+/// long seconds (CRImageReaderError), once or every time: past three pictures, no more is asked.
+final class Reader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var unread: Int { lock.withLock { count } }
+    var answers: Bool { unread < 3 }
+    func gaveUp() { lock.withLock { count += 1 } }
+}
+
 /// Runs Vision on several pictures at once and keeps the results by time.
 final class FaceFinder: @unchecked Sendable {
     private let orientation: CGImagePropertyOrientation
+    private let reader: Reader
     private let queue = DispatchQueue(label: "faces", attributes: .concurrent)
     private let slots = DispatchSemaphore(value: detectionsInFlight)
     private let group = DispatchGroup()
@@ -743,7 +755,10 @@ final class FaceFinder: @unchecked Sendable {
     private var samples: [Sample] = []
     private var failure: Error?
 
-    init(orientation: CGImagePropertyOrientation) { self.orientation = orientation }
+    init(orientation: CGImagePropertyOrientation, reader: Reader = Reader()) {
+        self.orientation = orientation
+        self.reader = reader
+    }
 
     /// ``trail`` holds the few pictures before this one, in the same shot.
     func find(
@@ -793,12 +808,21 @@ final class FaceFinder: @unchecked Sendable {
         text.usesLanguageCorrection = false
         var requests: [VNRequest] = [request]
         if wanted.hands { requests.append(hands) }
-        if wanted.text { requests.append(text) }
+        var reads = wanted.text && reader.answers
+        if reads { requests.append(text) }
         let outline = VNGeneratePersonSegmentationRequest()
         outline.qualityLevel = .balanced
         outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
         if wanted.heads { requests.append(outline) }
-        try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
+        func ask(_ requests: [VNRequest]) throws {
+            try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
+        }
+        do { try ask(requests) } catch where reads {
+            // A picture that is not read is worth more than a whole video that is not seen.
+            reads = false
+            reader.gaveUp()
+            try ask(requests.filter { $0 !== text })
+        }
         var size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
         if [.left, .right].contains(orientation) { size = CGSize(width: size.height, height: size.width) }
         let found = request.results ?? []
@@ -826,7 +850,7 @@ final class FaceFinder: @unchecked Sendable {
         var sample = Sample(ms: milliseconds(picture.time), faces: faces)
         if upright { sample.detail = detail(of: pixels, in: [0, 0, 1, 1])?.detail }
         if wanted.hands { sample.hands = (hands.results ?? []).compactMap(hand) }
-        if wanted.text {
+        if reads {
             sample.text = (text.results ?? []).compactMap { line in
                 guard let read = line.topCandidates(1).first else { return nil }
                 let box = line.boundingBox
@@ -1143,11 +1167,11 @@ let textDelay = 0.4, firstTextGap = 2.0
 
 func survey(
     _ windows: [Window], of source: PictureSource, options: Options, voice: (Window) -> [[Double]]
-) throws -> ([WindowReport], CGSize) {
+) throws -> Report {
     var size = CGSize.zero
-    let fps = options.fps
+    let fps = options.fps, reader = Reader()
     let reports = try windows.map { window -> WindowReport in
-        let finder = FaceFinder(orientation: source.orientation)
+        let finder = FaceFinder(orientation: source.orientation, reader: reader)
         var series = ChangeSeries(), melts = MeltSeries(), melting = false
         var previous: (picture: Picture, print: Thumbprint, looked: Bool)?
         var tick = 0
@@ -1217,7 +1241,8 @@ func survey(
     if [.left, .right].contains(source.orientation) {
         size = CGSize(width: size.height, height: size.width)
     }
-    return (reports, size)
+    return Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
+                  unread: reader.unread, windows: reports)
 }
 
 /// Looks for a face in an empty picture: loads the models as a real run does.
@@ -1327,20 +1352,14 @@ do {
     if options.decoder != "ffmpeg" {
         do {
             let source = try await AssetSource(path: options.video)
-            let (windows, size) = try survey(
-                options.windows, of: source, options: options, voice: voice)
-            report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
-                            windows: windows)
+            report = try survey(options.windows, of: source, options: options, voice: voice)
         } catch where options.decoder == "auto" {
             FileHandle.standardError.write(Data("avfoundation: \(reason(error)), using ffmpeg\n".utf8))
         }
     }
     if report == nil {
         let source = PipedSource(path: options.video, ffmpeg: options.ffmpeg)
-        let (windows, size) = try survey(
-                options.windows, of: source, options: options, voice: voice)
-        report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
-                        windows: windows)
+        report = try survey(options.windows, of: source, options: options, voice: voice)
     }
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]

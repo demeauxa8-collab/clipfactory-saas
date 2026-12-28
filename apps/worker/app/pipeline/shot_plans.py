@@ -431,7 +431,10 @@ async def _measured(
     if code:
         reason = errors.strip().splitlines()[-1] if errors.strip() else f"exit {code}"
         raise RuntimeError(f"the face tool failed: {reason[:200]}")
-    return json.loads(answer)
+    report = json.loads(answer)
+    if unread := report.pop("unread", 0):  # the titles of these clips may cover something written
+        log.warning("shot_plans.unread", pictures=unread, seconds=round(seconds))
+    return report
 
 
 def _closer(whole: dict[str, Any], close: dict[str, Any]) -> dict[str, Any]:
