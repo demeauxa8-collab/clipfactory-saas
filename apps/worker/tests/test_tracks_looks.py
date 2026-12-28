@@ -3,7 +3,7 @@
 import math
 import random
 import shutil
-from dataclasses import fields
+from dataclasses import fields, replace
 from functools import reduce
 from itertools import accumulate, combinations, pairwise, product
 
@@ -12,9 +12,9 @@ from PIL import Image, ImageChops, ImageFilter
 
 from app.pipeline.tracks import TimelineRefused, blocks, render_timeline
 from app.pipeline.tracks.blocks import Setting, set_in, spelled
-from app.pipeline.tracks.lettering import BLACK, UNDER, WHITE, YELLOW, font, line, width
+from app.pipeline.tracks.lettering import BLACK, EDGED, UNDER, WHITE, YELLOW, font, line, width
 from app.pipeline.tracks.looks import INK, LOOKS, Writing, contrast, palette
-from app.pipeline.tracks.pictures import Source
+from app.pipeline.tracks.pictures import GROUND, Source
 from app.pipeline.tracks.texts import Text, draw, seen, text_layer, written
 from app.pipeline.tracks.timeline import read_timeline
 from tests.tracks_source import FPS, clip, frames_of, make_source, picture
@@ -595,6 +595,79 @@ def test_a_title_and_a_count_are_both_off_the_face(look, brows):
     assert texts["title"].setting.size >= 44 and texts["count"].setting.size >= 60
 
 
+# --- what lies under the letters ---------------------------------------------------------------
+
+
+def printed(*heights) -> Image.Image:
+    """A small copy of a dark jumper, with letters printed on it between some heights of the
+    screen."""
+    copy = Image.new("L", GROUND, 60)
+    for (top, bottom), x in product(heights, range(0, GROUND[0], 10)):
+        copy.paste(230, (x, top // 4, x + 3, bottom // 4))
+    return copy
+
+
+PLAIN, CHEST = printed(), printed((1300, 1440))
+
+
+def closed(text: Text) -> bool:
+    """Whether there is black all around its letters, and not only where their shadow falls."""
+    layer = draw([text], [(0, text.phase(text.last - 1))])
+    letters = inked(text, layer)
+    around = ImageChops.subtract(letters.filter(ImageFilter.MaxFilter(5)),
+                                 letters.filter(ImageFilter.MaxFilter(3)))
+    white = Image.new("L", layer.size, 255)
+    return Image.composite(layer.getchannel("A"), white, around).getextrema()[0] > 180
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_letters_over_other_letters_have_a_thin_black_edge(look):
+    """Those that stand on nothing. A label and a strip of paper are a ground already. None moves,
+    and none changes size."""
+    timeline, usual = dressed(look, captions=[*WORDS, NOTE, COUNT])
+    things = written(timeline, ground=lambda frame: printed((0, HEIGHT)))
+    assert {text.kind for text in things} == {"caption", "note", "count"}
+    for before, text in zip(usual, things, strict=True):
+        if look == "brut" or text.kind == "note":
+            assert closed(text) and not closed(before)
+            assert text == replace(before, writing=replace(before.writing, shadow=EDGED))
+        else:
+            assert text == before
+
+
+def test_the_words_of_a_picture_are_all_written_the_same_way():
+    """One of them over other letters is enough, for its picture and for no other. A word that
+    goes over a cut is in both."""
+    pictures = [picture(0, 1000, 0), picture(1000, 1900, 0), picture(1900, 3000, 0)]
+    timeline, usual = dressed("brut", 3000, pictures, captions=saying(
+        [*"abcdefghijkl"], each=250, together=1))
+
+    def edged(copies) -> str:
+        things = written(timeline, ground=copies.__getitem__)
+        assert all(text == before for text, before in zip(things, usual, strict=True)
+                   if text.writing.shadow == UNDER)
+        return "".join(text.lines[0] for text in things if text.writing.shadow == EDGED)
+
+    # Under the second word. Then higher than the words, all along.
+    assert edged([PLAIN] * 6 + [CHEST] * 8 + [PLAIN] * 61) == "abcd"
+    assert edged([printed((300, 1250))] * 75) == ""
+    assert edged([PLAIN] * 60 + [CHEST] * 15) == "hijkl"
+
+
+def half_dark(dark: int, light: int) -> Image.Image:
+    copy = Image.new("L", GROUND, light)
+    copy.paste(dark, (0, 0, GROUND[0] // 2, GROUND[1]))
+    return copy
+
+
+@pytest.mark.parametrize("ground", [
+    None, Image.new("L", GROUND, 250), half_dark(20, 250), Image.radial_gradient("L").resize(GROUND)
+], ids=["unknown", "a white wall", "somebody before a window", "folds"])
+def test_a_ground_where_nothing_is_printed_changes_nothing(ground):
+    timeline, usual = dressed("brut", captions=[*WORDS, NOTE, COUNT], bands=[TITLE])
+    assert written(timeline, ground=lambda frame: ground) == usual
+
+
 @pytest.mark.parametrize("accent", [None, "#2B2BD8"])
 @pytest.mark.parametrize("look", LOOKS)
 def test_the_note_is_yellow_and_under_the_words_whatever_the_look(look, accent):
@@ -860,6 +933,13 @@ def test_any_colour_of_a_campaign_can_be_read(look):
                 assert contrast(INK, colours(writing.marker.colour)) >= 7, colour
 
 
+def inked(text: Text, layer: Image.Image) -> Image.Image:
+    """Where a layer has the letters of a text."""
+    ink = Image.new("RGBA", layer.size, (*text.colours(text.writing.colour), 255))
+    apart = ImageChops.difference(layer, ink)
+    return reduce(ImageChops.lighter, apart.split()).point(lambda v: 0 if v else 255)
+
+
 def reads(text: Text, ground) -> float:
     """The contrast of its letters with what is right around them, from 2 to 6 pixels away."""
     top, bottom = box(text)
@@ -867,9 +947,7 @@ def reads(text: Text, ground) -> float:
         (0, round(top) - 9, WIDTH, round(bottom) + 9))
     scene = Image.new("RGBA", layer.size, (*ground, 255))
     scene.alpha_composite(layer)
-    ink = text.colours(text.writing.colour)
-    apart = ImageChops.difference(layer, Image.new("RGBA", layer.size, (*ink, 255)))
-    letters = reduce(ImageChops.lighter, apart.split()).point(lambda v: 0 if v else 255)
+    ink, letters = text.colours(text.writing.colour), inked(text, layer)
     scene.putalpha(ImageChops.subtract(letters.filter(ImageFilter.MaxFilter(13)),
                                        letters.filter(ImageFilter.MaxFilter(5))))
     around = [(n, contrast(colour, BLACK)) for n, (*colour, seen) in scene.getcolors(1 << 21)

@@ -6,7 +6,8 @@ decoders of a 4K file in one process is what filled the memory. A piece comes ou
 only the last pass compresses.
 
 A command can also give back small copies of what it read: the frames are decoded already, and
-cameras.py finds in them what does not belong to the picture.
+cameras.py finds in them what does not belong to the picture. And it always leaves some of what it
+has drawn next to the piece, for whoever writes over it: ``ground`` reads them.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+from PIL import Image
 
 from ..edl_render import COMPARED_SIDE
 from ..ffmpeg import FFmpegError, _run, time_limit
@@ -44,6 +47,9 @@ _SMALLER, _BLUR, _LIGHT = 16, 4, 0.45
 # Half the work of a lossless H.264, to write and to read, for the same pixels.
 LOSSLESS = ("-c:v", "utvideo", "-pred", "left", "-pix_fmt", "yuv420p")
 PIECE = ".nut"
+# What lies under the texts: a grey copy of one frame in so many, four times smaller than the
+# screen. A stroke of a printed letter is still three points wide.
+GROUND, GROUND_EVERY, _GROUND = (WIDTH // 4, HEIGHT // 4), 5, ".grey"
 BT709 = ("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
          "-color_range", "tv")
 
@@ -343,14 +349,17 @@ async def draw_picture(
         f"[{len(picture.views)}:v:0]format=rgb48le[table]",
         "[plain][table]haldclut=interp=tetrahedral,"
         "scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,"
-        f"format=yuv420p,setsar=1,setpts=N/({fps}*TB)[out]",
+        f"format=yuv420p,setsar=1,setpts=N/({fps}*TB),split=2[out][drawn]",
+        f"[drawn]select='not(mod(n,{GROUND_EVERY}))',"
+        f"scale={GROUND[0]}:{GROUND[1]}:flags=area,format=gray[ground]",
     ]
     code, printed, errors = await _run([
         ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin", "-y", *inputs,
         "-filter_complex", ";".join(lines), "-progress", "pipe:1", "-nostats",
         "-map", "[out]", "-frames:v", str(count), "-r", str(fps), *LOSSLESS, *BT709, out,
-        *(option for n, (path, _) in enumerate(copies) for option in (
-            "-map", f"[copy{n}]", "-fps_mode", "passthrough", "-f", "rawvideo", path)),
+        *(option for name, path in (
+            ("ground", out + _GROUND), *((f"copy{n}", path) for n, (path, _) in enumerate(copies)))
+          for option in ("-map", f"[{name}]", "-fps_mode", "passthrough", "-f", "rawvideo", path)),
     ], what=name, timeout_seconds=time_limit(count / fps, base=90.0, per_second=30.0))
     if code != 0:
         raise FFmpegError(f"{name} failed (rc={code}): {errors.strip()[-400:]}")
@@ -360,6 +369,21 @@ async def draw_picture(
     for path, _ in copies:
         os.unlink(path)
     return seen
+
+
+def ground(pieces: Sequence[tuple[str, int]], frame: int) -> Image.Image | None:
+    """What the pieces of the picture track, each with its number of frames, show on a frame of the
+    clip: the last copy before it. None while a tape runs back."""
+    for out, frames in pieces:
+        if frame < frames:
+            copies, (wide, high) = Path(out + _GROUND), GROUND
+            if not copies.exists():
+                return None
+            with copies.open("rb") as file:
+                file.seek(frame // GROUND_EVERY * wide * high)
+                return Image.frombytes("L", GROUND, file.read(wide * high))
+        frame -= frames
+    return None
 
 
 # --- a tape that runs back ------------------------------------------------------

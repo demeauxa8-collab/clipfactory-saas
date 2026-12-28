@@ -85,7 +85,8 @@ async def test_a_step_that_fails_is_a_refusal(monkeypatch, tmp_path):
         await deliver(clip(1000, picture(0, 1000, 0)), "source.mp4", tmp_path / "clip.mp4")
 
 
-@pytest.mark.parametrize("why", ["the job is cancelled", "a picture cannot be drawn"])
+@pytest.mark.parametrize("why", [
+    "the job is cancelled", "the sound cannot be mixed", "a picture cannot be drawn"])
 async def test_nothing_is_written_any_more_once_a_clip_is_given_up(
     numbered, tmp_path, monkeypatch, why,
 ):
@@ -93,9 +94,11 @@ async def test_nothing_is_written_any_more_once_a_clip_is_given_up(
     folder while it is deleted: `Directory not empty` was raised instead of the reason, and one
     clip that fails took the whole job with it."""
     begun, ended, draw = [], [], texts.draw
+    writing = tmp_path / "writing"
 
     def slowly(*what):
         begun.append(1)
+        writing.touch()
         time.sleep(0.3)
         image = draw(*what)
         ended.append(1)
@@ -112,15 +115,22 @@ async def test_nothing_is_written_any_more_once_a_clip_is_given_up(
         with pytest.raises(asyncio.CancelledError):
             await task
     else:
+        step, first = {
+            "the sound cannot be mixed": (
+                "loudnorm", f"until [ -e '{writing}' ]; do sleep 0.02; done"),
+            "a picture cannot be drawn": ("haldclut", ":"),
+        }[why]
         broken = tmp_path / "ffmpeg"
-        broken.write_text('#!/bin/sh\ncase "$*" in *haldclut*) echo "broken picture" >&2; exit 1;;'
-                          f' esac\nexec {shutil.which("ffmpeg")} "$@"\n')
+        broken.write_text(
+            f'#!/bin/sh\ncase "$*" in *{step}*) {first}; echo "broken step" >&2; exit 1;; esac\n'
+            f'exec {shutil.which("ffmpeg")} "$@"\n')
         broken.chmod(0o755)
         monkeypatch.setattr(get_settings(), "ffmpeg_bin", str(broken))
-        with pytest.raises(ClipRejected, match=r"render_failed:.*broken picture"):
+        with pytest.raises(ClipRejected, match=r"render_failed:.*broken step"):
             await deliver(raw, numbered, tmp_path / "new" / "clip.mp4")
-    # Nobody is at work any more, and nobody starts again.
-    assert 0 < len(begun) == len(ended) < 10
+    # Nobody is at work any more, and nobody starts again. The texts wait for the pictures, to
+    # know what is under them: without one, none was begun.
+    assert len(begun) == len(ended) < 10 and bool(begun) == (why != "a picture cannot be drawn")
     was = len(begun)
     await asyncio.sleep(0.4)
     assert len(begun) == was

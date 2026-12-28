@@ -13,16 +13,16 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property, lru_cache
 from itertools import chain, groupby, pairwise
-from statistics import mode
+from statistics import fmean, mode
 from typing import ClassVar, Literal, Protocol, TypeVar
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from .blocks import TOGETHER, Setting, height, leads, paint, pause, set_in, spelled, strain
-from .lettering import UNDER, WHITE, balanced, fitted, line, width
+from .lettering import EDGED, UNDER, WHITE, balanced, fitted, line, width
 from .looks import DEFAULT, LOOKS, Arrival, Palette, Writing, palette
-from .pictures import WIDE, Source, faces_on
-from .timeline import HEIGHT, WIDTH, Band, Caption, Card, Message, Timeline
+from .pictures import GROUND, GROUND_EVERY, WIDE, Source, faces_on
+from .timeline import HEIGHT, WIDTH, Band, Caption, Card, Message, Picture, Timeline
 
 # TikTok, Reels and Shorts lay their buttons over the right edge, in the lower half.
 _BUTTONS_TOP, _BUTTONS_BOTTOM, _BUTTONS_LEFT = 880, 1640, 940
@@ -135,8 +135,10 @@ class Text:
 
 # --- what a timeline says, as its look writes it ------------------------------------------
 
-_Shown = TypeVar("_Shown", Text, Caption)
+_Shown = TypeVar("_Shown", Text, Caption, Picture)
 Span = tuple[float, float]    # from one height of the screen to another
+# What the pictures show on a frame of the clip, small and grey, when somebody has looked.
+Ground = Callable[[int], Image.Image | None]
 
 # Higher than this, a caption is over the face: that is where a clip counts.
 _OVERHEAD = 640
@@ -150,6 +152,11 @@ _BESIDE_A_FACE, _BETWEEN_FACES, _BY_ANOTHER, _OVER_A_NOTE, _ALONE = 290, 226, 16
 # An eyebrow under the very edge of a text is no face covered. And how small its letters may be to
 # stay off a face: smaller, a title is no title any more.
 _GRAZES, _LEAST = 12, {"title": 44, "count": 60}
+# White words are lost over what is printed: letters on a jumper, a screen full of figures, the
+# stripes of a scarf. There, a point of a small copy is often an edge, this much lighter or darker
+# (out of 255) than its neighbour. In a place at least so many pixels wide, 4 points in 100 at most
+# are one in clips that were all read, over a zip, a microphone or folds. On print, 6 and more.
+_AN_EDGE, _PLACE, _PRINTED = 60, 480, 0.05
 # Nobody sees a shorter silence, nobody reads a shorter text, and a shorter one than that only
 # flickers. Then what it takes to say a word, and to read a title. In seconds.
 _SILENCE, _READ_IN, _BLINK, _SAID, _TITLE_READ = 0.3, 0.4, 0.12, 0.2, 2.4
@@ -163,9 +170,11 @@ class _Writer:
     look that cuts the sentences its own way has its own place for a title and for a count, and
     for everything over two faces. Wherever that is, neither is written on a face."""
 
-    def __init__(self, timeline: Timeline, source: Source = WIDE) -> None:
+    def __init__(
+        self, timeline: Timeline, source: Source = WIDE, ground: Ground = lambda frame: None,
+    ) -> None:
         self.timeline, self.look = timeline, LOOKS[timeline.look or DEFAULT]
-        self.source = source
+        self.source, self.ground = source, ground
         self.faces: dict[int, list[tuple[float, float, float]]] = {}  # of the frames asked so far
         self.dressed = self.look.together > 0
         self.colours = palette(timeline.accent or self.look.accent)
@@ -178,10 +187,12 @@ class _Writer:
         """From the bottom to the top."""
         if not self.dressed:
             said = [self._screen([caption]) for caption in self.timeline.captions]
-            return [*(self._bared(self._title(band), said) for band in self.timeline.bands), *said]
+            return self._set_apart(
+                [*(self._bared(self._title(band), said) for band in self.timeline.bands), *said])
         said = self._in_turn([self._screen(screen) for sentence in self._sentences()
                               for screen in self._cut(sentence)])
-        return [*self.added, *map(self._in_place, chain(*map(self._by_picture, said)))]
+        return self._set_apart(
+            [*self.added, *map(self._in_place, chain(*map(self._by_picture, said)))])
 
     @cached_property
     def captions(self) -> list[Caption]:
@@ -372,6 +383,35 @@ class _Writer:
                 self.source, picture, frame, self.timeline.fps)
         return [(brows, chin if chins else mouth) for brows, mouth, chin in self.faces[frame]]
 
+    def _set_apart(self, texts: Sequence[Text]) -> list[Text]:
+        """Over something printed, letters that stand on nothing get a thin black edge. What is
+        said is written the same way for as long as a picture lasts, and nothing moves."""
+        def bare(text: Text) -> bool:
+            strip, plate = text.writing.strip, text.writing.plate
+            return bool(text.writing.shadow and not plate and not (strip and strip.shade))
+
+        def over(text: Text) -> list[tuple[Kind, Picture]]:
+            kind: Kind = "caption" if text.kind in _SPOKEN else text.kind
+            return [(kind, picture) for picture in _during(text, self.timeline.pictures)]
+
+        printed = [(kind, picture) for text in filter(bare, texts)
+                   for kind, picture in over(text) if self._on_print(text, picture)]
+        return [replace(text, writing=replace(text.writing, shadow=EDGED))
+                if bare(text) and any(place in printed for place in over(text)) else text
+                for text in texts]
+
+    def _on_print(self, text: Text, picture: Picture) -> bool:
+        """Whether a picture has something printed under a text, or right beside it."""
+        size, writing = text.setting.size, text.writing
+        long = max(width(row, writing.face, size, writing.tracking) for row in text.setting.rows)
+        half, (top, bottom) = max(long + size, _PLACE) / 2, _box(text)
+        left, top, right, bottom = (round(at * GROUND[0] / WIDTH) for at in (
+            WIDTH / 2 - half, top, WIDTH / 2 + half, bottom))
+        place = max(1, left), max(1, top), min(GROUND[0], right), min(GROUND[1], bottom)
+        frames = range(max(text.first, picture.first), min(text.last, picture.last), GROUND_EVERY)
+        found = [_edges(ground, place) for frame in frames if (ground := self.ground(frame))]
+        return bool(found) and fmean(found) >= _PRINTED
+
     def _between(self, others: Sequence[Text], text: Text) -> Text:
         """Between two faces, the first text is where the pictures meet, and the next above it. A
         note goes under them, on the hair of the second face: the words do not move for it."""
@@ -521,6 +561,17 @@ def _box(text: Text) -> Span:
     return text.y - text.height / 2, text.y + text.height / 2
 
 
+def _edges(ground: Image.Image, place: tuple[int, int, int, int]) -> float:
+    """The share of the points of a place that have not the light of the one on their left, or of
+    the one above."""
+    left, top, right, bottom = place
+    here = ground.crop(place)
+    apart = ImageChops.lighter(
+        ImageChops.difference(here, ground.crop((left - 1, top, right - 1, bottom))),
+        ImageChops.difference(here, ground.crop((left, top - 1, right, bottom - 1))))
+    return sum(apart.histogram()[_AN_EDGE:]) / (apart.width * apart.height)
+
+
 def _joined(spans: Iterable[Span]) -> list[Span]:
     """The same heights, in order, those that touch as one."""
     joined: list[Span] = []
@@ -649,9 +700,12 @@ def _bubble(wide: int, tall: int, side: str, colour: tuple[int, int, int, int]) 
     return image
 
 
-def written(timeline: Timeline, source: Source = WIDE) -> list[Written]:
-    """From the bottom to the top. ``source`` has the pictures, whose faces stay bare."""
-    writer = _Writer(timeline, source)
+def written(
+    timeline: Timeline, source: Source = WIDE, ground: Ground = lambda frame: None,
+) -> list[Written]:
+    """From the bottom to the top. ``source`` has the pictures, whose faces stay bare, and
+    ``ground`` is what they show under the letters."""
+    writer = _Writer(timeline, source, ground)
     return [
         *writer.texts(),
         *(WrittenMessage(message) for message in timeline.messages),
@@ -681,11 +735,11 @@ def seen(
 
 def text_layer(
     timeline: Timeline, folder: str, stopped: Callable[[], bool] = lambda: False,
-    source: Source = WIDE,
+    source: Source = WIDE, ground: Ground = lambda frame: None,
 ) -> list[tuple[str, int]]:
     """Draws every state of the texts. Returns the files in order, with their frames. ``stopped``
     is asked before each of them: a thread cannot be interrupted."""
-    things = written(timeline, source)
+    things = written(timeline, source, ground)
     files: dict[tuple, str] = {}
     shown = []
     for state, frames in groupby(

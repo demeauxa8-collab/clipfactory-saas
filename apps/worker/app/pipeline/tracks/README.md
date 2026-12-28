@@ -55,6 +55,12 @@ it takes. It has one place from its first frame to its last. When nothing is fre
 leaves on a cut, once there was time to read it. A title that covers nothing does not move, and
 without `faces` nothing does.
 
+Letters that stand on nothing, the words of `brut` and the yellow note of every look, are read over
+a face, a wall or a jumper, and not over other letters. The texts are drawn once the pictures are,
+and each looks at what it covers: over something printed, a jumper with letters, a screen full of
+figures, the stripes of a scarf, it gets a thin black edge. It does not move and is no larger, and
+all that is said over a picture is written the same way. Nothing has to be asked for.
+
 A mirrored view turns the writing on clothes and logos round. Say `writing: true` when something
 can be read in a view: it is drawn the right way round, and `done.pictures` says so.
 

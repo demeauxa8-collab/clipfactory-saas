@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from itertools import groupby
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ from .pictures import (
     Piece,
     Source,
     draw_picture,
+    ground,
     last_source_second,
     read_source,
     run_back,
@@ -93,13 +95,17 @@ async def render_timeline(
         took[name] = round(time.monotonic() - begun, 2)
         return result
 
+    async def written_over(folder: str) -> tuple[Any, Any, Any]:
+        """The pictures, then the texts, which depend on what is under them."""
+        pieces, notes = await timed(
+            "pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins))
+        return pieces, notes, await timed("texts", _texts(line, seen, pieces, folder))
+
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="clip-tracks-", dir=workdir) as folder:
-        (pieces, notes), (mix, loudness), texts = await together(
-            timed("pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins)),
-            timed("sound", _sound(line, voice_source or source, folder, **bins)),
-            timed("texts", _texts(line, seen, folder)),
-        )
+        (pieces, notes, texts), (mix, loudness) = await together(
+            written_over(folder),
+            timed("sound", _sound(line, voice_source or source, folder, **bins)))
         part = f"{out_path}.part.mp4"
         try:
             await timed("delivery", _deliver(line, pieces, texts, mix, part, folder, **bins))
@@ -219,12 +225,14 @@ async def _pictures(
     return pieces, notes
 
 
-async def _texts(line: Timeline, source: Source, folder: str) -> list[tuple[str, int]]:
+async def _texts(
+    line: Timeline, source: Source, pieces: Sequence[tuple[str, int]], folder: str,
+) -> list[tuple[str, int]]:
     """Drawn in a thread. Nobody can interrupt it: it is asked to stop, and waited for, or it
     would still write in the folder while it is deleted."""
     stop = threading.Event()
     drawing = asyncio.get_running_loop().run_in_executor(
-        None, text_layer, line, folder, stop.is_set, source)
+        None, text_layer, line, folder, stop.is_set, source, partial(ground, pieces))
     try:
         return await asyncio.shield(drawing)
     except asyncio.CancelledError as first:
