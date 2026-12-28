@@ -139,7 +139,7 @@ test("while payments are closed, no page tells anybody to pay or to download", (
   for (const [locale, written] of WRITTEN) if (written !== landingFr && written !== landingEn) assert.deepEqual(said(locale, written, false), []);
   for (const [locale, written] of [["fr", pagesFr], ["en", pagesEn], ["fr", seoFr]] as const) assert.ok(said(locale, written, true).length, "open, the page says how to get the file");
 
-  const answers = [pagesFr, pagesEn].flatMap(({ how, who, compare, about }) => [how.lead, who.lead, compare.lead, about.lead]);
+  const answers = [...pages.map(({ lead }) => lead), ...[pagesFr, pagesEn].flatMap(({ how, who, compare, about }) => [how.lead, who.lead, compare.lead, about.lead])];
   for (const lead of answers) assert.doesNotMatch(lead, /télécharg|\bpaies?\b|\bpayer\b|abonne|download|\bpay(?!é)\b|subscri/i);
 });
 

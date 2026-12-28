@@ -195,9 +195,9 @@
     "sections": [
       {
         "id": "partage",
-        "title": "Ce qu’il fait, ce qui te reste",
+        "title": "Que fait un outil de clipping IA ?",
         "blocks": [
-          "Le clipping, c’est sortir d’une longue vidéo le passage qu’on comprend sans avoir vu le reste, et le monter en vertical pour TikTok, Reels ou Shorts. Un outil de clipping IA prend la partie longue : écouter, chercher, couper. L’avis reste à toi.",
+          "Un outil de clipping IA écoute ta vidéo, trouve les passages, les coupe, les cadre et les sous-titre. Toi, tu gardes le dernier mot. Le clipping, c’est sortir d’une longue vidéo le passage qu’on comprend sans avoir vu le reste, et le monter en vertical pour TikTok, Reels ou Shorts.",
           {
             "grid": {
               "cards": "rows",
@@ -244,7 +244,7 @@
                   "if": "topTexts",
                   "label": "Le texte du haut",
                   "cells": [
-                    "En pose un, et t’en propose d’autres à copier.",
+                    "En pose un sur l’image, et t’en propose d’autres pour ta légende.",
                     "Tu prends celui que tu aurais écrit."
                   ]
                 },
@@ -262,7 +262,7 @@
       },
       {
         "id": "etapes",
-        "title": "Du lien au fichier",
+        "title": "Comment marche ClipFactory ?",
         "blocks": [
           {
             "ol": [
@@ -270,7 +270,7 @@
               "{{#autoCampaign}}**La fiche se remplit toute seule :** qui parle, ce qu’on sait des invités, à qui la vidéo s’adresse.{{/autoCampaign}}{{^autoCampaign}}**Ajoute ton brief** si tu clippes pour une campagne : le choix des passages le suit.{{/autoCampaign}}",
               "**Ferme la page si tu veux.** Tes clips t’attendent dans ton espace.",
               "**Regarde et choisis.**{{#twoVersions}} Deux versions par histoire{{#threeStyles}}, trois styles d’écriture{{/threeStyles}}.{{/twoVersions}}",
-              "{{#payments}}**Télécharge** le MP4 : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane avec un abonnement.{{/payments}}{{^payments}}**Le fichier** est un MP4 vertical, 1080 × 1920, sous-titres incrustés. Le téléchargement ouvre bientôt, avec le plan Starter.{{/payments}}"
+              "{{#payments}}**Télécharge** le MP4, avec un abonnement : vertical, 1080 × 1920, sous-titres incrustés, sans filigrane.{{/payments}}{{^payments}}**Le fichier** est un MP4 vertical, 1080 × 1920, sous-titres incrustés. Le téléchargement ouvre bientôt, avec le plan Starter.{{/payments}}"
             ]
           },
           {
@@ -284,9 +284,9 @@
       },
       {
         "id": "rates",
-        "title": "Quatre ratés que tu verras un jour",
+        "title": "Où une IA se trompe-t-elle ?",
         "blocks": [
-          "Une IA se trompe sans prévenir. Voilà où regarder avant de poster.",
+          "Sur les visages, les gestes et les noms propres. Regarde-les avant de poster.",
           {
             "scenes": [
               {
@@ -326,9 +326,9 @@
       },
       {
         "id": "videos",
-        "title": "Les vidéos qui donnent de bons clips",
+        "title": "Quelles vidéos donnent de bons clips ?",
         "blocks": [
-          "Celles où quelqu’un raconte : un podcast, une interview, un vlog commenté, un direct où tu parles à ton chat. Plus il s’y passe quelque chose, plus il y a à couper.",
+          "Celles où quelqu’un raconte : un podcast, une interview, un vlog commenté, un direct où tu parles à ton chat. Plus il s’y passe de choses, plus il y a de clips à sortir.",
           {
             "kv": [
               [
@@ -341,7 +341,7 @@
               ],
               [
                 "Un fichier sur ton ordinateur",
-                "Mets-le en ligne sur YouTube avant"
+                "Mets-le d’abord en public sur YouTube, puis colle le lien"
               ]
             ]
           },
@@ -350,8 +350,9 @@
       },
       {
         "id": "prix",
-        "title": "Ce que ça coûte",
+        "title": "Combien ça coûte ?",
         "blocks": [
+          "ClipFactory coûte {{starterPrice}} par mois pour {{starterClips}} clips, décomptés une fois livrés.{{#payments}}{{#trial}} Avant de payer, tu en regardes un en entier, sans carte.{{/trial}}{{/payments}}{{^payments}} Les abonnements ouvrent bientôt{{#trial}} ; d’ici là, tu regardes un clip en entier, sans carte{{/trial}}.{{/payments}}",
           {
             "offers": [
               {
@@ -384,7 +385,7 @@
               ]
             ]
           },
-          "Tout est sur la page [Tarifs](/tarifs). Et si tu hésites avec un autre outil, [compte les clips que tu postes](/clipping-tools) : c’est le seul prix qui se compare."
+          "Tout est sur la page [Tarifs](/tarifs). Et si tu hésites avec un autre outil, [compte ce que te coûte un clip posté](/clipping-tools) : c’est le seul prix qui se compare."
         ]
       },
       {
@@ -430,14 +431,14 @@
       "text": "Minute, clip ou vidéo : calcule ce que te coûte un clip que tu postes vraiment."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-26",
+    "updatedIso": "2026-12-27",
     "meta": {
       "title": "Outils de clipping IA : calcule le prix d’un clip posté",
       "description": "Minute, clip ou vidéo : chaque outil pro de clipping compte à sa façon. Un calcul à faire avec tes chiffres, un test en six étapes et cinq outils comparés."
     },
     "titleA": "Outils de clipping :",
     "titleB": "compte ce que tu postes.",
-    "lead": "Un outil peut te rendre trente clips et te faire perdre ta soirée. Le prix qui compte est celui du clip que tu postes, temps de tri et de retouche compris. Mets tes chiffres.",
+    "lead": "Le meilleur outil de clipping dépend de tes vidéos : OpusClip ou Vizard pour le volume, Klap ou Vizard pour les longs lives, Submagic pour sous-titrer, ClipFactory pour peu de clips déjà montés. Compare-les sur une seule chose : ce que te coûte un clip que tu postes vraiment.",
     "demo": {
       "kind": "cost",
       "title": "Un clip reçu n’est pas un clip posté",
@@ -464,9 +465,9 @@
     "sections": [
       {
         "id": "unites",
-        "title": "Ce que chaque outil te compte",
+        "title": "Combien coûte un outil de clipping ?",
         "blocks": [
-          "La minute, le clip ou la vidéo : deux abonnements au même prix ne te donnent pas la même chose. Cherche l’unité avant de regarder le montant.",
+          "De 15 à 29 $ par mois pour le premier forfait payant d’OpusClip, Vizard ou Klap, 19 € chez Submagic, {{starterPrice}} chez ClipFactory. L’un compte la minute, l’autre le clip ou la vidéo : cherche l’unité avant le montant.",
           {
             "grid": {
               "cards": "rows",
@@ -496,7 +497,7 @@
                   "cells": [
                     "La minute de vidéo envoyée",
                     "Pareil : la durée de la source décide.",
-                    "Avec un filigrane, en 720p. Un projet disparaît au bout de 3 jours"
+                    "60 minutes de vidéo par mois, en 720p, avec un filigrane. Un projet disparaît au bout de 3 jours"
                   ]
                 },
                 {
@@ -532,9 +533,9 @@
       },
       {
         "id": "choisir",
-        "title": "Lequel pour ton cas ?",
+        "title": "Quel outil de clipping choisir ?",
         "blocks": [
-          "Ça dépend de tes vidéos, et de ce que tu acceptes de faire après.",
+          "Celui qui va avec tes vidéos, et avec ce que tu acceptes de faire après. Trouve ta ligne :",
           {
             "kv": [
               [
@@ -570,12 +571,12 @@
       },
       {
         "id": "test",
-        "title": "Le même test pour tous",
+        "title": "Comment comparer deux outils de clipping ?",
         "blocks": [
-          "Les vidéos de démonstration sont choisies pour marcher. Prends la tienne.",
+          "Donne-leur la même vidéo, la tienne. Celles des démonstrations sont choisies pour marcher.",
           {
             "ol": [
-              "**Choisis une vidéo que tu connais par cœur**, et que tu as le droit d’utiliser.",
+              "**Choisis une vidéo que tu connais par cœur**,{{#trial}} de {{trialLongest}} au plus,{{/trial}} et que tu as le droit d’utiliser.",
               "**Note d’abord les passages que tu posterais**, avec leur minute. Avant d’ouvrir le moindre outil.",
               "**Donne le même lien à chacun**, sans rien régler.",
               "**Regarde chaque clip sans le son, puis avec.** Sans, tu juges le cadre et les sous-titres. Avec, l’entrée et la chute.",
@@ -629,11 +630,24 @@
           {
             "h3": "Quel est le meilleur outil de clipping ?"
           },
-          "Celui dont tu postes le plus de clips. Un outil parfait pour des interviews peut être mauvais sur une partie de jeu vidéo, et aucun classement ne connaît tes vidéos. Pars plutôt de [ton cas](#choisir).",
+          "Celui dont le clip posté te revient le moins cher. Un outil parfait pour des interviews peut être mauvais sur une partie de jeu vidéo, et aucun classement ne connaît tes vidéos. Pars plutôt de [ton cas](#choisir).",
+          {
+            "h3": "Vaut-il mieux payer un clippeur ou un outil ?"
+          },
+          {
+            "p": "Un clippeur si tu veux quelqu’un qui apprend ta chaîne et retouche à la demande : compte de 15 à 33 € le clip, prix de départ de neuf annonces lues sur ComeUp. Un outil si tu acceptes de trier : le clip coûte moins cher. Pour choisir, donne-leur la même vidéo.",
+            "src": [
+              {
+                "label": "ComeUp, neuf annonces",
+                "href": "https://comeup.com/fr",
+                "read": "2026-12-25"
+              }
+            ]
+          },
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
-          "Ça dépend de ce que tu cherches : beaucoup de clips à trier, ou peu de clips déjà montés.{{#opusclipPage}} On a fait [le calcul pour les deux](/alternative-opusclip), avec la même vidéo.{{/opusclipPage}}",
+          "OpusClip pour beaucoup de clips à trier, ClipFactory pour peu de clips déjà montés.{{#opusclipPage}} On a fait [le calcul pour les deux](/alternative-opusclip), avec la même vidéo.{{/opusclipPage}}",
           {
             "h3": "Il existe un outil gratuit ?"
           },
@@ -641,7 +655,7 @@
           {
             "h3": "Un outil peut poster à ma place ?"
           },
-          "Certains, oui, regarde sur leur page de prix. ClipFactory ne le fait pas."
+          "Oui : OpusClip publie vers YouTube Shorts, TikTok et Instagram. ClipFactory ne le fait pas, c’est toi qui postes."
         ]
       }
     ],

@@ -70,6 +70,11 @@
   white-space: nowrap;
 }
 
+/* "0 clips" is longer than "0 clip": the frame does not pay for it. */
+.table .count > * {
+  flex: none;
+}
+
 .table .count[data-counted] {
   color: var(--kit-text);
   font-weight: 620;

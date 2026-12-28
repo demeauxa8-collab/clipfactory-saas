@@ -275,7 +275,7 @@
     background: none;
   }
 
-  .grid tr[data-own] :is(th, td) {
+  .grid tbody tr[data-own] :is(th, td) {
     border-color: transparent;
     background: var(--band);
   }
