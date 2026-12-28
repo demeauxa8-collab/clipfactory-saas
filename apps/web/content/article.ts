@@ -300,8 +300,8 @@ export type ArticleLabels = {
   updated: string;
   /** "de lecture" */
   reading: string;
-  source: string;
-  /** "lu le" */
-  read: string;
+  source: { one: string; many: string };
+  /** "lue le", "lues le", and "lues les" when the days differ. */
+  read: { one: string; many: string; days: string };
   next: string;
 };

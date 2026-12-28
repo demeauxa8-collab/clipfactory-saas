@@ -482,6 +482,7 @@
 }
 
 .kv dt {
+  flex: none;
   color: var(--color-muted-foreground);
 }
 
@@ -489,6 +490,7 @@
   margin: 0;
   font-weight: 600;
   text-align: right;
+  text-wrap: balance;
 }
 
 /* ── Compare table ── */

@@ -11,8 +11,15 @@
       "toc": "On this page",
       "updated": "Updated",
       "reading": "read",
-      "source": "Source",
-      "read": "read on",
+      "source": {
+        "one": "Source",
+        "many": "Sources"
+      },
+      "read": {
+        "one": "read on",
+        "many": "read on",
+        "days": "read on"
+      },
       "next": "Read next"
     }
   },
