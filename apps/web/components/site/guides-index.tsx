@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
-import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy, QuoteDemoCopy } from "@/content/article";
+import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy, OfferDemoCopy, QuoteDemoCopy } from "@/content/article";
 import type { SiteLocale } from "@/content/pages";
 import { paidFrom, paidUntil, viewsToPlace } from "@/lib/campaign";
 import { KEPT } from "@/lib/crop";
@@ -92,6 +92,20 @@ function Prices({ demo: { sellers, ours, clips, currency, rates } }: { demo: Quo
   );
 }
 
+/** The first message, with what the reader sets in ink. */
+function Message({ demo }: { demo: OfferDemoCopy }) {
+  const said: Record<string, string> = { ...demo.presets[0]!.words, price: `${demo.price.value}\u00a0€` };
+  return (
+    <p className={s.message}>
+      {demo.message.join(" ").split(/\{(\w+)\}/).map((part, i) => (
+        <span key={i} data-lit={i % 2 === 1 || undefined}>
+          {i % 2 ? said[part] : part}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactNode {
   switch (demo.kind) {
     case "cut":
@@ -104,6 +118,8 @@ function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactN
       return <Line demo={demo} />;
     case "quote":
       return <Prices demo={demo} />;
+    case "offer":
+      return <Message demo={demo} />;
     default:
       return null;
   }

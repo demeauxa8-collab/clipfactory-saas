@@ -23,6 +23,7 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const { guides } = JSON.parse(readFileSync(new URL("../content/guides.fr.json", import.meta.url), "utf8"));
 const demo = (kind) => guides.find((guide) => guide.demo?.kind === kind).demo;
 const said = demo("cut").turns.flatMap((turn) => turn.units.map((unit) => unit.text));
+const { message, presets: [mine] } = demo("offer");
 const { start, end } = demo("cut").presets.find((preset) => preset.id === "strong");
 
 /** What each picture draws, and how large its title can be beside it. */
@@ -36,6 +37,7 @@ const PICTURES = {
   "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
   "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
+  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: message[0].replace("{what}", `|${mine.words.what}|`).split("|") },
 };
 
 /** Runs in the page. */
@@ -93,6 +95,8 @@ async function compose({ idea, size, width, words }) {
         drawing.append(Object.assign(document.createElement("p"), { textContent: words[i] }), bar);
       });
     },
+    // How the first message to a clipper begins.
+    note: () => drawing.appendChild(document.createElement("p")).append(...words.map((part, i) => Object.assign(document.createElement(i === 1 ? "b" : "span"), { textContent: part }))),
   };
   draw[idea]();
   await Promise.all([...drawing.querySelectorAll("img")].map((image) => image.decode()));
@@ -143,7 +147,10 @@ async function compose({ idea, size, width, words }) {
     #share .bars p { margin: 0; color: var(--color-muted-foreground); font-size: 32px; line-height: 1.2; letter-spacing: -0.015em }
     #share .bars p:nth-of-type(n + 2) { margin-top: 20px }
     #share .bars i { border-radius: 16px; background: var(--color-tick) }
-    #share .bars i:last-child { background: var(--color-action) }`;
+    #share .bars i:last-child { background: var(--color-action) }
+    #share .note { display: grid; align-items: end; box-sizing: border-box; width: 584px; padding: 44px; border-radius: 48px; background: var(--color-rail) }
+    #share .note p { margin: 0; font-size: 56px; font-weight: 600; line-height: 1.16; letter-spacing: -0.025em }
+    #share .note b { color: var(--color-action); font-weight: inherit }`;
   const card = document.createElement("div");
   card.id = "share";
   card.append(brand, drawing, title);

@@ -431,7 +431,7 @@
       "text": "Minute, clip ou vidéo : calcule ce que te coûte un clip que tu postes vraiment."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-27",
+    "updatedIso": "2026-12-28",
     "meta": {
       "title": "Outils de clipping IA : calcule le prix d’un clip posté",
       "description": "Minute, clip ou vidéo : chaque outil pro de clipping compte à sa façon. Un calcul à faire avec tes chiffres, un test en six étapes et cinq outils comparés."
@@ -634,16 +634,7 @@
           {
             "h3": "Vaut-il mieux payer un clippeur ou un outil ?"
           },
-          {
-            "p": "Un clippeur si tu veux quelqu’un qui apprend ta chaîne et retouche à la demande : compte de 15 à 33 € le clip, prix de départ de neuf annonces lues sur ComeUp. Un outil si tu acceptes de trier : le clip coûte moins cher. Pour choisir, donne-leur la même vidéo.",
-            "src": [
-              {
-                "label": "ComeUp, neuf annonces",
-                "href": "https://comeup.com/fr",
-                "read": "2026-12-25"
-              }
-            ]
-          },
+          "Un clippeur si tu veux quelqu’un qui apprend ta chaîne et retouche à la demande : de 12,86 à 28,65 € le clip dans [cinq annonces lues le 28 décembre](/guides/trouver-un-clippeur#prix). Un outil si tu acceptes de trier : le clip coûte moins cher. Pour choisir, donne-leur la même vidéo.",
           {
             "h3": "OpusClip ou ClipFactory ?"
           },
