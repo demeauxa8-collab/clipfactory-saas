@@ -49,6 +49,7 @@ class Interview:
         self.trembles = 0.012
         self.pauses = ()  # nobody is heard and lips are still: from, to, how open they stay
         self.shift = lambda ms: 0.0  # how far the guest moved
+        self.melts = {}  # when a shot begins -> for how long the one before shows through
         self.writing = {}  # camera -> the lines read in it
         self.portrait = False  # a printed face beside the guest
 
@@ -59,6 +60,12 @@ class Interview:
         """For how long this person speaks in this stretch."""
         return sum(max(0.0, min(b, end) - max(a, start)) for a, b, _, says in self.shots
                    if says == who)
+
+    def visible(self, seconds):
+        """The cameras on the screen: two of them while one melts into the other."""
+        return [camera for start, end, camera, _ in self.shots
+                if start - self.melts.get(start, 0) / 2 <= seconds
+                < end + self.melts.get(end, 0) / 2]
 
     def face(self, who, ms, x, tall, speaks, both):
         def now(spans):
@@ -106,10 +113,11 @@ class Interview:
             while ms < end * 1000 - 1:
                 _, _, camera, speaks = next(
                     shot for shot in self.shots if shot[0] <= ms / 1000 < shot[1])
-                people = self.cameras[camera]
+                people = [person for name in self.visible(ms / 1000)
+                          for person in self.cameras[name].items()]
                 sun = self.sun * ms / 1000 / self.lasts
                 faces = [self.face(who, ms, x, tall, who == speaks, len(people) > 1)
-                         for who, (x, tall) in people.items()]
+                         for who, (x, tall) in people]
                 if self.portrait and camera == "guest":
                     printed = self.face(GUEST, ms, 0.85, 0.12, False, False)
                     printed["box"] = [0.82, 0.3, 0.0675, 0.12]
@@ -124,7 +132,12 @@ class Interview:
                 ms += 1000 / pace
             changes = [
                 {"ms": begins * 1000, "before_ms": begins * 1000 - 40, "amount": 40.0,
-                 "usual": 1.0} for begins, *_ in self.shots if start < begins < end]
+                 "usual": 1.0} for begins, *_ in self.shots
+                if start < begins < end and begins not in self.melts]
+            melts = [
+                {"ms": at * 1000, "start_ms": (at - lasts / 2) * 1000,
+                 "end_ms": (at + lasts / 2) * 1000, "amount": 40.0}
+                for at, lasts in self.melts.items() if start < at < end]
             voice = []
             for step in range(round((end - start) * 10)):
                 at = min(self.lasts - 0.01, start + (step + 0.5) / 10)
@@ -132,8 +145,8 @@ class Interview:
                 voice.append([loud, *(
                     v + self.draw.gauss(0, 0.6) for v in VOICES[self.speaker(at)])])
             out.append({"start_ms": start * 1000, "end_ms": end * 1000, "frames": frames,
-                        "changes": changes, "voice": voice})
-        return {"version": 3, "decoder": "test", "width": 1280, "height": 720, "windows": out}
+                        "changes": changes, "melts": melts, "voice": voice})
+        return {"version": 4, "decoder": "test", "width": 1280, "height": 720, "windows": out}
 
 
 def talk():

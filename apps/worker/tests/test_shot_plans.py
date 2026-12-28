@@ -12,7 +12,7 @@ from itertools import chain, groupby, pairwise
 from types import SimpleNamespace
 
 import pytest
-from interview_story import CAMERAS, HOST, Interview, made, talk
+from interview_story import CAMERAS, HOST, STRANGER, Interview, made, talk
 from structlog.testing import capture_logs
 
 from app.pipeline import shot_plans
@@ -144,6 +144,48 @@ def test_somebody_who_moves_gets_new_frames(tmp_path):
     # Between the two, no frame holds a face that crosses it: the map says when.
     gone = [edge for spans in shot.get("sort", {}).values() for span in spans for edge in span]
     assert all(55 <= edge <= 57 for edge in gone)
+
+
+def slides():
+    """Pictures that melt into one another in the middle of a sentence: a photo of somebody else, a
+    building, then the guest again."""
+    show = Interview([
+        ("guest", 20, 0), ("photo", 5, 0), ("building", 4, 0), ("guest", 21, 0),
+    ], cameras={"photo": {STRANGER: (0.25, 0.4)}, "building": {}})
+    show.melts = {20: 1.0, 25: 1.0, 29: 0.6}
+    return show
+
+
+def test_a_picture_that_melts_into_another_is_another_shot(tmp_path):
+    plans = made(slides(), tmp_path)
+    assert [shot["from"] for shot in plans["shots"]] == [0, 20, 25, 29]
+    guest, photo, building, back = plans["shots"]
+    assert guest["camera"] == back["camera"]
+    # The photo has frames of its own. Nobody is in the building, though a face showed through when
+    # it came, and another one when it went.
+    assert [crop[0] for crop in photo["crops"].values()] == pytest.approx([0.25] * 3, abs=0.03)
+    assert [plans["cameras"][shot["camera"]]["who"] for shot in (guest, photo, building)] == [
+        "personne 1", "personne 2", "?"]
+    assert building["crops"] is None
+
+
+def test_a_dissolve_beside_a_cut_is_the_same_change(tmp_path):
+    cut = made(talk(), tmp_path)["shots"]
+    show = talk()
+    report = show.report()
+    for window in report["windows"]:
+        window["melts"] = [
+            {"ms": change["ms"] + 160, "start_ms": change["ms"] - 40,
+             "end_ms": change["ms"] + 360, "amount": 40.0} for change in window["changes"]]
+    assert [s["from"] for s in made(show, tmp_path, report=report)["shots"]] == [
+        s["from"] for s in cut]
+
+
+def test_a_report_of_a_tool_that_saw_no_dissolve_is_still_read(tmp_path):
+    report = talk().report()
+    for window in report["windows"]:
+        del window["melts"]
+    assert made(talk(), tmp_path, report=report)["shots"] == made(talk(), tmp_path)["shots"]
 
 
 def test_a_portrait_on_a_card_is_not_a_person(tmp_path):

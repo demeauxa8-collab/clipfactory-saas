@@ -11,7 +11,8 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import FRAME, SIZES, Face, Row, Seen, frame, shot_from
+from app.pipeline.v4.material import FRAME, SHARPEST, SIZES, Face, Row, Seen, frame, shot_from
+from app.pipeline.v4.timeline import WHOLE
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
@@ -432,8 +433,93 @@ def test_a_picture_says_where_its_faces_are_for_nothing_to_be_written_on_them():
     assert [view["faces"][0] for view in divided["stack"]] == [each[0]] * 2
     [still, *_] = told(odile, pictures=[picture(1, freeze=True), *plain()["pictures"][1:]])
     assert still["freeze"] and still["faces"] == each[:1]
-    # Nobody there, or nobody who looked: nothing is said.
-    assert "faces" not in told(away)[0] and "faces" not in told()[0]
+    # Nobody there but somebody far away, or nobody who looked: nothing is said.
+    far = (0.0, 0.03, 0.2, 0.22, 0.24)
+    assert "faces" not in told(far)[0] and "faces" not in told()[0]
+
+
+def filmed(m):
+    """The frames of the plain clip in this source, with the camera each comes from."""
+    found = dressing.parse(plain(), m, CUT, m.faces)
+    shown = timeline.build(m, CUT, found, m.faces)["pictures"]
+    return [(m.shot_at(view["from"] / 1000).camera, view["crop"]) for view in shown]
+
+
+def whole(crop, face):
+    """Both sides of a face, its eyebrows and its chin are in this frame."""
+    (x, y, zoom), (left, right, brows, _, chin) = crop, face
+    return (x - FRAME / zoom / 2 <= left and right <= x + FRAME / zoom / 2
+            and y - 0.5 / zoom <= brows and chin <= y + 0.5 / zoom)
+
+
+@pytest.mark.parametrize("photo", [
+    (0.55, 0.72, 0.3, 0.5, 0.6),  # the frame cuts the face
+    (0.05, 0.25, 0.1, 0.35, 0.45),  # or shows what is beside it
+])
+def test_a_photo_that_slid_into_a_shot_is_framed_on_its_own_face(photo):
+    """The map did not see it come: its frames are those of the person it interrupts."""
+    alone = [crop for camera, crop in filmed(looked(photo)) if camera == "odile"]
+    assert not any(whole(crop, photo) for _, crop in filmed(M))
+    assert alone and all(whole(crop, photo) and crop[2] < SHARPEST for crop in alone)
+
+
+def test_a_face_wider_than_a_frame_is_shown_with_its_whole_picture():
+    wide = filmed(looked((0.52, 0.95, 0.1, 0.7, 0.9)))
+    assert [crop for camera, crop in wide if camera == "odile"] == [
+        [0.5, 0.5, WHOLE] for camera, _ in wide if camera == "odile"]
+
+
+def test_a_picture_without_a_face_is_not_enlarged():
+    """Faces were seen in this source, a minute later: a building slid into this shot."""
+    m = looked((0.42, 0.5, 0.3, 0.45, 0.5))
+    later = replace(m, seen=[face._replace(at=face.at + 100) for face in m.seen])
+    # A cut inside a sentence still comes a little closer.
+    assert all(crop[2] in (1, timeline.JUMP) for _, crop in filmed(later))
+    assert all(crop[0] == 0.5 for _, crop in filmed(later))
+
+
+@pytest.mark.parametrize("faces", [
+    [(0.42, 0.5, 0.3, 0.45, 0.5)],
+    [(0.51, 0.59, 0.3, 0.45, 0.5)],  # an ear is out of the closest frame
+    [(0.42, 0.5, 0.3, 0.45, 0.5), (0.6, 0.72, 0.3, 0.5, 0.56)],  # somebody taller at the edge
+    [(0.6, 0.63, 0.3, 0.33, 0.35)],  # far behind, or on a wall
+])
+def test_a_frame_that_cuts_nobody_does_not_change(faces):
+    assert filmed(looked(*faces)) == filmed(M)
+
+
+def test_somebody_who_leaves_a_frame_and_comes_back_does_not_change_it():
+    """Neither does somebody who goes by while nobody else is seen."""
+    m = looked((0.42, 0.5, 0.3, 0.45, 0.5))
+    away = [face._replace(left=0.6, right=0.7) for face in m.seen]
+    swaying = [here if n % 5 == 0 else out
+               for n, (here, out) in enumerate(zip(m.seen, away, strict=True))]
+    assert filmed(replace(m, seen=swaying)) == filmed(M)
+    assert filmed(replace(m, seen=away[::6])) == filmed(M)
+
+
+def test_a_document_that_carries_a_portrait_is_shown_whole():
+    rows = (Row(0, 99, 0.4, 0.45, 0.6, 0.5, letters=12),)
+    slides = replace(M, shots=[replace(shot, crops={}, titled={}, rows=rows) for shot in M.shots])
+    portrait = looked((0.6, 0.72, 0.3, 0.5, 0.6)).seen
+    assert all(crop[2] >= 1 for _, crop in filmed(slides))
+    assert {tuple(crop) for _, crop in filmed(replace(slides, seen=portrait))} == {
+        (0.5, 0.5, WHOLE)}
+
+
+def test_a_still_stays_the_same_picture_when_the_voice_changes_camera():
+    """It is the camera under the voice that changes: the picture on the screen is held."""
+    elsewhere = {"Odile": {"medium": frame((0.25, 0.5, 1.2))}}
+    m = replace(M, shots=[
+        shot if shot.camera == "odile" else replace(shot, crops=elsewhere) for shot in M.shots])
+    held = [picture(1, freeze=True), picture(37), picture(43, size="close"), picture(49)]
+    found = dressing.parse(plain(pictures=held), m, CUT, m.faces)
+    still = [view for view in timeline.build(m, CUT, found, m.faces)["pictures"]
+             if view["until"] <= found.pictures[0].until * 1000]
+    under = {m.shot_at(CUT.voice.source_time(view["at"] / 1000)).camera for view in still}
+    assert under == {"odile", "large"}
+    assert {(view["freeze"], view["from"], *view["crop"][:2]) for view in still} == {
+        (True, 0, 0.5, 0.45)}
 
 
 def test_one_person_is_never_on_both_halves_of_the_screen():
