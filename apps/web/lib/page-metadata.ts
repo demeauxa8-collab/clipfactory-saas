@@ -36,6 +36,8 @@ const DRAWN = [
   "/guides/podcast-clipping-agency",
   "/guides/trouver-un-clippeur",
   "/guides/pourquoi-mon-clip-ne-perce-pas",
+  "/guides/comment-faire-du-clipping",
+  "/guides/creer-une-agence-de-clipping",
 ];
 export const shareImage = (path: string) =>
   DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;

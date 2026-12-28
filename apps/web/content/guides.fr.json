@@ -1068,7 +1068,7 @@
               ]
             },
             {
-              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
+              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency). Les prix des françaises sont [par ici](/guides/creer-une-agence-de-clipping#metier).",
               "src": [
                 {
                   "label": "RankitAgence, sur ComeUp",
@@ -1119,6 +1119,304 @@
       "next": [
         "brief-campagne-de-clipping",
         "clipper-un-podcast"
+      ]
+    },
+    {
+      "slug": "comment-faire-du-clipping",
+      "reader": {
+        "who": "clipper",
+        "query": "comment faire du clipping, clipping c’est quoi",
+        "leaves": "un premier clip fini, et la demande à coller dans une IA"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Comment faire du clipping",
+        "text": "La vidéo, le passage, la coupe : un premier clip du début à la fin, sur un exemple."
+      },
+      "meta": {
+        "title": "Comment faire du clipping : ton premier clip, pas à pas",
+        "description": "C’est quoi le clipping, quelle vidéo choisir, comment trouver le passage sans tout regarder, et la demande à copier dans Claude ou ChatGPT."
+      },
+      "titleA": "Comment faire du clipping",
+      "titleB": "quand tu pars de zéro",
+      "lead": "Le clipping, c’est prendre une longue vidéo et en sortir des clips verticaux qui se comprennent seuls. Pour ton premier, il te faut une vidéo que tu as le droit d’utiliser, un seul passage, et une fin qui répond au début.",
+      "demo": {
+        "kind": "brief",
+        "title": "Quatre passages, un seul clip",
+        "label": "Touche un passage : la règle qui décide s’allume. Live inventé pour ce guide.",
+        "takesTitle": "Entendu dans le même live",
+        "takes": [
+          {
+            "text": "« C’est exactement ce que je disais vendredi. »",
+            "line": "seul",
+            "ok": false,
+            "verdict": "Vendredi, tu n’y étais pas. Il faudrait tout expliquer avant de commencer."
+          },
+          {
+            "text": "« J’ai vendu ma voiture pour acheter ce micro. »",
+            "line": "scene",
+            "ok": true,
+            "verdict": "On voit la voiture partir et le carton arriver. On veut savoir ce que vaut ce micro."
+          },
+          {
+            "text": "« Crois en toi, et tout finit par arriver. »",
+            "line": "scene",
+            "ok": false,
+            "verdict": "Rien à voir, rien à raconter. Cette phrase irait dans n’importe quelle vidéo."
+          },
+          {
+            "text": "« Le livreur me reconnaît, il me dit… oh non, le loup ! »",
+            "line": "fin",
+            "ok": false,
+            "verdict": "Bon début. Le jeu coupe l’histoire, et elle n’y revient jamais."
+          }
+        ],
+        "briefTitle": "Les quatre règles",
+        "lines": [
+          {
+            "id": "seul",
+            "label": "Ça se comprend seul",
+            "text": "Quelqu’un qui n’a jamais vu la chaîne suit dès la première phrase."
+          },
+          {
+            "id": "scene",
+            "label": "On voit une scène",
+            "text": "Un objet, un lieu, un geste : quelque chose est arrivé à quelqu’un."
+          },
+          {
+            "id": "fin",
+            "label": "La fin est dedans",
+            "text": "Le clip s’ouvre sur une question, et la réponse arrive avant qu’il s’arrête."
+          },
+          {
+            "id": "droit",
+            "label": "Tu as le droit",
+            "text": "La chaîne est d’accord pour que tu postes ce passage."
+          }
+        ],
+        "accepted": "Gardé",
+        "refused": "Laissé",
+        "copy": {
+          "idle": "Copier les règles",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "AVANT DE COUPER\n\nÇa se comprend seul : quelqu’un qui n’a jamais vu la chaîne suit dès la première phrase.\nOn voit une scène : un objet, un lieu, un geste. Quelque chose est arrivé à quelqu’un.\nLa fin est dedans : le clip s’ouvre sur une question, et la réponse arrive avant qu’il s’arrête.\nJ’ai le droit : la chaîne est d’accord pour que je poste ce passage."
+      },
+      "sections": [
+        {
+          "id": "cest-quoi",
+          "title": "C’est quoi, le clipping ?",
+          "blocks": [
+            "Tu pars d’un live, d’un podcast ou d’une interview. Tu en sors un passage, tu le montes en vertical avec des sous-titres, et il finit sur TikTok, YouTube Shorts ou Instagram Reels. Celui qui fait ça s’appelle un clippeur.",
+            "Pour la chaîne, c’est une porte d’entrée : quelqu’un tombe sur trente secondes, puis découvre qu’il existe trois heures de live. Pour toi, c’est d’abord du tri."
+          ]
+        },
+        {
+          "id": "video",
+          "title": "Quelle vidéo choisir pour commencer ?",
+          "blocks": [
+            "Une vidéo où quelqu’un raconte ce qui lui est arrivé, et que tu as le droit d’utiliser.",
+            {
+              "kv": [
+                [
+                  "Un podcast, une interview",
+                  "Le plus simple pour débuter : une personne parle, et ses histoires ont une fin"
+                ],
+                [
+                  "Un live",
+                  "Il y a de tout, mais noyé. Cherche les minutes où le tchat s’emballe"
+                ],
+                [
+                  "Un match, un film, une musique",
+                  "Laisse tomber. Les droits sont rarement à la chaîne qui les montre"
+                ]
+              ]
+            },
+            {
+              "h3": "Le clipping est-il légal ?"
+            },
+            {
+              "p": "Oui, quand la chaîne est d’accord. Cet accord se trouve à trois endroits : dans la fiche d’une campagne, sur une page où la chaîne écrit que ses clips sont libres, ou dans sa réponse à ton message. La nommer en légende [ne suffit pas](/guides/transformer-une-video-youtube-en-shorts#droits).",
+              "src": [
+                {
+                  "label": "Aide YouTube, le droit d’auteur",
+                  "href": "https://support.google.com/youtube/answer/2797449?hl=fr",
+                  "read": "2026-12-27"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "trouver",
+          "title": "Comment trouver le passage sans tout regarder ?",
+          "blocks": [
+            {
+              "p": "Commence par lire : une heure de vidéo se survole bien plus vite écrite. Sur un ordinateur, dans l’ordre :",
+              "src": [
+                {
+                  "label": "Aide YouTube, la transcription",
+                  "href": "https://support.google.com/youtube/answer/15930243?hl=fr",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, les parties les plus relues",
+                  "href": "https://support.google.com/youtube/answer/12825599?hl=fr&co=GENIE.Platform%3DDesktop",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "**Ouvre la transcription.** Dans la description de la vidéo, clique sur « Afficher la transcription ». Un clic sur une phrase t’emmène au bon endroit.",
+                "**Regarde la courbe.** Passe la souris sur la barre de lecture. Si la vidéo a assez de vues, un graphique monte là où les gens sont revenus.",
+                "**Lis les commentaires.** Ceux qui donnent une minute précise ont fait le tri avant toi.",
+                "**Écoute autour.** Une minute avant, une minute après. La vraie première phrase arrive souvent plus tard qu’on ne croit."
+              ]
+            },
+            {
+              "h3": "Et avec Claude ou ChatGPT ?"
+            },
+            "Ils lisent la transcription plus vite que toi. Colle-la sous cette demande, puis vérifie chaque réponse dans la vidéo : un texte ne dit rien des visages, ni du ton.",
+            {
+              "message": {
+                "title": "La demande à coller",
+                "copy": {
+                  "idle": "Copier la demande",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Voici la transcription d’une vidéo, avec ses timecodes. Trouve les passages qui feraient un bon clip vertical, trois au plus."
+                  },
+                  {
+                    "text": "Un bon passage se comprend sans avoir vu le reste. Il s’ouvre sur la phrase la plus forte, il raconte une seule histoire, et sa dernière phrase donne la réponse.",
+                    "why": "Sans cette ligne, chacun a sa définition d’un bon passage."
+                  },
+                  {
+                    "text": "Pour chacun, écris le timecode du début et celui de la fin, puis la première et la dernière phrase, recopiées mot pour mot.",
+                    "why": "Mot pour mot, tu les retrouves dans la vidéo en deux clics."
+                  },
+                  {
+                    "text": "Ajoute les phrases à couper au milieu, et une ligne : pourquoi quelqu’un qui ne connaît pas la chaîne resterait jusqu’au bout."
+                  },
+                  {
+                    "text": "S’il n’y en a qu’un, donne-m’en un. S’il n’y en a aucun, dis-le-moi. N’invente aucune phrase.",
+                    "why": "Certaines vidéos n’ont rien à couper. Mieux vaut le savoir avant de monter."
+                  },
+                  {
+                    "text": "La transcription : …"
+                  }
+                ]
+              }
+            },
+            {
+              "note": "Essayée le 28 décembre 2026 avec Claude, sur deux transcriptions inventées. Dans la première, il a trouvé la seule histoire entière, celle du micro. Dans la seconde, il n’y en avait pas, et il l’a dit. Nous ne l’avons pas essayée avec ChatGPT."
+            }
+          ]
+        },
+        {
+          "id": "couper",
+          "title": "Coupe tout ce qui retarde l’histoire",
+          "blocks": [
+            "Voilà le passage du micro, comme il a été dit dans le live. En barré, ce qui part.",
+            {
+              "take": "~~Euh, du coup, j’en ai déjà parlé je crois, mais bon.~~ J’ai vendu ma voiture pour acheter ce micro. ~~Une vieille voiture, hein, mais c’était ma voiture.~~ Je l’installe, je branche tout : rien, pas un son. ~~Attends, je lis un message. Non, c’est bon.~~ Le lendemain, j’appelle le magasin, je suis au bord des larmes.",
+              "ok": false,
+              "verdict": "L’entrée est forte et le milieu va vite. Mais on s’arrête avant la réponse : ce micro, il marche ?"
+            },
+            {
+              "take": "J’ai vendu ma voiture pour acheter ce micro. Je l’installe, je branche tout : rien, pas un son. Le lendemain, j’appelle le magasin, je suis au bord des larmes. Et le monsieur, très calme, me dit : « Madame, il y a un bouton derrière. » ~~Voilà. Enfin bref, on reprend.~~",
+              "ok": true,
+              "verdict": "La première phrase pose la question, la dernière y répond, et le clip s’arrête là."
+            },
+            "Couper, c’est enlever. Si tu colles deux phrases qui n’allaient pas ensemble, tu fais dire à quelqu’un ce qu’il n’a pas dit. Réécoute toujours ton clip à côté de la vidéo.",
+            "Pour t’entraîner sur une autre histoire, mot par mot : [Clipper un podcast](/guides/clipper-un-podcast)."
+          ]
+        },
+        {
+          "id": "monter",
+          "title": "Le cadre, le texte, l’accroche",
+          "blocks": [
+            "Pour commencer, CapCut ou DaVinci en version gratuite suffit. Règle trois choses, dans cet ordre.",
+            {
+              "kv": [
+                [
+                  "Le cadre",
+                  "Un projet en 1080 × 1920, les yeux dans le tiers du haut. Tu recadres dès que quelqu’un d’autre parle"
+                ],
+                [
+                  "Les sous-titres",
+                  "Gros, sous le visage, au-dessus des boutons de l’appli. Relis les prénoms et les chiffres un par un"
+                ],
+                [
+                  "L’accroche",
+                  "Une phrase en haut de l’image, qui donne envie de la réponse sans la donner : « Elle a vendu sa voiture pour un micro »"
+                ]
+              ]
+            },
+            "Le cadre est ce qui rate le plus souvent. On te montre [ce que le vertical garde et ce qu’il jette](/guides/transformer-une-video-youtube-en-shorts#main)."
+          ]
+        },
+        {
+          "id": "verifier",
+          "title": "Avant de le poster",
+          "blocks": [
+            {
+              "checks": [
+                "Je comprends la première phrase sans avoir vu la vidéo.",
+                "La dernière phrase répond à la première.",
+                "Je l’ai regardé une fois sans le son, et écouté une fois sans l’image.",
+                "Les prénoms et les chiffres sont justes dans les sous-titres.",
+                "La chaîne est d’accord."
+              ]
+            },
+            "Une fois posté, [regarde à quelle seconde les gens partent](/guides/pourquoi-mon-clip-ne-perce-pas). C’est là que commence le deuxième."
+          ]
+        },
+        {
+          "id": "remunere",
+          "title": "Le clipping, c’est rémunéré ?",
+          "blocks": [
+            "Il peut l’être, de trois façons. Rien n’est garanti : à chaque fois, quelqu’un accepte ton clip ou le refuse.",
+            {
+              "kv": [
+                [
+                  "Une campagne",
+                  "Une marque fournit les vidéos et verse une somme pour mille vues, entre un minimum et un plafond. [Lis la fiche avant de monter](/guides/gagner-de-l-argent-avec-le-clipping)"
+                ],
+                [
+                  "Une chaîne",
+                  "Un streamer ou un podcast te commande des clips. [Voilà comment il choisit](/guides/trouver-un-clippeur)"
+                ],
+                [
+                  "Une agence",
+                  "Elle te confie des passages pour ses clients. [Voilà comment elle travaille](/guides/creer-une-agence-de-clipping)"
+                ]
+              ]
+            },
+            "Avant 18 ans, lis d’abord avec un parent [ce que disent la loi et les plateformes](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans)."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Et ClipFactory ?",
+          "blocks": [
+            "ClipFactory est notre outil de clipping. Tu colles le lien d’une vidéo YouTube publique, il cherche les passages, coupe, cadre sur le visage et écrit les sous-titres. Tu reçois trois clips au plus par vidéo{{#twoVersions}}, chacun en deux versions{{/twoVersions}}.",
+            "Demander l’accord de la chaîne, vérifier les prénoms et poster, c’est toujours toi. Et fais ton premier clip à la main : tu jugeras mieux ceux d’un outil, le nôtre compris.",
+            {
+              "start": "Essaie avec une de tes vidéos"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-podcast",
+        "gagner-de-l-argent-avec-le-clipping"
       ]
     },
     {
@@ -1966,6 +2264,397 @@
         "clipper-un-podcast",
         "/clipping-ia",
         "pourquoi-mon-clip-ne-perce-pas"
+      ]
+    },
+    {
+      "slug": "creer-une-agence-de-clipping",
+      "reader": {
+        "who": "agency",
+        "query": "comment créer une agence de clipping",
+        "leaves": "son prix, son premier message, et qui fait quoi"
+      },
+      "category": "Agence",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Créer une agence de clipping",
+        "text": "Ton prix, le message au premier client, et ce qu’il te reste quand il refuse deux clips sur douze."
+      },
+      "meta": {
+        "title": "Créer une agence de clipping : prix, premier client, marge",
+        "description": "Commence avec un client et deux clippeurs : le message à copier, les prix de quatre agences françaises, et ce qu’il te reste sur douze clips."
+      },
+      "titleA": "Créer une agence de clipping",
+      "titleB": "à partir d’un seul client",
+      "lead": "Commence avec un client et deux clippeurs. Montre-lui trois clips tirés de ses propres vidéos, puis propose-lui un nombre de clips par mois. Garantir des vues, c’est le métier d’agences qui ont déjà des dizaines de clippeurs.",
+      "demo": {
+        "kind": "offer",
+        "title": "Ton prix, et le premier message",
+        "label": "Sept prix lus sur ComeUp le 28 décembre 2026, frais du site compris : ce que te coûte un clip si tu le confies à quelqu’un.",
+        "priceLabel": "Tu factures",
+        "priceUnit": "€ par clip",
+        "price": {
+          "value": 40,
+          "min": 5,
+          "max": 60,
+          "step": 1
+        },
+        "people": 12,
+        "trial": "soit {total} pour douze clips",
+        "asks": [
+          7.35,
+          12.86,
+          16.54,
+          16.54,
+          22.04,
+          28.65,
+          44.08
+        ],
+        "asksLabel": "Les prix lus",
+        "verdicts": [
+          "À {price} le clip, les sept annonces te coûtent plus cher que ton prix.",
+          "À {price} le clip, une seule annonce sur sept te coûte moins que ton prix.",
+          "À {price} le clip, deux annonces sur sept te coûtent moins que ton prix.",
+          "À {price} le clip, trois annonces sur sept te coûtent moins que ton prix.",
+          "À {price} le clip, quatre annonces sur sept te coûtent moins que ton prix.",
+          "À {price} le clip, cinq annonces sur sept te coûtent moins que ton prix.",
+          "À {price} le clip, six annonces sur sept te coûtent moins que ton prix.",
+          "À {price} le clip, les sept annonces te coûtent moins que ton prix."
+        ],
+        "messageTitle": "Le premier message",
+        "presetsLabel": "Tu écris à",
+        "presets": [
+          {
+            "id": "streamer",
+            "label": "un streamer",
+            "message": [
+              "Salut ! Je regarde tes lives, et j’ai monté trois clips de celui de [jour] : [ton lien].",
+              "Je ne les ai postés nulle part. Garde celui que tu préfères, il est pour toi.",
+              "Si ça te plaît, je t’en livre douze par mois, verticaux et sous-titrés, à {price} le clip. Tu dis oui ou non à chacun avant qu’il sorte.",
+              "On essaie un mois. Un clip que tu refuses n’est pas facturé.",
+              "Et si ça ne te dit rien, réponds-moi juste non : j’efface les trois."
+            ]
+          },
+          {
+            "id": "podcast",
+            "label": "un podcast",
+            "message": [
+              "Bonjour ! J’ai écouté votre épisode avec [invité], et j’en ai tiré trois clips : [ton lien].",
+              "Je ne les ai publiés nulle part. Gardez celui que vous préférez, il est à vous.",
+              "Si vous voulez continuer, je vous en livre douze par mois, verticaux et sous-titrés, à {price} le clip. Votre invité les voit avant tout le monde.",
+              "On commence par un mois. Un clip que vous refusez n’est pas facturé.",
+              "Si ce n’est pas le moment, dites-le-moi, et j’efface les trois."
+            ]
+          },
+          {
+            "id": "marque",
+            "label": "une marque",
+            "message": [
+              "Bonjour ! J’ai regardé [votre conférence], et trois passages se comprennent tout seuls. Les voici en clips : [ton lien].",
+              "Je ne les ai publiés nulle part.",
+              "Je peux vous en livrer douze par mois, verticaux et sous-titrés, à {price} le clip, pour vos propres comptes. Rien ne sort sans votre accord écrit.",
+              "Avant de commencer, il me faut une chose : la liste de ce que vous ne voulez jamais voir dans un clip.",
+              "Si ce n’est pas vous qui décidez, à qui dois-je écrire ?"
+            ]
+          }
+        ],
+        "copy": {
+          "idle": "Copier le message",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        }
+      },
+      "sections": [
+        {
+          "id": "metier",
+          "title": "C’est quoi, une agence de clipping ?",
+          "blocks": [
+            "Elle se place entre ceux qui ont de longues vidéos et ceux qui savent les couper. Sous ce nom, il y a deux métiers.",
+            {
+              "grid": {
+                "caption": "Deux façons de vendre du clipping",
+                "columns": [
+                  {
+                    "name": "Livrer des clips",
+                    "note": "Pour commencer",
+                    "own": true
+                  },
+                  {
+                    "name": "Livrer des vues",
+                    "note": "Avec un réseau"
+                  }
+                ],
+                "cards": "columns",
+                "rows": [
+                  {
+                    "label": "Le client achète",
+                    "cells": [
+                      "Un nombre de clips par mois",
+                      "Un nombre de vues"
+                    ]
+                  },
+                  {
+                    "label": "Les clips sortent",
+                    "cells": [
+                      "Sur ses comptes",
+                      "Sur les comptes des clippeurs"
+                    ]
+                  },
+                  {
+                    "label": "Il te faut",
+                    "cells": [
+                      "Deux clippeurs, et toi pour relire",
+                      "50 à 65 clippeurs pour un million de vues, chez [Virality](https://www.virality.fr/tarifs)"
+                    ]
+                  },
+                  {
+                    "label": "Ce qui coûte cher",
+                    "cells": [
+                      "Un clip refusé",
+                      "Les vues promises qui n’arrivent pas"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "h3": "Combien coûte une agence de clipping ?"
+            },
+            {
+              "p": "Voici les quatre agences françaises que nous avons trouvées avec un prix sur leur page, le 28 décembre 2026. Toutes vendent de la diffusion.",
+              "src": [
+                {
+                  "label": "Virality, tarifs",
+                  "href": "https://www.virality.fr/tarifs",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Kleeq",
+                  "href": "https://kleeq.app/clipping/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Naiart",
+                  "href": "https://naiart.fr/clipping/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Nothing",
+                  "href": "https://nthg.fr/clipping/",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "kv": [
+                [
+                  "Virality",
+                  "3 000 € hors taxes pour un million de vues garanties, si tu apportes les vidéos"
+                ],
+                [
+                  "Kleeq",
+                  "De 1 à 3 € les mille vues"
+                ],
+                [
+                  "Naiart",
+                  "De 1,60 à 2,10 € les mille vues"
+                ],
+                [
+                  "Nothing",
+                  "Au clip publié, avec une garantie de vues. À partir de 1 000 € la campagne"
+                ]
+              ]
+            },
+            "Seul avec deux clippeurs, tu ne peux pas promettre un million de vues. Tu peux promettre douze clips relus, à la date prévue."
+          ]
+        },
+        {
+          "id": "client",
+          "title": "Comment trouver ton premier client ?",
+          "blocks": [
+            "Cherche une chaîne qui sort une longue vidéo chaque semaine, et dont le dernier clip remonte à loin. Monte-lui trois clips, envoie-les en privé avec le message du haut de la page, et n’en poste aucun sans son accord.",
+            {
+              "kv": [
+                [
+                  "À un streamer",
+                  "Montre la minute où son tchat s’est emballé. Il la reconnaîtra tout de suite"
+                ],
+                [
+                  "À un podcast",
+                  "Prends une histoire de l’invité, avec sa fin. Un conseil général n’arrête personne"
+                ],
+                [
+                  "À une marque",
+                  "Choisis une démonstration, ou une réponse à une vraie question de client"
+                ]
+              ]
+            },
+            "Si personne ne répond, change les clips avant de baisser ton prix : c’est eux qu’on regarde en premier."
+          ]
+        },
+        {
+          "id": "prix",
+          "title": "Combien facturer, pour garder quoi ?",
+          "blocks": [
+            {
+              "p": "Pars de ce que te coûte un clip, refus compris. Un exemple : tu commandes douze clips à 22,04 €, et ton client en refuse deux. Tu en paies douze, tu en factures dix.",
+              "src": [
+                {
+                  "label": "ComeUp, l’annonce à 22,04 € le clip",
+                  "href": "https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Douze clips commandés, dix facturés, à trois prix",
+                "columns": [
+                  {
+                    "name": "À 20 € le clip"
+                  },
+                  {
+                    "name": "À 30 € le clip"
+                  },
+                  {
+                    "name": "À 40 € le clip"
+                  }
+                ],
+                "cards": "none",
+                "rows": [
+                  {
+                    "label": "Tu factures dix clips",
+                    "cells": [
+                      "200 €",
+                      "300 €",
+                      "400 €"
+                    ]
+                  },
+                  {
+                    "label": "Tu en paies douze",
+                    "cells": [
+                      "264,48 €",
+                      "264,48 €",
+                      "264,48 €"
+                    ]
+                  },
+                  {
+                    "label": "Il reste",
+                    "cells": [
+                      "−64,48 €",
+                      "35,52 €",
+                      "135,52 €"
+                    ],
+                    "own": true
+                  }
+                ],
+                "foot": "Avant ton temps, tes outils, les frais et les cotisations. 22,04 € est le prix du seul des [sept vendeurs](/guides/trouver-un-clippeur#prix) qui avait déjà vendu ses clips."
+              }
+            },
+            "Un refus te coûte deux fois : tu l’as payé, et tu ne le factures pas. À 40 €, un seul refus évité te rend 40 €. Passe donc ton temps sur le choix du passage, avant que quelqu’un commence à monter.",
+            "Ton client pourrait passer ces commandes lui-même. S’il te prend, c’est pour ne plus avoir à choisir, relire et relancer : montre-lui que tu le fais.",
+            {
+              "h3": "Et si ton client veut des vues ?"
+            },
+            "Vends-lui quand même des clips. Garantir 500 000 vues à 3 € les mille, c’est risquer 300 € dès qu’il en manque 100 000."
+          ]
+        },
+        {
+          "id": "equipe",
+          "title": "Garde la relecture pour toi",
+          "blocks": [
+            "Celui qui a monté un clip connaît déjà l’histoire : il ne voit plus ce qui manque. Partage le travail en cinq temps.",
+            {
+              "ol": [
+                "**Toi, le brief.** Une page par client, avec ce qu’il refuse. [En voilà un à copier](/guides/brief-campagne-de-clipping).",
+                "**Le clippeur, le passage.** Avant de monter, il t’envoie deux timecodes et une phrase : pourquoi celui-là.",
+                "**Toi, oui ou non.** En une ligne, celle du brief. Un mauvais passage arrêté ici n’a encore rien coûté.",
+                "**Le clippeur, le montage.** Vertical, sous-titré, les prénoms vérifiés.",
+                "**Toi, la relecture.** Une fois sans le son, une fois sans l’image. Ensuite seulement, le client."
+              ]
+            },
+            "Pour choisir ce clippeur, [fais un essai payé avec trois personnes](/guides/trouver-un-clippeur#essai). Puis garde une ligne par clip dans un tableur : client, vidéo, passage, clippeur, état, raison du refus, lien publié. Le jour où un client demande où en est son mois, tu réponds tout de suite."
+          ]
+        },
+        {
+          "id": "ia",
+          "title": "Une agence de clipping avec l’IA, ça marche ?",
+          "blocks": [
+            "Pour le montage, oui, à condition de relire. Pour le reste, c’est toi : une IA ne sait pas ce que ton client a refusé le mois dernier.",
+            {
+              "kv": [
+                [
+                  "À l’outil",
+                  "Chercher les passages, couper, cadrer en vertical, écrire les sous-titres"
+                ],
+                [
+                  "À toi",
+                  "Choisir avec le client, corriger les noms, écarter ce qui le gênerait, tenir la date"
+                ]
+              ]
+            },
+            "ClipFactory est notre outil pour ça. Tu colles le lien d’une vidéo YouTube publique, de {{starterLongest}} au plus avec Starter, et tu reçois trois clips au plus{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. {{^payments}}Il ouvre bientôt : ce sera{{/payments}}{{#payments}}Compte{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. C’est la taille d’un premier client. Au-delà, sache qu’il n’a pas d’espace pour travailler à plusieurs.",
+            {
+              "start": "Essaie avec une vidéo que tu connais"
+            }
+          ]
+        },
+        {
+          "id": "statut",
+          "title": "Quel statut, quel contrat ?",
+          "blocks": [
+            {
+              "p": "Ton client te demandera une facture, et une facture porte un numéro Siren. Si tu es majeur, la micro-entreprise se crée en ligne, gratuitement dans la plupart des cas. Avant 18 ans, elle est fermée à qui n’est pas émancipé : commence comme clippeur, avec un parent.",
+              "src": [
+                {
+                  "label": "Service-public, les mentions d’une facture",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service-public, créer sa micro-entreprise",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36746",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service-public, créer une entreprise quand on est mineur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
+                  "read": "2026-12-26"
+                }
+              ]
+            },
+            {
+              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Commence par lui : tu ne peux pas céder à ton client des droits qu’on ne t’a pas cédés.",
+              "src": [
+                {
+                  "label": "Service-public, la cession de droits d’auteur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Et dès qu’un clip fait la publicité de quelque chose, [d’autres règles s’ajoutent](/guides/gagner-de-l-argent-avec-le-clipping#loi)."
+          ]
+        },
+        {
+          "id": "mois",
+          "title": "Ton premier mois",
+          "blocks": [
+            {
+              "ol": [
+                "**Première semaine.** Choisis dix chaînes, et monte trois clips pour chacune des deux premières.",
+                "**Deuxième semaine.** Écris à ces deux-là, un message à la fois, puis passe aux suivantes.",
+                "**Troisième semaine.** Trouve ton clippeur pendant que les réponses arrivent : un essai, un accord.",
+                "**Quatrième semaine.** Livre trois clips au premier qui a dit oui. Demande-lui ce qu’il changerait, et écris-le dans son brief."
+              ]
+            },
+            "Si personne n’a dit oui, tu as quand même six clips à montrer et un clippeur que tu as vu travailler. Le deuxième mois part de là."
+          ]
+        }
+      ],
+      "next": [
+        "trouver-un-clippeur",
+        "brief-campagne-de-clipping"
       ]
     },
     {
