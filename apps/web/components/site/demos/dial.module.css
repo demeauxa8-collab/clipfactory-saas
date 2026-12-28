@@ -1,0 +1,77 @@
+/* The value in big figures over a native range. Blue: what is set. */
+
+.dial {
+  display: grid;
+  gap: 8px;
+}
+
+.dial > span {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+}
+
+.dial strong {
+  font-size: 2.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.dial small {
+  color: var(--color-muted-foreground);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.dial .note {
+  font-size: 0.875rem;
+  letter-spacing: 0;
+}
+
+.dial input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+.dial input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
+}
+
+.dial input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--radius-action);
+  background: linear-gradient(90deg, var(--blue) calc(var(--at) * 100%), var(--off) 0);
+}
+
+.dial input::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  /* uikit-disable arbitrary-spacing: centres a 24px handle on a 6px track */
+  margin-top: -9px;
+  border: 0;
+  border-radius: var(--radius-action);
+  background: var(--lit);
+  appearance: none;
+}
+
+.dial input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-action);
+  background: var(--lit);
+}
+
+.dial input:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}

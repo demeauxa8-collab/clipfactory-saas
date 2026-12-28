@@ -23,6 +23,7 @@ import s from "./article-page.module.css";
 import { CompareGrid } from "./compare-grid";
 import { Demo } from "./demos";
 import { Inline } from "./doc-kit";
+import { MessageSheet } from "./message-sheet";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";
 import { StartField } from "./start-field";
@@ -360,6 +361,13 @@ function Block({
       <div className={s.paste}>
         <p>{block.start}</p>
         <StartField locale={locale} />
+      </div>
+    );
+  }
+  if ("message" in block) {
+    return (
+      <div className={s.wide}>
+        <MessageSheet copy={block.message} />
       </div>
     );
   }

@@ -25,6 +25,400 @@
   },
   "guides": [
     {
+      "slug": "podcast-clipping-agency",
+      "reader": {
+        "who": "creator",
+        "query": "podcast clipping agency",
+        "leaves": "what a month costs, who sells what, and the email to send before the call"
+      },
+      "category": "Hiring help",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Podcast clipping agency, freelancer or tool?",
+        "text": "Five agencies with the price on their own page, what freelancers ask, and five questions to copy before the call."
+      },
+      "meta": {
+        "title": "Podcast clipping agency, freelancer or tool: real prices",
+        "description": "What twelve podcast clips a month cost at an agency, with a freelancer and with a tool. Prices read on the sellers’ own pages, and five questions to copy."
+      },
+      "titleA": "Podcast clipping agency,",
+      "titleB": "freelancer or tool?",
+      "lead": "At three agencies that edit them, twelve podcast clips a month cost from $397 to $1,000. Freelancers ask about $5 to $15 a clip. ClipFactory, the tool behind this site, costs {{starterPrice}} and leaves the choosing to you.",
+      "demo": {
+        "kind": "quote",
+        "title": "What your month of clips would cost",
+        "label": "Prices read on each seller’s own page on 28 December 2026, pounds and euros turned into dollars.",
+        "clipsLabel": "You want",
+        "clipsUnit": "clips a month",
+        "clips": {
+          "value": 12,
+          "min": 4,
+          "max": 24,
+          "step": 4
+        },
+        "lengthLabel": "Your episodes last",
+        "lengths": {
+          "short": "{{starterLongest}} or less",
+          "long": "Longer"
+        },
+        "rates": {
+          "EUR": 1,
+          "USD": 1.0695,
+          "GBP": 0.83718
+        },
+        "currency": "USD",
+        "totals": {
+          "least": "from {from}",
+          "range": "{from} to {upto}"
+        },
+        "sellers": [
+          {
+            "name": "Vidpros",
+            "trade": "agency",
+            "note": "$1,000 a month for 20 to 40 clips, delivered overnight",
+            "asks": [
+              {
+                "amount": 1000,
+                "currency": "USD",
+                "per": "month"
+              }
+            ]
+          },
+          {
+            "name": "Fame Clips",
+            "trade": "agency",
+            "note": "From $50 a clip, edited in 72 hours",
+            "asks": [
+              {
+                "amount": 50,
+                "currency": "USD",
+                "per": "clip"
+              }
+            ],
+            "least": true
+          },
+          {
+            "name": "Clip Craft",
+            "trade": "agency",
+            "note": "$397 a month for 4 episodes, 10 clips from each",
+            "asks": [
+              {
+                "amount": 397,
+                "currency": "USD",
+                "per": "month"
+              }
+            ]
+          },
+          {
+            "name": "Freelancers",
+            "trade": "PeoplePerHour",
+            "note": "From $5.50 to £12 a clip, sold in packs of five to twenty",
+            "asks": [
+              {
+                "amount": 5.5,
+                "currency": "USD",
+                "per": "clip"
+              },
+              {
+                "amount": 12,
+                "currency": "GBP",
+                "per": "clip"
+              }
+            ]
+          }
+        ],
+        "ours": {
+          "name": "ClipFactory",
+          "trade": "tool",
+          "amount": "{{starterAmount}}",
+          "units": "{{starterClips}}",
+          "total": "{{starterPrice}}",
+          "note": "About {price} a month for {{starterClips}} clips, three at most from one episode",
+          "many": {
+            "total": "{{starterClips}} at most",
+            "note": "The Starter plan stops at {{starterClips}} clips a month"
+          },
+          "long": {
+            "total": "Too long",
+            "note": "The Starter plan takes episodes of {{starterLongest}} at most"
+          }
+        },
+        "verdicts": {
+          "equal": "A freelancer can cost as little as ClipFactory here, and chooses the moments for you.",
+          "ours": "ClipFactory costs the least here, and leaves you the most to do: choosing and checking are yours.",
+          "many": "ClipFactory’s Starter plan stops at {{starterClips}} clips{{^proOpen}}, and the next one is not open yet{{/proOpen}}. This is between a freelancer and an agency.",
+          "long": "Past {{starterLongest}} an episode, ClipFactory’s Starter plan is out. Ask the others how long a recording they take: some stop at one hour."
+        }
+      },
+      "sections": [
+        {
+          "id": "price",
+          "title": "What does a podcast clipping agency cost?",
+          "blocks": [
+            "Four of these agencies edit your clips, from $50 a clip or $397 a month. The fifth, Lumina, sells views, and starts at $5,000 a campaign.",
+            {
+              "grid": {
+                "caption": "Five podcast clipping agencies, with the price and terms on their own pages",
+                "columns": [
+                  {
+                    "name": "Price"
+                  },
+                  {
+                    "name": "What it buys"
+                  },
+                  {
+                    "name": "Ready in"
+                  },
+                  {
+                    "name": "Revisions"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "[Fame Clips](https://www.fame.so/clips)",
+                    "cells": [
+                      "From $50 a clip",
+                      "Clips made by software and checked by a person",
+                      "72 hours",
+                      "Unlimited, back within 24 hours"
+                    ]
+                  },
+                  {
+                    "label": "[Vidpros](https://vidpros.com/pricing/)",
+                    "cells": [
+                      "$1,000 a month",
+                      "20 to 40 clips of up to 60 seconds",
+                      "Overnight",
+                      "Unlimited, each round counts toward the month"
+                    ]
+                  },
+                  {
+                    "label": "[Castos](https://castos.com/services/short-clips/)",
+                    "cells": [
+                      "$990 a month",
+                      "4 clips of 15 to 45 seconds per episode",
+                      "3 days",
+                      "Not stated"
+                    ]
+                  },
+                  {
+                    "label": "[Clip Craft](https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/)",
+                    "cells": [
+                      "$397 a month",
+                      "10 clips from each episode, up to 4 episodes",
+                      "5 business days",
+                      "3 rounds per episode"
+                    ]
+                  },
+                  {
+                    "label": "[Lumina](https://luminaclippers.com/podcast-clipping-agency)",
+                    "cells": [
+                      "From $5,000 a campaign",
+                      "Views, on the accounts of its clippers",
+                      "24 to 72 hours for the first clips",
+                      "Not stated"
+                    ]
+                  }
+                ],
+                "cards": "rows",
+                "foot": "Read on 28 December 2026. We have no deal with any of them. Castos does not say how many episodes a month it covers, so it is not in the chart above. Rates for the chart: European Central Bank, 24 December 2026."
+              }
+            },
+            "At these prices, buying by the clip costs less up to seven clips a month. From eight, Clip Craft’s monthly plan does. A plan is only cheap if you fill it: at Vidpros, the clips you do not use are gone at the end of the month.",
+            {
+              "h3": "And a freelancer?"
+            },
+            {
+              "p": "About $5 to $15 a clip in the four listings we read on PeoplePerHour. All four pick the moments in your recording, add captions and include at least one round of revisions. Check how long a recording they take: one of them stops at an hour.",
+              "src": [
+                {
+                  "label": "10 clips for $55",
+                  "href": "https://www.peopleperhour.com/hourlie/turn-your-podcast-into-5-short-viral-clips-60-seconds-each/1140016",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "5 clips for $60",
+                  "href": "https://www.peopleperhour.com/hourlie/turn-your-saas-webinar-or-podcast-into-short-social-clips/1138482",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "5 clips for £50",
+                  "href": "https://www.peopleperhour.com/hourlie/turn-your-podcast-or-webinar-into-short-video-clips/1147679",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "5 clips for £60",
+                  "href": "https://www.peopleperhour.com/hourlie/create-ai-podcast-clips-for-shorts-and-reels/1140479",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "jobs",
+          "title": "Does it edit your clips, or get them seen?",
+          "blocks": [
+            "Two jobs share the name “clipping agency”, and their prices do not compare.",
+            {
+              "kv": [
+                [
+                  "It edits",
+                  "You send the episode, finished clips come back, and you post them. You buy clips. Fame, Vidpros, Castos and Clip Craft work this way."
+                ],
+                [
+                  "It distributes",
+                  "Clippers post your moments on their own accounts, and the bill follows the views. You buy views. Lumina works this way."
+                ]
+              ]
+            },
+            {
+              "p": "The second job costs more to start. In November 2026, Content Rewards read the pages of several of these agencies and found $2,000 to $15,000 to get in. If you want to fill your own feed, you need the first job.",
+              "src": [
+                {
+                  "label": "Content Rewards, what a clipping agency costs",
+                  "href": "https://contentrewards.com/articles/what-is-a-clipping-agency",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Lumina",
+                  "href": "https://luminaclippers.com/podcast-clipping-agency",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ask",
+          "title": "What should you ask before the call?",
+          "blocks": [
+            "Send these five questions first. The answers come back in writing, and you see who takes the time.",
+            {
+              "message": {
+                "title": "Email to an agency or a freelancer",
+                "copy": {
+                  "idle": "Copy the email",
+                  "done": "Copied",
+                  "failed": "Copy refused"
+                },
+                "lines": [
+                  {
+                    "text": "Hi, I host [your show] and I would like about three clips a week. Could you answer five questions before we talk?"
+                  },
+                  {
+                    "text": "1. Do I get files that I post myself, or do you post them and bring views?",
+                    "why": "Two jobs, two kinds of price."
+                  },
+                  {
+                    "text": "2. Who picks the moments, a person or software? Please send three clips made for a show my size, with the episode each one came from.",
+                    "why": "With the episode, you also see what they left out."
+                  },
+                  {
+                    "text": "3. How many revisions are included, and do they count against my clips?",
+                    "why": "“Unlimited” can still use up your month."
+                  },
+                  {
+                    "text": "4. Which accounts do the clips go on?",
+                    "why": "Yours, or those of clippers you have never met."
+                  },
+                  {
+                    "text": "5. If I stop, what do I keep: the files, the accounts, the rights?",
+                    "why": "Have it in writing before the first clip."
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "pick",
+          "title": "Agency, freelancer or tool: which one is for you?",
+          "blocks": [
+            "It depends on what you are short of: time, money, or someone who knows the show.",
+            {
+              "kv": [
+                [
+                  "An agency, if",
+                  "The show already earns money, you want one contact, and nobody on your side has time to check clips every week."
+                ],
+                [
+                  "A freelancer, if",
+                  "Your jokes only land with people who know the show. After a few episodes, a freelancer is one of them."
+                ],
+                [
+                  "A tool, if",
+                  "Your guests tell stories, the episode is on YouTube and lasts {{starterLongest}} at most, and you like choosing."
+                ],
+                [
+                  "Yourself, if",
+                  "You release one episode a month. Start with [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
+                ]
+              ]
+            },
+            {
+              "p": "Are your episodes longer? ClipFactory’s Starter plan refuses them. OpusClip, another tool, says it takes videos of up to ten hours.",
+              "src": [
+                {
+                  "label": "OpusClip help, video length",
+                  "href": "https://help.opus.pro/docs/article/video-length",
+                  "read": "2026-12-27"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "test",
+          "title": "How do you test one before you commit?",
+          "blocks": [
+            "Give two of them the same episode, and compare the clips side by side. If each one picks its own episode, you are comparing episodes.",
+            {
+              "p": "Fame makes a first clip at no charge. Vidpros sells a trial week for $100, which turns into the $1,000 plan at the end.",
+              "src": [
+                {
+                  "label": "Fame Clips",
+                  "href": "https://www.fame.so/clips",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Vidpros, pricing",
+                  "href": "https://vidpros.com/pricing/",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "checks": [
+                "It makes sense to someone who has never heard the show.",
+                "It ends on the right line.",
+                "You see the person who is talking.",
+                "Names and figures are spelled right.",
+                "They told you why they chose this moment, and you agree."
+              ]
+            },
+            "One good clip can be luck. Judge the third."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Where does ClipFactory fit?",
+          "blocks": [
+            "It is the tool in the chart, and it is ours. You paste the YouTube link of an episode, it picks the moments and gives you three clips at most{{#twoVersions}}, each in two versions{{/twoVersions}}.",
+            "It knows the episode you give it and nothing else of the show: a running joke from last season goes over its head.{{#trial}} The first clip is free to watch, so put it beside the ones the others send you.{{/trial}}",
+            {
+              "start": "Try it on one of your episodes"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "podcast-clips-for-social-media",
+        "video-clipping-campaign-brief"
+      ]
+    },
+    {
       "slug": "youtube-video-to-shorts",
       "category": "Source to short",
       "meta": {
@@ -182,7 +576,8 @@
       "twin": "clipper-un-podcast",
       "next": [
         "youtube-video-to-shorts",
-        "video-clipping-campaign-brief"
+        "video-clipping-campaign-brief",
+        "podcast-clipping-agency"
       ]
     },
     {

@@ -30,6 +30,8 @@ export type ArticleBlock =
   | { delays: { label: string; days: number; wait?: number; text: string }[] }
   /** What to check before posting. */
   | { checks: string[] }
+  /** A text to copy and send, with what each line is for. */
+  | { message: MessageCopy }
   | { cta: { label: string; href: string } }
   /** The field where a video is pasted, right after the answer. It takes the place of the one that closes every page. */
   | { start: string }
@@ -62,6 +64,13 @@ export type Scene = { title: string; note: string } & (
   /** A video where nothing is kept. */
   | { empty: string }
 );
+
+export type MessageCopy = {
+  title: string;
+  /** `why` stays on the page: the copy takes the lines alone. */
+  lines: { text: string; why?: string }[];
+  copy: { idle: string; done: string; failed: string };
+};
 
 export type GridCopy = {
   /** What is compared, said once for whoever cannot see the grid. */
@@ -230,6 +239,42 @@ export type VersusDemoCopy = {
   closing: string;
 };
 
+export type Currency = "EUR" | "USD" | "GBP";
+/** A price as its own page prints it: for one clip, or for a month of clips. */
+export type AskingPrice = { amount: number; currency: Currency; per: "clip" | "month" };
+/** Somebody who sells clips. Several prices when several pages were read: the total is then a range. */
+export type Seller = { name: string; trade: string; note: string; asks: AskingPrice[]; /** The price is the lowest one the page gives. */ least?: boolean };
+export type QuoteDemoCopy = {
+  kind: "quote";
+  title: string;
+  label: string;
+  clipsLabel: string;
+  clipsUnit: string;
+  clips: { value: number; min: number; max: number; step: number };
+  lengthLabel: string;
+  lengths: { short: string; long: string };
+  /** What one euro is worth, by the European Central Bank. Every total is given in `currency`. */
+  rates: Record<Currency, number>;
+  currency: Currency;
+  /** {from} and {upto} are replaced. */
+  totals: { least: string; range: string };
+  sellers: Seller[];
+  /** The tool. Its month is in euros: today's facts, filled in as text. {price} is that month in `currency`. */
+  ours: {
+    name: string;
+    trade: string;
+    amount: string;
+    units: string;
+    total: string;
+    note: string;
+    /** What the row says when the month asks for more clips, or the episodes are too long. */
+    many: { total: string; note: string };
+    long: { total: string; note: string };
+  };
+  /** `equal`: some of the others ask no more than the tool. */
+  verdicts: { equal: string; ours: string; many: string; long: string };
+};
+
 export type DemoCopy =
   | CutDemoCopy
   | CampaignDemoCopy
@@ -237,7 +282,8 @@ export type DemoCopy =
   | BriefDemoCopy
   | CostDemoCopy
   | LookDemoCopy
-  | VersusDemoCopy;
+  | VersusDemoCopy
+  | QuoteDemoCopy;
 
 /* ── Pages ── */
 

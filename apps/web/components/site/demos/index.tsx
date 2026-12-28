@@ -13,6 +13,7 @@ const BriefDemo = dynamic(() => import("./brief-demo").then((demo) => demo.Brief
 const CostDemo = dynamic(() => import("./cost-demo").then((demo) => demo.CostDemo));
 const LookDemo = dynamic(() => import("./look-demo").then((demo) => demo.LookDemo));
 const VersusDemo = dynamic(() => import("./versus-demo").then((demo) => demo.VersusDemo));
+const QuoteDemo = dynamic(() => import("./quote-demo").then((demo) => demo.QuoteDemo));
 
 export function Demo({ copy, locale }: { copy: DemoCopy; locale: SiteLocale }) {
   switch (copy.kind) {
@@ -30,5 +31,7 @@ export function Demo({ copy, locale }: { copy: DemoCopy; locale: SiteLocale }) {
       return <LookDemo copy={copy} />;
     case "versus":
       return <VersusDemo copy={copy} locale={locale} />;
+    case "quote":
+      return <QuoteDemo copy={copy} locale={locale} />;
   }
 }

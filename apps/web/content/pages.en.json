@@ -123,7 +123,7 @@
           "What you correct once is kept for your next videos."
         ],
         "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
-        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
+        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). To hire someone instead: [podcast clipping agency, freelancer or tool](/guides/podcast-clipping-agency)."
       },
       {
         "id": "agencies",
