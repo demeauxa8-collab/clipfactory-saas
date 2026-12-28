@@ -8,6 +8,8 @@ import * as React from "react";
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 
+import { pageview } from "@/lib/origin";
+
 const PH_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "";
 const PH_HOST =
   process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://eu.posthog.com";
@@ -93,9 +95,8 @@ export function Analytics() {
     if (!pathname) return;
     if (!PH_KEY && !isAuthenticatedSurface) return;
 
-    void import("@/lib/analytics").then(({ track }) =>
-      track("pageview", { path: pathname }),
-    );
+    const seen = pageview(pathname, window.location.search);
+    void import("@/lib/analytics").then(({ track }) => track("pageview", seen));
   }, [isAuthenticatedSurface, pathname]);
 
   if (!PH_KEY) return null;
