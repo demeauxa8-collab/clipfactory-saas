@@ -1235,6 +1235,10 @@
   .source > * {
     display: block;
   }
+  /* One link under the other: each is tall enough to be clicked on its own. */
+  .source > a {
+    padding-block: 2px;
+  }
   .section > .lines,
   .section > .take,
   .section > .answers,
