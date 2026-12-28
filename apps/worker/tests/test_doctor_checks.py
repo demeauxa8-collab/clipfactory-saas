@@ -48,6 +48,19 @@ def test_the_doctor_counts_the_workers_themselves(wanted, parents, said):
         assert checks.videos_at_once(service, parents, wanted) == said
 
 
+@pytest.mark.parametrize(("bought", "spent", "said"), [
+    (100, 70, "30.00 $ left"),
+    (50, 42.5, "7.50 $ left WARN: under 30 $, the questions of two videos wait for one another"),
+])
+def test_the_doctor_says_when_the_balance_slows_the_videos_down(bought, spent, said):
+    account = {"data": {"total_credits": bought, "total_usage": spent}}
+    assert checks.balance_left(200, account) == said
+
+
+def test_a_balance_our_key_may_not_read_is_no_failure():
+    assert "WARN" not in (said := checks.balance_left(403, {})) and "403" in said
+
+
 STRIPE = {
     "secret_key": "sk_test_" + "x" * 24,
     "webhook_secret": "whsec_" + "x" * 24,
