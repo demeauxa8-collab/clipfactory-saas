@@ -187,7 +187,7 @@
           "title": "TikTok a-t-il bloqué mon clip ?",
           "blocks": [
             {
-              "p": "Ça se vérifie en une minute. Quand une vidéo ne respecte pas ses règles, TikTok peut l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
+              "p": "Ça se vérifie en une minute. Quand une vidéo ne respecte pas ses règles, TikTok peut l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
               "src": [
                 {
                   "label": "Aide TikTok, vidéo écartée",
@@ -198,16 +198,6 @@
                   "label": "Aide TikTok, compte écarté",
                   "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/why-is-my-account-not-being-recommended",
                   "read": "2026-12-28"
-                },
-                {
-                  "label": "TikTok, lire tes statistiques",
-                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Aide TikTok, pas de vues",
-                  "href": "https://www.tiktok.com/support/faq_detail?id=7581827173913467448",
-                  "read": "2026-12-28"
                 }
               ]
             },
@@ -215,12 +205,24 @@
               "ol": [
                 "**Ton compte.** Ouvre ton profil. « Inéligible à la recommandation » sous ton pseudo ? Tout ton compte est écarté. Touche l’avis : il montre quelles vidéos, et tu peux contester.",
                 "**Ta vidéo.** Ouvre-la, touche « Plus de données » ou les trois points, puis « Données analytiques ». Un avis ? Touche-le pour lire la raison, et conteste si tu n’es pas d’accord.",
-                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. Si « Pour toi » est dans la liste, TikTok la propose bien à d’autres que tes abonnés.",
+                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. Si « Pour toi » est dans la liste, TikTok la propose bien à d’autres que tes abonnés.",
                 "**Ta courbe.** Elle est juste là, sous le nom « Taux de rétention ». C’est elle qui montre quoi changer."
               ]
             },
             {
-              "note": "Rien ne s’affiche ? Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours."
+              "p": "**Rien ne s’affiche ?** Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours.",
+              "src": [
+                {
+                  "label": "Aide TikTok, pas de vues",
+                  "href": "https://www.tiktok.com/support/faq_detail?id=7581827173913467448",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                }
+              ]
             },
             {
               "h3": "Trois cas à part"
@@ -229,7 +231,7 @@
               "kv": [
                 [
                   "Tu as moins de 16 ans",
-                  "Tes vidéos ne passent pas dans « Pour toi », avec ou sans avis. C’est la règle de TikTok, ton clip n’y est pour rien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/youth-safety)"
+                  "Tes vidéos ne passent pas dans « Pour toi », avec ou sans avis. C’est la règle de TikTok, ton clip n’y est pour rien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/youth-safety)"
                 ],
                 [
                   "Tu postes la vidéo d’un autre",
@@ -245,7 +247,7 @@
               "h3": "Et la « prison des 200 vues » ?"
             },
             {
-              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. Il écrit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
+              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. Il écrit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
               "src": [
                 {
                   "label": "TikTok, vidéo non recommandée",
@@ -280,7 +282,7 @@
               "kv": [
                 [
                   "Sur TikTok",
-                  "Ouvre la vidéo, « Plus de données », « Données analytiques ». Le « Taux de rétention » est dans le premier onglet, « Vue d’ensemble » ou « Aperçu »"
+                  "Dans les données analytiques de la vidéo, premier onglet : « Vue d’ensemble » ou « Aperçu ». Elle s’appelle « Taux de rétention »"
                 ],
                 [
                   "Sur YouTube",
@@ -367,7 +369,7 @@
                     "label": "Nulle part",
                     "cells": [
                       "Ceux qui l’ont vu sont restés",
-                      "Rien au montage : refais une histoire du même genre. Presque rien depuis « Pour toi » ? Reprends [la vérification](#bloque)"
+                      "Rien au montage : refais une histoire du même genre. Presque rien depuis « Pour toi » ? Reprends [la vérification](#bloque)"
                     ]
                   }
                 ],
@@ -378,7 +380,7 @@
               "p": "TikTok ajoute deux conseils : retenir les gens dans les trois premières secondes, et rester dans un domaine précis, pour qu’il comprenne à qui montrer tes vidéos.",
               "src": [
                 {
-                  "label": "TikTok, le fil « Pour toi »",
+                  "label": "TikTok, le fil « Pour toi »",
                   "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
                   "read": "2026-12-28"
                 }
@@ -465,7 +467,7 @@
                 ]
               ]
             },
-            "Ta vraie barre, ce sont tes clips à toi. Prends les neuf derniers, range-les du moins vu au plus vu, et regarde le cinquième : c’est lui que le prochain doit dépasser.",
+            "Ta vraie barre, ce sont tes clips à toi. Prends les neuf derniers, du moins vu au plus vu, et regarde le cinquième : c’est lui que le prochain doit dépasser.",
             {
               "p": "Laisse-lui quelques jours avant de juger. En juillet 2020, TikTok écrivait qu’une vidéo fait ses vues sur plusieurs jours, et conseillait de la laisser en ligne en attendant.",
               "src": [
@@ -491,18 +493,18 @@
                   "read": "2026-12-28"
                 },
                 {
-                  "label": "TikTok, le fil « Pour toi »",
+                  "label": "TikTok, le fil « Pour toi »",
                   "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
                   "read": "2026-12-28"
                 },
                 {
-                  "label": "Aide YouTube, conseils Shorts (en anglais)",
+                  "label": "YouTube, conseils Shorts (en anglais)",
                   "href": "https://support.google.com/youtube/answer/11914225?hl=en&co=YOUTUBE._YTVideoType%3Dshorts",
                   "read": "2026-12-28"
                 }
               ]
             },
-            "Le chiffre de Buffer vient de chaque compte comparé à lui-même. Passer d’un TikTok par semaine à deux, voire cinq, donne jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Au-delà, ça monte encore, mais chaque vidéo de plus rapporte moins.",
+            "Le chiffre de Buffer vient de chaque compte comparé à lui-même. Passer d’un TikTok par semaine à deux, voire cinq, donne jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Ensuite, ça monte encore, mais chaque vidéo de plus rapporte moins.",
             "Dans son tableau, la barre du milieu ne bouge pas : vers 500 vues, quel que soit le rythme. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et ne remplis pas les jours où tu n’en as pas."
           ]
         },
