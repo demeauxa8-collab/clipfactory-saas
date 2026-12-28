@@ -25,519 +25,6 @@
   },
   "guides": [
     {
-      "slug": "trouver-un-clippeur",
-      "reader": {
-        "who": "creator",
-        "query": "trouver un clippeur",
-        "leaves": "à qui écrire, combien proposer, le message et l’accord"
-      },
-      "category": "Chaîne",
-      "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
-      "card": {
-        "title": "Trouver un clippeur pour ta chaîne",
-        "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
-      },
-      "meta": {
-        "title": "Trouver un clippeur : prix, message et accord à copier",
-        "description": "Où chercher, quel message envoyer, comment comparer trois essais, et l’accord à copier. Les prix aussi : de 12,86 à 28,65 € par clip sur ComeUp."
-      },
-      "titleA": "Trouver un clippeur",
-      "titleB": "pour ta chaîne",
-      "lead": "Cherche d’abord dans ton tchat. Puis fais un essai payé : trois personnes, le même extrait. Compte de 12,86 à 28,65 € par clip, dans quatre annonces lues sur ComeUp.",
-      "demo": {
-        "kind": "offer",
-        "title": "Ton offre, et le message qui va avec",
-        "label": "Cinq prix lus sur ComeUp le 28 décembre 2026, frais du site compris.",
-        "priceLabel": "Tu proposes",
-        "priceUnit": "€ par clip",
-        "price": {
-          "value": 22,
-          "min": 5,
-          "max": 40,
-          "step": 1
-        },
-        "people": 3,
-        "trial": "soit {total} pour l’essai avec trois personnes",
-        "asks": [
-          12.86,
-          16.54,
-          22.04,
-          25.9,
-          28.65
-        ],
-        "asksLabel": "Les cinq prix",
-        "verdicts": [
-          "À {price} le clip, tu es sous les cinq prix.",
-          "À {price} le clip, tu dépasses un prix sur cinq.",
-          "À {price} le clip, tu dépasses deux prix sur cinq.",
-          "À {price} le clip, tu dépasses trois prix sur cinq.",
-          "À {price} le clip, tu dépasses quatre prix sur cinq.",
-          "À {price} le clip, tu dépasses les cinq prix."
-        ],
-        "messageTitle": "Le premier message",
-        "presetsLabel": "Tu écris à",
-        "presets": [
-          {
-            "id": "viewer",
-            "label": "un viewer",
-            "message": [
-              "Salut ! J’ai vu tes clips de mes lives. J’en voudrais d’autres, payés cette fois.",
-              "On commence par un essai : 15 minutes d’un live, ici [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
-              "Je te le paie {price}, même si on en reste là. Il me le faut dans quatre jours.",
-              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
-              "Si on continue, ce sera {price} par clip accepté."
-            ]
-          },
-          {
-            "id": "clippeur",
-            "label": "un clippeur",
-            "message": [
-              "Salut ! J’ai vu ton clip de [la chaîne], et je l’ai regardé jusqu’au bout. Moi c’est [ton pseudo], et je cherche quelqu’un pour découper mes lives.",
-              "On fait un essai ? Voilà 15 minutes d’un live : [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
-              "Je te le paie {price}, même si je choisis quelqu’un d’autre. Il me le faut dans quatre jours.",
-              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
-              "Si on continue, ce sera {price} par clip accepté."
-            ]
-          },
-          {
-            "id": "vendeur",
-            "label": "un vendeur",
-            "message": [
-              "Bonjour ! Avant de prendre un pack, je voudrais commander un seul clip, à {price}. C’est possible ?",
-              "Il viendrait de ces 15 minutes de live : [ton lien]. Je vous laisse choisir le passage, c’est justement ce que je veux voir.",
-              "Il me le faut vertical, sous-titré, d’une minute au plus. Combien de retouches sont comprises, et quand est-ce que je le reçois ?",
-              "Avec le clip, écrivez-moi en une phrase pourquoi vous avez pris ce passage.",
-              "Si ça me va, je continue avec vous."
-            ]
-          }
-        ],
-        "copy": {
-          "idle": "Copier le message",
-          "done": "Copié",
-          "failed": "Copie refusée"
-        }
-      },
-      "sections": [
-        {
-          "id": "chercher",
-          "title": "Où trouver un clippeur ?",
-          "blocks": [
-            {
-              "p": "D’abord dans ton tchat : quelqu’un te clippe peut-être déjà, pour le plaisir. Sur Twitch, le gestionnaire de clips se filtre par personne : regarde qui revient, et si ses clips se comprennent sans le live. Écris-lui en premier.",
-              "src": [
-                {
-                  "label": "Aide Twitch, les clips",
-                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
-                  "read": "2026-12-26"
-                }
-              ]
-            },
-            "Personne ? Élargis dans cet ordre.",
-            {
-              "kv": [
-                [
-                  "Autour de chaînes comme la tienne",
-                  "Cherche leur nom sur TikTok, ouvre les comptes qui les découpent, et garde ceux dont tu aurais partagé un clip"
-                ],
-                [
-                  "Sur un site de services",
-                  "ComeUp, Fiverr ou Malt. Tu paies par le site et tout reste écrit. Demande à voir un clip tiré d’une vidéo qui ressemble à la tienne"
-                ],
-                [
-                  "Sur un serveur de clippeurs",
-                  "On y travaille souvent à la vue, pour des campagnes. Dis tout de suite que tu cherches une personne, pour une seule chaîne"
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "id": "prix",
-          "title": "Combien coûte un clippeur ?",
-          "blocks": [
-            "De 12,86 à 28,65 € le clip, quand le vendeur part d’une longue vidéo. Voilà cinq commandes possibles sur ComeUp, dans quatre annonces. Trois d’entre elles prennent aussi les lives.",
-            {
-              "grid": {
-                "caption": "Cinq commandes de clips sur ComeUp, le 28 décembre 2026",
-                "columns": [
-                  {
-                    "name": "Prix affiché"
-                  },
-                  {
-                    "name": "Par clip"
-                  },
-                  {
-                    "name": "Délai"
-                  },
-                  {
-                    "name": "Retouches"
-                  }
-                ],
-                "cards": "rows",
-                "rows": [
-                  {
-                    "label": "[Trois clips](https://comeup.com/fr/service/535616/transformer-decouper-votre-podcast-en-shorts-prets-a-publier) d’un live ou d’un podcast, 30 minutes au plus",
-                    "cells": [
-                      "38,58 €",
-                      "12,86 €",
-                      "3 jours",
-                      "Une"
-                    ]
-                  },
-                  {
-                    "label": "[Un clip](https://comeup.com/fr/service/559489/transformer-votre-podcast-en-clips-courts-pour-les-reseaux-sociaux) d’un podcast",
-                    "cells": [
-                      "16,54 €",
-                      "16,54 €",
-                      "4 jours",
-                      "Pas dit"
-                    ]
-                  },
-                  {
-                    "label": "[Trois clips](https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube) d’un live ou d’un podcast",
-                    "cells": [
-                      "66,12 €",
-                      "22,04 €",
-                      "3 jours",
-                      "Une"
-                    ]
-                  },
-                  {
-                    "label": "[Dix clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast, 90 minutes au plus",
-                    "cells": [
-                      "258,98 €",
-                      "25,90 €",
-                      "6 jours",
-                      "Une par clip"
-                    ]
-                  },
-                  {
-                    "label": "[Cinq clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast",
-                    "cells": [
-                      "143,26 €",
-                      "28,65 €",
-                      "5 jours",
-                      "Une par clip"
-                    ]
-                  }
-                ],
-                "foot": "Frais du site compris. On n’a d’accord avec aucun de ces vendeurs."
-              }
-            },
-            "Pour fixer ton prix, pars de 22 €. C’est celui du milieu, et le seul qui avait déjà trouvé un acheteur le jour où on a lu ces annonces. Le vendeur précise que c’est un prix de lancement.",
-            "Pour douze clips par mois, environ trois par semaine, prévois donc entre 154 et 344 €.",
-            {
-              "p": "Sur ComeUp, le vendeur est payé quand tu valides sa livraison, ou au bout de sept jours si tu ne réponds pas. Après, plus de remboursement : regarde chaque clip en entier dans la semaine.",
-              "src": [
-                {
-                  "label": "ComeUp, conditions générales",
-                  "href": "https://comeup.com/fr/terms-of-use",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "ComeUp, commande terminée",
-                  "href": "https://support-fr.comeup.com/article/1742-processus-de-commande-client-commande-terminee",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "h3": "Et si tu as déjà choisi le passage ?"
-            },
-            {
-              "p": "Il te faut un monteur, et ça ne coûte pas moins cher. Dans neuf autres annonces lues le même jour, monter une vidéo courte coûte de 16,54 à 33,06 €. Un vendeur qui compte plus de 1 200 ventes en demande 71,64 €. Chez un autre, trouver le passage s’ajoute pour 11,02 €, dans une vidéo de 45 minutes au plus.",
-              "src": [
-                {
-                  "label": "ComeUp, 16,54 € et l’option",
-                  "href": "https://comeup.com/fr/service/557151/monter-votre-video-courte-tiktok-reel-instagram-ou-youtube-short",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "ComeUp, 33,06 €",
-                  "href": "https://comeup.com/fr/service/469019/creer-vos-videos-courtes-pour-tiktok-instagram-reels-et-youtube-shorts",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "ComeUp, 71,64 €",
-                  "href": "https://comeup.com/fr/service/369025/faire-le-montage-de-vos-tiktok-reels-et-shorts-avec-sous-titres-dynamiques",
-                  "read": "2026-12-28"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "essai",
-          "title": "Comment savoir s’il est bon ?",
-          "blocks": [
-            "Donne le même extrait à trois personnes. Si chacune choisit sa vidéo, tu compares des vidéos.",
-            {
-              "ol": [
-                "**Prends un quart d’heure que tu connais par cœur**, avec au moins deux bons passages. Note-les pour toi.",
-                "**Fais la même demande aux trois** : celle du haut de la page.",
-                "**Ne leur dis pas où regarder.** Trouver le passage, c’est ce que tu achètes.",
-                "**Paie les trois**, même ceux que tu ne rappelles pas. C’était du travail."
-              ]
-            },
-            "Un exemple inventé. Tifenn joue à un jeu d’horreur en live, et quelqu’un tape à sa porte. Voici ce que deux clippeurs en ont gardé.",
-            {
-              "take": "Bon, attendez, je remets le son, voilà. Ça tape. Non mais chez moi, pour de vrai. ~~C’était le voisin. Il croyait qu’on m’agressait.~~",
-              "ok": false,
-              "verdict": "Il manque la chute : on ne sait plus pourquoi c’est drôle."
-            },
-            {
-              "take": "~~Bon, attendez, je remets le son, voilà.~~ Ça tape. Non mais chez moi, pour de vrai. C’était le voisin. Il croyait qu’on m’agressait.",
-              "ok": true,
-              "verdict": "On entre sur les coups, on sort sur le voisin. C’est ce clippeur que tu rappelles."
-            },
-            "Pour choisir, regarde chaque clip en entier, avec le son, et coche quand la réponse est oui.",
-            {
-              "checks": [
-                "On comprend l’histoire sans avoir vu la vidéo ?",
-                "Il s’arrête sur la bonne phrase ?",
-                "On voit la personne qui parle, et ce qu’elle montre ?",
-                "Mon pseudo et les noms propres sont bien écrits ?",
-                "Sa phrase sur le passage me convainc ?"
-              ],
-              "score": {
-                "of": [
-                  "Clip 1",
-                  "Clip 2",
-                  "Clip 3"
-                ],
-                "total": "Total sur 5"
-              }
-            },
-            "Reprends la même grille pour ses trois premiers clips. Si tu corriges deux fois la même chose, écris-la dans [ton brief](/guides/brief-campagne-de-clipping)."
-          ]
-        },
-        {
-          "id": "payer",
-          "title": "Comment payer un clippeur ?",
-          "blocks": [
-            {
-              "kv": [
-                [
-                  "Au clip accepté",
-                  "Pour commencer. Tu sais ce que tu achètes, il sait ce qu’il gagne"
-                ],
-                [
-                  "Au mois",
-                  "Quand les premiers mois se sont bien passés, pour un nombre de clips écrit"
-                ],
-                [
-                  "À la vue",
-                  "Avec un budget et plusieurs clippeurs. Chez Content Rewards, une campagne demande 1 000 $ au moins, plus 10 % de frais"
-                ]
-              ]
-            },
-            {
-              "p": "« Accepté » se décide avant le premier clip : écris ce que tu refuses dans [l’accord](/guides/trouver-un-clippeur#accord), et personne ne discute après.",
-              "src": [
-                {
-                  "label": "Content Rewards, ce que coûte une agence",
-                  "href": "https://contentrewards.com/articles/what-is-a-clipping-agency",
-                  "read": "2026-12-28"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "acces",
-          "title": "Faut-il lui donner tes mots de passe ?",
-          "blocks": [
-            {
-              "p": "Non. Sur YouTube, donne-lui le rôle « Éditeur (accès limité) » : il met en ligne et il publie, sans voir tes revenus ni pouvoir supprimer une vidéo publiée.",
-              "src": [
-                {
-                  "label": "Aide YouTube, les rôles",
-                  "href": "https://support.google.com/youtube/answer/9481328?hl=fr",
-                  "read": "2026-12-26"
-                }
-              ]
-            },
-            "Ailleurs, il t’envoie le fichier et c’est toi qui postes. Le jour où vous arrêtez, tu n’as rien à récupérer."
-          ]
-        },
-        {
-          "id": "accord",
-          "title": "Que faut-il écrire avant de commencer ?",
-          "blocks": [
-            {
-              "p": "Neuf lignes pour commencer. Celle des droits compte le plus : une cession s’écrit, avec vos prénoms et vos noms. Elle dit pour quels clips, quels droits, sur quels supports, combien de fois, où, combien de temps, à quel prix, et si elle est exclusive.",
-              "src": [
-                {
-                  "label": "Service-public, la cession de droits d’auteur",
-                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
-                  "read": "2026-12-26"
-                }
-              ]
-            },
-            {
-              "message": {
-                "title": "Accord de clipping",
-                "copy": {
-                  "idle": "Copier l’accord",
-                  "done": "Copié",
-                  "failed": "Copie refusée"
-                },
-                "lines": [
-                  {
-                    "text": "Entre … (prénom et nom), pour la chaîne …, et … (prénom et nom), le clippeur."
-                  },
-                  {
-                    "text": "Travail : … clips par mois, verticaux et sous-titrés, de … secondes au plus, tirés des vidéos de la chaîne."
-                  },
-                  {
-                    "text": "Délai : … jours après la mise en ligne de la vidéo, avec une retouche comprise par clip.",
-                    "why": "Au-delà, une retouche se paie : écris combien."
-                  },
-                  {
-                    "text": "Prix : … € par clip accepté, payés le … du mois, sur facture. La facture donne le titre et la date de chaque clip.",
-                    "why": "On ne peut pas céder d’avance tous ses clips à venir : il faut dire lesquels."
-                  },
-                  {
-                    "text": "Refus : un clip qui montre … ou qui parle de … n’est ni payé ni publié.",
-                    "why": "Ce qui n’est pas écrit ici n’est pas une raison de refuser : ça protège les deux."
-                  },
-                  {
-                    "text": "Droits : pour chaque clip payé, le clippeur cède à la chaîne les droits de reproduction, de représentation et d’adaptation (le copier, le diffuser, le modifier) sur internet : TikTok, YouTube et Instagram. Elle peut le publier autant de fois qu’elle veut, dans le monde entier, pendant … ans, en exclusivité. Le prix du clip comprend cette cession.",
-                    "why": "Nomme chaque plateforme : un « etc. » peut suffire à faire tomber la cession. Raye « en exclusivité » si lui aussi peut poster le clip."
-                  },
-                  {
-                    "text": "Vidéos : le clippeur ne se sert des vidéos que pour ces clips. Il peut les montrer pour présenter son travail.",
-                    "why": "C’est comme ça qu’il trouve sa prochaine chaîne."
-                  },
-                  {
-                    "text": "Fin : chacun peut arrêter en prévenant … jours avant. Les clips déjà acceptés sont payés."
-                  },
-                  {
-                    "text": "Accepté par écrit par les deux, le …",
-                    "why": "Garde la réponse de chacun avec l’accord."
-                  }
-                ]
-              }
-            },
-            {
-              "note": "C’est une base pour vous mettre d’accord, pas l’avis d’un juriste. Un prix fixe n’est permis que par exception : si les clips se mettent à rapporter, fais-la relire."
-            },
-            {
-              "h3": "Et s’il n’a pas d’entreprise ?"
-            },
-            {
-              "p": "Un viewer qui clippe pour le plaisir ne peut pas te faire de facture : il lui faut un numéro Siren. S’il est majeur, la micro-entreprise se crée en ligne, gratuitement dans la plupart des cas.",
-              "src": [
-                {
-                  "label": "Service-public, les mentions d’une facture",
-                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Service-public, créer sa micro-entreprise",
-                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36746",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "h3": "Et s’il a moins de 18 ans ?"
-            },
-            {
-              "p": "Parle à ses parents avant de parler d’argent. En France, on peut travailler dès 16 ans, avec l’autorisation de son représentant légal. La micro-entreprise reste fermée à un mineur qui n’est pas émancipé. Sans entreprise, pas de facture : la voie prévue est un contrat de travail.",
-              "src": [
-                {
-                  "label": "Service-public, le travail des mineurs",
-                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1649",
-                  "read": "2026-12-26"
-                },
-                {
-                  "label": "Service-public, créer une entreprise quand on est mineur",
-                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
-                  "read": "2026-12-26"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "agence",
-          "title": "Et une agence de clipping ?",
-          "blocks": [
-            "Le mot cache deux métiers, et leurs prix ne se comparent pas.",
-            {
-              "kv": [
-                [
-                  "Celle qui monte",
-                  "Tu envoies l’épisode, elle te rend des clips finis. Chez Fame, 50 $ le clip, moins au forfait. Chez Clip Craft, 397 $ par mois pour quatre épisodes"
-                ],
-                [
-                  "Celle qui diffuse",
-                  "Des clippeurs postent tes passages sur leurs comptes, et le prix suit les vues. Chez Lumina, 5 000 $ au moins par campagne"
-                ]
-              ]
-            },
-            {
-              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
-              "src": [
-                {
-                  "label": "Fame Clips",
-                  "href": "https://www.fame.so/clips",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Clip Craft",
-                  "href": "https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Lumina",
-                  "href": "https://luminaclippers.com/podcast-clipping-agency",
-                  "read": "2026-12-28"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "clipfactory",
-          "title": "Et un outil, alors ?",
-          "blocks": [
-            "ClipFactory, l’outil derrière ce site, {{#payments}}coûte{{/payments}}{{^payments}}coûtera{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. Tu colles un lien YouTube, il choisit trois passages au plus et il les monte. Un clippeur garde l’avantage sur quatre points.",
-            {
-              "kv": [
-                [
-                  "Il connaît ta chaîne",
-                  "Tes blagues d’il y a six mois, il les a vues. ClipFactory ne connaît que la vidéo que tu colles"
-                ],
-                [
-                  "Il regarde tout",
-                  "Un live de quatre heures, il peut. ClipFactory prend {{starterLongest}} au plus, et seulement sur YouTube"
-                ],
-                [
-                  "Il peut poster",
-                  "Avec un accès limité, il met en ligne à ta place. Avec ClipFactory, c’est toi"
-                ],
-                [
-                  "Il t’écoute",
-                  "Tu lui expliques ce qui ne va pas, il recommence. {{#twoVersions}}ClipFactory te montre chaque clip en deux versions, et tu gardes la bonne, ou aucune{{/twoVersions}}{{^twoVersions}}Avec ClipFactory, tu gardes le clip ou tu le jettes{{/twoVersions}}"
-                ]
-              ]
-            },
-            "{{#trial}}Si ton extrait est une vidéo publique sur YouTube, de {{trialLongest}} au plus, donne-le aussi à ClipFactory : ça te fait un quatrième clip à comparer.{{/trial}}{{^trial}}Le jour où tu l’essaies, donne-lui le même extrait : ça te fait un quatrième clip à comparer.{{/trial}}",
-            {
-              "start": "Essaie avec une de tes vidéos"
-            }
-          ]
-        }
-      ],
-      "next": [
-        "brief-campagne-de-clipping",
-        "clipper-un-podcast"
-      ]
-    },
-    {
       "slug": "pourquoi-mon-clip-ne-perce-pas",
       "reader": {
         "who": "creator",
@@ -1004,6 +491,519 @@
       "next": [
         "clipper-un-podcast",
         "trouver-un-clippeur"
+      ]
+    },
+    {
+      "slug": "trouver-un-clippeur",
+      "reader": {
+        "who": "creator",
+        "query": "trouver un clippeur",
+        "leaves": "à qui écrire, combien proposer, le message et l’accord"
+      },
+      "category": "Chaîne",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Trouver un clippeur pour ta chaîne",
+        "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
+      },
+      "meta": {
+        "title": "Trouver un clippeur : prix, message et accord à copier",
+        "description": "Où chercher, quel message envoyer, comment comparer trois essais, et l’accord à copier. Les prix aussi : de 12,86 à 28,65 € par clip sur ComeUp."
+      },
+      "titleA": "Trouver un clippeur",
+      "titleB": "pour ta chaîne",
+      "lead": "Cherche d’abord dans ton tchat. Puis fais un essai payé : trois personnes, le même extrait. Compte de 12,86 à 28,65 € par clip, dans quatre annonces lues sur ComeUp.",
+      "demo": {
+        "kind": "offer",
+        "title": "Ton offre, et le message qui va avec",
+        "label": "Cinq prix lus sur ComeUp le 28 décembre 2026, frais du site compris.",
+        "priceLabel": "Tu proposes",
+        "priceUnit": "€ par clip",
+        "price": {
+          "value": 22,
+          "min": 5,
+          "max": 40,
+          "step": 1
+        },
+        "people": 3,
+        "trial": "soit {total} pour l’essai avec trois personnes",
+        "asks": [
+          12.86,
+          16.54,
+          22.04,
+          25.9,
+          28.65
+        ],
+        "asksLabel": "Les cinq prix",
+        "verdicts": [
+          "À {price} le clip, tu es sous les cinq prix.",
+          "À {price} le clip, tu dépasses un prix sur cinq.",
+          "À {price} le clip, tu dépasses deux prix sur cinq.",
+          "À {price} le clip, tu dépasses trois prix sur cinq.",
+          "À {price} le clip, tu dépasses quatre prix sur cinq.",
+          "À {price} le clip, tu dépasses les cinq prix."
+        ],
+        "messageTitle": "Le premier message",
+        "presetsLabel": "Tu écris à",
+        "presets": [
+          {
+            "id": "viewer",
+            "label": "un viewer",
+            "message": [
+              "Salut ! J’ai vu tes clips de mes lives. J’en voudrais d’autres, payés cette fois.",
+              "On commence par un essai : 15 minutes d’un live, ici [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
+              "Je te le paie {price}, même si on en reste là. Il me le faut dans quatre jours.",
+              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
+              "Si on continue, ce sera {price} par clip accepté."
+            ]
+          },
+          {
+            "id": "clippeur",
+            "label": "un clippeur",
+            "message": [
+              "Salut ! J’ai vu ton clip de [la chaîne], et je l’ai regardé jusqu’au bout. Moi c’est [ton pseudo], et je cherche quelqu’un pour découper mes lives.",
+              "On fait un essai ? Voilà 15 minutes d’un live : [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
+              "Je te le paie {price}, même si je choisis quelqu’un d’autre. Il me le faut dans quatre jours.",
+              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
+              "Si on continue, ce sera {price} par clip accepté."
+            ]
+          },
+          {
+            "id": "vendeur",
+            "label": "un vendeur",
+            "message": [
+              "Bonjour ! Avant de prendre un pack, je voudrais commander un seul clip, à {price}. C’est possible ?",
+              "Il viendrait de ces 15 minutes de live : [ton lien]. Je vous laisse choisir le passage, c’est justement ce que je veux voir.",
+              "Il me le faut vertical, sous-titré, d’une minute au plus. Combien de retouches sont comprises, et quand est-ce que je le reçois ?",
+              "Avec le clip, écrivez-moi en une phrase pourquoi vous avez pris ce passage.",
+              "Si ça me va, je continue avec vous."
+            ]
+          }
+        ],
+        "copy": {
+          "idle": "Copier le message",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        }
+      },
+      "sections": [
+        {
+          "id": "chercher",
+          "title": "Où trouver un clippeur ?",
+          "blocks": [
+            {
+              "p": "D’abord dans ton tchat : quelqu’un te clippe peut-être déjà, pour le plaisir. Sur Twitch, le gestionnaire de clips se filtre par personne : regarde qui revient, et si ses clips se comprennent sans le live. Écris-lui en premier.",
+              "src": [
+                {
+                  "label": "Aide Twitch, les clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-26"
+                }
+              ]
+            },
+            "Personne ? Élargis dans cet ordre.",
+            {
+              "kv": [
+                [
+                  "Autour de chaînes comme la tienne",
+                  "Cherche leur nom sur TikTok, ouvre les comptes qui les découpent, et garde ceux dont tu aurais partagé un clip"
+                ],
+                [
+                  "Sur un site de services",
+                  "ComeUp, Fiverr ou Malt. Tu paies par le site et tout reste écrit. Demande à voir un clip tiré d’une vidéo qui ressemble à la tienne"
+                ],
+                [
+                  "Sur un serveur de clippeurs",
+                  "On y travaille souvent à la vue, pour des campagnes. Dis tout de suite que tu cherches une personne, pour une seule chaîne"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prix",
+          "title": "Combien coûte un clippeur ?",
+          "blocks": [
+            "De 12,86 à 28,65 € le clip, quand le vendeur part d’une longue vidéo. Voilà cinq commandes possibles sur ComeUp, dans quatre annonces. Trois d’entre elles prennent aussi les lives.",
+            {
+              "grid": {
+                "caption": "Cinq commandes de clips sur ComeUp, le 28 décembre 2026",
+                "columns": [
+                  {
+                    "name": "Prix affiché"
+                  },
+                  {
+                    "name": "Par clip"
+                  },
+                  {
+                    "name": "Délai"
+                  },
+                  {
+                    "name": "Retouches"
+                  }
+                ],
+                "cards": "rows",
+                "rows": [
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/535616/transformer-decouper-votre-podcast-en-shorts-prets-a-publier) d’un live ou d’un podcast, 30 minutes au plus",
+                    "cells": [
+                      "38,58 €",
+                      "12,86 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Un clip](https://comeup.com/fr/service/559489/transformer-votre-podcast-en-clips-courts-pour-les-reseaux-sociaux) d’un podcast",
+                    "cells": [
+                      "16,54 €",
+                      "16,54 €",
+                      "4 jours",
+                      "Pas dit"
+                    ]
+                  },
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube) d’un live ou d’un podcast",
+                    "cells": [
+                      "66,12 €",
+                      "22,04 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Dix clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast, 90 minutes au plus",
+                    "cells": [
+                      "258,98 €",
+                      "25,90 €",
+                      "6 jours",
+                      "Une par clip"
+                    ]
+                  },
+                  {
+                    "label": "[Cinq clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast",
+                    "cells": [
+                      "143,26 €",
+                      "28,65 €",
+                      "5 jours",
+                      "Une par clip"
+                    ]
+                  }
+                ],
+                "foot": "Frais du site compris. On n’a d’accord avec aucun de ces vendeurs."
+              }
+            },
+            "Pour fixer ton prix, pars de 22 €. C’est celui du milieu, et le seul qui avait déjà trouvé un acheteur le jour où on a lu ces annonces. Le vendeur précise que c’est un prix de lancement.",
+            "Pour douze clips par mois, environ trois par semaine, prévois donc entre 154 et 344 €.",
+            {
+              "p": "Sur ComeUp, le vendeur est payé quand tu valides sa livraison, ou au bout de sept jours si tu ne réponds pas. Après, plus de remboursement : regarde chaque clip en entier dans la semaine.",
+              "src": [
+                {
+                  "label": "ComeUp, conditions générales",
+                  "href": "https://comeup.com/fr/terms-of-use",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, commande terminée",
+                  "href": "https://support-fr.comeup.com/article/1742-processus-de-commande-client-commande-terminee",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Et si tu as déjà choisi le passage ?"
+            },
+            {
+              "p": "Il te faut un monteur, et ça ne coûte pas moins cher. Dans neuf autres annonces lues le même jour, monter une vidéo courte coûte de 16,54 à 33,06 €. Un vendeur qui compte plus de 1 200 ventes en demande 71,64 €. Chez un autre, trouver le passage s’ajoute pour 11,02 €, dans une vidéo de 45 minutes au plus.",
+              "src": [
+                {
+                  "label": "ComeUp, 16,54 € et l’option",
+                  "href": "https://comeup.com/fr/service/557151/monter-votre-video-courte-tiktok-reel-instagram-ou-youtube-short",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, 33,06 €",
+                  "href": "https://comeup.com/fr/service/469019/creer-vos-videos-courtes-pour-tiktok-instagram-reels-et-youtube-shorts",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, 71,64 €",
+                  "href": "https://comeup.com/fr/service/369025/faire-le-montage-de-vos-tiktok-reels-et-shorts-avec-sous-titres-dynamiques",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "essai",
+          "title": "Comment savoir s’il est bon ?",
+          "blocks": [
+            "Donne le même extrait à trois personnes. Si chacune choisit sa vidéo, tu compares des vidéos.",
+            {
+              "ol": [
+                "**Prends un quart d’heure que tu connais par cœur**, avec au moins deux bons passages. Note-les pour toi.",
+                "**Fais la même demande aux trois** : celle du haut de la page.",
+                "**Ne leur dis pas où regarder.** Trouver le passage, c’est ce que tu achètes.",
+                "**Paie les trois**, même ceux que tu ne rappelles pas. C’était du travail."
+              ]
+            },
+            "Un exemple inventé. Tifenn joue à un jeu d’horreur en live, et quelqu’un tape à sa porte. Voici ce que deux clippeurs en ont gardé.",
+            {
+              "take": "Bon, attendez, je remets le son, voilà. Ça tape. Non mais chez moi, pour de vrai. ~~C’était le voisin. Il croyait qu’on m’agressait.~~",
+              "ok": false,
+              "verdict": "Il manque la chute : on ne sait plus pourquoi c’est drôle."
+            },
+            {
+              "take": "~~Bon, attendez, je remets le son, voilà.~~ Ça tape. Non mais chez moi, pour de vrai. C’était le voisin. Il croyait qu’on m’agressait.",
+              "ok": true,
+              "verdict": "On entre sur les coups, on sort sur le voisin. C’est ce clippeur que tu rappelles."
+            },
+            "Pour choisir, regarde chaque clip en entier, avec le son, et coche quand la réponse est oui.",
+            {
+              "checks": [
+                "On comprend l’histoire sans avoir vu la vidéo ?",
+                "Il s’arrête sur la bonne phrase ?",
+                "On voit la personne qui parle, et ce qu’elle montre ?",
+                "Mon pseudo et les noms propres sont bien écrits ?",
+                "Sa phrase sur le passage me convainc ?"
+              ],
+              "score": {
+                "of": [
+                  "Clip 1",
+                  "Clip 2",
+                  "Clip 3"
+                ],
+                "total": "Total sur 5"
+              }
+            },
+            "Reprends la même grille pour ses trois premiers clips. Si tu corriges deux fois la même chose, écris-la dans [ton brief](/guides/brief-campagne-de-clipping)."
+          ]
+        },
+        {
+          "id": "payer",
+          "title": "Comment payer un clippeur ?",
+          "blocks": [
+            {
+              "kv": [
+                [
+                  "Au clip accepté",
+                  "Pour commencer. Tu sais ce que tu achètes, il sait ce qu’il gagne"
+                ],
+                [
+                  "Au mois",
+                  "Quand les premiers mois se sont bien passés, pour un nombre de clips écrit"
+                ],
+                [
+                  "À la vue",
+                  "Avec un budget et plusieurs clippeurs. Chez Content Rewards, une campagne demande 1 000 $ au moins, plus 10 % de frais"
+                ]
+              ]
+            },
+            {
+              "p": "« Accepté » se décide avant le premier clip : écris ce que tu refuses dans [l’accord](/guides/trouver-un-clippeur#accord), et personne ne discute après.",
+              "src": [
+                {
+                  "label": "Content Rewards, ce que coûte une agence",
+                  "href": "https://contentrewards.com/articles/what-is-a-clipping-agency",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "acces",
+          "title": "Faut-il lui donner tes mots de passe ?",
+          "blocks": [
+            {
+              "p": "Non. Sur YouTube, donne-lui le rôle « Éditeur (accès limité) » : il met en ligne et il publie, sans voir tes revenus ni pouvoir supprimer une vidéo publiée.",
+              "src": [
+                {
+                  "label": "Aide YouTube, les rôles",
+                  "href": "https://support.google.com/youtube/answer/9481328?hl=fr",
+                  "read": "2026-12-26"
+                }
+              ]
+            },
+            "Ailleurs, il t’envoie le fichier et c’est toi qui postes. Le jour où vous arrêtez, tu n’as rien à récupérer."
+          ]
+        },
+        {
+          "id": "accord",
+          "title": "Que faut-il écrire avant de commencer ?",
+          "blocks": [
+            {
+              "p": "Neuf lignes pour commencer. Celle des droits compte le plus : une cession s’écrit, avec vos prénoms et vos noms. Elle dit pour quels clips, quels droits, sur quels supports, combien de fois, où, combien de temps, à quel prix, et si elle est exclusive.",
+              "src": [
+                {
+                  "label": "Service-public, la cession de droits d’auteur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "message": {
+                "title": "Accord de clipping",
+                "copy": {
+                  "idle": "Copier l’accord",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Entre … (prénom et nom), pour la chaîne …, et … (prénom et nom), le clippeur."
+                  },
+                  {
+                    "text": "Travail : … clips par mois, verticaux et sous-titrés, de … secondes au plus, tirés des vidéos de la chaîne."
+                  },
+                  {
+                    "text": "Délai : … jours après la mise en ligne de la vidéo, avec une retouche comprise par clip.",
+                    "why": "Au-delà, une retouche se paie : écris combien."
+                  },
+                  {
+                    "text": "Prix : … € par clip accepté, payés le … du mois, sur facture. La facture donne le titre et la date de chaque clip.",
+                    "why": "On ne peut pas céder d’avance tous ses clips à venir : il faut dire lesquels."
+                  },
+                  {
+                    "text": "Refus : un clip qui montre … ou qui parle de … n’est ni payé ni publié.",
+                    "why": "Ce qui n’est pas écrit ici n’est pas une raison de refuser : ça protège les deux."
+                  },
+                  {
+                    "text": "Droits : pour chaque clip payé, le clippeur cède à la chaîne les droits de reproduction, de représentation et d’adaptation (le copier, le diffuser, le modifier) sur internet : TikTok, YouTube et Instagram. Elle peut le publier autant de fois qu’elle veut, dans le monde entier, pendant … ans, en exclusivité. Le prix du clip comprend cette cession.",
+                    "why": "Nomme chaque plateforme : un « etc. » peut suffire à faire tomber la cession. Raye « en exclusivité » si lui aussi peut poster le clip."
+                  },
+                  {
+                    "text": "Vidéos : le clippeur ne se sert des vidéos que pour ces clips. Il peut les montrer pour présenter son travail.",
+                    "why": "C’est comme ça qu’il trouve sa prochaine chaîne."
+                  },
+                  {
+                    "text": "Fin : chacun peut arrêter en prévenant … jours avant. Les clips déjà acceptés sont payés."
+                  },
+                  {
+                    "text": "Accepté par écrit par les deux, le …",
+                    "why": "Garde la réponse de chacun avec l’accord."
+                  }
+                ]
+              }
+            },
+            {
+              "note": "C’est une base pour vous mettre d’accord, pas l’avis d’un juriste. Un prix fixe n’est permis que par exception : si les clips se mettent à rapporter, fais-la relire."
+            },
+            {
+              "h3": "Et s’il n’a pas d’entreprise ?"
+            },
+            {
+              "p": "Un viewer qui clippe pour le plaisir ne peut pas te faire de facture : il lui faut un numéro Siren. S’il est majeur, la micro-entreprise se crée en ligne, gratuitement dans la plupart des cas.",
+              "src": [
+                {
+                  "label": "Service-public, les mentions d’une facture",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service-public, créer sa micro-entreprise",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36746",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Et s’il a moins de 18 ans ?"
+            },
+            {
+              "p": "Parle à ses parents avant de parler d’argent. En France, on peut travailler dès 16 ans, avec l’autorisation de son représentant légal. La micro-entreprise reste fermée à un mineur qui n’est pas émancipé. Sans entreprise, pas de facture : la voie prévue est un contrat de travail.",
+              "src": [
+                {
+                  "label": "Service-public, le travail des mineurs",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1649",
+                  "read": "2026-12-26"
+                },
+                {
+                  "label": "Service-public, créer une entreprise quand on est mineur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
+                  "read": "2026-12-26"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agence",
+          "title": "Et une agence de clipping ?",
+          "blocks": [
+            "Le mot cache deux métiers, et leurs prix ne se comparent pas.",
+            {
+              "kv": [
+                [
+                  "Celle qui monte",
+                  "Tu envoies l’épisode, elle te rend des clips finis. Chez Fame, 50 $ le clip, moins au forfait. Chez Clip Craft, 397 $ par mois pour quatre épisodes"
+                ],
+                [
+                  "Celle qui diffuse",
+                  "Des clippeurs postent tes passages sur leurs comptes, et le prix suit les vues. Chez Lumina, 5 000 $ au moins par campagne"
+                ]
+              ]
+            },
+            {
+              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
+              "src": [
+                {
+                  "label": "Fame Clips",
+                  "href": "https://www.fame.so/clips",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Clip Craft",
+                  "href": "https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Lumina",
+                  "href": "https://luminaclippers.com/podcast-clipping-agency",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Et un outil, alors ?",
+          "blocks": [
+            "ClipFactory, l’outil derrière ce site, {{#payments}}coûte{{/payments}}{{^payments}}coûtera{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. Tu colles un lien YouTube, il choisit trois passages au plus et il les monte. Un clippeur garde l’avantage sur quatre points.",
+            {
+              "kv": [
+                [
+                  "Il connaît ta chaîne",
+                  "Tes blagues d’il y a six mois, il les a vues. ClipFactory ne connaît que la vidéo que tu colles"
+                ],
+                [
+                  "Il regarde tout",
+                  "Un live de quatre heures, il peut. ClipFactory prend {{starterLongest}} au plus, et seulement sur YouTube"
+                ],
+                [
+                  "Il peut poster",
+                  "Avec un accès limité, il met en ligne à ta place. Avec ClipFactory, c’est toi"
+                ],
+                [
+                  "Il t’écoute",
+                  "Tu lui expliques ce qui ne va pas, il recommence. {{#twoVersions}}ClipFactory te montre chaque clip en deux versions, et tu gardes la bonne, ou aucune{{/twoVersions}}{{^twoVersions}}Avec ClipFactory, tu gardes le clip ou tu le jettes{{/twoVersions}}"
+                ]
+              ]
+            },
+            "{{#trial}}Si ton extrait est une vidéo publique sur YouTube, de {{trialLongest}} au plus, donne-le aussi à ClipFactory : ça te fait un quatrième clip à comparer.{{/trial}}{{^trial}}Le jour où tu l’essaies, donne-lui le même extrait : ça te fait un quatrième clip à comparer.{{/trial}}",
+            {
+              "start": "Essaie avec une de tes vidéos"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "brief-campagne-de-clipping",
+        "clipper-un-podcast"
       ]
     },
     {
@@ -2507,7 +2507,7 @@
                 }
               ]
             },
-            "Pars de tes vues à toi, et oublie ton meilleur clip. Ouvre tes dix derniers posts et compte ceux qui passent le minimum de la campagne. C’est avec ceux-là que tu gagnes de l’argent."
+            "Pars de tes vues à toi, et oublie ton meilleur clip. Ouvre tes dix derniers posts et compte ceux qui passent le minimum de la campagne. C’est avec ceux-là que tu gagnes de l’argent. S’ils restent tous à 200 vues, commence par [trouver la phrase où les gens partent](/guides/pourquoi-mon-clip-ne-perce-pas)."
           ]
         },
         {

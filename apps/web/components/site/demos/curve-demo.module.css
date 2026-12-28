@@ -22,7 +22,7 @@
   font-size: 1rem;
 }
 
-/* Room for the longest answer: the clip below doesn't move from one curve to the next. */
+/* Room for the longest answer: nothing moves from one curve to the next. */
 .answer {
   min-height: 5.6em;
   margin: 0;
@@ -127,7 +127,6 @@
   }
   .answer {
     align-self: end;
-    min-height: 0;
   }
   .clip {
     border-top: 0;
