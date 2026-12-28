@@ -1,4 +1,5 @@
-/* Phone first: one card per column, or per row. From 720px, one aligned table. */
+/* Phone first: one card per column or per row, and a table only when its answers are
+   short. From 720px, one aligned table. */
 
 .grid {
   --band: var(--color-muted);
@@ -81,11 +82,31 @@
 /* ── Cards ── */
 
 @media (max-width: 719px) {
-  .corner {
+  .grid[data-cards="none"] :is(th, td) {
+    padding: 12px 0 12px 12px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .grid[data-cards="none"] thead :is(th, td) {
+    color: var(--color-muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+    vertical-align: bottom;
+  }
+
+  .grid[data-cards="none"] tbody th {
+    font-weight: 600;
+  }
+
+  .grid[data-cards="none"] :is(tbody th, .corner) {
+    padding-left: 0;
+  }
+
+  .grid:not([data-cards="none"]) .corner {
     display: none;
   }
 
-  .grid td::before {
+  .grid:not([data-cards="none"]) td::before {
     display: block;
     margin-bottom: 4px;
     color: var(--color-muted-foreground);
@@ -211,7 +232,7 @@
     clip: auto;
   }
 
-  .grid[data-cards="rows"] thead th {
+  .grid:not([data-cards="columns"]) thead th {
     color: var(--color-muted-foreground);
     font-size: 0.875rem;
     font-weight: 500;
@@ -251,7 +272,7 @@
     padding-left: 0;
   }
 
-  .grid[data-cards="rows"] tbody th {
+  .grid:not([data-cards="columns"]) tbody th {
     color: var(--color-foreground);
     font-weight: 600;
   }

@@ -33,6 +33,9 @@ const DRAWN = [
   "/guides/transformer-une-video-youtube-en-shorts",
   "/guides/brief-campagne-de-clipping",
   "/guides/gagner-de-l-argent-avec-le-clipping",
+  "/guides/podcast-clipping-agency",
+  "/guides/trouver-un-clippeur",
+  "/guides/pourquoi-mon-clip-ne-perce-pas",
 ];
 export const shareImage = (path: string) =>
   DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;

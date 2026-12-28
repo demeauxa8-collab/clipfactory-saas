@@ -28,7 +28,12 @@ export function resolveLocale({
 }
 
 /** Guides share /guides/ whatever their language. Named here so that the middleware does not load their texts. */
-const ENGLISH_GUIDES = ["podcast-clips-for-social-media", "video-clipping-campaign-brief", "youtube-video-to-shorts"];
+const ENGLISH_GUIDES = [
+  "podcast-clipping-agency",
+  "podcast-clips-for-social-media",
+  "video-clipping-campaign-brief",
+  "youtube-video-to-shorts",
+];
 
 /** The language of a public page, told by its address; null for the pages that follow their visitor's. */
 export function localeOfPage(path: string): Locale | null {

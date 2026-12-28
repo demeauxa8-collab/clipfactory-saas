@@ -1,0 +1,17 @@
+.curve {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.curve polyline {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The sentence where people leave. */
+.curve polyline + polyline {
+  stroke: var(--drop, currentColor);
+}

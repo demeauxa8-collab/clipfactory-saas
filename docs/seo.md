@@ -30,6 +30,16 @@ answer first. Nothing special is needed for them: no markup of their own, no lin
 - **Everything reads without JavaScript.** `/llms.txt` repeats each `lead`; what it says of the product is in
   `content/llms.ts`.
 
+## A guide opens on something to move
+
+`demo` in the guide's file, one kind each (`DemoCopy` in `content/article.ts`), drawn by `components/site/demos/<kind>-demo.tsx`
+and loaded on its own. The answer stands beside the control and, on a phone, on the same screen; its room is kept, so nothing
+moves. Every invented name, line or curve is said to be invented, on the demo itself. A new kind also needs its still in
+`guides-index.tsx` and its line in `PICTURES` and `DRAWN` (share images).
+
+**Someone else's study or price** is read on its own page, dated, and followed by what it does not say: who was counted,
+over what period, for which accounts. A search result, a blog or another tool is never the source.
+
 ## Where things live
 
 | What | Where |
@@ -90,7 +100,7 @@ An app picture inside an article is a `screen` block. It says that its episode i
 
 ## Share images
 
-The home has one per language, six French pages have their own, every other page is shared with the home's
+The home has one per language, the pages in `DRAWN` have their own, every other page is shared with the home's
 (`SITE_IMAGE` and `DRAWN` in `lib/page-metadata.ts`). Each one is the title of the page and its one idea, drawn from what
 the site already shows: `PICTURES`, in the script. After a change of title, start the site, then
 

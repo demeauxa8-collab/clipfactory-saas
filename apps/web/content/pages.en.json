@@ -123,7 +123,7 @@
           "What you correct once is kept for your next videos."
         ],
         "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
-        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
+        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). To hire someone instead: [podcast clipping agency, freelancer or tool](/guides/podcast-clipping-agency)."
       },
       {
         "id": "agencies",
@@ -359,7 +359,12 @@
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}What if I stream on Twitch?{{/twitchLinks}}",
-            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Past 15 minutes, YouTube asks you to verify your account first. Don’t wait: Twitch deletes replays after 7 days, 14 for Affiliates. Is your stream too long? Make a Twitch highlight of the best part, and export that."
+            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Past 15 minutes, YouTube asks you to verify your account first. Don’t wait: Twitch deletes replays after 7 days, 14 for Affiliates, 60 for Partners or with Prime or Turbo, and can’t bring them back. Is your stream too long? Make a Twitch highlight of the best part, and export that."
+          },
+          {
+            "id": "clip-twitch",
+            "q": "How do I turn a Twitch clip into a TikTok?",
+            "a": "[Twitch already does it](https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips): it makes a vertical version of every clip, and you can post it from there to TikTok, YouTube, Instagram or Snapchat. A clip lasts 60 seconds at most. For a longer story, export a highlight to YouTube and paste its link here."
           },
           {
             "id": "languages",

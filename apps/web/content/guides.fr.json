@@ -25,6 +25,1103 @@
   },
   "guides": [
     {
+      "slug": "pourquoi-mon-clip-ne-perce-pas",
+      "reader": {
+        "who": "creator",
+        "query": "tiktok bloqué à 200 vues, pourquoi mes tiktok ne font pas de vues",
+        "leaves": "où sa courbe tombe, et la phrase à changer"
+      },
+      "category": "Chaîne",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Pourquoi mon clip ne perce pas ?",
+        "text": "Bloqué à 200 vues : ce que ça veut dire, et la phrase où les gens partent."
+      },
+      "meta": {
+        "title": "TikTok bloqué à 200 vues : pourquoi ton clip ne perce pas",
+        "description": "Quelques centaines de vues, c’est courant. Trouve la courbe qui ressemble à la tienne, la phrase à couper, et ce que disent 11,4 millions de TikTok."
+      },
+      "titleA": "Pourquoi mon clip",
+      "titleB": "ne perce pas ?",
+      "lead": "Bloqué à 200 vues ? Quelques centaines, c’est courant : sur 11,4 millions de TikTok étudiés par Buffer, la moitié sont restés sous 500 vues environ. Pour savoir quoi changer, ouvre ta courbe de rétention : elle montre à quelle seconde les gens partent.",
+      "demo": {
+        "kind": "curve",
+        "title": "Où est-ce que les gens partent ?",
+        "label": "Combien regardent encore, phrase après phrase. Exemple inventé.",
+        "pickLabel": "Ta courbe tombe",
+        "here": "encore là",
+        "gone": "partis pendant cette phrase",
+        "shapes": [
+          {
+            "id": "debut",
+            "label": "dès le début",
+            "lines": [
+              {
+                "text": "Bon, attendez, je remets le son, voilà.",
+                "seconds": 3,
+                "left": 36,
+                "cut": true
+              },
+              {
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
+                "left": 34
+              },
+              {
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
+                "left": 30
+              },
+              {
+                "text": "Il m’entendait hurler.",
+                "seconds": 2,
+                "left": 28
+              },
+              {
+                "text": "Il croyait qu’on m’agressait.",
+                "seconds": 2,
+                "left": 26
+              }
+            ],
+            "answer": "Ils partent avant que l’histoire commence. Entre directement sur « Trois heures du mat »."
+          },
+          {
+            "id": "milieu",
+            "label": "au milieu",
+            "lines": [
+              {
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
+                "left": 92
+              },
+              {
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
+                "left": 84
+              },
+              {
+                "text": "Attendez, je mets pause… il est où le bouton…",
+                "seconds": 5,
+                "left": 38,
+                "cut": true
+              },
+              {
+                "text": "Il m’entendait hurler.",
+                "seconds": 2,
+                "left": 35
+              },
+              {
+                "text": "Il croyait qu’on m’agressait.",
+                "seconds": 2,
+                "left": 33
+              }
+            ],
+            "answer": "L’histoire s’arrête sur « il est où le bouton », et ils partent. Coupe ces cinq secondes."
+          },
+          {
+            "id": "fin",
+            "label": "à la fin",
+            "lines": [
+              {
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
+                "left": 92
+              },
+              {
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
+                "left": 84
+              },
+              {
+                "text": "Il m’entendait hurler.",
+                "seconds": 2,
+                "left": 79
+              },
+              {
+                "text": "Il croyait qu’on m’agressait.",
+                "seconds": 2,
+                "left": 75
+              },
+              {
+                "text": "Voilà voilà. Bref, on reprend.",
+                "seconds": 4,
+                "left": 29,
+                "cut": true
+              }
+            ],
+            "answer": "Tout est dit, et le clip continue. Arrête sur « Il croyait qu’on m’agressait »."
+          },
+          {
+            "id": "tient",
+            "label": "nulle part",
+            "lines": [
+              {
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
+                "left": 92
+              },
+              {
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
+                "left": 84
+              },
+              {
+                "text": "Il m’entendait hurler.",
+                "seconds": 2,
+                "left": 79
+              },
+              {
+                "text": "Il croyait qu’on m’agressait.",
+                "seconds": 2,
+                "left": 75
+              }
+            ],
+            "answer": "Ceux qui l’ont vu sont restés. Garde ce montage, et refais une histoire du même genre."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "bloque",
+          "title": "TikTok a-t-il bloqué mon clip ?",
+          "blocks": [
+            {
+              "p": "Ça se vérifie en une minute. TikTok peut laisser une vidéo en ligne et l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
+              "src": [
+                {
+                  "label": "Aide TikTok, vidéo écartée",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/for-you-feed-video-eligibility",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide TikTok, compte écarté",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/why-is-my-account-not-being-recommended",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "**Ton compte.** Ouvre ton profil. « Inéligible à la recommandation » sous ton pseudo ? Tout ton compte est écarté. Touche l’avis : il montre quelles vidéos, et tu peux contester.",
+                "**Ta vidéo.** Ouvre-la, touche « Plus de données » ou les trois points, puis « Données analytiques ». Un avis ? Touche-le pour lire la raison, et conteste si tu n’es pas d’accord.",
+                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. Une partie vient de « Pour toi » ? Ta vidéo n’est pas bloquée. Presque rien ? Regarde plus bas.",
+                "**Ta courbe.** Elle est juste là, sous le nom « Taux de rétention ». C’est elle qui montre où les gens partent."
+              ]
+            },
+            {
+              "p": "**Rien ne s’affiche ?** Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Sans elles, tu ne vois pas non plus si une vidéo est écartée. Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours.",
+              "src": [
+                {
+                  "label": "Aide TikTok, vidéo écartée",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/for-you-feed-video-eligibility",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide TikTok, pas de vues",
+                  "href": "https://www.tiktok.com/support/faq_detail?id=7581827173913467448",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Presque rien ne vient de « Pour toi » ?"
+            },
+            "Regarde si tu es dans un de ces quatre cas.",
+            {
+              "kv": [
+                [
+                  "Tu as moins de 16 ans",
+                  "Tes vidéos ne passent pas dans « Pour toi », avec ou sans avis. C’est la règle de TikTok, ton clip n’y est pour rien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/youth-safety)"
+                ],
+                [
+                  "Ton compte est privé",
+                  "Seuls les gens que tu as acceptés voient tes vidéos. Ça se règle dans « Paramètres et confidentialité », à la ligne « Compte privé ». [tiktok.com](https://www.tiktok.com/support/faq_detail?id=7543538137926998533)"
+                ],
+                [
+                  "Tu postes la vidéo d’un autre",
+                  "TikTok écarte celles qui sont reprises sans vraie modification, par exemple quand on y voit encore un filigrane ou un logo qui n’est pas le tien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/integrity-authenticity)"
+                ],
+                [
+                  "Tu lis « en cours d’examen »",
+                  "TikTok vérifie encore ta vidéo. Attends sa réponse avant de conclure. [tiktok.com](https://www.tiktok.com/fr/safety-hc/account-and-user-safety/content-violations-and-bans)"
+                ]
+              ]
+            },
+            "Aucun des quatre ? Rien ne dit que tu es bloqué : passe à [ta courbe](#courbe).",
+            {
+              "h3": "Et la « prison des 200 vues » ?"
+            },
+            {
+              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. L’une d’elles dit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
+              "src": [
+                {
+                  "label": "TikTok, vidéo non recommandée",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-not-recommended",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide TikTok, les recommandations",
+                  "href": "https://support.tiktok.com/fr/using-tiktok/exploring-videos/how-tiktok-recommends-content",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "courbe",
+          "title": "Comment lire ta courbe de rétention ?",
+          "blocks": [
+            {
+              "p": "Une partie plate, c’est bon : les gens la regardent du début à la fin. Une pente douce, c’est normal, une vidéo perd du monde en route. Ce que tu cherches, c’est la marche : l’endroit où beaucoup de gens partent d’un coup.",
+              "src": [
+                {
+                  "label": "Aide YouTube, la rétention",
+                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Note la seconde. Puis relance ton clip, et écoute la phrase qui passe à ce moment-là, et celle d’avant.",
+            {
+              "kv": [
+                [
+                  "Sur TikTok",
+                  "Dans les données analytiques de la vidéo, premier onglet : « Vue d’ensemble » ou « Aperçu ». Elle s’appelle « Taux de rétention »"
+                ],
+                [
+                  "Sur YouTube",
+                  "Dans YouTube Studio, « Contenu », ton Short, « Données d’analyse », puis « Aperçu » ou « Engagement ». Compte un à deux jours avant qu’elle arrive"
+                ]
+              ]
+            },
+            {
+              "p": "YouTube annonce une courbe seconde par seconde depuis le 25 novembre 2026, à condition de choisir une date de début à partir de ce jour-là.",
+              "src": [
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, la rétention",
+                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Pour tes Shorts, regarde aussi la part des gens qui ont continué de regarder au lieu de balayer : dans YouTube Studio, « Données analytiques », « Contenu », puis « Shorts ».",
+              "src": [
+                {
+                  "label": "Aide YouTube, les chiffres des Shorts",
+                  "href": "https://support.google.com/youtube/answer/12220281?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "changer",
+          "title": "Que changer dans le prochain clip ?",
+          "blocks": [
+            {
+              "p": "Une seule chose à la fois. TikTok donne le même conseil : change un point dans la vidéo suivante, puis compare les deux courbes. Si tu en changes trois, tu ne sauras pas laquelle a compté.",
+              "src": [
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Où la courbe tombe, ce qui s’est passé, et ce qu’on change",
+                "columns": [
+                  {
+                    "name": "Ce qui s’est passé"
+                  },
+                  {
+                    "name": "Ce que tu changes",
+                    "own": true
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Dès le début",
+                    "cells": [
+                      "On n’a pas encore compris de quoi ça parle",
+                      "Entre sur la phrase qui pose le problème. Le bonjour, le réglage du son et le « alors, attends » sautent"
+                    ]
+                  },
+                  {
+                    "label": "Au milieu",
+                    "cells": [
+                      "L’histoire s’est arrêtée : un silence, une parenthèse, une phrase dite deux fois",
+                      "Coupe jusqu’à la phrase qui la fait repartir. Puis réécoute, pour vérifier que le sens n’a pas changé"
+                    ]
+                  },
+                  {
+                    "label": "À la fin",
+                    "cells": [
+                      "Tout est dit, et le clip continue",
+                      "Arrête sur la réponse. Le « voilà » et l’au revoir sautent aussi"
+                    ]
+                  },
+                  {
+                    "label": "Nulle part",
+                    "cells": [
+                      "Ceux qui l’ont vu sont restés",
+                      "Rien au montage : refais une histoire du même genre. Presque rien depuis « Pour toi » ? Reprends [la vérification](#bloque)"
+                    ]
+                  }
+                ],
+                "cards": "rows"
+              }
+            },
+            {
+              "p": "TikTok ajoute deux conseils : retenir les gens dans les trois premières secondes, et rester dans un domaine précis, pour qu’il comprenne à qui montrer tes vidéos.",
+              "src": [
+                {
+                  "label": "TikTok, le fil « Pour toi »",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Pour t’entraîner l’œil, [où faire commencer un clip, et où couper la fin](/guides/clipper-un-podcast#entree) reprend tout ça mot par mot."
+          ]
+        },
+        {
+          "id": "200-vues",
+          "title": "200 vues, c’est peu ?",
+          "blocks": [
+            {
+              "p": "Un peu : la moitié des TikTok étudiés par Buffer dépassent 500 vues environ. Buffer vend un outil pour programmer ses publications. Il a compté les vues de 11,4 millions de TikTok, postés par plus de 150 000 comptes.",
+              "src": [
+                {
+                  "label": "Buffer, étude du 8 octobre 2025",
+                  "href": "https://buffer.com/resources/how-often-should-you-post-on-tiktok/",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Vues d’un TikTok selon le rythme du compte, étude de Buffer publiée le 8 octobre 2025",
+                "columns": [
+                  {
+                    "name": "La moitié restent sous"
+                  },
+                  {
+                    "name": "Un sur dix dépasse"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Un TikTok par semaine",
+                    "cells": [
+                      "489 vues",
+                      "3 722 vues"
+                    ]
+                  },
+                  {
+                    "label": "De deux à cinq",
+                    "cells": [
+                      "506 vues",
+                      "6 983 vues"
+                    ]
+                  },
+                  {
+                    "label": "De six à dix",
+                    "cells": [
+                      "487 vues",
+                      "10 092 vues"
+                    ]
+                  },
+                  {
+                    "label": "Onze ou plus",
+                    "cells": [
+                      "459 vues",
+                      "14 401 vues"
+                    ]
+                  }
+                ],
+                "cards": "none",
+                "foot": "Lecture : chez les comptes qui postent un TikTok par semaine, une vidéo sur deux fait moins de 489 vues, et une sur dix en fait plus de 3 722."
+              }
+            },
+            {
+              "h3": "Ce que ces chiffres ne disent pas"
+            },
+            {
+              "kv": [
+                [
+                  "Qui postait",
+                  "Des petits et des gros comptes mélangés, et des clips mélangés à tout le reste. L’article ne donne ni leur pays ni leur sujet, et prévient que le haut du tableau peut sembler loin quand on a un petit compte"
+                ],
+                [
+                  "Quand",
+                  "Il est sorti le 8 octobre 2025, sans préciser la période étudiée, ni combien de jours après la mise en ligne les vues ont été comptées"
+                ],
+                [
+                  "Si ton clip est bon",
+                  "Un clip à 200 vues peut garder presque tout le monde jusqu’au bout. Un autre, à 5 000, peut en perdre la moitié à la deuxième seconde"
+                ]
+              ]
+            },
+            "Ta vraie barre, ce sont tes clips à toi. Prends les neuf derniers, du moins vu au plus vu, et regarde le cinquième : c’est lui que le prochain doit dépasser.",
+            {
+              "p": "Laisse-lui quelques jours avant de juger. En juillet 2020, TikTok écrivait qu’une vidéo fait ses vues sur plusieurs jours, et conseillait de la laisser en ligne en attendant.",
+              "src": [
+                {
+                  "label": "TikTok, 30 juillet 2020 (en anglais)",
+                  "href": "https://newsroom.tiktok.com/5-tips-for-tiktok-creators?lang=en",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rythme",
+          "title": "Combien de TikTok poster par jour ?",
+          "blocks": [
+            {
+              "p": "Pas besoin d’en poster tous les jours : Buffer conseille d’en viser deux à cinq par semaine. Et pour les Shorts, YouTube écrit qu’aucun rythme minimum n’est nécessaire.",
+              "src": [
+                {
+                  "label": "Buffer, étude du 8 octobre 2025",
+                  "href": "https://buffer.com/resources/how-often-should-you-post-on-tiktok/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "YouTube, conseils Shorts (en anglais)",
+                  "href": "https://support.google.com/youtube/answer/11914225?hl=en&co=YOUTUBE._YTVideoType%3Dshorts",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "TikTok dit aujourd’hui de publier plus souvent, sans donner de chiffre. En 2020, il écrivait que le nombre de vidéos ne change pas la façon dont elles sont recommandées.",
+              "src": [
+                {
+                  "label": "TikTok, le fil « Pour toi »",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, 30 juillet 2020 (en anglais)",
+                  "href": "https://newsroom.tiktok.com/5-tips-for-tiktok-creators?lang=en",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Buffer compare chaque compte à lui-même. Chez ceux qui sont passés d’un TikTok par semaine à deux, voire cinq, il a mesuré jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Au-dessus de cinq, ça monte encore, mais de moins en moins vite.",
+            "Dans [son tableau](#200-vues), quel que soit le rythme, la moitié des vidéos restent sous 500 vues environ. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et saute les jours où tu n’en as pas."
+          ]
+        },
+        {
+          "id": "hashtags",
+          "title": "Les hashtags servent-ils encore à quelque chose ?",
+          "blocks": [
+            {
+              "p": "Un peu. Sur 9,5 millions de TikTok, Buffer a comparé chaque compte à lui-même : avec des hashtags, une vidéo touchait environ 11 % de personnes en plus. Mais environ un compte sur trois en a touché moins, et l’étude prévient qu’elle montre un lien, sans prouver la cause.",
+              "src": [
+                {
+                  "label": "Buffer, étude du 1er décembre 2026",
+                  "href": "https://buffer.com/resources/tiktok-hashtags-data/",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Mets-en trois à cinq qui disent le sujet, et retourne à ta courbe. Un hashtag ne rattrape pas une première phrase qui fait partir."
+          ]
+        },
+        {
+          "id": "avant-de-poster",
+          "title": "Avant de poster le prochain",
+          "blocks": [
+            {
+              "checks": [
+                "La première phrase se comprend sans avoir vu la vidéo.",
+                "Rien n’est dit deux fois.",
+                "Le clip s’arrête sur la réponse.",
+                "Aucun filigrane ni logo d’un autre à l’image.",
+                "J’ai changé une seule chose depuis le dernier.",
+                "J’ai noté la seconde où la courbe du dernier tombe."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Avec ClipFactory",
+          "blocks": [
+            "ClipFactory ne voit pas ta courbe, et personne ne peut te promettre des vues. Son travail vient avant : trouver dans ta vidéo un passage qui raconte une histoire entière, et couper ce qui n’en fait pas partie.",
+            "{{#twoVersions}}Chaque clip arrive en deux versions, avec deux débuts différents. Regarde-les comme si tu tombais dessus, et garde celle qui te retient.{{/twoVersions}}{{^twoVersions}}Tu regardes chaque clip en entier, et tu le gardes ou tu le jettes.{{/twoVersions}}",
+            {
+              "start": "Essaie avec une de tes vidéos"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-podcast",
+        "trouver-un-clippeur"
+      ]
+    },
+    {
+      "slug": "trouver-un-clippeur",
+      "reader": {
+        "who": "creator",
+        "query": "trouver un clippeur",
+        "leaves": "à qui écrire, combien proposer, le message et l’accord"
+      },
+      "category": "Chaîne",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-28",
+      "card": {
+        "title": "Trouver un clippeur pour ta chaîne",
+        "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
+      },
+      "meta": {
+        "title": "Trouver un clippeur : prix, message et accord à copier",
+        "description": "Où chercher, quel message envoyer, comment comparer trois essais, et l’accord à copier. Les prix aussi : de 7 à 44 € par clip sur ComeUp."
+      },
+      "titleA": "Trouver un clippeur",
+      "titleB": "pour ta chaîne",
+      "lead": "Cherche d’abord dans ton tchat. Puis fais un essai payé : trois personnes, le même extrait. Compte de 7 à 44 € par clip dans sept annonces lues sur ComeUp, environ 17 € au milieu.",
+      "demo": {
+        "kind": "offer",
+        "title": "Ton offre, et le message qui va avec",
+        "label": "Sept prix lus sur ComeUp le 28 décembre 2026, frais du site compris.",
+        "priceLabel": "Tu proposes",
+        "priceUnit": "€ par clip",
+        "price": {
+          "value": 17,
+          "min": 5,
+          "max": 50,
+          "step": 1
+        },
+        "people": 3,
+        "trial": "soit {total} pour l’essai avec trois personnes",
+        "asks": [
+          7.35,
+          12.86,
+          16.54,
+          16.54,
+          22.04,
+          28.65,
+          44.08
+        ],
+        "asksLabel": "Les prix lus",
+        "verdicts": [
+          "À {price} le clip, tu es sous les sept prix.",
+          "À {price} le clip, tu dépasses un prix sur sept.",
+          "À {price} le clip, tu dépasses deux prix sur sept.",
+          "À {price} le clip, tu dépasses trois prix sur sept.",
+          "À {price} le clip, tu dépasses quatre prix sur sept.",
+          "À {price} le clip, tu dépasses cinq prix sur sept.",
+          "À {price} le clip, tu dépasses six prix sur sept.",
+          "À {price} le clip, tu dépasses les sept prix."
+        ],
+        "messageTitle": "Le premier message",
+        "presetsLabel": "Tu écris à",
+        "presets": [
+          {
+            "id": "viewer",
+            "label": "un viewer",
+            "message": [
+              "Salut ! J’ai vu tes clips de mes lives. J’en voudrais d’autres, payés cette fois.",
+              "Si tu as moins de 18 ans, dis-le-moi d’abord : j’en parle à tes parents avant d’aller plus loin.",
+              "On commence par un essai : 15 minutes d’un live, ici [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
+              "Je te le paie {price}, même si on en reste là. Il me le faut dans quatre jours.",
+              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
+              "Si on continue, ce sera {price} par clip accepté."
+            ]
+          },
+          {
+            "id": "clippeur",
+            "label": "un clippeur",
+            "message": [
+              "Salut ! J’ai vu ton clip de [la chaîne], et je l’ai regardé jusqu’au bout. Moi c’est [ton pseudo], et je cherche quelqu’un pour découper mes lives.",
+              "Si tu as moins de 18 ans, dis-le-moi d’abord : j’en parle à tes parents avant d’aller plus loin.",
+              "On fait un essai ? Voilà 15 minutes d’un live : [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
+              "Je te le paie {price}, même si je choisis quelqu’un d’autre. Il me le faut dans quatre jours.",
+              "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
+              "Si on continue, ce sera {price} par clip accepté."
+            ]
+          },
+          {
+            "id": "vendeur",
+            "label": "un vendeur",
+            "message": [
+              "Bonjour ! Avant de prendre un pack, je voudrais commander un seul clip, à {price}. C’est possible ?",
+              "Il viendrait de ces 15 minutes de live : [ton lien]. Je vous laisse choisir le passage, c’est justement ce que je veux voir.",
+              "Il me le faut vertical, sous-titré, d’une minute au plus. Combien de retouches sont comprises, et quand est-ce que je le reçois ?",
+              "Avec le clip, écrivez-moi en une phrase pourquoi vous avez pris ce passage.",
+              "Si ça me va, je continue avec vous."
+            ]
+          }
+        ],
+        "copy": {
+          "idle": "Copier le message",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        }
+      },
+      "sections": [
+        {
+          "id": "chercher",
+          "title": "Où trouver un clippeur ?",
+          "blocks": [
+            {
+              "p": "D’abord dans ton tchat : quelqu’un te clippe peut-être déjà, pour le plaisir. Sur Twitch, le gestionnaire de clips se filtre par personne : regarde qui revient, et si ses clips se comprennent sans le live. Écris-lui en premier.",
+              "src": [
+                {
+                  "label": "Aide Twitch, les clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-26"
+                }
+              ]
+            },
+            "Personne ? Élargis dans cet ordre.",
+            {
+              "kv": [
+                [
+                  "Autour de chaînes comme la tienne",
+                  "Cherche leur nom sur TikTok, ouvre les comptes qui les découpent, et garde ceux dont tu aurais partagé un clip"
+                ],
+                [
+                  "Sur un site de services",
+                  "ComeUp, Fiverr ou Malt. Tu paies par le site et tout reste écrit. Demande à voir un clip tiré d’une vidéo qui ressemble à la tienne"
+                ],
+                [
+                  "Sur un serveur de clippeurs",
+                  "On y travaille souvent à la vue, pour des campagnes. Dis tout de suite que tu cherches une personne, pour une seule chaîne"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prix",
+          "title": "Combien coûte un clippeur ?",
+          "blocks": [
+            "De 7,35 à 44,08 € le clip, quand le vendeur part d’une longue vidéo. Voilà sept annonces lues sur ComeUp. Cinq d’entre elles prennent aussi les lives.",
+            {
+              "grid": {
+                "caption": "Sept annonces de clips sur ComeUp, le 28 décembre 2026",
+                "columns": [
+                  {
+                    "name": "Prix affiché"
+                  },
+                  {
+                    "name": "Par clip"
+                  },
+                  {
+                    "name": "Délai"
+                  },
+                  {
+                    "name": "Retouches"
+                  }
+                ],
+                "cards": "rows",
+                "rows": [
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/544088/ransformer-votre-video-longue-en-clips-courts-viraux-pour-tiktok-reels-et-shorts) d’un live ou d’un podcast",
+                    "cells": [
+                      "22,04 €",
+                      "7,35 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/535616/transformer-decouper-votre-podcast-en-shorts-prets-a-publier) d’un live ou d’un podcast, 30 minutes au plus",
+                    "cells": [
+                      "38,58 €",
+                      "12,86 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Un clip](https://comeup.com/fr/service/559489/transformer-votre-podcast-en-clips-courts-pour-les-reseaux-sociaux) d’un podcast",
+                    "cells": [
+                      "16,54 €",
+                      "16,54 €",
+                      "4 jours",
+                      "Pas dit"
+                    ]
+                  },
+                  {
+                    "label": "[Un clip](https://comeup.com/fr/service/546186/vais-extraire-et-monter-votre-meilleur-moment-en-1-short-viral-depuis-votre-podcast-ou-video-youtube) d’un live ou d’un podcast, 30 minutes au plus",
+                    "cells": [
+                      "16,54 €",
+                      "16,54 €",
+                      "1 jour",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube) d’un live ou d’un podcast",
+                    "cells": [
+                      "66,12 €",
+                      "22,04 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
+                  {
+                    "label": "[Cinq clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast",
+                    "cells": [
+                      "143,26 €",
+                      "28,65 €",
+                      "5 jours",
+                      "Une par clip"
+                    ]
+                  },
+                  {
+                    "label": "[Un clip](https://comeup.com/fr/service/541804/decouper-votre-podcast-en-clips-courts-verticaux-sous-titres-pour-vos-reseaux) d’un podcast",
+                    "cells": [
+                      "44,08 €",
+                      "44,08 €",
+                      "2 jours",
+                      "Une"
+                    ]
+                  }
+                ],
+                "foot": "Frais du site compris. On n’a d’accord avec aucun de ces vendeurs."
+              }
+            },
+            "Pour fixer ton prix, pars de 17 €, le prix du milieu. Un seul de ces vendeurs avait déjà vendu ses clips le jour où on a lu les annonces : il demande 22,04 € le clip, et il précise que c’est un prix de lancement. Pour quelqu’un qui a fait ses preuves, prévois plutôt ça.",
+            "Pour douze clips par mois, environ trois par semaine, compte donc autour de 200 €.",
+            {
+              "p": "Un autre vendeur s’adresse d’abord aux streamers, à 16,54 €, sans dire pour combien de clips. Demande-le-lui avant de commander.",
+              "src": [
+                {
+                  "label": "ComeUp, clips de streams",
+                  "href": "https://comeup.com/fr/service/560243/transformer-vos-streams-en-clips-courts-et-dynamiques",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Sur ComeUp, le vendeur est payé quand tu valides sa livraison, ou au bout de sept jours si tu ne réponds pas. Après, plus de remboursement : regarde chaque clip en entier dans la semaine.",
+              "src": [
+                {
+                  "label": "ComeUp, conditions générales",
+                  "href": "https://comeup.com/fr/terms-of-use",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, commande terminée",
+                  "href": "https://support-fr.comeup.com/article/1742-processus-de-commande-client-commande-terminee",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Et si tu as déjà choisi le passage ?"
+            },
+            {
+              "p": "Il te faut un monteur, et ça ne coûte pas moins cher. Dans neuf autres annonces lues le même jour, monter une vidéo courte coûte de 16,54 à 33,06 €. Un vendeur qui compte plus de 1 200 ventes en demande 71,64 €. Chez un autre, trouver le passage s’ajoute pour 11,02 €, dans une vidéo de 45 minutes au plus.",
+              "src": [
+                {
+                  "label": "ComeUp, 16,54 € et l’option",
+                  "href": "https://comeup.com/fr/service/557151/monter-votre-video-courte-tiktok-reel-instagram-ou-youtube-short",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, 33,06 €",
+                  "href": "https://comeup.com/fr/service/469019/creer-vos-videos-courtes-pour-tiktok-instagram-reels-et-youtube-shorts",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ComeUp, 71,64 €",
+                  "href": "https://comeup.com/fr/service/369025/faire-le-montage-de-vos-tiktok-reels-et-shorts-avec-sous-titres-dynamiques",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "essai",
+          "title": "Comment savoir s’il est bon ?",
+          "blocks": [
+            "Donne le même extrait à trois personnes. Si chacune choisit sa vidéo, tu compares des vidéos.",
+            {
+              "ol": [
+                "**Prends un quart d’heure que tu connais par cœur**, avec au moins deux bons passages. Note-les pour toi.",
+                "**Fais la même demande aux trois** : celle du haut de la page.",
+                "**Ne leur dis pas où regarder.** Trouver le passage, c’est ce que tu achètes.",
+                "**Paie les trois**, même ceux que tu ne rappelles pas. C’était du travail."
+              ]
+            },
+            "Un exemple inventé. Tifenn joue à un jeu d’horreur en live, et quelqu’un tape à sa porte. Voici ce que deux clippeurs en ont gardé.",
+            {
+              "take": "Bon, attendez, je remets le son, voilà. Ça tape. Non mais chez moi, pour de vrai. ~~C’était le voisin. Il croyait qu’on m’agressait.~~",
+              "ok": false,
+              "verdict": "Il manque la chute : on ne sait plus pourquoi c’est drôle."
+            },
+            {
+              "take": "~~Bon, attendez, je remets le son, voilà.~~ Ça tape. Non mais chez moi, pour de vrai. C’était le voisin. Il croyait qu’on m’agressait.",
+              "ok": true,
+              "verdict": "On entre sur les coups, on sort sur le voisin. C’est ce clippeur que tu rappelles."
+            },
+            "Pour choisir, regarde chaque clip en entier, avec le son, et coche quand la réponse est oui.",
+            {
+              "checks": [
+                "On comprend l’histoire sans avoir vu la vidéo ?",
+                "Il s’arrête sur la bonne phrase ?",
+                "On voit la personne qui parle, et ce qu’elle montre ?",
+                "Mon pseudo et les noms propres sont bien écrits ?",
+                "Sa phrase sur le passage me convainc ?"
+              ],
+              "score": {
+                "of": [
+                  "Clip 1",
+                  "Clip 2",
+                  "Clip 3"
+                ],
+                "total": "Total sur 5"
+              }
+            },
+            "Reprends la même grille pour ses trois premiers clips. Si tu corriges deux fois la même chose, écris-la dans [ton brief](/guides/brief-campagne-de-clipping)."
+          ]
+        },
+        {
+          "id": "payer",
+          "title": "Comment payer un clippeur ?",
+          "blocks": [
+            {
+              "kv": [
+                [
+                  "Au clip accepté",
+                  "Pour commencer. Tu sais ce que tu achètes, il sait ce qu’il gagne"
+                ],
+                [
+                  "Au mois",
+                  "Quand les premiers mois se sont bien passés, pour un nombre de clips écrit"
+                ],
+                [
+                  "À la vue",
+                  "Avec un budget et plusieurs clippeurs. Chez Content Rewards, une campagne demande 1 000 $ au moins, plus 10 % de frais"
+                ]
+              ]
+            },
+            {
+              "p": "« Accepté » se décide avant le premier clip : écris ce que tu refuses dans [l’accord](/guides/trouver-un-clippeur#accord), et personne ne discute après.",
+              "src": [
+                {
+                  "label": "Content Rewards, ce que coûte une agence",
+                  "href": "https://contentrewards.com/articles/what-is-a-clipping-agency",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "acces",
+          "title": "Faut-il lui donner tes mots de passe ?",
+          "blocks": [
+            {
+              "p": "Non. Sur YouTube, donne-lui le rôle « Éditeur (accès limité) » : il met en ligne et il publie, sans voir tes revenus ni pouvoir supprimer une vidéo publiée.",
+              "src": [
+                {
+                  "label": "Aide YouTube, les rôles",
+                  "href": "https://support.google.com/youtube/answer/9481328?hl=fr",
+                  "read": "2026-12-26"
+                }
+              ]
+            },
+            "Ailleurs, il t’envoie le fichier et c’est toi qui postes. Le jour où vous arrêtez, tu n’as rien à récupérer."
+          ]
+        },
+        {
+          "id": "accord",
+          "title": "Que faut-il écrire avant de commencer ?",
+          "blocks": [
+            {
+              "p": "Neuf lignes pour commencer. Celle des droits compte le plus : une cession s’écrit, avec vos prénoms et vos noms. Elle dit pour quels clips, quels droits, sur quels supports, combien de fois, où, combien de temps, à quel prix, et si elle est exclusive.",
+              "src": [
+                {
+                  "label": "Service-public, la cession de droits d’auteur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "message": {
+                "title": "Accord de clipping",
+                "copy": {
+                  "idle": "Copier l’accord",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Entre … (prénom et nom), pour la chaîne …, et … (prénom et nom), le clippeur."
+                  },
+                  {
+                    "text": "Travail : … clips par mois, verticaux et sous-titrés, de … secondes au plus, tirés des vidéos de la chaîne."
+                  },
+                  {
+                    "text": "Délai : … jours après la mise en ligne de la vidéo, avec une retouche comprise par clip.",
+                    "why": "Au-delà, une retouche se paie : écris combien."
+                  },
+                  {
+                    "text": "Prix : … € par clip accepté, payés le … du mois, sur facture. La facture donne le titre et la date de chaque clip.",
+                    "why": "On ne peut pas céder d’avance tous ses clips à venir : il faut dire lesquels."
+                  },
+                  {
+                    "text": "Refus : un clip qui montre … ou qui parle de … n’est ni payé ni publié.",
+                    "why": "Ce qui n’est pas écrit ici n’est pas une raison de refuser : ça protège les deux."
+                  },
+                  {
+                    "text": "Droits : pour chaque clip payé, le clippeur cède à la chaîne les droits de reproduction, de représentation et d’adaptation (le copier, le diffuser, le modifier) sur internet : TikTok, YouTube et Instagram. Elle peut le publier autant de fois qu’elle veut, dans le monde entier, pendant … ans, en exclusivité. Le prix du clip comprend cette cession.",
+                    "why": "Nomme chaque plateforme : un « etc. » peut suffire à faire tomber la cession. Raye « en exclusivité » si lui aussi peut poster le clip."
+                  },
+                  {
+                    "text": "Vidéos : le clippeur ne se sert des vidéos que pour ces clips. Il peut les montrer pour présenter son travail.",
+                    "why": "C’est comme ça qu’il trouve sa prochaine chaîne."
+                  },
+                  {
+                    "text": "Fin : chacun peut arrêter en prévenant … jours avant. Les clips déjà acceptés sont payés."
+                  },
+                  {
+                    "text": "Accepté par écrit par les deux, le …",
+                    "why": "Garde la réponse de chacun avec l’accord."
+                  }
+                ]
+              }
+            },
+            {
+              "note": "C’est une base pour vous mettre d’accord, pas l’avis d’un juriste. Un prix fixe n’est permis que par exception : si les clips se mettent à rapporter, fais-la relire."
+            },
+            {
+              "h3": "Et s’il n’a pas d’entreprise ?"
+            },
+            {
+              "p": "Un viewer qui clippe pour le plaisir ne peut pas te faire de facture : il lui faut un numéro Siren. S’il est majeur, la micro-entreprise se crée en ligne, gratuitement dans la plupart des cas.",
+              "src": [
+                {
+                  "label": "Service-public, les mentions d’une facture",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service-public, créer sa micro-entreprise",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36746",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Et s’il a moins de 18 ans ?"
+            },
+            {
+              "p": "Parle à ses parents avant l’essai. En France, on peut travailler dès 16 ans, avec l’autorisation de son représentant légal. La micro-entreprise reste fermée à un mineur qui n’est pas émancipé. Sans entreprise, pas de facture : la voie prévue est un contrat de travail.",
+              "src": [
+                {
+                  "label": "Service-public, le travail des mineurs",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1649",
+                  "read": "2026-12-26"
+                },
+                {
+                  "label": "Service-public, créer une entreprise quand on est mineur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
+                  "read": "2026-12-26"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "agence",
+          "title": "Et une agence de clipping ?",
+          "blocks": [
+            "Le mot cache deux métiers, et leurs prix ne se comparent pas.",
+            {
+              "kv": [
+                [
+                  "Celle qui monte",
+                  "Tu envoies l’épisode, elle te rend des clips finis. RankitAgence, une agence web de Lyon, en demande 143,26 € pour cinq, ou 258,98 € pour dix"
+                ],
+                [
+                  "Celle qui diffuse",
+                  "Des clippeurs postent tes passages sur leurs comptes, et le prix suit les vues. Chez Lumina, 5 000 $ au moins par campagne"
+                ]
+              ]
+            },
+            {
+              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
+              "src": [
+                {
+                  "label": "RankitAgence, sur ComeUp",
+                  "href": "https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Lumina",
+                  "href": "https://luminaclippers.com/podcast-clipping-agency",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Et un outil, alors ?",
+          "blocks": [
+            "ClipFactory, l’outil derrière ce site, {{#payments}}coûte{{/payments}}{{^payments}}coûtera{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. Tu colles un lien YouTube, il choisit trois passages au plus et il les monte. Il se trompe parfois de visage ou de nom, alors regarde chaque clip avant de le poster. Un clippeur garde l’avantage sur quatre points.",
+            {
+              "kv": [
+                [
+                  "Il connaît ta chaîne",
+                  "Tes blagues d’il y a six mois, il les a vues. ClipFactory ne connaît que la vidéo que tu colles"
+                ],
+                [
+                  "Il regarde tout",
+                  "Un live de quatre heures, il peut. ClipFactory prend {{starterLongest}} au plus, et seulement sur YouTube"
+                ],
+                [
+                  "Il peut poster",
+                  "Avec un accès limité, il met en ligne à ta place. Avec ClipFactory, c’est toi"
+                ],
+                [
+                  "Il t’écoute",
+                  "Tu lui expliques ce qui ne va pas, il recommence. {{#twoVersions}}ClipFactory te montre chaque clip en deux versions, et tu gardes la bonne, ou aucune{{/twoVersions}}{{^twoVersions}}Avec ClipFactory, tu gardes le clip ou tu le jettes{{/twoVersions}}"
+                ]
+              ]
+            },
+            "{{#trial}}Si ton extrait est une vidéo publique sur YouTube, de {{trialLongest}} au plus, donne-le aussi à ClipFactory : ça te fait un quatrième clip à comparer.{{/trial}}{{^trial}}Le jour où tu l’essaies, donne-lui le même extrait : ça te fait un quatrième clip à comparer.{{/trial}}",
+            {
+              "start": "Essaie avec une de tes vidéos"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "brief-campagne-de-clipping",
+        "clipper-un-podcast"
+      ]
+    },
+    {
       "slug": "clipper-un-podcast",
       "reader": {
         "who": "creator",
@@ -511,7 +1608,8 @@
       ],
       "next": [
         "transformer-une-video-youtube-en-shorts",
-        "/clipping-ia"
+        "/clipping-ia",
+        "pourquoi-mon-clip-ne-perce-pas"
       ]
     },
     {
@@ -524,7 +1622,7 @@
       "twin": "youtube-video-to-shorts",
       "category": "Cadrage",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Transformer une vidéo YouTube en Shorts",
         "text": "Ce que le cadre vertical garde, ce qu’il jette, et les trois façons de s’y prendre."
@@ -768,7 +1866,38 @@
                 }
               ]
             },
-            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe."
+            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe.",
+            {
+              "h3": "Et sur TikTok ou Instagram ?"
+            },
+            {
+              "p": "Reste sous trois minutes et ton clip passe partout : c’est la limite d’un Short, et celle d’une vidéo envoyée sur TikTok d’après son aide en français. Instagram accepte 20 minutes, mais ne recommande pas un Reel de plus de trois minutes à de nouvelles personnes.",
+              "src": [
+                {
+                  "label": "Aide TikTok, la caméra",
+                  "href": "https://support.tiktok.com/fr/using-tiktok/creating-videos/camera-tools",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide Instagram, durée des Reels",
+                  "href": "https://help.instagram.com/225190788256708",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Peut-on laisser de la musique dans un Short ?"
+            },
+            {
+              "p": "Au-delà d’une minute, un Short qui contient un morceau revendiqué est bloqué dans le monde entier : choisis un passage sans musique. Pour en ajouter une, prends un titre libre de droits dans la bibliothèque audio de YouTube : il ne peut pas être revendiqué.",
+              "src": [
+                {
+                  "label": "Aide YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
           ]
         },
         {
@@ -835,7 +1964,8 @@
       ],
       "next": [
         "clipper-un-podcast",
-        "/clipping-ia"
+        "/clipping-ia",
+        "pourquoi-mon-clip-ne-perce-pas"
       ]
     },
     {
@@ -848,7 +1978,7 @@
       "twin": "video-clipping-campaign-brief",
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Écrire un brief de campagne",
         "text": "Un brief rempli, le même vide à copier, et les extraits que chaque ligne accepte ou refuse."
@@ -1065,7 +2195,7 @@
             },
             "Et quand tu refuses, cite la ligne. Le clippeur corrige en cinq minutes au lieu de te demander pourquoi :",
             {
-              "take": "Refusé, ligne « On refuse » : tu gardes un chiffre d’affaires. Coupe ~~« on a fait quatre-vingt mille euros »~~ et renvoie-le, le reste est bon.",
+              "take": "Refusé, ligne « On refuse » : tu gardes un chiffre d’affaires. Coupe ~~« on a fait quatre-vingt mille euros »~~ et poste-le à neuf, le reste est bon.",
               "ok": true,
               "verdict": "Un refus utile dit quoi, où et comment repasser."
             }
@@ -1103,6 +2233,19 @@
                   "Le plafond",
                   "200 $ par clip, c’est le plus courant. Sans plafond, une seule vidéo peut vider le budget."
                 ]
+              ]
+            },
+            {
+              "h3": "Faut-il un contrat avec un clippeur ?"
+            },
+            {
+              "p": "Pour une campagne d’influence, il doit être écrit dès que l’argent et les cadeaux dépassent 1 000 € hors taxes dans l’année pour la même promotion, sinon il risque d’être annulé. Aucune page officielle ne dit si un clippeur payé aux vues est concerné : écris-le quand même, avec qui fait quoi, pour combien, et à qui sont les clips.",
+              "src": [
+                {
+                  "label": "Service-public, contrat d’influence",
+                  "href": "https://www.service-public.gouv.fr/particuliers/actualites/A18674",
+                  "read": "2026-12-28"
+                }
               ]
             }
           ]
@@ -1181,7 +2324,8 @@
         }
       ],
       "next": [
-        "gagner-de-l-argent-avec-le-clipping"
+        "gagner-de-l-argent-avec-le-clipping",
+        "trouver-un-clippeur"
       ]
     },
     {
@@ -1193,7 +2337,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -1330,6 +2474,45 @@
                   "read": "2026-12-24"
                 }
               ]
+            },
+            {
+              "h3": "Et si ton clip est refusé ?"
+            },
+            {
+              "p": "Il n’est pas payé, et tu ne peux pas renvoyer la même publication : corrige, poste le clip à neuf, et envoie le nouveau lien dans les 30 minutes. Si tu penses que c’est une erreur, Content Rewards te laisse faire appel une fois par clip.",
+              "src": [
+                {
+                  "label": "Content Rewards, pourquoi un clip est refusé",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Peut-on poster l’extrait tel quel ?"
+            },
+            {
+              "p": "Mieux vaut le monter. TikTok écarte de « Pour toi » les vidéos reprises sans vraie modification, par exemple quand on y voit encore le filigrane ou le logo d’un autre. Il ne dit pas où est la limite.",
+              "src": [
+                {
+                  "label": "Règles de TikTok, contenu repris",
+                  "href": "https://www.tiktok.com/safety/fr/policies-and-engagement/integrity-authenticity",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Faut-il payer, ou avoir des abonnés, pour commencer ?"
+            },
+            {
+              "p": "Non : Content Rewards écrit que l’inscription est gratuite, qu’on ne paie jamais pour clipper et qu’il n’y a pas de minimum d’abonnés. Si on te demande de l’argent pour pouvoir travailler ou débloquer tes gains, c’est une escroquerie : [Cybermalveillance](https://www.cybermalveillance.gouv.fr/tous-nos-contenus/actualites/escroquerie-offres-emploi-operateur-marketing-internet) explique quoi faire.",
+              "src": [
+                {
+                  "label": "Content Rewards, commencer le clipping",
+                  "href": "https://contentrewards.com/articles/how-to-start-clipping",
+                  "read": "2026-12-28"
+                }
+              ]
             }
           ]
         },
@@ -1452,7 +2635,7 @@
                 }
               ]
             },
-            "Pars de tes vues à toi, et oublie ton meilleur clip. Ouvre tes dix derniers posts et compte ceux qui passent le minimum de la campagne. C’est avec ceux-là que tu gagnes de l’argent."
+            "Pars de tes vues à toi, et oublie ton meilleur clip. Ouvre tes dix derniers posts et compte ceux qui passent le minimum de la campagne. C’est avec ceux-là que tu gagnes de l’argent. S’ils restent tous à 200 vues, commence par [trouver la phrase où les gens partent](/guides/pourquoi-mon-clip-ne-perce-pas)."
           ]
         },
         {
@@ -1476,6 +2659,21 @@
                   "label": "service-public.gouv.fr, pratique commerciale trompeuse",
                   "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34344",
                   "read": "2026-12-27"
+                }
+              ]
+            },
+            {
+              "p": "Sur TikTok, active « Présentation de contenu commercial », puis choisis « Contenu de marque » : la mention s’affiche toute seule, et TikTok peut supprimer ou limiter la vidéo si tu l’oublies. Sur YouTube, la case « promotion rémunérée » ne l’affiche que 10 secondes : écris-la aussi sur la vidéo.",
+              "src": [
+                {
+                  "label": "Aide TikTok, promouvoir une marque",
+                  "href": "https://support.tiktok.com/fr/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, promotion rémunérée",
+                  "href": "https://support.google.com/youtube/answer/154235?hl=fr",
+                  "read": "2026-12-28"
                 }
               ]
             },
@@ -1532,6 +2730,10 @@
                   "Un compte est possible dès 13 ans. Rien n’est versé avant 18 ans tant qu’un parent n’a pas fait vérifier son identité et donné son accord. [whop.com](https://whop.com/youth-safety-policy)"
                 ],
                 [
+                  "Sur TikTok, avant 16 ans",
+                  "Tes vidéos ne passent pas dans « Pour toi ». [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/protecting-teens)"
+                ],
+                [
                   "En France, avant 16 ans",
                   "Tu dois être employé par une entreprise, ou par tes parents, et cet employeur doit d’abord avoir l’autorisation du préfet. 90 % de l’argent reste bloqué jusqu’à ta majorité. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
                 ],
@@ -1542,7 +2744,7 @@
               ]
             },
             {
-              "note": "Pages lues du 24 au 26 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
+              "note": "Pages lues du 24 au 28 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
             }
           ]
         },
