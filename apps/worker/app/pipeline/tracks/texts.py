@@ -76,10 +76,12 @@ class Text:
     said: tuple[int, ...] = ()    # the frame each word is said on, for a writing that shows it
     moved: bool = False       # it was on the picture before, somewhere else
     narrow: bool = False      # its last row is beside the buttons, if its middle is not
+    least: int = 0            # its letters are no smaller, when one more row is enough for that
 
     @cached_property
     def setting(self) -> Setting:
-        return set_in(self.lines, self.writing, self.size, self.room, self.tall)
+        return set_in(
+            self.lines, self.writing, self.size, self.room, self.tall, self.least)
 
     @property
     def room(self) -> int:
@@ -231,11 +233,24 @@ class _Writer:
                   for text in counts]
         notes = [self._screen([caption]) for caption in self.timeline.captions
                  if self._kind(caption) == "note"]
-        texts = [*map(self._title, self.timeline.bands), *counts, *notes]
+        titles = [*map(self._title, self.timeline.bands)]
+        placed = self._placed([*titles, *counts, *notes])
+        if counts and self._on_faces(placed):
+            # A long title under a chin leaves no place there for what is counted.
+            smaller = [replace(title, tall=_BY_ANOTHER) for title in titles]
+            placed = min(placed, self._placed([*smaller, *counts, *notes]), key=self._on_faces)
+        return placed
+
+    def _placed(self, texts: Iterable[Text]) -> list[Text]:
         placed: list[Text] = []
         for text in chain(*map(self._by_picture, map(self._on_a_cut, texts))):
             placed.append(self._bared(self._clear_of(_during(text, placed), text), placed))
         return placed
+
+    def _on_faces(self, texts: Iterable[Text]) -> int:
+        """On how many frames what the clip adds is on a face. Eyes and mouths count twice."""
+        return sum(self._covers(text, chins=chins)
+                   for text in texts if text.kind in _LEAST for chins in (True, False))
 
     def card(self, card: Card) -> Text:
         writing = self.look.card
@@ -314,7 +329,8 @@ class _Writer:
             return self._between(others, text)
         if text.kind == "note":
             return text
-        text, top = replace(text, y=_TOP, tall=_BESIDE_A_FACE), float(_TOP)
+        text = replace(text, y=_TOP, tall=min(text.tall, _BESIDE_A_FACE))
+        top = float(_TOP)
         for one in sorted(others, key=_box):
             if _box(one)[0] < top + text.height + _GAP:
                 top = _box(one)[1] + _apart(one, text)
@@ -359,7 +375,7 @@ class _Writer:
             high, low = above + _GAP, below - _GAP
             if low <= high:
                 continue
-            one = replace(text, tall=min(text.tall, low - high))
+            one = replace(text, tall=min(text.tall, low - high), least=_LEAST[text.kind])
             for _ in range(2):  # lower, the buttons may leave it less room, for more rows
                 top = min(max(_box(text)[0], high), low - one.height)
                 one = replace(one, y=top + one.height / 2)

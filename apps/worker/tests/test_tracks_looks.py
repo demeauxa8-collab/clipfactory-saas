@@ -522,6 +522,21 @@ def test_a_title_would_rather_be_on_a_chin_than_on_eyes(look):
     assert box(title)[0] >= 1018 and box(title)[1] <= 1300
 
 
+# As long as a title gets.
+LONG = "Elle a vendu sa maison à sa voisine pour une bouchée de pain".split()
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_long_title_takes_one_more_row_rather_than_small_letters(look):
+    """There is room for it under the mouth, whatever is the easiest to read there."""
+    for words in range(4, 12):
+        timeline, things = dressed(
+            look, 2000, [picture(0, 2000, 0, faces=face(290, 1200))],
+            bands=[TITLE | {"text": " ".join(LONG[:words])}], captions=WORDS)
+        (title,) = (text for text in there(things, timeline, 20) if text.kind == "title")
+        assert box(title)[0] >= 1018 and title.setting.size >= 44, (words, title.setting)
+
+
 @pytest.mark.parametrize("look", LOOKS)
 def test_a_title_that_is_on_no_face_does_not_move(look):
     """Pixel for pixel. An eyebrow under its very edge is no face covered, and a face that comes
@@ -593,6 +608,26 @@ def test_a_title_and_a_count_are_both_off_the_face(look, brows):
         assert 250 <= top and (bottom <= brows + 12 or top >= 800)
     assert max(count[0] - title[1], title[0] - count[1]) >= 20
     assert texts["title"].setting.size >= 44 and texts["count"].setting.size >= 60
+
+
+@pytest.mark.parametrize("look", DRESSED)
+def test_a_long_title_leaves_room_for_what_is_counted(look):
+    """Under the chin both fit, whatever the title says. When it is not in the way, it is as large
+    as it would be alone."""
+    def beside(text, *captions):
+        timeline, things = dressed(look, 2000, [picture(0, 2000, 0, faces=face(290, 800))],
+                                   bands=[TITLE | {"text": text}], captions=[*WORDS, *captions])
+        return {text.kind: text for text in there(things, timeline, 20)}
+
+    for words in range(4, len(LONG) + 1):
+        texts = beside(" ".join(LONG[:words]), COUNT)
+        for kind, least in (("title", 44), ("count", 60)):
+            assert box(texts[kind])[0] >= 800, (words, kind)
+            assert texts[kind].setting.size >= least, (words, kind)
+        assert abs(texts["title"].y - texts["count"].y) >= 20 + (
+            texts["title"].height + texts["count"].height) / 2
+    short = " ".join(LONG[:4])
+    assert beside(short, COUNT)["title"].setting == beside(short)["title"].setting
 
 
 # --- what lies under the letters ---------------------------------------------------------------
