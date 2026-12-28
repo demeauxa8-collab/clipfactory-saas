@@ -26,8 +26,8 @@ export const metadata: Metadata = {
   title: { default: home.title, template: `%s · ${SITE.name}` },
   description: home.description,
   applicationName: SITE.name,
-  authors: [{ name: SITE.founder }],
-  creator: SITE.founder,
+  authors: [{ name: SITE.name }],
+  creator: SITE.name,
   publisher: SITE.name,
   category: "Software",
   openGraph: {

@@ -8,5 +8,4 @@ export const SITE = {
   name: "ClipFactory",
   legalName: "ClipFactory",
   contactEmail: "clipfactoryas@gmail.com",
-  founder: "Augustin Demeaux",
 } as const;
