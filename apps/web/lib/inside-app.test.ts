@@ -4,8 +4,7 @@ import { insideApp } from "@/lib/inside-app";
 
 // Real headers, published by projects that collect them. Shortened at the end, never edited.
 // (1) https://github.com/ua-parser/uap-core/blob/master/tests/test_ua.yaml
-// (2) https://github.com/matomo-org/device-detector/tree/master/Tests, in fixtures/mobile_apps.yml
-//     and Parser/Client/fixtures/mobile_app.yml
+// (2) https://github.com/matomo-org/device-detector/tree/master/Tests, in the fixtures folders
 // (3) https://github.com/LoicPoullain/google-oauth-webview, read on real phones, where Google was tried too
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 
@@ -21,6 +20,12 @@ test("the browser of an app where Google signs nobody in is recognised", () => {
     ["Instagram, Android (1)", "Mozilla/5.0 (Linux; Android 7.0; LG-TP260 Build/NRD90U; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/64.0.3282.137 Mobile Safari/537.36 Instagram 33.0.0.11.92 Android (24/7.0; 320dpi; 720x1193)"],
     ["Snapchat, iPhone (2)", "Mozilla/5.0 (iPhone; CPU iPhone OS 13_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0.4 Mobile/15E148 Snapchat/11.9.0.45 (like Safari/604.1)"],
     ["Snapchat, Android (2)", "Mozilla/5.0 (Linux; Android 12; Pixel 6 Pro Build/SQ3A.220605.009.A1; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/102.0.5005.125 Mobile Safari/537.36Snapchat11.83.0.31 (Pixel 6 Pro; Android 12#8643238#32; gzip; )"],
+    ["Facebook, iPhone (3)", `${IPHONE} Mobile/21G93 [FBAN/FBIOS;FBAV/484.0.0.53.115;FBBV/648018468;FBDV/iPhone12,8;FBMD/iPhone;FBSN/iOS;FBSV/17.6.1;FBSS/2;FBID/phone;FBLC/fr_FR;FBOP/5;FBRV/0;IABMV/1]`],
+    ["Facebook, Android (2)", "Mozilla/5.0 (Linux; Android 11; LE2113 Build/RKQ1.201105.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/87.0.4280.141 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/319.0.0.39.120;]"],
+    ["Messenger, iPhone (3)", `${IPHONE} Mobile/15E148 [FBAN/FBIOS;FBAV/478.0.0.46.111;FBBV/647759259;FBDV/iPhone12,8;FBMD/iPhone;FBSN/iOS;FBSV/17.6.1;FBSS/2;FBCR/;FBID/phone;FBLC/fr_FR;FBOP/80]`],
+    ["Messenger, Android (2)", "Mozilla/5.0 (Linux; Android 8.1.0; CLT-L29 Build/HUAWEICLT-L29; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/66.0.3359.158 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/167.0.0.28.94;]"],
+    ["LinkedIn, iPhone (3)", `${IPHONE} Mobile/15E148 [LinkedInApp]/9.30.2698`],
+    ["LinkedIn, Android (2)", "Mozilla/5.0 (Linux; Android 10; Redmi Note 8 Pro Build/QP1A.190711.020; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/87.0.4280.141 Mobile Safari/537.36 [LinkedInApp]"],
   ]) {
     assert.equal(insideApp(header), true, app);
   }
