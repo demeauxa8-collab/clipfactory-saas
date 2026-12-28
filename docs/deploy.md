@@ -199,7 +199,11 @@ Doing 2 before 1 breaks sign-in.
 
 ## Step 7.b — Google OAuth (sign-in with Google)
 
-The login page has a "Continue with Google" button. To activate it:
+The login page has a "Continue with Google" button. Google refuses the browsers built into apps:
+in those of `apps/web/lib/inside-app.ts` (TikTok, Instagram, Snapchat, Facebook, Messenger,
+LinkedIn), the e-mail goes first and a sentence takes the place of the button.
+
+To activate the button:
 
 ### Google Cloud Console (~ 10 min)
 

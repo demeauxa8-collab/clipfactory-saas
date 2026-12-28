@@ -10,6 +10,7 @@ import { pageAfterSignIn, videoWaiting } from "@/lib/auth/redirect";
 import { I18nProvider } from "@/lib/i18n/client";
 import { Rich } from "@/lib/i18n/rich";
 import { getI18n } from "@/lib/i18n/server";
+import { insideApp } from "@/lib/inside-app";
 import { cn } from "@/lib/utils";
 import { BROWSER_BAR, DEFAULT_THEME } from "@/lib/workspace/theme";
 import enFirst from "@/public/media/looks/en/open-1-large.webp";
@@ -82,6 +83,7 @@ export default async function LoginPage({
               searchParams={{ ...query, next }}
               video={videoWaiting(next)}
               lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
+              insideApp={insideApp(asked.get("user-agent"))}
               legal={
                 <Rich
                   text={t("login.legal")}

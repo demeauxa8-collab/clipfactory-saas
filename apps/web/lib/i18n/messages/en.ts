@@ -696,6 +696,7 @@ export const en: Messages = {
     video: "Your video is kept. It is waiting on the next page.",
     google: "Continue with Google",
     googleBusy: "Opening Google…",
+    googleElsewhere: "To continue with Google, open this page in Safari or Chrome.",
     lastTime: {
       google: "Last time, you used Google.",
       email: "Last time, you used an email link.",
