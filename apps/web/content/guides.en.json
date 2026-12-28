@@ -42,13 +42,13 @@
         "title": "Podcast clipping agency, freelancer or tool: real prices",
         "description": "What twelve podcast clips a month cost at an agency, with a freelancer and with a tool. Prices read on the sellers’ own pages, and five questions to copy."
       },
-      "titleA": "Podcast clipping agency,",
+      "titleA": "Podcast clipping agency,",
       "titleB": "freelancer or tool?",
-      "lead": "At an agency that edits them, twelve podcast clips a month cost from $397 to $1,000. In four listings, freelancers ask about $5 to $15 a clip. ClipFactory, the tool behind this site, {{#payments}}costs{{/payments}}{{^payments}}will cost{{/payments}} {{starterPrice}} a month and leaves the checking to you.",
+      "lead": "Twelve podcast clips a month cost $397 to $1,000 at an agency, and about $87 to $230 from a freelancer. ClipFactory, our own tool, {{#payments}}costs{{/payments}}{{^payments}}will cost{{/payments}} {{starterPrice}} a month: software picks the moments, and you check them.",
       "demo": {
         "kind": "quote",
         "title": "What your month of clips would cost",
-        "label": "Prices read on each seller’s own page on 28 December 2026, pounds and euros turned into dollars. A fourth agency, Castos, is in the table below: its page does not say how many episodes a month it covers.",
+        "label": "Prices read on each seller’s own page on 28 December 2026. Each total is the cheapest purchase that covers your month, in dollars.",
         "clipsLabel": "You want",
         "clipsUnit": "clips a month",
         "clips": {
@@ -71,85 +71,146 @@
         "range": "{from} to {upto}",
         "sellers": [
           {
+            "who": "agency",
             "name": "Vidpros",
             "trade": "agency",
             "note": "A month of 20 to 40 clips, delivered overnight",
-            "asks": [
-              {
-                "amount": 1000,
-                "currency": "USD",
-                "per": "month"
-              }
+            "lists": [
+              [
+                {
+                  "clips": 40,
+                  "amount": 1000,
+                  "currency": "USD"
+                }
+              ]
             ]
           },
           {
+            "who": "agency",
             "name": "Fame Clips",
             "trade": "agency",
-            "note": "$50 a clip, down to $40 on a monthly plan, edited in 72 hours",
-            "asks": [
-              {
-                "amount": 40,
-                "currency": "USD",
-                "per": "clip"
-              },
-              {
-                "amount": 50,
-                "currency": "USD",
-                "per": "clip"
-              }
+            "note": "$50 a clip, or a month of 15 for $700, of 25 for $1,000",
+            "lists": [
+              [
+                {
+                  "clips": 1,
+                  "amount": 50,
+                  "currency": "USD"
+                },
+                {
+                  "clips": 15,
+                  "amount": 700,
+                  "currency": "USD"
+                },
+                {
+                  "clips": 25,
+                  "amount": 1000,
+                  "currency": "USD"
+                }
+              ]
             ]
           },
           {
+            "who": "agency",
             "name": "Clip Craft",
             "trade": "agency",
-            "note": "A month of up to 4 episodes, 10 clips from each, $99 per extra episode",
-            "asks": [
-              {
-                "amount": 397,
-                "currency": "USD",
-                "per": "month"
-              }
+            "note": "A month of up to 4 episodes, 10 clips from each",
+            "lists": [
+              [
+                {
+                  "clips": 40,
+                  "amount": 397,
+                  "currency": "USD"
+                }
+              ]
             ]
           },
           {
+            "who": "freelancer",
             "name": "PeoplePerHour",
             "trade": "freelancers",
-            "note": "$5.50 to £12 a clip, in packs of five to fifteen",
-            "asks": [
-              {
-                "amount": 5.5,
-                "currency": "USD",
-                "per": "clip"
-              },
-              {
-                "amount": 12,
-                "currency": "GBP",
-                "per": "clip"
-              }
+            "note": "Four listings, in packs of five to twenty clips",
+            "lists": [
+              [
+                {
+                  "clips": 5,
+                  "amount": 30,
+                  "currency": "EUR"
+                },
+                {
+                  "clips": 10,
+                  "amount": 55,
+                  "currency": "USD"
+                },
+                {
+                  "clips": 20,
+                  "amount": 95,
+                  "currency": "USD"
+                }
+              ],
+              [
+                {
+                  "clips": 5,
+                  "amount": 60,
+                  "currency": "USD"
+                },
+                {
+                  "clips": 10,
+                  "amount": 100,
+                  "currency": "USD"
+                },
+                {
+                  "clips": 15,
+                  "amount": 150,
+                  "currency": "USD"
+                }
+              ],
+              [
+                {
+                  "clips": 5,
+                  "amount": 50,
+                  "currency": "GBP"
+                }
+              ],
+              [
+                {
+                  "clips": 5,
+                  "amount": 60,
+                  "currency": "GBP"
+                }
+              ]
+            ]
+          },
+          {
+            "who": "tool",
+            "name": "OpusClip",
+            "trade": "tool",
+            "note": "150 minutes of video a month, and you sort the clips it finds",
+            "lists": [
+              [
+                {
+                  "clips": 24,
+                  "amount": 15,
+                  "currency": "USD"
+                }
+              ]
             ]
           }
         ],
         "ours": {
           "name": "ClipFactory",
-          "trade": "tool",
+          "trade": "our tool",
           "amount": "{{starterAmount}}",
           "units": "{{starterClips}}",
-          "total": "{{starterPrice}}",
-          "note": "A month of {{starterClips}} clips, about {price}, three at most from one episode",
-          "many": {
-            "total": "{{starterClips}} at most",
-            "note": "The Starter plan stops at {{starterClips}} clips a month"
-          },
-          "long": {
-            "total": "Too long",
-            "note": "The Starter plan takes episodes of {{starterLongest}} at most"
-          }
+          "note": "{{^payments}}Opens soon. {{/payments}}{{starterPrice}} a month for {{starterClips}} clips, three at most from one episode",
+          "many": "{{starterClips}} at most",
+          "long": "{{starterLongest}} at most"
         },
-        "verdicts": {
-          "equal": "A freelancer can cost as little as ClipFactory here, and chooses the moments for you.",
-          "ours": "ClipFactory costs the least here, and leaves you the most to do: checking and posting are yours.",
-          "many": "ClipFactory’s Starter plan stops at {{starterClips}} clips{{^proOpen}}, and the next one is not open yet{{/proOpen}}. This is between a freelancer and an agency.",
-          "long": "Past {{starterLongest}} an episode, ClipFactory’s Starter plan is out. Ask the others how long a recording they take: one freelancer we read stops at an hour."
+        "answers": {
+          "fits": "A tool costs the least, and you check every clip yourself. With a person: from {freelancer} for a freelancer, {agency} for an agency.",
+          "equal": "A freelancer asks about as much as our tool here, and picks the moments for you. An agency starts at {agency}.",
+          "many": "Our tool stops at {{starterClips}} clips, OpusClip goes on. With a person: from {freelancer} for a freelancer, {agency} for an agency.",
+          "long": "Too long for our tool, not for OpusClip. With a person: from {freelancer} or {agency}, if they take a recording of that length."
         }
       },
       "sections": [
@@ -223,7 +284,7 @@
                   }
                 ],
                 "cards": "rows",
-                "foot": "Read on 28 December 2026. We have no deal with any of them. Rates for the chart above: European Central Bank, 24 December 2026."
+                "foot": "Read on 28 December 2026. We have no deal with any of them. Castos is not in the chart: its page does not say how many episodes a month it covers. Rates for the chart: European Central Bank, 24 December 2026."
               }
             },
             "At $50 a clip, Fame costs less than Clip Craft’s plan up to seven clips a month. From eight, the plan costs less, if you fill it. Ask what happens to the clips you do not use: at Vidpros they are gone at the end of the month, at Fame they do not expire.",
@@ -292,50 +353,8 @@
           ]
         },
         {
-          "id": "ask",
-          "title": "What should you ask before the call?",
-          "blocks": [
-            "Send these five questions first. The answers come back in writing, and you see who takes the time.",
-            {
-              "message": {
-                "title": "Email to an agency or a freelancer",
-                "copy": {
-                  "idle": "Copy the email",
-                  "done": "Copied",
-                  "failed": "Copy refused"
-                },
-                "lines": [
-                  {
-                    "text": "Hi, I host [your show] and I would like about three clips a week. Could you answer five questions before we talk?"
-                  },
-                  {
-                    "text": "1. Do I get files that I post myself, or do you post them and bring views?",
-                    "why": "Two jobs, two kinds of price."
-                  },
-                  {
-                    "text": "2. Who picks the moments, a person or software? Please send three clips made for a show my size, with the episode each one came from.",
-                    "why": "With the episode, you also see what they left out."
-                  },
-                  {
-                    "text": "3. How many revisions are included, and do they count against my clips?",
-                    "why": "“Unlimited” can still use up your month."
-                  },
-                  {
-                    "text": "4. Which accounts do the clips go on?",
-                    "why": "Yours, or those of clippers you have never met."
-                  },
-                  {
-                    "text": "5. If I stop, what do I keep: the files, the accounts, the rights?",
-                    "why": "Have it in writing before the first clip."
-                  }
-                ]
-              }
-            }
-          ]
-        },
-        {
           "id": "pick",
-          "title": "Agency, freelancer or tool: which one is for you?",
+          "title": "Agency, freelancer or tool: which one is for you?",
           "blocks": [
             "It depends on what you are short of: time, money, or someone who knows the show.",
             {
@@ -350,7 +369,7 @@
                 ],
                 [
                   "A tool, if",
-                  "Your guests tell stories, the episode is on YouTube and lasts {{starterLongest}} at most, and you like choosing."
+                  "Your guests tell stories, the episode is on YouTube and lasts {{starterLongest}} at most, and you will check every clip yourself."
                 ],
                 [
                   "Yourself, if",
@@ -359,14 +378,61 @@
               ]
             },
             {
-              "p": "Are your episodes longer? ClipFactory’s Starter plan refuses them. OpusClip, another tool, says it takes videos of up to ten hours.",
+              "p": "ClipFactory’s Starter plan refuses longer episodes. OpusClip says it takes videos of up to ten hours, and its first paid plan covers 150 minutes of video a month for $15. It gives you more clips, so more to sort.",
               "src": [
+                {
+                  "label": "OpusClip, pricing",
+                  "href": "https://www.opus.pro/pricing",
+                  "read": "2026-12-28"
+                },
                 {
                   "label": "OpusClip help, video length",
                   "href": "https://help.opus.pro/docs/article/video-length",
                   "read": "2026-12-27"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "id": "ask",
+          "title": "What should you ask before the call?",
+          "blocks": [
+            "Send these five questions first. The answers come back in writing, and you see who takes the time.",
+            {
+              "message": {
+                "title": "Email to an agency or a freelancer",
+                "copy": {
+                  "idle": "Copy the email",
+                  "done": "Copied",
+                  "failed": "Copy refused"
+                },
+                "lines": [
+                  {
+                    "text": "Hi, I host [your show]. I would like [12] clips a month, from episodes of about [30 minutes]. Could you answer five questions before we talk?"
+                  },
+                  {
+                    "text": "1. Do I get files that I post myself, or do you post them and bring views?",
+                    "why": "Two jobs, two kinds of price."
+                  },
+                  {
+                    "text": "2. Who picks the moments, a person or software? Please send three clips made for a show my size, with the episode each one came from.",
+                    "why": "With the episode, you also see what they left out."
+                  },
+                  {
+                    "text": "3. What do I pay in total for a month, and do revisions count against my clips?",
+                    "why": "“Unlimited” revisions can still use up your month."
+                  },
+                  {
+                    "text": "4. Do you take a recording of that length whole?",
+                    "why": "One of the four freelancers above stops at an hour."
+                  },
+                  {
+                    "text": "5. If I stop, what do I keep: the files, the accounts, the rights?",
+                    "why": "Some clips go on accounts you have never seen. Have it in writing before the first one."
+                  }
+                ]
+              }
             }
           ]
         },
@@ -393,7 +459,7 @@
             {
               "checks": [
                 "It makes sense to someone who has never heard the show.",
-                "It ends on the right line.",
+                "It stops on the answer, not after it.",
                 "You see the person who is talking.",
                 "Names and figures are spelled right.",
                 "They told you why they chose this moment, and you agree."

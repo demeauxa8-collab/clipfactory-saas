@@ -84,10 +84,10 @@ async function compose({ idea, size, width, words }) {
       paid.append(clip("open-1-large"));
       drawing.append(clip("open-1-large"), paid, ...words.map((word) => Object.assign(document.createElement("p"), { textContent: word })));
     },
-    // The same month from the first seller of the page's chart, and from the last two.
+    // The same month from an agency, a freelancer and our tool: the first row of the page's chart, the last but two, the last.
     bars() {
       const totals = [...document.querySelectorAll("main li [style*='--upto']")].map((bar) => Number(bar.style.getPropertyValue("--upto")));
-      [totals[0], ...totals.slice(-2)].forEach((total, i) => {
+      [totals[0], totals.at(-3), totals.at(-1)].forEach((total, i) => {
         const bar = document.createElement("i");
         bar.style.width = `${(total / totals[0]) * 100}%`;
         drawing.append(Object.assign(document.createElement("p"), { textContent: words[i] }), bar);

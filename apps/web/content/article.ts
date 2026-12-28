@@ -240,10 +240,10 @@ export type VersusDemoCopy = {
 };
 
 export type Currency = "EUR" | "USD" | "GBP";
-/** A price as its own page prints it: for one clip, or for a month of clips. */
-export type AskingPrice = { amount: number; currency: Currency; per: "clip" | "month" };
-/** Somebody who sells clips. Several prices when several pages were read: the total is then a range. */
-export type Seller = { name: string; trade: string; note: string; asks: AskingPrice[] };
+/** What a page sells: so many clips for so much. */
+export type Pack = { clips: number; amount: number; currency: Currency };
+/** Somebody who sells clips. One price list for each page that was read: several make a range. */
+export type Seller = { who: "agency" | "freelancer" | "tool"; name: string; trade: string; note: string; lists: Pack[][] };
 export type QuoteDemoCopy = {
   kind: "quote";
   title: string;
@@ -259,20 +259,20 @@ export type QuoteDemoCopy = {
   /** {from} and {upto} are replaced. */
   range: string;
   sellers: Seller[];
-  /** The tool. Its month is in euros: today's facts, filled in as text. {price} is that month in `currency`. */
+  /** Our own tool. Its month is in euros: today's facts, filled in as text. */
   ours: {
     name: string;
     trade: string;
     amount: string;
     units: string;
-    total: string;
     note: string;
-    /** What the row says when the month asks for more clips, or the episodes are too long. */
-    many: { total: string; note: string };
-    long: { total: string; note: string };
+    /** In place of the total, when the month asks for more clips or the episodes are too long. */
+    many: string;
+    long: string;
   };
-  /** `equal`: some of the others ask no more than the tool. */
-  verdicts: { equal: string; ours: string; many: string; long: string };
+  /** The answer, beside the settings. `equal`: a freelancer asks about as much as our tool.
+      {freelancer} and {agency} are replaced by the lowest total of each. */
+  answers: { fits: string; equal: string; many: string; long: string };
 };
 
 export type DemoCopy =

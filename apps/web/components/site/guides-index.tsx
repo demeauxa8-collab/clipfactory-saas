@@ -78,7 +78,7 @@ function Line({ demo }: { demo: BriefDemoCopy }) {
 
 /** The month the page opens on: everybody on one scale. */
 function Prices({ demo: { sellers, ours, clips, currency, rates } }: { demo: QuoteDemoCopy }) {
-  const months = sellers.map(({ name, asks }) => ({ name, total: monthOf(asks, clips.value, currency, rates).upto }));
+  const months = sellers.map(({ name, lists }) => ({ name, total: monthOf(lists, clips.value, currency, rates).upto }));
   const most = Math.max(...months.map(({ total }) => total));
   return (
     <div className={s.prices}>
