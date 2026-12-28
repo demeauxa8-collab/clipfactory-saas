@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 from ..models import JobContext
@@ -70,6 +71,7 @@ class TracedProvider(LLMProvider):
             "step": self.step, "operation": operation, "provider": self.name,
             "requested_model": kwargs["model"], "fallback": self.fallback,
         }
+        asked = time.monotonic()
         try:
             result = await getattr(self.provider, operation)(**kwargs)
         except (Exception, asyncio.CancelledError) as exc:
@@ -77,12 +79,15 @@ class TracedProvider(LLMProvider):
                 self.ctx, self.stage, **observation,
                 status="canceled" if isinstance(exc, asyncio.CancelledError) else "failed",
                 model=None, model_source=None, error_type=type(exc).__name__,
+                seconds=round(time.monotonic() - asked, 1),
             )
             raise
         record_call(
             self.ctx, self.stage, **observation, status="succeeded",
             model=result.model or kwargs["model"],
             model_source=result.model_source,
+            seconds=round(time.monotonic() - asked, 1),
+            tokens_in=result.tokens_in, tokens_out=result.tokens_out, cost_usd=result.cost_usd,
         )
         return result
 

@@ -39,7 +39,11 @@ READ, WRITE, JUDGE = "read", "write", "judge"
 class Step:
     """One kind of question: who answers it, how hard they think, and how long their thinking and
     their answer may be together. Four fifths of it may go into thinking hard, half into thinking
-    a little: the longest answers seen are 13,300 tokens at "high" and 8,200 at "medium"."""
+    a little.
+
+    `max_tokens` is money held until the answer comes, and a low balance has room for little of it
+    at once (openrouter.py): each step asks for what its longest answer needs, and some more.
+    `tests/test_v4_run.py` keeps the longest ones seen."""
 
     name: str
     role: str
@@ -49,17 +53,17 @@ class Step:
 
 
 SCOUT = Step("scout", READ)
-SPLIT = Step("split", READ, "medium", 20_000)
-DUEL = Step("duel", JUDGE, "medium", 6_000)
-PLAIN = Step("plain", WRITE)
-IDEAS = Step("ideas", WRITE, "medium", 20_000)
-OPENING = Step("opening", WRITE)
-CUT = Step("cut", WRITE)
-CHECK = Step("check", JUDGE, "medium", 6_000)
+SPLIT = Step("split", READ, "medium", 12_000)
+DUEL = Step("duel", JUDGE, "medium", 4_000)
+PLAIN = Step("plain", WRITE, max_tokens=24_000)
+IDEAS = Step("ideas", WRITE, "medium", 18_000)
+OPENING = Step("opening", WRITE, max_tokens=18_000)
+CUT = Step("cut", WRITE, max_tokens=14_000)
+CHECK = Step("check", JUDGE, "medium", 4_000)
 TITLE = Step("title", WRITE, "medium", 20_000)
 PICK = Step("pick", JUDGE, "medium", 6_000)
 MUSIC = Step("music", JUDGE, "medium", 6_000)
-DRESS = Step("dress", WRITE)
+DRESS = Step("dress", WRITE, max_tokens=20_000)
 
 Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, about) -> its JSON
 

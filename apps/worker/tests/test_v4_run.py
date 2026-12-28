@@ -196,6 +196,21 @@ def edited(model, *, stories=2, versions=2, **more):
     return asyncio.run(run.edit(desk, stories=stories, versions=versions)), papers
 
 
+# The longest answers seen, thinking included, in tokens: 1,150 questions of the lab and the videos
+# of the first customers. One that grows longer goes up here first, then in run.py.
+LONGEST = {
+    "scout": 13_337, "split": 4_407, "duel": 946, "plain": 14_753, "ideas": 7_204,
+    "opening": 10_549, "cut": 8_340, "check": 903, "title": 8_130, "pick": 2_319, "dress": 12_264,
+}
+
+
+@pytest.mark.parametrize("name", LONGEST)
+def test_no_answer_is_cut_short_even_if_all_of_it_is_thinking(name):
+    step = getattr(run, name.upper())
+    for_thinking = {"high": 0.8, "medium": 0.5}[step.effort]
+    assert step.max_tokens * for_thinking >= LONGEST[name]
+
+
 def test_an_episode_becomes_stories_with_two_versions_each():
     told, papers = edited(Model())
     assert len(told) == 2
