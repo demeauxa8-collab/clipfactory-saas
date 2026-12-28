@@ -97,6 +97,8 @@ const CLIP_COLUMNS =
   "id, job_id, idx, title, hook_text, start_seconds, end_seconds, duration_seconds, rendered_duration_seconds, segments, chosen_version";
 /** Null when the clip has one version only. */
 const SECOND_VERSION = "second_version:versions->1->start_seconds";
+// The order reads two columns of the video: the live database only sorts on what it is asked for.
+const CLIP_VIDEO = "jobs!inner(campaign_id, queued_at, series_position)";
 const CLIP_ORDER = [
   ["jobs(queued_at)", false],
   ["jobs(series_position)", true],
@@ -212,7 +214,7 @@ function clipQuery(
   const feedback = scope.vote ? "campaign_feedback!inner(kind, note)" : "campaign_feedback(kind, note)";
   let query = supabase
     .from("clips")
-    .select(`${columns}, ${feedback}, jobs!inner(campaign_id)`, options);
+    .select(`${columns}, ${feedback}, ${CLIP_VIDEO}`, options);
   query =
     "campaignId" in scope
       ? query.eq("jobs.campaign_id", scope.campaignId)
