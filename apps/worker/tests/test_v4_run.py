@@ -397,9 +397,11 @@ def test_of_two_tries_at_the_pictures_the_one_with_less_to_fix_is_kept():
                 answer["rewind"] = "S9"  # a silence the clip does not have
             return answer
 
-    told, _ = edited(WorseAgain())
+    told, papers = edited(WorseAgain())
     for version in (v for story in told for v in story.versions):
         assert len(version.dress.pictures) > 1 and len(version.left_to_fix) == 1
+    asked = [papers[name]["asked_to_correct"] for name in papers if name.startswith("dress/")]
+    assert asked and all("S9" in str(problems) for problems in asked)
 
 
 def test_two_versions_that_begin_alike_once_they_are_cut_are_one_version():

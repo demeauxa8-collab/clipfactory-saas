@@ -619,9 +619,11 @@ async def dress(desk: Desk, clip: Version) -> None:
             about=clip.name,
         )
         shown = dressing.parse(answer, desk.m, clip.cut, clip.faces, stars=desk.stars)
-        desk.keep(
-            f"dress/{clip.name}", {"answer": answer, "left": shown.problems if shown else None}
-        )
+        desk.keep(f"dress/{clip.name}", {
+            "answer": answer,
+            "asked_to_correct": problems,
+            "left": shown.problems if shown else None,
+        })
         if shown and (clip.dress is None or len(shown.problems) <= len(clip.dress.problems)):
             clip.dress = shown
         if shown and not shown.problems:
