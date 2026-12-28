@@ -38,6 +38,10 @@ const DRAWN = [
   "/guides/pourquoi-mon-clip-ne-perce-pas",
   "/guides/comment-faire-du-clipping",
   "/guides/creer-une-agence-de-clipping",
+  "/guides/clipper-un-live-twitch",
+  "/guides/percer-sur-twitch",
+  "/guides/trouver-des-clients-agence-clipping",
+  "/guides/clip-refuse-campagne-clipping",
 ];
 export const shareImage = (path: string) =>
   DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;

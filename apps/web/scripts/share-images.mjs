@@ -44,7 +44,11 @@ const PICTURES = {
   "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
   "/guides/pourquoi-mon-clip-ne-perce-pas": { idea: "curve", size: 96, width: 480, words: [guide("pourquoi-mon-clip-ne-perce-pas").demo.shapes[1].lines.find((line) => line.cut).text] },
   "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello("trouver-un-clippeur").split(/(payés cette fois)/) },
-  "/guides/creer-une-agence-de-clipping": { idea: "note", size: 88, width: 520, words: hello("creer-une-agence-de-clipping").replace(/ de celui.*/, ".").split(/(trois clips)/) },
+  "/guides/creer-une-agence-de-clipping": { idea: "note", size: 88, width: 520, words: hello("creer-une-agence-de-clipping").replace(/ de ton live.*/, ".").split(/(trois clips)/) },
+  "/guides/clipper-un-live-twitch": { idea: "cut", size: 78, width: 490, words: guide("clipper-un-live-twitch").demo.turns[0].units.map((unit) => unit.text) },
+  "/guides/percer-sur-twitch": { idea: "curve", size: 84, width: 480, words: [guide("percer-sur-twitch").demo.shapes[1].lines.find((line) => line.cut).text] },
+  "/guides/trouver-des-clients-agence-clipping": { idea: "brief", size: 76, width: 480, words: guide("trouver-des-clients-agence-clipping").demo.lines.slice(0, 3) },
+  "/guides/clip-refuse-campagne-clipping": { idea: "brief", size: 76, width: 480, words: guide("clip-refuse-campagne-clipping").demo.lines.slice(0, 3) },
 };
 
 /** Runs in the page. */
