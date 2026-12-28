@@ -79,8 +79,8 @@ export type GridCopy = {
   columns: { name: string; note?: string; href?: string; own?: boolean; dim?: boolean }[];
   /** `own`: the lit row. */
   rows: { label: string; cells: string[]; own?: boolean }[];
-  /** What becomes a card on a phone: each column (tools), or each row (examples). */
-  cards: "columns" | "rows";
+  /** What becomes a card on a phone: each column (tools), each row (examples), or nothing when every answer is short. */
+  cards: "columns" | "rows" | "none";
   foot?: string;
 };
 
@@ -298,6 +298,20 @@ export type OfferDemoCopy = {
   copy: { idle: string; done: string; failed: string };
 };
 
+/** One sentence of a clip, and how many of a hundred people are still there at the end of it. */
+export type CurveLine = { text: string; seconds: number; left: number; /** The one to take out. */ cut?: boolean };
+export type CurveDemoCopy = {
+  kind: "curve";
+  title: string;
+  label: string;
+  pickLabel: string;
+  /** The same moment cut in several ways, each with its own curve. */
+  shapes: { id: string; label: string; lines: CurveLine[]; answer: string }[];
+  /** What the two parts of a bar are. */
+  here: string;
+  gone: string;
+};
+
 export type DemoCopy =
   | CutDemoCopy
   | CampaignDemoCopy
@@ -307,7 +321,8 @@ export type DemoCopy =
   | LookDemoCopy
   | VersusDemoCopy
   | QuoteDemoCopy
-  | OfferDemoCopy;
+  | OfferDemoCopy
+  | CurveDemoCopy;
 
 /* ── Pages ── */
 

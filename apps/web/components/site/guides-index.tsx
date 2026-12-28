@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
-import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy, OfferDemoCopy, QuoteDemoCopy } from "@/content/article";
+import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CurveDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy, OfferDemoCopy, QuoteDemoCopy } from "@/content/article";
 import type { SiteLocale } from "@/content/pages";
 import { paidFrom, paidUntil, viewsToPlace } from "@/lib/campaign";
 import { KEPT } from "@/lib/crop";
@@ -15,6 +15,7 @@ import { convert, monthOf } from "@/lib/quote";
 
 import { GuideRows, type NextRead } from "./article-page";
 import page from "./article-page.module.css";
+import { Curve } from "./demos/curve";
 import s from "./guides-index.module.css";
 import { SitePage } from "./site-chrome";
 
@@ -102,6 +103,17 @@ function Message({ demo }: { demo: OfferDemoCopy }) {
   );
 }
 
+/** The curve that falls halfway, and the sentence it falls on. */
+function Fall({ demo }: { demo: CurveDemoCopy }) {
+  const { lines } = demo.shapes[1]!;
+  return (
+    <div className={s.fall}>
+      <Curve lines={lines} />
+      <del>{lines.find((line) => line.cut)?.text}</del>
+    </div>
+  );
+}
+
 function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactNode {
   switch (demo.kind) {
     case "cut":
@@ -116,6 +128,8 @@ function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactN
       return <Prices demo={demo} />;
     case "offer":
       return <Message demo={demo} />;
+    case "curve":
+      return <Fall demo={demo} />;
     default:
       return null;
   }

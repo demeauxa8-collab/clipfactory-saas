@@ -37,6 +37,7 @@ const PICTURES = {
   "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
   "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
+  "/guides/pourquoi-mon-clip-ne-perce-pas": { idea: "curve", size: 96, width: 480, words: [demo("curve").shapes[1].lines.find((line) => line.cut).text] },
   "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello.split(/(payés cette fois)/) },
 };
 
@@ -95,6 +96,8 @@ async function compose({ idea, size, width, words }) {
         drawing.append(Object.assign(document.createElement("p"), { textContent: words[i] }), bar);
       });
     },
+    // The curve that falls halfway, and the sentence it falls on.
+    curve: () => drawing.append(document.querySelectorAll("main [role='group'] svg")[1].cloneNode(true), Object.assign(document.createElement("del"), { textContent: words[0] })),
     // How the first message to a clipper begins.
     note: () => drawing.appendChild(document.createElement("p")).append(...words.map((part, i) => Object.assign(document.createElement(i === 1 ? "b" : "span"), { textContent: part }))),
   };
@@ -148,6 +151,8 @@ async function compose({ idea, size, width, words }) {
     #share .bars p:nth-of-type(n + 2) { margin-top: 20px }
     #share .bars i { border-radius: 16px; background: var(--color-tick) }
     #share .bars i:last-child { background: var(--color-action) }
+    #share .curve { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 40px; width: 584px; color: var(--color-muted-foreground); font-size: 32px; line-height: 1.25; letter-spacing: -0.015em; text-align: center; text-wrap: balance }
+    #share .curve svg { --drop: var(--color-action); box-sizing: border-box; width: 100%; height: 100%; padding: 6px; color: var(--color-foreground); stroke-width: 10px }
     #share .note { display: grid; align-items: end; box-sizing: border-box; width: 584px; padding: 44px; border-radius: 48px; background: var(--color-rail) }
     #share .note p { margin: 0; font-size: 56px; font-weight: 600; line-height: 1.16; letter-spacing: -0.025em }
     #share .note b { color: var(--color-action); font-weight: inherit }`;
