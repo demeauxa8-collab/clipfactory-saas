@@ -439,7 +439,7 @@
     "items": [
       {
         "q": "Which videos can I use?",
-        "a": "A public YouTube video, a finished live or a Short: you paste the link. {{#trial}}A video can last {{trialLongest}} at most for the trial, {{starterLongest}} at most on Starter.{{/trial}}{{^trial}}On Starter, a video can last {{starterLongest}} at most.{{/trial}} File upload and other platforms are not available yet."
+        "a": "A public YouTube video, a finished live or a Short: you paste the link. {{#trial}}A video can last {{starterLongest}} at most, on the trial and on Starter.{{/trial}}{{^trial}}On Starter, a video can last {{starterLongest}} at most.{{/trial}} File upload and other platforms are not available yet."
       },
       {
         "q": "{{#trial}}Is the trial really free?{{/trial}}",
@@ -463,7 +463,7 @@
       },
       {
         "q": "Can I stop whenever I like?",
-        "a": "Yes, from your space, without writing to us. You keep your plan until the end of the month you paid for, and your clips stay there afterwards."
+        "a": "Yes, from your space, without writing to us. You keep your plan until the end of the month you paid for, and your clips stay there as long as your account is open."
       },
       {
         "q": "What is in the delivered file?",

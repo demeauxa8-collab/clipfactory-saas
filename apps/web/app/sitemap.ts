@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 import { listedPages } from "@/content/articles";
 import { LEGAL, type LegalKey } from "@/content/doc";
-import { siteAlternates, SITE_ROUTES, type SiteLocale, type SiteRouteKey } from "@/content/pages";
+import { PAGES_UPDATED, siteAlternates, SITE_ROUTES, type DatedPage, type SiteLocale, type SiteRouteKey } from "@/content/pages";
 import { SITE } from "@/lib/site";
 
 const absolute = (languages: Record<string, string>) =>
@@ -13,10 +13,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages = (Object.keys(SITE_ROUTES) as SiteRouteKey[]).flatMap((key) =>
     (["fr", "en"] as SiteLocale[]).map((locale) => {
       const { canonical, languages } = siteAlternates(key, locale);
-      const legal = LEGAL[locale][key as LegalKey];
+      const updated = LEGAL[locale][key as LegalKey]?.updatedIso ?? PAGES_UPDATED[key as DatedPage];
       return {
         url: `${SITE.url}${canonical}`,
-        ...(legal ? { lastModified: legal.updatedIso } : {}),
+        ...(updated ? { lastModified: updated } : {}),
         alternates: { languages: absolute(languages) },
       };
     }),

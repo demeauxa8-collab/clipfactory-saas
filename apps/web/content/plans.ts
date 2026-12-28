@@ -5,7 +5,7 @@
 // content/fill.ts or directly; lib/plans.test.ts compares them with the migrations.
 
 export const PLANS = {
-  trial: { clips: 1, videoMinutes: 15 },
+  trial: { clips: 1, videoMinutes: 30 },
   starter: { name: "Starter", price: 29, clips: 12, videosAtOnce: 3, videoMinutes: 30, open: true },
   // Announced, not sold. Turn `open` to true the day the plan is active in the database.
   pro: { name: "Pro", price: 79, clips: 36, videosAtOnce: 5, videoMinutes: 60, open: false },

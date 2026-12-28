@@ -1,5 +1,6 @@
 {
   "locale": "fr",
+  "updated": "Mis à jour le",
   "nav": {
     "how": "Fonctionnement",
     "who": "Pour qui",
@@ -16,7 +17,7 @@
     "eyebrow": "Fonctionnement",
     "titleA": "Tu colles un lien.",
     "titleB": "Il fait le reste.",
-    "lead": "Voici exactement ce qui se passe entre le moment où tu colles ton lien et celui où tes clips sont prêts. Pas de magie : six étapes, toujours les mêmes.",
+    "lead": "ClipFactory écoute toute la vidéo, garde les passages qui se comprennent seuls, les coupe au mot près, les recadre en vertical et les sous-titre. Du lien YouTube au fichier MP4, toujours dans le même ordre.",
     "photoAlt": "Deux animateurs enregistrent un podcast face à face dans un studio vitré.",
     "chapters": [
       {
@@ -108,7 +109,7 @@
     "eyebrow": "Pour qui",
     "titleA": "Fait pour ceux",
     "titleB": "qui publient souvent.",
-    "lead": "Trois métiers, un même besoin : sortir de bons clips sans y passer la nuit. Voici ce que ClipFactory change pour chacun, et ce qu’il ne change pas.",
+    "lead": "ClipFactory sert au créateur qui veut montrer ses meilleurs passages, à l’agence qui clippe pour plusieurs clients et au clippeur payé aux vues. Il transforme une vidéo YouTube en trois clips au plus, verticaux et sous-titrés.",
     "audiences": [
       {
         "id": "createurs",
@@ -121,8 +122,8 @@
           "Le cadrage suit la personne qui parle, même à deux micros.",
           "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
-        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}",
-        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast)."
+        "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. S’il reste à 200 vues, [voilà où regarder](/guides/pourquoi-mon-clip-ne-perce-pas). Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}",
+        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast). Pour confier ça à quelqu’un : [trouver un clippeur pour ta chaîne](/guides/trouver-un-clippeur)."
       },
       {
         "id": "agences",
@@ -162,7 +163,7 @@
     "eyebrow": "Comparatif",
     "titleA": "ClipFactory n’est pas fait",
     "titleB": "pour tout le monde.",
-    "lead": "C’est un outil précis. Voici ce qu’il fait autrement, et les cas où un autre outil te servira mieux. On préfère te le dire avant.",
+    "lead": "ClipFactory rend peu de clips, trois au plus par vidéo, déjà montés{{#twoVersions}} et chacun en deux versions{{/twoVersions}}. Si tu veux un éditeur, des dizaines d’extraits ou la publication automatique, prends un autre outil.",
     "pickEyebrow": "Choisis ClipFactory si",
     "pick": [
       {
@@ -358,12 +359,17 @@
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}Et si je streame sur Twitch ?{{/twitchLinks}}",
-            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Au-delà de 15 minutes, YouTube te demande d’abord de valider ton compte. Ne tarde pas : Twitch efface les rediffusions après 7 jours, 14 si tu es affilié. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
+            "a": "Les liens Twitch ne sont pas acceptés aujourd’hui. Exporte ta rediffusion vers YouTube depuis Twitch, puis colle le lien YouTube. Au-delà de 15 minutes, YouTube te demande d’abord de valider ton compte. Ne tarde pas : Twitch efface les rediffusions après 7 jours, 14 si tu es affilié, 60 si tu es partenaire ou si tu as Prime ou Turbo, et il ne peut pas te les rendre. Ton live est trop long ? Fais un temps fort du meilleur passage sur Twitch, et exporte celui-là."
+          },
+          {
+            "id": "clip-twitch",
+            "q": "Comment passer un clip Twitch au format TikTok ?",
+            "a": "[Twitch le fait déjà](https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips) : il crée une version verticale de chaque clip, et tu peux la publier de là sur TikTok, YouTube, Instagram ou Snapchat. Un clip y dure 60 secondes au plus. Pour une histoire plus longue, exporte un temps fort vers YouTube et colle son lien ici."
           },
           {
             "id": "langues",
             "q": "Dans quelles langues ça fonctionne ?",
-            "a": "En français et en anglais. Les sous-titres français gèrent les élisions (« j’ai », « c’est ») et les mots longs."
+            "a": "En français et en anglais. Les sous-titres français ne coupent pas « j’ai » ou « c’est » en deux. Relis quand même les noms propres et les chiffres."
           },
           {
             "id": "delai",
@@ -374,6 +380,11 @@
             "id": "brief",
             "q": "Faut-il écrire un brief ?",
             "a": "{{#autoCampaign}}Non. ClipFactory remplit la fiche tout seul : qui parle, à qui, ce qu’il faut éviter. Tu corriges si besoin. Pour une campagne précise, tu peux écrire ton propre brief : deux briefs différents donnent des clips différents.{{/autoCampaign}}{{^autoCampaign}}Non, mais ça aide. Sans brief, ClipFactory choisit d’après la vidéo seule. Avec un brief, il sait à qui tu parles et ce qu’il faut éviter : deux briefs différents donnent des clips différents.{{/autoCampaign}} Voici [un exemple de brief de campagne, à copier](/guides/brief-campagne-de-clipping)."
+          },
+          {
+            "id": "agence",
+            "q": "Je gère une agence : ça marche avec plusieurs clients ?",
+            "a": "Oui, avec un brief par campagne. ClipFactory le garde d’une vidéo à l’autre et s’en sert pour choisir les passages. Les vidéos passent l’une après l’autre, et il n’y a pas d’espace d’équipe. Pour tes clippeurs, on a [un brief de clipping à copier](/guides/brief-campagne-de-clipping)."
           }
         ]
       },
@@ -398,7 +409,7 @@
           {
             "id": "format",
             "q": "Dans quel format sortent les clips ?",
-            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Tu as aussi des titres pour le haut du clip, à copier.{{/topTexts}}"
+            "a": "En MP4 vertical de 1080 × 1920, avec les sous-titres incrustés.{{#trial}} Seul le clip offert porte notre nom.{{/trial}}{{#topTexts}} Avec chaque clip, tu as aussi des idées de titre à copier pour ta légende.{{/topTexts}}"
           },
           {
             "id": "modifier",
@@ -457,7 +468,7 @@
     "eyebrow": "À propos",
     "titleA": "Quatre principes",
     "titleB": "qu’on ne négocie pas.",
-    "lead": "ClipFactory est un outil jeune, conçu en France. Il fait peu de choses, et il essaie de les faire honnêtement. Voici ce qui le guide.",
+    "lead": "ClipFactory est un outil conçu en France : il transforme une vidéo YouTube en clips verticaux sous-titrés. Il est jeune et fait peu de choses : trois clips au plus par vidéo, sans éditeur.",
     "principles": [
       {
         "title": "Le mot fait foi",

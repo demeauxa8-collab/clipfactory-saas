@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { unstable_doesMiddlewareMatch as goesThrough } from "next/experimental/testing/server.js";
 import { NextRequest } from "next/server";
-import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES } from "@/content/pages";
+import { listedPages } from "@/content/articles";
+import { GUIDES_ROUTE, SITE_ROUTES } from "@/content/pages";
 import { localeOfPage } from "@/lib/i18n/config";
 import { config, middleware } from "@/middleware";
 
@@ -20,18 +21,22 @@ async function open(path: string, { from, browser = "fr", kept }: { from?: strin
   };
 }
 
-test("the address of every public page says its language, a guide's does not", () => {
+test("the address of every public page says its language, an English guide's too", () => {
   for (const { fr, en } of [...Object.values(SITE_ROUTES), GUIDES_ROUTE]) {
     assert.equal(localeOfPage(fr), "fr", fr);
     assert.equal(localeOfPage(en), "en", en);
   }
-  for (const path of Object.values(SEO_ROUTES)) assert.equal(localeOfPage(path), "fr", path);
-  for (const path of [guidePath("x"), "/app", "/app/billing", "/login", "/auth/callback", "/admin"])
-    assert.equal(localeOfPage(path), null, path);
+  for (const { path, locale } of listedPages()) assert.equal(localeOfPage(path), locale, path);
+  for (const path of ["/app", "/app/billing", "/login", "/auth/callback", "/admin"]) assert.equal(localeOfPage(path), null, path);
 });
 
 test("somebody who signs in goes on in the language they were reading", async () => {
-  for (const [from, browser, language] of [["/tarifs", "en-US", "fr"], ["/en/pricing", "fr-FR", "en"]] as const) {
+  for (const [from, browser, language] of [
+    ["/tarifs", "en-US", "fr"],
+    ["/en/pricing", "fr-FR", "en"],
+    ["/guides/clipper-un-podcast", "en-US", "fr"],
+    ["/guides/youtube-video-to-shorts", "fr-FR", "en"],
+  ] as const) {
     const { read, left } = await open("/login?next=/app", { from: `https://${HOST}${from}`, browser });
     assert.equal(read, language, "the sign-in page itself");
     assert.deepEqual([left?.value, left?.path, left?.sameSite, left?.secure], [language, "/", "lax", true]);
@@ -46,7 +51,6 @@ test("nothing is kept when there is nothing to remember", async () => {
     ["it is kept already", "/login", { from: `https://${HOST}/`, browser: "en", kept: "fr" }],
     ["nobody knows where they come from", "/login", { browser: "en" }],
     ["another site is not ours to read", "/login", { from: "https://www.example.com/en", browser: "fr" }],
-    ["a guide does not say its language", "/login", { from: `https://${HOST}/guides/x`, browser: "en" }],
     ["the app is not a public page", "/login", { from: `https://${HOST}/app`, browser: "en" }],
     ["only signing in counts", "/auth/callback", { from: `https://${HOST}/en`, browser: "fr" }],
     ["a broken address", "/login", { from: "not an address", browser: "en" }],

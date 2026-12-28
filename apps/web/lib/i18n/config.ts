@@ -27,11 +27,19 @@ export function resolveLocale({
   return DEFAULT_LOCALE;
 }
 
-/** The language of a public page, told by its address; null when the address does not say. */
+/** Guides share /guides/ whatever their language. Named here so that the middleware does not load their texts. */
+const ENGLISH_GUIDES = [
+  "podcast-clipping-agency",
+  "podcast-clips-for-social-media",
+  "video-clipping-campaign-brief",
+  "youtube-video-to-shorts",
+];
+
+/** The language of a public page, told by its address; null for the pages that follow their visitor's. */
 export function localeOfPage(path: string): Locale | null {
-  if (/^\/en(\/|$)/.test(path)) return "en";
-  // A guide keeps one address whatever its language, and these pages follow the visitor's.
-  return /^\/(guides\/|(app|admin|auth|login)(\/|$))/.test(path) ? null : "fr";
+  const [, section = "", slug = ""] = path.split("/");
+  if (section === "en" || (section === "guides" && ENGLISH_GUIDES.includes(slug))) return "en";
+  return ["app", "admin", "auth", "login"].includes(section) ? null : "fr";
 }
 
 /** Accept-Language tags, most preferred first (q weights, then header order). */

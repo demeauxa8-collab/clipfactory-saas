@@ -439,7 +439,7 @@
     "items": [
       {
         "q": "Quelles vidéos puis-je utiliser ?",
-        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{trialLongest}} au plus pour l’essai, {{starterLongest}} au plus avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{starterLongest}} au plus, pour l’essai comme avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
       },
       {
         "q": "{{#trial}}L’essai est-il vraiment gratuit ?{{/trial}}",
@@ -463,7 +463,7 @@
       },
       {
         "q": "Puis-je arrêter quand je veux ?",
-        "a": "Oui, depuis ton espace, sans nous écrire. Tu gardes ton plan jusqu’à la fin du mois payé, et tes clips restent là après."
+        "a": "Oui, depuis ton espace, sans nous écrire. Tu gardes ton plan jusqu’à la fin du mois payé, et tes clips restent là tant que ton compte est ouvert."
       },
       {
         "q": "Que contient le fichier livré ?",

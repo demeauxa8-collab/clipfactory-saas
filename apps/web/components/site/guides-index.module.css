@@ -30,7 +30,8 @@
 }
 
 /* Cropped between two lines, never through one. */
-.list .still .words {
+.list .still .words,
+.list .still .message {
   align-self: center;
   overflow: hidden;
   height: calc(var(--lines, 6) * 1.4em);
@@ -133,6 +134,52 @@
   font-size: 1rem;
   font-weight: 500;
   line-height: 1.35;
+}
+
+.prices {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.prices div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.prices i {
+  height: 12px;
+  border-radius: calc(var(--radius-sm) / 2);
+  background: var(--color-tick);
+}
+
+.prices [data-lit] i {
+  background: var(--color-action);
+}
+
+.fall {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 32px 24px 24px;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.fall svg {
+  --drop: var(--color-action);
+  width: 100%;
+  height: 100%;
+  color: var(--color-foreground);
+  stroke-width: 3px;
 }
 
 @media (max-width: 979px) {

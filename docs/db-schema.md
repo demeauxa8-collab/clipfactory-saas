@@ -100,7 +100,7 @@ L'essai est un droit, pas un abonnement Stripe : il ne bloque jamais un checkout
 
 | Objet | Rôle |
 | --- | --- |
-| `plan_definitions` `trial` | Limites : 1 clip au total (`credits_per_period`, le seul réglage de la taille de l'essai : `update plan_definitions set credits_per_period = 3 where code = 'trial'` donne 3 clips aux inscriptions suivantes), 15 min par vidéo, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
+| `plan_definitions` `trial` | Limites : 1 clip au total (`credits_per_period`, le seul réglage de la taille de l'essai : `update plan_definitions set credits_per_period = 3 where code = 'trial'` donne 3 clips aux inscriptions suivantes), 30 min par vidéo, 1 source par série. Pas de prix Stripe, jamais achetable. `is_active = false` arrête les nouveaux essais (ceux accordés restent valables). |
 | `profiles.trial_granted_at` | Marque l'accord. Les crédits sont une ligne `credit_ledger` `trial_grant`. |
 | `clips.preview_r2_key` | La copie marquée (720 × 1280, notre nom sur l'image) que le worker fabrique pour chaque clip d'un essai : la seule que l'API donne à un compte en essai, jamais `r2_key`. Vide pour un clip fait avec un plan. |
 | `trial_claims` | Un essai par adresse normalisée (minuscules, sans `+suffixe` ; Gmail sans points). Ne garde que l'empreinte SHA-256 de l'adresse, jamais l'adresse : conservée si le compte est supprimé, sans donnée personnelle. |

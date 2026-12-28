@@ -6,8 +6,9 @@ import type { Route } from "next";
 
 import { FaqJsonLd } from "@/components/marketing/json-ld";
 import { fill } from "@/content";
-import { getLandingJson, getPages, START_URL, type PagesCopy, type SiteLocale } from "@/content/pages";
+import { getLandingJson, getPages, PAGES_UPDATED, START_URL, type DatedPage, type PagesCopy, type SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
+import { longDate } from "@/lib/long-date";
 import { SITE } from "@/lib/site";
 
 import { ClipFrames } from "./clip-frames";
@@ -20,7 +21,16 @@ import { StartField } from "./start-field";
 
 /* ───────── Shared pieces ───────── */
 
-function PageHero({ titleA, titleB, lead }: { titleA: string; titleB: string; lead?: string }) {
+/** Prices, limits and comparisons age: the page says when they were last read over. */
+function Updated({ page, locale }: { page: DatedPage; locale: SiteLocale }) {
+  return (
+    <p className={kit.updated}>
+      {getPages(locale).updated} <time dateTime={PAGES_UPDATED[page]}>{longDate(PAGES_UPDATED[page], locale)}</time>
+    </p>
+  );
+}
+
+function PageHero({ page, locale, titleA, titleB, lead }: { page: DatedPage; locale: SiteLocale; titleA: string; titleB: string; lead?: string }) {
   return (
     <header className={kit.hero}>
       <h1 className={kit.h1}>
@@ -32,6 +42,7 @@ function PageHero({ titleA, titleB, lead }: { titleA: string; titleB: string; le
         </span>
       </h1>
       {lead ? <p className={kit.lead}>{lead}</p> : null}
+      <Updated page={page} locale={locale} />
     </header>
   );
 }
@@ -107,7 +118,7 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
   const { how } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="how">
-      <PageHero titleA={how.titleA} titleB={how.titleB} lead={how.lead} />
+      <PageHero page="how" locale={locale} titleA={how.titleA} titleB={how.titleB} lead={how.lead} />
       <div className={kit.bleed}>
         <Photo
           src="/media/podcast/source-16x9.jpg"
@@ -169,7 +180,7 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
   const { hero } = getLandingJson(locale);
   return (
     <SitePage locale={locale} routeKey="who">
-      <PageHero titleA={who.titleA} titleB={who.titleB} lead={who.lead} />
+      <PageHero page="who" locale={locale} titleA={who.titleA} titleB={who.titleB} lead={who.lead} />
       {who.audiences.map((audience, index) => (
         <section key={audience.id} id={audience.id} className={`${kit.section} ${kit.split}`} data-flip={index % 2 ? "" : undefined}>
           <div>
@@ -207,7 +218,7 @@ export function ComparePage({ locale }: { locale: SiteLocale }) {
   const { compare } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="compare" closing={false}>
-      <PageHero titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
+      <PageHero page="compare" locale={locale} titleA={compare.titleA} titleB={compare.titleB} lead={compare.lead} />
       <section className={`${kit.section} ${kit.twoLists}`}>
         <div>
           <h2 className={kit.h2Small}>{compare.pickEyebrow}</h2>
@@ -352,6 +363,7 @@ export function PricingPage({ locale }: { locale: SiteLocale }) {
           {pricingPage.rulesTitle}
         </h2>
         <RuledList items={pricingPage.rules} locale={locale} />
+        <Updated page="pricing" locale={locale} />
       </section>
     </SitePage>
   );
@@ -365,7 +377,7 @@ export function FaqPage({ locale }: { locale: SiteLocale }) {
   return (
     <SitePage locale={locale} routeKey="faq">
       <FaqJsonLd items={all.map(({ q, a }) => ({ q, a }))} />
-      <PageHero titleA={faqPage.titleA} titleB={faqPage.titleB} />
+      <PageHero page="faq" locale={locale} titleA={faqPage.titleA} titleB={faqPage.titleB} />
       <section className={`${kit.section} ${kit.faq}`}>
         {faqPage.groups.map((group) => (
           <div key={group.title} className={kit.faqGroup}>
@@ -393,7 +405,7 @@ export function AboutPage({ locale }: { locale: SiteLocale }) {
   const { about } = getPages(locale);
   return (
     <SitePage locale={locale} routeKey="about">
-      <PageHero titleA={about.titleA} titleB={about.titleB} lead={about.lead} />
+      <PageHero page="about" locale={locale} titleA={about.titleA} titleB={about.titleB} lead={about.lead} />
       <section className={kit.section}>
         <ol className={kit.chapters}>
           {about.principles.map((principle) => (

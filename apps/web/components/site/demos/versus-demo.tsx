@@ -5,7 +5,7 @@
 // incident.io's calculators (kept references) and of Deliver Website's savings
 // calculator. The frames are drawn here: one per clip, filled when somebody keeps it.
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 
 import type { VersusDemoCopy } from "@/content/article";
 import { LIVE } from "@/content/launch";
@@ -13,6 +13,7 @@ import type { SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import { costOf, crossing, given, VIDEO, type Month } from "@/lib/versus";
 
+import { Dial } from "./dial";
 import { Presets } from "./presets";
 import { Stage } from "./stage";
 import s from "./versus-demo.module.css";
@@ -51,21 +52,16 @@ export function VersusDemo({ copy, locale }: { copy: VersusDemoCopy; locale: Sit
     <Stage title={copy.title} label={copy.label}>
       <div className={s.table}>
         <div className={s.fields}>
-          <label className={s.length} style={{ "--at": (minutes - VIDEO.min) / (LONGEST - VIDEO.min) } as CSSProperties}>
-            <span>{copy.minutesLabel}</span>
-            <strong>
-              {minutes} <small>{copy.minutesUnit}</small>
-            </strong>
-            <input
-              type="range"
-              min={VIDEO.min}
-              max={LONGEST}
-              step={VIDEO.step}
-              value={minutes}
-              onChange={(event) => setMinutes(event.target.valueAsNumber)}
-            />
-            <small className={s.longer}>{copy.longer}</small>
-          </label>
+          <Dial
+            label={copy.minutesLabel}
+            unit={copy.minutesUnit}
+            note={copy.longer}
+            value={minutes}
+            min={VIDEO.min}
+            max={LONGEST}
+            step={VIDEO.step}
+            onChange={setMinutes}
+          />
           <div className={s.count}>
             <span aria-hidden="true">{copy.clipsLabel}</span>
             <Presets

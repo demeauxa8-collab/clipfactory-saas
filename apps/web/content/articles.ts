@@ -56,6 +56,8 @@ export type ListedPage = {
   path: string;
   locale: SiteLocale;
   meta: { title: string; description: string };
+  /** What the page answers, in its first lines. */
+  lead: string;
   updatedIso: string;
   languages?: Record<string, string>;
 };
@@ -65,8 +67,8 @@ export const isOpen = (page: SeoRouteKey): boolean => page !== "opusclip" || LIV
 
 export function listedPages(): ListedPage[] {
   const search = (Object.keys(SEO_ROUTES) as SeoRouteKey[]).filter((key) => isOpen(key)).map((key) => {
-    const { meta, updatedIso } = SEARCH_PAGES[key];
-    return { path: SEO_ROUTES[key], locale: "fr" as const, meta, updatedIso };
+    const { meta, lead, updatedIso } = SEARCH_PAGES[key];
+    return { path: SEO_ROUTES[key], locale: "fr" as const, meta, lead, updatedIso };
   });
   const guides = (["fr", "en"] as const).flatMap((locale) => {
     const { index, guides } = GUIDES[locale];
@@ -74,12 +76,13 @@ export function listedPages(): ListedPage[] {
       path: guidePath(guide.slug),
       locale,
       meta: guide.meta,
+      lead: guide.lead,
       updatedIso: guide.updatedIso,
       languages: guideLanguages(locale, guide),
     }));
     // The list changes when one of its guides does.
     const updatedIso = pages.map((page) => page.updatedIso).sort().at(-1)!;
-    return [{ path: GUIDES_ROUTE[locale] as string, locale, meta: index.meta, updatedIso, languages: GUIDES_LANGUAGES }, ...pages];
+    return [{ path: GUIDES_ROUTE[locale] as string, locale, meta: index.meta, lead: index.lead, updatedIso, languages: GUIDES_LANGUAGES }, ...pages];
   });
   return [...search, ...guides];
 }

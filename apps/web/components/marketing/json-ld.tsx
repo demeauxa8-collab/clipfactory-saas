@@ -8,7 +8,6 @@ export function OrganizationJsonLd() {
     name: SITE.name,
     url: SITE.url,
     logo: `${SITE.url}/apple-icon`,
-    founder: { "@type": "Person", name: SITE.founder },
     contactPoint: [
       {
         "@type": "ContactPoint",

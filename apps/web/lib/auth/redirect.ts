@@ -1,3 +1,4 @@
+import { originIn } from "@/lib/origin";
 import { pastedVideo } from "@/lib/workspace/links";
 
 const AUTH_REDIRECT_BASE = "https://clipfactory.local";
@@ -30,10 +31,24 @@ export function safeProtectedPath(value?: unknown): string {
   }
 }
 
-/** Where the sign-in page leads: the page that asked for it, or the form with the video pasted on the site. */
-export function pageAfterSignIn({ next, video }: { next?: string | null; video?: string | null }): string {
+/**
+ * Where the sign-in page leads: the page that asked for it, or the form with the video pasted on the site.
+ * When the page read just before was opened from one of our links, the word of that link goes along.
+ */
+export function pageAfterSignIn({
+  next,
+  video,
+  from,
+}: {
+  next?: string | null;
+  video?: string | null;
+  from?: string | null;
+}): string {
   const id = pastedVideo(video);
-  return id ? `/app?video=${id}` : safeProtectedPath(next);
+  const page = new URL(id ? `/app?video=${id}` : safeProtectedPath(next), AUTH_REDIRECT_BASE);
+  const origin = originIn(from);
+  if (origin) page.searchParams.set("de", origin);
+  return `${page.pathname}${page.search}${page.hash}`;
 }
 
 /** The video waiting on that page, if there is one. */

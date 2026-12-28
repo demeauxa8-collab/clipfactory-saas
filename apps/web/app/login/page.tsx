@@ -1,7 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { ProductMark } from "@/components/product/product-primitives";
 import { LIVE } from "@/content/launch";
@@ -10,6 +10,7 @@ import { pageAfterSignIn, videoWaiting } from "@/lib/auth/redirect";
 import { I18nProvider } from "@/lib/i18n/client";
 import { Rich } from "@/lib/i18n/rich";
 import { getI18n } from "@/lib/i18n/server";
+import { insideApp } from "@/lib/inside-app";
 import { cn } from "@/lib/utils";
 import { BROWSER_BAR, DEFAULT_THEME } from "@/lib/workspace/theme";
 import enFirst from "@/public/media/looks/en/open-1-large.webp";
@@ -43,8 +44,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; video?: string; error?: string; auth?: string }>;
 }) {
-  const [query, { locale, t }, store] = await Promise.all([searchParams, getI18n(), cookies()]);
-  const next = pageAfterSignIn(query);
+  const [query, { locale, t }, store, asked] = await Promise.all([searchParams, getI18n(), cookies(), headers()]);
+  const next = pageAfterSignIn({ ...query, from: asked.get("referer") });
   const legalPage = (page: "terms" | "sales" | "privacy") => (
     <Link
       href={SITE_ROUTES[page][locale]}
@@ -82,6 +83,7 @@ export default async function LoginPage({
               searchParams={{ ...query, next }}
               video={videoWaiting(next)}
               lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
+              insideApp={insideApp(asked.get("user-agent"))}
               legal={
                 <Rich
                   text={t("login.legal")}

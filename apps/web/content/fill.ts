@@ -116,9 +116,12 @@ export function euros(amount: number, locale: SiteLocale): string {
   }).format(amount);
 }
 
-/** Views that pay a month back at $1 per thousand, after a 10% platform fee, one dollar counted as one euro. Thousands, rounded down: "more than 32,000". */
+/** One euro in dollars: European Central Bank, 24 December 2026. The pages that use it give that date. */
+const EURO_IN_DOLLARS = 1.0695;
+
+/** Views that pay a month back at $1 per thousand, after a 10% platform fee. Thousands, rounded down: "more than 34,000". */
 const viewsFor = (price: number, locale: SiteLocale) =>
-  new Intl.NumberFormat(PRINTED[locale]).format(Math.floor(price / 0.9) * 1000).replace(/\u202f/g, "\u00a0");
+  new Intl.NumberFormat(PRINTED[locale]).format(Math.floor((price * EURO_IN_DOLLARS) / 0.9) * 1000).replace(/\u202f/g, "\u00a0");
 
 /** The free trial in two words, in one breath and in one sentence: its size is one number in plans.ts. */
 const trialWords = (clips: number, minutes: string, locale: SiteLocale): Facts =>
@@ -178,6 +181,7 @@ export function siteFacts(
     ...planFacts("starter", plans.starter, locale),
     starterAmount: plans.starter.price,
     starterViews: viewsFor(plans.starter.price, locale),
+    euroRate: new Intl.NumberFormat(PRINTED[locale], { maximumFractionDigits: 4 }).format(EURO_IN_DOLLARS),
     ...planFacts("pro", plans.pro, locale),
   };
 }

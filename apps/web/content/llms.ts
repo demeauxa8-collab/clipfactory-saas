@@ -4,19 +4,25 @@ import { SITE } from "@/lib/site";
 
 import { listedPages } from "./articles";
 import { fillText, type Facts } from "./fill";
-import { getPages, LEGAL_ROUTE_KEYS, SITE_ROUTES, type SiteRouteKey } from "./pages";
+import { getPages, LEGAL_ROUTE_KEYS, SITE_ROUTES, type PagesCopy } from "./pages";
 
 const link = (title: string, path: string) => `[${title}](${SITE.url}${path})`;
 
-/** A page in both languages: "- [Tarifs](…) · [Pricing](…)". */
-const pair = (key: SiteRouteKey, name: "how" | "who" | "pricing" | "compare" | "faq" | "about") =>
-  `- ${link(getPages("fr").nav[name], SITE_ROUTES[key].fr)} · ${link(getPages("en").nav[name], SITE_ROUTES[key].en)}`;
+type PageName = keyof PagesCopy["nav"];
+const [fr, en] = [getPages("fr"), getPages("en")];
+
+/** The answer a page opens on. The prices have their own part, the questions are too many. */
+const LEADS: Partial<Record<PageName, string>> = { how: en.how.lead, who: en.who.lead, compare: en.compare.lead, about: en.about.lead };
+
+/** A page in both languages: "- [Comparatif](…) · [Compare](…): ClipFactory gives you few clips…". */
+const pair = (name: PageName) =>
+  [`- ${link(fr.nav[name], SITE_ROUTES[name].fr)} · ${link(en.nav[name], SITE_ROUTES[name].en)}`, LEADS[name]].filter(Boolean).join(": ");
 
 // Same facts, same switches as the pages: a line about a feature that is off disappears.
 const LINES = [
   `# ${SITE.name}`,
   "",
-  `> ${SITE.name} turns the link of a YouTube video into vertical, captioned clips for TikTok, Reels and Shorts.{{#twoVersions}} Each clip arrives in two versions, and the customer keeps one.{{/twoVersions}}`,
+  `> ${SITE.name} is an AI clipping tool made in France, for videos in French and in English. It turns the link of a YouTube video into three clips at most, vertical and captioned, for TikTok, Reels and Shorts.{{#twoVersions}} Each clip arrives in two versions, and the customer keeps one.{{/twoVersions}}`,
   "",
   "## What it does",
   "",
@@ -25,17 +31,17 @@ const LINES = [
   "- {{^autoCampaign}}The customer can write a brief: who the clips are for, in what tone, what to avoid. The pick follows it.{{/autoCampaign}}",
   "- It listens to the whole video, keeps the stories that make sense on their own, puts a strong moment first and the answer last.",
   "- {{#twoVersions}}Each story is edited twice, with two different openings.{{/twoVersions}}{{#threeStyles}} There are three caption looks: Plain (Brut), Labels (Étiquettes), Highlighted (Surligné).{{/threeStyles}}",
-  "- {{#topTexts}}Titles for the top of the clip are proposed, ready to copy.{{/topTexts}}",
-  "- Files are vertical MP4, 1080 × 1920, with burned-in captions. Languages: French and English.",
+  "- {{#topTexts}}Title ideas come with each clip, to copy into a caption.{{/topTexts}}",
+  "- Files are vertical MP4, 1080 × 1920, with burned-in captions.",
   "",
   "## Price",
   "",
   "- A clip is counted once delivered{{#twoVersions}}, and its two versions count as one{{/twoVersions}}. A video that gives no clip costs nothing.",
   "- {{starterName}}: {{starterPrice}} a month, {{starterClips}} clips.",
   "- {{proName}}: {{proPrice}} a month, {{proClips}} clips.{{^proOpen}} Announced, not on sale yet.{{/proOpen}}",
-  "- {{#trial}}Free trial: {{trialOffer}}. Files without the ClipFactory name need a paid plan.{{/trial}}",
+  "- {{#trial}}Free trial: {{trialOffer}}. It is watched in full on the site, with the ClipFactory name on the picture. A file, without that name, needs a paid plan.{{/trial}}",
   "- Longest video: {{starterLongest}} on {{starterName}}, {{proLongest}} on {{proName}}{{#trial}}, {{trialLongest}} on the free trial{{/trial}}.",
-  "- Monthly, paid by card through Stripe, cancelled by the customer from the billing page.",
+  "- Monthly, paid by card through Stripe, cancelled by the customer from the Subscription page.{{^payments}} Payments are not open yet{{#trial}}: today every start button leads to the free clip{{/trial}}.{{/payments}}",
   "",
   "## What it does not do",
   "",
@@ -46,16 +52,16 @@ const LINES = [
   "## Pages",
   "",
   `- ${link("Accueil", SITE_ROUTES.home.fr)} · ${link("Home", SITE_ROUTES.home.en)}`,
-  pair("how", "how"),
-  pair("who", "who"),
-  pair("pricing", "pricing"),
-  pair("compare", "compare"),
-  pair("faq", "faq"),
-  pair("about", "about"),
+  pair("how"),
+  pair("who"),
+  pair("pricing"),
+  pair("compare"),
+  pair("faq"),
+  pair("about"),
   "",
   "## Guides",
   "",
-  ...listedPages().map(({ path, locale, meta }) => `- ${link(meta.title, path)} (${locale === "fr" ? "French" : "English"}): ${meta.description}`),
+  ...listedPages().map(({ path, locale, meta, lead }) => `- ${link(meta.title, path)} (${locale === "fr" ? "French" : "English"}): ${lead}`),
   "",
   "## Legal and contact",
   "",

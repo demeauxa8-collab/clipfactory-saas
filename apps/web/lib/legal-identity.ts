@@ -33,7 +33,10 @@ export type IdentityKey =
   | "retentionAccount"
   | "unusedClips";
 
-export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
+/** The same words for every reader, or one text per language. */
+type Said = string | Record<"fr" | "en", string>;
+
+export const LEGAL_IDENTITY: Record<IdentityKey, Said | null> = {
   /** Company name, or first and last name of the individual seller. */
   publisherName: null,
   /** SAS, SASU, EURL, micro-entreprise, particulier… */
@@ -56,19 +59,23 @@ export const LEGAL_IDENTITY: Record<IdentityKey, string | null> = {
   vercelAddress: "440 N Barranca Avenue #4133, Covina, CA 91723, USA",
   /** Registered address of Supabase, the database host. Copy it from supabase.com/terms. */
   supabaseAddress: "65 Chulia Street #38-02/03, OCBC Centre, Singapore 049513",
-  /** Country and city of the server that processes the videos (the publisher's own server). */
-  processingLocation: null,
+  /** Where the server that processes the videos is: the country, written to follow « situé » and "located". */
+  processingLocation: { fr: "en France", en: "in France" },
   /** Consumer mediator — mandatory for B2C sales (art. L. 612-1 Code de la consommation). */
   mediatorName: null,
   mediatorAddress: null,
   mediatorWebsite: null,
-  /** Retention periods the seller commits to. Nothing deletes automatically yet: see the PR. */
-  retentionSources: null,
-  retentionClips: null,
-  retentionAccount: null,
+  /** What the worker does (pipeline/retention.py), then what the seller commits to: nothing deletes
+   *  a clip or a closed account by itself, they go by hand when somebody asks. */
+  retentionSources: {
+    fr: "Effacées de notre serveur dès que le traitement est terminé, réussi ou non. La transcription et les notes de montage sont gardées avec tes clips",
+    en: "Deleted from our server as soon as processing ends, whether it worked or not. The transcript and the editing notes are kept with your clips",
+  },
+  retentionClips: { fr: "Tant que ton compte est ouvert", en: "As long as your account is open" },
+  retentionAccount: { fr: "un mois au plus", en: "one month at most" },
   /** What happens to the clips left at the end of a paid month (« restent sur le compte »).
    *  The product keeps them; the terms used to say they were lost. */
-  unusedClips: null,
+  unusedClips: { fr: "ils restent sur le compte", en: "they stay on the account" },
 };
 
 export type Locale = "fr" | "en";
@@ -107,8 +114,8 @@ export type IdentityValue =
 
 /** The value to print for a field, or the visible marker when it is not set. */
 export function identityValue(key: IdentityKey, locale: Locale): IdentityValue {
-  const own = LEGAL_IDENTITY[key];
-  const value = own ?? (key === "email" ? SITE.contactEmail : null);
+  const own = LEGAL_IDENTITY[key] ?? (key === "email" ? SITE.contactEmail : null);
+  const value = typeof own === "string" ? own : own?.[locale];
   if (value) return { filled: true, value };
   const prefix = locale === "fr" ? "À COMPLÉTER" : "TO COMPLETE";
   const colon = locale === "fr" ? " :" : ":";

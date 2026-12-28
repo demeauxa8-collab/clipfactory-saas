@@ -4,6 +4,7 @@ import { SITE } from "@/lib/site";
 import { getLanding } from "@/content";
 import { SITE_IMAGE } from "@/lib/page-metadata";
 import { Analytics } from "@/components/analytics";
+import { Document } from "@/components/site/document";
 import "./globals.css";
 import "./product.css";
 
@@ -25,8 +26,8 @@ export const metadata: Metadata = {
   title: { default: home.title, template: `%s · ${SITE.name}` },
   description: home.description,
   applicationName: SITE.name,
-  authors: [{ name: SITE.founder }],
-  creator: SITE.founder,
+  authors: [{ name: SITE.name }],
+  creator: SITE.name,
   publisher: SITE.name,
   category: "Software",
   openGraph: {
@@ -59,15 +60,8 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // French is the master language. Reading the URL here (headers()) would make
-  // every marketing page dynamic, so English pages declare lang="en" on their
-  // own outermost element (SitePage, AppleEditAxis) and PageLanguage repeats it
-  // on <html>. A per-language root layout (route groups) can replace this once
-  // app/app is not in flux.
   return (
-    // Browser auto-translation rewrites text nodes behind React, which then
-    // crashes on the next update ("Application error: a client-side exception").
-    <html lang="fr" translate="no">
+    <Document>
       <body className={`${inter.variable} min-h-dvh flex flex-col`}>
         <a className="cf-skip-link" href="#main-content">
           Aller au contenu principal
@@ -75,6 +69,6 @@ export default function RootLayout({
         <Analytics />
         {children}
       </body>
-    </html>
+    </Document>
   );
 }

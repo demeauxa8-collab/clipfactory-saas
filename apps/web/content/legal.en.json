@@ -7,8 +7,8 @@
     "eyebrow": "Legal",
     "titleA": "Legal notice",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -24,11 +24,11 @@
               ],
               [
                 "Legal form",
-                "{{legalForm}}"
+                "{{#payments}}{{legalForm}}{{/payments}}"
               ],
               [
                 "Share capital",
-                "{{shareCapital}}"
+                "{{#payments}}{{shareCapital}}{{/payments}}"
               ],
               [
                 "Address",
@@ -36,11 +36,11 @@
               ],
               [
                 "Registration",
-                "{{registration}}"
+                "{{#payments}}{{registration}}{{/payments}}"
               ],
               [
                 "VAT",
-                "{{vatNumber}}"
+                "{{#payments}}{{vatNumber}}{{/payments}}"
               ],
               [
                 "E-mail",
@@ -51,6 +51,9 @@
                 "{{phone}}"
               ]
             ]
+          },
+          {
+            "note": "{{^payments}}No plan is on sale today. The seller’s legal form, registration and VAT details will be given here before sales open.{{/payments}}"
           },
           "This English text is a courtesy translation of the French original, which prevails."
         ]
@@ -70,7 +73,7 @@
             "kv": [
               [
                 "Website and interface (Vercel Inc.)",
-                "vercel.com — {{vercelAddress}}. The site’s functions run in the Dublin region (Ireland)."
+                "vercel.com — {{vercelAddress}}. Phone: +1 559 288 7060. The site’s functions run in the Dublin region (Ireland)."
               ],
               [
                 "Database and accounts (Supabase)",
@@ -78,7 +81,7 @@
               ],
               [
                 "Video processing",
-                "Server operated by the publisher, located: {{processingLocation}}. Videos are downloaded, analysed and edited there, and clips are stored there."
+                "Server operated by the publisher, located {{processingLocation}}. Videos are downloaded, analysed and edited there, and clips are stored there."
               ]
             ]
           }
@@ -243,14 +246,17 @@
     "eyebrow": "Legal",
     "titleA": "Terms of sale",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
         "id": "purpose",
         "title": "1. Purpose and seller",
         "blocks": [
+          {
+            "note": "{{^payments}}No plan is on sale today. These terms will apply once sales open; the VAT mention and the mediator will be added first.{{/payments}}"
+          },
           "These terms of sale govern the sale of ClipFactory subscriptions by {{publisherName}} (the “Seller”, see the [legal notice](/en/legal/notice)) to anyone who subscribes, consumer or business (the “Customer”).",
           "They apply to every order placed on www.clipsfactory.app and supplement the [terms of use](/en/legal/terms). Placing an order means accepting them. The Customer is of legal age or has the capacity to contract.",
           "This English text is a courtesy translation of the French original, which prevails."
@@ -267,7 +273,7 @@
         "id": "plans",
         "title": "3. Plans and prices",
         "blocks": [
-          "Prices are in euros, including all taxes (VAT). VAT mention: {{vatNumber}}.",
+          "Prices are in euros, including all taxes (VAT).{{#payments}} VAT mention: {{vatNumber}}.{{/payments}}",
           {
             "table": {
               "head": [
@@ -279,7 +285,7 @@
                 [
                   "Trial (when offered)",
                   "Free",
-                  "1 clip, taken from a video of at most 15 minutes, to watch in full with a ClipFactory watermark. Downloading files is reserved for paid plans."
+                  "1 clip, taken from a video of at most 30 minutes, to watch in full with a ClipFactory watermark. Downloading files is reserved for paid plans."
                 ],
                 [
                   "Starter",
@@ -322,7 +328,7 @@
         "id": "trial",
         "title": "5. Free trial",
         "blocks": [
-          "When the trial is offered, it gives one clip, taken from a video of at most 15 minutes. The Customer watches it in full, with a ClipFactory watermark. Downloading is reserved for paid plans; once the first invoice is paid, the trial clip can be downloaded too, without the watermark. If the video gives no clip, the Customer may try another one, three videos at most. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
+          "When the trial is offered, it gives one clip, taken from a video of at most 30 minutes. The Customer watches it in full, with a ClipFactory watermark. Downloading is reserved for paid plans; once the first invoice is paid, the trial clip can be downloaded too, without the watermark. If the video gives no clip, the Customer may try another one, three videos at most. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
         ]
       },
       {
@@ -385,7 +391,7 @@
         "title": "12. Complaints and consumer mediation",
         "blocks": [
           "For any complaint, first write to {{email}}: we reply as soon as possible.",
-          "Under articles L. 611-1 et seq. of the French Consumer Code, a consumer whose dispute is not resolved may use, free of charge, the consumer mediator: {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}."
+          "Under articles L. 611-1 et seq. of the French Consumer Code, a consumer whose dispute is not resolved may use, free of charge, {{#payments}}the consumer mediator: {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}{{/payments}}{{^payments}}a consumer mediator, whose name and address will be given here before sales open{{/payments}}."
         ]
       },
       {
@@ -413,8 +419,8 @@
     "eyebrow": "Legal",
     "titleA": "Privacy policy",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -436,7 +442,7 @@
               "**Your use of the service**: YouTube links submitted, campaign descriptions, status and result of videos, clips counted, your choices and remarks on clips.",
               "**Your videos and what is derived from them**: the video downloaded from the YouTube link, its transcript, extracted images, the clips produced. This content may contain third parties’ personal data (voices, faces); it is your responsibility to have the right to submit it (see the [terms of use](/en/legal/terms)).",
               "**Your subscription**: plan, status, renewal dates, Stripe customer identifier. Card data is collected by Stripe, not by us.",
-              "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in.",
+              "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in. If you came through a link we shared, we also note which one: TikTok, Discord, a creator or an agency.",
               "**Your messages**: what you write to us. When you report a problem, or ask to be told about a plan, from the signed-in area, we also receive the page you were on, the video or clip concerned, the error shown, the size of your screen, your language, your theme and the name of your browser."
             ]
           }
@@ -475,9 +481,9 @@
                   "IP, logs, events"
                 ],
                 [
-                  "Measure and improve the signed-in product",
+                  "Measure and improve the signed-in product, know which of our links brought you",
                   "Legitimate interest",
-                  "Usage events linked to your account"
+                  "Usage events linked to your account, the link you came through"
                 ],
                 [
                   "Answer your requests, support",

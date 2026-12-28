@@ -696,6 +696,7 @@ export const fr = {
     video: "Ta vidéo est gardée. Elle t'attend juste après.",
     google: "Continuer avec Google",
     googleBusy: "Ouverture de Google…",
+    googleElsewhere: "Pour continuer avec Google, ouvre cette page dans Safari ou Chrome.",
     lastTime: {
       google: "La dernière fois, c'était avec Google.",
       email: "La dernière fois, c'était avec un lien par e-mail.",

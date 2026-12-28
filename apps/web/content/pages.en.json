@@ -1,5 +1,6 @@
 {
   "locale": "en",
+  "updated": "Updated",
   "nav": {
     "how": "How it works",
     "who": "Who it’s for",
@@ -16,7 +17,7 @@
     "eyebrow": "How it works",
     "titleA": "You paste a link.",
     "titleB": "It does the rest.",
-    "lead": "Here is exactly what happens between the moment you paste your link and the moment your clips are ready. No magic: six steps, always the same.",
+    "lead": "ClipFactory listens to the whole video, keeps the passages that make sense on their own, cuts them to the word, crops them to vertical and adds the captions. From the YouTube link to the MP4 file, always in the same order.",
     "photoAlt": "Two hosts record a podcast face to face in a glass-walled studio.",
     "chapters": [
       {
@@ -108,7 +109,7 @@
     "eyebrow": "Who it’s for",
     "titleA": "Built for people",
     "titleB": "who post often.",
-    "lead": "Three jobs, one need: getting good clips out without losing a night to it. Here is what ClipFactory changes for each, and what it does not.",
+    "lead": "ClipFactory is for the creator who wants to show their best moments, the agency that clips for several clients, and the clipper who is paid per view. It turns a YouTube video into three clips at most, vertical and captioned.",
     "audiences": [
       {
         "id": "creators",
@@ -122,7 +123,7 @@
           "What you correct once is kept for your next videos."
         ],
         "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
-        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
+        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). To hire someone instead: [podcast clipping agency, freelancer or tool](/guides/podcast-clipping-agency)."
       },
       {
         "id": "agencies",
@@ -162,7 +163,7 @@
     "eyebrow": "Compare",
     "titleA": "ClipFactory is not",
     "titleB": "for everyone.",
-    "lead": "It is a precise tool. Here is what it does differently, and the cases where another tool will serve you better. We would rather tell you first.",
+    "lead": "ClipFactory gives you few clips, three at most per video, already edited{{#twoVersions}} and each in two versions{{/twoVersions}}. If you want an editor, dozens of extracts or automatic posting, pick another tool.",
     "pickEyebrow": "Choose ClipFactory if",
     "pick": [
       {
@@ -358,12 +359,17 @@
           {
             "id": "twitch",
             "q": "{{^twitchLinks}}What if I stream on Twitch?{{/twitchLinks}}",
-            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Past 15 minutes, YouTube asks you to verify your account first. Don’t wait: Twitch deletes replays after 7 days, 14 for Affiliates. Is your stream too long? Make a Twitch highlight of the best part, and export that."
+            "a": "Twitch links are not accepted today. Export your replay to YouTube from Twitch, then paste the YouTube link. Past 15 minutes, YouTube asks you to verify your account first. Don’t wait: Twitch deletes replays after 7 days, 14 for Affiliates, 60 for Partners or with Prime or Turbo, and can’t bring them back. Is your stream too long? Make a Twitch highlight of the best part, and export that."
+          },
+          {
+            "id": "clip-twitch",
+            "q": "How do I turn a Twitch clip into a TikTok?",
+            "a": "[Twitch already does it](https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips): it makes a vertical version of every clip, and you can post it from there to TikTok, YouTube, Instagram or Snapchat. A clip lasts 60 seconds at most. For a longer story, export a highlight to YouTube and paste its link here."
           },
           {
             "id": "languages",
             "q": "Which languages work?",
-            "a": "French and English. French captions handle elisions (“j’ai”, “c’est”) and long words."
+            "a": "French and English. French captions never split “j’ai” or “c’est” in two. Still check names and figures yourself."
           },
           {
             "id": "turnaround",
@@ -374,6 +380,11 @@
             "id": "brief",
             "q": "Do I have to write a brief?",
             "a": "{{#autoCampaign}}No. ClipFactory fills in the sheet by itself: who is talking, who it is for, what to avoid. Correct it if you need to. For one precise campaign you can write your own brief: two different briefs give different clips.{{/autoCampaign}}{{^autoCampaign}}No, but it helps. Without one, ClipFactory works from the video alone. With one, it knows who you are talking to and what to avoid: two different briefs give different clips.{{/autoCampaign}} Here is [how to write a clipping brief](/guides/video-clipping-campaign-brief), with an example to adapt."
+          },
+          {
+            "id": "agency",
+            "q": "I run an agency: does it work with several clients?",
+            "a": "Yes, with one brief per campaign. ClipFactory keeps it from one video to the next and picks the moments with it in mind. Videos go one after the other, and there is no team space. For your clippers, here is [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
           }
         ]
       },
@@ -398,7 +409,7 @@
           {
             "id": "format",
             "q": "What format do the clips come in?",
-            "a": "Vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} You also get titles for the top of the clip, ready to copy.{{/topTexts}}"
+            "a": "Vertical MP4, 1080 × 1920, with burned-in captions.{{#trial}} Only the free clip carries our name.{{/trial}}{{#topTexts}} Each clip also comes with title ideas to copy into your caption.{{/topTexts}}"
           },
           {
             "id": "edit",
@@ -451,8 +462,8 @@
     },
     "eyebrow": "About",
     "titleA": "Four principles",
-    "titleB": "we do not negotiate.",
-    "lead": "ClipFactory is a young tool, made in France. It does few things, and it tries to do them honestly. Here is what guides it.",
+    "titleB": "we do not negotiate.",
+    "lead": "ClipFactory is a tool made in France that turns a YouTube video into vertical, captioned clips. It is young and does few things: three clips at most per video, and no editor.",
     "principles": [
       {
         "title": "The word is the truth",

@@ -16,35 +16,33 @@ import type { SiteLocale } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import { KEPT } from "@/lib/crop";
 import { clock, lengthOf, unitsOf } from "@/lib/cut";
+import { longDate, longDates } from "@/lib/long-date";
 import { articleData } from "@/lib/structured-data";
 
 import s from "./article-page.module.css";
 import { CompareGrid } from "./compare-grid";
 import { Demo } from "./demos";
 import { Inline } from "./doc-kit";
+import { MessageSheet } from "./message-sheet";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";
 import { StartField } from "./start-field";
 
-export const longDate = (iso: string, locale: SiteLocale) =>
-  new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${iso}T12:00:00Z`),
-  );
-
 /* ── Blocks ── */
 
 function Sources({ items, labels, locale }: { items: Source[]; labels: ArticleLabels; locale: SiteLocale }) {
+  const read = [...new Set(items.flatMap((item) => item.read ?? []))];
   return (
     <p className={s.source}>
-      <span>{labels.source}</span>
+      <span>{items.length > 1 ? labels.source.many : labels.source.one}</span>
       {items.map((item) => (
         <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer">
           {item.label}
         </a>
       ))}
-      {items[0]?.read ? (
+      {read.length ? (
         <small>
-          {labels.read} {longDate(items[0].read, locale)}
+          {read.length > 1 ? labels.read.days : items.length > 1 ? labels.read.many : labels.read.one} {longDates(read, locale)}
         </small>
       ) : null}
     </p>
@@ -366,10 +364,54 @@ function Block({
       </div>
     );
   }
-  if ("checks" in block) {
+  if ("message" in block) {
     return (
+      <div className={s.wide}>
+        <MessageSheet copy={block.message} />
+      </div>
+    );
+  }
+  if ("checks" in block) {
+    const { checks, score } = block;
+    // One column per clip, added up by the style sheet: nothing to load.
+    return score ? (
+      <table className={`${s.checks} ${s.score}`}>
+        <thead>
+          <tr>
+            <td />
+            {score.of.map((name) => (
+              <th key={name} scope="col">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {checks.map((item) => (
+            <tr key={item}>
+              <th scope="row">{say(item)}</th>
+              {score.of.map((name) => (
+                <td key={name}>
+                  <label>
+                    <input type="checkbox" aria-label={`${name}. ${item}`} />
+                  </label>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{score.total}</th>
+            {score.of.map((name) => (
+              <td key={name} />
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    ) : (
       <ul className={s.checks}>
-        {block.checks.map((item) => (
+        {checks.map((item) => (
           <li key={item}>
             <label>
               <input type="checkbox" />

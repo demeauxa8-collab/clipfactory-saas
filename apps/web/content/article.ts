@@ -28,8 +28,10 @@ export type ArticleBlock =
   | { scenes: Scene[] }
   /** Delays on one scale of days, shortest first. `wait`: days added before the money moves. */
   | { delays: { label: string; days: number; wait?: number; text: string }[] }
-  /** What to check before posting. */
-  | { checks: string[] }
+  /** What to check, ticked by the reader. `score`: one column per thing to compare, added up at the bottom. */
+  | { checks: string[]; score?: { of: string[]; total: string } }
+  /** A text to copy and send, with what each line is for. */
+  | { message: MessageCopy }
   | { cta: { label: string; href: string } }
   /** The field where a video is pasted, right after the answer. It takes the place of the one that closes every page. */
   | { start: string }
@@ -63,6 +65,13 @@ export type Scene = { title: string; note: string } & (
   | { empty: string }
 );
 
+export type MessageCopy = {
+  title: string;
+  /** `why` stays on the page: the copy takes the lines alone. */
+  lines: { text: string; why?: string }[];
+  copy: { idle: string; done: string; failed: string };
+};
+
 export type GridCopy = {
   /** What is compared, said once for whoever cannot see the grid. */
   caption: string;
@@ -70,8 +79,8 @@ export type GridCopy = {
   columns: { name: string; note?: string; href?: string; own?: boolean; dim?: boolean }[];
   /** `own`: the lit row. */
   rows: { label: string; cells: string[]; own?: boolean }[];
-  /** What becomes a card on a phone: each column (tools), or each row (examples). */
-  cards: "columns" | "rows";
+  /** What becomes a card on a phone: each column (tools), each row (examples), or nothing when every answer is short. */
+  cards: "columns" | "rows" | "none";
   foot?: string;
 };
 
@@ -230,6 +239,78 @@ export type VersusDemoCopy = {
   closing: string;
 };
 
+export type Currency = "EUR" | "USD" | "GBP";
+/** What a page sells: so many clips for so much. */
+export type Pack = { clips: number; amount: number; currency: Currency };
+/** Somebody who sells clips. One price list for each page that was read: several make a range. */
+export type Seller = { who: "agency" | "freelancer" | "tool"; name: string; trade: string; note: string; lists: Pack[][] };
+export type QuoteDemoCopy = {
+  kind: "quote";
+  title: string;
+  label: string;
+  clipsLabel: string;
+  clipsUnit: string;
+  clips: { value: number; min: number; max: number; step: number };
+  lengthLabel: string;
+  lengths: { short: string; long: string };
+  /** What one euro is worth, by the European Central Bank. Every total is given in `currency`. */
+  rates: Record<Currency, number>;
+  currency: Currency;
+  /** {from} and {upto} are replaced. */
+  range: string;
+  sellers: Seller[];
+  /** Our own tool. Its month is in euros: today's facts, filled in as text. */
+  ours: {
+    name: string;
+    trade: string;
+    amount: string;
+    units: string;
+    note: string;
+    /** In place of the total, when the month asks for more clips or the episodes are too long. */
+    many: string;
+    long: string;
+  };
+  /** The answer, beside the settings. {freelancer} and {agency} are replaced by the lowest total of each. */
+  answers: { fits: string; many: string; long: string };
+};
+
+export type OfferDemoCopy = {
+  kind: "offer";
+  title: string;
+  label: string;
+  priceLabel: string;
+  priceUnit: string;
+  /** Euros for one clip. */
+  price: { value: number; min: number; max: number; step: number };
+  /** How many people get the paid trial. {total} is replaced. */
+  people: number;
+  trial: string;
+  /** What the listings ask for one clip, in euros. */
+  asks: number[];
+  asksLabel: string;
+  /** One for each number of listings the offer beats, none to all. {price} is replaced. */
+  verdicts: string[];
+  messageTitle: string;
+  presetsLabel: string;
+  /** One message for each kind of person. {price} is replaced; [what is in brackets] is left for the reader to fill, and marked. */
+  presets: { id: string; label: string; message: string[] }[];
+  copy: { idle: string; done: string; failed: string };
+};
+
+/** One sentence of a clip, and how many of a hundred people are still there at the end of it. */
+export type CurveLine = { text: string; seconds: number; left: number; /** The one to take out. */ cut?: boolean };
+export type CurveDemoCopy = {
+  kind: "curve";
+  title: string;
+  label: string;
+  pickLabel: string;
+  /** The same moment cut in several ways, each with its own curve. */
+  shapes: { id: string; label: string; lines: CurveLine[]; answer: string }[];
+  /** What the two parts of a bar are. */
+  here: string;
+  gone: string;
+};
+
 export type DemoCopy =
   | CutDemoCopy
   | CampaignDemoCopy
@@ -237,7 +318,10 @@ export type DemoCopy =
   | BriefDemoCopy
   | CostDemoCopy
   | LookDemoCopy
-  | VersusDemoCopy;
+  | VersusDemoCopy
+  | QuoteDemoCopy
+  | OfferDemoCopy
+  | CurveDemoCopy;
 
 /* ── Pages ── */
 
@@ -300,8 +384,8 @@ export type ArticleLabels = {
   updated: string;
   /** "de lecture" */
   reading: string;
-  source: string;
-  /** "lu le" */
-  read: string;
+  source: { one: string; many: string };
+  /** "lue le", "lues le", and "lues les" when the days differ. */
+  read: { one: string; many: string; days: string };
   next: string;
 };

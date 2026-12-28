@@ -23,6 +23,7 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const { guides } = JSON.parse(readFileSync(new URL("../content/guides.fr.json", import.meta.url), "utf8"));
 const demo = (kind) => guides.find((guide) => guide.demo?.kind === kind).demo;
 const said = demo("cut").turns.flatMap((turn) => turn.units.map((unit) => unit.text));
+const [hello] = demo("offer").presets[0].message;
 const { start, end } = demo("cut").presets.find((preset) => preset.id === "strong");
 
 /** What each picture draws, and how large its title can be beside it. */
@@ -35,6 +36,9 @@ const PICTURES = {
   "/guides/transformer-une-video-youtube-en-shorts": { idea: "crop", size: 80, width: 490 },
   "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
+  "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
+  "/guides/pourquoi-mon-clip-ne-perce-pas": { idea: "curve", size: 96, width: 480, words: [demo("curve").shapes[1].lines.find((line) => line.cut).text] },
+  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello.split(/(payés cette fois)/) },
 };
 
 /** Runs in the page. */
@@ -83,6 +87,19 @@ async function compose({ idea, size, width, words }) {
       paid.append(clip("open-1-large"));
       drawing.append(clip("open-1-large"), paid, ...words.map((word) => Object.assign(document.createElement("p"), { textContent: word })));
     },
+    // The same month from an agency, a freelancer and our tool: the first row of the page's chart, the last but two, the last.
+    bars() {
+      const totals = [...document.querySelectorAll("main li [style*='--upto']")].map((bar) => Number(bar.style.getPropertyValue("--upto")));
+      [totals[0], totals.at(-3), totals.at(-1)].forEach((total, i) => {
+        const bar = document.createElement("i");
+        bar.style.width = `${(total / totals[0]) * 100}%`;
+        drawing.append(Object.assign(document.createElement("p"), { textContent: words[i] }), bar);
+      });
+    },
+    // The curve that falls halfway, and the sentence it falls on.
+    curve: () => drawing.append(document.querySelectorAll("main [role='group'] svg")[1].cloneNode(true), Object.assign(document.createElement("del"), { textContent: words[0] })),
+    // How the first message to a clipper begins.
+    note: () => drawing.appendChild(document.createElement("p")).append(...words.map((part, i) => Object.assign(document.createElement(i === 1 ? "b" : "span"), { textContent: part }))),
   };
   draw[idea]();
   await Promise.all([...drawing.querySelectorAll("img")].map((image) => image.decode()));
@@ -128,7 +145,17 @@ async function compose({ idea, size, width, words }) {
     #share .gauge p { position: absolute; right: 336px; display: flex; align-items: center; margin: 0; color: var(--color-muted-foreground); font-size: 32px; letter-spacing: -0.015em; white-space: nowrap }
     #share .gauge p:nth-of-type(1) { top: 0; height: 112px }
     #share .gauge p:nth-of-type(2) { inset: 118px 336px 82px auto; color: var(--color-foreground); font-weight: 700 }
-    #share .gauge p:nth-of-type(3) { bottom: 0; height: 76px }`;
+    #share .gauge p:nth-of-type(3) { bottom: 0; height: 76px }
+    #share .bars { display: grid; grid-template-rows: repeat(3, auto 1fr); gap: 12px; width: 520px }
+    #share .bars p { margin: 0; color: var(--color-muted-foreground); font-size: 32px; line-height: 1.2; letter-spacing: -0.015em }
+    #share .bars p:nth-of-type(n + 2) { margin-top: 20px }
+    #share .bars i { border-radius: 16px; background: var(--color-tick) }
+    #share .bars i:last-child { background: var(--color-action) }
+    #share .curve { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 40px; width: 584px; color: var(--color-muted-foreground); font-size: 32px; line-height: 1.25; letter-spacing: -0.015em; text-align: center; text-wrap: balance }
+    #share .curve svg { --drop: var(--color-action); box-sizing: border-box; width: 100%; height: 100%; padding: 6px; color: var(--color-foreground); stroke-width: 10px }
+    #share .note { display: grid; align-items: end; box-sizing: border-box; width: 584px; padding: 44px; border-radius: 48px; background: var(--color-rail) }
+    #share .note p { margin: 0; font-size: 56px; font-weight: 600; line-height: 1.16; letter-spacing: -0.025em }
+    #share .note b { color: var(--color-action); font-weight: inherit }`;
   const card = document.createElement("div");
   card.id = "share";
   card.append(brand, drawing, title);

@@ -114,7 +114,6 @@ github.com/demeauxa8-collab/clipfactory-saas  (remote)
 │   │   │   ├── not-found.tsx
 │   │   │   ├── sitemap.ts           /sitemap.xml
 │   │   │   ├── robots.ts            /robots.txt
-│   │   │   ├── opengraph-image.tsx  Dynamic OG (edge)
 │   │   │   ├── about/, features/, pricing/, faq/, changelog/   Marketing pages
 │   │   │   ├── legal/{terms,privacy}/
 │   │   │   ├── login/               Magic-link signup
