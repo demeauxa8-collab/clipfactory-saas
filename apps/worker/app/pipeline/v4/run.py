@@ -241,7 +241,7 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     """The places worth writing: the top of the sorted passages and the scout's own best scenes.
     And who one listens to, in the words of the video itself."""
     m, wanted = desk.m, max(FEWEST_PLACES, min(MOST_PLACES, PLACES_PER_STORY * stories))
-    scouted, found = await together(
+    scouted, (pieces, strength) = await together(
         desk.ask(
             SCOUT,
             scout.system_prompt(
@@ -249,26 +249,15 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
             ),
             scout.request(m, brief=desk.brief, dossier=desk.dossier, models=desk.models),
         ),
-        desk.ask(SPLIT, passages.split_prompt(desk.language), passages.split_request(m)),
+        _sorted(desk),
     )
-    scenes, pieces = scout.parse(scouted, m), passages.parse(found, m)
+    scenes = scout.parse(scouted, m)
     if not scenes and not pieces:
         raise desk.nothing("no scene stands alone")
-    strength: dict[str, float] = {}
-    if pieces:
-        board = await duel.play(
-            {p.id: passages.text_of(m, p) for p in pieces},
-            desk.judge,
-            rounds=SORT_ROUNDS,
-            seed=desk.seed,
-            seen=desk.seen,
-            halve=True,
-        )
-        strength = board.strengths()
-        if len(pieces) > 1 and not board.duels:  # passages nobody compared are in no order
-            pieces = []
-            if not scenes:
-                raise desk.unanswered("nobody compared the passages")
+    if pieces and not strength:  # passages nobody compared are in no order
+        pieces = []
+        if not scenes:
+            raise desk.unanswered("nobody compared the passages")
     places = (
         passages.gather(m, pieces, strength, scenes, wanted=wanted)
         if pieces
@@ -280,6 +269,27 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     who = "\n".join(text for text in (desk.about, scout.who_speaks(scouted, m)) if text)
     desk.keep("who", who)
     return places, who
+
+
+async def _sorted(desk: Desk) -> tuple[list[passages.Passage], dict[str, float]]:
+    """Every passage of the episode and its strength for a blind judge, who does not wait for the
+    scout. No strength at all when nobody compared them."""
+    m = desk.m
+    found = await desk.ask(
+        SPLIT, passages.split_prompt(desk.language), passages.split_request(m)
+    )
+    pieces = passages.parse(found, m)
+    if not pieces:
+        return [], {}
+    board = await duel.play(
+        {p.id: passages.text_of(m, p) for p in pieces},
+        desk.judge,
+        rounds=SORT_ROUNDS,
+        seed=desk.seed,
+        seen=desk.seen,
+        halve=True,
+    )
+    return pieces, board.strengths() if board.duels or len(pieces) == 1 else {}
 
 
 # --- write ----------------------------------------------------------------------

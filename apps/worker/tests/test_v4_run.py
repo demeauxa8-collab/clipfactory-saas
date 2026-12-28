@@ -568,6 +568,21 @@ def test_a_writer_whose_texts_are_refused_is_told_why_and_asked_again():
     assert all("usé" in clip["textes_refuses"][0] for clip in asked[1])
 
 
+def test_the_passages_are_compared_while_the_scout_still_reads():
+    compared = asyncio.Event()
+
+    class Slow(Model):
+        async def __call__(self, step, system, text, about):
+            if step.name == "duel":
+                compared.set()
+            if step.name == "scout":
+                await asyncio.wait_for(compared.wait(), 5)
+            return await super().__call__(step, system, text, about)
+
+    told, papers = edited(Slow(), stories=1)
+    assert len(told) == 1 and len(papers["sorted"]) == 3
+
+
 def test_the_scout_or_the_split_alone_is_enough():
     for one in ("scout", "split"):
         told, _ = edited(Model(silent=[one]), stories=1)

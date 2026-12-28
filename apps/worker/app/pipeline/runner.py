@@ -161,6 +161,8 @@ from .transcribe import (
 )
 from .trial_preview import render_trial_preview
 from .v4 import door
+from .v4.asking import let_go
+from .v4.episode import look_ahead
 from .v4.product import make_clips
 from .v4.run import NothingToEdit
 from .verify import verify_arcs
@@ -1089,6 +1091,11 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 token,
             )
 
+        # The editor has to know every shot: minutes of work, on this machine, that need nothing
+        # but the file. They run while the words are being written down.
+        if settings.selection_method == "v4":
+            ctx.seen = asyncio.create_task(look_ahead(ctx.source_path, workdir=memory.folder))
+
         # Step 7 — transcribe
         async with pool.acquire() as conn:
             await _set_status(
@@ -1428,6 +1435,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         return code
     finally:
         lease.cancel()
+        await let_go(ctx.seen)
         await checkpoint_job(ctx, "model_trace", {})
         if not again:
             memory.forget()
