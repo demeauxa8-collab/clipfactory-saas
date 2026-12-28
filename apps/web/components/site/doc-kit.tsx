@@ -37,7 +37,7 @@ export function Inline({ text: written, locale }: { text: string; locale: SiteLo
           <a key={key} href={href} download>
             {label}
           </a>
-        ) : href.startsWith("/") ? (
+        ) : /^[/#]/.test(href) ? (
           <Link key={key} href={href as Route}>
             {label}
           </Link>

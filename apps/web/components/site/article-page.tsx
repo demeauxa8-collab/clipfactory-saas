@@ -372,9 +372,46 @@ function Block({
     );
   }
   if ("checks" in block) {
-    return (
+    const { checks, score } = block;
+    // One column per clip, added up by the style sheet: nothing to load.
+    return score ? (
+      <table className={`${s.checks} ${s.score}`}>
+        <thead>
+          <tr>
+            <td />
+            {score.of.map((name) => (
+              <th key={name} scope="col">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {checks.map((item) => (
+            <tr key={item}>
+              <th scope="row">{say(item)}</th>
+              {score.of.map((name) => (
+                <td key={name}>
+                  <label>
+                    <input type="checkbox" aria-label={`${name}. ${item}`} />
+                  </label>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">{score.total}</th>
+            {score.of.map((name) => (
+              <td key={name} />
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    ) : (
       <ul className={s.checks}>
-        {block.checks.map((item) => (
+        {checks.map((item) => (
           <li key={item}>
             <label>
               <input type="checkbox" />

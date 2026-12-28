@@ -18,7 +18,7 @@ import { Stage } from "./stage";
 
 export function OfferDemo({ copy, locale }: { copy: OfferDemoCopy; locale: SiteLocale }) {
   const [price, setPrice] = useState(copy.price.value);
-  const [what, setWhat] = useState(copy.presets[0]!.id);
+  const [who, setWho] = useState(copy.presets[0]!.id);
   const { price: range, asks } = copy;
 
   const money = (value: number) =>
@@ -30,9 +30,8 @@ export function OfferDemo({ copy, locale }: { copy: OfferDemoCopy; locale: SiteL
   const place = (value: number) => (value - range.min) / (range.max - range.min);
   const [lowest, highest] = [Math.min(...asks), Math.max(...asks)];
 
-  const { words } = copy.presets.find(({ id }) => id === what)!;
-  const said: Record<string, string> = { ...words, price: money(price) };
-  const fill = (line: string) => line.replace(/\{(\w+)\}/g, (_, key: string) => said[key]!);
+  const { message } = copy.presets.find(({ id }) => id === who)!;
+  const fill = (line: string) => line.replaceAll("{price}", money(price));
 
   return (
     <Stage title={copy.title} label={copy.label}>
@@ -55,16 +54,21 @@ export function OfferDemo({ copy, locale }: { copy: OfferDemoCopy; locale: SiteL
           </p>
         </div>
         <div className={s.message}>
-          <div className={s.bar}>
-            <h3>{copy.messageTitle}</h3>
-            <CopyButton text={copy.message.map(fill).join("\n\n")} labels={copy.copy} />
+          <h3>{copy.messageTitle}</h3>
+          <div className={s.who}>
+            <span aria-hidden="true">{copy.presetsLabel}</span>
+            <Presets label={copy.presetsLabel} options={copy.presets} value={who} onChange={setWho} />
           </div>
-          <Presets label={copy.presetsLabel} options={copy.presets} value={what} onChange={setWhat} />
-          {copy.message.map((line) => (
+          {message.map((line) => (
             <p key={line}>
-              {line.split(/(\{\w+\})/).map((part, i) => (i % 2 ? <mark key={i}>{fill(part)}</mark> : part))}
+              {line.split(/(\{price\})|(\[[^\]]+\])/).map((part, i) =>
+                i % 3 === 0 ? part : i % 3 === 1 ? part && <strong key={i}>{fill(part)}</strong> : part && <mark key={i}>{part}</mark>,
+              )}
             </p>
           ))}
+          <div className={s.copy}>
+            <CopyButton text={message.map(fill).join("\n\n")} labels={copy.copy} />
+          </div>
         </div>
       </div>
     </Stage>

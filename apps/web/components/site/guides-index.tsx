@@ -92,16 +92,12 @@ function Prices({ demo: { sellers, ours, clips, currency, rates } }: { demo: Quo
   );
 }
 
-/** The first message, with what the reader sets in ink. */
+/** The first message, and how it begins. */
 function Message({ demo }: { demo: OfferDemoCopy }) {
-  const said: Record<string, string> = { ...demo.presets[0]!.words, price: `${demo.price.value}\u00a0€` };
+  const [first, ...rest] = demo.presets[0]!.message;
   return (
     <p className={s.message}>
-      {demo.message.join(" ").split(/\{(\w+)\}/).map((part, i) => (
-        <span key={i} data-lit={i % 2 === 1 || undefined}>
-          {i % 2 ? said[part] : part}
-        </span>
-      ))}
+      <span data-lit>{first}</span> {rest.join(" ").replaceAll("{price}", `${demo.price.value}\u00a0€`)}
     </p>
   );
 }

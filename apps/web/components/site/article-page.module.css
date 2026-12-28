@@ -919,6 +919,72 @@
   outline-offset: 3px;
 }
 
+/* The same boxes, one column per clip. Each column counts its own ticks. */
+.score {
+  width: 100%;
+  border-collapse: collapse;
+  counter-reset: first second third;
+}
+
+.score :is(th, td) {
+  padding: 0;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 400;
+  text-align: center;
+}
+
+.score thead th {
+  width: 48px;
+  padding: 12px 0;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.score th[scope="row"] {
+  padding: 12px 12px 12px 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.score label {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 52px;
+  padding: 0;
+  place-items: center;
+}
+
+.score td:nth-of-type(1) input:checked {
+  counter-increment: first;
+}
+
+.score td:nth-of-type(2) input:checked {
+  counter-increment: second;
+}
+
+.score td:nth-of-type(3) input:checked {
+  counter-increment: third;
+}
+
+.score tfoot :is(th, td) {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.score tfoot td:nth-of-type(1)::after {
+  content: counter(first);
+}
+
+.score tfoot td:nth-of-type(2)::after {
+  content: counter(second);
+}
+
+.score tfoot td:nth-of-type(3)::after {
+  content: counter(third);
+}
+
 .section > .facts {
   border-top: 1px solid var(--color-border);
 }

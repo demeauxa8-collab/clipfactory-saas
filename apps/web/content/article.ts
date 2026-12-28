@@ -28,8 +28,8 @@ export type ArticleBlock =
   | { scenes: Scene[] }
   /** Delays on one scale of days, shortest first. `wait`: days added before the money moves. */
   | { delays: { label: string; days: number; wait?: number; text: string }[] }
-  /** What to check before posting. */
-  | { checks: string[] }
+  /** What to check, ticked by the reader. `score`: one column per thing to compare, added up at the bottom. */
+  | { checks: string[]; score?: { of: string[]; total: string } }
   /** A text to copy and send, with what each line is for. */
   | { message: MessageCopy }
   | { cta: { label: string; href: string } }
@@ -286,17 +286,15 @@ export type OfferDemoCopy = {
   /** How many people get the paid trial. {total} is replaced. */
   people: number;
   trial: string;
-  presetsLabel: string;
-  /** `words` go into the message. */
-  presets: { id: string; label: string; words: Record<string, string> }[];
   /** What the listings ask for one clip, in euros. */
   asks: number[];
   asksLabel: string;
   /** One for each number of listings the offer beats, none to all. {price} is replaced. */
   verdicts: string[];
   messageTitle: string;
-  /** {price} and the words of the preset are replaced, and shown in blue. */
-  message: string[];
+  presetsLabel: string;
+  /** One message for each kind of person. {price} is replaced; [what is in brackets] is left for the reader to fill, and marked. */
+  presets: { id: string; label: string; message: string[] }[];
   copy: { idle: string; done: string; failed: string };
 };
 

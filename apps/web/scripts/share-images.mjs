@@ -23,7 +23,7 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const { guides } = JSON.parse(readFileSync(new URL("../content/guides.fr.json", import.meta.url), "utf8"));
 const demo = (kind) => guides.find((guide) => guide.demo?.kind === kind).demo;
 const said = demo("cut").turns.flatMap((turn) => turn.units.map((unit) => unit.text));
-const { message, presets: [mine] } = demo("offer");
+const [hello] = demo("offer").presets[0].message;
 const { start, end } = demo("cut").presets.find((preset) => preset.id === "strong");
 
 /** What each picture draws, and how large its title can be beside it. */
@@ -37,7 +37,7 @@ const PICTURES = {
   "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
   "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
-  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: message[0].replace("{what}", `|${mine.words.what}|`).split("|") },
+  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello.split(/(payés cette fois)/) },
 };
 
 /** Runs in the page. */
