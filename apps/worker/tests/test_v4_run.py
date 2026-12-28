@@ -196,6 +196,21 @@ def edited(model, *, stories=2, versions=2, **more):
     return asyncio.run(run.edit(desk, stories=stories, versions=versions)), papers
 
 
+# The longest answers seen, thinking included, in tokens: 1,150 questions of the lab and the videos
+# of the first customers. One that grows longer goes up here first, then in run.py.
+LONGEST = {
+    "scout": 13_337, "split": 4_407, "duel": 946, "plain": 14_753, "ideas": 7_204,
+    "opening": 10_549, "cut": 8_340, "check": 903, "title": 8_130, "pick": 2_319, "dress": 12_264,
+}
+
+
+@pytest.mark.parametrize("name", LONGEST)
+def test_no_answer_is_cut_short_even_if_all_of_it_is_thinking(name):
+    step = getattr(run, name.upper())
+    for_thinking = {"high": 0.8, "medium": 0.5}[step.effort]
+    assert step.max_tokens * for_thinking >= LONGEST[name]
+
+
 def test_an_episode_becomes_stories_with_two_versions_each():
     told, papers = edited(Model())
     assert len(told) == 2
@@ -382,9 +397,11 @@ def test_of_two_tries_at_the_pictures_the_one_with_less_to_fix_is_kept():
                 answer["rewind"] = "S9"  # a silence the clip does not have
             return answer
 
-    told, _ = edited(WorseAgain())
+    told, papers = edited(WorseAgain())
     for version in (v for story in told for v in story.versions):
         assert len(version.dress.pictures) > 1 and len(version.left_to_fix) == 1
+    asked = [papers[name]["asked_to_correct"] for name in papers if name.startswith("dress/")]
+    assert asked and all("S9" in str(problems) for problems in asked)
 
 
 def test_two_versions_that_begin_alike_once_they_are_cut_are_one_version():
@@ -551,6 +568,21 @@ def test_a_writer_whose_texts_are_refused_is_told_why_and_asked_again():
     assert len(asked) == 2 and all(v.cut.strip for story in told for v in story.versions)
     assert "textes_refuses" not in asked[0][0]
     assert all("usé" in clip["textes_refuses"][0] for clip in asked[1])
+
+
+def test_the_passages_are_compared_while_the_scout_still_reads():
+    compared = asyncio.Event()
+
+    class Slow(Model):
+        async def __call__(self, step, system, text, about):
+            if step.name == "duel":
+                compared.set()
+            if step.name == "scout":
+                await asyncio.wait_for(compared.wait(), 5)
+            return await super().__call__(step, system, text, about)
+
+    told, papers = edited(Slow(), stories=1)
+    assert len(told) == 1 and len(papers["sorted"]) == 3
 
 
 def test_the_scout_or_the_split_alone_is_enough():

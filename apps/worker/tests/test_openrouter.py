@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
@@ -307,8 +308,29 @@ async def test_a_question_that_does_not_fit_beside_the_others_waits_for_them(mon
     )
     assert (await think(provider)).payload == {"ok": True}
     assert len(requests) == 8 and requests[0] == requests[-1]
-    asked = float(refusal.headers.get("retry-after", openrouter.ROOM_AGAIN_SECONDS))
-    assert all(asked <= waited.args[0] <= 1.5 * asked for waited in sleeper.await_args_list)
+    soon = openrouter.ROOM_AGAIN_SECONDS
+    assert all(soon <= waited.args[0] <= 1.5 * soon for waited in sleeper.await_args_list)
+
+
+async def test_it_looks_again_long_before_the_two_minutes_openrouter_names(monkeypatch):
+    """Whenever the room comes back, little time is lost; and one that never comes is not asked
+    for every five seconds."""
+    refusal = httpx.Response(402, json=NO_ROOM, headers={"retry-after": "120"})
+    provider, requests, sleeper = client(monkeypatch, [refusal] * 40)
+    clock = SimpleNamespace(now=0.0, monotonic=lambda: clock.now)
+    looked = []
+
+    def later(seconds):
+        looked.append((clock.now, seconds))
+        clock.now += seconds
+
+    monkeypatch.setattr(openrouter, "time", clock)
+    sleeper.side_effect = later
+    with pytest.raises(ProviderError):
+        await think(provider)
+    assert all(wait <= 1.5 * max(5.0, waited / 4) for waited, wait in looked)
+    assert max(wait for _, wait in looked) <= 1.5 * 120
+    assert clock.now <= openrouter.ROOM_SECONDS and len(requests) <= 25
 
 
 async def test_a_question_dearer_than_all_we_have_does_not_wait(monkeypatch):

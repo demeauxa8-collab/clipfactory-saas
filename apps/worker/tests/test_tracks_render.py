@@ -5,12 +5,14 @@ import shutil
 from itertools import pairwise
 
 import pytest
+from PIL import Image, ImageChops
 
 from app.pipeline.ffmpeg import probe_media
 from app.pipeline.tracks import TimelineRefused, render_timeline
 from app.pipeline.tracks.__main__ import main
-from app.pipeline.tracks.pictures import Source, frame_box
-from app.pipeline.tracks.timeline import View
+from app.pipeline.tracks.pictures import Source, frame_box, ground, read_source
+from app.pipeline.tracks.render import _pictures
+from app.pipeline.tracks.timeline import View, read_timeline
 from app.pipeline.tracks.voice import decibels, power
 from tests.tracks_source import (
     BEEP_EVERY_S,
@@ -194,6 +196,53 @@ async def test_a_frame_taller_than_the_picture_lays_it_over_its_own_middle(numbe
     ground = column(30, 500, 1066, 1900)
     assert max(ground) - min(ground) > 15
     assert max(abs(one - other) for one, other in pairwise(ground)) <= 4
+
+
+async def test_what_lies_under_the_texts_is_what_the_clip_shows(numbered, tmp_path):
+    """After the frame, the colours and the light, and on every picture. Nothing is known of a
+    tape that runs back."""
+    line = read_timeline(clip(
+        2000, picture(0, 480, 1000, zoom_to=1.4), picture(480, 1000, 3000, look="bw", punch=0.1),
+        picture(1000, 1480, 7000, stack=STACK, enter="flash"), picture(1480, 2000, 5000),
+        rewinds=[{"at": 1480, "until": 1800, "to": 200}]))
+    pieces, _ = await _pictures(line, await read_source(numbered, ffprobe_bin="ffprobe"),
+                                str(tmp_path), ffmpeg_bin="ffmpeg")
+    frames = [frame for file, _ in pieces for frame in await frames_of(file)]
+    assert len(frames) == 50
+    tape = [n for n in range(50) if ground(pieces, n) is None]
+    assert tape == [*range(37, 45)]
+    first = 0
+    for _, count in pieces:
+        for n in range(first, first + count):
+            copied = n - (n - first) % 5
+            if n not in tape:
+                small = Image.frombytes("L", (1080, 1920), frames[copied]).resize(
+                    (270, 480), Image.Resampling.BOX)
+                apart = ImageChops.difference(small, ground(pieces, n))
+                assert apart.getextrema()[1] <= 6, n
+        first += count
+
+
+async def test_words_over_something_printed_are_set_apart_and_only_there(tmp_path):
+    """The left of a jumper has stripes, and its right none."""
+    source = make_source(tmp_path / "striped.mp4", seconds=4,
+                         background="if(lt(X,300),if(lt(mod(X+Y,8),3),180,50),110)")
+    raw = clip(800, picture(0, 400, 1000, crop=[0.2, 0.5, 1]),
+               picture(400, 800, 1000, crop=[0.8, 0.5, 1]),
+               captions=[{"at": at, "until": at + 400, "text": "lit", "y": 1370, "size": 204}
+                         for at in (0, 400)])
+    out = str(tmp_path / "clip.mp4")
+    await render_timeline(raw, source=source, out_path=out)
+    frames = await frames_of(out)
+
+    def beside_the_first_letter(frame: bytes) -> int:
+        """How dark it is at least, right on its left: its shadow falls on the right."""
+        rows = [frame[y * 1080:(y + 1) * 1080] for y in range(1330, 1400, 3)]
+        starts = [next(x for x in range(300, 780) if min(row[x:x + 8]) > 235) for row in rows]
+        assert max(starts) - min(starts) <= 3
+        return max(min(row[x - 7:x]) for row, x in zip(rows, starts, strict=True))
+
+    assert beside_the_first_letter(frames[5]) < 40 < 60 < beside_the_first_letter(frames[15])
 
 
 @pytest.mark.parametrize("own_cameras", [False, True])

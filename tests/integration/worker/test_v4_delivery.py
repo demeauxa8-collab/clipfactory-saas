@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from app.models import Transcript
 from app.pipeline import clip_store, job_artifacts, runner
 from app.pipeline.clip_render import ClipRejected
 from app.pipeline.tracks import looks, read_timeline
@@ -84,6 +85,7 @@ def studio(monkeypatch, tmp_path):
     monkeypatch.setattr(runner, "probe_duration_seconds", AsyncMock(return_value=150.0))
     transcribe = AsyncMock(return_value=M.transcript)
     monkeypatch.setattr(runner, "transcribe", transcribe)
+    monkeypatch.setattr(runner, "look_ahead", AsyncMock(return_value={"shots": []}))
 
     here = SimpleNamespace(
         provider=Provider(), transcribe=transcribe, renders=[], looks=[],
@@ -398,6 +400,50 @@ async def test_on_the_trial_every_version_is_watched_marked(db_pool, studio):
         assert studio.stored[version["preview_r2_key"]] == b"marked " + clean
 
 
+async def test_the_picture_is_looked_at_while_the_words_are_written_down(
+    db_pool, account, studio
+):
+    looking = asyncio.Event()
+
+    async def look(source, *, workdir):
+        looking.set()
+        assert Path(source).is_file()
+        return {"kept in": str(workdir)}
+
+    async def listen(*_, **__):
+        await asyncio.wait_for(looking.wait(), 5)
+        return M.transcript
+
+    studio.monkeypatch.setattr(runner, "look_ahead", look)
+    studio.monkeypatch.setattr(runner, "transcribe", listen)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    seen = product.read_episode.await_args.kwargs["seen"]
+    assert seen.result() == {"kept in": str(studio.folder / job_id / "memory")}
+
+
+async def test_nobody_goes_on_looking_at_a_video_that_is_given_up(db_pool, account, studio):
+    stopped = []
+
+    async def look(source, *, workdir):
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            stopped.append(Path(source).is_file())
+            raise
+
+    async def nothing_heard(*_, **__):
+        await asyncio.sleep(0)
+        return Transcript("", [])
+
+    studio.monkeypatch.setattr(runner, "look_ahead", look)
+    studio.monkeypatch.setattr(runner, "transcribe", nothing_heard)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "no_speech"
+    assert stopped == [True], "it stops before its folder is taken away"
+    assert not (studio.folder / job_id).exists()
+
+
 async def test_a_measure_that_failed_once_is_taken_again(db_pool, account, studio):
     measure = AsyncMock(side_effect=[RuntimeError("the face tool failed"), (M, [])])
     studio.monkeypatch.setattr(product, "read_episode", measure)
@@ -405,6 +451,8 @@ async def test_a_measure_that_failed_once_is_taken_again(db_pool, account, studi
     assert await runner.run_job(db_pool, job_id) is None
     _, clips, _ = await result(db_pool, job_id)
     assert len(clips) == 2
+    first, second = measure.await_args_list
+    assert first.kwargs["seen"] and "seen" not in second.kwargs, "nothing is left of the first look"
 
 
 async def test_a_video_that_cannot_be_measured_is_never_edited_blind(db_pool, account, studio):

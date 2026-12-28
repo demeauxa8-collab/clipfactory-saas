@@ -51,6 +51,7 @@ async def test_runner_fallback_records_response_model_and_failed_primary(tmp_pat
     assert calls[1]["model"] == "actual-version"
     assert calls[1]["requested_model"] == "fallback-alias"
     assert calls[1]["model_source"] == "response"
+    assert all(call["seconds"] >= 0 for call in calls)
     assert "private provider body" not in json.dumps(trace)
     assert trace["stages"]["vision_cheap"]["status"] == "not_called"
     assert trace["stages"]["judge"]["status"] == "disabled"
@@ -94,6 +95,21 @@ async def test_vision_and_video_preserve_payload_and_capture_model(tmp_path, sta
     assert await getattr(traced, operation)(model="alias", images=[]) is response
     call = ctx.model_trace["stages"][stage]["calls"][0]
     assert call["model"] == "effective" and call["operation"] == operation
+
+
+async def test_an_answer_says_how_long_it_took_and_what_it_cost(tmp_path):
+    ctx = context(tmp_path)
+
+    async def slow(**_):
+        await asyncio.sleep(0.12)
+        return LLMCallResult({}, tokens_in=900, tokens_out=40, cost_usd=0.002)
+
+    await TracedProvider(
+        SimpleNamespace(name="openrouter", think_json=slow), ctx, "editor", "cut"
+    ).think_json(model="alias")
+    [call] = ctx.model_trace["stages"]["editor"]["calls"]
+    assert call["seconds"] >= 0.1
+    assert (call["tokens_in"], call["tokens_out"], call["cost_usd"]) == (900, 40, 0.002)
 
 
 async def test_disabled_judge_never_constructs_provider(tmp_path, monkeypatch):

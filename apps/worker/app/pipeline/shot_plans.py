@@ -23,6 +23,7 @@ import zlib
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 from statistics import median
 from typing import Any
@@ -30,7 +31,7 @@ from typing import Any
 import structlog
 
 from ..settings import get_settings
-from .face_map import _merge
+from .face_map import _is_cut, _merge
 from .ffmpeg import _run, probe_media
 from .shot_board import Ask, Named, named_by, neutral
 from .shot_frames import SIZES, Crop, Head, Picture, parts
@@ -42,6 +43,7 @@ from .shot_reading import (
     Reading,
     Span,
     closed_eyes,
+    edges_of,
     heads_of,
     letter,
     measure,
@@ -49,6 +51,7 @@ from .shot_reading import (
 )
 from .shot_voices import owners, who_speaks
 from .shot_writing import Writing, read_writing
+from .v4.asking import together
 
 log = structlog.get_logger()
 
@@ -59,6 +62,11 @@ _EVERY = 2  # seconds between two measures of the colours and of the heads
 _READ, _READ_CLOSE = 20, 1  # seconds between two pictures read for their writing
 _AROUND_SPAN = 2.0  # seconds measured around a passage, for a cut that moves
 _LIMIT_BASE, _LIMIT_PER_SECOND, _LIMIT_CLOSE = 120.0, 0.5, 2.0
+# One look reads 420 pictures a second, two at once 710, three 830 (M1 Max, 28 December 2026).
+_LOOKS, _LEAST_LOOK = 3, 60.0  # looks at once, and the least seconds each has for itself
+# A look begins before its piece, to know by then how much its pictures usually differ, and goes
+# on after it for a while: up to a cut that the next one sees too.
+_BEFORE, _AFTER = 2.0, 15.0
 
 # --- what a shot is -------------------------------------------------------------
 _TRANSITION = "T"
@@ -250,6 +258,11 @@ class _Map:
                         sitter.faces, self.reading.aspect, self.reading.pixels))
         return {name: sorted(spans) for name, spans in out.items() if spans}
 
+    def faces(self) -> list[list[float]]:
+        """Every face of every picture that was looked at, whoever it is: a photo has some too."""
+        return [[_seconds(sample.ms), *(round(edge, 4) for edge in edges_of(face))]
+                for view in self.reading.views for sample in view.samples for face in sample.faces]
+
 
 def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
     """The map, in the shape the editor reads."""
@@ -261,6 +274,7 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         "turns": [list(turn) for turn in page.turns],
         "doubts": [[_seconds(start), _seconds(end)] for start, end in reading.doubts],
         "closed": page.closed(),
+        "faces": page.faces(),
         "persons": persons_of(reading, page.names, page.writing, page.scenes),
     }
 
@@ -349,16 +363,60 @@ def _keep(path: Path, saved: Mapping[str, Any]) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def _seams(start: float, end: float) -> list[float]:
+    """Where several looks share a stretch. In whole seconds from its start: each of them then
+    takes its pictures at the instants a single one would."""
+    looks = max(1, min(_LOOKS, int((end - start) // _LEAST_LOOK)))
+    return [start + round((end - start) * look / looks) for look in range(1, looks)]
+
+
+def _joined(looks: Sequence[dict[str, Any]], seams: Sequence[float]) -> dict[str, Any]:
+    """What a single look would have said. One hands over to the next on a cut they both saw,
+    where the tool starts afresh anyway, or at the seam when nobody cuts for so long."""
+    report = looks[0]
+    for seam, look in zip(seams, looks[1:], strict=True):
+        before, after = report["windows"][0], look["windows"][0]
+        middle, step = seam * 1000, report["voice_step_ms"]
+        cuts = {change["ms"] for change in before["changes"] if _is_cut(change)}
+        there = next((change["ms"] for change in after["changes"]
+                      if change["ms"] >= middle and change["ms"] in cuts), middle)
+        heard, unheard = (round((middle - look["start_ms"]) / step) for look in (before, after))
+        report = {**report, "windows": [{
+            **before, "end_ms": after["end_ms"],
+            "voice": before["voice"][:heard] + after["voice"][unheard:],
+            **{told: [row for row in before.get(told, ()) if row["ms"] < there]
+               + [row for row in after.get(told, ()) if row["ms"] >= there]
+               for told in ("frames", "changes", "melts")},
+        }]}
+    return report
+
+
 async def _look(
     source: str, spans: Sequence[Span], workdir: Path, name: str, pace: float,
 ) -> dict[str, Any]:
-    """Run the tool on these seconds, or read what it said the last time."""
+    """What the tool sees in these seconds, or what it said the last time."""
     read = _READ if pace <= _PACE else _READ_CLOSE
     asked = {"spans": [[round(a, 2), round(b, 2)] for a, b in spans], "pace": pace, "read": read,
              "source": f"{Path(source).name}:{os.path.getsize(source)}"}
     kept = workdir / f"{name}.json.gz"
     if report := await asyncio.to_thread(_kept, kept, asked):
         return report
+    shared, seams = [spans], []
+    if len(spans) == 1:
+        (start, end), = spans
+        seams = _seams(start, end)
+        shared = [[(max(start, a - _BEFORE), min(end, b + _AFTER))]
+                  for a, b in pairwise([start, *seams, end])]
+    looks = await together(*(_measured(source, part, pace, read) for part in shared))
+    report = _joined(looks, seams)
+    await asyncio.to_thread(_keep, kept, {"asked": asked, "report": report})
+    return report
+
+
+async def _measured(
+    source: str, spans: Sequence[Span], pace: float, read: float
+) -> dict[str, Any]:
+    """Run the tool on these seconds."""
     settings = get_settings()
     seconds = sum(b - a for a, b in spans)
     command = [
@@ -374,7 +432,8 @@ async def _look(
         reason = errors.strip().splitlines()[-1] if errors.strip() else f"exit {code}"
         raise RuntimeError(f"the face tool failed: {reason[:200]}")
     report = json.loads(answer)
-    await asyncio.to_thread(_keep, kept, {"asked": asked, "report": report})
+    if unread := report.pop("unread", 0):  # the titles of these clips may cover something written
+        log.warning("shot_plans.unread", pictures=unread, seconds=round(seconds))
     return report
 
 
@@ -426,6 +485,8 @@ async def read_plans(
       frame, by size; ``ecrit`` and ``ecritures``, the writing (shot_writing.py).
     - ``turns``: [from, to, who]. ``doubts``: [from, to], when it is not clear who speaks.
       ``closed``: {who: [[from, to]]}, their eyes. ``persons``: see ``shot_people.persons_of``.
+    - ``faces``: every face, each time somebody looked: [when, left, right, top of the hair, top
+      of the eyebrows, bottom of the mouth, chin].
 
     "personne 1" is the one who speaks the most, "les deux" several people, "?" a face or a voice
     nobody knows. A camera that films one person gives the values themselves, a camera that films

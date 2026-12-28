@@ -3,7 +3,7 @@
 import math
 import random
 import shutil
-from dataclasses import fields
+from dataclasses import fields, replace
 from functools import reduce
 from itertools import accumulate, combinations, pairwise, product
 
@@ -12,8 +12,9 @@ from PIL import Image, ImageChops, ImageFilter
 
 from app.pipeline.tracks import TimelineRefused, blocks, render_timeline
 from app.pipeline.tracks.blocks import Setting, set_in, spelled
-from app.pipeline.tracks.lettering import BLACK, UNDER, WHITE, YELLOW, font, line, width
+from app.pipeline.tracks.lettering import BLACK, EDGED, UNDER, WHITE, YELLOW, font, line, width
 from app.pipeline.tracks.looks import INK, LOOKS, Writing, contrast, palette
+from app.pipeline.tracks.pictures import GROUND, Source
 from app.pipeline.tracks.texts import Text, draw, seen, text_layer, written
 from app.pipeline.tracks.timeline import read_timeline
 from tests.tracks_source import FPS, clip, frames_of, make_source, picture
@@ -466,6 +467,242 @@ def test_a_title_and_a_count_at_once_leave_the_eyes_of_the_face(look):
     assert len(texts) == 2 and max(box(text)[1] for text in texts) < 0.36 * HEIGHT
 
 
+# --- what is written at the top stays off the faces ----------------------------------------------
+
+
+def face(brows, chin, *, after=0, until=3000):
+    """A face in a picture that takes the whole height of its source, in pixels of the screen, as
+    often as somebody looks."""
+    mouth = chin - (chin - brows) / 5
+    return [[ms, brows / HEIGHT, mouth / HEIGHT, chin / HEIGHT] for ms in range(after, until, 200)]
+
+
+# Where a title is usually written, and under it.
+HIGH, LOW = face(290, 705), face(640, 1190)
+WORDS = saying("elle a repeint tout le gymnase en bleu".split(), each=250)
+
+
+def titled(look, *pictures, until=2000, **tracks):
+    """A clip with a title, and its texts on each of its frames, by kind."""
+    ends = pictures[-1]["until"] if pictures else 2000
+    timeline, things = dressed(
+        look, ends, pictures or None, bands=[TITLE | {"until": min(until, ends)}],
+        **{"captions": WORDS, **tracks})
+    return timeline, things, [{text.kind: text for text in there(things, timeline, frame)}
+                              for frame in range(timeline.frames)]
+
+
+def title_of(look, *pictures, **more) -> Text:
+    """The title of a clip, which has only one place."""
+    (title,) = {texts["title"] for texts in titled(look, *pictures, **more)[2] if "title" in texts}
+    return title
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_would_be_on_a_face_goes_under_the_chin(look):
+    _, _, frames = titled(look, picture(0, 2000, 0, faces=HIGH))
+    for texts in frames:
+        title = texts["title"]
+        assert box(title)[0] > 705 and clear(title) and title.setting.size >= 44
+        assert box(texts.get("caption", title))[0] - box(title)[1] >= 20 or len(texts) == 1
+    assert len({texts["title"].y for texts in frames}) == 1
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_would_touch_the_eyebrows_goes_up_or_gets_smaller(look):
+    brows = box(title_of(look))[1] - 30
+    title = title_of(look, picture(0, 2000, 0, faces=face(brows, 1194)))
+    assert 250 <= box(title)[0] and box(title)[1] <= brows and title.setting.size >= 44
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_would_rather_be_on_a_chin_than_on_eyes(look):
+    """When a face leaves no room above it nor under it."""
+    title = title_of(look, picture(0, 2000, 0, faces=face(290, 1200)))
+    assert box(title)[0] >= 1018 and box(title)[1] <= 1300
+
+
+# As long as a title gets.
+LONG = "Elle a vendu sa maison à sa voisine pour une bouchée de pain".split()
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_long_title_takes_one_more_row_rather_than_small_letters(look):
+    """There is room for it under the mouth, whatever is the easiest to read there."""
+    for words in range(4, 12):
+        timeline, things = dressed(
+            look, 2000, [picture(0, 2000, 0, faces=face(290, 1200))],
+            bands=[TITLE | {"text": " ".join(LONG[:words])}], captions=WORDS)
+        (title,) = (text for text in there(things, timeline, 20) if text.kind == "title")
+        assert box(title)[0] >= 1018 and title.setting.size >= 44, (words, title.setting)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_is_on_no_face_does_not_move(look):
+    """Pixel for pixel. An eyebrow under its very edge is no face covered, and a face that comes
+    once it has left never was."""
+    timeline, things, _ = titled(look, until=1000)
+    usual = on_screen(things, timeline, 20)
+    edge = box(title_of(look, until=1000))[1]
+    leaves = face(640, 1190, until=1500) + face(290, 705, after=1500)
+    for faces in (LOW, face(edge - 8, 1190), leaves):
+        timeline, things, _ = titled(look, picture(0, 2000, 0, faces=faces), until=1000)
+        assert same(on_screen(things, timeline, 20), usual)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_has_one_place_for_as_long_as_it_lasts(look):
+    """Off every face that comes under it: of somebody who leans, or of the next picture."""
+    leans = [*face(640, 1000, until=700), *face(500, 860, after=700, until=1300),
+             *face(290, 705, after=1300)]
+    cut = [picture(0, 900, 0, faces=face(640, 1000)), picture(900, 2000, 0, faces=HIGH)]
+    for pictures in ([picture(0, 2000, 0, faces=leans)], cut):
+        assert box(title_of(look, *pictures))[0] >= 1000
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_knows_where_a_picture_that_moves_shows_a_face(look):
+    """A push, a punch, half the speed, a still."""
+    usual = box(title_of(look))
+    under = face(usual[1] + 20, 1000)
+    rises = [*face(usual[1] + 20, 1000, until=1200), *face(290, 705, after=1200)]
+
+    def moved(faces, **gesture):
+        return box(title_of(look, picture(0, 2000, 0, faces=faces, **gesture))) != usual
+
+    assert not moved(under) and moved(under, zoom_to=1.3) and moved(under, punch=0.3)
+    # At half the speed, what the source shows after 1.2 s comes after the title.
+    assert moved(rises) and not moved(rises, speed=0.5) and not moved(rises, freeze=True)
+
+
+def test_a_picture_that_does_not_fill_the_screen_has_its_faces_where_it_lies():
+    """The whole of a 4:3 source, over its own ground, takes 810 pixels in the middle."""
+    line = read_timeline(clip(2000, picture(0, 2000, 0, crop=[0.5, 0.5, 0.1],
+                                            faces=[[0, 0.02, 0.2, 0.3]]), bands=[TITLE]))
+    (usual,), (title,) = written(line), written(line, Source("", 1440, 1080, 10, "bt709"))
+    assert box(usual) == (430, 584) and box(title)[1] <= 555 + 0.02 * 810
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_leaves_with_the_last_picture_that_has_room_for_it(look):
+    """A quarter of a second early is better than on a mouth, unless nobody had time to read it:
+    then it is off the face that is there the longest."""
+    def cut(at):
+        return (picture(0, at, 0, faces=face(290, 1000)),
+                picture(at, 3000, 0, faces=face(290, 1290)))
+
+    for at, leaves in ((2520, 63), (1800, 70)):
+        _, _, frames = titled(look, *cut(at), until=2800)
+        assert [frame for frame, texts in enumerate(frames) if "title" in texts] == [*range(leaves)]
+        assert box(title_of(look, *cut(at), until=2800))[0] >= 1000
+
+
+@pytest.mark.parametrize("brows", [290, 380, 450, 540])
+@pytest.mark.parametrize("look", DRESSED)
+def test_a_title_and_a_count_are_both_off_the_face(look, brows):
+    """The count does not follow the title under the chin when there is room at the top."""
+    texts = titled(look, picture(0, 2000, 0, faces=face(brows, 800)),
+                   captions=[*WORDS, COUNT])[2][20]
+    title, count = (box(texts[kind]) for kind in ("title", "count"))
+    for top, bottom in (title, count):
+        assert 250 <= top and (bottom <= brows + 12 or top >= 800)
+    assert max(count[0] - title[1], title[0] - count[1]) >= 20
+    assert texts["title"].setting.size >= 44 and texts["count"].setting.size >= 60
+
+
+@pytest.mark.parametrize("look", DRESSED)
+def test_a_long_title_leaves_room_for_what_is_counted(look):
+    """Under the chin both fit, whatever the title says. When it is not in the way, it is as large
+    as it would be alone."""
+    def beside(text, *captions):
+        timeline, things = dressed(look, 2000, [picture(0, 2000, 0, faces=face(290, 800))],
+                                   bands=[TITLE | {"text": text}], captions=[*WORDS, *captions])
+        return {text.kind: text for text in there(things, timeline, 20)}
+
+    for words in range(4, len(LONG) + 1):
+        texts = beside(" ".join(LONG[:words]), COUNT)
+        for kind, least in (("title", 44), ("count", 60)):
+            assert box(texts[kind])[0] >= 800, (words, kind)
+            assert texts[kind].setting.size >= least, (words, kind)
+        assert abs(texts["title"].y - texts["count"].y) >= 20 + (
+            texts["title"].height + texts["count"].height) / 2
+    short = " ".join(LONG[:4])
+    assert beside(short, COUNT)["title"].setting == beside(short)["title"].setting
+
+
+# --- what lies under the letters ---------------------------------------------------------------
+
+
+def printed(*heights) -> Image.Image:
+    """A small copy of a dark jumper, with letters printed on it between some heights of the
+    screen."""
+    copy = Image.new("L", GROUND, 60)
+    for (top, bottom), x in product(heights, range(0, GROUND[0], 10)):
+        copy.paste(230, (x, top // 4, x + 3, bottom // 4))
+    return copy
+
+
+PLAIN, CHEST = printed(), printed((1300, 1440))
+
+
+def closed(text: Text) -> bool:
+    """Whether there is black all around its letters, and not only where their shadow falls."""
+    layer = draw([text], [(0, text.phase(text.last - 1))])
+    letters = inked(text, layer)
+    around = ImageChops.subtract(letters.filter(ImageFilter.MaxFilter(5)),
+                                 letters.filter(ImageFilter.MaxFilter(3)))
+    white = Image.new("L", layer.size, 255)
+    return Image.composite(layer.getchannel("A"), white, around).getextrema()[0] > 180
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_letters_over_other_letters_have_a_thin_black_edge(look):
+    """Those that stand on nothing. A label and a strip of paper are a ground already. None moves,
+    and none changes size."""
+    timeline, usual = dressed(look, captions=[*WORDS, NOTE, COUNT])
+    things = written(timeline, ground=lambda frame: printed((0, HEIGHT)))
+    assert {text.kind for text in things} == {"caption", "note", "count"}
+    for before, text in zip(usual, things, strict=True):
+        if look == "brut" or text.kind == "note":
+            assert closed(text) and not closed(before)
+            assert text == replace(before, writing=replace(before.writing, shadow=EDGED))
+        else:
+            assert text == before
+
+
+def test_the_words_of_a_picture_are_all_written_the_same_way():
+    """One of them over other letters is enough, for its picture and for no other. A word that
+    goes over a cut is in both."""
+    pictures = [picture(0, 1000, 0), picture(1000, 1900, 0), picture(1900, 3000, 0)]
+    timeline, usual = dressed("brut", 3000, pictures, captions=saying(
+        [*"abcdefghijkl"], each=250, together=1))
+
+    def edged(copies) -> str:
+        things = written(timeline, ground=copies.__getitem__)
+        assert all(text == before for text, before in zip(things, usual, strict=True)
+                   if text.writing.shadow == UNDER)
+        return "".join(text.lines[0] for text in things if text.writing.shadow == EDGED)
+
+    # Under the second word. Then higher than the words, all along.
+    assert edged([PLAIN] * 6 + [CHEST] * 8 + [PLAIN] * 61) == "abcd"
+    assert edged([printed((300, 1250))] * 75) == ""
+    assert edged([PLAIN] * 60 + [CHEST] * 15) == "hijkl"
+
+
+def half_dark(dark: int, light: int) -> Image.Image:
+    copy = Image.new("L", GROUND, light)
+    copy.paste(dark, (0, 0, GROUND[0] // 2, GROUND[1]))
+    return copy
+
+
+@pytest.mark.parametrize("ground", [
+    None, Image.new("L", GROUND, 250), half_dark(20, 250), Image.radial_gradient("L").resize(GROUND)
+], ids=["unknown", "a white wall", "somebody before a window", "folds"])
+def test_a_ground_where_nothing_is_printed_changes_nothing(ground):
+    timeline, usual = dressed("brut", captions=[*WORDS, NOTE, COUNT], bands=[TITLE])
+    assert written(timeline, ground=lambda frame: ground) == usual
+
+
 @pytest.mark.parametrize("accent", [None, "#2B2BD8"])
 @pytest.mark.parametrize("look", LOOKS)
 def test_the_note_is_yellow_and_under_the_words_whatever_the_look(look, accent):
@@ -731,6 +968,13 @@ def test_any_colour_of_a_campaign_can_be_read(look):
                 assert contrast(INK, colours(writing.marker.colour)) >= 7, colour
 
 
+def inked(text: Text, layer: Image.Image) -> Image.Image:
+    """Where a layer has the letters of a text."""
+    ink = Image.new("RGBA", layer.size, (*text.colours(text.writing.colour), 255))
+    apart = ImageChops.difference(layer, ink)
+    return reduce(ImageChops.lighter, apart.split()).point(lambda v: 0 if v else 255)
+
+
 def reads(text: Text, ground) -> float:
     """The contrast of its letters with what is right around them, from 2 to 6 pixels away."""
     top, bottom = box(text)
@@ -738,9 +982,7 @@ def reads(text: Text, ground) -> float:
         (0, round(top) - 9, WIDTH, round(bottom) + 9))
     scene = Image.new("RGBA", layer.size, (*ground, 255))
     scene.alpha_composite(layer)
-    ink = text.colours(text.writing.colour)
-    apart = ImageChops.difference(layer, Image.new("RGBA", layer.size, (*ink, 255)))
-    letters = reduce(ImageChops.lighter, apart.split()).point(lambda v: 0 if v else 255)
+    ink, letters = text.colours(text.writing.colour), inked(text, layer)
     scene.putalpha(ImageChops.subtract(letters.filter(ImageFilter.MaxFilter(13)),
                                        letters.filter(ImageFilter.MaxFilter(5))))
     around = [(n, contrast(colour, BLACK)) for n, (*colour, seen) in scene.getcolors(1 << 21)

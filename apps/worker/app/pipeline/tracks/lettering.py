@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache, lru_cache
 from itertools import pairwise
 from typing import Literal
@@ -61,9 +61,14 @@ class Shadow:
     # seen on a face, and saves white letters on beige wool.
     halo: float = 0.36
     halo_blur: float = 0.2
+    # A black line all around the letters, so wide.
+    edge: float = 0.0
 
 
 UNDER = Shadow()
+# Over other letters no shadow is enough: a denser one is smoke on a jumper. This line can hardly
+# be seen on a phone, and sets the letters apart. Twice as wide, they look like a sticker.
+EDGED = replace(UNDER, edge=0.04)
 
 
 @dataclass(frozen=True)
@@ -193,6 +198,10 @@ def line(
             around = widened(under, round(0.08 * size))
             around = around.filter(ImageFilter.GaussianBlur(shadow.halo_blur * size))
             shade = ImageChops.lighter(shade, around.point(lambda v: round(v * shadow.halo)))
+        if shadow.edge:
+            edge = widened(under, max(1, round(shadow.edge * size)))
+            edge = edge.filter(ImageFilter.GaussianBlur(shadow.blur * size))
+            shade = ImageChops.lighter(shade, edge)
         image.putalpha(shade)
     paint = Image.new("RGBA", box, (*colour, 0))
     paint.putalpha(ink)

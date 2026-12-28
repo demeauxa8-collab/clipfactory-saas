@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from doctor_checks import (  # noqa: E402 - the doctor runs as a script
     WHISPER_1_RETIREMENT,
     CheckError,
+    balance_left,
     heard_languages,
     native_tool_state,
     pinned_yt_dlp_version,
@@ -254,6 +255,14 @@ def provider_check(url: str, token: str):
     return "key accepted"
 
 
+def balance_check():
+    response = httpx.get(
+        "https://openrouter.ai/api/v1/credits",
+        headers={"Authorization": f"Bearer {worker_env.get('OPENROUTER_API_KEY', '')}"}, timeout=10,
+    )
+    return balance_left(response.status_code, response.json() if response.is_success else {})
+
+
 def asr_check():
     backend = worker_env.get("ASR_BACKEND", "openrouter")
     if backend == "openai":
@@ -362,6 +371,7 @@ if __name__ == "__main__":
     check("Stripe", stripe_check)
     check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",
                                                worker_env.get("OPENROUTER_API_KEY", "")))
+    check("OpenRouter balance", balance_check)
     check("OpenAI", openai_check)
     check("Local ASR", asr_check)
     editor = worker_env.get("SELECTION_METHOD") == "v4"

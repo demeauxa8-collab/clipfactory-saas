@@ -8,16 +8,17 @@ import asyncio
 import gzip
 import json
 import os
-from itertools import pairwise
+from itertools import chain, groupby, pairwise
 from types import SimpleNamespace
 
 import pytest
-from interview_story import CAMERAS, HOST, Interview, made, talk
+from interview_story import CAMERAS, HOST, STRANGER, Interview, made, talk
 from structlog.testing import capture_logs
 
 from app.pipeline import shot_plans
+from app.pipeline.face_map import Face
 from app.pipeline.shot_plans import read_plans
-from app.pipeline.shot_reading import BOTH, letter
+from app.pipeline.shot_reading import BOTH, edges_of, letter
 
 
 def test_the_map_of_an_interview_nobody_named(tmp_path):
@@ -91,6 +92,37 @@ def test_the_sun_that_moves_does_not_make_a_new_camera(tmp_path):
     assert set(made(show, tmp_path)["cameras"]) == {"A", "B", "C", "T"}
 
 
+def test_every_face_is_said_each_time_somebody_looked(tmp_path):
+    """Two in front of the wide camera, whoever speaks, from the hair down to the chin."""
+    show = talk()
+    plans = made(show, tmp_path)
+    instants = {at: [row[1:] for row in rows]
+                for at, rows in groupby(plans["faces"], lambda row: row[0])}
+    assert len(instants) > 5 * show.lasts, "several times a second"
+    for shot in plans["shots"]:
+        for at in (at for at in instants if shot["from"] + 0.1 < at < shot["to"] - 0.1):
+            if shot["camera"] != "T":
+                assert len(instants[at]) == (2 if shot["camera"] == "C" else 1)
+    for left, right, crown, brows, mouth, chin in chain(*instants.values()):
+        assert 0 < left < right < 1 and 0 < crown < brows < mouth < chin < 1
+    host, guest = sorted(instants[80.0])
+    assert host[0] < 0.25 < host[1] and guest[0] < 0.75 < guest[1]
+
+
+@pytest.mark.parametrize("measured", [
+    {},
+    {"brows": ((0.42, 0.33), (0.55, 0.32)), "lips": ((0.45, 0.62), (0.5, 0.66)), "chin": 0.72},
+    {"brows": ((0.42, 0.33),), "lips": ((0.45, 0.62), (0.5, 0.76)), "chin": 0.72},  # it yawns
+    {"brows": ((0.42, 0.68),), "lips": ((0.45, 0.35), (0.5, 0.31)), "chin": 0.3},  # head down
+])
+def test_a_face_goes_from_the_eyebrows_to_the_chin_whatever_was_measured(measured):
+    left, right, crown, brows, mouth, chin = edges_of(Face(0.4, 0.3, 0.2, 0.4, **measured))
+    points = [y for name in ("brows", "lips") for _, y in measured.get(name, ())]
+    assert (left, right) == pytest.approx((0.4, 0.6))
+    assert crown <= brows < mouth <= chin and brows < 0.35 and mouth > 0.6
+    assert all(brows < y <= mouth for y in points)
+
+
 def test_closed_eyes_are_said_with_their_moment(tmp_path):
     show = talk()
     show.closed = ((9.99, 10.5), (49.99, 51.0))
@@ -112,6 +144,48 @@ def test_somebody_who_moves_gets_new_frames(tmp_path):
     # Between the two, no frame holds a face that crosses it: the map says when.
     gone = [edge for spans in shot.get("sort", {}).values() for span in spans for edge in span]
     assert all(55 <= edge <= 57 for edge in gone)
+
+
+def slides():
+    """Pictures that melt into one another in the middle of a sentence: a photo of somebody else, a
+    building, then the guest again."""
+    show = Interview([
+        ("guest", 20, 0), ("photo", 5, 0), ("building", 4, 0), ("guest", 21, 0),
+    ], cameras={"photo": {STRANGER: (0.25, 0.4)}, "building": {}})
+    show.melts = {20: 1.0, 25: 1.0, 29: 0.6}
+    return show
+
+
+def test_a_picture_that_melts_into_another_is_another_shot(tmp_path):
+    plans = made(slides(), tmp_path)
+    assert [shot["from"] for shot in plans["shots"]] == [0, 20, 25, 29]
+    guest, photo, building, back = plans["shots"]
+    assert guest["camera"] == back["camera"]
+    # The photo has frames of its own. Nobody is in the building, though a face showed through when
+    # it came, and another one when it went.
+    assert [crop[0] for crop in photo["crops"].values()] == pytest.approx([0.25] * 3, abs=0.03)
+    assert [plans["cameras"][shot["camera"]]["who"] for shot in (guest, photo, building)] == [
+        "personne 1", "personne 2", "?"]
+    assert building["crops"] is None
+
+
+def test_a_dissolve_beside_a_cut_is_the_same_change(tmp_path):
+    cut = made(talk(), tmp_path)["shots"]
+    show = talk()
+    report = show.report()
+    for window in report["windows"]:
+        window["melts"] = [
+            {"ms": change["ms"] + 160, "start_ms": change["ms"] - 40,
+             "end_ms": change["ms"] + 360, "amount": 40.0} for change in window["changes"]]
+    assert [s["from"] for s in made(show, tmp_path, report=report)["shots"]] == [
+        s["from"] for s in cut]
+
+
+def test_a_report_of_a_tool_that_saw_no_dissolve_is_still_read(tmp_path):
+    report = talk().report()
+    for window in report["windows"]:
+        del window["melts"]
+    assert made(talk(), tmp_path, report=report)["shots"] == made(talk(), tmp_path)["shots"]
 
 
 def test_a_portrait_on_a_card_is_not_a_person(tmp_path):
@@ -187,7 +261,7 @@ def test_a_whole_source_already_measured_stays_whole_and_gets_finer(tool):
     whole = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
     finer = asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[(80, 90)]))
     again = asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[(80, 90)]))
-    assert [pace for pace, _ in tool.calls] == [6, 25]  # nothing is measured twice
+    assert [pace for pace, _ in tool.calls] == [6, 6, 6, 25]  # nothing is measured twice
     assert again == finer
     assert [s["camera"] for s in finer["shots"]] == [s["camera"] for s in whole["shots"]]
     assert finer["shots"][-1]["to"] == whole["shots"][-1]["to"]
@@ -201,7 +275,42 @@ def test_a_passage_after_the_end_is_refused(tool):
 
 def test_no_passage_is_the_whole_source(tool):
     asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[]))
-    assert tool.calls == [(6, [(0.0, pytest.approx(tool.show.lasts))])]
+    assert tool.calls == [(6, [(0.0, 91.0)]), (6, [(74.0, 167.0)]),
+                          (6, [(150.0, pytest.approx(tool.show.lasts))])]
+
+
+def test_three_looks_at_once_say_what_a_single_one_would(tool, tmp_path, monkeypatch):
+    tool.show.melts = {136.2: 1.0}
+    whole = tool.show.report()
+
+    def alone(windows, pace):
+        """One look at a part. It knows nothing of what came before: the writing it had no reason
+        to read yet is read again, until a cut where every look starts afresh."""
+        [(start, end)], [seen] = windows, whole["windows"]
+        changes = [cut for cut in seen["changes"] if start < cut["ms"] / 1000 < end]
+        afresh = changes[0]["ms"] if start else 0
+        frames = [frame | ({"text": ["again"]} if frame["ms"] < afresh else {})
+                  for frame in seen["frames"] if start <= frame["ms"] / 1000 < end]
+        return whole | {"windows": [{
+            "start_ms": start * 1000, "end_ms": end * 1000, "frames": frames, "changes": changes,
+            "melts": [melt for melt in seen["melts"] if start < melt["ms"] / 1000 < end],
+            "voice": seen["voice"][round(start * 10):round(end * 10)]}]}
+
+    monkeypatch.setattr(tool.show, "report", alone)
+    joined = asyncio.run(
+        shot_plans._look(tool.source, [(0.0, tool.show.lasts)], tmp_path, "whole", 6))
+    assert len(tool.calls) == 3
+    [window], [single] = joined["windows"], whole["windows"]
+    again = [frame["ms"] / 1000 for frame in window["frames"] if frame["text"] == ["again"]]
+    # The first hands over on the cut at 76 s. Nobody cuts for a while after 152 s: right there.
+    assert (min(again), max(again)) == (152, pytest.approx(181.2, abs=0.2))
+    assert [{**frame, "text": []} for frame in window["frames"]] == single["frames"]
+    assert {**window, "frames": []} == {**single, "frames": []} and window["melts"]
+
+
+def test_a_short_video_is_looked_at_once(tool, tmp_path):
+    asyncio.run(shot_plans._look(tool.source, [(0.0, 119.0)], tmp_path, "whole", 6))
+    assert tool.calls == [(6, [(0.0, 119.0)])]
 
 
 @pytest.mark.parametrize("damage", [
@@ -264,6 +373,15 @@ def test_a_sound_nobody_could_read_is_said(tool, monkeypatch):
         plans = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
     assert {shot["speaks"] for shot in plans["shots"]} == {"?"} and plans["turns"] == []
     assert [row["event"] for row in said] == ["shot_plans.no_sound"]
+
+
+def test_pictures_macos_gave_up_reading_are_said_and_the_rest_is_kept(tool, monkeypatch):
+    minute = [(0.0, 60.0)]
+    report = json.loads(json.dumps(tool.show.report(minute)))
+    monkeypatch.setattr(tool.show, "report", lambda *_: report | {"unread": 3})
+    with capture_logs() as said:
+        assert asyncio.run(shot_plans._measured(tool.source, minute, 6, 20)) == report
+    assert [(row["event"], row["pictures"]) for row in said] == [("shot_plans.unread", 3)]
 
 
 def test_a_tool_that_fails_says_why(tool, monkeypatch):

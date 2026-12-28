@@ -20,6 +20,9 @@ log = structlog.get_logger()
 
 # Twenty times what a few words take. A provider slower than that would not serve a video.
 ANSWER_SECONDS = 10.0
+# As much as the largest questions of the editor may answer. OpenRouter holds that price on our
+# balance: one too low for a clip is found out here, and not by a video fetched for nothing.
+EDITOR_TOKENS = 32_000
 
 _asking: asyncio.Task[bool] | None = None
 
@@ -48,7 +51,8 @@ async def _ask_everybody() -> bool:
     settings = get_settings()
     if settings.has_full_fallback:
         return True  # another provider makes the videos meanwhile
-    questions = {model: _say_yes(model) for model in settings.needed_models}
+    room = {"max_tokens": EDITOR_TOKENS} if settings.selection_method == "v4" else {}
+    questions = {model: _say_yes(model, **room) for model in settings.needed_models}
     if settings.asr_backend == "openrouter":
         questions[settings.openrouter_transcribe_model] = hear_a_silence()
     answers = await asyncio.gather(
@@ -65,5 +69,5 @@ async def _ask_everybody() -> bool:
     return not silent
 
 
-async def _say_yes(model: str) -> None:
-    await OpenRouterProvider(timeout_seconds=ANSWER_SECONDS).ping(model)
+async def _say_yes(model: str, **room: int) -> None:
+    await OpenRouterProvider(timeout_seconds=ANSWER_SECONDS).ping(model, **room)

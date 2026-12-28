@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
@@ -336,6 +337,8 @@ class JobContext:
     duration_seconds: int | None = None
     source_r2_key: str | None = None
     transcript: Transcript | None = None
+    # The editor's look at every shot, when it began before the words were known.
+    seen: asyncio.Task[dict[str, Any]] | None = None
     video_map: VideoMap | None = None
     # Bonus signal, absent far more often than not (young video, few views,
     # non-YouTube source, network down). Never gate a step on it.

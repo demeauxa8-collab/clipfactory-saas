@@ -115,13 +115,15 @@ class Setting:
 @lru_cache(maxsize=512)
 def set_in(
     lines: tuple[str, ...], writing: Writing, size: int, wide: float, tall: float = math.inf,
+    least: int = 0,
 ) -> Setting:
     """The text at ``size``, or at the largest one that fits.
 
     A row may be ``writing.squeeze`` times too long, and gets smaller. Longer, its line breaks,
     if that makes the letters larger. What a timeline asks for has as few rows as that takes, and
     the shortest there are. A look tries any number of them, and weighs the size of its letters
-    against what its rows cost to read."""
+    against what its rows cost to read. Both take one more row rather than letters under ``least``.
+    """
     side = writing.plate.side if writing.plate else 0.0
     dressed = writing.spelling is not None
 
@@ -134,7 +136,7 @@ def set_in(
             return _breathing(words, rows, long)
         return balanced(words, rows, writing.face, size)
 
-    rows_of, best, ease = [1] * len(lines), Setting((), 0), (False, 0.0)
+    rows_of, best, ease = [1] * len(lines), Setting((), 0), (False, False, 0.0)
     while True:
         cut = [on(rows, text.split(" ")) for text, rows in zip(lines, rows_of, strict=True)]
         longest = [max(map(long, rows)) for rows in cut]
@@ -145,10 +147,11 @@ def set_in(
         if dressed:
             effort += sum(strain(rows) + _spread(rows, long) / one ** 2
                           for rows, one in zip(cut, longest, strict=True))
-        reads = min(fits) * writing.squeeze >= size, min(fits) / effort
+        reads = min(fits) * writing.squeeze >= size, min(fits) >= least, min(fits) / effort
         if reads > ease:
             best, ease = Setting(tuple(row for rows in cut for row in rows), min(fits)), reads
-        breaks = [n for n, text in enumerate(lines) if (dressed or longest[n] > writing.squeeze)
+        breaks = [n for n, text in enumerate(lines)
+                  if (dressed or longest[n] > writing.squeeze or size / longest[n] < least)
                   and rows_of[n] < min(writing.rows, len(text.split(" ")))]
         if not breaks:
             fit = max(_SMALLEST, best.size)

@@ -32,7 +32,7 @@ OUR_CAPS = frozenset({
 # With a low balance, OpenRouter holds the highest price of each question until it is paid for, and
 # refuses the next one when it does not fit beside them. That is a 402 as well, but it passes.
 IN_FLIGHT = "openrouter_in_flight_budget"
-ROOM_AGAIN_SECONDS = 5.0  # when OpenRouter does not say
+ROOM_AGAIN_SECONDS = 5.0  # before the first new try
 ROOM_SECONDS = 900.0  # no room for that long: the balance is too low to work
 
 
@@ -49,7 +49,7 @@ def refusal(message: str, error: Any, status: Any, retry_after: str | None) -> P
     except ValueError:
         wait = math.nan
     if limit == IN_FLIGHT:
-        wait = wait if wait > 0 else ROOM_AGAIN_SECONDS
+        wait = wait if wait > 0 else None
         return NoRoom(message, kind="http", status_code=402, retry_after=wait)
     return ProviderError(
         message,
@@ -60,17 +60,24 @@ def refusal(message: str, error: Any, status: Any, retry_after: str | None) -> P
 
 
 async def when_there_is_room(ask: Callable[[], Awaitable[T]]) -> T:
-    """Ask, and ask again for as long as only our other questions stand in the way."""
-    give_up = time.monotonic() + ROOM_SECONDS
+    """Ask, and ask again for as long as only our other questions stand in the way.
+
+    OpenRouter names the longest wait: two minutes, whatever is in the way (seen on real videos,
+    where these waits added up to a third of the time). The room comes back as soon as one of those
+    questions is answered, so this one looks again after a quarter of the time it has waited.
+    """
+    began = time.monotonic()
     while True:
         try:
             return await ask()
         except NoRoom as exc:
+            waited = time.monotonic() - began
+            again = max(ROOM_AGAIN_SECONDS, waited / 4)
             # Those refused together do not come back together.
-            wait = (exc.retry_after or ROOM_AGAIN_SECONDS) * random.uniform(1, 1.5)
-            if time.monotonic() + wait > give_up:
+            wait = min(again, exc.retry_after or again) * random.uniform(1, 1.5)
+            if waited + wait > ROOM_SECONDS:
                 raise
-            log.info("openrouter.no_room", wait=round(wait, 1))
+            log.info("openrouter.no_room", waited=round(waited, 1), wait=round(wait, 1))
             await asyncio.sleep(wait)
 
 
@@ -153,13 +160,13 @@ class OpenRouterProvider(LLMProvider):
         except ValueError as exc:
             raise ProviderError(f"non-json response: {exc}", kind="parse") from exc
 
-    async def ping(self, model: str) -> None:
+    async def ping(self, model: str, max_tokens: int = 16) -> None:
         """A few words, to know whether anybody answers. It raises like any other question, but for
         lack of room: whoever says so is there."""
         with suppress(NoRoom):
             await self._post_chat({
                 "model": model,
-                "max_tokens": 16,
+                "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": "Answer with the word yes."}],
             })
 

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import math
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import groupby
+from operator import attrgetter
 from typing import Any, NamedTuple
 
 from ...models import AudienceHeatmap, Transcript
@@ -56,6 +58,18 @@ class Crop(NamedTuple):
     zoom: float
     most: float = SHARPEST  # how close it may come and stay sharp, without cutting the face
     least: float = 1.0  # how far it may step back. Under 1, the picture does not fill the screen
+
+
+class Seen(NamedTuple):
+    """A face, whoever it is, at an instant of the source: where, in shares of the picture."""
+
+    at: float
+    left: float
+    right: float
+    crown: float  # the top of the hair
+    brows: float  # of the eyebrows
+    mouth: float  # its bottom
+    chin: float
 
 
 class Row(NamedTuple):
@@ -193,6 +207,7 @@ class Material:
     sounds: list[Heard] = field(default_factory=list)
     cameras: dict[str, str] = field(default_factory=dict)  # what each one shows
     turns: list[tuple[float, float, str]] = field(default_factory=list)  # who speaks, and when
+    seen: list[Seen] = field(default_factory=list)  # every face, several times a second
 
     def __post_init__(self) -> None:
         self._starts = [shot.start for shot in self.shots]
@@ -240,6 +255,11 @@ class Material:
 
     def camera_cuts(self, start: float, end: float) -> list[float]:
         return [s for s in self._starts if start + 1e-6 < s < end - 1e-6]
+
+    def seen_between(self, start: float, end: float) -> list[list[Seen]]:
+        """The faces of a stretch of the source, instant by instant, its end left out."""
+        first, last = (bisect_left(self.seen, at, key=attrgetter("at")) for at in (start, end))
+        return [[*faces] for _, faces in groupby(self.seen[first:last], attrgetter("at"))]
 
     def face(self, name: str) -> Face | None:
         return next((face for face in self.faces if face.id == name), None)

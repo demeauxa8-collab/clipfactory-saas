@@ -123,20 +123,30 @@ struct Change: Encodable {
     let usual: Double        // what neighbouring frames differ by
 }
 
+/// A picture that dissolves into another one, or into black, over several frames.
+struct Melt: Encodable {
+    let ms: Double           // the frame halfway
+    let start_ms: Double     // the last frame of the first picture alone
+    let end_ms: Double       // the first frame of the second one alone
+    let amount: Double       // mean difference of brightness between both pictures, out of 255
+}
+
 struct WindowReport: Encodable {
     let start_ms: Double
     let end_ms: Double
     let frames: [Sample]
     let changes: [Change]
+    let melts: [Melt]
     let voice: [[Double]]    // one row per step of VoiceMeter, empty without sound
 }
 
 struct Report: Encodable {
-    let version = 3
+    let version = 4
     let voice_step_ms = VoiceMeter.stepSeconds * 1000
     let decoder: String
     let width: Int
     let height: Int
+    let unread: Int          // pictures macOS gave up reading
     let windows: [WindowReport]
 }
 
@@ -641,11 +651,103 @@ struct ChangeSeries {
     }
 }
 
+/// Finds where a picture melts into another. No frame breaks with the one before it, and yet
+/// nothing is left a little later of what was there: every frame in between lies on the way from
+/// the first to the last, which no move of a camera does.
+struct MeltSeries {
+    // Seconds looked at around a frame, on each side.
+    static let reach = 0.32
+    // How far apart the two ends are (mean, out of 255), and how far beside the straight way from
+    // one to the other a frame may be, as a share of it. Over an hour and forty minutes of a
+    // hand-held film and of a seated talk: 0.16 at most in a fade, 0.25 at least in a pan.
+    static let different = 12.0, aside = 0.2
+    // A cut goes the whole way at once. And the same shapes in another light are the same
+    // picture: under a title that darkens it, it is still alike at 0.87.
+    static let leap = 0.35, alike = 0.8
+    // Before this share of the way the first picture is alone, and the second one after the rest.
+    static let begun: Float = 0.1
+
+    private var around: [(time: Double, cells: [Float])] = []
+    private var halfway: [Double] = []  // the middles that were looked at, for the melt going on
+    private var ends = (start: 0.0, end: 0.0), amount = 0.0
+    private var found: [Melt] = []
+    /// The last frames are those of a melt.
+    private(set) var going = false
+
+    mutating func append(time: Double, print: Thumbprint) {
+        around.append((time, print.cells))
+        let first = time - 2 * Self.reach + 0.001
+        while around.count > 2, around[1].time <= first { around.removeFirst() }
+        let melt = around[0].time <= first ? melted() : nil
+        going = melt != nil
+        guard let melt else { return }
+        let middle = around[around.count / 2].time
+        if let last = halfway.last, middle - last > 2 * Self.reach { close() }
+        if halfway.isEmpty { ends.start = melt.start }
+        ends.end = melt.end
+        amount = max(amount, melt.amount)
+        halfway.append(middle)
+    }
+
+    mutating func melts() -> [Melt] {
+        close()
+        return found
+    }
+
+    private mutating func close() {
+        let between = (ends.start + ends.end) / 2
+        guard let half = halfway.min(by: { abs($0 - between) < abs($1 - between) }) else { return }
+        found.append(Melt(
+            ms: milliseconds(half), start_ms: milliseconds(ends.start),
+            end_ms: milliseconds(ends.end), amount: rounded(amount, 100)))
+        (halfway, amount) = ([], 0)
+    }
+
+    /// How far apart the first and the last of these frames are and when the way begins and ends,
+    /// when one melts into the other.
+    private func melted() -> (amount: Double, start: Double, end: Double)? {
+        let first = around[0].cells, last = around[around.count - 1].cells
+        let way = vDSP.subtract(last, first), length = vDSP.sumOfSquares(way)
+        let amount = Double(vDSP.meanMagnitude(way))
+        guard amount >= Self.different, Self.likeness(first, last) <= Self.alike else { return nil }
+        var before: Float = 0, start = around[0].time, end = around[around.count - 1].time
+        for frame in around.dropFirst() {
+            let gone = vDSP.subtract(frame.cells, first)
+            let along = vDSP.dot(gone, way) / length
+            let beside = max(0, vDSP.sumOfSquares(gone) / length - along * along).squareRoot()
+            guard beside <= Float(Self.aside), abs(along - before) <= Float(Self.leap)
+            else { return nil }
+            if along < Self.begun { start = frame.time }
+            if before <= 1 - Self.begun { end = frame.time }
+            before = along
+        }
+        return (amount, start, end)
+    }
+
+    /// 1 when two pictures have the same shapes, whatever their light.
+    private static func likeness(_ one: [Float], _ other: [Float]) -> Double {
+        let a = vDSP.add(-vDSP.mean(one), one), b = vDSP.add(-vDSP.mean(other), other)
+        let power = (vDSP.sumOfSquares(a) * vDSP.sumOfSquares(b)).squareRoot()
+        return power > 0 ? Double(vDSP.dot(a, b) / power) : 0
+    }
+}
+
 // MARK: - Faces
+
+/// Whether macOS still reads what is written in a picture. On a loaded machine it gives up after
+/// long seconds (CRImageReaderError), once or every time: past three pictures, no more is asked.
+final class Reader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var unread: Int { lock.withLock { count } }
+    var answers: Bool { unread < 3 }
+    func gaveUp() { lock.withLock { count += 1 } }
+}
 
 /// Runs Vision on several pictures at once and keeps the results by time.
 final class FaceFinder: @unchecked Sendable {
     private let orientation: CGImagePropertyOrientation
+    private let reader: Reader
     private let queue = DispatchQueue(label: "faces", attributes: .concurrent)
     private let slots = DispatchSemaphore(value: detectionsInFlight)
     private let group = DispatchGroup()
@@ -653,7 +755,10 @@ final class FaceFinder: @unchecked Sendable {
     private var samples: [Sample] = []
     private var failure: Error?
 
-    init(orientation: CGImagePropertyOrientation) { self.orientation = orientation }
+    init(orientation: CGImagePropertyOrientation, reader: Reader = Reader()) {
+        self.orientation = orientation
+        self.reader = reader
+    }
 
     /// ``trail`` holds the few pictures before this one, in the same shot.
     func find(
@@ -703,12 +808,21 @@ final class FaceFinder: @unchecked Sendable {
         text.usesLanguageCorrection = false
         var requests: [VNRequest] = [request]
         if wanted.hands { requests.append(hands) }
-        if wanted.text { requests.append(text) }
+        var reads = wanted.text && reader.answers
+        if reads { requests.append(text) }
         let outline = VNGeneratePersonSegmentationRequest()
         outline.qualityLevel = .balanced
         outline.outputPixelFormat = kCVPixelFormatType_OneComponent8
         if wanted.heads { requests.append(outline) }
-        try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
+        func ask(_ requests: [VNRequest]) throws {
+            try VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform(requests)
+        }
+        do { try ask(requests) } catch where reads {
+            // A picture that is not read is worth more than a whole video that is not seen.
+            reads = false
+            reader.gaveUp()
+            try ask(requests.filter { $0 !== text })
+        }
         var size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
         if [.left, .right].contains(orientation) { size = CGSize(width: size.height, height: size.width) }
         let found = request.results ?? []
@@ -736,7 +850,7 @@ final class FaceFinder: @unchecked Sendable {
         var sample = Sample(ms: milliseconds(picture.time), faces: faces)
         if upright { sample.detail = detail(of: pixels, in: [0, 0, 1, 1])?.detail }
         if wanted.hands { sample.hands = (hands.results ?? []).compactMap(hand) }
-        if wanted.text {
+        if reads {
             sample.text = (text.results ?? []).compactMap { line in
                 guard let read = line.topCandidates(1).first else { return nil }
                 let box = line.boundingBox
@@ -1053,12 +1167,12 @@ let textDelay = 0.4, firstTextGap = 2.0
 
 func survey(
     _ windows: [Window], of source: PictureSource, options: Options, voice: (Window) -> [[Double]]
-) throws -> ([WindowReport], CGSize) {
+) throws -> Report {
     var size = CGSize.zero
-    let fps = options.fps
+    let fps = options.fps, reader = Reader()
     let reports = try windows.map { window -> WindowReport in
-        let finder = FaceFinder(orientation: source.orientation)
-        var series = ChangeSeries()
+        let finder = FaceFinder(orientation: source.orientation, reader: reader)
+        var series = ChangeSeries(), melts = MeltSeries(), melting = false
         var previous: (picture: Picture, print: Thumbprint, looked: Bool)?
         var tick = 0
         var trail: [Picture] = []
@@ -1070,6 +1184,13 @@ func survey(
                 series.append(time: picture.time, amount: previous?.print.distance(to: thumbprint) ?? 0)
                 let due = picture.time >= window.start + Double(tick) / fps - 0.0005
                 let broken = series.lastStandsOut
+                melts.append(time: picture.time, print: thumbprint)
+                if melts.going {
+                    (nextText, textGap) = (picture.time + textDelay, firstTextGap)
+                } else if melting {  // the new picture is there, whole
+                    (lastTones, lastHeads) = (-Double.infinity, -Double.infinity)
+                }
+                melting = melts.going
                 if let previous, broken, !previous.looked {
                     finder.find(in: previous.picture, Wanted(hands: options.hands), previous.print)
                 }
@@ -1112,14 +1233,16 @@ func survey(
         }
         return WindowReport(
             start_ms: milliseconds(window.start), end_ms: milliseconds(window.end),
-            frames: try finder.finish(), changes: series.changes(), voice: voice(window)
+            frames: try finder.finish(), changes: series.changes(), melts: melts.melts(),
+            voice: voice(window)
         )
     }
     guard size.width > 0 else { throw Failure("no picture in the windows") }
     if [.left, .right].contains(source.orientation) {
         size = CGSize(width: size.height, height: size.width)
     }
-    return (reports, size)
+    return Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
+                  unread: reader.unread, windows: reports)
 }
 
 /// Looks for a face in an empty picture: loads the models as a real run does.
@@ -1229,20 +1352,14 @@ do {
     if options.decoder != "ffmpeg" {
         do {
             let source = try await AssetSource(path: options.video)
-            let (windows, size) = try survey(
-                options.windows, of: source, options: options, voice: voice)
-            report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
-                            windows: windows)
+            report = try survey(options.windows, of: source, options: options, voice: voice)
         } catch where options.decoder == "auto" {
             FileHandle.standardError.write(Data("avfoundation: \(reason(error)), using ffmpeg\n".utf8))
         }
     }
     if report == nil {
         let source = PipedSource(path: options.video, ffmpeg: options.ffmpeg)
-        let (windows, size) = try survey(
-                options.windows, of: source, options: options, voice: voice)
-        report = Report(decoder: source.name, width: Int(size.width), height: Int(size.height),
-                        windows: windows)
+        report = try survey(options.windows, of: source, options: options, voice: voice)
     }
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]

@@ -11,6 +11,9 @@ from urllib.parse import urlsplit
 # OpenAI announced the retirement of whisper-1 for this date.
 WHISPER_1_RETIREMENT = date(2027, 2, 26)
 YT_DLP_MAX_AGE_DAYS = 30
+# OpenRouter holds the highest price of our questions until they are paid for, and lets about a
+# sixth of the balance out at once (seen on 27 December 2026). Two videos hold up to five dollars.
+FULL_SPEED_DOLLARS = 30
 
 
 class CheckError(RuntimeError):
@@ -37,6 +40,17 @@ def service_health(answer: dict) -> str:
     credit = answer.get("credit")
     detail = f"worker ready, videos {videos}, model credit {credit}"
     return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
+
+
+def balance_left(status: int, account: dict) -> str:
+    """OpenRouter's answer about our credits. It may refuse it to a key that only asks questions."""
+    if status != 200:
+        return f"not readable with this key ({status}), see openrouter.ai/settings/credits"
+    left = account["data"]["total_credits"] - account["data"]["total_usage"]
+    if left >= FULL_SPEED_DOLLARS:
+        return f"{left:.2f} $ left"
+    return (f"{left:.2f} $ left WARN: under {FULL_SPEED_DOLLARS} $, "
+            "the questions of two videos wait for one another")
 
 
 def videos_at_once(service: str, parents: str, wanted: int) -> str:
