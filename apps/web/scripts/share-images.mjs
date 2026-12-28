@@ -35,6 +35,7 @@ const PICTURES = {
   "/guides/transformer-une-video-youtube-en-shorts": { idea: "crop", size: 80, width: 490 },
   "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
+  "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
 };
 
 /** Runs in the page. */
@@ -83,6 +84,15 @@ async function compose({ idea, size, width, words }) {
       paid.append(clip("open-1-large"));
       drawing.append(clip("open-1-large"), paid, ...words.map((word) => Object.assign(document.createElement("p"), { textContent: word })));
     },
+    // The same month from the first seller of the page's chart, and from the last two.
+    bars() {
+      const totals = [...document.querySelectorAll("main li [style*='--upto']")].map((bar) => Number(bar.style.getPropertyValue("--upto")));
+      [totals[0], ...totals.slice(-2)].forEach((total, i) => {
+        const bar = document.createElement("i");
+        bar.style.width = `${(total / totals[0]) * 100}%`;
+        drawing.append(Object.assign(document.createElement("p"), { textContent: words[i] }), bar);
+      });
+    },
   };
   draw[idea]();
   await Promise.all([...drawing.querySelectorAll("img")].map((image) => image.decode()));
@@ -128,7 +138,12 @@ async function compose({ idea, size, width, words }) {
     #share .gauge p { position: absolute; right: 336px; display: flex; align-items: center; margin: 0; color: var(--color-muted-foreground); font-size: 32px; letter-spacing: -0.015em; white-space: nowrap }
     #share .gauge p:nth-of-type(1) { top: 0; height: 112px }
     #share .gauge p:nth-of-type(2) { inset: 118px 336px 82px auto; color: var(--color-foreground); font-weight: 700 }
-    #share .gauge p:nth-of-type(3) { bottom: 0; height: 76px }`;
+    #share .gauge p:nth-of-type(3) { bottom: 0; height: 76px }
+    #share .bars { display: grid; grid-template-rows: repeat(3, auto 1fr); gap: 12px; width: 520px }
+    #share .bars p { margin: 0; color: var(--color-muted-foreground); font-size: 32px; line-height: 1.2; letter-spacing: -0.015em }
+    #share .bars p:nth-of-type(n + 2) { margin-top: 20px }
+    #share .bars i { border-radius: 16px; background: var(--color-tick) }
+    #share .bars i:last-child { background: var(--color-action) }`;
   const card = document.createElement("div");
   card.id = "share";
   card.append(brand, drawing, title);

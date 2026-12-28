@@ -76,7 +76,7 @@
           {
             "name": "Vidpros",
             "trade": "agency",
-            "note": "$1,000 a month for 20 to 40 clips, delivered overnight",
+            "note": "A month of 20 to 40 clips, delivered overnight",
             "asks": [
               {
                 "amount": 1000,
@@ -88,7 +88,7 @@
           {
             "name": "Fame Clips",
             "trade": "agency",
-            "note": "From $50 a clip, edited in 72 hours",
+            "note": "$50 a clip or more, edited in 72 hours",
             "asks": [
               {
                 "amount": 50,
@@ -101,7 +101,7 @@
           {
             "name": "Clip Craft",
             "trade": "agency",
-            "note": "$397 a month for 4 episodes, 10 clips from each",
+            "note": "A month of 4 episodes at most, 10 clips from each",
             "asks": [
               {
                 "amount": 397,
@@ -111,9 +111,9 @@
             ]
           },
           {
-            "name": "Freelancers",
-            "trade": "PeoplePerHour",
-            "note": "From $5.50 to £12 a clip, sold in packs of five to twenty",
+            "name": "PeoplePerHour",
+            "trade": "freelancers",
+            "note": "$5.50 to £12 a clip, sold in packs of five to twenty",
             "asks": [
               {
                 "amount": 5.5,
@@ -134,7 +134,7 @@
           "amount": "{{starterAmount}}",
           "units": "{{starterClips}}",
           "total": "{{starterPrice}}",
-          "note": "About {price} a month for {{starterClips}} clips, three at most from one episode",
+          "note": "A month of {{starterClips}} clips, about {price}, three at most from one episode",
           "many": {
             "total": "{{starterClips}} at most",
             "note": "The Starter plan stops at {{starterClips}} clips a month"

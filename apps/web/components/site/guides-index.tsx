@@ -6,11 +6,12 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 
 import { BreadcrumbJsonLd } from "@/components/marketing/json-ld";
-import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy } from "@/content/article";
+import type { BriefDemoCopy, CampaignDemoCopy, CropDemoCopy, CutDemoCopy, DemoCopy, GuideCopy, GuidesIndexCopy, QuoteDemoCopy } from "@/content/article";
 import type { SiteLocale } from "@/content/pages";
 import { paidFrom, paidUntil, viewsToPlace } from "@/lib/campaign";
 import { KEPT } from "@/lib/crop";
 import { unitsOf } from "@/lib/cut";
+import { convert, monthOf } from "@/lib/quote";
 
 import { GuideRows, type NextRead } from "./article-page";
 import page from "./article-page.module.css";
@@ -75,6 +76,22 @@ function Line({ demo }: { demo: BriefDemoCopy }) {
   );
 }
 
+/** The month the page opens on: everybody on one scale. */
+function Prices({ demo: { sellers, ours, clips, currency, rates } }: { demo: QuoteDemoCopy }) {
+  const months = sellers.map(({ name, asks }) => ({ name, total: monthOf(asks, clips.value, currency, rates).upto }));
+  const most = Math.max(...months.map(({ total }) => total));
+  return (
+    <div className={s.prices}>
+      {[...months, { name: ours.name, total: convert(Number(ours.amount), "EUR", currency, rates) }].map(({ name, total }) => (
+        <div key={name} data-lit={name === ours.name || undefined}>
+          <span>{name}</span>
+          <i style={{ width: `${(total / most) * 100}%` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactNode {
   switch (demo.kind) {
     case "cut":
@@ -85,6 +102,8 @@ function Still({ demo, locale }: { demo: DemoCopy; locale: SiteLocale }): ReactN
       return <Frame demo={demo} />;
     case "brief":
       return <Line demo={demo} />;
+    case "quote":
+      return <Prices demo={demo} />;
     default:
       return null;
   }

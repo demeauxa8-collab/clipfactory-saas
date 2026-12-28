@@ -135,6 +135,31 @@
   line-height: 1.35;
 }
 
+.prices {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.prices div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.prices i {
+  height: 12px;
+  border-radius: calc(var(--radius-sm) / 2);
+  background: var(--color-tick);
+}
+
+.prices [data-lit] i {
+  background: var(--color-action);
+}
+
 @media (max-width: 979px) {
   .still:has(.brief) {
     height: auto;
