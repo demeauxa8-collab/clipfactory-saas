@@ -285,7 +285,7 @@
                 [
                   "Trial (when offered)",
                   "Free",
-                  "1 clip, taken from a video of at most 15 minutes, to watch in full with a ClipFactory watermark. Downloading files is reserved for paid plans."
+                  "1 clip, taken from a video of at most 30 minutes, to watch in full with a ClipFactory watermark. Downloading files is reserved for paid plans."
                 ],
                 [
                   "Starter",
@@ -328,7 +328,7 @@
         "id": "trial",
         "title": "5. Free trial",
         "blocks": [
-          "When the trial is offered, it gives one clip, taken from a video of at most 15 minutes. The Customer watches it in full, with a ClipFactory watermark. Downloading is reserved for paid plans; once the first invoice is paid, the trial clip can be downloaded too, without the watermark. If the video gives no clip, the Customer may try another one, three videos at most. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
+          "When the trial is offered, it gives one clip, taken from a video of at most 30 minutes. The Customer watches it in full, with a ClipFactory watermark. Downloading is reserved for paid plans; once the first invoice is paid, the trial clip can be downloaded too, without the watermark. If the video gives no clip, the Customer may try another one, three videos at most. The trial never turns into a paid subscription without the Customer’s action. The Seller may refuse a trial in case of abuse."
         ]
       },
       {

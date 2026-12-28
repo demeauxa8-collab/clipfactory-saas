@@ -282,7 +282,7 @@
                 [
                   "Essai (lorsqu’il est proposé)",
                   "Gratuit",
-                  "1 clip, tiré d’une vidéo de 15 minutes au plus, à regarder en entier avec un filigrane ClipFactory. Le téléchargement des fichiers est réservé aux offres payantes."
+                  "1 clip, tiré d’une vidéo de 30 minutes au plus, à regarder en entier avec un filigrane ClipFactory. Le téléchargement des fichiers est réservé aux offres payantes."
                 ],
                 [
                   "Starter",
@@ -325,7 +325,7 @@
         "id": "essai",
         "title": "5. Essai gratuit",
         "blocks": [
-          "Lorsque l’essai est proposé, il donne un clip, tiré d’une vidéo de 15 minutes au plus. Le Client le regarde en entier, avec un filigrane ClipFactory. Le téléchargement est réservé aux offres payantes ; une fois la première facture payée, le clip d’essai se télécharge aussi, sans filigrane. Si la vidéo ne donne aucun clip, le Client peut en essayer une autre, trois vidéos au plus. L’essai ne se transforme jamais en abonnement payant sans action du Client. Le Vendeur peut refuser un essai en cas d’abus."
+          "Lorsque l’essai est proposé, il donne un clip, tiré d’une vidéo de 30 minutes au plus. Le Client le regarde en entier, avec un filigrane ClipFactory. Le téléchargement est réservé aux offres payantes ; une fois la première facture payée, le clip d’essai se télécharge aussi, sans filigrane. Si la vidéo ne donne aucun clip, le Client peut en essayer une autre, trois vidéos au plus. L’essai ne se transforme jamais en abonnement payant sans action du Client. Le Vendeur peut refuser un essai en cas d’abus."
         ]
       },
       {

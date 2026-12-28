@@ -175,7 +175,7 @@ durations apply.
 
 Free trial: an account that never paid gets one clip once, when its email
 address is confirmed (`credits_per_period` of the plan `trial`), and may run one video
-of 15 minutes at most, with one source per series (`trial_entitlements`, see
+of 30 minutes at most, with one source per series (`trial_entitlements`, see
 `db-schema.md`). A
 video that fails because of the video itself gives the trial back, within three
 attempts; our own failures (queue, worker) never use it. Its clips play through
