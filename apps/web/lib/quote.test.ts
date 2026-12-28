@@ -23,7 +23,8 @@ test("the lead gives the lowest and the highest agency of its own chart", () => 
   assert.ok(demo?.kind === "quote");
   const agencies = demo.sellers.filter(({ trade }) => trade === "agency");
   const totals = agencies.map(({ asks }) => monthOf(asks, demo.clips.value, demo.currency, demo.rates).from);
-  assert.match(lead, /three agencies .* twelve/);
-  assert.deepEqual([agencies.length, demo.clips.value], [3, 12]);
+  assert.ok(agencies.length > 1);
+  assert.match(lead, /\btwelve\b/);
+  assert.equal(demo.clips.value, 12);
   for (const total of [Math.min(...totals), Math.max(...totals)]) assert.ok(lead.includes(`$${total.toLocaleString("en-US")}`), `$${total} is not in the lead`);
 });

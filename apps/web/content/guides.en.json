@@ -44,11 +44,11 @@
       },
       "titleA": "Podcast clipping agency,",
       "titleB": "freelancer or tool?",
-      "lead": "At three agencies that edit them, twelve podcast clips a month cost from $397 to $1,000. Freelancers ask about $5 to $15 a clip. ClipFactory, the tool behind this site, costs {{starterPrice}} and leaves the choosing to you.",
+      "lead": "At an agency that edits them, twelve podcast clips a month cost from $397 to $1,000. In four listings, freelancers ask about $5 to $15 a clip. ClipFactory, the tool behind this site, {{#payments}}costs{{/payments}}{{^payments}}will cost{{/payments}} {{starterPrice}} a month and leaves the checking to you.",
       "demo": {
         "kind": "quote",
         "title": "What your month of clips would cost",
-        "label": "Prices read on each seller’s own page on 28 December 2026, pounds and euros turned into dollars.",
+        "label": "Prices read on each seller’s own page on 28 December 2026, pounds and euros turned into dollars. A fourth agency, Castos, is in the table below: its page does not say how many episodes a month it covers.",
         "clipsLabel": "You want",
         "clipsUnit": "clips a month",
         "clips": {
@@ -68,10 +68,7 @@
           "GBP": 0.83718
         },
         "currency": "USD",
-        "totals": {
-          "least": "from {from}",
-          "range": "{from} to {upto}"
-        },
+        "range": "{from} to {upto}",
         "sellers": [
           {
             "name": "Vidpros",
@@ -88,20 +85,24 @@
           {
             "name": "Fame Clips",
             "trade": "agency",
-            "note": "$50 a clip or more, edited in 72 hours",
+            "note": "$50 a clip, down to $40 on a monthly plan, edited in 72 hours",
             "asks": [
+              {
+                "amount": 40,
+                "currency": "USD",
+                "per": "clip"
+              },
               {
                 "amount": 50,
                 "currency": "USD",
                 "per": "clip"
               }
-            ],
-            "least": true
+            ]
           },
           {
             "name": "Clip Craft",
             "trade": "agency",
-            "note": "A month of 4 episodes at most, 10 clips from each",
+            "note": "A month of up to 4 episodes, 10 clips from each, $99 per extra episode",
             "asks": [
               {
                 "amount": 397,
@@ -113,7 +114,7 @@
           {
             "name": "PeoplePerHour",
             "trade": "freelancers",
-            "note": "$5.50 to £12 a clip, sold in packs of five to twenty",
+            "note": "$5.50 to £12 a clip, in packs of five to fifteen",
             "asks": [
               {
                 "amount": 5.5,
@@ -146,9 +147,9 @@
         },
         "verdicts": {
           "equal": "A freelancer can cost as little as ClipFactory here, and chooses the moments for you.",
-          "ours": "ClipFactory costs the least here, and leaves you the most to do: choosing and checking are yours.",
+          "ours": "ClipFactory costs the least here, and leaves you the most to do: checking and posting are yours.",
           "many": "ClipFactory’s Starter plan stops at {{starterClips}} clips{{^proOpen}}, and the next one is not open yet{{/proOpen}}. This is between a freelancer and an agency.",
-          "long": "Past {{starterLongest}} an episode, ClipFactory’s Starter plan is out. Ask the others how long a recording they take: some stop at one hour."
+          "long": "Past {{starterLongest}} an episode, ClipFactory’s Starter plan is out. Ask the others how long a recording they take: one freelancer we read stops at an hour."
         }
       },
       "sections": [
@@ -156,7 +157,7 @@
           "id": "price",
           "title": "What does a podcast clipping agency cost?",
           "blocks": [
-            "Four of these agencies edit your clips, from $50 a clip or $397 a month. The fifth, Lumina, sells views, and starts at $5,000 a campaign.",
+            "Four of these agencies edit your clips, from $39 a clip or $397 a month. The fifth, Lumina, sells views, and starts at $5,000 a campaign.",
             {
               "grid": {
                 "caption": "Five podcast clipping agencies, with the price and terms on their own pages",
@@ -178,8 +179,8 @@
                   {
                     "label": "[Fame Clips](https://www.fame.so/clips)",
                     "cells": [
-                      "From $50 a clip",
-                      "Clips made by software and checked by a person",
+                      "$50 a clip, or $39 to $46 on a [monthly plan](https://www.fame.so/clips/pricing-subscriptions)",
+                      "Clips made with AI and human editors, checked by a person",
                       "72 hours",
                       "Unlimited, back within 24 hours"
                     ]
@@ -196,8 +197,8 @@
                   {
                     "label": "[Castos](https://castos.com/services/short-clips/)",
                     "cells": [
-                      "$990 a month",
-                      "4 clips of 15 to 45 seconds per episode",
+                      "$990 a month, on top of its podcast production",
+                      "4 clips of 15 to 45 seconds per episode, published for you",
                       "3 days",
                       "Not stated"
                     ]
@@ -206,7 +207,7 @@
                     "label": "[Clip Craft](https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/)",
                     "cells": [
                       "$397 a month",
-                      "10 clips from each episode, up to 4 episodes",
+                      "10 clips and a full edit of each episode, up to 4 episodes",
                       "5 business days",
                       "3 rounds per episode"
                     ]
@@ -222,15 +223,15 @@
                   }
                 ],
                 "cards": "rows",
-                "foot": "Read on 28 December 2026. We have no deal with any of them. Castos does not say how many episodes a month it covers, so it is not in the chart above. Rates for the chart: European Central Bank, 24 December 2026."
+                "foot": "Read on 28 December 2026. We have no deal with any of them. Rates for the chart above: European Central Bank, 24 December 2026."
               }
             },
-            "At these prices, buying by the clip costs less up to seven clips a month. From eight, Clip Craft’s monthly plan does. A plan is only cheap if you fill it: at Vidpros, the clips you do not use are gone at the end of the month.",
+            "At $50 a clip, Fame costs less than Clip Craft’s plan up to seven clips a month. From eight, the plan costs less, if you fill it. Ask what happens to the clips you do not use: at Vidpros they are gone at the end of the month, at Fame they do not expire.",
             {
               "h3": "And a freelancer?"
             },
             {
-              "p": "About $5 to $15 a clip in the four listings we read on PeoplePerHour. All four pick the moments in your recording, add captions and include at least one round of revisions. Check how long a recording they take: one of them stops at an hour.",
+              "p": "About $5 to $15 a clip in the four listings we read on PeoplePerHour. All four pick the moments in your recording and add captions. Three say in the listing how many revisions you get. Check how long a recording they take: one of them stops at an hour.",
               "src": [
                 {
                   "label": "10 clips for $55",
@@ -265,7 +266,7 @@
               "kv": [
                 [
                   "It edits",
-                  "You send the episode, finished clips come back, and you post them. You buy clips. Fame, Vidpros, Castos and Clip Craft work this way."
+                  "You send the episode, finished clips come back. You buy clips. Fame, Vidpros and Clip Craft work this way. So does Castos, which also publishes them."
                 ],
                 [
                   "It distributes",
@@ -274,7 +275,7 @@
               ]
             },
             {
-              "p": "The second job costs more to start. In November 2026, Content Rewards read the pages of several of these agencies and found $2,000 to $15,000 to get in. If you want to fill your own feed, you need the first job.",
+              "p": "The second job costs more to start. In November 2026, Content Rewards, which sells campaigns itself, read agencies’ price pages and found about $2,000 to $15,000 to start. If you want to fill your own feed, you need the first job.",
               "src": [
                 {
                   "label": "Content Rewards, what a clipping agency costs",
@@ -383,7 +384,7 @@
                   "read": "2026-12-28"
                 },
                 {
-                  "label": "Vidpros, pricing",
+                  "label": "Vidpros",
                   "href": "https://vidpros.com/pricing/",
                   "read": "2026-12-28"
                 }
@@ -406,7 +407,7 @@
           "title": "Where does ClipFactory fit?",
           "blocks": [
             "It is the tool in the chart, and it is ours. You paste the YouTube link of an episode, it picks the moments and gives you three clips at most{{#twoVersions}}, each in two versions{{/twoVersions}}.",
-            "It knows the episode you give it and nothing else of the show: a running joke from last season goes over its head.{{#trial}} The first clip is free to watch, so put it beside the ones the others send you.{{/trial}}",
+            "It knows the episode you give it and nothing else of the show: a running joke from last season goes over its head.{{#trial}} The first clip is free to watch, from a video of {{trialLongest}} at most. Put it beside the ones the others send you.{{/trial}}",
             {
               "start": "Try it on one of your episodes"
             }

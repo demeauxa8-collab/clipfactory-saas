@@ -27,7 +27,7 @@ type Row = { name: string; trade: string; total: string; note: string; from: num
 export function QuoteDemo({ copy, locale }: { copy: QuoteDemoCopy; locale: SiteLocale }) {
   const [clips, setClips] = useState(copy.clips.value);
   const [length, setLength] = useState<Length>("short");
-  const { sellers, ours, currency, rates, totals, verdicts } = copy;
+  const { sellers, ours, currency, rates, verdicts } = copy;
 
   const money = (value: number) =>
     new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(value);
@@ -35,10 +35,9 @@ export function QuoteDemo({ copy, locale }: { copy: QuoteDemoCopy; locale: SiteL
   const month = convert(Number(ours.amount), "EUR", currency, rates);
   const out = length === "long" ? "long" : clips > Number(ours.units) ? "many" : null;
 
-  const rows: Row[] = sellers.map(({ asks, least, ...seller }) => {
+  const rows: Row[] = sellers.map(({ asks, ...seller }) => {
     const { from, upto } = monthOf(asks, clips, currency, rates);
-    const total = upto > from ? totals.range : least ? totals.least : "{from}";
-    return { ...seller, from, upto, total: total.replace("{from}", money(from)).replace("{upto}", money(upto)) };
+    return { ...seller, from, upto, total: upto > from ? copy.range.replace("{from}", money(from)).replace("{upto}", money(upto)) : money(from) };
   });
   const rival = Math.min(...rows.map(({ from }) => from));
   rows.push({

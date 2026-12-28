@@ -243,7 +243,7 @@ export type Currency = "EUR" | "USD" | "GBP";
 /** A price as its own page prints it: for one clip, or for a month of clips. */
 export type AskingPrice = { amount: number; currency: Currency; per: "clip" | "month" };
 /** Somebody who sells clips. Several prices when several pages were read: the total is then a range. */
-export type Seller = { name: string; trade: string; note: string; asks: AskingPrice[]; /** The price is the lowest one the page gives. */ least?: boolean };
+export type Seller = { name: string; trade: string; note: string; asks: AskingPrice[] };
 export type QuoteDemoCopy = {
   kind: "quote";
   title: string;
@@ -257,7 +257,7 @@ export type QuoteDemoCopy = {
   rates: Record<Currency, number>;
   currency: Currency;
   /** {from} and {upto} are replaced. */
-  totals: { least: string; range: string };
+  range: string;
   sellers: Seller[];
   /** The tool. Its month is in euros: today's facts, filled in as text. {price} is that month in `currency`. */
   ours: {
