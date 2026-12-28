@@ -7,8 +7,8 @@
     "eyebrow": "Legal",
     "titleA": "Legal notice",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -24,11 +24,11 @@
               ],
               [
                 "Legal form",
-                "{{legalForm}}"
+                "{{#payments}}{{legalForm}}{{/payments}}"
               ],
               [
                 "Share capital",
-                "{{shareCapital}}"
+                "{{#payments}}{{shareCapital}}{{/payments}}"
               ],
               [
                 "Address",
@@ -36,11 +36,11 @@
               ],
               [
                 "Registration",
-                "{{registration}}"
+                "{{#payments}}{{registration}}{{/payments}}"
               ],
               [
                 "VAT",
-                "{{vatNumber}}"
+                "{{#payments}}{{vatNumber}}{{/payments}}"
               ],
               [
                 "E-mail",
@@ -51,6 +51,9 @@
                 "{{phone}}"
               ]
             ]
+          },
+          {
+            "note": "{{^payments}}No plan is on sale today. The seller’s legal form, registration and VAT details will be given here before sales open.{{/payments}}"
           },
           "This English text is a courtesy translation of the French original, which prevails."
         ]
@@ -70,7 +73,7 @@
             "kv": [
               [
                 "Website and interface (Vercel Inc.)",
-                "vercel.com — {{vercelAddress}}. The site’s functions run in the Dublin region (Ireland)."
+                "vercel.com — {{vercelAddress}}. Phone: +1 559 288 7060. The site’s functions run in the Dublin region (Ireland)."
               ],
               [
                 "Database and accounts (Supabase)",
@@ -78,7 +81,7 @@
               ],
               [
                 "Video processing",
-                "Server operated by the publisher, located: {{processingLocation}}. Videos are downloaded, analysed and edited there, and clips are stored there."
+                "Server operated by the publisher, located {{processingLocation}}. Videos are downloaded, analysed and edited there, and clips are stored there."
               ]
             ]
           }
@@ -243,14 +246,17 @@
     "eyebrow": "Legal",
     "titleA": "Terms of sale",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
         "id": "purpose",
         "title": "1. Purpose and seller",
         "blocks": [
+          {
+            "note": "{{^payments}}No plan is on sale today. These terms will apply once sales open; the VAT mention and the mediator will be added first.{{/payments}}"
+          },
           "These terms of sale govern the sale of ClipFactory subscriptions by {{publisherName}} (the “Seller”, see the [legal notice](/en/legal/notice)) to anyone who subscribes, consumer or business (the “Customer”).",
           "They apply to every order placed on www.clipsfactory.app and supplement the [terms of use](/en/legal/terms). Placing an order means accepting them. The Customer is of legal age or has the capacity to contract.",
           "This English text is a courtesy translation of the French original, which prevails."
@@ -267,7 +273,7 @@
         "id": "plans",
         "title": "3. Plans and prices",
         "blocks": [
-          "Prices are in euros, including all taxes (VAT). VAT mention: {{vatNumber}}.",
+          "Prices are in euros, including all taxes (VAT).{{#payments}} VAT mention: {{vatNumber}}.{{/payments}}",
           {
             "table": {
               "head": [
@@ -385,7 +391,7 @@
         "title": "12. Complaints and consumer mediation",
         "blocks": [
           "For any complaint, first write to {{email}}: we reply as soon as possible.",
-          "Under articles L. 611-1 et seq. of the French Consumer Code, a consumer whose dispute is not resolved may use, free of charge, the consumer mediator: {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}."
+          "Under articles L. 611-1 et seq. of the French Consumer Code, a consumer whose dispute is not resolved may use, free of charge, {{#payments}}the consumer mediator: {{mediatorName}}, {{mediatorAddress}}, {{mediatorWebsite}}{{/payments}}{{^payments}}a consumer mediator, whose name and address will be given here before sales open{{/payments}}."
         ]
       },
       {
@@ -413,8 +419,8 @@
     "eyebrow": "Legal",
     "titleA": "Privacy policy",
     "titleB": "",
-    "updated": "Last updated: 27 December 2026",
-    "updatedIso": "2026-12-27",
+    "updated": "Last updated: 28 December 2026",
+    "updatedIso": "2026-12-28",
     "tocLabel": "Contents",
     "sections": [
       {
