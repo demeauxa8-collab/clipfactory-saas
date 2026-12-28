@@ -44,7 +44,7 @@
       },
       "titleA": "Pourquoi mon clip",
       "titleB": "ne perce pas ?",
-      "lead": "Bloqué à 200 vues ? Quelques centaines, c’est courant : sur 11,4 millions de TikTok étudiés par Buffer, la moitié sont restés sous 500 vues environ. Pour savoir quoi changer, ouvre ta courbe de rétention : elle montre la phrase où les gens partent.",
+      "lead": "Bloqué à 200 vues ? Quelques centaines, c’est courant : sur 11,4 millions de TikTok étudiés par Buffer, la moitié sont restés sous 500 vues environ. Pour savoir quoi changer, ouvre ta courbe de rétention : elle montre à quelle seconde les gens partent.",
       "demo": {
         "kind": "curve",
         "title": "Où est-ce que les gens partent ?",
@@ -150,7 +150,7 @@
                 "cut": true
               }
             ],
-            "answer": "Tout est dit, et le clip continue. Arrête-le sur « Il croyait qu’on m’agressait »."
+            "answer": "Tout est dit, et le clip continue. Arrête sur « Il croyait qu’on m’agressait »."
           },
           {
             "id": "tient",
@@ -187,7 +187,7 @@
           "title": "TikTok a-t-il bloqué mon clip ?",
           "blocks": [
             {
-              "p": "Ça se vérifie en une minute. Quand une vidéo ne respecte pas ses règles, TikTok peut l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
+              "p": "Ça se vérifie en une minute. TikTok peut laisser une vidéo en ligne et l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
               "src": [
                 {
                   "label": "Aide TikTok, vidéo écartée",
@@ -205,13 +205,18 @@
               "ol": [
                 "**Ton compte.** Ouvre ton profil. « Inéligible à la recommandation » sous ton pseudo ? Tout ton compte est écarté. Touche l’avis : il montre quelles vidéos, et tu peux contester.",
                 "**Ta vidéo.** Ouvre-la, touche « Plus de données » ou les trois points, puis « Données analytiques ». Un avis ? Touche-le pour lire la raison, et conteste si tu n’es pas d’accord.",
-                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. « Pour toi » est dans la liste ? Alors TikTok propose bien ta vidéo à d’autres que tes abonnés.",
-                "**Ta courbe.** Elle est juste là, sous le nom « Taux de rétention ». C’est elle qui montre quoi changer."
+                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. Une partie vient de « Pour toi » ? Ta vidéo n’est pas bloquée. Presque rien ? Regarde plus bas.",
+                "**Ta courbe.** Elle est juste là, sous le nom « Taux de rétention ». C’est elle qui montre où les gens partent."
               ]
             },
             {
-              "p": "**Rien ne s’affiche ?** Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours.",
+              "p": "**Rien ne s’affiche ?** Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Sans elles, tu ne vois pas non plus si une vidéo est écartée. Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours.",
               "src": [
+                {
+                  "label": "Aide TikTok, vidéo écartée",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/for-you-feed-video-eligibility",
+                  "read": "2026-12-28"
+                },
                 {
                   "label": "Aide TikTok, pas de vues",
                   "href": "https://www.tiktok.com/support/faq_detail?id=7581827173913467448",
@@ -225,13 +230,18 @@
               ]
             },
             {
-              "h3": "Trois cas à part"
+              "h3": "Presque rien ne vient de « Pour toi » ?"
             },
+            "Regarde si tu es dans un de ces quatre cas.",
             {
               "kv": [
                 [
                   "Tu as moins de 16 ans",
                   "Tes vidéos ne passent pas dans « Pour toi », avec ou sans avis. C’est la règle de TikTok, ton clip n’y est pour rien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/youth-safety)"
+                ],
+                [
+                  "Ton compte est privé",
+                  "Seuls les gens que tu as acceptés voient tes vidéos. Ça se règle dans « Paramètres et confidentialité », à la ligne « Compte privé ». [tiktok.com](https://www.tiktok.com/support/faq_detail?id=7543538137926998533)"
                 ],
                 [
                   "Tu postes la vidéo d’un autre",
@@ -243,11 +253,12 @@
                 ]
               ]
             },
+            "Aucun des quatre ? Rien ne dit que tu es bloqué : passe à [ta courbe](#courbe).",
             {
               "h3": "Et la « prison des 200 vues » ?"
             },
             {
-              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. Il écrit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
+              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. L’une d’elles dit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
               "src": [
                 {
                   "label": "TikTok, vidéo non recommandée",
@@ -485,16 +496,11 @@
           "title": "Combien de TikTok poster par jour ?",
           "blocks": [
             {
-              "p": "Pas besoin d’en poster tous les jours : Buffer conseille d’en viser deux à cinq par semaine. TikTok dit de publier plus souvent, sans donner de chiffre. Et pour les Shorts, YouTube écrit qu’aucun rythme minimum n’est nécessaire.",
+              "p": "Pas besoin d’en poster tous les jours : Buffer conseille d’en viser deux à cinq par semaine. Et pour les Shorts, YouTube écrit qu’aucun rythme minimum n’est nécessaire.",
               "src": [
                 {
                   "label": "Buffer, étude du 8 octobre 2025",
                   "href": "https://buffer.com/resources/how-often-should-you-post-on-tiktok/",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "TikTok, le fil « Pour toi »",
-                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
                   "read": "2026-12-28"
                 },
                 {
@@ -504,8 +510,23 @@
                 }
               ]
             },
-            "Le chiffre de Buffer vient de chaque compte comparé à lui-même. Passer d’un TikTok par semaine à deux, voire cinq, donne jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Ensuite, ça monte encore, mais chaque vidéo de plus rapporte moins.",
-            "Dans son tableau, la barre du milieu ne bouge pas : vers 500 vues, quel que soit le rythme. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et ne remplis pas les jours où tu n’en as pas."
+            {
+              "p": "TikTok dit aujourd’hui de publier plus souvent, sans donner de chiffre. En 2020, il écrivait que le nombre de vidéos ne change pas la façon dont elles sont recommandées.",
+              "src": [
+                {
+                  "label": "TikTok, le fil « Pour toi »",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, conseils du 30 juillet 2020 (en anglais)",
+                  "href": "https://newsroom.tiktok.com/5-tips-for-tiktok-creators?lang=en",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Buffer compare chaque compte à lui-même. Chez ceux qui sont passés d’un TikTok par semaine à deux, voire cinq, il a mesuré jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Au-dessus de cinq, ça monte encore, mais de moins en moins vite.",
+            "Dans [son tableau](#200-vues), quel que soit le rythme, la moitié des vidéos restent sous 500 vues environ. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et ne remplis pas les jours où tu n’en as pas."
           ]
         },
         {
