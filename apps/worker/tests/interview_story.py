@@ -133,7 +133,8 @@ class Interview:
                     v + self.draw.gauss(0, 0.6) for v in VOICES[self.speaker(at)])])
             out.append({"start_ms": start * 1000, "end_ms": end * 1000, "frames": frames,
                         "changes": changes, "voice": voice})
-        return {"version": 3, "decoder": "test", "width": 1280, "height": 720, "windows": out}
+        return {"version": 3, "voice_step_ms": 100, "decoder": "test", "width": 1280,
+                "height": 720, "windows": out}
 
 
 def talk():
