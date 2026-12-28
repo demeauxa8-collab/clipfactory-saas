@@ -14,6 +14,7 @@ from app.pipeline.tracks import TimelineRefused, blocks, render_timeline
 from app.pipeline.tracks.blocks import Setting, set_in, spelled
 from app.pipeline.tracks.lettering import BLACK, UNDER, WHITE, YELLOW, font, line, width
 from app.pipeline.tracks.looks import INK, LOOKS, Writing, contrast, palette
+from app.pipeline.tracks.pictures import Source
 from app.pipeline.tracks.texts import Text, draw, seen, text_layer, written
 from app.pipeline.tracks.timeline import read_timeline
 from tests.tracks_source import FPS, clip, frames_of, make_source, picture
@@ -464,6 +465,134 @@ def test_a_title_and_a_count_at_once_leave_the_eyes_of_the_face(look):
     texts = [text for text in there(things, timeline, 20) if text.kind != "caption"]
     # Under a title, the engine keeps the eyes at 0.43 of the height.
     assert len(texts) == 2 and max(box(text)[1] for text in texts) < 0.36 * HEIGHT
+
+
+# --- what is written at the top stays off the faces ----------------------------------------------
+
+
+def face(brows, chin, *, after=0, until=3000):
+    """A face in a picture that takes the whole height of its source, in pixels of the screen, as
+    often as somebody looks."""
+    mouth = chin - (chin - brows) / 5
+    return [[ms, brows / HEIGHT, mouth / HEIGHT, chin / HEIGHT] for ms in range(after, until, 200)]
+
+
+# Where a title is usually written, and under it.
+HIGH, LOW = face(290, 705), face(640, 1190)
+WORDS = saying("elle a repeint tout le gymnase en bleu".split(), each=250)
+
+
+def titled(look, *pictures, until=2000, **tracks):
+    """A clip with a title, and its texts on each of its frames, by kind."""
+    ends = pictures[-1]["until"] if pictures else 2000
+    timeline, things = dressed(
+        look, ends, pictures or None, bands=[TITLE | {"until": min(until, ends)}],
+        **{"captions": WORDS, **tracks})
+    return timeline, things, [{text.kind: text for text in there(things, timeline, frame)}
+                              for frame in range(timeline.frames)]
+
+
+def title_of(look, *pictures, **more) -> Text:
+    """The title of a clip, which has only one place."""
+    (title,) = {texts["title"] for texts in titled(look, *pictures, **more)[2] if "title" in texts}
+    return title
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_would_be_on_a_face_goes_under_the_chin(look):
+    _, _, frames = titled(look, picture(0, 2000, 0, faces=HIGH))
+    for texts in frames:
+        title = texts["title"]
+        assert box(title)[0] > 705 and clear(title) and title.setting.size >= 44
+        assert box(texts.get("caption", title))[0] - box(title)[1] >= 20 or len(texts) == 1
+    assert len({texts["title"].y for texts in frames}) == 1
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_would_touch_the_eyebrows_goes_up_or_gets_smaller(look):
+    brows = box(title_of(look))[1] - 30
+    title = title_of(look, picture(0, 2000, 0, faces=face(brows, 1194)))
+    assert 250 <= box(title)[0] and box(title)[1] <= brows and title.setting.size >= 44
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_would_rather_be_on_a_chin_than_on_eyes(look):
+    """When a face leaves no room above it nor under it."""
+    title = title_of(look, picture(0, 2000, 0, faces=face(290, 1200)))
+    assert box(title)[0] >= 1018 and box(title)[1] <= 1300
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_that_is_on_no_face_does_not_move(look):
+    """Pixel for pixel. An eyebrow under its very edge is no face covered, and a face that comes
+    once it has left never was."""
+    timeline, things, _ = titled(look, until=1000)
+    usual = on_screen(things, timeline, 20)
+    edge = box(title_of(look, until=1000))[1]
+    leaves = face(640, 1190, until=1500) + face(290, 705, after=1500)
+    for faces in (LOW, face(edge - 8, 1190), leaves):
+        timeline, things, _ = titled(look, picture(0, 2000, 0, faces=faces), until=1000)
+        assert same(on_screen(things, timeline, 20), usual)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_has_one_place_for_as_long_as_it_lasts(look):
+    """Off every face that comes under it: of somebody who leans, or of the next picture."""
+    leans = [*face(640, 1000, until=700), *face(500, 860, after=700, until=1300),
+             *face(290, 705, after=1300)]
+    cut = [picture(0, 900, 0, faces=face(640, 1000)), picture(900, 2000, 0, faces=HIGH)]
+    for pictures in ([picture(0, 2000, 0, faces=leans)], cut):
+        assert box(title_of(look, *pictures))[0] >= 1000
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_knows_where_a_picture_that_moves_shows_a_face(look):
+    """A push, a punch, half the speed, a still."""
+    usual = box(title_of(look))
+    under = face(usual[1] + 20, 1000)
+    rises = [*face(usual[1] + 20, 1000, until=1200), *face(290, 705, after=1200)]
+
+    def moved(faces, **gesture):
+        return box(title_of(look, picture(0, 2000, 0, faces=faces, **gesture))) != usual
+
+    assert not moved(under) and moved(under, zoom_to=1.3) and moved(under, punch=0.3)
+    # At half the speed, what the source shows after 1.2 s comes after the title.
+    assert moved(rises) and not moved(rises, speed=0.5) and not moved(rises, freeze=True)
+
+
+def test_a_picture_that_does_not_fill_the_screen_has_its_faces_where_it_lies():
+    """The whole of a 4:3 source, over its own ground, takes 810 pixels in the middle."""
+    line = read_timeline(clip(2000, picture(0, 2000, 0, crop=[0.5, 0.5, 0.1],
+                                            faces=[[0, 0.02, 0.2, 0.3]]), bands=[TITLE]))
+    (usual,), (title,) = written(line), written(line, Source("", 1440, 1080, 10, "bt709"))
+    assert box(usual) == (430, 584) and box(title)[1] <= 555 + 0.02 * 810
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_a_title_leaves_with_the_last_picture_that_has_room_for_it(look):
+    """A quarter of a second early is better than on a mouth, unless nobody had time to read it:
+    then it is off the face that is there the longest."""
+    def cut(at):
+        return (picture(0, at, 0, faces=face(290, 1000)),
+                picture(at, 3000, 0, faces=face(290, 1290)))
+
+    for at, leaves in ((2520, 63), (1800, 70)):
+        _, _, frames = titled(look, *cut(at), until=2800)
+        assert [frame for frame, texts in enumerate(frames) if "title" in texts] == [*range(leaves)]
+        assert box(title_of(look, *cut(at), until=2800))[0] >= 1000
+
+
+@pytest.mark.parametrize("brows", [290, 380, 450, 540])
+@pytest.mark.parametrize("look", DRESSED)
+def test_a_title_and_a_count_are_both_off_the_face(look, brows):
+    """The count does not follow the title under the chin when there is room at the top."""
+    texts = titled(look, picture(0, 2000, 0, faces=face(brows, 800)),
+                   captions=[*WORDS, COUNT])[2][20]
+    title, count = (box(texts[kind]) for kind in ("title", "count"))
+    for top, bottom in (title, count):
+        assert 250 <= top and (bottom <= brows + 12 or top >= 800)
+    assert max(count[0] - title[1], title[0] - count[1]) >= 20
+    assert texts["title"].setting.size >= 44 and texts["count"].setting.size >= 60
 
 
 @pytest.mark.parametrize("accent", [None, "#2B2BD8"])

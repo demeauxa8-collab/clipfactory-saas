@@ -17,8 +17,8 @@ from typing import Any
 from ..tracks import looks
 from ..wording import is_weak_word
 from .cut import Cut
-from .dress import Dress, Picture, View, card_times, shown
-from .material import FRAME, SIZES, Crop, Face, Material, Part, Row, Shot, held
+from .dress import STRIP_SECONDS, Dress, Picture, View, card_times, shown
+from .material import FRAME, SIZES, Crop, Face, Material, Part, Row, Seen, Shot, held
 from .voice import Spoken, Voice
 
 FPS = 25
@@ -26,6 +26,7 @@ PUSH = 1.10
 PUNCH = 0.07
 JUMP = 1.08  # a cut inside a sentence changes the size a little: it looks meant
 SLOWEST = 0.6  # a silent face can be slowed down to last longer
+GLANCE = 0.2  # seconds: somebody looked where the faces are at least this often
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
 SAME_CUT = 5  # frames: a picture that changes this near a cut of the voice changes on it
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
@@ -281,6 +282,33 @@ class _Bank:
         return face, start, speed
 
 
+def one_place(dress: Dress) -> Dress:
+    """The strip lies above one face or between two, and stays there: under it, no picture asks for
+    the other place. It leaves with the pictures it came with, when there was time to read it. Too
+    early for that, a second face is first seen alone, then beside the first once the strip has
+    left; and a clip that opens on two for a blink opens on one."""
+    leaves, opening = dress.strip_until, dress.pictures[0]
+    # nearer the end of the strip than this, a cut takes it along
+    under = [p for p in dress.pictures if p.at < leaves - SAME_CUT / FPS]
+    turn = next((p.at for p in under if bool(p.below) != bool(opening.below)), None)
+    if turn is None:
+        return dress
+    if turn >= (STRIP_SECONDS[0] / 2 if opening.below else STRIP_SECONDS[0]):
+        return replace(dress, strip_until=turn)
+    pictures = []
+    for picture in dress.pictures:
+        if picture not in under or not picture.below:
+            pictures.append(picture)
+        elif opening.below:
+            pictures.append(replace(picture, below=None))
+        else:
+            ends = leaves if picture.until - leaves > SHORT_FRAMES / FPS else picture.until
+            pictures.append(replace(picture, until=ends, view=picture.below, below=None))
+            if ends < picture.until:
+                pictures.append(replace(picture, at=ends, enter="cut"))
+    return replace(dress, pictures=pictures)
+
+
 def _pictures(
     m: Material, voice: Voice, dress: Dress, faces: Sequence[Face], frames: int
 ) -> list[dict[str, Any]]:
@@ -383,6 +411,37 @@ def _track(
     return out
 
 
+def _in_frame(faces: Sequence[Seen], x: float, width: float) -> list[Seen]:
+    """The faces a frame shows, without those that are far behind the largest, or on a jumper."""
+
+    def shown_enough(face: Seen) -> bool:
+        inside = min(face.right, x + width / 2) - max(face.left, x - width / 2)
+        return inside > 0.25 * (face.right - face.left)
+
+    there = [face for face in faces if shown_enough(face)]
+    tall = max((face.chin - face.brows for face in there), default=0.0)
+    return [face for face in there if face.chin - face.brows >= tall / 2]
+
+
+def _faces(
+    m: Material, start: float, end: float, x: float, width: float
+) -> list[tuple[float, ...]]:
+    """Where the faces of a view are while it is shown, for nothing to be written on them: their
+    eyebrows, their mouth and their chin. `x` and `width`: the frame, in shares of the picture. A
+    still, or a blink, has those of the nearest instant of its shot."""
+    instants, shot = m.seen_between(start, end), m.shot_at(start)
+    if not instants and shot:
+        around = m.seen_between(max(shot.start, start - GLANCE), min(shot.end, end + GLANCE))
+        instants = sorted(around, key=lambda faces: abs(faces[0].at - start))[:1]
+    out = []
+    for faces in instants:
+        if there := _in_frame(faces, x, width):
+            edges = min(f.brows for f in there), max(f.mouth for f in there), max(
+                f.chin for f in there)
+            out.append((max(0, ms(faces[0].at - start)), *(min(1.0, max(0.0, y)) for y in edges)))
+    return out
+
+
 def _move(crop: Crop, scale: float, start: float, end: float, widest: float) -> tuple[float, float]:
     """The zoom at both ends of a move. A move that would come too close steps back as a whole: cut
     short, it would stop dead before its picture does. `widest`: its furthest point, in any part."""
@@ -439,6 +498,7 @@ def _one(
             )
             scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0)
             zoom, zoom_end = _move(crop, scale, grow(a), grow(b), widest)
+            faces = _faces(m, source, until, crop.x, room[0] / zoom)
             views.append(
                 {
                     "from": ms(source),
@@ -448,6 +508,7 @@ def _one(
                     "freeze": part["freeze"],
                     **({"mirror": True} if part["view"].mirror else {}),
                     **({"writing": True} if part["rows"] else {}),
+                    **({"faces": faces} if faces else {}),
                 }
             )
         entry = {
@@ -615,20 +676,20 @@ def _placed(
 
 
 def _strip_leaves(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> int:
+    """At the latest with the pictures it came with: it never jumps from a place to another."""
     if not cut.strip:
         return 0
-    return _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+    leaves = _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+    divided = bool(pictures[0]["stack"])
+    return min(leaves, next((p["at"] for p in pictures if bool(p["stack"]) != divided), leaves))
 
 
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The strip, wherever the eyes are not: it parts two faces, it lies above one."""
+    """The strip, where the eyes are not: it parts two faces, it lies above one."""
     leaves = _strip_leaves(cut, dress, pictures)
-    runs = _runs(pictures, lambda p: STACK_STRIP_Y if p["stack"] else STRIP_Y)
-    return [
-        {"at": at, "until": min(until, leaves), "text": cut.strip, "y": y, "bare": False}
-        for at, until, y in runs
-        if at < leaves
-    ]
+    y = STACK_STRIP_Y if pictures[0]["stack"] else STRIP_Y
+    band = {"at": 0, "until": leaves, "text": cut.strip, "y": y, "bare": False}
+    return [band] if leaves else []
 
 
 def _counter(
@@ -755,7 +816,7 @@ def build(
 ) -> dict[str, Any]:
     """`music`: the beat, as music.py laid it. `look`: how its owner wants it written, if they
     said."""
-    voice = cut.voice
+    voice, dress = cut.voice, one_place(dress)
     frames = math.ceil(voice.duration * FPS - 1e-6)
     duration = frames / FPS
     pictures = _pictures(m, voice, dress, faces, frames)

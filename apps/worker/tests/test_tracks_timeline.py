@@ -59,6 +59,11 @@ def put(path: str, value):
     (put("pictures.0.look", "sepia"), "unknown_look", "pictures[0].look"),
     (put("pictures.0.enter", "spin"), "unknown_enter", "pictures[0].enter"),
     (put("pictures.0.zoomto", 1.1), "unknown_field", "pictures[0].zoomto"),
+    (put("pictures.0.faces", [[0, 0.4, 0.3, 0.5]]), "not_a_face", "pictures[0].faces"),
+    (put("pictures.0.faces", [[0, 0.3, 0.5]]), "not_a_face", "pictures[0].faces"),
+    (put("pictures.0.faces", [[0, 0.3, 0.4, 1.5]]), "not_a_face", "pictures[0].faces"),
+    (put("pictures.0.faces", [[-40, 0.3, 0.4, 0.5]]), "not_a_face", "pictures[0].faces"),
+    (put("pictures.0.faces", {"0": 0.3}), "not_a_face", "pictures[0].faces"),
     (put("pictures.0.stack", [picture(0, 0, 0)]), "unknown_field", "pictures[0].stack[0].at"),
     (put("pictures", []), "no_picture", "pictures"),
     (put("voice", []), "no_voice", "voice"),
@@ -200,6 +205,17 @@ def test_two_views_fill_the_screen_together():
     raw = copy.deepcopy(GOOD)
     stack(0.6, 0.4)(raw)
     assert [view.share for view in read_timeline(raw).pictures[1].views] == [0.6, 0.4]
+
+
+def test_a_view_says_where_its_faces_are_each_time_somebody_looked():
+    raw = copy.deepcopy(GOOD)
+    raw["pictures"][0]["faces"] = [[0, 0.2, 0.4, 0.5], [160, 0.21, 0.41, 0.51]]
+    raw["pictures"][1]["stack"] = [
+        {"from": 5000, "crop": [0.3, 0.5, 2], "faces": [[0, 0, 0.9, 1]]},
+        {"from": 5000, "crop": [0.7, 0.5, 2]}]
+    alone, divided = read_timeline(raw).pictures
+    assert alone.views[0].faces == ((0, 0.2, 0.4, 0.5), (160, 0.21, 0.41, 0.51))
+    assert [view.faces for view in divided.views] == [((0, 0.0, 0.9, 1.0),), ()]
 
 
 def test_every_fault_is_told_at_once():

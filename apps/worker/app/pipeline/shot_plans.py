@@ -42,6 +42,7 @@ from .shot_reading import (
     Reading,
     Span,
     closed_eyes,
+    edges_of,
     heads_of,
     letter,
     measure,
@@ -250,6 +251,11 @@ class _Map:
                         sitter.faces, self.reading.aspect, self.reading.pixels))
         return {name: sorted(spans) for name, spans in out.items() if spans}
 
+    def faces(self) -> list[list[float]]:
+        """Every face of every picture that was looked at, whoever it is: a photo has some too."""
+        return [[_seconds(sample.ms), *(round(edge, 4) for edge in edges_of(face))]
+                for view in self.reading.views for sample in view.samples for face in sample.faces]
+
 
 def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
     """The map, in the shape the editor reads."""
@@ -261,6 +267,7 @@ def write_plans(reading: Reading, named: Named) -> dict[str, Any]:
         "turns": [list(turn) for turn in page.turns],
         "doubts": [[_seconds(start), _seconds(end)] for start, end in reading.doubts],
         "closed": page.closed(),
+        "faces": page.faces(),
         "persons": persons_of(reading, page.names, page.writing, page.scenes),
     }
 
@@ -426,6 +433,8 @@ async def read_plans(
       frame, by size; ``ecrit`` and ``ecritures``, the writing (shot_writing.py).
     - ``turns``: [from, to, who]. ``doubts``: [from, to], when it is not clear who speaks.
       ``closed``: {who: [[from, to]]}, their eyes. ``persons``: see ``shot_people.persons_of``.
+    - ``faces``: every face, each time somebody looked: [when, left, right, top of the hair, top
+      of the eyebrows, bottom of the mouth, chin].
 
     "personne 1" is the one who speaks the most, "les deux" several people, "?" a face or a voice
     nobody knows. A camera that films one person gives the values themselves, a camera that films

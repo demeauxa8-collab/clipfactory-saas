@@ -8,7 +8,7 @@ import asyncio
 import gzip
 import json
 import os
-from itertools import pairwise
+from itertools import chain, groupby, pairwise
 from types import SimpleNamespace
 
 import pytest
@@ -16,8 +16,9 @@ from interview_story import CAMERAS, HOST, Interview, made, talk
 from structlog.testing import capture_logs
 
 from app.pipeline import shot_plans
+from app.pipeline.face_map import Face
 from app.pipeline.shot_plans import read_plans
-from app.pipeline.shot_reading import BOTH, letter
+from app.pipeline.shot_reading import BOTH, edges_of, letter
 
 
 def test_the_map_of_an_interview_nobody_named(tmp_path):
@@ -89,6 +90,37 @@ def test_the_sun_that_moves_does_not_make_a_new_camera(tmp_path):
     show = talk()
     show.sun = 35.0
     assert set(made(show, tmp_path)["cameras"]) == {"A", "B", "C", "T"}
+
+
+def test_every_face_is_said_each_time_somebody_looked(tmp_path):
+    """Two in front of the wide camera, whoever speaks, from the hair down to the chin."""
+    show = talk()
+    plans = made(show, tmp_path)
+    instants = {at: [row[1:] for row in rows]
+                for at, rows in groupby(plans["faces"], lambda row: row[0])}
+    assert len(instants) > 5 * show.lasts, "several times a second"
+    for shot in plans["shots"]:
+        for at in (at for at in instants if shot["from"] + 0.1 < at < shot["to"] - 0.1):
+            if shot["camera"] != "T":
+                assert len(instants[at]) == (2 if shot["camera"] == "C" else 1)
+    for left, right, crown, brows, mouth, chin in chain(*instants.values()):
+        assert 0 < left < right < 1 and 0 < crown < brows < mouth < chin < 1
+    host, guest = sorted(instants[80.0])
+    assert host[0] < 0.25 < host[1] and guest[0] < 0.75 < guest[1]
+
+
+@pytest.mark.parametrize("measured", [
+    {},
+    {"brows": ((0.42, 0.33), (0.55, 0.32)), "lips": ((0.45, 0.62), (0.5, 0.66)), "chin": 0.72},
+    {"brows": ((0.42, 0.33),), "lips": ((0.45, 0.62), (0.5, 0.76)), "chin": 0.72},  # it yawns
+    {"brows": ((0.42, 0.68),), "lips": ((0.45, 0.35), (0.5, 0.31)), "chin": 0.3},  # head down
+])
+def test_a_face_goes_from_the_eyebrows_to_the_chin_whatever_was_measured(measured):
+    left, right, crown, brows, mouth, chin = edges_of(Face(0.4, 0.3, 0.2, 0.4, **measured))
+    points = [y for name in ("brows", "lips") for _, y in measured.get(name, ())]
+    assert (left, right) == pytest.approx((0.4, 0.6))
+    assert crown <= brows < mouth <= chin and brows < 0.35 and mouth > 0.6
+    assert all(brows < y <= mouth for y in points)
 
 
 def test_closed_eyes_are_said_with_their_moment(tmp_path):

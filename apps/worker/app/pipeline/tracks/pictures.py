@@ -57,6 +57,12 @@ class Source:
     matrix: str               # how its colours are written: bt709, smpte170m, bt2020nc
 
 
+# The shape of nearly every source, for whoever has none at hand.
+WIDE = Source("", 1920, 1080, 0.0, "bt709")
+# A face that nobody saw for longer than this is not there any more.
+_UNSEEN_MS = 400
+
+
 async def read_source(path: str, *, ffprobe_bin: str) -> Source:
     """What the pictures need to know about the file: its size as it is seen, not as stored."""
     _, out, errors = await _run([
@@ -115,6 +121,26 @@ def _closer(end: float, punch: float, frame: float, frames: int) -> float:
     if punch and frame < PUNCH_FRAMES:
         value *= 1 + punch * (1 - frame / PUNCH_FRAMES) ** 3
     return value
+
+
+def faces_on(
+    source: Source, picture: Picture, frame: int, fps: int,
+) -> list[tuple[float, float, float]]:
+    """Where the faces are on a frame of the clip, in pixels of the screen: their eyebrows, their
+    mouth and their chin."""
+    found, top, n = [], 0, frame - picture.first
+    for view, tall in zip(picture.views, _heights(picture), strict=True):
+        after = 0.0 if view.freeze else 1000 * n / fps * view.speed
+        at, *face = min(view.faces, key=lambda seen: abs(seen[0] - after), default=(math.inf,))
+        if abs(at - after) <= _UNSEEN_MS:
+            closer = _closer(_ends_at(source, view, tall), picture.punch, n, picture.frames)
+            _, y, _, high = frame_box(source, view, tall, closer)
+            brows, mouth, chin = (min(tall, max(0.0, (height * source.height - y) / high * tall))
+                                  for height in face)
+            if brows < chin:
+                found.append((top + brows, top + mouth, top + chin))
+        top += tall
+    return found
 
 
 def _number(value: float) -> str:

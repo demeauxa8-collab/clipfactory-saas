@@ -11,7 +11,7 @@ from app.pipeline.v4 import dress as dressing
 from app.pipeline.v4 import timeline
 from app.pipeline.v4.cut import Cut
 from app.pipeline.v4.ideas import Idea
-from app.pipeline.v4.material import FRAME, SIZES, Face, Row, frame, shot_from
+from app.pipeline.v4.material import FRAME, SIZES, Face, Row, Seen, frame, shot_from
 from app.pipeline.v4.voice import Piece, lay
 
 M = material()
@@ -296,17 +296,27 @@ def split(at, **more):
     return picture(at, **{"with": picture(1, "R1", who="Bastien"), **more})
 
 
-def test_the_strip_never_lies_on_the_eyes():
-    """Between two faces on a divided screen, above them on a single one: it follows the picture."""
-    asked = plain(strip_until="10")
-    asked["pictures"][1] = split(7)
-    line, first = built(asked), built(asked)["pictures"][0]
-    leaves = timeline._frame(dressed(asked).strip_until) / timeline.FPS
-    assert [band["y"] for band in line["bands"]] == [timeline.STRIP_Y, timeline.STACK_STRIP_Y]
-    assert [(band["at"], band["until"]) for band in line["bands"]] == [
-        (0, first["until"]),
-        (first["until"], timeline.ms(leaves)),
-    ]
+@pytest.mark.parametrize(("strip_until", "opening", "leaves", "divided"), [
+    # it leaves with the pictures it came with, once there was time to read it
+    ("10", [picture(1), split(7), picture(13)], 3000, [False, True, False]),
+    ("10", [split(1), picture(7), picture(13)], 3000, [True, False, False]),
+    # too early for that, the second face is seen alone until it has left
+    ("6", [picture(1), split(4), picture(8)], 2480, [False, False, True, False]),
+    ("8", [picture(1), split(4), picture(8)], 3520, [False, False, False]),
+    # and nobody has seen two faces in a blink
+    ("10", [split(1), picture(2), picture(8)], 4480, [False, False, False]),
+])
+def test_the_strip_has_one_place_and_never_lies_on_the_eyes(
+        strip_until, opening, leaves, divided):
+    """Between two faces on a divided screen, above them on a single one, and it does not jump from
+    one to the other."""
+    line = built(plain(strip_until=strip_until, pictures=[*opening, *plain()["pictures"][3:]]))
+    (band,) = line["bands"]
+    assert (band["at"], band["until"]) == (0, leaves)
+    assert band["y"] == (timeline.STACK_STRIP_Y if divided[0] else timeline.STRIP_Y)
+    screens = [bool(p["stack"]) for p in line["pictures"] if not p["at"] or p["enter"] == "cut"]
+    assert screens[: len(divided)] == divided and timeline.faults(line) == []
+    assert {bool(p["stack"]) for p in line["pictures"] if p["at"] < leaves} == {divided[0]}
 
 
 def test_the_strip_leaves_on_the_cut_beside_it():
@@ -389,6 +399,41 @@ def test_a_divided_screen_opens_the_clip_or_waits_for_the_strip_to_leave():
     assert not told("7", split(1), picture(7, size="close"))
     assert not told("7+0.1", split(1), picture(7, size="close"))
     assert not told("7", picture(1), split(7))
+
+
+def looked(*faces):
+    """The same source, where somebody looked for faces five times a second. A face: its left, its
+    right, its eyebrows, its mouth and its chin."""
+    return replace(M, seen=[
+        Seen(n / 5, left, right, brows - 0.1, brows, mouth, chin)
+        for n in range(300)
+        for left, right, brows, mouth, chin in faces
+    ])
+
+
+def test_a_picture_says_where_its_faces_are_for_nothing_to_be_written_on_them():
+    """Each time somebody looked, from its first frame on."""
+    odile, bastien = (0.42, 0.5, 0.3, 0.45, 0.5), (0.52, 0.6, 0.35, 0.5, 0.56)
+    away, at_the_back = (0.0, 0.1, 0.2, 0.3, 0.35), (0.57, 0.6, 0.1, 0.15, 0.17)
+
+    def told(*faces, **asked):
+        m = looked(*faces)
+        found = dressed(plain(**asked))
+        return timeline.build(m, CUT, found, m.faces)["pictures"]
+
+    first, second, *_ = told(odile, away, at_the_back)
+    each = [(ms, 0.3, 0.45, 0.5) for ms in range(0, 3000, 200)]
+    assert (first["at"], first["until"], second["from"]) == (0, 3000, 3000)
+    assert first["faces"] == second["faces"] == each
+    # The highest eyebrows and the lowest mouth and chin, when there are two.
+    assert told(odile, bastien)[0]["faces"][0] == (0, 0.3, 0.5, 0.56)
+    # Each half of a divided screen has its own, and a still has one instant.
+    [divided, *_] = told(odile, pictures=[split(1), *plain()["pictures"][1:]])
+    assert [view["faces"][0] for view in divided["stack"]] == [each[0]] * 2
+    [still, *_] = told(odile, pictures=[picture(1, freeze=True), *plain()["pictures"][1:]])
+    assert still["freeze"] and still["faces"] == each[:1]
+    # Nobody there, or nobody who looked: nothing is said.
+    assert "faces" not in told(away)[0] and "faces" not in told()[0]
 
 
 def test_one_person_is_never_on_both_halves_of_the_screen():

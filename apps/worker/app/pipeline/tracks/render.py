@@ -98,7 +98,7 @@ async def render_timeline(
         (pieces, notes), (mix, loudness), texts = await together(
             timed("pictures", _pictures(line, seen, folder, own_cameras=own_cameras, **bins)),
             timed("sound", _sound(line, voice_source or source, folder, **bins)),
-            timed("texts", _texts(line, folder)),
+            timed("texts", _texts(line, seen, folder)),
         )
         part = f"{out_path}.part.mp4"
         try:
@@ -219,12 +219,12 @@ async def _pictures(
     return pieces, notes
 
 
-async def _texts(line: Timeline, folder: str) -> list[tuple[str, int]]:
+async def _texts(line: Timeline, source: Source, folder: str) -> list[tuple[str, int]]:
     """Drawn in a thread. Nobody can interrupt it: it is asked to stop, and waited for, or it
     would still write in the folder while it is deleted."""
     stop = threading.Event()
     drawing = asyncio.get_running_loop().run_in_executor(
-        None, text_layer, line, folder, stop.is_set)
+        None, text_layer, line, folder, stop.is_set, source)
     try:
         return await asyncio.shield(drawing)
     except asyncio.CancelledError as first:

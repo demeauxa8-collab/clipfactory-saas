@@ -37,6 +37,10 @@ def test_the_measures_become_what_the_editor_reads(plans):
     assert {face.scene for face in m.faces} == {m.shot_at(5.0).scene} != {None}
     assert all(face.crop.most >= face.crop.zoom and face.eyes for face in m.faces)
     assert [(s.what, s.silent) for s in m.sounds] == [("un silence", True), ("un rire", False)]
+    assert len(m.seen) == len(plans["faces"]) > 0
+    for (face,) in m.seen_between(5.0, 6.0):  # one person, whom the frame is around
+        assert 5.0 <= face.at <= 6.0 and face.left < shot.crops[ONE]["close"].x < face.right
+        assert face.crown < face.brows < face.mouth < face.chin
     assert m.units and m.gaps.seconds(0) >= 0
 
 
