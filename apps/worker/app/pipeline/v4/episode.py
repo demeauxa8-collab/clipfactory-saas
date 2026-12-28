@@ -20,7 +20,7 @@ from ..word_clock import true_clock
 from .asking import together
 from .campaign import Campaign
 from .loudness import Gaps, Loudness
-from .material import Face, Heard, Material, frame, shot_from
+from .material import Face, Heard, Material, Seen, frame, shot_from
 
 UNSURE = 0.35  # under this, the transcription itself doubts of its word
 STILL = 0.8  # seconds of lips that do not move in a shot: less is a breath between two words
@@ -83,6 +83,7 @@ def lay_out(
         sounds=sorted((_heard(raw) for raw in sounds), key=lambda s: s.start),
         cameras={name: camera.get("what", name) for name, camera in cameras.items()},
         turns=[(start, end, who) for start, end, who in plans["turns"]],
+        seen=sorted(Seen(*face) for face in plans["faces"]),
     )
 
 

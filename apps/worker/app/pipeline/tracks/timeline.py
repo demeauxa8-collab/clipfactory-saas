@@ -22,6 +22,10 @@ from . import looks
 WIDTH, HEIGHT = 1080, 1920
 LONGEST_CLIP_MS = 180_000
 
+# A face at an instant: milliseconds of the source after ``from``, then the top of the eyebrows,
+# the bottom of the mouth and the chin, in shares of its height. With several faces, the highest
+# eyebrows and the lowest chin.
+FaceAt = tuple[int, float, float, float]
 Tone = Literal["phone"]
 Look = Literal["none", "bw", "alarm"]
 Ground = Literal["black", "face"]
@@ -90,6 +94,7 @@ class View:
     share: float = 1.0        # of the height of the screen
     mirror: bool = False      # left for right, once it is framed
     writing: bool = False     # something can be read in it: it is never mirrored
+    faces: tuple[FaceAt, ...] = ()    # each time somebody looked; empty when nobody did
 
 
 @dataclass(frozen=True)
@@ -377,7 +382,20 @@ def _view(fields: _Fields, *, share: bool = False) -> View:
         share=fields.number("share", 0.2, 0.8, 0.5) if share else 1.0,
         mirror=fields.flag("mirror"),
         writing=fields.flag("writing"),
+        faces=_faces(fields),
     )
+
+
+def _faces(fields: _Fields) -> tuple[FaceAt, ...]:
+    rows = fields.take("faces", ())
+    if not (isinstance(rows, Sequence) and all(
+            isinstance(row, Sequence) and len(row) == 4
+            and all(type(value) in (int, float) for value in row)
+            and 0 <= row[0] <= 4 * LONGEST_CLIP_MS and 0 <= row[1] <= row[2] <= row[3] <= 1
+            for row in rows)):
+        fields.fail("not_a_face", "its time, its eyebrows, its mouth and its chin", "faces")
+        return ()
+    return tuple((round(row[0]), *map(float, row[1:])) for row in rows)
 
 
 def read_timeline(raw: object) -> Timeline:

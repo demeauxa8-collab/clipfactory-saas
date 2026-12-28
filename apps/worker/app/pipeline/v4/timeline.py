@@ -14,11 +14,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ..shot_frames import Extent, Head, frames
+from ..shot_frames import Picture as Source
+from ..shot_frames import titled as with_title
 from ..tracks import looks
 from ..wording import is_weak_word
 from .cut import Cut
-from .dress import Dress, Picture, View, card_times, shown
-from .material import FRAME, SIZES, Crop, Face, Material, Part, Row, Shot, held
+from .dress import STRIP_SECONDS, Dress, Picture, View, card_times, shown
+from .material import FRAME, SIZES, Crop, Face, Material, Part, Row, Seen, Shot, frame, held
 from .voice import Spoken, Voice
 
 FPS = 25
@@ -26,6 +29,15 @@ PUSH = 1.10
 PUNCH = 0.07
 JUMP = 1.08  # a cut inside a sentence changes the size a little: it looks meant
 SLOWEST = 0.6  # a silent face can be slowed down to last longer
+GLANCE = 0.2  # seconds: somebody looked where the faces are at least this often
+# In a frame of the map a face is this tall at least, from the eyebrows to the chin: a smaller one
+# goes by, or hangs on a wall. Somebody who moves has a side of the face out for a moment, and an
+# ear all along: a face is cut when a third of it is out, during the whole picture.
+MAIN_FACE, CUT_FACE = 0.12, 1 / 3
+AWHILE = 1.0  # seconds looked at: a head that is turned, or not seen, is there again before
+BARE = 1.25  # any closer, a picture without a face is only blurred
+EYES = 0.12  # where the eyes are, from the eyebrows to the chin
+PHOTO = Source(16 / 9, 720)  # a photo has no more detail than this, whatever the video has
 SHORT_FRAMES = 11  # under this, a camera change nobody asked for reads as a mistake
 SAME_CUT = 5  # frames: a picture that changes this near a cut of the voice changes on it
 STACK_ZOOM = 1.25  # half a screen shows a face half as big
@@ -281,6 +293,33 @@ class _Bank:
         return face, start, speed
 
 
+def one_place(dress: Dress) -> Dress:
+    """The strip lies above one face or between two, and stays there: under it, no picture asks for
+    the other place. It leaves with the pictures it came with, when there was time to read it. Too
+    early for that, a second face is first seen alone, then beside the first once the strip has
+    left; and a clip that opens on two for a blink opens on one."""
+    leaves, opening = dress.strip_until, dress.pictures[0]
+    # nearer the end of the strip than this, a cut takes it along
+    under = [p for p in dress.pictures if p.at < leaves - SAME_CUT / FPS]
+    turn = next((p.at for p in under if bool(p.below) != bool(opening.below)), None)
+    if turn is None:
+        return dress
+    if turn >= (STRIP_SECONDS[0] / 2 if opening.below else STRIP_SECONDS[0]):
+        return replace(dress, strip_until=turn)
+    pictures = []
+    for picture in dress.pictures:
+        if picture not in under or not picture.below:
+            pictures.append(picture)
+        elif opening.below:
+            pictures.append(replace(picture, below=None))
+        else:
+            ends = leaves if picture.until - leaves > SHORT_FRAMES / FPS else picture.until
+            pictures.append(replace(picture, until=ends, view=picture.below, below=None))
+            if ends < picture.until:
+                pictures.append(replace(picture, at=ends, enter="cut"))
+    return replace(dress, pictures=pictures)
+
+
 def _pictures(
     m: Material, voice: Voice, dress: Dress, faces: Sequence[Face], frames: int
 ) -> list[dict[str, Any]]:
@@ -361,6 +400,9 @@ def _track(
         elif before is not None and piece.shot is not before.shot:
             jump = 0
         before = piece
+        if freeze and out:  # the voice goes on under other cameras: a still stays what it was
+            out.append({**out[0], "first": piece.first, "last": piece.last, "jump": jump})
+            continue
         seen = replace(view, who=shown(piece.shot, view.who))
         # as long as the voice runs: a picture that is held keeps the frame it had
         run = voice.runs[piece.run]
@@ -370,7 +412,7 @@ def _track(
                 {
                     "first": part.first,
                     "last": part.last,
-                    "source": out[0]["source"] if freeze and out else part.source / FPS,
+                    "source": part.source / FPS,
                     "speed": 1.0,
                     "freeze": freeze or part.frozen,
                     "view": seen,
@@ -380,6 +422,89 @@ def _track(
                     "jump": jump,
                 }
             )
+    return out
+
+
+def _checked(
+    m: Material, part: dict[str, Any], crop: Crop, start: float, end: float, share: float,
+    titled: bool,
+) -> Crop:
+    """The frame of a stretch of a shot, unless the faces seen there say that it was made for
+    another picture: a photo slid into the shot, and from the first instant to the last the frame
+    cuts its face, or shows what is beside it. That face then has a frame of its own; or the whole
+    picture is shown, when the face is wider than a frame or comes with something to read. Where
+    nobody has a face there is nothing to come close to: the picture takes the height of the
+    screen. `share`: of the width of the picture, what a frame takes at zoom 1."""
+    shot, late = part["shot"], max(GLANCE, (AWHILE - (end - start)) / 2)
+    start, end = max(shot.start, start - late), min(shot.end, end + late)
+    instants = m.seen_between(start, end)
+    if not instants and crop.zoom > BARE:
+        return Crop(min(max(crop.x, share / 2), 1 - share / 2), 0.5, 1.0)
+
+    def hidden(face: Seen) -> float:
+        """The share of a face that is out of the frame, across or down."""
+        half, tall = share / crop.zoom / 2, 0.5 / crop.zoom
+        across = max(0.0, crop.x - half - face.left) + max(0.0, face.right - crop.x - half)
+        down = max(0.0, crop.y - tall - face.brows) + max(0.0, face.chin - crop.y - tall)
+        return max(across / (face.right - face.left), down / (face.chin - face.brows))
+
+    main = []
+    for faces in instants:
+        large = [face for face in faces if (face.chin - face.brows) * crop.zoom >= MAIN_FACE]
+        there = [face for face in large if hidden(face) < 1]
+        if not there and len(shot.crops) < 2:  # of two people, one may be out of the frame
+            there = large
+        there = _in_front(there)
+        if any(hidden(face) <= CUT_FACE for face in there):
+            return crop
+        main += there[:1]
+    if not main or len(main) * GLANCE < (end - start) / 2:  # nobody, or somebody who goes by
+        return crop
+    left, right = min(face.left for face in main), max(face.right for face in main)
+    if part["rows"] or right - left > AIR * share:
+        return Crop(0.5, 0.5, WHOLE, WHOLE, WHOLE)
+    place = Extent.of([
+        Head(face.at, face.left, face.right, face.crown, face.brows,
+             face.brows + EYES * (face.chin - face.brows), face.chin, (face.left, face.right))
+        for face in main
+    ])
+    return frame(with_title(place, PHOTO) if titled else frames(place, PHOTO)[part["view"].size])
+
+
+def _in_front(faces: Sequence[Seen]) -> list[Seen]:
+    """The largest face first, then the others, without those far behind it or on a jumper."""
+    tall = max((face.chin - face.brows for face in faces), default=0.0)
+    return sorted(
+        (face for face in faces if face.chin - face.brows >= tall / 2),
+        key=lambda face: face.brows - face.chin)
+
+
+def _in_frame(faces: Sequence[Seen], x: float, width: float) -> list[Seen]:
+    """The faces a frame shows."""
+
+    def shown_enough(face: Seen) -> bool:
+        inside = min(face.right, x + width / 2) - max(face.left, x - width / 2)
+        return inside > 0.25 * (face.right - face.left)
+
+    return _in_front([face for face in faces if shown_enough(face)])
+
+
+def _faces(
+    m: Material, start: float, end: float, x: float, width: float
+) -> list[tuple[float, ...]]:
+    """Where the faces of a view are while it is shown, for nothing to be written on them: their
+    eyebrows, their mouth and their chin. `x` and `width`: the frame, in shares of the picture. A
+    still, or a blink, has those of the nearest instant of its shot."""
+    instants, shot = m.seen_between(start, end), m.shot_at(start)
+    if not instants and shot:
+        around = m.seen_between(max(shot.start, start - GLANCE), min(shot.end, end + GLANCE))
+        instants = sorted(around, key=lambda faces: abs(faces[0].at - start))[:1]
+    out = []
+    for faces in instants:
+        if there := _in_frame(faces, x, width):
+            edges = min(f.brows for f in there), max(f.mouth for f in there), max(
+                f.chin for f in there)
+            out.append((max(0, ms(faces[0].at - start)), *(min(1.0, max(0.0, y)) for y in edges)))
     return out
 
 
@@ -437,8 +562,11 @@ def _one(
                 if part["rows"]
                 else framing(part["shot"], part["view"], source, until, part["face"], titled=titled)
             )
+            if m.seen and part["shot"]:
+                crop = _checked(m, part, crop, source, until, room[0], titled)
             scale = (JUMP if part["jump"] else 1.0) * (STACK_ZOOM if below else 1.0)
             zoom, zoom_end = _move(crop, scale, grow(a), grow(b), widest)
+            faces = _faces(m, source, until, crop.x, room[0] / zoom)
             views.append(
                 {
                     "from": ms(source),
@@ -448,6 +576,7 @@ def _one(
                     "freeze": part["freeze"],
                     **({"mirror": True} if part["view"].mirror else {}),
                     **({"writing": True} if part["rows"] else {}),
+                    **({"faces": faces} if faces else {}),
                 }
             )
         entry = {
@@ -615,20 +744,20 @@ def _placed(
 
 
 def _strip_leaves(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> int:
+    """At the latest with the pictures it came with: it never jumps from a place to another."""
     if not cut.strip:
         return 0
-    return _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+    leaves = _on_cuts(0.0, _frame(dress.strip_until) / FPS, _cuts(pictures))[1]
+    divided = bool(pictures[0]["stack"])
+    return min(leaves, next((p["at"] for p in pictures if bool(p["stack"]) != divided), leaves))
 
 
 def _bands(cut: Cut, dress: Dress, pictures: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The strip, wherever the eyes are not: it parts two faces, it lies above one."""
+    """The strip, where the eyes are not: it parts two faces, it lies above one."""
     leaves = _strip_leaves(cut, dress, pictures)
-    runs = _runs(pictures, lambda p: STACK_STRIP_Y if p["stack"] else STRIP_Y)
-    return [
-        {"at": at, "until": min(until, leaves), "text": cut.strip, "y": y, "bare": False}
-        for at, until, y in runs
-        if at < leaves
-    ]
+    y = STACK_STRIP_Y if pictures[0]["stack"] else STRIP_Y
+    band = {"at": 0, "until": leaves, "text": cut.strip, "y": y, "bare": False}
+    return [band] if leaves else []
 
 
 def _counter(
@@ -755,7 +884,7 @@ def build(
 ) -> dict[str, Any]:
     """`music`: the beat, as music.py laid it. `look`: how its owner wants it written, if they
     said."""
-    voice = cut.voice
+    voice, dress = cut.voice, one_place(dress)
     frames = math.ceil(voice.duration * FPS - 1e-6)
     duration = frames / FPS
     pictures = _pictures(m, voice, dress, faces, frames)

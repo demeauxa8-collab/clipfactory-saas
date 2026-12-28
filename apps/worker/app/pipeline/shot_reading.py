@@ -32,6 +32,9 @@ LEAST_FACES = 3
 _RARE = 0.05
 # What the face box leaves out when the head itself was not measured, in heights and widths.
 _ABOVE, _BELOW, _BESIDE = 0.55, 0.14, 0.12
+# In heights of the box too: where the eyebrows and the bottom of the mouth are when nobody saw
+# them, and half of an eyebrow.
+_BROWS, _MOUTH, _THICK = 0.11, 0.84, 0.03
 _HEAD_AROUND_MS = 3000
 # Pixels of face under which the lips say little about whose voice it is.
 _LEAST_LIPS = 100
@@ -158,16 +161,31 @@ def heads_of(sitter: Sitter, seat: Seat) -> list[Head]:
         near = measured[bisect_left(times, ms - _HEAD_AROUND_MS):
                         bisect_right(times, ms + _HEAD_AROUND_MS)]
         above, left, right = _usual(near) or usual or (_ABOVE, _BESIDE, _BESIDE)
-        below = face.y + face.height
-        chin = max(below, face.chin) if face.chin else below + _BELOW * face.height
         out.append(Head(
             ms, min(face.x + 0.14 * face.width, face.x - left * face.width),
             max(face.x + 0.86 * face.width, face.x + (1 + right) * face.width),
             face.y - above * face.height, face.y - 0.45 * above * face.height,
-            face.eye_y, min(chin, face.y + 1.35 * face.height),
+            face.eye_y, _chin(face),
             (face.x + 0.14 * face.width, face.x + 0.86 * face.width),
         ))
     return _steady(out)
+
+
+def _chin(face: Face) -> float:
+    below = face.y + face.height
+    chin = max(below, face.chin) if face.chin else below + _BELOW * face.height
+    return min(chin, face.y + 1.35 * face.height)
+
+
+def edges_of(face: Face) -> tuple[float, ...]:
+    """Where a face is, whoever it is and whatever is around it: its left, its right, the top of
+    its hair, the top of its eyebrows, the bottom of its mouth and its chin. In that order from
+    the top to the bottom, also when it lies on its side or hangs upside down."""
+    between = [y for _, y in face.brows] or [face.y + _BROWS * face.height]
+    between += [y for _, y in face.lips] or [face.y + _MOUTH * face.height]
+    brows, mouth = min(between) - _THICK * face.height, max(between)
+    return (face.x, face.x + face.width, min(brows, face.y - _ABOVE * face.height),
+            brows, mouth, max(mouth, _chin(face)))
 
 
 def _head_offsets(faces: Sequence[tuple[float, Face]]) -> list[tuple[float, ...]]:

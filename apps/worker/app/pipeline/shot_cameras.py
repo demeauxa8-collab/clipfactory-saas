@@ -1,8 +1,9 @@
 """The cameras of a source, and the people who sit in front of them.
 
-A talk is filmed by a few cameras that come back all the time. The tool's cuts split the
-source into shots; this module says which shots come from the same camera, and which face is
-the same person from one camera to another, without knowing any of them beforehand.
+A talk is filmed by a few cameras that come back all the time. The cuts and the dissolves the
+tool saw split the source into shots; this module says which shots come from the same camera,
+and which face is the same person from one camera to another, without knowing any of them
+beforehand.
 
 A camera is told by its decor: the brightness of the picture on a coarse grid, without the
 cells the people cover. Two shots are compared by the shape of the light, not by its level,
@@ -24,7 +25,9 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import cache, cached_property
 from itertools import combinations, pairwise
+from operator import attrgetter, itemgetter
 from statistics import fmean, median, pstdev
+from typing import Any
 
 from .face_map import _SMALLEST, Face, Sample, Track, _face, _faces_swapped, _follow, _is_cut
 
@@ -199,8 +202,12 @@ def _colours(faces: Iterable[Face]) -> tuple[tuple[float, ...] | None, ...]:
 def _cuts(window: dict, samples: Sequence[Sample], tall: float) -> list[float]:
     """The first picture of every new shot, in ms."""
     changes = window["changes"]
-    known = sorted(float(change["ms"]) for change in changes if _is_cut(change))
-    cuts = set(known)
+    cuts = {float(change["ms"]) for change in changes if _is_cut(change)}
+    # A picture that melts into another is another shot from halfway on, unless a cut is as near
+    # as a flash. The reports of before version 4 of the tool do not tell them.
+    halfway = {float(melt["ms"]) for melt in window.get("melts", ())}
+    cuts |= {ms for ms in halfway if all(abs(ms - cut) >= FLASH_MS for cut in cuts)}
+    known = sorted(cuts)
     for before, after in pairwise([sample for sample in samples if sample.faces]):
         following = bisect_right(known, before.ms)
         if following < len(known) and known[following] <= after.ms:
@@ -216,6 +223,7 @@ def _cuts(window: dict, samples: Sequence[Sample], tall: float) -> list[float]:
 def views_of(window: dict, tall: float) -> list[View]:
     """The shots of one window of the report, flashes joined together."""
     start, end = float(window["start_ms"]), float(window["end_ms"])
+    melts = [(float(m["start_ms"]), float(m["end_ms"])) for m in window.get("melts", ())]
     samples, tones = [], []
     for frame in window["frames"]:
         ms = float(frame["ms"])
@@ -238,10 +246,18 @@ def views_of(window: dict, tall: float) -> list[View]:
             else:
                 views.append(View(since, until))
             continue
-        light = [row for ms, row in tones if since <= ms < until]
-        middle = tuple(median(column) for column in zip(*light, strict=True)) if light else ()
-        views.append(View(since, until, inside, middle, _sitters(inside, tall), camera=0))
+        light = _alone([row for row in tones if since <= row[0] < until], melts, itemgetter(0))
+        middle = tuple(
+            median(column) for column in zip(*(row for _, row in light), strict=True))
+        there = _sitters(_alone(inside, melts, attrgetter("ms")), tall)
+        views.append(View(since, until, inside, middle, there, camera=0))
     return views
+
+
+def _alone(found: Sequence[Any], melts: Sequence[tuple[float, float]], when: Callable) -> list[Any]:
+    """What was measured while no other picture showed through: a face that comes or goes with a
+    dissolve is not in the picture it dissolves into. All of it when there is nothing else."""
+    return [x for x in found if not any(a < when(x) < b for a, b in melts)] or list(found)
 
 
 def _sitters(samples: Sequence[Sample], tall: float) -> list[Sitter]:

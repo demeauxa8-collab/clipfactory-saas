@@ -23,7 +23,7 @@ every fault it has: `voice[1]: two_voices_at_once (at 1880 ms)`. Nothing is repa
 |---|---|---|
 | `fps`, `duration` | | 24 to 60, 0.5 to 180 s |
 | `voice` | `at, from, to, gain_db, tone` | A cut goes to the quietest spot within 40 ms, without moving the rest. A hole is filled with the room. `tone: "phone"` keeps 380 to 3,100 Hz, as loud as before. |
-| `pictures` | `at, until, from, crop, zoom_to, speed, freeze, mirror, writing, punch, look, enter, stack` | They follow each other without a hole. `crop` is the centre and the zoom: `[0.5, 0.4, 1.3]`. Under 1, the frame is taller than the picture, which lies over its own middle, soft and dark: `0.1` shows the whole of any picture. `look`: `none`, `bw`, `alarm`. `enter`: `cut`, `flash`. `stack`: two views `{from, crop, share, mirror, writing, …}`. |
+| `pictures` | `at, until, from, crop, zoom_to, speed, freeze, mirror, writing, faces, punch, look, enter, stack` | They follow each other without a hole. `crop` is the centre and the zoom: `[0.5, 0.4, 1.3]`. Under 1, the frame is taller than the picture, which lies over its own middle, soft and dark: `0.1` shows the whole of any picture. `look`: `none`, `bw`, `alarm`. `enter`: `cut`, `flash`. `stack`: two views `{from, crop, share, mirror, writing, faces, …}`. `faces`: where they are, `[[ms after from, eyebrows, mouth, chin], …]`, in shares of the height of the source, from its top. |
 | `bands` | `at, until, text, y, size, bare` | The strip people write on their stories. |
 | `captions` | `at, until, text, y, size, style, words` | `word`, `big` (it pops), `direction` (yellow). `y` is the middle of the line, `size` its height. `words`: the same text as it is spelled, `[{at, text}]`, each when it is said. |
 | `cards` | `at, until, on, words[{at, text}]` | A sentence alone on the screen, 0.4 to 3 s. `on`: `black` or `face`. Each word lands when it is said. |
@@ -46,6 +46,20 @@ it is read as it comes, and a count between two faces is taken for a word that h
 leaves with the last word, whenever the timeline ends it. Without a `look`, texts are what the
 table above asks for, and nothing else. The looks are the table in `looks.py`. When it changes,
 `python scripts/make_look_tiles.py` makes the tiles people choose from again.
+
+No title and no count is written on a face, in any look. Say where the faces of a view are in
+`faces`, several times a second, whatever its frame: what a push, a slow motion or half a screen
+does to them is counted here. A title that would cover one goes to the nearest free place, off the
+words and off what the applications lay over a clip, its letters a little smaller if that is what
+it takes. It has one place from its first frame to its last. When nothing is free for so long, it
+leaves on a cut, once there was time to read it. A title that covers nothing does not move, and
+without `faces` nothing does.
+
+Letters that stand on nothing, the words of `brut` and the yellow note of every look, are read over
+a face, a wall or a jumper, and not over other letters. The texts are drawn once the pictures are,
+and each looks at what it covers: over something printed, a jumper with letters, a screen full of
+figures, the stripes of a scarf, it gets a thin black edge. It does not move and is no larger, and
+all that is said over a picture is written the same way. Nothing has to be asked for.
 
 A mirrored view turns the writing on clothes and logos round. Say `writing: true` when something
 can be read in a view: it is drawn the right way round, and `done.pictures` says so.
