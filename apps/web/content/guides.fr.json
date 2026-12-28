@@ -993,7 +993,7 @@
       "twin": "youtube-video-to-shorts",
       "category": "Cadrage",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Transformer une vidéo YouTube en Shorts",
         "text": "Ce que le cadre vertical garde, ce qu’il jette, et les trois façons de s’y prendre."
@@ -1237,7 +1237,38 @@
                 }
               ]
             },
-            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe."
+            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe.",
+            {
+              "h3": "Et sur TikTok ou Instagram ?"
+            },
+            {
+              "p": "Reste sous trois minutes et ton clip passe partout : c’est la limite d’un Short, et celle d’une vidéo envoyée sur TikTok d’après son aide en français. Instagram accepte 20 minutes, mais ne recommande pas un Reel de plus de trois minutes à de nouvelles personnes.",
+              "src": [
+                {
+                  "label": "Aide TikTok, la caméra",
+                  "href": "https://support.tiktok.com/fr/using-tiktok/creating-videos/camera-tools",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide Instagram, durée des Reels",
+                  "href": "https://help.instagram.com/225190788256708",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Peut-on laisser de la musique dans un Short ?"
+            },
+            {
+              "p": "Au-delà d’une minute, un Short qui contient un morceau revendiqué est bloqué dans le monde entier : choisis un passage sans musique. Pour en ajouter une, prends un titre libre de droits dans la bibliothèque audio de YouTube : il ne peut pas être revendiqué.",
+              "src": [
+                {
+                  "label": "Aide YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
           ]
         },
         {
@@ -1317,7 +1348,7 @@
       "twin": "video-clipping-campaign-brief",
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Écrire un brief de campagne",
         "text": "Un brief rempli, le même vide à copier, et les extraits que chaque ligne accepte ou refuse."
@@ -1534,7 +1565,7 @@
             },
             "Et quand tu refuses, cite la ligne. Le clippeur corrige en cinq minutes au lieu de te demander pourquoi :",
             {
-              "take": "Refusé, ligne « On refuse » : tu gardes un chiffre d’affaires. Coupe ~~« on a fait quatre-vingt mille euros »~~ et renvoie-le, le reste est bon.",
+              "take": "Refusé, ligne « On refuse » : tu gardes un chiffre d’affaires. Coupe ~~« on a fait quatre-vingt mille euros »~~ et poste-le à neuf, le reste est bon.",
               "ok": true,
               "verdict": "Un refus utile dit quoi, où et comment repasser."
             }
@@ -1572,6 +1603,19 @@
                   "Le plafond",
                   "200 $ par clip, c’est le plus courant. Sans plafond, une seule vidéo peut vider le budget."
                 ]
+              ]
+            },
+            {
+              "h3": "Faut-il un contrat avec un clippeur ?"
+            },
+            {
+              "p": "Pour une campagne d’influence, il doit être écrit dès que l’argent et les cadeaux dépassent 1 000 € hors taxes dans l’année pour la même promotion, sinon il risque d’être annulé. Aucune page officielle ne dit si un clippeur payé aux vues est concerné : écris-le quand même, avec qui fait quoi, pour combien, et à qui sont les clips.",
+              "src": [
+                {
+                  "label": "Service-public, contrat d’influence",
+                  "href": "https://www.service-public.gouv.fr/particuliers/actualites/A18674",
+                  "read": "2026-12-28"
+                }
               ]
             }
           ]
@@ -1663,7 +1707,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-27",
+      "updatedIso": "2026-12-28",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -1798,6 +1842,32 @@
                   "label": "Content Rewards, questions fréquentes",
                   "href": "https://contentrewards.com/faqs",
                   "read": "2026-12-24"
+                }
+              ]
+            },
+            {
+              "h3": "Et si ton clip est refusé ?"
+            },
+            {
+              "p": "Il n’est pas payé, et tu ne peux pas renvoyer la même publication : corrige, poste le clip à neuf, et envoie le nouveau lien dans les 30 minutes. Si tu penses que c’est une erreur, Content Rewards te laisse faire appel une fois par clip.",
+              "src": [
+                {
+                  "label": "Content Rewards, pourquoi un clip est refusé",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Faut-il payer, ou avoir des abonnés, pour commencer ?"
+            },
+            {
+              "p": "Non : Content Rewards écrit que l’inscription est gratuite, qu’on ne paie jamais pour clipper et qu’il n’y a pas de minimum d’abonnés. Si on te demande de l’argent pour pouvoir travailler ou débloquer tes gains, c’est une escroquerie : [Cybermalveillance](https://www.cybermalveillance.gouv.fr/tous-nos-contenus/actualites/escroquerie-offres-emploi-operateur-marketing-internet) explique quoi faire.",
+              "src": [
+                {
+                  "label": "Content Rewards, commencer le clipping",
+                  "href": "https://contentrewards.com/articles/how-to-start-clipping",
+                  "read": "2026-12-28"
                 }
               ]
             }
@@ -1950,6 +2020,21 @@
               ]
             },
             {
+              "p": "Sur TikTok, active « Présentation de contenu commercial », puis choisis « Contenu de marque » : la mention s’affiche toute seule, et TikTok peut supprimer ou limiter la vidéo si tu l’oublies. Sur YouTube, la case « promotion rémunérée » ne l’affiche que 10 secondes : écris-la aussi sur la vidéo.",
+              "src": [
+                {
+                  "label": "Aide TikTok, promouvoir une marque",
+                  "href": "https://support.tiktok.com/fr/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, promotion rémunérée",
+                  "href": "https://support.google.com/youtube/answer/154235?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
               "p": "Certains sujets sont interdits de publicité, entre autres les placements risqués, les abonnements à des pronostics sportifs et la nicotine. Pour la crypto, l’entreprise doit être sur la liste blanche de l’AMF. Pour les paris, le site doit être sur la liste des opérateurs agréés, et la plateforme où tu postes doit bloquer les moins de 18 ans. Faire la publicité d’un site illégal, c’est jusqu’à 100 000 € d’amende.",
               "src": [
                 {
@@ -2002,6 +2087,10 @@
                   "Un compte est possible dès 13 ans. Rien n’est versé avant 18 ans tant qu’un parent n’a pas fait vérifier son identité et donné son accord. [whop.com](https://whop.com/youth-safety-policy)"
                 ],
                 [
+                  "Sur TikTok, avant 16 ans",
+                  "Tes vidéos ne passent pas dans « Pour toi ». [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/protecting-teens)"
+                ],
+                [
                   "En France, avant 16 ans",
                   "Tu dois être employé par une entreprise, ou par tes parents, et cet employeur doit d’abord avoir l’autorisation du préfet. 90 % de l’argent reste bloqué jusqu’à ta majorité. [economie.gouv.fr](https://www.economie.gouv.fr/suis-je-influenceur-demarches)"
                 ],
@@ -2012,7 +2101,7 @@
               ]
             },
             {
-              "note": "Pages lues du 24 au 26 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
+              "note": "Pages lues du 24 au 28 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
             }
           ]
         },
