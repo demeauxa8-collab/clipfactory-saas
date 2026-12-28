@@ -44,7 +44,7 @@
       },
       "titleA": "Podcast clipping agency,",
       "titleB": "freelancer or tool?",
-      "lead": "Twelve podcast clips a month cost $397 to $1,000 at an agency, and about $87 to $230 from a freelancer. ClipFactory, our own tool, {{#payments}}costs{{/payments}}{{^payments}}will cost{{/payments}} {{starterPrice}} a month: software picks the moments, and you check them.",
+      "lead": "Twelve podcast clips a month cost $600 to $1,000 at an agency, and about $87 to $230 from a freelancer. ClipFactory, our own tool, {{#payments}}costs{{/payments}}{{^payments}}will cost{{/payments}} {{starterPrice}} a month: software picks the moments, and you check them.",
       "demo": {
         "kind": "quote",
         "title": "What your month of clips would cost",
@@ -89,12 +89,12 @@
             "who": "agency",
             "name": "Fame Clips",
             "trade": "agency",
-            "note": "$50 a clip, or a month of 15 for $700, of 25 for $1,000",
+            "note": "$50 a clip, in packs of 2, 10 or 25, or a month of 15 for $700, of 25 for $1,000",
             "lists": [
               [
                 {
-                  "clips": 1,
-                  "amount": 50,
+                  "clips": 2,
+                  "amount": 100,
                   "currency": "USD"
                 },
                 {
@@ -105,21 +105,6 @@
                 {
                   "clips": 25,
                   "amount": 1000,
-                  "currency": "USD"
-                }
-              ]
-            ]
-          },
-          {
-            "who": "agency",
-            "name": "Clip Craft",
-            "trade": "agency",
-            "note": "A month of up to 4 episodes, 10 clips from each",
-            "lists": [
-              [
-                {
-                  "clips": 40,
-                  "amount": 397,
                   "currency": "USD"
                 }
               ]
@@ -185,7 +170,7 @@
             "who": "tool",
             "name": "OpusClip",
             "trade": "tool",
-            "note": "Its month is 150 minutes of video. Ours is {{starterClips}} delivered clips.",
+            "note": "Its month is 150 minutes of video, ours is {{starterClips}} delivered clips. Four one-hour episodes need its $29 plan.",
             "lists": [
               [
                 {
@@ -208,9 +193,8 @@
         },
         "answers": {
           "fits": "A tool costs the least, and you check every clip yourself. With a person: from {freelancer} for a freelancer, {agency} for an agency.",
-          "equal": "A freelancer asks about as much as our tool here, and picks the moments for you. An agency starts at {agency}.",
           "many": "Our tool stops at {{starterClips}} clips, OpusClip goes on. With a person: from {freelancer} for a freelancer, {agency} for an agency.",
-          "long": "Too long for our tool, not for OpusClip. With a person: from {freelancer} or {agency}, if they take a recording of that length."
+          "long": "Too long for our tool, not for OpusClip. With a person: from {freelancer} for a freelancer, {agency} for an agency, if they take a recording of that length."
         }
       },
       "sections": [
@@ -218,7 +202,7 @@
           "id": "price",
           "title": "What does a podcast clipping agency cost?",
           "blocks": [
-            "Four of these agencies edit your clips, from $39 a clip or $397 a month. The fifth, Lumina, sells views, and starts at $5,000 a campaign.",
+            "Four of these agencies edit your clips: $50 a clip at Fame, $1,000 a month at Vidpros. The fifth, Lumina, sells views, and starts at $5,000 a campaign.",
             {
               "grid": {
                 "caption": "Five podcast clipping agencies, with the price and terms on their own pages",
@@ -240,7 +224,7 @@
                   {
                     "label": "[Fame Clips](https://www.fame.so/clips)",
                     "cells": [
-                      "$50 a clip, or $39 to $46 on a [monthly plan](https://www.fame.so/clips/pricing-subscriptions)",
+                      "$50 a clip, in packs of 2, 10 or 25. On a [monthly plan](https://www.fame.so/clips/pricing-subscriptions): $46 for 15 clips, $40 for 25, $39 for 60",
                       "Clips made with AI and human editors, checked by a person",
                       "72 hours",
                       "Unlimited, back within 24 hours"
@@ -268,7 +252,7 @@
                     "label": "[Clip Craft](https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/)",
                     "cells": [
                       "$397 a month",
-                      "10 clips and a full edit of each episode, up to 4 episodes",
+                      "10 clips and a full edit of each episode, up to 4 episodes. Its store has no review yet",
                       "5 business days",
                       "3 rounds per episode"
                     ]
@@ -284,15 +268,15 @@
                   }
                 ],
                 "cards": "rows",
-                "foot": "Read on 28 December 2026. We have no deal with any of them. Castos is not in the chart: its page does not say how many episodes a month it covers. Rates for the chart: European Central Bank, 24 December 2026."
+                "foot": "Read on 28 December 2026. We have no deal with any of them. Two are not in the chart: Castos does not say how many episodes a month it covers, and Clip Craft has no review yet. Rates for the chart: European Central Bank, 24 December 2026."
               }
             },
-            "At $50 a clip, Fame costs less than Clip Craft’s plan up to seven clips a month. From eight, the plan costs less, if you fill it. Ask what happens to the clips you do not use: at Vidpros they are gone at the end of the month, at Fame they do not expire.",
+            "Ask what happens to the clips you do not use: at Vidpros they are gone at the end of the month, at Fame they do not expire.",
             {
               "h3": "And a freelancer?"
             },
             {
-              "p": "About $5 to $15 a clip in the four listings we read on PeoplePerHour. All four pick the moments in your recording and add captions. Three say in the listing how many revisions you get. Check how long a recording they take: one of them stops at an hour.",
+              "p": "About $5 to $15 a clip in the four listings we read on PeoplePerHour. All four pick the moments in your recording and add captions. Three say in the listing how many revisions you get. None had a review yet when we read them, so buy the smallest pack first. Check how long a recording they take: one of them stops at an hour.",
               "src": [
                 {
                   "label": "10 clips for $55",
@@ -369,7 +353,7 @@
                 ],
                 [
                   "A tool, if",
-                  "Your guests tell stories, the episode is on YouTube and lasts {{starterLongest}} at most, and you will check every clip yourself."
+                  "You want the lowest price, and you will check every clip yourself. Ours takes a YouTube video of {{starterLongest}} at most."
                 ],
                 [
                   "Yourself, if",
@@ -472,7 +456,7 @@
           "id": "clipfactory",
           "title": "Where does ClipFactory fit?",
           "blocks": [
-            "It is the tool in the chart, and it is ours. You paste the YouTube link of an episode, it picks the moments and gives you three clips at most{{#twoVersions}}, each in two versions{{/twoVersions}}.",
+            "It is the tool in the chart, and it is ours. You paste the YouTube link of an episode, it picks the moments and gives you three clips at most{{#twoVersions}}, each in two versions{{/twoVersions}}. It sometimes frames the wrong face or misspells a name, so watch each clip before you post it.",
             "It knows the episode you give it and nothing else of the show: a running joke from last season goes over its head.{{#trial}} The first clip is free to watch, from a video of {{trialLongest}} at most. Put it beside the ones the others send you.{{/trial}}",
             {
               "start": "Try it on one of your episodes"

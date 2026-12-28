@@ -19,9 +19,6 @@ import { Stage } from "./stage";
 
 type Length = keyof QuoteDemoCopy["lengths"];
 
-/** Two prices this close are the same price: the rates move by more in a season. */
-const CLOSE = 1.1;
-
 export function QuoteDemo({ copy, locale }: { copy: QuoteDemoCopy; locale: SiteLocale }) {
   const [clips, setClips] = useState(copy.clips.value);
   const [length, setLength] = useState<Length>("short");
@@ -40,7 +37,6 @@ export function QuoteDemo({ copy, locale }: { copy: QuoteDemoCopy; locale: SiteL
   const month = convert(Number(ours.amount), "EUR", currency, rates);
   const out = length === "long" ? "long" : clips > Number(ours.units) ? "many" : undefined;
   const own = { name: ours.name, trade: ours.trade, note: ours.note, from: out ? 0 : month, upto: out ? 0 : month, total: out ? ours[out] : money(month) };
-  const answer = out ?? (lowest("freelancer") < month * CLOSE ? "equal" : "fits");
 
   return (
     <Stage title={copy.title} label={copy.label}>
@@ -57,7 +53,7 @@ export function QuoteDemo({ copy, locale }: { copy: QuoteDemoCopy; locale: SiteL
             />
           </div>
           <p className={s.answer} role="status">
-            {copy.answers[answer].replace("{freelancer}", money(lowest("freelancer"))).replace("{agency}", money(lowest("agency")))}
+            {copy.answers[out ?? "fits"].replace("{freelancer}", money(lowest("freelancer"))).replace("{agency}", money(lowest("agency")))}
           </p>
         </div>
         <ul className={s.rows}>

@@ -595,40 +595,44 @@
       },
       "meta": {
         "title": "Trouver un clippeur : prix, message et accord à copier",
-        "description": "Où chercher, quel message envoyer, comment comparer trois essais, et l’accord à copier. Les prix aussi : de 12,86 à 28,65 € par clip sur ComeUp."
+        "description": "Où chercher, quel message envoyer, comment comparer trois essais, et l’accord à copier. Les prix aussi : de 7 à 44 € par clip sur ComeUp."
       },
       "titleA": "Trouver un clippeur",
       "titleB": "pour ta chaîne",
-      "lead": "Cherche d’abord dans ton tchat. Puis fais un essai payé : trois personnes, le même extrait. Compte de 12,86 à 28,65 € par clip, dans quatre annonces lues sur ComeUp.",
+      "lead": "Cherche d’abord dans ton tchat. Puis fais un essai payé : trois personnes, le même extrait. Compte de 7 à 44 € par clip dans sept annonces lues sur ComeUp, environ 17 € au milieu.",
       "demo": {
         "kind": "offer",
         "title": "Ton offre, et le message qui va avec",
-        "label": "Cinq prix lus sur ComeUp le 28 décembre 2026, frais du site compris.",
+        "label": "Sept prix lus sur ComeUp le 28 décembre 2026, frais du site compris.",
         "priceLabel": "Tu proposes",
         "priceUnit": "€ par clip",
         "price": {
-          "value": 22,
+          "value": 17,
           "min": 5,
-          "max": 40,
+          "max": 50,
           "step": 1
         },
         "people": 3,
         "trial": "soit {total} pour l’essai avec trois personnes",
         "asks": [
+          7.35,
           12.86,
           16.54,
+          16.54,
           22.04,
-          25.9,
-          28.65
+          28.65,
+          44.08
         ],
-        "asksLabel": "Les cinq prix",
+        "asksLabel": "Les prix lus",
         "verdicts": [
-          "À {price} le clip, tu es sous les cinq prix.",
-          "À {price} le clip, tu dépasses un prix sur cinq.",
-          "À {price} le clip, tu dépasses deux prix sur cinq.",
-          "À {price} le clip, tu dépasses trois prix sur cinq.",
-          "À {price} le clip, tu dépasses quatre prix sur cinq.",
-          "À {price} le clip, tu dépasses les cinq prix."
+          "À {price} le clip, tu es sous les sept prix.",
+          "À {price} le clip, tu dépasses un prix sur sept.",
+          "À {price} le clip, tu dépasses deux prix sur sept.",
+          "À {price} le clip, tu dépasses trois prix sur sept.",
+          "À {price} le clip, tu dépasses quatre prix sur sept.",
+          "À {price} le clip, tu dépasses cinq prix sur sept.",
+          "À {price} le clip, tu dépasses six prix sur sept.",
+          "À {price} le clip, tu dépasses les sept prix."
         ],
         "messageTitle": "Le premier message",
         "presetsLabel": "Tu écris à",
@@ -638,6 +642,7 @@
             "label": "un viewer",
             "message": [
               "Salut ! J’ai vu tes clips de mes lives. J’en voudrais d’autres, payés cette fois.",
+              "Si tu as moins de 18 ans, dis-le-moi d’abord : j’en parle à tes parents avant d’aller plus loin.",
               "On commence par un essai : 15 minutes d’un live, ici [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
               "Je te le paie {price}, même si on en reste là. Il me le faut dans quatre jours.",
               "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
@@ -649,6 +654,7 @@
             "label": "un clippeur",
             "message": [
               "Salut ! J’ai vu ton clip de [la chaîne], et je l’ai regardé jusqu’au bout. Moi c’est [ton pseudo], et je cherche quelqu’un pour découper mes lives.",
+              "Si tu as moins de 18 ans, dis-le-moi d’abord : j’en parle à tes parents avant d’aller plus loin.",
               "On fait un essai ? Voilà 15 minutes d’un live : [ton lien]. Prends le passage que tu trouves le meilleur, et fais-en un clip vertical, sous-titré, d’une minute au plus.",
               "Je te le paie {price}, même si je choisis quelqu’un d’autre. Il me le faut dans quatre jours.",
               "Avec le clip, écris-moi en une phrase pourquoi tu as pris ce passage.",
@@ -711,10 +717,10 @@
           "id": "prix",
           "title": "Combien coûte un clippeur ?",
           "blocks": [
-            "De 12,86 à 28,65 € le clip, quand le vendeur part d’une longue vidéo. Voilà cinq commandes possibles sur ComeUp, dans quatre annonces. Trois d’entre elles prennent aussi les lives.",
+            "De 7,35 à 44,08 € le clip, quand le vendeur part d’une longue vidéo. Voilà sept annonces lues sur ComeUp. Cinq d’entre elles prennent aussi les lives.",
             {
               "grid": {
-                "caption": "Cinq commandes de clips sur ComeUp, le 28 décembre 2026",
+                "caption": "Sept annonces de clips sur ComeUp, le 28 décembre 2026",
                 "columns": [
                   {
                     "name": "Prix affiché"
@@ -731,6 +737,15 @@
                 ],
                 "cards": "rows",
                 "rows": [
+                  {
+                    "label": "[Trois clips](https://comeup.com/fr/service/544088/ransformer-votre-video-longue-en-clips-courts-viraux-pour-tiktok-reels-et-shorts) d’un live ou d’un podcast",
+                    "cells": [
+                      "22,04 €",
+                      "7,35 €",
+                      "3 jours",
+                      "Une"
+                    ]
+                  },
                   {
                     "label": "[Trois clips](https://comeup.com/fr/service/535616/transformer-decouper-votre-podcast-en-shorts-prets-a-publier) d’un live ou d’un podcast, 30 minutes au plus",
                     "cells": [
@@ -750,21 +765,21 @@
                     ]
                   },
                   {
+                    "label": "[Un clip](https://comeup.com/fr/service/546186/vais-extraire-et-monter-votre-meilleur-moment-en-1-short-viral-depuis-votre-podcast-ou-video-youtube) d’un live ou d’un podcast, 30 minutes au plus",
+                    "cells": [
+                      "16,54 €",
+                      "16,54 €",
+                      "1 jour",
+                      "Une"
+                    ]
+                  },
+                  {
                     "label": "[Trois clips](https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube) d’un live ou d’un podcast",
                     "cells": [
                       "66,12 €",
                       "22,04 €",
                       "3 jours",
                       "Une"
-                    ]
-                  },
-                  {
-                    "label": "[Dix clips](https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres) d’un live ou d’un podcast, 90 minutes au plus",
-                    "cells": [
-                      "258,98 €",
-                      "25,90 €",
-                      "6 jours",
-                      "Une par clip"
                     ]
                   },
                   {
@@ -775,13 +790,32 @@
                       "5 jours",
                       "Une par clip"
                     ]
+                  },
+                  {
+                    "label": "[Un clip](https://comeup.com/fr/service/541804/decouper-votre-podcast-en-clips-courts-verticaux-sous-titres-pour-vos-reseaux) d’un podcast",
+                    "cells": [
+                      "44,08 €",
+                      "44,08 €",
+                      "2 jours",
+                      "Une"
+                    ]
                   }
                 ],
                 "foot": "Frais du site compris. On n’a d’accord avec aucun de ces vendeurs."
               }
             },
-            "Pour fixer ton prix, pars de 22 €. C’est celui du milieu, et le seul qui avait déjà trouvé un acheteur le jour où on a lu ces annonces. Le vendeur précise que c’est un prix de lancement.",
-            "Pour douze clips par mois, environ trois par semaine, prévois donc entre 154 et 344 €.",
+            "Pour fixer ton prix, pars de 17 €, le prix du milieu. Un seul de ces vendeurs avait déjà vendu ses clips le jour où on a lu les annonces : il demande 22,04 € le clip, et il précise que c’est un prix de lancement. Pour quelqu’un qui a fait ses preuves, prévois plutôt ça.",
+            "Pour douze clips par mois, environ trois par semaine, compte donc autour de 200 €.",
+            {
+              "p": "Un autre vendeur s’adresse d’abord aux streamers, à 16,54 €, sans dire pour combien de clips. Demande-le-lui avant de commander.",
+              "src": [
+                {
+                  "label": "ComeUp, clips de streams",
+                  "href": "https://comeup.com/fr/service/560243/transformer-vos-streams-en-clips-courts-et-dynamiques",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
             {
               "p": "Sur ComeUp, le vendeur est payé quand tu valides sa livraison, ou au bout de sept jours si tu ne réponds pas. Après, plus de remboursement : regarde chaque clip en entier dans la semaine.",
               "src": [
@@ -1000,7 +1034,7 @@
               "h3": "Et s’il a moins de 18 ans ?"
             },
             {
-              "p": "Parle à ses parents avant de parler d’argent. En France, on peut travailler dès 16 ans, avec l’autorisation de son représentant légal. La micro-entreprise reste fermée à un mineur qui n’est pas émancipé. Sans entreprise, pas de facture : la voie prévue est un contrat de travail.",
+              "p": "Parle à ses parents avant l’essai. En France, on peut travailler dès 16 ans, avec l’autorisation de son représentant légal. La micro-entreprise reste fermée à un mineur qui n’est pas émancipé. Sans entreprise, pas de facture : la voie prévue est un contrat de travail.",
               "src": [
                 {
                   "label": "Service-public, le travail des mineurs",
@@ -1025,7 +1059,7 @@
               "kv": [
                 [
                   "Celle qui monte",
-                  "Tu envoies l’épisode, elle te rend des clips finis. Chez Fame, 50 $ le clip, moins au forfait. Chez Clip Craft, 397 $ par mois pour quatre épisodes"
+                  "Tu envoies l’épisode, elle te rend des clips finis. RankitAgence, une agence web de Lyon, en demande 143,26 € pour cinq, ou 258,98 € pour dix"
                 ],
                 [
                   "Celle qui diffuse",
@@ -1037,13 +1071,8 @@
               "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
               "src": [
                 {
-                  "label": "Fame Clips",
-                  "href": "https://www.fame.so/clips",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Clip Craft",
-                  "href": "https://whop.com/joined/clip-craft-agency-5290/products/podcast-repurposing-plan/",
+                  "label": "RankitAgence, sur ComeUp",
+                  "href": "https://comeup.com/fr/service/568592/decouper-votre-video-longue-ou-votre-podcast-en-clips-courts-sous-titres",
                   "read": "2026-12-28"
                 },
                 {
@@ -1059,7 +1088,7 @@
           "id": "clipfactory",
           "title": "Et un outil, alors ?",
           "blocks": [
-            "ClipFactory, l’outil derrière ce site, {{#payments}}coûte{{/payments}}{{^payments}}coûtera{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. Tu colles un lien YouTube, il choisit trois passages au plus et il les monte. Un clippeur garde l’avantage sur quatre points.",
+            "ClipFactory, l’outil derrière ce site, {{#payments}}coûte{{/payments}}{{^payments}}coûtera{{/payments}} {{starterPrice}} par mois pour {{starterClips}} clips. Tu colles un lien YouTube, il choisit trois passages au plus et il les monte. Il se trompe parfois de visage ou de nom, alors regarde chaque clip avant de le poster. Un clippeur garde l’avantage sur quatre points.",
             {
               "kv": [
                 [

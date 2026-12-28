@@ -41,7 +41,7 @@ export function OfferDemo({ copy, locale }: { copy: OfferDemoCopy; locale: SiteL
           <div className={s.market} style={{ "--low": place(lowest), "--high": place(highest), "--at": place(price) } as CSSProperties}>
             <h3>{copy.asksLabel}</h3>
             <div className={s.track} aria-hidden="true">
-              {asks.map((ask) => (
+              {[...new Set(asks)].map((ask) => (
                 <i key={ask} style={{ "--ask": place(ask) } as CSSProperties} />
               ))}
               <b />

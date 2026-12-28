@@ -270,9 +270,8 @@ export type QuoteDemoCopy = {
     many: string;
     long: string;
   };
-  /** The answer, beside the settings. `equal`: a freelancer asks about as much as our tool.
-      {freelancer} and {agency} are replaced by the lowest total of each. */
-  answers: { fits: string; equal: string; many: string; long: string };
+  /** The answer, beside the settings. {freelancer} and {agency} are replaced by the lowest total of each. */
+  answers: { fits: string; many: string; long: string };
 };
 
 export type OfferDemoCopy = {
