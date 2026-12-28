@@ -48,12 +48,15 @@ export function LoginForm({
   searchParams,
   video,
   lastMethod,
+  insideApp,
   legal,
 }: {
   searchParams: { next?: string; error?: string; auth?: string };
   /** Pasted on the site: shown here, so that nobody fears having lost it. */
   video: string | null;
   lastMethod: SignInMethod | null;
+  /** Opened in the browser of an app, where Google signs nobody in: the e-mail goes first. */
+  insideApp: boolean;
   /** What continuing means: said with the buttons, gone with them. */
   legal: React.ReactNode;
 }) {
@@ -263,6 +266,13 @@ export function LoginForm({
       </Notice>
     </div>
   );
+  const or = (
+    <div className="my-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      {t("login.or")}
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+    </div>
+  );
   return (
     <>
       {turnstileEnabled && (
@@ -347,25 +357,25 @@ export function LoginForm({
           ) : null}
           {!problem && arrival ? <div className="mt-6">{notice(arrival)}</div> : null}
 
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            onClick={() => void continueWithGoogle()}
-            disabled={!authConfigured || busy !== null}
-            className="mt-6 w-full gap-2.5 border-input"
-          >
-            <GoogleIcon />
-            {t(busy === "google" ? "login.googleBusy" : "login.google")}
-          </Button>
-
-          <div className="my-5 flex items-center gap-3 text-[13px] text-muted-foreground">
-            <span aria-hidden="true" className="h-px flex-1 bg-border" />
-            {t("login.or")}
-            <span aria-hidden="true" className="h-px flex-1 bg-border" />
-          </div>
+          {insideApp ? null : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => void continueWithGoogle()}
+                disabled={!authConfigured || busy !== null}
+                className="mt-6 w-full gap-2.5 border-input"
+              >
+                <GoogleIcon />
+                {t(busy === "google" ? "login.googleBusy" : "login.google")}
+              </Button>
+              {or}
+            </>
+          )}
 
           <form
+            className={insideApp ? "mt-6" : undefined}
             onSubmit={(event) => {
               event.preventDefault();
               void sendLink();
@@ -395,6 +405,14 @@ export function LoginForm({
           </form>
 
           {problem ? <div className="mt-4">{notice(problem)}</div> : null}
+          {insideApp ? (
+            <>
+              {or}
+              <p className="text-center text-[15px] leading-relaxed text-balance text-muted-foreground">
+                {t("login.googleElsewhere")}
+              </p>
+            </>
+          ) : null}
           <p className="mt-8 text-[13px] leading-relaxed text-muted-foreground">{legal}</p>
         </>
       )}
