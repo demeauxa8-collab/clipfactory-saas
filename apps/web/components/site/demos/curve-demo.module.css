@@ -24,7 +24,7 @@
 
 /* Room for the longest answer: nothing moves from one curve to the next. */
 .answer {
-  min-height: 5.6em;
+  min-height: 4.2em;
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
@@ -34,16 +34,20 @@
 }
 
 .clip {
+  display: grid;
   border-top: 1px solid var(--color-border);
 }
 
+/* Under the sentences on a phone: the one that is struck out stays on the screen. */
 .key {
   display: flex;
+  order: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   margin: 0;
-  padding: 16px 20px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--color-border);
   color: var(--color-muted-foreground);
   font-size: 0.875rem;
   line-height: 1.4;
@@ -79,6 +83,10 @@
   gap: 8px;
   padding: 16px 20px;
   border-top: 1px solid var(--color-border);
+}
+
+.lines li:first-child {
+  border-top: 0;
 }
 
 .lines p {
@@ -129,12 +137,16 @@
     align-self: end;
   }
   .clip {
+    align-content: start;
     border-top: 0;
     border-left: 1px solid var(--color-border);
   }
   .key {
+    order: 0;
     justify-content: flex-end;
     padding: 20px 32px;
+    border-top: 0;
+    border-bottom: 1px solid var(--color-border);
   }
   /* Five sentences high, also for the clip that only has four. */
   .lines {

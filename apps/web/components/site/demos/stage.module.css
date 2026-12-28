@@ -89,20 +89,22 @@
   }
 }
 
-/* Examples to recognise by their drawing: two by two, then one under the other. */
+/* Examples to recognise by their drawing: side by side, then one under the other. */
 .presets[data-drawn] {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   border-radius: var(--radius-lg);
 }
 
 .presets[data-drawn] > button[aria-pressed] {
   display: grid;
+  align-content: start;
   gap: 12px;
-  padding: 12px;
+  padding: 12px 8px;
   border-radius: var(--radius-md);
   text-align: left;
+  white-space: normal;
 }
 
 .presets[data-drawn] > button[aria-pressed="true"] {
@@ -130,7 +132,8 @@
 
 @media (min-width: 980px) {
   .presets[data-drawn] {
-    grid-template-columns: 1fr;
+    grid-auto-flow: row;
+    gap: 4px;
   }
   .presets[data-drawn] > button[aria-pressed] {
     grid-template-columns: 72px 1fr;

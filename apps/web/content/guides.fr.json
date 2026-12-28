@@ -44,11 +44,11 @@
       },
       "titleA": "Pourquoi mon clip",
       "titleB": "ne perce pas ?",
-      "lead": "Bloqué à 200 vues ? C’est courant : sur 11,4 millions de TikTok étudiés par Buffer, la moitié sont restés sous 500 vues environ. Pour savoir quoi changer, ouvre ta courbe de rétention : elle tombe sur la phrase qui fait partir.",
+      "lead": "Bloqué à 200 vues ? Quelques centaines, c’est courant : sur 11,4 millions de TikTok étudiés par Buffer, la moitié sont restés sous 500 vues environ. Pour savoir quoi changer, ouvre ta courbe de rétention : elle montre la phrase où les gens partent.",
       "demo": {
         "kind": "curve",
-        "title": "Laquelle ressemble à ta courbe ?",
-        "label": "Le même moment de live, monté de quatre façons. Exemple inventé.",
+        "title": "Où est-ce que les gens partent ?",
+        "label": "Combien regardent encore, phrase après phrase. Exemple inventé.",
         "pickLabel": "Ta courbe tombe",
         "here": "encore là",
         "gone": "partis pendant cette phrase",
@@ -64,17 +64,17 @@
                 "cut": true
               },
               {
-                "text": "Ça tape.",
-                "seconds": 1,
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
                 "left": 34
               },
               {
-                "text": "Non mais chez moi, pour de vrai.",
-                "seconds": 3,
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
                 "left": 30
               },
               {
-                "text": "J’ouvre : c’est le voisin.",
+                "text": "Il m’entendait hurler.",
                 "seconds": 2,
                 "left": 28
               },
@@ -84,20 +84,20 @@
                 "left": 26
               }
             ],
-            "answer": "Ils partent avant que l’histoire commence. Au prochain clip, entre directement sur « Ça tape »."
+            "answer": "Ils partent avant que l’histoire commence. Entre directement sur « Trois heures du mat »."
           },
           {
             "id": "milieu",
             "label": "au milieu",
             "lines": [
               {
-                "text": "Ça tape.",
-                "seconds": 1,
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
                 "left": 92
               },
               {
-                "text": "Non mais chez moi, pour de vrai.",
-                "seconds": 3,
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
                 "left": 84
               },
               {
@@ -107,7 +107,7 @@
                 "cut": true
               },
               {
-                "text": "J’ouvre : c’est le voisin.",
+                "text": "Il m’entendait hurler.",
                 "seconds": 2,
                 "left": 35
               },
@@ -117,24 +117,24 @@
                 "left": 33
               }
             ],
-            "answer": "L’histoire s’arrête, et eux aussi. Coupe les cinq secondes où elle cherche le bouton."
+            "answer": "L’histoire s’arrête sur « il est où le bouton », et ils partent. Coupe ces cinq secondes."
           },
           {
             "id": "fin",
-            "label": "juste avant la fin",
+            "label": "à la fin",
             "lines": [
               {
-                "text": "Ça tape.",
-                "seconds": 1,
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
                 "left": 92
               },
               {
-                "text": "Non mais chez moi, pour de vrai.",
-                "seconds": 3,
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
                 "left": 84
               },
               {
-                "text": "J’ouvre : c’est le voisin.",
+                "text": "Il m’entendait hurler.",
                 "seconds": 2,
                 "left": 79
               },
@@ -157,17 +157,17 @@
             "label": "nulle part",
             "lines": [
               {
-                "text": "Ça tape.",
-                "seconds": 1,
+                "text": "Trois heures du mat, ça toque.",
+                "seconds": 3,
                 "left": 92
               },
               {
-                "text": "Non mais chez moi, pour de vrai.",
-                "seconds": 3,
+                "text": "J’ouvre : c’est le voisin.",
+                "seconds": 2,
                 "left": 84
               },
               {
-                "text": "J’ouvre : c’est le voisin.",
+                "text": "Il m’entendait hurler.",
                 "seconds": 2,
                 "left": 79
               },
@@ -177,7 +177,7 @@
                 "left": 75
               }
             ],
-            "answer": "Ceux qui l’ont vu sont restés. Ne touche pas au montage, et regarde d’où viennent tes vues."
+            "answer": "Ceux qui l’ont vu sont restés. Garde ce montage, et refais une histoire du même genre."
           }
         ]
       },
@@ -187,31 +187,71 @@
           "title": "TikTok a-t-il bloqué mon clip ?",
           "blocks": [
             {
-              "p": "Ça se vérifie en une minute. Quand TikTok ne recommande pas une vidéo dans « Pour toi », il l’écrit dans ses données analytiques, avec la raison.",
+              "p": "Ça se vérifie en une minute. Quand une vidéo ne respecte pas ses règles, TikTok peut l’écarter de « Pour toi ». Si ça se répète, il peut écarter tout ton compte. Dans les deux cas il te l’écrit, avec la raison.",
               "src": [
                 {
-                  "label": "Aide TikTok, contenus écartés",
-                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/content-violations-and-bans",
+                  "label": "Aide TikTok, vidéo écartée",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/for-you-feed-video-eligibility",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide TikTok, compte écarté",
+                  "href": "https://www.tiktok.com/fr/safety-hc/account-and-user-safety/why-is-my-account-not-being-recommended",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide TikTok, pas de vues",
+                  "href": "https://www.tiktok.com/support/faq_detail?id=7581827173913467448",
                   "read": "2026-12-28"
                 }
               ]
             },
             {
               "ol": [
-                "Ouvre ta vidéo dans l’appli, touche « Plus de données », puis « Données analytiques ».",
-                "**S’il y a un avis, touche-le.** Tu peux contester, et si TikTok te donne raison, la vidéo peut de nouveau être recommandée.",
-                "**S’il n’y en a pas**, TikTok n’a rien signalé sur cette vidéo. Passe à ta courbe."
+                "**Ton compte.** Ouvre ton profil. « Inéligible à la recommandation » sous ton pseudo ? Tout ton compte est écarté. Touche l’avis : il montre quelles vidéos, et tu peux contester.",
+                "**Ta vidéo.** Ouvre-la, touche « Plus de données » ou les trois points, puis « Données analytiques ». Un avis ? Touche-le pour lire la raison, et conteste si tu n’es pas d’accord.",
+                "**Tes vues.** Pas d’avis ? Au même endroit, « Source de trafic » dit d’où elles viennent. Si « Pour toi » est dans la liste, TikTok la propose bien à d’autres que tes abonnés.",
+                "**Ta courbe.** Elle est juste là, sous le nom « Taux de rétention ». C’est elle qui montre quoi changer."
               ]
             },
             {
-              "note": "Rien ne s’ouvre ? Active d’abord les données analytiques : Profil, le menu en haut, TikTok Studio, puis « Données analytiques »."
+              "note": "Rien ne s’affiche ? Active les données analytiques : Profil, le menu en haut, TikTok Studio, « Démarrer », puis « Activer ». Elles ne comptent que les vidéos postées après : ta première courbe sera celle du prochain clip, sous deux jours."
+            },
+            {
+              "h3": "Trois cas à part"
+            },
+            {
+              "kv": [
+                [
+                  "Tu as moins de 16 ans",
+                  "Tes vidéos ne passent pas dans « Pour toi », avec ou sans avis. C’est la règle de TikTok, ton clip n’y est pour rien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/youth-safety)"
+                ],
+                [
+                  "Tu postes la vidéo d’un autre",
+                  "TikTok écarte celles qui sont reprises sans vraie modification, par exemple quand on y voit encore un filigrane ou un logo qui n’est pas le tien. [tiktok.com](https://www.tiktok.com/safety/fr/policies-and-engagement/integrity-authenticity)"
+                ],
+                [
+                  "Tu lis « en cours d’examen »",
+                  "TikTok vérifie encore ta vidéo. Attends sa réponse avant de conclure. [tiktok.com](https://www.tiktok.com/fr/safety-hc/account-and-user-safety/content-violations-and-bans)"
+                ]
+              ]
             },
             {
               "h3": "Et la « prison des 200 vues » ?"
             },
             {
-              "p": "On n’en a trouvé aucune trace dans les pages d’aide de TikTok lues pour ce guide. Ce qu’elles disent : pour la plupart des gens, ce qu’ils font devant une vidéo, comme le temps passé à la regarder, compte en général plus que le reste.",
+              "p": "On n’a rien trouvé là-dessus dans les pages de TikTok lues pour ce guide. Il écrit même qu’une vidéo peu vue a pu passer dans « Pour toi » comme les autres. Ce qui pèse le plus, en général : ce que les gens font devant elle, comme le temps passé à la regarder.",
               "src": [
+                {
+                  "label": "TikTok, vidéo non recommandée",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-not-recommended",
+                  "read": "2026-12-28"
+                },
                 {
                   "label": "Aide TikTok, les recommandations",
                   "href": "https://support.tiktok.com/fr/using-tiktok/exploring-videos/how-tiktok-recommends-content",
@@ -222,11 +262,137 @@
           ]
         },
         {
+          "id": "courbe",
+          "title": "Comment lire ta courbe de rétention ?",
+          "blocks": [
+            {
+              "p": "Une partie plate, c’est bon : les gens la regardent du début à la fin. Une pente douce, c’est normal, une vidéo perd du monde en route. Ce que tu cherches, c’est la marche : l’endroit où beaucoup de gens partent d’un coup.",
+              "src": [
+                {
+                  "label": "Aide YouTube, la rétention",
+                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Note la seconde. Puis relance ton clip, et écoute la phrase qui passe à ce moment-là, et celle d’avant.",
+            {
+              "kv": [
+                [
+                  "Sur TikTok",
+                  "Ouvre la vidéo, « Plus de données », « Données analytiques ». Le « Taux de rétention » est dans le premier onglet, « Vue d’ensemble » ou « Aperçu »"
+                ],
+                [
+                  "Sur YouTube",
+                  "Dans YouTube Studio, « Contenu », ton Short, « Données d’analyse », puis « Aperçu » ou « Engagement ». Compte un à deux jours avant qu’elle arrive"
+                ]
+              ]
+            },
+            {
+              "p": "YouTube annonce une courbe seconde par seconde depuis le 25 novembre 2026, à condition de choisir une date de début à partir de ce jour-là.",
+              "src": [
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, la rétention",
+                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Pour tes Shorts, regarde aussi la part des gens qui ont continué de regarder au lieu de balayer : dans YouTube Studio, « Données analytiques », « Contenu », puis « Shorts ».",
+              "src": [
+                {
+                  "label": "Aide YouTube, les chiffres des Shorts",
+                  "href": "https://support.google.com/youtube/answer/12220281?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "changer",
+          "title": "Que changer dans le prochain clip ?",
+          "blocks": [
+            {
+              "p": "Une seule chose à la fois. TikTok donne le même conseil : change un point dans la vidéo suivante, puis compare les deux courbes. Si tu en changes trois, tu ne sauras pas laquelle a compté.",
+              "src": [
+                {
+                  "label": "TikTok, lire tes statistiques",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Où la courbe tombe, ce qui s’est passé, et ce qu’on change",
+                "columns": [
+                  {
+                    "name": "Ce qui s’est passé"
+                  },
+                  {
+                    "name": "Ce que tu changes",
+                    "own": true
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Dès le début",
+                    "cells": [
+                      "On n’a pas encore compris de quoi ça parle",
+                      "Entre sur la phrase qui pose le problème. Le bonjour, le réglage du son et le « alors, attends » sautent"
+                    ]
+                  },
+                  {
+                    "label": "Au milieu",
+                    "cells": [
+                      "L’histoire s’est arrêtée : un silence, une parenthèse, une phrase dite deux fois",
+                      "Coupe jusqu’à la phrase qui la fait repartir. Puis réécoute, pour vérifier que le sens n’a pas changé"
+                    ]
+                  },
+                  {
+                    "label": "À la fin",
+                    "cells": [
+                      "Tout est dit, et le clip continue",
+                      "Arrête sur la réponse. Le « voilà » et l’au revoir sautent aussi"
+                    ]
+                  },
+                  {
+                    "label": "Nulle part",
+                    "cells": [
+                      "Ceux qui l’ont vu sont restés",
+                      "Rien au montage : refais une histoire du même genre. Presque rien depuis « Pour toi » ? Reprends [la vérification](#bloque)"
+                    ]
+                  }
+                ],
+                "cards": "rows"
+              }
+            },
+            {
+              "p": "TikTok ajoute deux conseils : retenir les gens dans les trois premières secondes, et rester dans un domaine précis, pour qu’il comprenne à qui montrer tes vidéos.",
+              "src": [
+                {
+                  "label": "TikTok, le fil « Pour toi »",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Pour t’entraîner l’œil, [où faire commencer un clip, et où couper la fin](/guides/clipper-un-podcast#entree) reprend tout ça mot par mot."
+          ]
+        },
+        {
           "id": "200-vues",
           "title": "200 vues, c’est peu ?",
           "blocks": [
             {
-              "p": "C’est moins que la barre du milieu, comme des millions d’autres vidéos. Buffer, qui vend un outil pour programmer ses publications, a compté les vues de 11,4 millions de TikTok, postés par plus de 150 000 comptes.",
+              "p": "Un peu : la moitié des TikTok étudiés par Buffer dépassent 500 vues environ. Buffer vend un outil pour programmer ses publications. Il a compté les vues de 11,4 millions de TikTok, postés par plus de 150 000 comptes.",
               "src": [
                 {
                   "label": "Buffer, étude du 8 octobre 2025",
@@ -287,7 +453,7 @@
               "kv": [
                 [
                   "Qui postait",
-                  "L’article ne donne ni leur taille, ni leur pays, ni leur sujet, et mélange les clips à tout le reste. Il prévient que le haut du tableau peut sembler loin quand on a un petit compte"
+                  "Des petits et des gros comptes mélangés, et des clips mélangés à tout le reste. L’article ne donne ni leur pays ni leur sujet, et prévient que le haut du tableau peut sembler loin quand on a un petit compte"
                 ],
                 [
                   "Quand",
@@ -299,56 +465,13 @@
                 ]
               ]
             },
-            "Ta vraie barre, ce sont tes clips à toi. Prends les neuf derniers, range-les du moins vu au plus vu, et regarde le cinquième : c’est lui que le prochain doit dépasser."
-          ]
-        },
-        {
-          "id": "courbe",
-          "title": "Où trouver ta courbe de rétention ?",
-          "blocks": [
+            "Ta vraie barre, ce sont tes clips à toi. Prends les neuf derniers, range-les du moins vu au plus vu, et regarde le cinquième : c’est lui que le prochain doit dépasser.",
             {
-              "kv": [
-                [
-                  "Sur TikTok",
-                  "Dans tes données analytiques, onglet « Contenu », touche la vidéo. Le « Taux de rétention » est dans « Vue d’ensemble »"
-                ],
-                [
-                  "Sur YouTube",
-                  "Dans YouTube Studio, « Contenu », ton Short, puis « Données d’analyse ». Compte un à deux jours avant qu’elle arrive"
-                ]
-              ]
-            },
-            {
-              "p": "YouTube annonce une courbe seconde par seconde depuis le 25 novembre 2026, à condition de choisir une date de début à partir de ce jour-là. De quoi mettre le doigt sur la phrase.",
+              "p": "Laisse-lui quelques jours avant de juger. En juillet 2020, TikTok écrivait qu’une vidéo fait ses vues sur plusieurs jours, et conseillait de la laisser en ligne en attendant.",
               "src": [
                 {
-                  "label": "TikTok, lire tes statistiques",
-                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "Aide YouTube, la rétention",
-                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "p": "Une partie plate, c’est bon : les gens la regardent du début à la fin. Une pente douce, c’est normal, une vidéo perd du monde en route. Ce que tu cherches, c’est la marche : l’endroit où tout le monde part en même temps.",
-              "src": [
-                {
-                  "label": "Aide YouTube, la rétention",
-                  "href": "https://support.google.com/youtube/answer/9314415?hl=fr",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "p": "Pour un Short, regarde aussi « Combien ont choisi de regarder ». C’est la part de ceux qui sont restés, face à ceux qui ont balayé.",
-              "src": [
-                {
-                  "label": "Aide YouTube, statistiques des Shorts",
-                  "href": "https://support.google.com/youtube/answer/12942217?hl=fr&co=YOUTUBE._YTVideoType%3Dshorts",
+                  "label": "TikTok, conseils du 30 juillet 2020 (en anglais)",
+                  "href": "https://newsroom.tiktok.com/5-tips-for-tiktok-creators?lang=en",
                   "read": "2026-12-28"
                 }
               ]
@@ -356,92 +479,31 @@
           ]
         },
         {
-          "id": "changer",
-          "title": "Que changer dans le prochain clip ?",
-          "blocks": [
-            {
-              "p": "Une seule chose à la fois. TikTok donne le même conseil : change un point dans la vidéo suivante, puis compare les deux courbes. Si tu en changes trois, tu ne sauras pas laquelle a compté.",
-              "src": [
-                {
-                  "label": "TikTok, lire tes statistiques",
-                  "href": "https://www.tiktok.com/creator-academy/fr/article/analytics-tool-video-performance",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "grid": {
-                "caption": "Où la courbe tombe, ce qui s’est passé, et ce qu’on change",
-                "columns": [
-                  {
-                    "name": "Ce qui s’est passé"
-                  },
-                  {
-                    "name": "Ce que tu changes",
-                    "own": true
-                  }
-                ],
-                "rows": [
-                  {
-                    "label": "Dès le début",
-                    "cells": [
-                      "On n’a pas encore compris de quoi ça parle",
-                      "Entre sur la phrase qui pose le problème. Le bonjour, le réglage du son et le « alors, attends » sautent"
-                    ]
-                  },
-                  {
-                    "label": "Au milieu",
-                    "cells": [
-                      "L’histoire s’est arrêtée : un silence, une parenthèse, une phrase dite deux fois",
-                      "Coupe jusqu’à la phrase qui la fait repartir. Puis réécoute, pour vérifier que le sens n’a pas changé"
-                    ]
-                  },
-                  {
-                    "label": "Juste avant la fin",
-                    "cells": [
-                      "Tout est dit, et le clip continue",
-                      "Arrête sur la réponse. Le « voilà » et l’au revoir sautent aussi"
-                    ]
-                  },
-                  {
-                    "label": "Nulle part",
-                    "cells": [
-                      "Ceux qui l’ont vu sont restés",
-                      "Garde ce montage et change de sujet. Et regarde d’où viennent tes vues : « Pour toi », ton profil ou la recherche"
-                    ]
-                  }
-                ],
-                "cards": "rows"
-              }
-            },
-            "Pour t’entraîner l’œil, [où faire commencer un clip, et où couper la fin](/guides/clipper-un-podcast#entree) reprend tout ça mot par mot."
-          ]
-        },
-        {
           "id": "rythme",
           "title": "Combien de TikTok poster par jour ?",
           "blocks": [
             {
-              "p": "YouTube ne donne aucun chiffre pour ses Shorts. Il te demande seulement si tu peux tenir ton rythme longtemps.",
-              "src": [
-                {
-                  "label": "Aide YouTube, le calendrier",
-                  "href": "https://support.google.com/youtube/answer/13616979?hl=fr&co=YOUTUBE._YTVideoType%3Dshorts",
-                  "read": "2026-12-28"
-                }
-              ]
-            },
-            {
-              "p": "Dans l’étude de Buffer, poster plus ne remonte pas la barre du milieu : elle reste vers 500 vues. C’est le haut qui bouge. À un TikTok par semaine, un sur dix dépasse 3 722 vues ; entre deux et cinq, c’est 6 983.",
+              "p": "Pas besoin d’en poster tous les jours : Buffer conseille d’en viser deux à cinq par semaine. TikTok dit de publier plus souvent, sans donner de chiffre. Et pour les Shorts, YouTube écrit qu’aucun rythme minimum n’est nécessaire.",
               "src": [
                 {
                   "label": "Buffer, étude du 8 octobre 2025",
                   "href": "https://buffer.com/resources/how-often-should-you-post-on-tiktok/",
                   "read": "2026-12-28"
+                },
+                {
+                  "label": "TikTok, le fil « Pour toi »",
+                  "href": "https://www.tiktok.com/creator-academy/fr/article/video-traffic-the-for-you-feed",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, conseils Shorts (en anglais)",
+                  "href": "https://support.google.com/youtube/answer/11914225?hl=en&co=YOUTUBE._YTVideoType%3Dshorts",
+                  "read": "2026-12-28"
                 }
               ]
             },
-            "Poster plus, c’est surtout te donner plus de chances d’en sortir un. Alors poste chaque bonne histoire, et ne remplis pas les jours où tu n’en as pas."
+            "Le chiffre de Buffer vient de chaque compte comparé à lui-même. Passer d’un TikTok par semaine à deux, voire cinq, donne jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Au-delà, ça monte encore, mais chaque vidéo de plus rapporte moins.",
+            "Dans son tableau, la barre du milieu ne bouge pas : vers 500 vues, quel que soit le rythme. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et ne remplis pas les jours où tu n’en as pas."
           ]
         },
         {
@@ -449,7 +511,7 @@
           "title": "Les hashtags servent-ils encore à quelque chose ?",
           "blocks": [
             {
-              "p": "Un peu. Sur 9,5 millions de TikTok, Buffer a comparé chaque compte à lui-même : avec des hashtags, une vidéo touchait environ 11 % de personnes en plus. Un compte sur trois n’y a rien gagné, et l’étude prévient qu’elle montre un lien, sans prouver la cause.",
+              "p": "Un peu. Sur 9,5 millions de TikTok, Buffer a comparé chaque compte à lui-même : avec des hashtags, une vidéo touchait environ 11 % de personnes en plus. Mais environ un compte sur trois en a touché moins, et l’étude prévient qu’elle montre un lien, sans prouver la cause.",
               "src": [
                 {
                   "label": "Buffer, étude du 1er décembre 2026",
@@ -470,6 +532,7 @@
                 "La première phrase se comprend sans avoir vu la vidéo.",
                 "Rien n’est dit deux fois.",
                 "Le clip s’arrête sur la réponse.",
+                "Aucun filigrane ni logo d’un autre à l’image.",
                 "J’ai changé une seule chose depuis le dernier.",
                 "J’ai noté la seconde où la courbe du dernier tombe."
               ]
@@ -2369,6 +2432,19 @@
                 {
                   "label": "Content Rewards, pourquoi un clip est refusé",
                   "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "h3": "Peut-on poster l’extrait tel quel ?"
+            },
+            {
+              "p": "Mieux vaut le monter. TikTok écarte de « Pour toi » les vidéos reprises sans vraie modification, par exemple quand on y voit encore le filigrane ou le logo d’un autre. Il ne dit pas où est la limite.",
+              "src": [
+                {
+                  "label": "Règles de TikTok, contenu repris",
+                  "href": "https://www.tiktok.com/safety/fr/policies-and-engagement/integrity-authenticity",
                   "read": "2026-12-28"
                 }
               ]
