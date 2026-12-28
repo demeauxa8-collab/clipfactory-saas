@@ -73,7 +73,7 @@ async def make_clips(
         workdir=memory.folder,
     )
     try:
-        m, persons = await measure()
+        m, persons = await measure(seen=ctx.seen)
     except RuntimeError as exc:  # FFmpegError is one
         # What was already measured is kept: the second try goes on from there.
         log_ctx.warning("v4.measured_again", reason=f"{type(exc).__name__}: {exc}"[:300])

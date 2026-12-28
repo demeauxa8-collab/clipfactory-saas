@@ -39,7 +39,11 @@ READ, WRITE, JUDGE = "read", "write", "judge"
 class Step:
     """One kind of question: who answers it, how hard they think, and how long their thinking and
     their answer may be together. Four fifths of it may go into thinking hard, half into thinking
-    a little: the longest answers seen are 13,300 tokens at "high" and 8,200 at "medium"."""
+    a little.
+
+    `max_tokens` is money held until the answer comes, and a low balance has room for little of it
+    at once (openrouter.py): each step asks for what its longest answer needs, and some more.
+    `tests/test_v4_run.py` keeps the longest ones seen."""
 
     name: str
     role: str
@@ -49,17 +53,17 @@ class Step:
 
 
 SCOUT = Step("scout", READ)
-SPLIT = Step("split", READ, "medium", 20_000)
-DUEL = Step("duel", JUDGE, "medium", 6_000)
-PLAIN = Step("plain", WRITE)
-IDEAS = Step("ideas", WRITE, "medium", 20_000)
-OPENING = Step("opening", WRITE)
-CUT = Step("cut", WRITE)
-CHECK = Step("check", JUDGE, "medium", 6_000)
+SPLIT = Step("split", READ, "medium", 12_000)
+DUEL = Step("duel", JUDGE, "medium", 4_000)
+PLAIN = Step("plain", WRITE, max_tokens=24_000)
+IDEAS = Step("ideas", WRITE, "medium", 18_000)
+OPENING = Step("opening", WRITE, max_tokens=18_000)
+CUT = Step("cut", WRITE, max_tokens=14_000)
+CHECK = Step("check", JUDGE, "medium", 4_000)
 TITLE = Step("title", WRITE, "medium", 20_000)
 PICK = Step("pick", JUDGE, "medium", 6_000)
 MUSIC = Step("music", JUDGE, "medium", 6_000)
-DRESS = Step("dress", WRITE)
+DRESS = Step("dress", WRITE, max_tokens=20_000)
 
 Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, about) -> its JSON
 
@@ -237,7 +241,7 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     """The places worth writing: the top of the sorted passages and the scout's own best scenes.
     And who one listens to, in the words of the video itself."""
     m, wanted = desk.m, max(FEWEST_PLACES, min(MOST_PLACES, PLACES_PER_STORY * stories))
-    scouted, found = await together(
+    scouted, (pieces, strength) = await together(
         desk.ask(
             SCOUT,
             scout.system_prompt(
@@ -245,26 +249,15 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
             ),
             scout.request(m, brief=desk.brief, dossier=desk.dossier, models=desk.models),
         ),
-        desk.ask(SPLIT, passages.split_prompt(desk.language), passages.split_request(m)),
+        _sorted(desk),
     )
-    scenes, pieces = scout.parse(scouted, m), passages.parse(found, m)
+    scenes = scout.parse(scouted, m)
     if not scenes and not pieces:
         raise desk.nothing("no scene stands alone")
-    strength: dict[str, float] = {}
-    if pieces:
-        board = await duel.play(
-            {p.id: passages.text_of(m, p) for p in pieces},
-            desk.judge,
-            rounds=SORT_ROUNDS,
-            seed=desk.seed,
-            seen=desk.seen,
-            halve=True,
-        )
-        strength = board.strengths()
-        if len(pieces) > 1 and not board.duels:  # passages nobody compared are in no order
-            pieces = []
-            if not scenes:
-                raise desk.unanswered("nobody compared the passages")
+    if pieces and not strength:  # passages nobody compared are in no order
+        pieces = []
+        if not scenes:
+            raise desk.unanswered("nobody compared the passages")
     places = (
         passages.gather(m, pieces, strength, scenes, wanted=wanted)
         if pieces
@@ -276,6 +269,27 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     who = "\n".join(text for text in (desk.about, scout.who_speaks(scouted, m)) if text)
     desk.keep("who", who)
     return places, who
+
+
+async def _sorted(desk: Desk) -> tuple[list[passages.Passage], dict[str, float]]:
+    """Every passage of the episode and its strength for a blind judge, who does not wait for the
+    scout. No strength at all when nobody compared them."""
+    m = desk.m
+    found = await desk.ask(
+        SPLIT, passages.split_prompt(desk.language), passages.split_request(m)
+    )
+    pieces = passages.parse(found, m)
+    if not pieces:
+        return [], {}
+    board = await duel.play(
+        {p.id: passages.text_of(m, p) for p in pieces},
+        desk.judge,
+        rounds=SORT_ROUNDS,
+        seed=desk.seed,
+        seen=desk.seen,
+        halve=True,
+    )
+    return pieces, board.strengths() if board.duels or len(pieces) == 1 else {}
 
 
 # --- write ----------------------------------------------------------------------

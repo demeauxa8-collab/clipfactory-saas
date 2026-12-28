@@ -140,7 +140,7 @@ def test_everything_rests_on_the_time_the_words_are_really_said(monkeypatch, tmp
 
 def test_the_ear_and_the_eye_work_together_and_stop_together(monkeypatch, tmp_path, plans):
     words = material().transcript
-    where, stopped = {}, []
+    where, stopped = [], []
 
     async def clock(source, transcript, *, workdir):
         return transcript
@@ -152,7 +152,7 @@ def test_the_ear_and_the_eye_work_together_and_stop_together(monkeypatch, tmp_pa
         return [LAUGH]
 
     async def look(source, *, workdir):
-        where["eye"] = workdir
+        where.append((source, workdir))
         return plans
 
     monkeypatch.setattr(episode, "true_clock", clock)
@@ -166,7 +166,17 @@ def test_the_ear_and_the_eye_work_together_and_stop_together(monkeypatch, tmp_pa
 
     m, persons = read()
     assert [person["id"] for person in persons] == [ONE, TWO] and m.faces
-    assert where["eye"] == str(folder / "eye"), "what takes minutes is kept with the job"
+    kept = ("source.mp4", str(folder / "eye"))
+    assert where == [kept], "what takes minutes is kept with the job"
+
+    async def begun_before_the_words():
+        seen = asyncio.create_task(episode.look_ahead("source.mp4", workdir=folder))
+        return await episode.read_episode(
+            "source.mp4", words, heatmap=None, workdir=folder, seen=seen
+        )
+
+    assert asyncio.run(begun_before_the_words())[1] == persons
+    assert where == [kept, kept], "the picture is looked at once"
 
     async def slow(source, transcript, *, workdir):
         try:

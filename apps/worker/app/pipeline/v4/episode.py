@@ -4,7 +4,7 @@ faces, what is heard besides the words. And who is who in it, once its campaign 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -26,11 +26,24 @@ UNSURE = 0.35  # under this, the transcription itself doubts of its word
 STILL = 0.8  # seconds of lips that do not move in a shot: less is a breath between two words
 
 
+async def look_ahead(source: str, *, workdir: Path) -> dict[str, Any]:
+    """The shots and the people of a video: minutes of work that need nothing but the file. The
+    pipeline starts it before the words are known, and `read_episode` takes it where it is."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    return await read_plans(source, workdir=str(workdir / "eye"))
+
+
 async def read_episode(
-    source: str, transcript: Transcript, *, heatmap: AudienceHeatmap | None, workdir: Path
+    source: str,
+    transcript: Transcript,
+    *,
+    heatmap: AudienceHeatmap | None,
+    workdir: Path,
+    seen: Awaitable[dict[str, Any]] | None = None,
 ) -> tuple[Material, list[dict[str, Any]]]:
     """The episode as it was heard and seen, with people called "personne 1", and the faces of
-    these people. What takes minutes to measure stays in `workdir` for the next attempt.
+    these people. What takes minutes to measure stays in `workdir` for the next attempt. `seen`:
+    the picture, when somebody is already looking at it.
 
     Raises RuntimeError when the picture cannot be read, FFmpegError when the sound cannot."""
     workdir.mkdir(parents=True, exist_ok=True)
@@ -39,7 +52,7 @@ async def read_episode(
     envelope, sounds, plans = await together(
         read_envelope(source, str(workdir)),
         read_marks(source, transcript, workdir=str(workdir)),
-        read_plans(source, workdir=str(workdir / "eye")),
+        seen or look_ahead(source, workdir=workdir),
     )
     return lay_out(transcript, envelope, sounds, plans, heatmap), plans["persons"]
 

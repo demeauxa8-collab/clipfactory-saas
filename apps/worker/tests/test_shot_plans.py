@@ -187,7 +187,7 @@ def test_a_whole_source_already_measured_stays_whole_and_gets_finer(tool):
     whole = asyncio.run(read_plans(tool.source, workdir=tool.workdir))
     finer = asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[(80, 90)]))
     again = asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[(80, 90)]))
-    assert [pace for pace, _ in tool.calls] == [6, 25]  # nothing is measured twice
+    assert [pace for pace, _ in tool.calls] == [6, 6, 6, 25]  # nothing is measured twice
     assert again == finer
     assert [s["camera"] for s in finer["shots"]] == [s["camera"] for s in whole["shots"]]
     assert finer["shots"][-1]["to"] == whole["shots"][-1]["to"]
@@ -201,7 +201,40 @@ def test_a_passage_after_the_end_is_refused(tool):
 
 def test_no_passage_is_the_whole_source(tool):
     asyncio.run(read_plans(tool.source, workdir=tool.workdir, spans=[]))
-    assert tool.calls == [(6, [(0.0, pytest.approx(tool.show.lasts))])]
+    assert tool.calls == [(6, [(0.0, 91.0)]), (6, [(74.0, 167.0)]),
+                          (6, [(150.0, pytest.approx(tool.show.lasts))])]
+
+
+def test_three_looks_at_once_say_what_a_single_one_would(tool, tmp_path, monkeypatch):
+    whole = tool.show.report()
+
+    def alone(windows, pace):
+        """One look at a part. It knows nothing of what came before: the writing it had no reason
+        to read yet is read again, until a cut where every look starts afresh."""
+        [(start, end)], [seen] = windows, whole["windows"]
+        changes = [cut for cut in seen["changes"] if start < cut["ms"] / 1000 < end]
+        afresh = changes[0]["ms"] if start else 0
+        frames = [frame | ({"text": ["again"]} if frame["ms"] < afresh else {})
+                  for frame in seen["frames"] if start <= frame["ms"] / 1000 < end]
+        return whole | {"windows": [{
+            "start_ms": start * 1000, "end_ms": end * 1000, "frames": frames, "changes": changes,
+            "voice": seen["voice"][round(start * 10):round(end * 10)]}]}
+
+    monkeypatch.setattr(tool.show, "report", alone)
+    joined = asyncio.run(
+        shot_plans._look(tool.source, [(0.0, tool.show.lasts)], tmp_path, "whole", 6))
+    assert len(tool.calls) == 3
+    [window], [single] = joined["windows"], whole["windows"]
+    again = [frame["ms"] / 1000 for frame in window["frames"] if frame["text"] == ["again"]]
+    # The first hands over on the cut at 76 s. Nobody cuts for a while after 152 s: right there.
+    assert (min(again), max(again)) == (152, pytest.approx(181.2, abs=0.2))
+    assert [{**frame, "text": []} for frame in window["frames"]] == single["frames"]
+    assert {**window, "frames": []} == {**single, "frames": []}
+
+
+def test_a_short_video_is_looked_at_once(tool, tmp_path):
+    asyncio.run(shot_plans._look(tool.source, [(0.0, 119.0)], tmp_path, "whole", 6))
+    assert tool.calls == [(6, [(0.0, 119.0)])]
 
 
 @pytest.mark.parametrize("damage", [

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable
-from typing import TypeVar
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -26,3 +26,10 @@ async def together(*asked: Awaitable[T]) -> list[T]:
         for task in tasks:
             task.cancel()  # nothing happens to the ones that are done
         await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def let_go(asked: asyncio.Future[Any] | None) -> None:
+    """Stop what was started ahead of time, if it still runs, and wait until it has stopped."""
+    if asked is not None:
+        asked.cancel()
+        await asyncio.gather(asked, return_exceptions=True)
