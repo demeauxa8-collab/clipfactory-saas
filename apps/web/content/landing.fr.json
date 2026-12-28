@@ -439,7 +439,7 @@
     "items": [
       {
         "q": "Quelles vidéos puis-je utiliser ?",
-        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{trialLongest}} au plus pour l’essai, {{starterLongest}} au plus avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
+        "a": "Une vidéo YouTube publique, un live terminé ou un Short : tu colles le lien. {{#trial}}Une vidéo dure {{starterLongest}} au plus, pour l’essai comme avec Starter.{{/trial}}{{^trial}}Avec Starter, une vidéo dure {{starterLongest}} au plus.{{/trial}} L’envoi de fichiers et les autres plateformes ne sont pas encore disponibles."
       },
       {
         "q": "{{#trial}}L’essai est-il vraiment gratuit ?{{/trial}}",
