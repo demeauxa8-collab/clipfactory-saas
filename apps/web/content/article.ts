@@ -275,6 +275,31 @@ export type QuoteDemoCopy = {
   answers: { fits: string; equal: string; many: string; long: string };
 };
 
+export type OfferDemoCopy = {
+  kind: "offer";
+  title: string;
+  label: string;
+  priceLabel: string;
+  priceUnit: string;
+  /** Euros for one clip. */
+  price: { value: number; min: number; max: number; step: number };
+  /** How many people get the paid trial. {total} is replaced. */
+  people: number;
+  trial: string;
+  presetsLabel: string;
+  /** `words` go into the message. */
+  presets: { id: string; label: string; words: Record<string, string> }[];
+  /** What the listings ask for one clip, in euros. */
+  asks: number[];
+  asksLabel: string;
+  /** One for each number of listings the offer beats, none to all. {price} is replaced. */
+  verdicts: string[];
+  messageTitle: string;
+  /** {price} and the words of the preset are replaced, and shown in blue. */
+  message: string[];
+  copy: { idle: string; done: string; failed: string };
+};
+
 export type DemoCopy =
   | CutDemoCopy
   | CampaignDemoCopy
@@ -283,7 +308,8 @@ export type DemoCopy =
   | CostDemoCopy
   | LookDemoCopy
   | VersusDemoCopy
-  | QuoteDemoCopy;
+  | QuoteDemoCopy
+  | OfferDemoCopy;
 
 /* ── Pages ── */
 

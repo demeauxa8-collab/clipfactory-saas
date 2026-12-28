@@ -1,0 +1,131 @@
+/* Left: the offer, among the listings. Right: the message it goes into. Grey: what the
+   others ask. Blue: what the reader sets. */
+
+.table {
+  display: grid;
+}
+
+.fields {
+  display: grid;
+  align-content: start;
+  gap: 28px;
+  padding: 24px 20px 28px;
+}
+
+/* From the cheapest listing to the dearest, one tick each. */
+.market {
+  display: grid;
+  gap: 8px;
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.market h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.track {
+  position: relative;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--color-muted) calc(var(--low) * 100%),
+    color-mix(in srgb, var(--color-tick) 26%, transparent) 0 calc(var(--high) * 100%),
+    var(--color-muted) 0
+  );
+}
+
+.track i,
+.track b {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ask) * 100%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-tick);
+}
+
+.track b {
+  left: calc(var(--at) * 100%);
+  width: 4px;
+  margin-left: -2px;
+  border-radius: var(--radius-action);
+  background: var(--blue);
+}
+
+.market > span {
+  grid-row: 3;
+  grid-column: 1;
+  margin-left: calc(var(--low) * 100%);
+}
+
+.market > span + span {
+  margin-left: calc(var(--high) * 100%);
+}
+
+.verdict {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.message {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 20px 20px 28px;
+  border-top: 1px solid var(--color-border);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.bar h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.message p {
+  max-width: 40rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.message mark {
+  background: none;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+@media (min-width: 980px) {
+  .table {
+    grid-template-columns: 420px minmax(0, 1fr);
+  }
+  .fields {
+    padding: 36px 32px;
+  }
+  .message {
+    padding: 28px 32px 36px 40px;
+    border-top: 0;
+    border-left: 1px solid var(--color-border);
+  }
+  .message p {
+    font-size: 1.1875rem;
+  }
+}
