@@ -1,7 +1,7 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { ProductMark } from "@/components/product/product-primitives";
 import { LIVE } from "@/content/launch";
@@ -43,8 +43,8 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ next?: string; video?: string; error?: string; auth?: string }>;
 }) {
-  const [query, { locale, t }, store] = await Promise.all([searchParams, getI18n(), cookies()]);
-  const next = pageAfterSignIn(query);
+  const [query, { locale, t }, store, asked] = await Promise.all([searchParams, getI18n(), cookies(), headers()]);
+  const next = pageAfterSignIn({ ...query, from: asked.get("referer") });
   const legalPage = (page: "terms" | "sales" | "privacy") => (
     <Link
       href={SITE_ROUTES[page][locale]}

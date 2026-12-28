@@ -438,7 +438,7 @@
               "**Ton usage du service** : liens YouTube soumis, descriptions de campagne, état et résultat des vidéos, clips décomptés, tes choix et tes remarques sur les clips.",
               "**Tes vidéos et ce qui en est tiré** : la vidéo téléchargée depuis le lien YouTube, sa transcription, des images extraites, les clips produits. Ces contenus peuvent contenir des données personnelles de tiers (voix, visages) ; c’est ta responsabilité d’avoir le droit de les soumettre (voir les [CGU](/cgu)).",
               "**Ton abonnement** : offre, statut, dates de renouvellement, identifiant client Stripe. Les données de carte bancaire sont collectées par Stripe, pas par nous.",
-              "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté.",
+              "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté. Si tu es venu par un lien que nous avons partagé, nous notons aussi lequel : TikTok, Discord, un créateur ou une agence.",
               "**Tes messages** : ce que tu nous écris. Quand tu signales un problème, ou que tu demandes à être prévenu, depuis l’espace connecté, nous recevons aussi la page où tu étais, la vidéo ou le clip concerné, l’erreur affichée, la taille de ton écran, ta langue, ton thème et le nom de ton navigateur."
             ]
           }
@@ -477,9 +477,9 @@
                   "IP, journaux, événements"
                 ],
                 [
-                  "Mesurer l’usage du produit connecté et l’améliorer",
+                  "Mesurer l’usage du produit connecté et l’améliorer, savoir lequel de nos liens t’a amené",
                   "Intérêt légitime",
-                  "Événements d’usage liés à ton compte"
+                  "Événements d’usage liés à ton compte, lien par lequel tu es venu"
                 ],
                 [
                   "Répondre à tes demandes, assistance",

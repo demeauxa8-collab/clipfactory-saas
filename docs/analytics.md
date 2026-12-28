@@ -35,7 +35,7 @@ Worker         ── pipeline stage events ──────┘        │
 
 | Event | Source | Key properties |
 | --- | --- | --- |
-| `pageview` | web | `path` |
+| `pageview` | web | `path`, and `de` for a visitor who came from a link we posted: `tiktok`, `discord`, `createur`, `agence` (`lib/origin.ts`) |
 | `login_attempt` | web | `method` (`magic_link` \| `google`) |
 | `upgrade_clicked` | web | `has_active` |
 | `job_submit_clicked` | web | `campaign_id`, `target_clip_count` |
@@ -63,6 +63,20 @@ that is the "track everything" layer with no manual instrumentation.
 - Which theme wins: `select app_theme, count(*) from profiles group by 1` for what people
   use; `app_theme_chosen` with `from <> 'dismissed'` for what they picked. The default is
   stored when the question is shown, so a closed question counts as `blanc` in the first.
+- Which of our links brings people: post `https://www.clipsfactory.app/?de=tiktok`, and the word follows
+  the visitor from that page to sign-in, by Google or by e-mail, into the app. Nothing is stored on their
+  device, so it is lost when they open another page of the site first. The first word each person came
+  with, and how many of them started a video:
+
+  ```sql
+  select de, count(*) as people, count(*) filter (where started) as started_a_video
+    from (select distinct on (e.user_id) e.properties->>'de' as de,
+                 exists (select 1 from public.jobs j where j.user_id = e.user_id) as started
+            from public.analytics_events e
+           where e.event_name = 'pageview' and e.properties ? 'de' and e.user_id is not null
+           order by e.user_id, e.created_at) as first_visit
+   group by de order by people desc;
+  ```
 - API: `GET /admin/analytics?days=14` (admin-only) returns event volume + unique users.
 - PostHog: funnels, retention, session replay (when the key is configured).
 
