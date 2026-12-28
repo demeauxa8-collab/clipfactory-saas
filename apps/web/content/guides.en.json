@@ -185,7 +185,7 @@
             "who": "tool",
             "name": "OpusClip",
             "trade": "tool",
-            "note": "150 minutes of video a month, and you sort the clips it finds",
+            "note": "Its month is 150 minutes of video. Ours is {{starterClips}} delivered clips.",
             "lists": [
               [
                 {
