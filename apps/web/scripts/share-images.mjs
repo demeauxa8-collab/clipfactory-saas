@@ -21,10 +21,14 @@ const OUT = new URL("../public/media/share/", import.meta.url).pathname;
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 const { guides } = JSON.parse(readFileSync(new URL("../content/guides.fr.json", import.meta.url), "utf8"));
-const demo = (kind) => guides.find((guide) => guide.demo?.kind === kind).demo;
-const said = demo("cut").turns.flatMap((turn) => turn.units.map((unit) => unit.text));
-const [hello] = demo("offer").presets[0].message;
-const { start, end } = demo("cut").presets.find((preset) => preset.id === "strong");
+const guide = (slug) => guides.find((item) => item.slug === slug);
+const { turns, presets } = guide("clipper-un-podcast").demo;
+const said = turns.flatMap((turn) => turn.units.map((unit) => unit.text));
+const { start, end } = presets.find((preset) => preset.id === "strong");
+/** How the first message of a guide begins. */
+const hello = (slug) => guide(slug).demo.presets[0].message[0];
+/** The first cut of the beginner's guide and the good one, split at what is ~~struck out~~. */
+const [rough, clean] = guide("comment-faire-du-clipping").sections.flatMap(({ blocks }) => blocks).flatMap(({ take }) => take ?? []).map((take) => take.split("~~"));
 
 /** What each picture draws, and how large its title can be beside it. */
 const PICTURES = {
@@ -33,12 +37,18 @@ const PICTURES = {
   "/clipping-ia": { idea: "choice", size: 72, width: 450 },
   "/clipping-tools": { idea: "count", size: 96, width: 660 },
   "/guides/clipper-un-podcast": { idea: "cut", size: 84, width: 480, words: [said.slice(start - 2, start), said.slice(start, end + 1), [said[end + 1]]].map((part) => part.join(" ")) },
+  "/guides/comment-faire-du-clipping": { idea: "cut", size: 80, width: 480, words: [rough[1], clean[0].trim(), clean[1]] },
   "/guides/transformer-une-video-youtube-en-shorts": { idea: "crop", size: 80, width: 490 },
-  "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => demo("brief").lines.find((line) => line.id === id)) },
+  "/guides/brief-campagne-de-clipping": { idea: "brief", size: 80, width: 480, words: ["subject", "yes", "no"].map((id) => guide("brief-campagne-de-clipping").demo.lines.find((line) => line.id === id)) },
   "/guides/gagner-de-l-argent-avec-le-clipping": { idea: "gauge", size: 88, width: 500, words: ["plafond atteint", "payé", "pas assez de vues"] },
   "/guides/podcast-clipping-agency": { idea: "bars", size: 88, width: 520, words: ["Agency", "Freelancer", "Tool"] },
-  "/guides/pourquoi-mon-clip-ne-perce-pas": { idea: "curve", size: 96, width: 480, words: [demo("curve").shapes[1].lines.find((line) => line.cut).text] },
-  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello.split(/(payés cette fois)/) },
+  "/guides/pourquoi-mon-clip-ne-perce-pas": { idea: "curve", size: 96, width: 480, words: [guide("pourquoi-mon-clip-ne-perce-pas").demo.shapes[1].lines.find((line) => line.cut).text] },
+  "/guides/trouver-un-clippeur": { idea: "note", size: 96, width: 520, words: hello("trouver-un-clippeur").split(/(payés cette fois)/) },
+  "/guides/creer-une-agence-de-clipping": { idea: "note", size: 88, width: 520, words: hello("creer-une-agence-de-clipping").replace(/ de ton live.*/, ".").split(/(trois clips)/) },
+  "/guides/clipper-un-live-twitch": { idea: "cut", size: 78, width: 490, words: guide("clipper-un-live-twitch").demo.turns[0].units.map((unit) => unit.text) },
+  "/guides/percer-sur-twitch": { idea: "curve", size: 84, width: 480, words: [guide("percer-sur-twitch").demo.shapes[1].lines.find((line) => line.cut).text] },
+  "/guides/trouver-des-clients-agence-clipping": { idea: "brief", size: 76, width: 480, words: guide("trouver-des-clients-agence-clipping").demo.lines.slice(0, 3) },
+  "/guides/clip-refuse-campagne-clipping": { idea: "brief", size: 76, width: 480, words: guide("clip-refuse-campagne-clipping").demo.lines.slice(0, 3) },
 };
 
 /** Runs in the page. */

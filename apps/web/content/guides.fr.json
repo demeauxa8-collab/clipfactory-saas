@@ -526,7 +526,8 @@
               ]
             },
             "Buffer compare chaque compte à lui-même. Chez ceux qui sont passés d’un TikTok par semaine à deux, voire cinq, il a mesuré jusqu’à 17 % de vues en plus par vidéo, petit compte ou gros compte. Au-dessus de cinq, ça monte encore, mais de moins en moins vite.",
-            "Dans [son tableau](#200-vues), quel que soit le rythme, la moitié des vidéos restent sous 500 vues environ. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et saute les jours où tu n’en as pas."
+            "Dans [son tableau](#200-vues), quel que soit le rythme, la moitié des vidéos restent sous 500 vues environ. C’est le haut qui monte. Poster plus, c’est surtout te donner plus de chances qu’un clip sorte du lot. Alors poste chaque bonne histoire, et saute les jours où tu n’en as pas.",
+            "Tu postes entre deux lives ? [Vérifie qui revient au direct suivant](/guides/percer-sur-twitch#retour)."
           ]
         },
         {
@@ -588,7 +589,7 @@
       },
       "category": "Chaîne",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Trouver un clippeur pour ta chaîne",
         "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
@@ -996,8 +997,8 @@
                     "why": "Nomme chaque plateforme : un « etc. » peut suffire à faire tomber la cession. Raye « en exclusivité » si lui aussi peut poster le clip."
                   },
                   {
-                    "text": "Vidéos : le clippeur ne se sert des vidéos que pour ces clips. Il peut les montrer pour présenter son travail.",
-                    "why": "C’est comme ça qu’il trouve sa prochaine chaîne."
+                    "text": "Vidéos : le clippeur utilise les fichiers uniquement pour le montage prévu. Il ne montre ni les vidéos ni les clips à un tiers sans l’accord écrit du client. Il efface les essais refusés.",
+                    "why": "Même pour montrer un extrait à un futur client, demande un accord écrit."
                   },
                   {
                     "text": "Fin : chacun peut arrêter en prévenant … jours avant. Les clips déjà acceptés sont payés."
@@ -1068,7 +1069,7 @@
               ]
             },
             {
-              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency).",
+              "p": "On a mis cinq agences côte à côte, avec leurs retouches et leurs délais, dans [un guide en anglais](/guides/podcast-clipping-agency). Les prix des françaises sont [par ici](/guides/creer-une-agence-de-clipping#metier).",
               "src": [
                 {
                   "label": "RankitAgence, sur ComeUp",
@@ -1119,6 +1120,340 @@
       "next": [
         "brief-campagne-de-clipping",
         "clipper-un-podcast"
+      ]
+    },
+    {
+      "slug": "comment-faire-du-clipping",
+      "reader": {
+        "who": "clipper",
+        "query": "comment faire du clipping, clipping c’est quoi",
+        "leaves": "un premier clip fini, et la demande à coller dans une IA"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Comment faire du clipping",
+        "text": "Une histoire de micro, du fichier reçu au premier clip prêt à poster."
+      },
+      "meta": {
+        "title": "Comment faire du clipping : ton premier clip, pas à pas",
+        "description": "C’est quoi le clipping, quelle vidéo choisir, comment trouver le passage sans tout regarder, et la demande à copier dans Claude ou ChatGPT."
+      },
+      "titleA": "Comment faire du clipping",
+      "titleB": "quand tu pars de zéro",
+      "lead": "Le clipping, c’est prendre une longue vidéo et en sortir des clips verticaux qui se comprennent seuls. Pour ton premier, il te faut une vidéo que tu as le droit d’utiliser, un seul passage, et une fin qui répond au début.",
+      "demo": {
+        "kind": "brief",
+        "title": "Quatre passages, un seul clip",
+        "label": "Touche un passage : la règle qui décide s’allume. Live inventé pour ce guide.",
+        "takesTitle": "Entendu dans le même live",
+        "takes": [
+          {
+            "text": "« C’est exactement ce que je disais vendredi. »",
+            "line": "seul",
+            "ok": false,
+            "verdict": "Vendredi, tu n’y étais pas. Il faudrait tout expliquer avant de commencer."
+          },
+          {
+            "text": "« J’ai vendu ma voiture pour acheter ce micro. »",
+            "line": "scene",
+            "ok": true,
+            "verdict": "On voit la voiture partir et le carton arriver. On veut savoir ce que vaut ce micro."
+          },
+          {
+            "text": "« Crois en toi, et tout finit par arriver. »",
+            "line": "scene",
+            "ok": false,
+            "verdict": "Rien à voir, rien à raconter. Cette phrase irait dans n’importe quelle vidéo."
+          },
+          {
+            "text": "« Le livreur me reconnaît, il me dit… oh non, le loup ! »",
+            "line": "fin",
+            "ok": false,
+            "verdict": "Bon début. Le jeu coupe l’histoire, et elle n’y revient jamais."
+          }
+        ],
+        "briefTitle": "Les quatre règles",
+        "lines": [
+          {
+            "id": "seul",
+            "label": "Ça se comprend seul",
+            "text": "Quelqu’un qui n’a jamais vu la chaîne suit dès la première phrase."
+          },
+          {
+            "id": "scene",
+            "label": "On voit une scène",
+            "text": "Un objet, un lieu, un geste : quelque chose est arrivé à quelqu’un."
+          },
+          {
+            "id": "fin",
+            "label": "La fin est dedans",
+            "text": "Le clip s’ouvre sur une question, et la réponse arrive avant qu’il s’arrête."
+          },
+          {
+            "id": "droit",
+            "label": "Tu as le droit",
+            "text": "Tu as les autorisations nécessaires pour publier le passage sur ton compte."
+          }
+        ],
+        "accepted": "Gardé",
+        "refused": "Laissé",
+        "copy": {
+          "idle": "Copier la demande d’accord",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Salut ! Je peux faire un clip de ta vidéo [titre] et le poster sur mon compte [compte et réseau] ? Si oui, tu m’envoies le fichier ?"
+      },
+      "sections": [
+        {
+          "id": "cest-quoi",
+          "title": "C’est quoi, le clipping ?",
+          "blocks": [
+            "Tu pars d’un live, d’un podcast ou d’une interview. Tu en sors un passage, tu le montes en vertical avec des sous‑titres, et il finit sur TikTok, YouTube Shorts ou Instagram Reels. Celui qui fait ça s’appelle un clippeur.",
+            "Pour la chaîne, c’est une porte d’entrée : quelqu’un tombe sur trente secondes, puis découvre qu’il existe trois heures de live. Pour toi, c’est d’abord du tri."
+          ]
+        },
+        {
+          "id": "video",
+          "title": "Quelle vidéo choisir pour commencer ?",
+          "blocks": [
+            "Une vidéo où quelqu’un raconte ce qui lui est arrivé, et que tu as le droit d’utiliser.",
+            {
+              "kv": [
+                [
+                  "Un podcast, une interview",
+                  "Le plus simple pour débuter : une personne parle, et ses histoires ont une fin"
+                ],
+                [
+                  "Un live",
+                  "Les bons moments y sont, mais noyés. Cherche les minutes où le tchat s’emballe"
+                ],
+                [
+                  "Un match, un film, une musique",
+                  "Laisse tomber. Les droits sont rarement à la chaîne qui les montre"
+                ]
+              ]
+            },
+            {
+              "h3": "Le clipping est‑il légal ?"
+            },
+            {
+              "p": "Oui, quand la chaîne détient les droits et te donne son accord. Une musique de fond peut demander un accord de plus. Si tu ne l’as pas, retire la musique. Nommer la chaîne en légende [ne suffit pas](/guides/transformer-une-video-youtube-en-shorts#droits).",
+              "src": [
+                {
+                  "label": "Aide YouTube, le droit d’auteur",
+                  "href": "https://support.google.com/youtube/answer/2797449?hl=fr",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Écris à la chaîne avant de monter. « Salut ! Je peux faire un clip de ta vidéo [titre] et le poster sur mon compte [compte et réseau] ? Si oui, tu m’envoies le fichier ? »",
+            {
+              "p": "Pas encore de réponse ? Filme‑toi pendant que tu racontes une histoire. Si tu filmes un ami mineur, demande‑lui son accord et obtiens aussi l’autorisation écrite de ses parents avant de publier.",
+              "src": [
+                {
+                  "label": "Service Public, droit à l’image",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32103",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            "Pour ta propre chaîne Twitch, [pars directement du replay](/guides/clipper-un-live-twitch)."
+          ]
+        },
+        {
+          "id": "trouver",
+          "title": "Comment trouver le passage sans tout regarder ?",
+          "blocks": [
+            {
+              "p": "Sur YouTube, commence par le texte. Depuis un ordinateur, dans l’ordre :",
+              "src": [
+                {
+                  "label": "Aide YouTube, la transcription",
+                  "href": "https://support.google.com/youtube/answer/15930243?hl=fr",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Aide YouTube, les parties les plus relues",
+                  "href": "https://support.google.com/youtube/answer/12825599?hl=fr&co=GENIE.Platform%3DDesktop",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "**Ouvre la transcription.** Dans la description de la vidéo, clique sur « Afficher la transcription ». Un clic sur une phrase t’emmène au bon endroit. Pas de bouton ? Vérifie si la vidéo a des sous‑titres. Sans eux, prends‑en une autre.",
+                "**Regarde la courbe.** Passe la souris sur la barre de lecture. Si la vidéo a assez de vues et n’est pas trop récente, un graphique peut te montrer les passages les plus revus.",
+                "**Lis les commentaires.** Ceux qui donnent une minute précise ont fait le tri avant toi.",
+                "**Écoute autour.** Une minute avant, une minute après. La vraie première phrase arrive souvent plus tard qu’on ne croit."
+              ]
+            },
+            {
+              "h3": "Et avec Claude ou ChatGPT ?"
+            },
+            "Sans consigne, l’IA choisit selon ses propres critères. Colle une transcription que tu peux partager sous cette demande. Vérifie les réponses dans la vidéo. Un texte ne dit rien du ton.",
+            {
+              "message": {
+                "title": "La demande à coller",
+                "copy": {
+                  "idle": "Copier la demande",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Voici la transcription d’une vidéo, avec ses timecodes. Trouve les passages qui feraient un bon clip vertical, trois au plus."
+                  },
+                  {
+                    "text": "Un bon passage se comprend sans avoir vu le reste. Il s’ouvre sur la phrase la plus forte, il raconte une seule histoire, et sa dernière phrase donne la réponse.",
+                    "why": "Sans cette ligne, chacun a sa définition d’un bon passage."
+                  },
+                  {
+                    "text": "Pour chacun, écris le timecode du début et celui de la fin, puis la première et la dernière phrase, recopiées mot pour mot.",
+                    "why": "Mot pour mot, tu les retrouves dans la vidéo en deux clics."
+                  },
+                  {
+                    "text": "Ajoute les phrases à couper au milieu, et une ligne : pourquoi quelqu’un qui ne connaît pas la chaîne resterait jusqu’au bout."
+                  },
+                  {
+                    "text": "S’il n’y en a qu’un, donne‑m’en un. S’il n’y en a aucun, dis‑le‑moi. N’invente aucune phrase.",
+                    "why": "Certaines vidéos n’ont rien à couper. Mieux vaut le savoir avant de monter."
+                  },
+                  {
+                    "text": "La transcription : …"
+                  }
+                ]
+              }
+            },
+            {
+              "note": "Essayée le 28 décembre 2026 avec Claude, sur deux transcriptions inventées. Dans la première, il a trouvé la seule histoire entière, celle du micro. Dans la seconde, il n’y en avait pas, et il l’a dit. Nous ne l’avons pas essayée avec ChatGPT."
+            }
+          ]
+        },
+        {
+          "id": "couper",
+          "title": "Coupe tout ce qui retarde l’histoire",
+          "blocks": [
+            "Voilà le passage du micro, comme il a été dit dans le live. En barré, ce qui part.",
+            {
+              "take": "~~Euh, du coup, j’en ai déjà parlé je crois, mais bon.~~ J’ai vendu ma voiture pour acheter ce micro. ~~Une vieille voiture, hein, mais c’était ma voiture.~~ Je l’installe, je branche tout : rien, pas un son. ~~Attends, je lis un message. Non, c’est bon.~~ Le lendemain, j’appelle le magasin, je suis au bord des larmes.",
+              "ok": false,
+              "verdict": "L’entrée est forte et le milieu va vite. Mais on s’arrête avant la réponse : ce micro, il marche ?"
+            },
+            {
+              "take": "J’ai vendu ma voiture pour acheter ce micro. Je l’installe, je branche tout : rien, pas un son. Le lendemain, j’appelle le magasin, je suis au bord des larmes. Et le monsieur, très calme, me dit : « Madame, il y a un bouton derrière. » ~~Voilà. Enfin bref, on reprend.~~",
+              "ok": true,
+              "verdict": "La première phrase pose la question, la dernière y répond, et le clip s’arrête là."
+            },
+            {
+              "p": "Combien de temps ? Celui de l’histoire. L’exemple du micro tient en une quinzaine de secondes. Pour un Short vertical sur YouTube, reste sous trois minutes.",
+              "src": [
+                {
+                  "label": "YouTube, durée des Shorts",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-27"
+                }
+              ]
+            },
+            "Couper, c’est enlever. Si tu colles deux phrases qui n’allaient pas ensemble, tu fais dire à quelqu’un ce qu’il n’a pas dit. Réécoute toujours ton clip à côté de la vidéo.",
+            "Pour t’entraîner sur une autre histoire, mot par mot : [Clipper un podcast](/guides/clipper-un-podcast)."
+          ]
+        },
+        {
+          "id": "monter",
+          "title": "Le cadre, le texte, l’accroche",
+          "blocks": [
+            {
+              "p": "Pour ce montage, tu peux utiliser CapCut ou DaVinci Resolve en version gratuite. Dans DaVinci, pour cet exercice, tape les sous‑titres toi‑même.",
+              "src": [
+                {
+                  "label": "CapCut",
+                  "href": "https://www.capcut.com/pricing",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "DaVinci Resolve",
+                  "href": "https://www.blackmagicdesign.com/fr/products/davinciresolve",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "kv": [
+                [
+                  "Le cadre",
+                  "Un projet en 1080 × 1920, les yeux dans le tiers du haut. Tu recadres dès que quelqu’un d’autre parle"
+                ],
+                [
+                  "Les sous‑titres",
+                  "Gros, sous le visage, au‑dessus des boutons de l’appli. Relis les prénoms et les chiffres un par un"
+                ],
+                [
+                  "L’accroche",
+                  "Une phrase en haut de l’image, qui donne envie de la réponse sans la donner : « Elle a vendu sa voiture pour un micro »"
+                ]
+              ]
+            },
+            "Le cadre se rate facilement. On te montre [ce que le vertical garde et ce qu’il jette](/guides/transformer-une-video-youtube-en-shorts#main)."
+          ]
+        },
+        {
+          "id": "verifier",
+          "title": "Avant de le poster",
+          "blocks": [
+            {
+              "checks": [
+                "Je comprends la première phrase sans avoir vu la vidéo.",
+                "Le début donne envie de savoir la suite, et on la sait avant la fin.",
+                "Je l’ai regardé une fois sans le son, et écouté une fois sans l’image.",
+                "Les prénoms et les chiffres sont justes dans les sous‑titres.",
+                "J’ai les autorisations pour la vidéo, les personnes filmées et la musique."
+              ]
+            },
+            "Une fois posté, [regarde à quelle seconde les gens partent](/guides/pourquoi-mon-clip-ne-perce-pas). Ton deuxième clip part de là."
+          ]
+        },
+        {
+          "id": "remunere",
+          "title": "Le clipping, c’est rémunéré ?",
+          "blocks": [
+            "Il peut l’être, de trois façons. Rien n’est garanti : à chaque fois, quelqu’un accepte ton clip ou le refuse.",
+            {
+              "kv": [
+                [
+                  "Une campagne",
+                  "Une marque fournit les vidéos et propose une somme pour mille vues, avec un minimum et un plafond. Lis les règles de refus sur [Content Rewards, réservé aux majeurs](/guides/clip-refuse-campagne-clipping)."
+                ],
+                [
+                  "Une chaîne",
+                  "Un streamer ou un podcast te commande des clips. [Voilà comment il choisit](/guides/trouver-un-clippeur)"
+                ],
+                [
+                  "Une agence",
+                  "Elle te confie des passages pour ses clients. [Voilà comment elle travaille](/guides/creer-une-agence-de-clipping)"
+                ]
+              ]
+            },
+            "Avant 18 ans, lis d’abord avec un parent [ce que disent la loi et les plateformes](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans)."
+          ]
+        },
+        {
+          "id": "clipfactory",
+          "title": "Et ClipFactory ?",
+          "blocks": [
+            "ClipFactory est notre outil de clipping. Tu colles le lien d’une vidéo YouTube publique, il cherche les passages, coupe, cadre sur le visage et écrit les sous‑titres. Tu reçois trois clips au plus par vidéo{{#twoVersions}}, chacun en deux versions{{/twoVersions}}.",
+            "Demander l’accord de la chaîne, vérifier les prénoms et poster, c’est toujours toi. Et fais ton premier clip à la main : tu jugeras mieux ceux d’un outil, le nôtre compris.",
+            {
+              "start": "{{^trial}}À l’ouverture, commence{{/trial}}{{#trial}}Commence{{/trial}} avec une de tes vidéos"
+            }
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-podcast",
+        "gagner-de-l-argent-avec-le-clipping"
       ]
     },
     {
@@ -1969,6 +2304,433 @@
       ]
     },
     {
+      "slug": "creer-une-agence-de-clipping",
+      "reader": {
+        "who": "agency",
+        "query": "comment créer une agence de clipping",
+        "leaves": "son prix, son premier message, et qui fait quoi"
+      },
+      "category": "Agence",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Créer une agence de clipping",
+        "text": "Ton prix, le message au premier client, et ce qu’il te reste quand il refuse deux clips sur douze."
+      },
+      "meta": {
+        "title": "Créer une agence de clipping : prix, premier client, marge",
+        "description": "Commence avec un client et deux clippeurs : le message à copier, les prix de quatre agences françaises, et ce qu’il te reste sur douze clips."
+      },
+      "titleA": "Créer une agence de clipping",
+      "titleB": "à partir d’un seul client",
+      "lead": "Commence avec un client et deux clippeurs. Au client, montre trois clips tirés de ses vidéos avec son accord. Propose un mois à prix fixe par clip et garde la relecture pour toi.",
+      "demo": {
+        "kind": "offer",
+        "title": "Ton prix, et le premier message",
+        "label": "Sept annonces sur ComeUp, un site de freelances, le 28 décembre 2026. Prix par clip, frais du site compris.",
+        "priceLabel": "Tu factures",
+        "priceUnit": "€ par clip",
+        "price": {
+          "value": 40,
+          "min": 5,
+          "max": 60,
+          "step": 1
+        },
+        "people": 12,
+        "trial": "soit {total} pour douze clips",
+        "asks": [
+          7.35,
+          12.86,
+          16.54,
+          16.54,
+          22.04,
+          28.65,
+          44.08
+        ],
+        "asksLabel": "Les prix lus",
+        "verdicts": [
+          "À {price} le clip, les sept vendeurs te coûtent plus cher que ton prix.",
+          "À {price} le clip, un seul vendeur sur sept te coûte moins cher que ce que tu factures.",
+          "À {price} le clip, deux vendeurs sur sept te coûtent moins cher que ce que tu factures.",
+          "À {price} le clip, trois vendeurs sur sept te coûtent moins cher que ce que tu factures.",
+          "À {price} le clip, quatre vendeurs sur sept te coûtent moins cher que ce que tu factures.",
+          "À {price} le clip, cinq vendeurs sur sept te coûtent moins cher que ce que tu factures.",
+          "À {price} le clip, six vendeurs sur sept te coûtent moins cher que ce que tu factures.",
+          "À {price} le clip, les sept vendeurs te coûtent moins cher que ce que tu factures."
+        ],
+        "messageTitle": "Le premier message",
+        "presetsLabel": "Tu écris à",
+        "presets": [
+          {
+            "id": "streamer",
+            "label": "un streamer",
+            "message": [
+              "Salut ! Comme convenu, voici trois clips de ton live de [jour] : [ton lien].",
+              "Je n’ai rien posté. Garde celui que tu préfères.",
+              "Si ça te plaît, je t’en livre douze par mois à {price} le clip, soit [total du mois]. Je choisis les passages, je relis tout, tu dis juste oui ou non.",
+              "On essaie un mois et tu peux en refuser deux sans les payer. Si ça ne te dit rien, j’efface les trois.",
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si tu préfères ne plus recevoir mes propositions, dis‑le‑moi en réponse à ce mail."
+            ]
+          },
+          {
+            "id": "podcast",
+            "label": "un podcast",
+            "message": [
+              "Bonjour ! Comme convenu, voici les trois essais privés pour [votre épisode] : [ton lien].",
+              "Je ne les ai publiés nulle part. Gardez celui que vous préférez, il est à vous.",
+              "Si vous voulez continuer, je vous en livre douze par mois, verticaux et sous‑titrés, à {price} le clip. Vous et votre invité les voyez avant tout le monde.",
+              "On commence par un mois. Vous pouvez en refuser deux sans les payer.",
+              "Si ce n’est pas le moment, dites‑le‑moi, et j’efface les trois.",
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
+            ]
+          },
+          {
+            "id": "marque",
+            "label": "une marque",
+            "message": [
+              "Bonjour ! Comme convenu, voici les trois essais privés pour [votre conférence] : [ton lien].",
+              "Je ne les ai publiés nulle part.",
+              "Je peux vous en livrer douze par mois, verticaux et sous‑titrés, à {price} le clip, pour vos propres comptes. Rien ne sort sans votre accord écrit.",
+              "Avant de commencer, il me faut une chose : la liste de ce que vous ne voulez jamais voir dans un clip.",
+              "Si ce n’est pas vous qui décidez, à qui dois‑je écrire ?",
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
+            ]
+          }
+        ],
+        "copy": {
+          "idle": "Copier le message",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        }
+      },
+      "sections": [
+        {
+          "id": "metier",
+          "title": "C’est quoi, une agence de clipping ?",
+          "blocks": [
+            "Elle se place entre ceux qui ont de longues vidéos et ceux qui savent les couper. Sous ce nom, il y a deux métiers.",
+            {
+              "grid": {
+                "caption": "Deux façons de vendre du clipping",
+                "columns": [
+                  {
+                    "name": "Livrer des clips",
+                    "note": "Pour commencer",
+                    "own": true
+                  },
+                  {
+                    "name": "Livrer des vues",
+                    "note": "Avec un réseau"
+                  }
+                ],
+                "cards": "columns",
+                "rows": [
+                  {
+                    "label": "Le client achète",
+                    "cells": [
+                      "Un nombre de clips par mois",
+                      "Un nombre de vues"
+                    ]
+                  },
+                  {
+                    "label": "Les clips sortent",
+                    "cells": [
+                      "Sur ses comptes",
+                      "Sur les comptes des clippeurs"
+                    ]
+                  },
+                  {
+                    "label": "Il te faut",
+                    "cells": [
+                      "Deux clippeurs, et toi pour relire",
+                      "Un réseau de clippeurs qui publient sur leurs comptes"
+                    ]
+                  },
+                  {
+                    "label": "Ce qui coûte cher",
+                    "cells": [
+                      "Un clip refusé",
+                      "Les vues promises qui n’arrivent pas"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "h3": "Combien coûte une agence de clipping ?"
+            },
+            {
+              "p": "Ces quatre agences affichent leurs tarifs le 28 décembre 2026. Toutes vendent des vues. Kleeq vend aussi des clips pour les comptes du client.",
+              "src": [
+                {
+                  "label": "Virality, tarifs",
+                  "href": "https://www.virality.fr/tarifs",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Kleeq",
+                  "href": "https://kleeq.app/clipping/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Naiart",
+                  "href": "https://naiart.fr/clipping/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Nothing",
+                  "href": "https://nthg.fr/clipping/",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "kv": [
+                [
+                  "Virality",
+                  "3 000 € hors taxes pour un million de vues garanties, si tu apportes les vidéos"
+                ],
+                [
+                  "Kleeq",
+                  "De 1 à 3 € les mille vues selon son comparatif, plus des frais de départ. Ou à partir de 800 € par mois sur les comptes de la marque"
+                ],
+                [
+                  "Naiart",
+                  "De 1,60 à 2,10 € les mille vues"
+                ],
+                [
+                  "Nothing",
+                  "Au clip publié, avec une garantie de vues. À partir de 1 000 € la campagne"
+                ]
+              ]
+            },
+            "Seul avec deux clippeurs, tu ne peux pas promettre un million de vues. Tu peux promettre douze clips relus, à la date prévue."
+          ]
+        },
+        {
+          "id": "client",
+          "title": "Comment trouver ton premier client ?",
+          "blocks": [
+            {
+              "p": "Cherche une chaîne professionnelle qui publie chaque semaine et dont les clips ont pris du retard. [Vérifie que tu peux contacter la personne](/guides/trouver-des-clients-agence-clipping#contact). « Bonjour, je suis [nom] de [agence]. À [minute], tu racontes [histoire]. Tu m’autorises à faire trois essais privés ? Si tu ne veux plus de propositions, réponds simplement non à ce mail. »",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "kv": [
+                [
+                  "À un streamer",
+                  "Montre la minute où son tchat s’est emballé. Il la reconnaîtra tout de suite"
+                ],
+                [
+                  "À un podcast",
+                  "Prends une histoire de l’invité, avec sa fin. Un conseil général n’arrête personne"
+                ],
+                [
+                  "À une marque",
+                  "Choisis une démonstration, ou une réponse à une vraie question de client"
+                ]
+              ]
+            },
+            "Demande son accord écrit avant de transmettre les fichiers aux clippeurs. Après le montage, mets les trois fichiers dans un dossier privé accessible à son adresse. Envoie le lien avec le message du haut. Remplace le total par celui du curseur. À 40 € le clip, écris « soit 480 € pour les douze ». Avec deux refus, tu factures 400 €.",
+            "Tu débutes au montage ? [Fais le premier clip à la main](/guides/comment-faire-du-clipping). Si tu as déjà une équipe, [repère les chaînes qui ont besoin de vous chaque semaine](/guides/trouver-des-clients-agence-clipping)."
+          ]
+        },
+        {
+          "id": "prix",
+          "title": "Combien facturer, pour garder quoi ?",
+          "blocks": [
+            {
+              "p": "Exemple au tarif de lancement du seul des [sept vendeurs](/guides/trouver-un-clippeur#prix) qui avait déjà vendu ces clips au 28 décembre 2026. Tu commandes quatre lots de trois à 66,12 € le lot, soit 22,04 € par clip. Ton client en refuse deux. Tu en règles douze, tu en factures dix.",
+              "src": [
+                {
+                  "label": "ComeUp, l’annonce à 22,04 € le clip",
+                  "href": "https://comeup.com/fr/service/495890/transformer-votre-podcast-en-shorts-viraux-pour-tiktok-reels-et-youtube",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Douze clips commandés, dix facturés, à trois prix",
+                "columns": [
+                  {
+                    "name": "À 20 € le clip"
+                  },
+                  {
+                    "name": "À 30 € le clip"
+                  },
+                  {
+                    "name": "À 40 € le clip"
+                  }
+                ],
+                "cards": "none",
+                "rows": [
+                  {
+                    "label": "Tu factures dix clips",
+                    "cells": [
+                      "200 €",
+                      "300 €",
+                      "400 €"
+                    ]
+                  },
+                  {
+                    "label": "Tu en paies douze",
+                    "cells": [
+                      "264,48 €",
+                      "264,48 €",
+                      "264,48 €"
+                    ]
+                  },
+                  {
+                    "label": "Avant cotisations",
+                    "cells": [
+                      "−64,48 €",
+                      "35,52 €",
+                      "135,52 €"
+                    ]
+                  },
+                  {
+                    "label": "Après 21,2 %",
+                    "cells": [
+                      "−106,88 €",
+                      "−28,08 €",
+                      "50,72 €"
+                    ]
+                  },
+                  {
+                    "label": "Après 25,6 %",
+                    "cells": [
+                      "−115,68 €",
+                      "−41,28 €",
+                      "33,12 €"
+                    ]
+                  }
+                ],
+                "foot": "Avant ton temps, tes outils et l’impôt. On suppose que le client a réglé les dix clips."
+              }
+            },
+            {
+              "p": "En micro‑entreprise, les cotisations se calculent sur tout ce que tu encaisses, même la part que tu reverses au clippeur. Hors réduction, compte 21,2 % en prestation de services BIC ou 25,6 % en activité libérale non réglementée hors Cipav. À 40 €, il te reste entre 33 et 51 €. À 30 €, tu perds de l’argent.",
+              "src": [
+                {
+                  "label": "Service‑public, cotisations sociales",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36232",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Demande le prix après le lancement. Si le clip passe à 33 €, les douze te coûtent 396 €. Sur les 400 € encaissés, il te reste 4 € avant même les cotisations.",
+            "Chronomètre un lot. Si tu passes dix minutes par clip à choisir et relire, plus une heure à échanger avec le client, le mois te prend trois heures. À 40 € le clip avec deux refus, ça laisse environ 11 à 17 € par heure avant tes outils et l’impôt."
+          ]
+        },
+        {
+          "id": "equipe",
+          "title": "Garde la relecture pour toi",
+          "blocks": [
+            "Celui qui a monté un clip connaît déjà l’histoire : il ne voit plus ce qui manque. Partage le travail en cinq temps.",
+            {
+              "ol": [
+                "**Toi, le brief.** Une page par client, avec ce qu’il refuse. [En voilà un à copier](/guides/brief-campagne-de-clipping).",
+                "**Le clippeur, le passage.** Avant de monter, il t’envoie deux timecodes et une phrase : pourquoi celui‑là.",
+                "**Toi, oui ou non.** Réponds en une ligne et cite la règle du brief. « Non, on entend le nom du fournisseur à 0:08. »",
+                "**Le clippeur, le montage.** Vertical, sous‑titré, les prénoms vérifiés.",
+                "**Toi, la relecture.** Une fois sans le son, une fois sans l’image. Ensuite seulement, le client."
+              ]
+            },
+            "[Fais un essai payé avec trois personnes](/guides/trouver-un-clippeur#essai). À 16,54 € chacun, comme dans [ces annonces](/guides/trouver-un-clippeur#prix), l’essai à trois te coûte une cinquantaine d’euros. Choisis tes deux clippeurs. Garde une ligne par clip dans un tableur avec le passage, le responsable, la date et la réponse du client."
+          ]
+        },
+        {
+          "id": "ia",
+          "title": "Une agence de clipping avec l’IA, ça marche ?",
+          "blocks": [
+            "Pour le montage, oui, à condition de relire. Pour le reste, c’est toi : une IA ne sait pas ce que ton client a refusé le mois dernier.",
+            {
+              "kv": [
+                [
+                  "À l’outil",
+                  "Chercher les passages, couper, cadrer en vertical, écrire les sous‑titres"
+                ],
+                [
+                  "À toi",
+                  "Choisir avec le client, corriger les noms, écarter ce qui le gênerait, tenir la date"
+                ]
+              ]
+            },
+            "ClipFactory repère les passages d’une vidéo YouTube publique et monte jusqu’à trois clips{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. {{^payments}}À l’ouverture, tu auras{{/payments}}{{#payments}}Tu as{{/payments}} {{starterClips}} clips par mois avec la formule à {{starterPrice}}. C’est le nombre de clips d’un premier client. Mais un live ou un podcast de plus de {{starterLongest}} n’y entre pas. Il n’y a pas d’espace de travail partagé.",
+            {
+              "start": "{{^trial}}À l’ouverture, commence{{/trial}}{{#trial}}Commence{{/trial}} avec une vidéo que tu connais"
+            }
+          ]
+        },
+        {
+          "id": "statut",
+          "title": "Quel statut, quel contrat ?",
+          "blocks": [
+            {
+              "p": "En France, ta facture porte ton numéro Siren. Si tu choisis la micro‑entreprise, demande ton immatriculation au plus tard quinze jours après le début de ton activité. Elle est fermée aux mineurs non émancipés. Dès 16 ans, tu peux créer une EURL ou une SASU comme associé unique avec l’autorisation écrite de tes représentants légaux. [Lis d’abord avec eux ce que dit la loi](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans).",
+              "src": [
+                {
+                  "label": "Service‑public, les mentions d’une facture",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31808",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service‑public, créer sa micro‑entreprise",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F36746",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Service‑public, créer une entreprise quand on est mineur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Mets ton nom à la place de la chaîne et précise les droits que tu peux céder à ton client, pour quels comptes et pour combien de temps. À la ligne « Vidéos », indique le nom du client final. Sans son accord écrit, le clippeur ne montre rien en dehors de votre équipe. Il efface les essais refusés.",
+              "src": [
+                {
+                  "label": "Service‑public, la cession de droits d’auteur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Et dès qu’un clip fait la publicité de quelque chose, [d’autres règles s’ajoutent](/guides/gagner-de-l-argent-avec-le-clipping#loi)."
+          ]
+        },
+        {
+          "id": "mois",
+          "title": "Ton premier mois",
+          "blocks": [
+            {
+              "ol": [
+                "**Première semaine.** Note dix chaînes et demande l’accord des deux premières pour les essais.",
+                "**Deuxième semaine.** Monte trois clips par chaîne qui a dit oui. Envoie les liens en privé.",
+                "**Troisième semaine.** Choisis tes deux clippeurs après l’essai payé. Fixe par écrit le prix et les droits.",
+                "**Quatrième semaine.** Livre un premier lot au client. Demande‑lui quel passage il aurait coupé. Ajoute sa réponse au brief."
+              ]
+            },
+            "Si personne n’a dit oui à ton offre, efface les clips refusés, comme promis. Il te reste des clippeurs que tu as vus travailler, et la suite de ta liste."
+          ]
+        }
+      ],
+      "next": [
+        "trouver-un-clippeur",
+        "brief-campagne-de-clipping"
+      ]
+    },
+    {
       "slug": "brief-campagne-de-clipping",
       "reader": {
         "who": "agency",
@@ -2337,7 +3099,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -2348,7 +3110,7 @@
       },
       "titleA": "Gagner de l’argent",
       "titleB": "avec le clipping.",
-      "lead": "Un clippeur poste sur ses comptes des extraits pour une marque, un artiste ou un streamer. Il touche un tarif fixé pour mille vues, entre un minimum et un plafond. Le 23 décembre 2026, la moitié des campagnes de clipping de Content Rewards payaient 1,10 $ ou moins les mille vues.",
+      "lead": "Un clippeur poste sur ses comptes des extraits pour une marque, un artiste ou un streamer. Il touche un tarif fixé pour mille vues, entre un minimum et un plafond. Content Rewards est réservé aux majeurs, même avec l’accord d’un parent.",
       "demo": {
         "kind": "campaign",
         "title": "Lis la fiche avant de monter",
@@ -2411,7 +3173,7 @@
         },
         "spent": "Déjà versé",
         "average": "En moyenne, pour {clippers} clippeurs affichés",
-        "sheetLink": "Ouvrir la fiche sur Content Rewards",
+        "sheetLink": "Voir la fiche sur Content Rewards (18 ans et plus)",
         "edited": "C’est ta fiche, maintenant. Regarde aussi ce qu’il reste du budget, et divise l’argent déjà versé par le nombre de clippeurs."
       },
       "sections": [
@@ -2424,9 +3186,9 @@
               "p": "Elle n’accepte personne avant 18 ans, même avec l’accord d’un parent. Si c’est ton cas, commence par [ce qui te concerne](#moins-de-18-ans).",
               "src": [
                 {
-                  "label": "Content Rewards, conditions du 17 novembre 2026, article 2.1",
+                  "label": "Content Rewards, conditions, article 2.1",
                   "href": "https://contentrewards.com/terms",
-                  "read": "2026-12-25"
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -2450,28 +3212,33 @@
                 {
                   "label": "7 jours",
                   "days": 7,
-                  "text": "Pour que la marque te réponde. Elle ne peut refuser que ce qui ne suit pas le brief."
+                  "text": "Passé ce délai sans réponse, Content Rewards peut examiner le clip. La validation reste incertaine."
                 },
                 {
                   "label": "7 jours + 3",
                   "days": 7,
                   "wait": 3,
-                  "text": "Un tour de comptage, puis trois jours d’attente avant que l’argent soit à toi."
+                  "text": "Une fois le clip accepté et le minimum atteint, compte sept jours de gains puis trois de vérification si le budget suffit."
                 },
                 {
                   "label": "30 jours",
                   "days": 30,
-                  "text": "La vie d’un clip. Après, ses vues ne rapportent plus."
+                  "text": "Durée habituelle du suivi à partir de l’envoi. Vérifie la durée indiquée sur la campagne."
                 }
               ]
             },
             {
-              "p": "Et si le budget de la marque est vide avant la fin, les nouvelles vues ne paient plus, sauf si elle remet de l’argent.",
+              "p": "Si la campagne manque de fonds, Content Rewards retente les versements au CPM en attente quand le budget et l’état de la campagne le permettent. La marque peut ne jamais remettre d’argent.",
               "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 7.2, 7.3, 7.7 et 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
                 {
                   "label": "Content Rewards, questions fréquentes",
                   "href": "https://contentrewards.com/faqs",
-                  "read": "2026-12-24"
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -2479,12 +3246,12 @@
               "h3": "Et si ton clip est refusé ?"
             },
             {
-              "p": "Il n’est pas payé, et tu ne peux pas renvoyer la même publication : corrige, poste le clip à neuf, et envoie le nouveau lien dans les 30 minutes. Si tu penses que c’est une erreur, Content Rewards te laisse faire appel une fois par clip.",
+              "p": "Après un refus, attends l’autorisation de la plateforme avant de renvoyer la même publication. Si le recours est proposé, tu as 30 jours pour un refus et 180 jours pour une décision sur des vues jugées artificielles. Consulte notre guide des recours sur [Content Rewards, réservé aux majeurs](/guides/clip-refuse-campagne-clipping).",
               "src": [
                 {
-                  "label": "Content Rewards, pourquoi un clip est refusé",
-                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
-                  "read": "2026-12-28"
+                  "label": "Content Rewards, conditions, articles 7.11 et 10.1 à 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -2797,6 +3564,1099 @@
       "next": [
         "/clipping-tools",
         "brief-campagne-de-clipping"
+      ]
+    },
+    {
+      "slug": "clipper-un-live-twitch",
+      "reader": {
+        "who": "creator",
+        "query": "clipper un live Twitch pour TikTok",
+        "leaves": "un passage de sa rediffusion recadré et prêt à poster"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Du live Twitch à TikTok",
+        "text": "Garde la consigne, le raté et le détail qui explique le fou rire."
+      },
+      "meta": {
+        "title": "Clipper un live Twitch pour TikTok, depuis le replay",
+        "description": "Retrouve ta rediffusion Twitch, règle les deux bords du clip et vérifie le cadre vertical avant de partager sur TikTok. Un live de dessin à découper."
+      },
+      "titleA": "Clipper un live Twitch",
+      "titleB": "pour TikTok, depuis le replay",
+      "lead": "Ouvre ta rediffusion Twitch, clique sur l’icône de clip puis règle la durée et le cadre vertical. Publie le clip sur Twitch et choisis TikTok dans le partage. Tu peux faire tout ça sans exporter le live entier.",
+      "demo": {
+        "kind": "cut",
+        "title": "Coupe le live avant le dessin suivant",
+        "label": "Déplace les poignées. Dialogue inventé entre deux personnes en direct.",
+        "presetsLabel": "Trois essais",
+        "presets": [
+          {
+            "id": "late",
+            "label": "Le cri",
+            "start": 7,
+            "end": 10
+          },
+          {
+            "id": "early",
+            "label": "Le raté",
+            "start": 1,
+            "end": 8
+          },
+          {
+            "id": "full",
+            "label": "Le détail",
+            "start": 1,
+            "end": 10
+          }
+        ],
+        "inLabel": "Entrée",
+        "outLabel": "Sortie",
+        "of": "sur",
+        "good": "Cette coupe tient.",
+        "firstFrame": "Première image",
+        "lastFrame": "Dernière image",
+        "speakers": {
+          "host": "Dessinatrice",
+          "guest": "Coéquipier"
+        },
+        "turns": [
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Attends, je lis la consigne.",
+                "from": 0,
+                "to": 2
+              },
+              {
+                "text": "Je dois dessiner un cheval les yeux fermés.",
+                "from": 2,
+                "to": 5
+              },
+              {
+                "text": "Tu me guides, toi.",
+                "from": 5,
+                "to": 6.5
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Plus à gauche.",
+                "from": 6.5,
+                "to": 8
+              },
+              {
+                "text": "Encore. Stop.",
+                "from": 8,
+                "to": 9
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Je peux ouvrir ?",
+                "from": 9,
+                "to": 10
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Oui.",
+                "from": 10,
+                "to": 11
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Mais il est où, mon cheval ?",
+                "from": 11,
+                "to": 13
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Sur le calque de la signature.",
+                "from": 13,
+                "to": 15
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Attends, je zoome.",
+                "from": 15,
+                "to": 17
+              },
+              {
+                "text": "Ah. On voit même les sabots dans le point du i.",
+                "from": 17,
+                "to": 20
+              },
+              {
+                "text": "Bon, on passe au suivant.",
+                "from": 20,
+                "to": 22
+              }
+            ]
+          }
+        ],
+        "entries": [
+          {
+            "to": 0,
+            "ok": false,
+            "text": "Elle annonce qu’elle va lire. Avance jusqu’à la consigne."
+          },
+          {
+            "to": 1,
+            "ok": true,
+            "text": "On sait ce qu’elle tente et pourquoi elle ne voit rien."
+          },
+          {
+            "to": 2,
+            "ok": false,
+            "text": "Elle demande de l’aide. On ignore ce qu’elle essaie de dessiner."
+          },
+          {
+            "to": 4,
+            "ok": false,
+            "text": "On entend les consignes, mais on ignore ce qu’elle dessine."
+          },
+          {
+            "to": 5,
+            "ok": false,
+            "text": "Ouvrir quoi ? Reviens au moment où elle ferme les yeux."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "« Oui » répond à une question qu’on n’a pas entendue. On ignore ce qu’elle devait dessiner les yeux fermés."
+          },
+          {
+            "to": 7,
+            "ok": false,
+            "text": "On entend sa surprise. On a raté le pari."
+          },
+          {
+            "to": 8,
+            "ok": false,
+            "text": "Elle cherchait quoi sur ce calque ? La question manque."
+          },
+          {
+            "to": 9,
+            "ok": false,
+            "text": "On ne sait pas pourquoi elle zoome."
+          },
+          {
+            "to": 10,
+            "ok": false,
+            "text": "Tu commences sur les sabots. Le défi est déjà fini."
+          },
+          {
+            "to": 11,
+            "ok": false,
+            "text": "Tu n’as gardé que l’annonce du tour suivant."
+          }
+        ],
+        "exits": [
+          {
+            "to": 6,
+            "ok": false,
+            "text": "Elle n’a pas encore vu le dessin."
+          },
+          {
+            "to": 7,
+            "ok": false,
+            "text": "Nous aussi, on le cherche."
+          },
+          {
+            "to": 9,
+            "ok": false,
+            "text": "On sait où chercher. Laisse le temps de voir le cheval."
+          },
+          {
+            "to": 10,
+            "ok": true,
+            "text": "Le point du i donne l’échelle. Tu peux couper."
+          },
+          {
+            "to": 11,
+            "ok": false,
+            "text": "Elle annonce déjà le tour suivant. Coupe juste avant."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "replay",
+          "title": "Où retrouver ton live Twitch ?",
+          "blocks": [
+            {
+              "p": "Dans le tableau de bord des créateurs, ouvre le Studio vidéo (Video Producer). Choisis ta diffusion passée. Rien à la date du live ? Vérifie dans les paramètres du stream que tu conserves les diffusions précédentes. Activer cette option maintenant ne récupère pas le live d’hier.",
+              "src": [
+                {
+                  "label": "Twitch, rediffusions et export",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Si tu as noté « cheval, 1:12:40 » au moment du fou rire, reviens un peu avant. Écoute jusqu’à retrouver la règle du jeu. Sans elle, on vient juste de voir quelqu’un mal dessiner."
+          ]
+        },
+        {
+          "id": "coupe",
+          "title": "Comment créer le clip sur le replay ?",
+          "blocks": [
+            {
+              "p": "Sur ordinateur, lance la rediffusion et clique sur l’icône de clip au moment de la chute. Dans l’éditeur Twitch, déplace les bords sous la vidéo. Tu as jusqu’à 60 secondes.",
+              "src": [
+                {
+                  "label": "Twitch, créer et partager un clip",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Pose la fin juste après « le point du i ». Vérifie que le zoom a eu le temps de se faire.",
+                "Recule le début jusqu’à « Je dois dessiner ». Relance depuis là, les yeux fermés. Tu dois comprendre pourquoi elle demande la permission d’ouvrir les yeux.",
+                "Si la consigne est hors de portée, repars plus tôt dans la rediffusion. Si tout le défi dure trop longtemps, écris la règle dans le titre et garde la découverte entière."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "portrait",
+          "title": "En vertical, garde le point du i",
+          "blocks": [
+            {
+              "p": "Dans « Modifier la présentation », passe en portrait. Twitch peut proposer un cadre qui suit la disposition du jeu et de ta caméra. Regarde ce qu’il reste du dessin.",
+              "src": [
+                {
+                  "label": "Twitch, présentation en portrait",
+                  "href": "https://blog.twitch.tv/fr-fr/2024/08/28/creating-and-sharing-clips-for-mobile-just-got-easier/",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Twitch, créer et partager un clip",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Arrête l’image avant le zoom, puis sur les sabots. Le premier arrêt doit montrer la feuille qui paraît vide. Le second doit montrer la signature. Si tu dois choisir entre ta tête et le cheval, garde le cheval. On t’entend rire.",
+            "Pour un dessin dans un coin, essaie [ce que laisse passer un cadre vertical](/guides/transformer-une-video-youtube-en-shorts#main)."
+          ]
+        },
+        {
+          "id": "partager",
+          "title": "Comment envoyer le clip sur TikTok ?",
+          "blocks": [
+            {
+              "p": "Donne un titre au clip et clique sur « Publier ». Le clip est maintenant sur Twitch. Choisis TikTok dans les options de partage. Relis le texte proposé, vérifie le compte de destination puis confirme la publication.",
+              "src": [
+                {
+                  "label": "Twitch, créer et partager un clip",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "lines": [
+                [
+                  "« Mon meilleur moment en live »",
+                  "Ça pourrait être hier ou demain, sur n’importe quelle chaîne."
+                ],
+                [
+                  "« Il me guide pour dessiner un cheval les yeux fermés »",
+                  "On sait quoi chercher sur la feuille. La taille du cheval reste une surprise."
+                ]
+              ]
+            },
+            "Avant de quitter la page, note la prochaine consigne. C’est le début de [ton prochain direct](/guides/percer-sur-twitch)."
+          ]
+        },
+        {
+          "id": "export",
+          "title": "Et si tu dois fouiller deux heures de live ?",
+          "blocks": [
+            "Avec {{starterName}}, ClipFactory ne peut pas fouiller deux heures de live en une fois. Commence par retrouver une manche. Dans notre exemple, avance dans le replay jusqu’à voir la feuille blanche à la place du jeu. Reviens au moment où elle lit la consigne.",
+            {
+              "p": "Depuis ton tableau de bord Twitch, ouvre « Contenu » puis le Studio vidéo (« Video Producer »). Filtre sur les diffusions passées. À côté du live, clique sur « Highlight » pour créer un temps fort.",
+              "src": [
+                {
+                  "label": "Twitch, créer un temps fort",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/creating-highlights-and-stream-markers",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Dans la zone jaune, règle le début et la fin avec « Start » et « End ». Garde une seule séquence de {{starterLongest}} au plus, du début du défi au dessin terminé.",
+                "Prévisualise la sélection. Donne un titre au temps fort et vérifie la liste avant de cliquer sur « Publish Highlights ». Twitch publie tous les temps forts en attente."
+              ]
+            },
+            {
+              "p": "{{^twitchLinks}}Relie ton compte YouTube dans les connexions Twitch. Pour une vidéo de plus de 15 minutes, valide d’abord ton compte YouTube. Dans le Studio vidéo, retrouve le temps fort par son titre. Choisis « Exporter » sur cette ligne et colle le lien de la vidéo YouTube publique dans ClipFactory.{{/twitchLinks}}{{#twitchLinks}}Dans le Studio vidéo, retrouve le temps fort par son titre et colle son lien Twitch dans ClipFactory.{{/twitchLinks}}",
+              "src": [
+                {
+                  "label": "Twitch, rediffusions et export",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            "{{^trial}}Les inscriptions sont ouvertes. L’essai ouvre bientôt. {{/trial}}{{#trial}}{{trialLine}} {{trialWatch}} {{/trial}}Si tout se joue dans un coin de la feuille, fais le cadre toi‑même. L’outil ne publie rien sur TikTok."
+          ]
+        }
+      ],
+      "next": [
+        "percer-sur-twitch",
+        "transformer-une-video-youtube-en-shorts"
+      ]
+    },
+    {
+      "slug": "percer-sur-twitch",
+      "reader": {
+        "who": "creator",
+        "query": "percer sur Twitch quand on débute",
+        "leaves": "un rendez‑vous à annoncer et un moyen de voir qui revient"
+      },
+      "category": "Chaîne",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Tes premiers habitués sur Twitch",
+        "text": "Un jeu à comprendre en arrivant, une raison de revenir jeudi."
+      },
+      "meta": {
+        "title": "Comment percer sur Twitch quand on débute ?",
+        "description": "Prépare un live qui se comprend même en arrivant en retard. Choisis le clip à publier entre deux directs et lis le résumé Twitch sans confondre vues et retours."
+      },
+      "titleA": "Comment percer sur Twitch",
+      "titleB": "quand on débute ?",
+      "lead": "Pour trouver tes premiers habitués sur Twitch, donne un rendez‑vous qu’on peut raconter en une phrase et montre une manche entière en clip. Au direct suivant, rejoue la même règle avec une difficulté choisie par le tchat.",
+      "demo": {
+        "kind": "curve",
+        "title": "Qui entend le rendez‑vous ?",
+        "label": "Trois montages du même live. Les phrases et les courbes sur cent personnes sont inventées.",
+        "pickLabel": "Teste une entrée",
+        "here": "encore là",
+        "gone": "partis pendant cette phrase",
+        "shapes": [
+          {
+            "id": "wait",
+            "label": "L’attente",
+            "lines": [
+              {
+                "text": "On attend un peu les autres.",
+                "seconds": 3,
+                "left": 42,
+                "cut": true
+              },
+              {
+                "text": "Je refais la sonnette avec une fourchette.",
+                "seconds": 3,
+                "left": 35
+              },
+              {
+                "text": "Écoute.",
+                "seconds": 1,
+                "left": 32
+              },
+              {
+                "text": "Le chien a couru à la porte.",
+                "seconds": 3,
+                "left": 31
+              },
+              {
+                "text": "Jeudi, le réveil.",
+                "seconds": 2,
+                "left": 25
+              }
+            ],
+            "answer": "Tu as gardé l’attente du direct. Plus de la moitié des gens sont déjà partis quand tu sors la fourchette."
+          },
+          {
+            "id": "regular",
+            "label": "Les habitués",
+            "lines": [
+              {
+                "text": "Comme jeudi, même règle.",
+                "seconds": 2,
+                "left": 63,
+                "cut": true
+              },
+              {
+                "text": "Cette fois, une fourchette.",
+                "seconds": 2,
+                "left": 46
+              },
+              {
+                "text": "Écoute.",
+                "seconds": 1,
+                "left": 35
+              },
+              {
+                "text": "Le chien a couru à la porte.",
+                "seconds": 3,
+                "left": 29
+              },
+              {
+                "text": "Jeudi, le réveil.",
+                "seconds": 2,
+                "left": 24
+              }
+            ],
+            "answer": "Une personne qui te découvre ne sait même pas quel bruit elle doit reconnaître."
+          },
+          {
+            "id": "sound",
+            "label": "Le défi",
+            "lines": [
+              {
+                "text": "Je refais la sonnette avec une fourchette.",
+                "seconds": 3,
+                "left": 82
+              },
+              {
+                "text": "Écoute.",
+                "seconds": 1,
+                "left": 78
+              },
+              {
+                "text": "Le chien a couru à la porte.",
+                "seconds": 3,
+                "left": 71
+              },
+              {
+                "text": "Jeudi, le réveil. Avec quoi ?",
+                "seconds": 2,
+                "left": 62
+              }
+            ],
+            "answer": "Ici, 62 personnes entendent la suite du programme. Combien viendront jeudi ? Cette courbe ne le dit pas."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "decouverte",
+          "title": "Pourquoi personne ne trouve ton live sur Twitch ?",
+          "blocks": [
+            {
+              "p": "Dans « Parcourir », Twitch peut te recommander des chaînes. Tu peux aussi les trier par nombre de spectateurs, du plus grand au plus petit. Avec deux spectateurs, tu passes alors derrière toutes les chaînes qui en ont trois ou plus.",
+              "src": [
+                {
+                  "label": "Twitch, tri des chaînes dans « Parcourir »",
+                  "href": "https://help.twitch.tv/s/article/how-to-customize-content?language=en_US",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            "Jeudi à 20 h, ouvre la catégorie où tu comptes streamer. Choisis le tri par nombre de spectateurs. Descends jusqu’aux chaînes à deux spectateurs. Combien d’écrans as‑tu fait défiler ?",
+            "Si deux jeux te plaisent autant, fais le même essai pour l’autre à la même heure. Essaie celui où on te trouvera le plus vite avec ce tri. Garde toujours la catégorie qui correspond à ce que tu montres."
+          ]
+        },
+        {
+          "id": "idee",
+          "title": "Que streamer quand personne ne parle ?",
+          "blocks": [
+            "Prépare une manche que tu peux finir même si le tchat reste vide. Sur une feuille, écris « Je dois refaire [un bruit] avec [un objet] ». Pose une tasse à côté de la fourchette. Tu peux rater le premier essai sans attendre un message.",
+            {
+              "lines": [
+                [
+                  "Titre du live",
+                  "« Je refais des bruits de la maison avec le tiroir à couverts »"
+                ],
+                [
+                  "Premiers mots",
+                  "« Ça, c’est ma sonnette. Maintenant, ferme les yeux. »"
+                ],
+                [
+                  "Si quelqu’un arrive au milieu",
+                  "« J’ai déjà trompé le chien. Là j’essaie de faire le réveil. »"
+                ]
+              ]
+            },
+            "Pour un jeu, remplace le bruit par une mission et la fourchette par une contrainte. « Je dois traverser la carte sans tourner à gauche. » À chaque nouvelle tentative, redis la règle."
+          ]
+        },
+        {
+          "id": "tchat",
+          "title": "Laisse un vrai choix au tchat",
+          "blocks": [
+            "Essaie « Pour le réveil, je prends les clés ou le fouet ? » Laisse les deux objets en vue. Sans réponse, prends les clés. Si quelqu’un choisit le fouet, essaie‑le tout de suite.",
+            "Note le moment où quelqu’un corrige ton geste. « Frotte les dents de la fourchette contre la tasse. » C’est une bien meilleure entrée pour la manche suivante que « Salut, ça va ? »."
+          ]
+        },
+        {
+          "id": "entre",
+          "title": "Comment faire venir des gens du clip au live ?",
+          "blocks": [
+            "[Coupe une manche entière](/guides/clipper-un-live-twitch). Garde le bruit d’origine et ta tentative au même volume. Si on entend le chien se lever hors champ, attends les pas avant de couper.",
+            "En légende, donne le prochain défi et l’heure réelle. « Jeudi à 20 h, heure de Paris, je refais le réveil sur Twitch, chez [pseudo]. Quel objet je prends ? » Commence jeudi par la réponse que tu as retenue.",
+            "ClipFactory peut retrouver une anecdote racontée dans ta vidéo YouTube. Pour choisir entre deux bruits de fourchette, écoute‑les toi‑même."
+          ]
+        },
+        {
+          "id": "retour",
+          "title": "Comment savoir si quelqu’un revient ?",
+          "blocks": [
+            {
+              "p": "Ouvre le résumé du stream dans le tableau de bord Twitch. Compare la durée, le nombre de spectateurs uniques et le nombre de personnes différentes qui ont écrit dans le tchat. Deux résumés ne te disent pas si les mêmes personnes sont revenues.",
+              "src": [
+                {
+                  "label": "Twitch, résumé du stream",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/stream-summary",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Deux jeudis inventés, à la même heure",
+                "columns": [
+                  {
+                    "name": "Premier jeudi"
+                  },
+                  {
+                    "name": "Jeudi suivant"
+                  }
+                ],
+                "cards": "none",
+                "rows": [
+                  {
+                    "label": "Durée",
+                    "cells": [
+                      "1 h",
+                      "1 h"
+                    ]
+                  },
+                  {
+                    "label": "Spectateurs uniques",
+                    "cells": [
+                      "18",
+                      "15"
+                    ]
+                  },
+                  {
+                    "label": "Personnes dans le tchat",
+                    "cells": [
+                      "2",
+                      "4"
+                    ]
+                  },
+                  {
+                    "label": "Ont reparlé de la sonnette",
+                    "cells": [
+                      "0",
+                      "1"
+                    ]
+                  }
+                ],
+                "foot": "Dernière ligne comptée à la main. Quelqu’un a pu voir la sonnette en clip."
+              }
+            },
+            "Ici, tu as eu moins de visiteurs et plus de conversation. Demande « Tu l’as vue en direct ou dans le clip, la sonnette ? » Si on te répond « J’étais là jeudi », tu tiens un retour. Ceux qui regardent en silence restent inconnus.",
+            "Si les gens [quittent le clip avant le bruit](/guides/pourquoi-mon-clip-ne-perce-pas#courbe), essaie de faire entendre la sonnette dès la première image. Garde le même rendez‑vous pour savoir ce que tu as changé."
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-live-twitch",
+        "pourquoi-mon-clip-ne-perce-pas"
+      ]
+    },
+    {
+      "slug": "trouver-des-clients-agence-clipping",
+      "reader": {
+        "who": "agency",
+        "query": "trouver des clients pour une agence de clipping",
+        "leaves": "une liste de prospects triée et une proposition d’essai chiffrée"
+      },
+      "category": "Agence",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Trouver des clients en agence",
+        "text": "À quelle chaîne écrire quand il reste une place au planning ?"
+      },
+      "meta": {
+        "title": "Trouver des clients pour une agence de clipping",
+        "description": "Trie les chaînes qui publient déjà, trouve qui décide et propose un essai payé. Deux messages à copier et le calcul pour savoir si la campagne tient."
+      },
+      "titleA": "Trouver des clients",
+      "titleB": "pour une agence de clipping",
+      "lead": "Cherche les chaînes dont les épisodes continuent à sortir mais dont les clips ont pris du retard. Écris à la personne qui organise la publication avec un passage précis et une proposition d’essai payé sur le prochain épisode.",
+      "demo": {
+        "kind": "brief",
+        "title": "À qui réserver ton jeudi ?",
+        "label": "Choisis une demande. Agence et échanges inventés.",
+        "takesTitle": "Dans ta boîte",
+        "briefTitle": "Ce que ton équipe peut livrer",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Créneau",
+            "text": "Un épisode chaque mardi, trois clips le jeudi."
+          },
+          {
+            "id": "yes",
+            "label": "Accord",
+            "text": "Une personne valide avant vendredi."
+          },
+          {
+            "id": "no",
+            "label": "Limite",
+            "text": "Aucune publication sur nos comptes."
+          },
+          {
+            "id": "price",
+            "label": "Commande",
+            "text": "Un premier lot payé, sans engagement."
+          }
+        ],
+        "takes": [
+          {
+            "text": "« Même tarif si vous postez chez vous ? »",
+            "line": "no",
+            "ok": false,
+            "verdict": "La demande porte sur la diffusion. Ton jeudi de montage ne résout rien."
+          },
+          {
+            "text": "« On sort le mardi. La prod relit le jeudi. Envoyez un devis pour trois. »",
+            "line": "yes",
+            "ok": true,
+            "verdict": "Propose une date. Demande qui, à la production, donnera le dernier accord."
+          },
+          {
+            "text": "« On va peut‑être relancer le podcast cet été. »",
+            "line": "subject",
+            "ok": false,
+            "verdict": "Note une date de reprise de contact. Laisse le créneau libre."
+          },
+          {
+            "text": "« Faites tout le premier mois, on verra le budget après. »",
+            "line": "price",
+            "ok": false,
+            "verdict": "Propose un lot chiffré avant de mobiliser les monteurs."
+          }
+        ],
+        "accepted": "Devis",
+        "refused": "À écarter",
+        "copy": {
+          "idle": "Copier la fiche",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Chaîne et lien :\nDerniers épisodes :\nDernier extrait de chacun :\nPassage à proposer :\nQui valide, quand :\nBudget du premier lot :\nNe plus contacter (date de l’opposition) :\nProchaine action et date :"
+      },
+      "sections": [
+        {
+          "id": "liste",
+          "title": "Où chercher des clients qui ont déjà des vidéos ?",
+          "blocks": [
+            "Pars du dernier sujet que ton équipe sait monter. Disons les ateliers de réparation. Cherche « réparation vélo entretien complet » sur YouTube. Ouvre les chaînes qui montrent le geste du début à la fin. Regarde aussi leurs Reels et leurs TikTok.",
+            {
+              "grid": {
+                "caption": "Trois pistes inventées, vues le même mardi",
+                "cards": "rows",
+                "columns": [
+                  {
+                    "name": "Ce que tu vois"
+                  },
+                  {
+                    "name": "Ce que tu fais"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Atelier mobile",
+                    "cells": [
+                      "Quatre épisodes récents. Les extraits se sont arrêtés au deuxième.",
+                      "Écris à la production. Demande si le retard est voulu."
+                    ]
+                  },
+                  {
+                    "label": "École de mécanique",
+                    "cells": [
+                      "Aucun Short. Chaque cours a déjà ses extraits sur Instagram.",
+                      "Passe ton tour si tu n’as rien de plus à proposer."
+                    ]
+                  },
+                  {
+                    "label": "Boutique de pièces",
+                    "cells": [
+                      "Un seul film, sorti pour l’ouverture.",
+                      "Propose une commande ponctuelle si tu as un trou."
+                    ]
+                  }
+                ]
+              }
+            },
+            "Garde une ligne par chaîne. La fiche à copier en haut sert aussi à éviter que deux personnes de ton agence écrivent au même endroit."
+          ]
+        },
+        {
+          "id": "contact",
+          "title": "À qui envoyer la proposition ?",
+          "blocks": [
+            "Cherche le nom de la production au générique et son adresse professionnelle sur le site de l’émission. Si tu n’as que le contact général, demande « Qui choisit les extraits de l’émission du mardi ? ».",
+            {
+              "p": "Écris à un professionnel pour une proposition liée à son métier. Vérifie qu’il a été informé de l’usage de son adresse pour la prospection. Signe chaque mail au nom de l’agence et laisse une adresse qui accepte les réponses.",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "message": {
+                "title": "Premier mail",
+                "copy": {
+                  "idle": "Copier le message",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Objet : la roue du mardi à 12:08"
+                  },
+                  {
+                    "text": "Bonjour, à 12:08, vous faites tourner la roue. À 12:19, le bruit disparaît quand vous serrez un seul rayon. Je garderais les deux sons, sans musique."
+                  },
+                  {
+                    "text": "Je n’ai pas trouvé les extraits des deux derniers épisodes. Vous avez arrêté ou vous manquez de temps au montage ?"
+                  },
+                  {
+                    "text": "On peut vous livrer trois clips jeudi pour 180 € au total, une retouche par clip comprise. Vous publiez sur vos comptes. Qui pourrait les relire jeudi ?"
+                  },
+                  {
+                    "text": "[prénom et nom, nom de l’agence et coordonnées]"
+                  },
+                  {
+                    "text": "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
+                  }
+                ]
+              }
+            },
+            "Remplace les minutes par celles que tu viens de regarder. Si tu ne peux pas écrire la première ligne sans dire « votre contenu », ferme le mail et retourne à la vidéo.",
+            {
+              "p": "Avant la relance, vérifie la fiche partagée. Si la personne refuse d’autres propositions, inscris la date dans « Ne plus contacter » et annule les relances de toute l’équipe.",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "message": {
+                "title": "Une relance après l’épisode suivant",
+                "copy": {
+                  "idle": "Copier le message",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Bonjour, j’ai vu le nouvel épisode sur les freins. À [minute], on entend la différence avant même de la voir. Est‑ce que je vous garde le créneau de jeudi pour les trois extraits ? Sans retour, je le libère."
+                  },
+                  {
+                    "text": "[prénom et nom, nom de l’agence et coordonnées]"
+                  },
+                  {
+                    "text": "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "essai",
+          "title": "Combien vaut le créneau de jeudi ?",
+          "blocks": [
+            "Dans cet exemple, les trois montages te coûtent 90 €. Tu prévois deux heures de suivi à 30 € chacune. Sur 180 €, il reste 30 € avant frais et prélèvements. Une heure de corrections en plus les absorbe.",
+            "Avant de réserver, fais écrire qui fournit la vidéo et les droits, qui tranche et ce que couvre la retouche. [Fixe les motifs de refus](/guides/brief-campagne-de-clipping#refus). Si le client veut aussi des vues, [sépare les deux offres](/guides/creer-une-agence-de-clipping#metier).",
+            "Une fois la vidéo autorisée, ClipFactory peut repérer les explications du mécanicien à partir du lien YouTube. Vérifie que le bruit de la roue est resté. Décide avec le client si changer de passage compte comme une retouche."
+          ]
+        },
+        {
+          "id": "suite",
+          "title": "Du premier lot à la commande suivante",
+          "blocks": [
+            "Vendredi, écris « Sur les trois, lesquels avez‑vous publiés ? Pour ceux que vous n’avez pas publiés, qu’est‑ce qui vous a retenus ? » Si deux personnes se contredisent, demande un seul retour groupé avant de proposer quatre jeudis.",
+            "Dans ta liste, compte séparément les réponses, les essais payés et les deuxièmes commandes. Sur dix mails, quatre réponses, deux essais et aucune suite, relis d’abord les retours des deux clients avant d’envoyer dix mails de plus."
+          ]
+        }
+      ],
+      "next": [
+        "creer-une-agence-de-clipping",
+        "brief-campagne-de-clipping"
+      ]
+    },
+    {
+      "slug": "clip-refuse-campagne-clipping",
+      "reader": {
+        "who": "clipper",
+        "query": "clip refusé en campagne de clipping Content Rewards",
+        "leaves": "le motif du refus, les preuves et le texte du recours"
+      },
+      "category": "Campagnes",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
+      "card": {
+        "title": "Un clip refusé en campagne",
+        "text": "Lien refusé, attente ou décision de la marque. Quand attendre et quand contester."
+      },
+      "meta": {
+        "title": "Clip refusé sur Content Rewards, que faire ?",
+        "description": "Ton clip a des vues mais rien ne tombe ? Distingue un lien rejeté d’un refus de la marque sur Content Rewards et prépare ton recours avec le bon passage."
+      },
+      "titleA": "Clip refusé sur Content Rewards,",
+      "titleB": "que faire ?",
+      "lead": "Sur Content Rewards, réservé aux majeurs, tu as 30 jours après un refus de la marque pour contester si le bouton est disponible. Pour une décision sur des vues jugées artificielles, tu as 180 jours.",
+      "demo": {
+        "kind": "brief",
+        "title": "Quel refus contester ?",
+        "label": "Avant 18 ans, même avec l’accord d’un parent, tu ne peux pas utiliser Content Rewards. Touche un motif pour tester ces quatre refus inventés ici.",
+        "takesTitle": "Ce que la marque te répond",
+        "briefTitle": "Le brief du concours de cuisine",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Extrait",
+            "text": "Montrer le plat avant et après cuisson."
+          },
+          {
+            "id": "yes",
+            "label": "Nom",
+            "text": "Nom du plat écrit dès le début."
+          },
+          {
+            "id": "no",
+            "label": "Interdit",
+            "text": "Aucun logo de four visible."
+          },
+          {
+            "id": "where",
+            "label": "Compte",
+            "text": "Sur ton compte TikTok déclaré."
+          }
+        ],
+        "takes": [
+          {
+            "text": "« Nom absent. » Tu l’as dit à voix haute.",
+            "line": "yes",
+            "ok": false,
+            "verdict": "Il fallait l’écrire. Réécouter la bande‑son ne changera rien."
+          },
+          {
+            "text": "« Logo visible. » À 0:06, on le lit dans la vitre.",
+            "line": "no",
+            "ok": false,
+            "verdict": "Le reflet suffit. Vérifie aussi la porte du four sur le prochain clip."
+          },
+          {
+            "text": "« Pas de plat cru. » Il est à l’écran de 0:00 à 0:03.",
+            "line": "subject",
+            "ok": true,
+            "verdict": "Joins cette image et celle du plat cuit. Donne les deux secondes exactes."
+          },
+          {
+            "text": "« Mauvais réseau. » Tu as envoyé un Reel.",
+            "line": "where",
+            "ok": false,
+            "verdict": "Le brief demande TikTok. Les vues du Reel ne règlent pas le problème."
+          }
+        ],
+        "accepted": "Contester",
+        "refused": "Corriger",
+        "copy": {
+          "idle": "Copier le recours",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Bonjour, le motif indiqué est « [motif] ». Le brief demande « [ligne exacte] ». À [minute:seconde], on voit [preuve]. Voici le lien [URL] et la capture correspondante. Pouvez‑vous revoir la décision ?"
+      },
+      "sections": [
+        {
+          "id": "statut",
+          "title": "Ton lien est‑il arrivé ?",
+          "blocks": [
+            {
+              "p": "Si tu as moins de 18 ans, [lis les règles avec un parent](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans). Pour les adultes, le délai court dès la décision. Note sa date avant de préparer tes captures.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 2.1 et 10.1 à 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "p": "Dans « Submissions », cherche la publication. Si elle manque, vérifie le compte relié et validé dans Content Rewards, la campagne choisie et l’heure du post. Tu as 30 minutes après publication pour soumettre le lien.",
+              "src": [
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "p": "Vérifie le nom de la campagne avant d’envoyer le lien. Une publication compte pour une seule campagne, sauf si Content Rewards a prévu le partage entre elles. Après un refus, tu ne peux renvoyer cette publication qu’avec l’autorisation de la plateforme.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, article 7.11",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "p": "« Pending » signifie que tu attends encore. Relis les conditions de validation et passe par « Support » sur la campagne si tu as besoin d’une réponse. « Rejected » indique un refus. Sans motif affiché, ouvre un ticket dans « Help & Support » avec le lien.",
+              "src": [
+                {
+                  "label": "Content Rewards, refus et recours",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "preuve",
+          "title": "Prépare les preuves avant de contester",
+          "blocks": [
+            {
+              "p": "Cherche « Start appeal » sur le clip. Un refus par une organisation vérifiée, par exemple une agence au badge doré, ne donne pas accès au recours ordinaire. Si le bouton manque et que tu penses à une erreur, signale le refus à l’assistance de Content Rewards. Rien ne garantit qu’elle interviendra.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 10.1 et 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
+                {
+                  "label": "Content Rewards, refus et recours",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Pour un refus de la marque, retrouve la règle sur la page de campagne. Une consigne donnée uniquement dans une discussion ne suffit pas. Pour des vues suspectes, prépare plutôt les statistiques de la publication et l’origine du trafic.",
+              "src": [
+                {
+                  "label": "Content Rewards, refus et recours",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Rouvre le clip publié sur ton téléphone. Dans ton montage, le plat cru était bien là. Sur la publication, la première image est peut‑être déjà celle du four. Fais ta capture sur le lien que la marque a reçu.",
+            {
+              "message": {
+                "title": "Exemple de recours pour le plat cru",
+                "copy": {
+                  "idle": "Copier le message",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Bonjour, le motif indiqué est « pas de plat cru ». Le brief demande de montrer le plat avant et après cuisson."
+                  },
+                  {
+                    "text": "Sur [lien], on voit la pâte crue à 0:02 et la tarte cuite à 0:14. Je joins les deux captures. Pouvez‑vous revoir la décision ?"
+                  }
+                ]
+              }
+            },
+            {
+              "p": "Tu as droit à un seul recours par décision quand le bouton est disponible. Envoie tes preuves dans « Start appeal » avant la fin du délai. Même si tu obtiens gain de cause, seul le budget restant peut couvrir tes gains. Si la campagne a tout dépensé, rien ne t’est dû.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 10.1 à 10.4",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "argent",
+          "title": "Que deviennent les vues du clip refusé ?",
+          "blocks": [
+            {
+              "p": "Sur Content Rewards, un clip refusé ne rapporte rien. La somme réservée mais pas encore versée retourne à la campagne. Si ton clip est accepté, regarde d’abord le mode de paiement.",
+              "src": [
+                {
+                  "label": "Content Rewards, refus et recours",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Au CPM, le premier cycle commence en général quand le clip est accepté et le minimum de paiement atteint. Compte alors sept jours de gains puis trois jours de vérification, si le budget suffit. La plateforme prélève 10 % au CPM. Pour un forfait par publication, relis les conditions de ta campagne.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 7.3 et 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            "Exemple fictif au CPM, clip accepté, minimum atteint et budget suffisant. À 2 $ les mille vues, 6 000 vues retenues donnent 12 $, soit 10,80 $ après cette commission. Si le clip est refusé, le même compteur donne zéro. [Teste le minimum et le plafond](/guides/gagner-de-l-argent-avec-le-clipping)."
+          ]
+        },
+        {
+          "id": "prochain",
+          "title": "Avant de poster le suivant",
+          "blocks": [
+            "Recopie dans tes notes « écrit ou prononcé ? », puis la réponse exacte du brief. Fais pareil pour le réseau demandé. Garde une capture des consignes avec ton lien.",
+            "ClipFactory peut sous‑titrer le passage où le cuisinier dit le nom du plat. S’il le dit à la fin, le nom arrive trop tard. À toi de vérifier la première image et [les mentions publicitaires](/guides/gagner-de-l-argent-avec-le-clipping#loi)."
+          ]
+        }
+      ],
+      "next": [
+        "gagner-de-l-argent-avec-le-clipping",
+        "comment-faire-du-clipping"
       ]
     }
   ]
