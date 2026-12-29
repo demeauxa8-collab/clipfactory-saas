@@ -589,7 +589,7 @@
       },
       "category": "Chaîne",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Trouver un clippeur pour ta chaîne",
         "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
@@ -997,8 +997,8 @@
                     "why": "Nomme chaque plateforme : un « etc. » peut suffire à faire tomber la cession. Raye « en exclusivité » si lui aussi peut poster le clip."
                   },
                   {
-                    "text": "Vidéos : le clippeur ne se sert des vidéos que pour ces clips. Il peut les montrer pour présenter son travail.",
-                    "why": "C’est comme ça qu’il trouve sa prochaine chaîne."
+                    "text": "Vidéos : le clippeur utilise les fichiers uniquement pour le montage prévu. Il ne montre ni les vidéos ni les clips à un tiers sans l’accord écrit du client. Il efface les essais refusés.",
+                    "why": "Même pour montrer un extrait à un futur client, demande un accord écrit."
                   },
                   {
                     "text": "Fin : chacun peut arrêter en prévenant … jours avant. Les clips déjà acceptés sont payés."
@@ -1131,7 +1131,7 @@
       },
       "category": "Montage",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Comment faire du clipping",
         "text": "Une histoire de micro, du fichier reçu au premier clip prêt à poster."
@@ -1194,7 +1194,7 @@
           {
             "id": "droit",
             "label": "Tu as le droit",
-            "text": "La chaîne est d’accord pour que tu postes ce passage."
+            "text": "Tu as les autorisations nécessaires pour publier le passage sur ton compte."
           }
         ],
         "accepted": "Gardé",
@@ -1250,7 +1250,16 @@
               ]
             },
             "Écris à la chaîne avant de monter. « Salut ! Je peux faire un clip de ta vidéo [titre] et le poster sur mon compte [compte et réseau] ? Si oui, tu m’envoies le fichier ? »",
-            "Pas encore de réponse ? Filme un ami cinq minutes pendant qu’il raconte une histoire, avec son accord. Demande aussi où tu peux la poster. Tu as le fichier et le droit.",
+            {
+              "p": "Pas encore de réponse ? Filme‑toi pendant que tu racontes une histoire. Si tu filmes un ami mineur, demande‑lui son accord et obtiens aussi l’autorisation écrite de ses parents avant de publier.",
+              "src": [
+                {
+                  "label": "Service Public, droit à l’image",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F32103",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
             "Pour ta propre chaîne Twitch, [pars directement du replay](/guides/clipper-un-live-twitch)."
           ]
         },
@@ -1400,7 +1409,7 @@
                 "Le début donne envie de savoir la suite, et on la sait avant la fin.",
                 "Je l’ai regardé une fois sans le son, et écouté une fois sans l’image.",
                 "Les prénoms et les chiffres sont justes dans les sous‑titres.",
-                "La chaîne est d’accord."
+                "J’ai les autorisations pour la vidéo, les personnes filmées et la musique."
               ]
             },
             "Une fois posté, [regarde à quelle seconde les gens partent](/guides/pourquoi-mon-clip-ne-perce-pas). Ton deuxième clip part de là."
@@ -1415,7 +1424,7 @@
               "kv": [
                 [
                   "Une campagne",
-                  "Une marque fournit les vidéos et propose une somme pour mille vues, à partir d’un minimum de vues et jusqu’à un plafond. [Vérifie ce qui peut faire refuser ton clip](/guides/clip-refuse-campagne-clipping)."
+                  "Une marque fournit les vidéos et propose une somme pour mille vues, avec un minimum et un plafond. Lis les règles de refus sur [Content Rewards, réservé aux majeurs](/guides/clip-refuse-campagne-clipping)."
                 ],
                 [
                   "Une chaîne",
@@ -2303,7 +2312,7 @@
       },
       "category": "Agence",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Créer une agence de clipping",
         "text": "Ton prix, le message au premier client, et ce qu’il te reste quand il refuse deux clips sur douze."
@@ -2360,29 +2369,34 @@
               "Je n’ai rien posté. Garde celui que tu préfères.",
               "Si ça te plaît, je t’en livre douze par mois à {price} le clip, soit [total du mois]. Je choisis les passages, je relis tout, tu dis juste oui ou non.",
               "On essaie un mois et tu peux en refuser deux sans les payer. Si ça ne te dit rien, j’efface les trois.",
-              "[ton prénom]"
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si tu préfères ne plus recevoir mes propositions, dis‑le‑moi en réponse à ce mail."
             ]
           },
           {
             "id": "podcast",
             "label": "un podcast",
             "message": [
-              "Bonjour ! J’ai écouté votre épisode avec [invité], et j’en ai tiré trois clips : [ton lien].",
+              "Bonjour ! Comme convenu, voici les trois essais privés pour [votre épisode] : [ton lien].",
               "Je ne les ai publiés nulle part. Gardez celui que vous préférez, il est à vous.",
               "Si vous voulez continuer, je vous en livre douze par mois, verticaux et sous‑titrés, à {price} le clip. Vous et votre invité les voyez avant tout le monde.",
               "On commence par un mois. Vous pouvez en refuser deux sans les payer.",
-              "Si ce n’est pas le moment, dites‑le‑moi, et j’efface les trois."
+              "Si ce n’est pas le moment, dites‑le‑moi, et j’efface les trois.",
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
             ]
           },
           {
             "id": "marque",
             "label": "une marque",
             "message": [
-              "Bonjour ! J’ai regardé [votre conférence], et trois passages se comprennent tout seuls. Les voici en clips : [ton lien].",
+              "Bonjour ! Comme convenu, voici les trois essais privés pour [votre conférence] : [ton lien].",
               "Je ne les ai publiés nulle part.",
               "Je peux vous en livrer douze par mois, verticaux et sous‑titrés, à {price} le clip, pour vos propres comptes. Rien ne sort sans votre accord écrit.",
               "Avant de commencer, il me faut une chose : la liste de ce que vous ne voulez jamais voir dans un clip.",
-              "Si ce n’est pas vous qui décidez, à qui dois‑je écrire ?"
+              "Si ce n’est pas vous qui décidez, à qui dois‑je écrire ?",
+              "[prénom et nom, nom de l’agence et coordonnées]",
+              "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
             ]
           }
         ],
@@ -2500,7 +2514,16 @@
           "id": "client",
           "title": "Comment trouver ton premier client ?",
           "blocks": [
-            "Cherche une chaîne qui sort une longue vidéo chaque semaine et dont le dernier clip remonte à loin. Écris à l’adresse pro indiquée sur sa chaîne ou sur son site. « À [minute], tu racontes [histoire]. Tu m’autorises à en faire trois essais privés à partir de ce live ? »",
+            {
+              "p": "Cherche une chaîne professionnelle qui publie chaque semaine et dont les clips ont pris du retard. [Vérifie que tu peux contacter la personne](/guides/trouver-des-clients-agence-clipping#contact). « Bonjour, je suis [nom] de [agence]. À [minute], tu racontes [histoire]. Tu m’autorises à faire trois essais privés ? Si tu ne veux plus de propositions, réponds simplement non à ce mail. »",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
             {
               "kv": [
                 [
@@ -2517,7 +2540,7 @@
                 ]
               ]
             },
-            "Après son accord, mets les trois fichiers dans un dossier privé accessible à son adresse. Envoie le lien avec le message du haut. Remplace le total par celui du curseur. À 40 € le clip, écris « soit 480 € pour les douze ». Avec deux refus, tu factures 400 €.",
+            "Demande son accord écrit avant de transmettre les fichiers aux clippeurs. Après le montage, mets les trois fichiers dans un dossier privé accessible à son adresse. Envoie le lien avec le message du haut. Remplace le total par celui du curseur. À 40 € le clip, écris « soit 480 € pour les douze ». Avec deux refus, tu factures 400 €.",
             "Tu débutes au montage ? [Fais le premier clip à la main](/guides/comment-faire-du-clipping). Si tu as déjà une équipe, [repère les chaînes qui ont besoin de vous chaque semaine](/guides/trouver-des-clients-agence-clipping)."
           ]
         },
@@ -2674,7 +2697,7 @@
               ]
             },
             {
-              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Mets ton nom à la place de la chaîne et précise les droits que tu peux céder à ton client, pour quels comptes et pour combien de temps.",
+              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Mets ton nom à la place de la chaîne et précise les droits que tu peux céder à ton client, pour quels comptes et pour combien de temps. À la ligne « Vidéos », indique le nom du client final. Sans son accord écrit, le clippeur ne montre rien en dehors de votre équipe. Il efface les essais refusés.",
               "src": [
                 {
                   "label": "Service‑public, la cession de droits d’auteur",
@@ -3076,7 +3099,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -3087,7 +3110,7 @@
       },
       "titleA": "Gagner de l’argent",
       "titleB": "avec le clipping.",
-      "lead": "Un clippeur poste sur ses comptes des extraits pour une marque, un artiste ou un streamer. Il touche un tarif fixé pour mille vues, entre un minimum et un plafond. Le 23 décembre 2026, la moitié des campagnes de clipping de Content Rewards payaient 1,10 $ ou moins les mille vues.",
+      "lead": "Un clippeur poste sur ses comptes des extraits pour une marque, un artiste ou un streamer. Il touche un tarif fixé pour mille vues, entre un minimum et un plafond. Content Rewards est réservé aux majeurs, même avec l’accord d’un parent.",
       "demo": {
         "kind": "campaign",
         "title": "Lis la fiche avant de monter",
@@ -3150,7 +3173,7 @@
         },
         "spent": "Déjà versé",
         "average": "En moyenne, pour {clippers} clippeurs affichés",
-        "sheetLink": "Ouvrir la fiche sur Content Rewards",
+        "sheetLink": "Voir la fiche sur Content Rewards (18 ans et plus)",
         "edited": "C’est ta fiche, maintenant. Regarde aussi ce qu’il reste du budget, et divise l’argent déjà versé par le nombre de clippeurs."
       },
       "sections": [
@@ -3163,9 +3186,9 @@
               "p": "Elle n’accepte personne avant 18 ans, même avec l’accord d’un parent. Si c’est ton cas, commence par [ce qui te concerne](#moins-de-18-ans).",
               "src": [
                 {
-                  "label": "Content Rewards, conditions du 17 novembre 2026, article 2.1",
+                  "label": "Content Rewards, conditions, article 2.1",
                   "href": "https://contentrewards.com/terms",
-                  "read": "2026-12-25"
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -3189,28 +3212,33 @@
                 {
                   "label": "7 jours",
                   "days": 7,
-                  "text": "Pour que la marque te réponde. Elle ne peut refuser que ce qui ne suit pas le brief."
+                  "text": "Passé ce délai sans réponse, Content Rewards peut examiner le clip. La validation reste incertaine."
                 },
                 {
                   "label": "7 jours + 3",
                   "days": 7,
                   "wait": 3,
-                  "text": "Un tour de comptage, puis trois jours d’attente avant que l’argent soit à toi."
+                  "text": "Une fois le clip accepté et le minimum atteint, compte sept jours de gains puis trois de vérification si le budget suffit."
                 },
                 {
                   "label": "30 jours",
                   "days": 30,
-                  "text": "La vie d’un clip. Après, ses vues ne rapportent plus."
+                  "text": "Durée habituelle du suivi à partir de l’envoi. Vérifie la durée indiquée sur la campagne."
                 }
               ]
             },
             {
-              "p": "Et si le budget de la marque est vide avant la fin, les nouvelles vues ne paient plus, sauf si elle remet de l’argent.",
+              "p": "Si la campagne manque de fonds, Content Rewards retente les versements au CPM en attente quand le budget et l’état de la campagne le permettent. La marque peut ne jamais remettre d’argent.",
               "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 7.2, 7.3, 7.7 et 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
                 {
                   "label": "Content Rewards, questions fréquentes",
                   "href": "https://contentrewards.com/faqs",
-                  "read": "2026-12-24"
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -3218,12 +3246,12 @@
               "h3": "Et si ton clip est refusé ?"
             },
             {
-              "p": "Il n’est pas payé, et tu ne peux pas renvoyer la même publication : corrige, poste le clip à neuf, et envoie le nouveau lien dans les 30 minutes. Si tu penses que c’est une erreur, Content Rewards te laisse faire appel une fois par clip.",
+              "p": "Après un refus, attends l’autorisation de la plateforme avant de renvoyer la même publication. Si le recours est proposé, tu as 30 jours pour un refus et 180 jours pour une décision sur des vues jugées artificielles. Consulte notre guide des recours sur [Content Rewards, réservé aux majeurs](/guides/clip-refuse-campagne-clipping).",
               "src": [
                 {
-                  "label": "Content Rewards, pourquoi un clip est refusé",
-                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
-                  "read": "2026-12-28"
+                  "label": "Content Rewards, conditions, articles 7.11 et 10.1 à 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -3283,8 +3311,7 @@
                   "Divise l’argent déjà versé par leur nombre. Tu sauras si la campagne nourrit du monde ou si tout le monde se partage des miettes."
                 ]
               ]
-            },
-            "Tu as déjà envoyé le lien ? [Vérifie le statut avant de contester un refus](/guides/clip-refuse-campagne-clipping)."
+            }
           ]
         },
         {
@@ -3548,7 +3575,7 @@
       },
       "category": "Montage",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Du live Twitch à TikTok",
         "text": "Garde la consigne, le raté et le détail qui explique le fou rire."
@@ -3704,9 +3731,24 @@
             "text": "On sait ce qu’elle tente et pourquoi elle ne voit rien."
           },
           {
-            "to": 6,
+            "to": 2,
+            "ok": false,
+            "text": "Elle demande de l’aide. On ignore ce qu’elle essaie de dessiner."
+          },
+          {
+            "to": 4,
             "ok": false,
             "text": "On entend les consignes, mais on ignore ce qu’elle dessine."
+          },
+          {
+            "to": 5,
+            "ok": false,
+            "text": "Ouvrir quoi ? Reviens au moment où elle ferme les yeux."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "« Oui » répond à une question qu’on n’a pas entendue. On ignore ce qu’elle devait dessiner les yeux fermés."
           },
           {
             "to": 7,
@@ -3714,9 +3756,24 @@
             "text": "On entend sa surprise. On a raté le pari."
           },
           {
+            "to": 8,
+            "ok": false,
+            "text": "Elle cherchait quoi sur ce calque ? La question manque."
+          },
+          {
+            "to": 9,
+            "ok": false,
+            "text": "On ne sait pas pourquoi elle zoome."
+          },
+          {
+            "to": 10,
+            "ok": false,
+            "text": "Tu commences sur les sabots. Le défi est déjà fini."
+          },
+          {
             "to": 11,
             "ok": false,
-            "text": "Tu donnes la réponse avant la question."
+            "text": "Tu n’as gardé que l’annonce du tour suivant."
           }
         ],
         "exits": [
@@ -3743,7 +3800,7 @@
           {
             "to": 11,
             "ok": false,
-            "text": "Le dessin suivant a déjà commencé."
+            "text": "Elle annonce déjà le tour suivant. Coupe juste avant."
           }
         ]
       },
@@ -3844,22 +3901,34 @@
           "id": "export",
           "title": "Et si tu dois fouiller deux heures de live ?",
           "blocks": [
+            "Avec {{starterName}}, ClipFactory ne peut pas fouiller deux heures de live en une fois. Commence par retrouver une manche. Dans notre exemple, avance dans le replay jusqu’à voir la feuille blanche à la place du jeu. Reviens au moment où elle lit la consigne.",
             {
-              "p": "{{^twitchLinks}}Pour faire chercher les passages parlés à ClipFactory, relie ton compte YouTube dans les connexions Twitch. Dans le Studio vidéo, choisis « Exporter » sur un extrait que tu as isolé. Au‑delà de 15 minutes, vérifie d’abord ton compte YouTube. Colle ensuite le lien de la vidéo YouTube publique.{{/twitchLinks}}{{#twitchLinks}}Colle le lien de ta rediffusion Twitch dans ClipFactory pour repérer les passages parlés.{{/twitchLinks}}",
+              "p": "Depuis ton tableau de bord Twitch, ouvre « Contenu » puis le Studio vidéo (« Video Producer »). Filtre sur les diffusions passées. À côté du live, clique sur « Highlight » pour créer un temps fort.",
+              "src": [
+                {
+                  "label": "Twitch, créer un temps fort",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/creating-highlights-and-stream-markers",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Dans la zone jaune, règle le début et la fin avec « Start » et « End ». Garde une seule séquence de {{starterLongest}} au plus, du début du défi au dessin terminé.",
+                "Prévisualise la sélection. Donne un titre au temps fort et vérifie la liste avant de cliquer sur « Publish Highlights ». Twitch publie tous les temps forts en attente."
+              ]
+            },
+            {
+              "p": "{{^twitchLinks}}Relie ton compte YouTube dans les connexions Twitch. Pour une vidéo de plus de 15 minutes, valide d’abord ton compte YouTube. Dans le Studio vidéo, retrouve le temps fort par son titre. Choisis « Exporter » sur cette ligne et colle le lien de la vidéo YouTube publique dans ClipFactory.{{/twitchLinks}}{{#twitchLinks}}Dans le Studio vidéo, retrouve le temps fort par son titre et colle son lien Twitch dans ClipFactory.{{/twitchLinks}}",
               "src": [
                 {
                   "label": "Twitch, rediffusions et export",
                   "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
-                  "read": "2026-12-28"
-                },
-                {
-                  "label": "YouTube, vidéos longues",
-                  "href": "https://support.google.com/youtube/answer/71673?hl=fr",
-                  "read": "2026-12-27"
+                  "read": "2026-12-29"
                 }
               ]
             },
-            "{{^trial}}Les inscriptions sont ouvertes. L’essai ouvre bientôt. {{/trial}}{{#trial}}{{trialLine}} {{trialWatch}} {{/trial}}La limite avec {{starterName}} est de {{starterLongest}} par vidéo. Si tout se joue dans un coin de la feuille, fais le cadre toi‑même. L’outil ne publie rien sur TikTok."
+            "{{^trial}}Les inscriptions sont ouvertes. L’essai ouvre bientôt. {{/trial}}{{#trial}}{{trialLine}} {{trialWatch}} {{/trial}}Si tout se joue dans un coin de la feuille, fais le cadre toi‑même. L’outil ne publie rien sur TikTok."
           ]
         }
       ],
@@ -3877,7 +3946,7 @@
       },
       "category": "Chaîne",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Tes premiers habitués sur Twitch",
         "text": "Un jeu à comprendre en arrivant, une raison de revenir jeudi."
@@ -3993,6 +4062,24 @@
         ]
       },
       "sections": [
+        {
+          "id": "decouverte",
+          "title": "Pourquoi personne ne trouve ton live sur Twitch ?",
+          "blocks": [
+            {
+              "p": "Dans « Parcourir », Twitch peut te recommander des chaînes. Tu peux aussi les trier par nombre de spectateurs, du plus grand au plus petit. Avec deux spectateurs, tu passes alors derrière toutes les chaînes qui en ont trois ou plus.",
+              "src": [
+                {
+                  "label": "Twitch, tri des chaînes dans « Parcourir »",
+                  "href": "https://help.twitch.tv/s/article/how-to-customize-content?language=en_US",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            "Jeudi à 20 h, ouvre la catégorie où tu comptes streamer. Choisis le tri par nombre de spectateurs. Descends jusqu’aux chaînes à deux spectateurs. Combien d’écrans as‑tu fait défiler ?",
+            "Si deux jeux te plaisent autant, fais le même essai pour l’autre à la même heure. Essaie celui où on te trouvera le plus vite avec ce tri. Garde toujours la catégorie qui correspond à ce que tu montres."
+          ]
+        },
         {
           "id": "idee",
           "title": "Que streamer quand personne ne parle ?",
@@ -4112,7 +4199,7 @@
       },
       "category": "Agence",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Trouver des clients en agence",
         "text": "À quelle chaîne écrire quand il reste une place au planning ?"
@@ -4185,14 +4272,14 @@
           "done": "Copié",
           "failed": "Copie refusée"
         },
-        "blank": "Chaîne et lien :\nDerniers épisodes :\nDernier extrait de chacun :\nPassage à proposer :\nQui valide, quand :\nBudget du premier lot :\nProchaine action et date :"
+        "blank": "Chaîne et lien :\nDerniers épisodes :\nDernier extrait de chacun :\nPassage à proposer :\nQui valide, quand :\nBudget du premier lot :\nNe plus contacter (date de l’opposition) :\nProchaine action et date :"
       },
       "sections": [
         {
           "id": "liste",
           "title": "Où chercher des clients qui ont déjà des vidéos ?",
           "blocks": [
-            "Pars du dernier sujet que ton équipe sait monter. Disons les ateliers de réparation. Cherche « réparation vélo entretien complet » sur YouTube. Ouvre les chaînes qui montrent le geste du début à la fin. Regarde aussi leurs comptes courts avant de conclure qu’elles manquent de bras.",
+            "Pars du dernier sujet que ton équipe sait monter. Disons les ateliers de réparation. Cherche « réparation vélo entretien complet » sur YouTube. Ouvre les chaînes qui montrent le geste du début à la fin. Regarde aussi leurs Reels et leurs TikTok.",
             {
               "grid": {
                 "caption": "Trois pistes inventées, vues le même mardi",
@@ -4239,6 +4326,16 @@
           "blocks": [
             "Cherche le nom de la production au générique et son adresse professionnelle sur le site de l’émission. Si tu n’as que le contact général, demande « Qui choisit les extraits de l’émission du mardi ? ».",
             {
+              "p": "Écris à un professionnel pour une proposition liée à son métier. Vérifie qu’il a été informé de l’usage de son adresse pour la prospection. Signe chaque mail au nom de l’agence et laisse une adresse qui accepte les réponses.",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
               "message": {
                 "title": "Premier mail",
                 "copy": {
@@ -4260,12 +4357,25 @@
                     "text": "On peut vous livrer trois clips jeudi pour 180 € au total, une retouche par clip comprise. Vous publiez sur vos comptes. Qui pourrait les relire jeudi ?"
                   },
                   {
-                    "text": "[prénom, agence et coordonnées]"
+                    "text": "[prénom et nom, nom de l’agence et coordonnées]"
+                  },
+                  {
+                    "text": "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
                   }
                 ]
               }
             },
             "Remplace les minutes par celles que tu viens de regarder. Si tu ne peux pas écrire la première ligne sans dire « votre contenu », ferme le mail et retourne à la vidéo.",
+            {
+              "p": "Avant la relance, vérifie la fiche partagée. Si la personne refuse d’autres propositions, inscris la date dans « Ne plus contacter » et annule les relances de toute l’équipe.",
+              "src": [
+                {
+                  "label": "CNIL, prospection électronique",
+                  "href": "https://www.cnil.fr/fr/la-prospection-commerciale-par-courrier-electronique-sms-mms-et-automate-dappel",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
             {
               "message": {
                 "title": "Une relance après l’épisode suivant",
@@ -4279,7 +4389,10 @@
                     "text": "Bonjour, j’ai vu le nouvel épisode sur les freins. À [minute], on entend la différence avant même de la voir. Est‑ce que je vous garde le créneau de jeudi pour les trois extraits ? Sans retour, je le libère."
                   },
                   {
-                    "text": "[prénom]"
+                    "text": "[prénom et nom, nom de l’agence et coordonnées]"
+                  },
+                  {
+                    "text": "Si vous préférez ne plus recevoir mes propositions, dites‑le‑moi en réponse à ce mail."
                   }
                 ]
               }
@@ -4292,14 +4405,14 @@
           "blocks": [
             "Dans cet exemple, les trois montages te coûtent 90 €. Tu prévois deux heures de suivi à 30 € chacune. Sur 180 €, il reste 30 € avant frais et prélèvements. Une heure de corrections en plus les absorbe.",
             "Avant de réserver, fais écrire qui fournit la vidéo et les droits, qui tranche et ce que couvre la retouche. [Fixe les motifs de refus](/guides/brief-campagne-de-clipping#refus). Si le client veut aussi des vues, [sépare les deux offres](/guides/creer-une-agence-de-clipping#metier).",
-            "Une fois la vidéo autorisée, ClipFactory peut repérer les explications du mécanicien à partir du lien YouTube. Vérifie que le bruit de la roue est resté. L’outil ignore ce que le client appelle une retouche."
+            "Une fois la vidéo autorisée, ClipFactory peut repérer les explications du mécanicien à partir du lien YouTube. Vérifie que le bruit de la roue est resté. Décide avec le client si changer de passage compte comme une retouche."
           ]
         },
         {
           "id": "suite",
           "title": "Du premier lot à la commande suivante",
           "blocks": [
-            "Vendredi, écris « Sur les trois, lesquels avez‑vous publiés ? Qu’est‑ce qui a bloqué le troisième ? » Si deux personnes se contredisent, demande un seul retour groupé avant de proposer quatre jeudis.",
+            "Vendredi, écris « Sur les trois, lesquels avez‑vous publiés ? Pour ceux que vous n’avez pas publiés, qu’est‑ce qui vous a retenus ? » Si deux personnes se contredisent, demande un seul retour groupé avant de proposer quatre jeudis.",
             "Dans ta liste, compte séparément les réponses, les essais payés et les deuxièmes commandes. Sur dix mails, quatre réponses, deux essais et aucune suite, relis d’abord les retours des deux clients avant d’envoyer dix mails de plus."
           ]
         }
@@ -4318,7 +4431,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-29",
       "card": {
         "title": "Un clip refusé en campagne",
         "text": "Lien refusé, attente ou décision de la marque. Quand attendre et quand contester."
@@ -4329,11 +4442,11 @@
       },
       "titleA": "Clip refusé sur Content Rewards,",
       "titleB": "que faire ?",
-      "lead": "Sur Content Rewards, ouvre la liste de tes envois et lis le statut du clip avant de toucher à la publication. Si la marque l’a refusé à tort, tu as un seul recours. Prépare la ligne du brief et la seconde qui prouve que tu l’as respectée.",
+      "lead": "Sur Content Rewards, réservé aux majeurs, tu as 30 jours après un refus de la marque pour contester si le bouton est disponible. Pour une décision sur des vues jugées artificielles, tu as 180 jours.",
       "demo": {
         "kind": "brief",
         "title": "Quel refus contester ?",
-        "label": "Touche un motif. Campagne et décisions inventées.",
+        "label": "Avant 18 ans, même avec l’accord d’un parent, tu ne peux pas utiliser Content Rewards. Touche un motif pour tester ces quatre refus inventés ici.",
         "takesTitle": "Ce que la marque te répond",
         "briefTitle": "Le brief du concours de cuisine",
         "lines": [
@@ -4399,12 +4512,32 @@
           "title": "Ton lien est‑il arrivé ?",
           "blocks": [
             {
-              "p": "Dans « Submissions », cherche la publication. Si elle manque, vérifie le compte relié et validé dans Content Rewards, la campagne choisie et l’heure du post. Tu as 30 minutes après publication pour soumettre le lien. Une même publication ne peut servir qu’une fois, même si tu as choisi la mauvaise campagne.",
+              "p": "Si tu as moins de 18 ans, [lis les règles avec un parent](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans). Pour les adultes, le délai court dès la décision. Note sa date avant de préparer tes captures.",
               "src": [
                 {
-                  "label": "Content Rewards, refus et recours",
-                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
-                  "read": "2026-12-28"
+                  "label": "Content Rewards, conditions, articles 2.1 et 10.1 à 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "p": "Dans « Submissions », cherche la publication. Si elle manque, vérifie le compte relié et validé dans Content Rewards, la campagne choisie et l’heure du post. Tu as 30 minutes après publication pour soumettre le lien.",
+              "src": [
+                {
+                  "label": "Content Rewards, questions fréquentes",
+                  "href": "https://contentrewards.com/faqs",
+                  "read": "2026-12-29"
+                }
+              ]
+            },
+            {
+              "p": "Vérifie le nom de la campagne avant d’envoyer le lien. Une publication compte pour une seule campagne, sauf si Content Rewards a prévu le partage entre elles. Après un refus, tu ne peux renvoyer cette publication qu’avec l’autorisation de la plateforme.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, article 7.11",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
                 }
               ]
             },
@@ -4417,16 +4550,6 @@
                   "read": "2026-12-28"
                 }
               ]
-            },
-            {
-              "p": "Content Rewards est réservé aux majeurs, même avec l’accord d’un parent. Si tu as moins de 18 ans, [lis les règles avec un parent](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans).",
-              "src": [
-                {
-                  "label": "Content Rewards, conditions",
-                  "href": "https://contentrewards.com/terms",
-                  "read": "2026-12-28"
-                }
-              ]
             }
           ]
         },
@@ -4434,6 +4557,21 @@
           "id": "preuve",
           "title": "Prépare les preuves avant de contester",
           "blocks": [
+            {
+              "p": "Cherche « Start appeal » sur le clip. Un refus par une organisation vérifiée, par exemple une agence au badge doré, ne donne pas accès au recours ordinaire. Si le bouton manque et que tu penses à une erreur, signale le refus à l’assistance de Content Rewards. Rien ne garantit qu’elle interviendra.",
+              "src": [
+                {
+                  "label": "Content Rewards, conditions, articles 10.1 et 10.5",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
+                {
+                  "label": "Content Rewards, refus et recours",
+                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
             {
               "p": "Pour un refus de la marque, retrouve la règle sur la page de campagne. Une consigne donnée uniquement dans une discussion ne suffit pas. Pour des vues suspectes, prépare plutôt les statistiques de la publication et l’origine du trafic.",
               "src": [
@@ -4464,12 +4602,12 @@
               }
             },
             {
-              "p": "Quand tu as tout, ouvre « Start appeal » sur le clip refusé. Tu ne peux contester qu’une fois. Pour un refus par une agence vérifiée au badge doré, contacte son équipe par « Support ». Elle a le dernier mot.",
+              "p": "Tu as droit à un seul recours par décision quand le bouton est disponible. Envoie tes preuves dans « Start appeal » avant la fin du délai. Même si tu obtiens gain de cause, seul le budget restant peut couvrir tes gains. Si la campagne a tout dépensé, rien ne t’est dû.",
               "src": [
                 {
-                  "label": "Content Rewards, refus et recours",
-                  "href": "https://contentrewards.com/articles/why-clips-get-rejected",
-                  "read": "2026-12-28"
+                  "label": "Content Rewards, conditions, articles 10.1 à 10.4",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
                 }
               ]
             }
@@ -4490,16 +4628,21 @@
               ]
             },
             {
-              "p": "Au CPM, la plateforme regroupe sept jours de gains puis attend trois jours avant le versement. Elle prélève 10 % sur ce modèle. Pour un forfait par publication, regarde les conditions écrites sur ta campagne.",
+              "p": "Au CPM, le premier cycle commence en général quand le clip est accepté et le minimum de paiement atteint. Compte alors sept jours de gains puis trois jours de vérification, si le budget suffit. La plateforme prélève 10 % au CPM. Pour un forfait par publication, relis les conditions de ta campagne.",
               "src": [
                 {
-                  "label": "Content Rewards, versements",
+                  "label": "Content Rewards, conditions, articles 7.3 et 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-29"
+                },
+                {
+                  "label": "Content Rewards, questions fréquentes",
                   "href": "https://contentrewards.com/faqs",
-                  "read": "2026-12-28"
+                  "read": "2026-12-29"
                 }
               ]
             },
-            "Exemple fictif au CPM, minimum atteint et plafond encore loin. À 2 $ les mille vues, 6 000 vues retenues donnent 12 $, soit 10,80 $ après cette commission. Si le clip est refusé, le même compteur donne zéro. [Teste le minimum et le plafond](/guides/gagner-de-l-argent-avec-le-clipping)."
+            "Exemple fictif au CPM, clip accepté, minimum atteint et budget suffisant. À 2 $ les mille vues, 6 000 vues retenues donnent 12 $, soit 10,80 $ après cette commission. Si le clip est refusé, le même compteur donne zéro. [Teste le minimum et le plafond](/guides/gagner-de-l-argent-avec-le-clipping)."
           ]
         },
         {
