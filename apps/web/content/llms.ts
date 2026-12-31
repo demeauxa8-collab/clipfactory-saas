@@ -12,7 +12,7 @@ type PageName = keyof PagesCopy["nav"];
 const [fr, en] = [getPages("fr"), getPages("en")];
 
 /** The answer a page opens on. The prices have their own part, the questions are too many. */
-const LEADS: Partial<Record<PageName, string>> = { how: en.how.lead, who: en.who.lead, compare: en.compare.lead, about: en.about.lead };
+const LEADS: Partial<Record<PageName, string>> = { how: en.how.lead, who: en.who.lead, agencies: en.agencies.lead, clippers: en.clippers.meta.description, compare: en.compare.lead, about: en.about.lead };
 
 /** A page in both languages: "- [Comparatif](…) · [Compare](…): ClipFactory gives you few clips…". */
 const pair = (name: PageName) =>
@@ -54,6 +54,8 @@ const LINES = [
   `- ${link("Accueil", SITE_ROUTES.home.fr)} · ${link("Home", SITE_ROUTES.home.en)}`,
   pair("how"),
   pair("who"),
+  pair("agencies"),
+  pair("clippers"),
   pair("pricing"),
   pair("compare"),
   pair("faq"),

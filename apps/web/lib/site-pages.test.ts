@@ -139,7 +139,7 @@ test("while payments are closed, no page tells anybody to pay or to download", (
   for (const [locale, written] of WRITTEN) if (written !== landingFr && written !== landingEn) assert.deepEqual(said(locale, written, false), []);
   for (const [locale, written] of [["fr", pagesFr], ["en", pagesEn], ["fr", seoFr]] as const) assert.ok(said(locale, written, true).length, "open, the page says how to get the file");
 
-  const answers = [...pages.map(({ lead }) => lead), ...[pagesFr, pagesEn].flatMap(({ how, who, compare, about }) => [how.lead, who.lead, compare.lead, about.lead])];
+  const answers = [...pages.map(({ lead }) => lead), ...[pagesFr, pagesEn].flatMap(({ how, who, agencies, clippers, compare, about }) => [how.lead, who.lead, agencies.lead, clippers.lead, compare.lead, about.lead])];
   for (const lead of answers) assert.doesNotMatch(lead, /télécharg|\bpaies?\b|\bpayer\b|abonne|download|\bpay(?!é)\b|subscri/i);
 });
 
@@ -162,7 +162,7 @@ test("every clip and picture a text names is there, with either editor", () => {
       const { deliverable, passage } = fillPage(landing, siteFacts(locale, PLANS, live), locale);
       const [, words, , versions] = deliverable.cards;
       for (const { picture, behind } of passage.clips) files.push(`/media/looks/${locale}/${picture}.webp`, `/media/looks/${locale}/${behind}.webp`);
-      for (const { id } of words!.looks!) files.push(`/media/looks/${locale}/words-${id}.webp`);
+      for (const { picture } of words!.looks!) files.push(`/media/looks/${locale}/${picture}.webp`);
       for (const { picture } of versions!.versions!) files.push(`/media/looks/${locale}/${picture}.webp`);
     }
     for (const { screen } of screens(fillPage(seoFr, siteFacts("fr", PLANS, live), "fr"))) {

@@ -1025,6 +1025,8 @@ function ClosingSection({
             <span>{copy.footer.product}</span>
             <Link href={SITE_ROUTES.how[locale] as Route}>{pages.nav.how}</Link>
             <Link href={SITE_ROUTES.who[locale] as Route}>{pages.nav.who}</Link>
+            <Link href={SITE_ROUTES.agencies[locale] as Route}>{pages.nav.agencies}</Link>
+            <Link href={SITE_ROUTES.clippers[locale] as Route}>{pages.nav.clippers}</Link>
             <Link href={SITE_ROUTES.pricing[locale] as Route}>{pages.nav.pricing}</Link>
             <Link href={SITE_ROUTES.compare[locale] as Route}>{pages.nav.compare}</Link>
           </div>

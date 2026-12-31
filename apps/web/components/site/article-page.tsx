@@ -120,10 +120,20 @@ function Framed({ at, alt, caption }: { at: number; alt: string; caption: string
 }
 
 /** The app itself, at the size of the reader's own screen. */
-function Screen({ name, alt, caption }: { name: string; alt: string; caption: string }) {
+export function Screen({
+  name,
+  alt,
+  caption,
+  sizes = "(min-width: 1100px) 1040px, 92vw",
+}: {
+  name: string;
+  alt: string;
+  caption: string;
+  sizes?: string;
+}) {
   const picture = (size: "wide" | "phone", width: number, height: number, sizes: string) =>
     getImageProps({ src: `/media/app/${name}-${size}.webp`, alt, width, height, sizes }).props;
-  const wide = picture("wide", 2080, 1592, "(min-width: 1100px) 1040px, 92vw");
+  const wide = picture("wide", 2080, 1592, sizes);
   return (
     <figure className={s.screen}>
       <picture>

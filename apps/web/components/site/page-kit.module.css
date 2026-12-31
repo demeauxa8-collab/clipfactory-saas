@@ -394,6 +394,31 @@
   line-height: 1;
 }
 
+.fact .factAction {
+  width: fit-content;
+  margin-top: 24px;
+  padding-inline: 24px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+}
+
+.fact .factAction:hover {
+  background: var(--color-muted);
+}
+
+.fact .factAction:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+/* A price is wider than a number: on a phone, its sentence goes under it. */
+@media (max-width: 559px) {
+  .cost p {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
 .factFrames {
   --lit: var(--color-foreground);
   --frame-gap: clamp(4px, 0.7vw, 10px);

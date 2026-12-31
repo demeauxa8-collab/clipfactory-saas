@@ -21,7 +21,7 @@ type DeliverableCopy = (typeof landing)["deliverable"];
 type Text = { title: string; body: string };
 type Cards = [
   Text & { meta: string },
-  Text & { sample: string[]; looks: { id: string; name: string }[]; looksAlt: string },
+  Text & { sample: string[]; looks: { id: string; name: string; picture: string }[]; looksAlt: string },
   Text & { checks: string[]; result: string },
   Text & VersionsCopy,
 ];
@@ -186,11 +186,11 @@ export function DeliverableBento({
               <p className={s.body}>{captions.body}</p>
             </div>
             <ul className={s.looks} aria-label={captions.looksAlt}>
-              {captions.looks.map(({ id, name }) => (
+              {captions.looks.map(({ id, name, picture: words }) => (
                 <li key={id}>
                   <span>{name}</span>
                   <span className={s.look}>
-                    <Image src={picture(locale, `words-${id}`)} alt="" fill sizes="(min-width: 980px) 280px, 70vw" className={s.cover} />
+                    <Image src={picture(locale, words)} alt="" fill sizes="(min-width: 980px) 280px, 70vw" className={s.cover} />
                   </span>
                 </li>
               ))}

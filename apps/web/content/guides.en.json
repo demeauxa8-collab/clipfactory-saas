@@ -633,6 +633,11 @@
     },
     {
       "slug": "video-clipping-campaign-brief",
+      "reader": {
+        "who": "agency",
+        "query": "video clipping campaign brief",
+        "leaves": "a brief to copy, filled in for one client"
+      },
       "category": "Campaign planning",
       "meta": {
         "title": "How to write a brief for AI video clipping",

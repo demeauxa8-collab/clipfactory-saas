@@ -7,7 +7,9 @@
     "pricing": "Pricing",
     "compare": "Compare",
     "faq": "FAQ",
-    "about": "About"
+    "about": "About",
+    "agencies": "Agencies",
+    "clippers": "Clippers"
   },
   "how": {
     "meta": {
@@ -35,7 +37,7 @@
         "body": "The whole video is transcribed, with the exact time of every word. That transcript becomes the clock of the edit: it, and nothing else, decides where to cut.",
         "points": [
           "French and English.",
-                    "On Starter, a video can last {{starterLongest}} at most.",
+          "On Starter, a video can last {{starterLongest}} at most.",
           "French elisions stay correct in the captions."
         ]
       },
@@ -137,21 +139,184 @@
           "No weak clip added to make up the number."
         ],
         "limit": "Good to know: videos are made one after the other, and there is no team space yet.",
-        "read": "For your next campaign: [how to write a clipping brief](/guides/video-clipping-campaign-brief), with an example to adapt."
+        "read": "[A brief, and what every line changes](/en/agencies): the page for your agency. To write yours: [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
       },
       {
         "id": "clippers",
         "name": "Clippers",
         "titleA": "You are paid per view.",
         "titleB": "Every hour counts.",
-        "body": "Every campaign has its rules: the subject, the tone, what must never be shown. Paste them in the brief, and ClipFactory looks for moments that respect them. You spend your evening choosing and posting, not digging through hours of video.",
+        "body": "Every campaign has its rules: the subject, the tone, what must never be shown. Put them in the brief, and ClipFactory looks for moments that respect them. You spend your evening choosing and posting, not digging through hours of video.",
         "points": [
           "The campaign’s rules guide the pick.",
           "{{#twoVersions}}Two openings per clip, so you can keep the stronger one.{{/twoVersions}}",
           "On a paid plan, files with no watermark, ready for TikTok, Reels and Shorts."
         ],
         "limit": "Good to know: three clips per video at most, and it is always the campaign that accepts or refuses yours.",
-        "read": "To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
+        "read": "[From the brief to the posted clip](/en/clippers): the page for you, with the price of a clip. To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
+      }
+    ]
+  },
+  "agencies": {
+    "meta": {
+      "title": "Software for clipping agencies: one brief per client",
+      "description": "One brief per client, finished and captioned clips to review: what ClipFactory changes for a clipping agency, and what it does not do yet."
+    },
+    "titleA": "Say yes to the next client.",
+    "titleB": "Without hiring.",
+    "lead": "Today, one more client means one more editor. With ClipFactory, your team pastes the video, gives the brief, and gets up to three clips, edited and captioned. They keep the good ones.",
+    "photoAlt": "On a black set, two people talk face to face, a microphone in front of each, under two tube lights.",
+    "briefTitleA": "Your client asks for this.",
+    "briefTitleB": "Here is what we look for.",
+    "brief": {
+      "title": "A client’s brief",
+      "lines": [
+        {
+          "text": "Audience: people aged 20 to 35 who dream of opening a shop.",
+          "why": "A moment only the trade would get comes second."
+        },
+        {
+          "text": "Goal: make them want the full episode.",
+          "why": "We look for what leaves you wanting more."
+        },
+        {
+          "text": "Tone: direct, warm, no jargon.",
+          "why": "We use it to choose between two good moments."
+        },
+        {
+          "text": "Avoid: politics, competing brands.",
+          "why": "We steer clear. Still, read it again before you send it."
+        },
+        {
+          "text": "A hook we like: “Nobody warned me about the first winter.”",
+          "why": "It is an example. We never copy it."
+        }
+      ],
+      "copy": {
+        "idle": "Copy this template",
+        "done": "Copied",
+        "failed": "Couldn’t copy"
+      }
+    },
+    "briefNote": "An invented client. For yours: [the full brief, to fill in](/guides/video-clipping-campaign-brief).",
+    "chapters": [
+      {
+        "title": "One brief per client, written once",
+        "body": "The goal, the tone, the off-limits topics, the hooks they like: they stay with their campaign and serve every video. The client changes their mind? Open a new campaign.",
+        "points": [
+          "As many campaigns as you have clients.",
+          "{{starterVideos}} videos pasted at once on Starter."
+        ]
+      },
+      {
+        "title": "Your team stops editing and starts choosing",
+        "body": "Every clip arrives framed, captioned and checked{{#twoVersions}}, in two versions{{/twoVersions}}. One question is left, the only one that counts: do we post it?",
+        "points": [
+          "Up to three clips per video: weak moments stay out.",
+          "{{#threeStyles}}Three caption looks, so two clients never look alike.{{/threeStyles}}"
+        ]
+      },
+      {
+        "title": "Nothing goes out without you",
+        "body": "You get a vertical MP4, 1080 × 1920. Post it, or send it to the client for approval.",
+        "points": [
+          "On a paid plan the file has no watermark: your client never sees our name."
+        ]
+      }
+    ],
+    "fact": {
+      "value": "Custom",
+      "label": "Tell us how many clients and how many clips a month. We answer with a price for that number.",
+      "action": "Write to us"
+    },
+    "limitsTitleA": "We tell you before,",
+    "limitsTitleB": "not after.",
+    "limits": [
+      {
+        "title": "No team space",
+        "body": "No separate logins or roles yet."
+      },
+      {
+        "title": "No touch-ups in the tool",
+        "body": "Somebody reviews before it goes out: a mistake in a caption cannot be fixed inside ClipFactory yet."
+      },
+      {
+        "title": "YouTube only",
+        "body": "A public video or a past live stream. File upload is not there yet."
+      },
+      {
+        "title": "Your client’s permission",
+        "body": "They hold the rights to their video. Ask before you clip it, in writing."
+      }
+    ]
+  },
+  "clippers": {
+    "meta": {
+      "title": "Software for clippers: clips ready to post",
+      "description": "Give it the video and the rules of your campaign, get finished, captioned clips: how it works, what a clip costs, and what nobody can promise you."
+    },
+    "titleA": "They pay you for views.",
+    "titleB": "Not for editing.",
+    "lead": "So stop editing. Give the video and the rules of your campaign: ClipFactory finds the moments, cuts, frames and captions. You post, and move on to the next one.",
+    "screen": {
+      "name": "{{#twoVersions}}choisir-deux{{/twoVersions}}{{^twoVersions}}choisir-un{{/twoVersions}}",
+      "alt": "{{#twoVersions}}The ClipFactory screen where you choose, in French: the two versions of the clip side by side, each with its own button{{/twoVersions}}{{^twoVersions}}The ClipFactory screen where you choose, in French: the clip, with its button{{/twoVersions}}, and on the right what is said, minute by minute.",
+      "caption": "The screen where you choose, here in French. The episode is invented."
+    },
+    "chapters": [
+      {
+        "title": "Give the rules",
+        "body": "What the campaign wants, what it forbids: sum it up in the brief. The moments are picked with it.",
+        "points": [
+          "Read again before you post: the campaign has the last word."
+        ]
+      },
+      {
+        "title": "Paste the video",
+        "body": "It takes about twenty minutes, a little more when others are ahead of you. Close the page, go and find your next campaign.",
+        "points": [
+          "On Starter: {{starterVideos}} links at once, videos up to {{starterLongest}}."
+        ]
+      },
+      {
+        "title": "Keep the strongest",
+        "body": "{{#twoVersions}}Every clip comes with two openings. Take the one that would have stopped your own thumb.{{/twoVersions}}{{^twoVersions}}Watch every clip to the end. Take the one that would have stopped your own thumb.{{/twoVersions}}",
+        "points": [
+          "Up to three clips per video. If there is one good moment, you get one."
+        ]
+      },
+      {
+        "title": "Post, and start again",
+        "body": "A vertical MP4, captioned, for TikTok, Reels and Shorts. You post it, on your account.",
+        "points": [
+          "On a paid plan, the file has no watermark."
+        ]
+      }
+    ],
+    "fact": {
+      "value": "{{starterPerClip}}",
+      "label": "That is what a clip costs on Starter, if you use all {{starterClips}} of the month. Do the maths first: a campaign pays per view, with a minimum and a cap.",
+      "action": "See the plans",
+      "href": "/en/pricing"
+    },
+    "limitsTitleA": "What nobody",
+    "limitsTitleB": "can promise you.",
+    "limits": [
+      {
+        "title": "Views",
+        "body": "A strong opening helps, the rest is out of anyone’s hands. To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
+      },
+      {
+        "title": "An accepted clip",
+        "body": "The campaign accepts or refuses, by its own rules."
+      },
+      {
+        "title": "The right to clip",
+        "body": "A public video is not a free video. Use the ones the campaign gives you, or ask for permission."
+      },
+      {
+        "title": "A plan in your name if you’re under 18",
+        "body": "A parent has to choose the plan and pay for it. Never made a clip? [Start by hand](/guides/youtube-video-to-shorts), it is free."
       }
     ]
   },
@@ -199,10 +364,10 @@
       },
       {
         "title": "Your videos are long",
-          "body": "On Starter, a video can last {{starterLongest}} at most. A two-hour show has to be cut before it comes here."
-        },
-        {
-          "title": "You want dozens of clips per video",
+        "body": "On Starter, a video can last {{starterLongest}} at most. A two-hour show has to be cut before it comes here."
+      },
+      {
+        "title": "You want dozens of clips per video",
         "body": "ClipFactory delivers three per video at most. Other tools give you many more."
       }
     ],
