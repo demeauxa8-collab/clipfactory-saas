@@ -15,13 +15,13 @@ export const SITE_IMAGE: Record<SiteLocale, Picture> = {
     url: "/media/share/clipfactory.jpg",
     width: 1200,
     height: 630,
-    alt: "« Un lien. Le montage d’un pro. » À côté, un clip vertical avec ses sous-titres.",
+    alt: "« Des clips faits pour percer. Zéro montage. » À côté, un clip vertical avec ses sous-titres.",
   },
   en: {
     url: "/media/share/clipfactory-en.jpg",
     width: 1200,
     height: 630,
-    alt: "“One link. A pro’s cut.” Next to it, a vertical clip with its captions.",
+    alt: "“Clips built to blow up. Zero editing.” Next to it, a vertical clip with its captions.",
   },
 };
 

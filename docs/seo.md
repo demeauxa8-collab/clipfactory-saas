@@ -12,6 +12,9 @@ name the same search. The three readers, in order:
 2. `agency`: a mid-size clipping agency that wants to run more campaigns.
 3. `clipper`: a young clipper who wants to earn more.
 
+One thread holds the site: the home names the three, each has a tab there, and an agency and a clipper have their own page
+(`/agences`, `/clippeurs`). A guide sends its reader to that page first, from `reader.who`: nothing to write by hand.
+
 A page exists only when it answers better than what is ranked today: something to try, a template to copy, an edited
 example. A definition alone is a section of another page, not a page.
 

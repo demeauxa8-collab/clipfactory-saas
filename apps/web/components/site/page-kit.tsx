@@ -2,7 +2,9 @@
 // compare, pricing, FAQ, about), in the colours, the face and the corners of the app.
 
 import Image from "next/image";
+import Link from "next/link";
 import type { Route } from "next";
+import type { ReactNode } from "react";
 
 import { FaqJsonLd } from "@/components/marketing/json-ld";
 import { fill } from "@/content";
@@ -11,10 +13,13 @@ import { PLANS } from "@/content/plans";
 import { longDate } from "@/lib/long-date";
 import { SITE } from "@/lib/site";
 
+import { Screen } from "./article-page";
 import { ClipFrames } from "./clip-frames";
 import { Inline } from "./doc-kit";
+import { MessageSheet } from "./message-sheet";
 import counts from "./pricing-counts.module.css";
 import { PricingPlans } from "./pricing-plans";
+import plans from "./pricing-plans.module.css";
 import kit from "./page-kit.module.css";
 import { SitePage } from "./site-chrome";
 import { StartField } from "./start-field";
@@ -131,21 +136,7 @@ export function HowPage({ locale }: { locale: SiteLocale }) {
       </div>
 
       <section className={kit.section}>
-        <ol className={`${kit.chapters} ${kit.steps}`}>
-          {how.chapters.map((chapter) => (
-            <li key={chapter.title} className={kit.chapter}>
-              <h2 className={kit.chapterTitle}>{chapter.title}</h2>
-              <div>
-                <p className={kit.bodyLarge}>{chapter.body}</p>
-                <ul className={kit.points}>
-                  {chapter.points.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <Chapters items={how.chapters} numbered />
       </section>
 
       <section className={kit.section}>
@@ -208,6 +199,120 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
           />
         </section>
       ))}
+    </SitePage>
+  );
+}
+
+/* ───────── One page for an agency, one for a clipper ───────── */
+
+function Chapters({ items, numbered }: { items: PagesCopy["agencies"]["chapters"]; numbered?: boolean }) {
+  return (
+    <ol className={`${kit.chapters} ${numbered ? kit.steps : ""}`}>
+      {items.map((chapter) => (
+        <li key={chapter.title} className={kit.chapter}>
+          <h2 className={kit.chapterTitle}>{chapter.title}</h2>
+          <div>
+            <p className={kit.bodyLarge}>{chapter.body}</p>
+            <ul className={kit.points}>
+              {chapter.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** What it costs, drawn in clips, and the one thing to do about it. */
+function Cost({ copy, href, children }: { copy: { value: string; label: string; action: string }; href: string; children: ReactNode }) {
+  const look = `${plans.cta} ${plans.ctaOutline} ${kit.factAction}`;
+  return (
+    <section className={kit.section}>
+      <div className={`${kit.fact} ${kit.cost}`}>
+        <div>
+          <p>
+            <strong>{copy.value}</strong> <span>{copy.label}</span>
+          </p>
+          {href.startsWith("/") ? (
+            <Link className={look} href={href as Route}>
+              {copy.action}
+            </Link>
+          ) : (
+            <a className={look} href={href}>
+              {copy.action}
+            </a>
+          )}
+        </div>
+        <div className={kit.factFrames}>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+export function AgenciesPage({ locale }: { locale: SiteLocale }) {
+  const { agencies } = getPages(locale);
+  const { pricing } = getLandingJson(locale);
+  return (
+    <SitePage locale={locale} routeKey="agencies">
+      <PageHero page="agencies" locale={locale} titleA={agencies.titleA} titleB={agencies.titleB} lead={agencies.lead} />
+      <div className={kit.bleed}>
+        <Photo
+          src="/media/podcast/stage-wide.jpg"
+          alt={agencies.photoAlt}
+          position="50% 62%"
+          ratio="wide"
+          priority
+          sizes="(min-width: 1400px) 1360px, 100vw"
+        />
+      </div>
+
+      <section className={kit.section} aria-labelledby="brief-title">
+        <SectionHead titleA={agencies.briefTitleA} titleB={agencies.briefTitleB} id="brief-title" />
+        <MessageSheet copy={agencies.brief} />
+        <p className={kit.note}>
+          <Inline text={agencies.briefNote} locale={locale} />
+        </p>
+      </section>
+
+      <section className={kit.section}>
+        <Chapters items={agencies.chapters} />
+      </section>
+
+      <Cost copy={agencies.fact} href={`mailto:${SITE.contactEmail}?subject=${encodeURIComponent(pricing.agencySubject)}`}>
+        <ClipFrames lit={0} total={PLANS.starter.clips} columns={PLANS.starter.clips} open />
+      </Cost>
+
+      <section className={kit.section}>
+        <SectionHead titleA={agencies.limitsTitleA} titleB={agencies.limitsTitleB} />
+        <RuledList items={agencies.limits} locale={locale} />
+      </section>
+    </SitePage>
+  );
+}
+
+export function ClippersPage({ locale }: { locale: SiteLocale }) {
+  const { clippers } = getPages(locale);
+  return (
+    <SitePage locale={locale} routeKey="clippers">
+      <PageHero page="clippers" locale={locale} titleA={clippers.titleA} titleB={clippers.titleB} lead={clippers.lead} />
+      <div className={kit.bleed}>
+        <Screen {...clippers.screen} sizes="(min-width: 1400px) 1360px, 92vw" />
+      </div>
+
+      <section className={kit.section}>
+        <Chapters items={clippers.chapters} numbered />
+      </section>
+
+      <Cost copy={clippers.fact} href={clippers.fact.href}>
+        <ClipFrames lit={1} total={PLANS.starter.clips} columns={PLANS.starter.clips} />
+      </Cost>
+
+      <section className={kit.section}>
+        <SectionHead titleA={clippers.limitsTitleA} titleB={clippers.limitsTitleB} />
+        <RuledList items={clippers.limits} locale={locale} />
+      </section>
     </SitePage>
   );
 }

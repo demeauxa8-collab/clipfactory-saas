@@ -65,6 +65,8 @@ function SiteHeader({
     { key: "pricing", label: pages.nav.pricing },
   ];
   const more: { key: SiteRouteKey; label: string }[] = [
+    { key: "agencies", label: pages.nav.agencies },
+    { key: "clippers", label: pages.nav.clippers },
     { key: "compare", label: pages.nav.compare },
     { key: "faq", label: pages.nav.faq },
     { key: "about", label: pages.nav.about },
@@ -158,6 +160,8 @@ function SiteFooter({ locale }: { locale: SiteLocale }) {
           <span>{landing.footer.product}</span>
           {link("how", pages.nav.how)}
           {link("who", pages.nav.who)}
+          {link("agencies", pages.nav.agencies)}
+          {link("clippers", pages.nav.clippers)}
           {link("pricing", pages.nav.pricing)}
           {link("compare", pages.nav.compare)}
         </div>

@@ -18,3 +18,7 @@ License) where nobody is in the frame, but for the two named below. They have no
   `studio-host.jpg` past the face, the second from `studio-wide.jpg` under the nose of the guest. That one
   has more light, and its last eighth, dark cloth, is drawn out under the edge of the photograph. The brands
   on the strap of the microphone arm and on the marker are erased.
+- `*/stream-*`: the invented episode of the home page, two streamers and their worst stream, rendered the same way over the
+  same photographs: a desk, a microphone arm, a raised hand, a guest under the nose. `stream-1` and `stream-1b` are one
+  story with two openings, `stream-words-*` its last words in the three looks. The brands and the awards' names are out of
+  the frame or erased.

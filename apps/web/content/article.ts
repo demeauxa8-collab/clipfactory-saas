@@ -336,7 +336,7 @@ export type Reader = {
 };
 
 export type ArticleCopy = {
-  /** Never shown: it keeps the page honest about whom it speaks to. */
+  /** Never shown: it keeps the page honest about whom it speaks to, and links it to the page written for them. */
   reader?: Reader;
   meta: { title: string; description: string };
   titleA: string;

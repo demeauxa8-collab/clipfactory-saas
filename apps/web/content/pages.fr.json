@@ -7,7 +7,9 @@
     "pricing": "Tarifs",
     "compare": "Comparatif",
     "faq": "Questions",
-    "about": "À propos"
+    "about": "À propos",
+    "agencies": "Agences",
+    "clippers": "Clippeurs"
   },
   "how": {
     "meta": {
@@ -35,7 +37,7 @@
         "body": "Toute la vidéo est transcrite, avec l’instant précis de chaque mot. Cette transcription devient l’horloge du montage : c’est elle, et rien d’autre, qui dira où couper.",
         "points": [
           "Français et anglais.",
-                    "Avec Starter, une vidéo dure {{starterLongest}} au plus.",
+          "Avec Starter, une vidéo dure {{starterLongest}} au plus.",
           "Les élisions comme « j’ai » ou « c’est » restent correctes dans les sous-titres."
         ]
       },
@@ -137,21 +139,184 @@
           "Aucun clip faible ajouté pour faire le compte."
         ],
         "limit": "À savoir : les vidéos passent l’une après l’autre, et il n’y a pas encore d’espace d’équipe.",
-        "read": "Pour ta prochaine campagne : [un brief de clipping rempli, à copier](/guides/brief-campagne-de-clipping). Et si tu démarres : [créer une agence de clipping](/guides/creer-une-agence-de-clipping) à partir d’un seul client."
+        "read": "[Un brief, et ce que chaque ligne change](/agences) : la page pour ton agence. Et si tu démarres : [créer une agence de clipping](/guides/creer-une-agence-de-clipping) à partir d’un seul client."
       },
       {
         "id": "clippeurs",
         "name": "Clippeurs",
         "titleA": "Tu es payé à la vue.",
         "titleB": "Chaque heure compte.",
-        "body": "Chaque campagne a ses règles : le sujet, le ton, ce qu’il ne faut surtout pas montrer. Colle-les dans le brief, et ClipFactory cherche les moments qui les respectent. Tu passes ton temps à choisir et à poster, plus à fouiller des heures de vidéo.",
+        "body": "Chaque campagne a ses règles : le sujet, le ton, ce qu’il ne faut surtout pas montrer. Mets-les dans le brief, et ClipFactory cherche les moments qui les respectent. Tu passes ton temps à choisir et à poster, plus à fouiller des heures de vidéo.",
         "points": [
           "Les règles de la campagne guident le choix des moments.",
           "{{#twoVersions}}Deux débuts par clip, pour garder le plus fort.{{/twoVersions}}",
           "Avec un plan, des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
         ],
         "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens.",
-        "read": "Tu n’en as jamais fait ? [Ton premier clip, pas à pas](/guides/comment-faire-du-clipping). Et avant de choisir une campagne : [gagner de l’argent avec le clipping](/guides/gagner-de-l-argent-avec-le-clipping), ses règles et ses plafonds."
+        "read": "[Du brief au clip posté](/clippeurs) : la page pour toi, avec le prix d’un clip. Tu n’en as jamais fait ? [Ton premier clip, pas à pas](/guides/comment-faire-du-clipping)."
+      }
+    ]
+  },
+  "agencies": {
+    "meta": {
+      "title": "Logiciel pour agence de clipping : un brief par client",
+      "description": "Un brief par client, des clips montés et sous-titrés à relire : ce que ClipFactory change pour une agence de clipping, et ce qu’il ne fait pas encore."
+    },
+    "titleA": "Dis oui au prochain client.",
+    "titleB": "Sans recruter.",
+    "lead": "Aujourd’hui, un client de plus, c’est un monteur de plus. Avec ClipFactory, ton équipe colle la vidéo, donne le brief, reçoit jusqu’à trois clips montés et sous-titrés. Elle garde les bons.",
+    "photoAlt": "Sur un plateau noir, deux personnes se parlent face à face, un micro devant chacune, sous deux néons.",
+    "briefTitleA": "Ton client demande ça.",
+    "briefTitleB": "Voilà ce qu’on cherche.",
+    "brief": {
+      "title": "Le brief d’un client",
+      "lines": [
+        {
+          "text": "Pour qui : des gens de 20 à 35 ans qui rêvent d’ouvrir un commerce.",
+          "why": "Un moment qui ne parle qu’aux gens du métier passe après."
+        },
+        {
+          "text": "But : donner envie d’écouter l’épisode entier.",
+          "why": "On cherche ce qui donne envie de la suite."
+        },
+        {
+          "text": "Ton : direct, chaleureux, sans jargon.",
+          "why": "On s’en sert pour choisir entre deux bons moments."
+        },
+        {
+          "text": "À éviter : la politique, les marques concurrentes.",
+          "why": "On passe à côté. Relis quand même avant d’envoyer."
+        },
+        {
+          "text": "Accroche qu’on aime : « Personne ne m’avait prévenu pour le premier hiver. »",
+          "why": "Elle sert d’exemple. On ne la recopie jamais."
+        }
+      ],
+      "copy": {
+        "idle": "Copier ce modèle",
+        "done": "Copié",
+        "failed": "Copie refusée"
+      }
+    },
+    "briefNote": "Un client inventé. Pour le tien : [le brief complet, à remplir](/guides/brief-campagne-de-clipping).",
+    "chapters": [
+      {
+        "title": "Un brief par client, écrit une fois",
+        "body": "Le but, le ton, les sujets interdits, les accroches qu’il aime : ils restent avec sa campagne et servent à chaque vidéo. Le client change d’avis ? Tu ouvres une nouvelle campagne.",
+        "points": [
+          "Autant de campagnes que de clients.",
+          "{{starterVideos}} vidéos collées d’un coup avec Starter."
+        ]
+      },
+      {
+        "title": "Ton équipe ne monte plus, elle choisit",
+        "body": "Chaque clip arrive cadré, sous-titré et contrôlé{{#twoVersions}}, en deux versions{{/twoVersions}}. Il reste la seule question qui compte : est-ce qu’on le poste ?",
+        "points": [
+          "Trois clips au plus par vidéo : les moments faibles restent dehors.",
+          "{{#threeStyles}}Trois styles de sous-titres, pour que deux clients ne se ressemblent pas.{{/threeStyles}}"
+        ]
+      },
+      {
+        "title": "Rien ne sort sans toi",
+        "body": "Tu reçois un MP4 vertical de 1080 × 1920. Tu le postes, ou tu l’envoies au client pour son accord.",
+        "points": [
+          "Avec un plan, le fichier est sans filigrane : ton client ne voit pas notre nom."
+        ]
+      }
+    ],
+    "fact": {
+      "value": "Sur devis",
+      "label": "Dis-nous combien de clients et combien de clips par mois. On te répond avec un prix pour ce nombre-là.",
+      "action": "Nous écrire"
+    },
+    "limitsTitleA": "On te le dit avant,",
+    "limitsTitleB": "pas après.",
+    "limits": [
+      {
+        "title": "Pas d’espace d’équipe",
+        "body": "Un accès pour chacun, avec des rôles, n’existe pas encore."
+      },
+      {
+        "title": "Pas de retouche dans l’outil",
+        "body": "Quelqu’un relit avant d’envoyer : une faute dans un sous-titre ne se corrige pas encore dans ClipFactory."
+      },
+      {
+        "title": "YouTube seulement",
+        "body": "Une vidéo publique ou un live terminé. L’envoi de fichiers n’est pas encore là."
+      },
+      {
+        "title": "L’accord de ton client",
+        "body": "C’est lui qui a les droits sur sa vidéo. Demande-lui avant de clipper, par écrit."
+      }
+    ]
+  },
+  "clippers": {
+    "meta": {
+      "title": "Logiciel pour clippeur : des clips prêts à poster",
+      "description": "Donne la vidéo et les règles de ta campagne, reçois des clips montés et sous-titrés : comment ça marche, ce que coûte un clip, et ce que personne ne peut te promettre."
+    },
+    "titleA": "On te paie aux vues.",
+    "titleB": "Pas au montage.",
+    "lead": "Alors arrête de monter. Donne la vidéo et les règles de ta campagne : ClipFactory trouve les moments, coupe, cadre et sous-titre. Toi, tu postes et tu passes à la suivante.",
+    "screen": {
+      "name": "{{#twoVersions}}choisir-deux{{/twoVersions}}{{^twoVersions}}choisir-un{{/twoVersions}}",
+      "alt": "{{#twoVersions}}L’écran de ClipFactory où tu choisis : les deux versions du clip côte à côte, chacune avec son bouton « Garder »{{/twoVersions}}{{^twoVersions}}L’écran de ClipFactory où tu choisis : le clip, avec le bouton « Garder ce clip »{{/twoVersions}}, et à droite ce qui est dit, minute par minute.",
+      "caption": "L’écran où tu choisis, tel que tu le verras. L’épisode est inventé."
+    },
+    "chapters": [
+      {
+        "title": "Donne les règles",
+        "body": "Ce que la campagne veut, ce qu’elle interdit : résume-le dans le brief. Les moments sont choisis avec.",
+        "points": [
+          "Relis avant de poster : c’est la campagne qui a le dernier mot."
+        ]
+      },
+      {
+        "title": "Colle la vidéo",
+        "body": "Ça prend une vingtaine de minutes, un peu plus s’il y a du monde devant toi. Ferme la page, va chercher ta prochaine campagne.",
+        "points": [
+          "Avec Starter : {{starterVideos}} liens d’un coup, des vidéos de {{starterLongest}} au plus."
+        ]
+      },
+      {
+        "title": "Garde le plus fort",
+        "body": "{{#twoVersions}}Chaque clip arrive avec deux débuts. Prends celui qui t’aurait fait arrêter de scroller.{{/twoVersions}}{{^twoVersions}}Regarde chaque clip en entier. Prends celui qui t’aurait fait arrêter de scroller.{{/twoVersions}}",
+        "points": [
+          "Trois clips au plus par vidéo. S’il n’y a qu’un bon moment, tu en reçois un."
+        ]
+      },
+      {
+        "title": "Poste, et recommence",
+        "body": "Un MP4 vertical, sous-titré, pour TikTok, Reels et Shorts. C’est toi qui postes, sur ton compte.",
+        "points": [
+          "Avec un plan, le fichier est sans filigrane."
+        ]
+      }
+    ],
+    "fact": {
+      "value": "{{starterPerClip}}",
+      "label": "C’est le prix d’un clip avec Starter, si tu fais les {{starterClips}} du mois. Fais ton calcul avant : une campagne paie aux vues, avec un minimum et un plafond.",
+      "action": "Faire le calcul",
+      "href": "/guides/gagner-de-l-argent-avec-le-clipping"
+    },
+    "limitsTitleA": "Ce que personne",
+    "limitsTitleB": "ne peut te promettre.",
+    "limits": [
+      {
+        "title": "Des vues",
+        "body": "Un bon début aide, le reste ne se commande pas. Ton clip s’arrête à 200 vues ? [Voilà où regarder](/guides/pourquoi-mon-clip-ne-perce-pas)."
+      },
+      {
+        "title": "Un clip accepté",
+        "body": "La campagne accepte ou refuse, avec ses règles à elle. [Les raisons d’un refus](/guides/clip-refuse-campagne-clipping)."
+      },
+      {
+        "title": "Le droit de clipper",
+        "body": "Une vidéo publique n’est pas une vidéo libre. Prends celles que la campagne te donne, ou demande l’accord."
+      },
+      {
+        "title": "Un plan à ton nom avant 18 ans",
+        "body": "C’est à un parent de choisir le plan et de payer. Jamais fait de clip ? [Commence à la main](/guides/comment-faire-du-clipping), c’est gratuit."
       }
     ]
   },
@@ -199,10 +364,10 @@
       },
       {
         "title": "Tes vidéos sont longues",
-          "body": "Avec Starter, une vidéo dure {{starterLongest}} au plus. Une émission de deux heures se coupe avant de passer ici."
-        },
-        {
-          "title": "Tu veux des dizaines de clips par vidéo",
+        "body": "Avec Starter, une vidéo dure {{starterLongest}} au plus. Une émission de deux heures se coupe avant de passer ici."
+      },
+      {
+        "title": "Tu veux des dizaines de clips par vidéo",
         "body": "ClipFactory en livre trois au plus par vidéo. D’autres outils en sortent beaucoup plus."
       }
     ],

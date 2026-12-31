@@ -32,8 +32,8 @@ const [rough, clean] = guide("comment-faire-du-clipping").sections.flatMap(({ bl
 
 /** What each picture draws, and how large its title can be beside it. */
 const PICTURES = {
-  "/": { idea: "link", size: 132, width: 780, file: "clipfactory" },
-  "/en": { idea: "link", size: 144, width: 780, file: "clipfactory-en" },
+  "/": { idea: "promise", size: 112, width: 760, file: "clipfactory" },
+  "/en": { idea: "promise", size: 120, width: 760, file: "clipfactory-en" },
   "/clipping-ia": { idea: "choice", size: 72, width: 450 },
   "/clipping-tools": { idea: "count", size: 96, width: 660 },
   "/guides/clipper-un-podcast": { idea: "cut", size: 84, width: 480, words: [said.slice(start - 2, start), said.slice(start, end + 1), [said[end + 1]]].map((part) => part.join(" ")) },
@@ -62,15 +62,8 @@ async function compose({ idea, size, width, words }) {
   const picture = (src) => Object.assign(new Image(), { src });
   const clip = (name) => picture(`/media/looks/${site.lang}/${name}.webp`);
   const draw = {
-    // “Un lien.” is drawn as one, beside the first clip the page shows, whatever is switched on.
-    link() {
-      const [first] = title.children;
-      first.innerHTML = `<u>${first.textContent.slice(0, -1)}</u>.`;
-      const shown = [...document.querySelectorAll("main img")]
-        .map((image) => new URL(image.currentSrc || image.src, location.href))
-        .map((url) => url.searchParams.get("url") ?? url.pathname);
-      drawing.append(picture(shown.find((path) => /\/media\/looks\/\w+\/(open-1|\w+-karaoke)/.test(path))));
-    },
+    // The promise, beside the first clip the page shows.
+    promise: () => drawing.append(clip("stream-1-large")),
     // Two versions of one clip: one is kept.
     choice: () => drawing.append(clip("open-1-large"), clip("open-2-large")),
     // Thirty clips received, six posted.
@@ -126,13 +119,9 @@ async function compose({ idea, size, width, words }) {
     #share > h1 * { color: inherit; font: inherit; letter-spacing: inherit }
     #share > div { top: 48px; right: 48px; height: 534px }
     #share img { display: block; max-width: none; object-fit: cover }
-    #share .link, #share .choice { display: flex; gap: 36px }
-    #share .link img, #share .choice img { width: 300px; height: 534px; border-radius: 30px }
-    .link ~ h1 > span { display: block }
-    /* The line runs from the stem of the first letter to the end of the last one, not from edge to edge of the text box. */
-    #share u { background: linear-gradient(var(--color-action) 0 0) 0.045em calc(100% - 0.1em) / calc(100% - 0.08em) 0.07em no-repeat;
-      color: var(--color-action); text-decoration: none }
-    #share:lang(en) u { background-size: calc(100% - 0.01em) 0.07em }
+    #share .promise, #share .choice { display: flex; gap: 36px }
+    #share .promise img, #share .choice img { width: 300px; height: 534px; border-radius: 30px }
+    .promise ~ h1 > span { display: block }
     #share .choice img:first-child { outline: 6px solid var(--color-action); outline-offset: 6px }
     #share .choice img + img { opacity: 0.4; filter: grayscale(1) }
     #share .count { display: grid; grid-template-columns: repeat(6, 54px); grid-auto-rows: 96px; gap: 13.5px }

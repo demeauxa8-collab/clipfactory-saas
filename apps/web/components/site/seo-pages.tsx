@@ -4,9 +4,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import type { GuideCopy } from "@/content/article";
+import type { GuideCopy, Reader } from "@/content/article";
 import { findGuide, guideLanguages, GUIDES, GUIDES_LANGUAGES, isOpen, SEARCH_PAGES } from "@/content/articles";
-import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, type SeoRouteKey, type SiteLocale } from "@/content/pages";
+import { getPages, GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, type SeoRouteKey, type SiteLocale } from "@/content/pages";
 import { pageMetadata } from "@/lib/page-metadata";
 import { SITE } from "@/lib/site";
 
@@ -27,6 +27,14 @@ const nextReads = (locale: SiteLocale, names: string[]) =>
     if (!key || locale !== "fr") throw new Error(`Nothing to read next at: ${name}`);
     return { href: name, ...SEARCH_PAGES[key].card };
   });
+
+/** The page written for the reader of a guide. A creator has the home, which every page leads to. */
+function pageForReader(locale: SiteLocale, reader?: Reader): NextRead[] {
+  const key = reader?.who === "agency" ? "agencies" : reader?.who === "clipper" ? "clippers" : null;
+  if (!key) return [];
+  const { titleA, titleB, meta } = getPages(locale)[key];
+  return [{ href: SITE_ROUTES[key][locale], title: `${titleA} ${titleB}`, text: meta.description }];
+}
 
 /* ── A guide ── */
 
@@ -57,7 +65,7 @@ export function GuidePage({ slug }: { slug: string }) {
       labels={index.labels}
       switchHref={guide.twin ? guidePath(guide.twin) : GUIDES_ROUTE[other]}
       crumbs={[HOME(locale), ALL_GUIDES(locale), { name: guide.meta.title, href: guidePath(slug) }]}
-      next={nextReads(locale, guide.next)}
+      next={[...pageForReader(locale, guide.reader), ...nextReads(locale, guide.next)]}
     />
   );
 }
@@ -78,7 +86,7 @@ export function SeoArticlePage({ page }: { page: SeoRouteKey }) {
       labels={GUIDES.fr.index.labels}
       switchHref={SITE_ROUTES.home.en}
       crumbs={[HOME("fr"), { name: copy.meta.title, href: SEO_ROUTES[page] }]}
-      next={nextReads("fr", copy.next)}
+      next={[...pageForReader("fr", copy.reader), ...nextReads("fr", copy.next)]}
     />
   );
 }
