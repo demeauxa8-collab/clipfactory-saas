@@ -26,6 +26,7 @@ import * as React from "react";
 
 import styles from "./edit-axis-story.module.css";
 import { DeliverableBento } from "@/components/site/deliverable-bento";
+import { Inline } from "@/components/site/inline";
 import { PricingPlans } from "@/components/site/pricing-plans";
 import { StartForm } from "@/components/site/start-form";
 import { LIVE } from "@/content/launch";
@@ -957,7 +958,7 @@ export function ReliabilitySection({
 
 
 function FaqSection() {
-  const copy = useLandingCopy().faq;
+  const { faq: copy, locale } = useLandingCopy();
   const [openIndex, setOpenIndex] = React.useState<number | null>(0);
 
   return (
@@ -986,7 +987,9 @@ function FaqSection() {
               <strong>{item.q}</strong>
               <ChevronDown />
             </summary>
-            <p>{item.a}</p>
+            <p>
+              <Inline text={item.a} locale={locale as SiteLocale} />
+            </p>
           </details>
         ))}
       </div>

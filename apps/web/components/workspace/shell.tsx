@@ -8,20 +8,24 @@ import {
   ChevronRightIcon,
   ClapperboardIcon,
   FlagIcon,
+  GaugeIcon,
   LoaderCircleIcon,
   LogOutIcon,
   PanelLeftIcon,
   PlusIcon,
+  SendIcon,
 } from "lucide-react";
 import { ProductMark } from "@/components/product/product-primitives";
 import { ReportProblem } from "@/components/workspace/report-problem";
 import { ThemeMenu } from "@/components/workspace/theme-menu";
+import { TradeMenu } from "@/components/workspace/trade-choice";
 import { Button } from "@/components/workspace/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/workspace/ui/dialog";
 import { Input } from "@/components/workspace/ui/input";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import type { AccountState } from "@/lib/workspace/account";
+import type { Trade } from "@/lib/workspace/trade";
 
 export type NavCampaign = { id: string; name: string; running: boolean };
 export type NavAccount = {
@@ -31,6 +35,12 @@ export type NavAccount = {
   planName: string | null;
   /** A video is being made, wherever it is filed. */
   running: boolean;
+  /** How many people to win wait for the account. Null when it does not have that page. */
+  prospects: number | null;
+  /** What its owner said they do. */
+  trade: Trade | null;
+  /** Runs the service: has the page that says how it goes. */
+  admin: boolean;
 };
 
 /** Above this many campaigns, reading the list is slower than typing. */
@@ -145,6 +155,30 @@ function Nav({
           <ClapperboardIcon aria-hidden="true" className="size-4 text-muted-foreground" />
           {t("ws.home.title")}
         </Link>
+        {account.prospects === null ? null : (
+          <Link
+            href={"/app/prospects" as Route}
+            className={item}
+            aria-current={pathname.startsWith("/app/prospects") ? "page" : undefined}
+          >
+            <SendIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">{t("ws.prospects.title")}</span>
+            {account.prospects > 0 ? (
+              <>
+                <span aria-hidden="true" className="text-[13px] font-medium text-primary tabular-nums">
+                  {account.prospects}
+                </span>
+                <span className="sr-only">{t("ws.prospects.yours", { count: account.prospects })}</span>
+              </>
+            ) : null}
+          </Link>
+        )}
+        {account.admin ? (
+          <Link href={"/app/admin" as Route} className={item} aria-current={pathname === "/app/admin" ? "page" : undefined}>
+            <GaugeIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            {t("ws.admin.nav")}
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-4 flex min-h-0 flex-1 flex-col">
@@ -231,6 +265,7 @@ function Nav({
           ) : null}
         </Link>
         <ThemeMenu className={cn(item, "mt-0.5 w-full")} />
+        <TradeMenu key={account.trade} said={account.trade} className={cn(item, "mt-0.5 w-full")} />
         <ReportProblem>
           <button type="button" className={cn(item, "mt-0.5 w-full")}>
             <FlagIcon aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -291,8 +326,9 @@ export function PageHeader({
                   "flex items-center gap-1.5",
                   // On a phone: the parent (the way back) and the page.
                   index < crumbs.length - 2 && "max-md:hidden",
-                  // A short name is never cut: the long ones give way.
-                  crumb.label.length > SHORT_CRUMB ? "min-w-0" : "shrink-0",
+                  // The long names give way first: a short one is cut only when nothing else is left to cut.
+                  "min-w-0",
+                  crumb.label.length > SHORT_CRUMB ? "shrink-99999" : "shrink",
                 )}
               >
                 {index > 0 ? (

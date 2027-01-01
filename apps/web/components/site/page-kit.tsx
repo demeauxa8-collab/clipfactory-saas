@@ -15,7 +15,7 @@ import { SITE } from "@/lib/site";
 
 import { Screen } from "./article-page";
 import { ClipFrames } from "./clip-frames";
-import { Inline } from "./doc-kit";
+import { Inline } from "./inline";
 import { MessageSheet } from "./message-sheet";
 import counts from "./pricing-counts.module.css";
 import { PricingPlans } from "./pricing-plans";
@@ -185,7 +185,9 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
                 <li key={point}>{point}</li>
               ))}
             </ul>
-            <p className={kit.aside}>{audience.limit}</p>
+            <p className={kit.aside}>
+              <Inline text={audience.limit} locale={locale} />
+            </p>
             <p className={kit.note}>
               <Inline text={audience.read} locale={locale} />
             </p>
@@ -205,12 +207,12 @@ export function WhoPage({ locale }: { locale: SiteLocale }) {
 
 /* ───────── One page for an agency, one for a clipper ───────── */
 
-function Chapters({ items, numbered }: { items: PagesCopy["agencies"]["chapters"]; numbered?: boolean }) {
+function Chapters({ items, numbered, as: Title = "h2" }: { items: PagesCopy["agencies"]["chapters"]; numbered?: boolean; as?: "h2" | "h3" }) {
   return (
     <ol className={`${kit.chapters} ${numbered ? kit.steps : ""}`}>
       {items.map((chapter) => (
         <li key={chapter.title} className={kit.chapter}>
-          <h2 className={kit.chapterTitle}>{chapter.title}</h2>
+          <Title className={kit.chapterTitle}>{chapter.title}</Title>
           <div>
             <p className={kit.bodyLarge}>{chapter.body}</p>
             <ul className={kit.points}>
@@ -267,6 +269,16 @@ export function AgenciesPage({ locale }: { locale: SiteLocale }) {
           sizes="(min-width: 1400px) 1360px, 100vw"
         />
       </div>
+
+      {agencies.win ? (
+        <section className={kit.section} aria-labelledby="win-title">
+          <SectionHead titleA={agencies.win.titleA} titleB={agencies.win.titleB} id="win-title" />
+          <div className={kit.showcase}>
+            <Screen {...agencies.win.screen} sizes="(min-width: 1400px) 1360px, 92vw" />
+          </div>
+          <Chapters items={agencies.win.steps} numbered as="h3" />
+        </section>
+      ) : null}
 
       <section className={kit.section} aria-labelledby="brief-title">
         <SectionHead titleA={agencies.briefTitleA} titleB={agencies.briefTitleB} id="brief-title" />

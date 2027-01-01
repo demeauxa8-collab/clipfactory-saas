@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from uuid import UUID
 
 import asyncpg
 import structlog
@@ -22,6 +23,8 @@ ENQUEUE_TIMEOUT_SECONDS = 3.0
 # nothing, and a failure of ours is not the customer's: neither counts.
 EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed")
 EMPTY_VIDEOS_PER_DAY = 5
+# Videos of one account that may wait behind the one being made, where a page lets them.
+IN_LINE = 9
 
 # Held until the video is written: two trials sent together are counted one after the other.
 TRIAL_PLACES_LOCK = "select pg_advisory_xact_lock(hashtext('trial-videos'))"
@@ -149,11 +152,18 @@ async def refuse_when_the_day_of_trials_is_full(conn: asyncpg.Connection) -> Non
 
 
 async def campaign_for(
-    conn: asyncpg.Connection, *, user_id: str, campaign_id: str | None, source_url: str
-) -> str:
+    conn: asyncpg.Connection,
+    *,
+    user_id: str,
+    campaign_id: UUID | None,
+    source_url: str,
+    goal: str = "",
+) -> UUID | str:
     """The campaign the owner chose, else the one of the video itself."""
     if campaign_id is None:
-        return await campaigns_svc.of_video(conn, user_id=user_id, source_url=source_url)
+        return await campaigns_svc.of_video(
+            conn, user_id=user_id, source_url=source_url, goal=goal
+        )
     if await campaigns_svc.get_campaign(conn, user_id=user_id, campaign_id=campaign_id) is None:
         raise JobError("campaign_not_found", "Campaign not found or not owned by you.")
     return campaign_id
@@ -214,16 +224,41 @@ def address_of_video(url: str) -> str:
     return address
 
 
+async def already_made(
+    conn: asyncpg.Connection, user_id: str, source_url: str
+) -> JobOut | None:
+    """The last time this account asked for this video, when it gave clips or still may."""
+    row = await conn.fetchrow(
+        f"""
+        select {_JOB_COLUMNS} from jobs
+         where user_id = $1 and source_url = $2 and status <> 'canceled'
+           and (status not in ('completed', 'failed')
+                or exists (select 1 from clips c where c.job_id = jobs.id))
+         order by queued_at desc limit 1
+        """,
+        user_id,
+        source_url,
+    )
+    return _row_to_job_out(row) if row else None
+
+
 async def create_job(
     conn: asyncpg.Connection,
     *,
     user_id: str,
     payload: JobCreate,
+    goal: str = "",
+    in_line: bool = False,
+    once: bool = False,
 ) -> JobOut:
+    """``in_line``: behind the video being made, this one waits instead of being refused.
+    ``once``: a video this account already asked for is not made again."""
     source_url = address_of_video(str(payload.source_url))
     async with conn.transaction():
         # Match series creation so two submissions cannot both pass the queue limit.
         await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
+        if once and (made := await already_made(conn, user_id, source_url)):
+            return made
         sub = await _active_subscription(conn, user_id)
         if sub is None:
             sub = await _trial_plan(conn, user_id)
@@ -239,17 +274,23 @@ async def create_job(
             )
 
         campaign_id = await campaign_for(
-            conn, user_id=user_id, campaign_id=payload.campaign_id, source_url=source_url
+            conn,
+            user_id=user_id,
+            campaign_id=payload.campaign_id,
+            source_url=source_url,
+            goal=goal,
         )
 
-        if await _concurrent_jobs(conn, user_id) >= int(sub["max_concurrent_jobs"]):
+        going = await _concurrent_jobs(conn, user_id)
+        waits = going >= int(sub["max_concurrent_jobs"])
+        if waits and not (in_line and sub["plan_code"] != "trial" and going <= IN_LINE):
             raise JobError(
                 "concurrent_jobs_exceeded",
                 "You already have a job running. Wait for it to finish before starting another.",
             )
 
         balance = await credits_svc.get_balance(conn, user_id)
-        if balance <= 0:
+        if balance <= (going if waits else 0):  # one clip for each of those before it
             raise JobError(
                 "insufficient_credits", "You have no clips left for this billing period."
             )
@@ -258,12 +299,22 @@ async def create_job(
         if on_trial:
             await refuse_when_the_day_of_trials_is_full(conn)
 
+        brief = await campaigns_svc.brief_for(
+            conn, campaign_id=campaign_id, source_url=source_url, pasted=payload.posting_brief
+        )
+        # A series of one: the worker opens it when nothing of this account is being made.
+        series_id = waits and await conn.fetchval(
+            "insert into clip_series (user_id, campaign_id) values ($1, $2) returning id",
+            user_id,
+            campaign_id,
+        )
         row = await conn.fetchrow(
             f"""
             insert into jobs
               (user_id, campaign_id, source_url, target_clip_count, look,
-               status, current_step, credits_estimated)
-            values ($1, $2, $3, $4, $5, 'queued', 'queued', $6)
+               status, current_step, credits_estimated, posting_brief, series_id,
+               series_position)
+            values ($1, $2, $3, $4, $5, 'queued', 'queued', $6, $7, $8, $9)
             returning {_JOB_COLUMNS}
             """,
             user_id,
@@ -273,10 +324,15 @@ async def create_job(
             payload.look,
             # Announced now, reserved by the worker once the source is known to be usable.
             min(payload.target_clip_count, balance),
+            brief,
+            series_id or None,
+            0 if waits else None,
         )
         if on_trial:
             await conn.execute("insert into trial_videos (job_id) values ($1)", row["id"])
 
+    if waits:
+        return _row_to_job_out(row)
     try:
         await asyncio.wait_for(
             queue_svc.enqueue_job(str(row["id"])), ENQUEUE_TIMEOUT_SECONDS

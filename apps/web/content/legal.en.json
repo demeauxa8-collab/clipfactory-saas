@@ -419,8 +419,8 @@
     "eyebrow": "Legal",
     "titleA": "Privacy policy",
     "titleB": "",
-    "updated": "Last updated: 28 December 2026",
-    "updatedIso": "2026-12-28",
+    "updated": "Last updated: 1 January 2027",
+    "updatedIso": "2027-01-01",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -439,8 +439,9 @@
           {
             "ul": [
               "**Your account**: e-mail address, account identifier and, if you sign in with Google, the identifier Google sends us.",
-              "**Your use of the service**: YouTube links submitted, campaign descriptions, status and result of videos, clips counted, your choices and remarks on clips.",
+              "**Your use of the service**: YouTube links submitted, campaign descriptions, status and result of videos, clips counted, your choices and remarks on clips, what you say you do (creator, agency or clipper){{#letters}}, and the last time you had your space in front of you{{/letters}}.",
               "**Your videos and what is derived from them**: the video downloaded from the YouTube link, its transcript, extracted images, the clips produced. This content may contain third parties’ personal data (voices, faces); it is your responsibility to have the right to submit it (see the [terms of use](/en/legal/terms)).",
+              "{{#prospects}}**The people you want as clients**: the address of their profile, their name, their e-mail if you give it, the link to their video, the messages written for them and the replies you paste. You choose them and you write to them: nothing is sent from here.{{/prospects}}",
               "**Your subscription**: plan, status, renewal dates, Stripe customer identifier. Card data is collected by Stripe, not by us.",
               "**Technical data**: IP address and security logs (rate limiting, abuse prevention), product usage events when you are signed in. If you came through a link we shared, we also note which one: TikTok, Discord, a creator or an agency.",
               "**Your messages**: what you write to us. When you report a problem, or ask to be told about a plan, from the signed-in area, we also receive the page you were on, the video or clip concerned, the error shown, the size of your screen, your language, your theme and the name of your browser."
@@ -469,6 +470,16 @@
                   "Provide the service: transcribe, analyse, edit and deliver your clips",
                   "Performance of the contract",
                   "Briefs, links, videos, transcripts, images, clips"
+                ],
+                [
+                  "{{#prospects}}Prepare the message you send to somebody you want as a client{{/prospects}}",
+                  "Performance of the contract",
+                  "What you wrote about this person, their video, the clip"
+                ],
+                [
+                  "{{#letters}}Write to you that a video is done, if you had left the site before the end. You can stop it on the page of your plan{{/letters}}",
+                  "Performance of the contract",
+                  "E-mail, last visit, language, title of the video, texts and pictures of the clips"
                 ],
                 [
                   "Manage the subscription, the count of clips and billing",
@@ -516,7 +527,7 @@
                 ],
                 [
                   "Resend",
-                  "Sending of sign-in e-mails",
+                  "Sending of e-mails: sign-in link{{#letters}}, video done{{/letters}}",
                   "US company; transfer safeguards below"
                 ],
                 [
@@ -531,7 +542,7 @@
                 ],
                 [
                   "OpenRouter and the AI model providers reached through OpenRouter",
-                  "Transcription of the video’s sound, analysis of that transcript and of images extracted from the video, choice of passages, texts of the clips",
+                  "Transcription of the video’s sound, analysis of that transcript and of images extracted from the video, choice of passages, texts of the clips{{#prospects}}, messages for the people you want as clients{{/prospects}}",
                   "United States and other countries depending on the model used; transfer safeguards below"
                 ],
                 [
@@ -584,6 +595,10 @@
               [
                 "Clips produced",
                 "{{retentionClips}}."
+              ],
+              [
+                "{{#prospects}}People you want as clients{{/prospects}}",
+                "As long as your account is open. On their page, you can erase a person at any time: their name, their address and their messages go at once."
               ],
               [
                 "Invoices and accounting records",

@@ -34,7 +34,7 @@ export function RetryVideo({
     <div className="space-y-2">
       <Button
         variant={variant}
-        disabled={launch.busy}
+        inactive={launch.busy}
         onClick={() =>
           void launch.launch([video.source_url], Math.min(video.target_clip_count, admission.maxClips), video.look)
         }

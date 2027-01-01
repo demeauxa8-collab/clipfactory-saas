@@ -31,10 +31,25 @@ function Button({
   variant,
   size,
   asChild = false,
+  inactive = false,
+  onClick,
   ...props
-}: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+    /** Cannot act for now. Unlike `disabled` it keeps the focus: a keyboard never restarts from the top of the page. */
+    inactive?: boolean
+  }) {
   const Comp = asChild ? Slot : "button"
-  return <Comp className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  return (
+    <Comp
+      className={cn(buttonVariants({ variant, size }), inactive && "pointer-events-none opacity-50", className)}
+      aria-disabled={inactive || undefined}
+      // Enter in a field of its form clicks it too: nothing is sent twice.
+      onClick={inactive ? (event) => event.preventDefault() : onClick}
+      {...props}
+    />
+  )
 }
 
 export { Button }

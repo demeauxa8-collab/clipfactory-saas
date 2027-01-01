@@ -22,7 +22,7 @@ import { articleData } from "@/lib/structured-data";
 import s from "./article-page.module.css";
 import { CompareGrid } from "./compare-grid";
 import { Demo } from "./demos";
-import { Inline } from "./doc-kit";
+import { Inline } from "./inline";
 import { MessageSheet } from "./message-sheet";
 import { ReadingIndex } from "./reading-index";
 import { SitePage } from "./site-chrome";

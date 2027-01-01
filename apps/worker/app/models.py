@@ -331,6 +331,7 @@ class JobContext:
     on_trial: bool = False
     sent_on: str = ""  # the day its owner sent the video, as year-month-day
     look: str | None = None  # how its clips are written (tracks/looks.py), when its owner chose it
+    posting_brief: str | None = None  # of the campaign its clips are for, as its owner pasted it
 
     # Filled as the pipeline progresses
     source_path: str | None = None

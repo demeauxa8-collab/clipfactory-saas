@@ -21,6 +21,9 @@ import pagesFr from "@/content/pages.fr.json";
 import { GUIDES_ROUTE, guidePath, SEO_ROUTES, SITE_ROUTES, START_URL } from "@/content/pages";
 import { PLANS } from "@/content/plans";
 import seoFr from "@/content/seo.fr.json";
+import { campaignResult, payout } from "@/lib/campaign";
+import { clampCentre } from "@/lib/crop";
+import { unitsOf, verdictAt } from "@/lib/cut";
 import { shareImage, SITE_IMAGE } from "@/lib/page-metadata";
 
 const WEB = new URL("../", import.meta.url).pathname;
@@ -40,6 +43,109 @@ const strings = (node: unknown): string[] =>
   typeof node === "string" ? [node] : node && typeof node === "object" ? Object.values(node).flatMap(strings) : [];
 
 const twice = (values: string[]) => values.filter((value, i) => values.indexOf(value) !== i);
+
+function guideSection(slug: string, id: string) {
+  const section = findGuide(slug)?.guide.sections.find((part) => part.id === id);
+  assert.ok(section, `${slug} needs its ${id} section`);
+  return section;
+}
+
+test("the campaign workflow shows both reservation rules and checks the available balance", () => {
+  const { blocks } = guideSection("how-clipping-campaigns-work", "workflow");
+  const reservation = blocks.filter((block) => typeof block === "object" && "src" in block)
+    .find(({ p }) => /submission/.test(p));
+  assert.ok(reservation && "src" in reservation);
+  assert.match(reservation.p, /help pages disagree.*reserved.*review/i);
+  assert.match(reservation.p, /available balance.*dashboard.*committing/i);
+  assert.ok(reservation.src.some(({ href }) => href.endsWith("approval-and-review")));
+  assert.ok(reservation.src.some(({ href }) => href.endsWith("how-much-to-spend-and-what-to-expect")));
+});
+
+test("the paused campaign example separates accrued earnings from resumed funding", () => {
+  const example = strings(guideSection("how-clipping-campaigns-work", "payout")).join(" ");
+  const budget = strings(guideSection("how-clipping-campaigns-work", "budget")).join(" ");
+  assert.match(example, /\$4 gross.*paused.*resume.*funding/i);
+  assert.match(budget, /resumes.*sufficient funds.*may never be paid/i);
+});
+
+test("the campaign result separates gross earnings from both brand budget amounts", () => {
+  const { demo } = findGuide("how-clipping-campaigns-work")!.guide;
+  assert.ok(demo?.kind === "campaign");
+  const terms = demo.presets.find(({ id }) => id === "samsung")!;
+  assert.equal(payout(demo.views, terms), 4);
+  assert.match(demo.title, /earn before fees/i);
+  const atViews = (views: number) => campaignResult(views, terms, demo.verdicts, "en").verdict;
+  assert.match(atViews(demo.views), /\$4 gross.*\$4\.40 standard.*\$4\.32 verified/);
+  assert.match(atViews(3_000), /\$6 gross.*\$6\.60 standard.*\$6\.48 verified/);
+  assert.match(atViews(500_000), /\$500 gross.*\$550\.00 standard.*\$540\.00 verified/);
+  assert.doesNotMatch(atViews(500), /Brand budget/);
+  assert.match(strings(guideSection("video-clipping-campaign-brief", "rate")).join(" "), /gross.*brand fee/i);
+});
+
+test("the first paid edit guide states Fiverr's mandatory minor account rules", () => {
+  const eligibility = strings(guideSection("how-to-become-a-clipper", "under-18")).join(" ");
+  assert.match(eligibility, /(?:13 to 17|13- to 17-year-olds).*must own and manage.*supervise.*directly.*disclose.*profile.*each gig/i);
+  assert.match(eligibility, /earnings must be withdrawn through.*account/i);
+});
+
+test("the Twitch guide gives desktop portrait controls, the caption deadline and a fallback", () => {
+  const slug = "twitch-clips-to-tiktok";
+  assert.match(strings(guideSection(slug, "frame")).join(" "), /Clips Manager on desktop.*portrait layout/i);
+  const captions = strings(guideSection(slug, "chat-and-captions")).join(" ");
+  assert.match(captions, /30 days from creation to correct captions/i);
+  assert.match(captions, /after that.*edit the downloaded file/i);
+});
+
+test("the Twitch crop exercise passes the listener alone during the punchline", () => {
+  const { demo } = findGuide("twitch-clips-to-tiktok")!.guide;
+  assert.ok(demo?.kind === "crop");
+  const passing = demo.presets.filter(({ at }) => at === undefined || demo.zones.find(({ to }) => clampCentre(at) <= to)?.ok);
+  assert.deepEqual(passing.map(({ id }) => id), ["listener"]);
+  const listener = passing[0]!;
+  assert.match(demo.zones.find(({ to }) => clampCentre(listener.at!) <= to)!.text, /reaction.*punchline/i);
+  assert.match(findGuide("twitch-clips-to-tiktok")!.guide.card.text, /listener|reaction/i);
+});
+
+test("ending the Twitch VOD cut on its first unit describes only the mic check", () => {
+  const { demo } = findGuide("find-twitch-vod-highlights")!.guide;
+  assert.ok(demo?.kind === "cut");
+  const units = unitsOf(demo.turns);
+  assert.deepEqual([units[0]!.from, units[0]!.to], [0, 4]);
+  assert.match(units[0]!.text, /bench mic/i);
+  const exit = verdictAt(demo.exits, units[0]!.index);
+  assert.equal(exit.ok, false);
+  assert.match(exit.text, /only kept the mic check.*second key press/i);
+});
+
+test("the Shorts guide computes a weekly capacity from minutes and distinct moments", () => {
+  const pace = strings(guideSection("how-many-shorts-per-day", "pick-a-pace")).join(" ");
+  assert.match(pace, /divide.*weekly editing time.*one finished Short.*round down.*cap/i);
+  const example = pace.match(/(\d+) distinct moments and (\d+) editing minutes a week\. At (\d+) minutes per Short, you can finish (\d+) Shorts/i);
+  assert.ok(example, "show the reader a worked weekly capacity");
+  const [moments, minutes, perShort, slots] = example.slice(1).map(Number);
+  assert.equal(slots, Math.min(moments!, Math.floor(minutes! / perShort!)));
+  assert.ok(slots! < moments!, "the example must expose the editing bottleneck");
+});
+
+test("the demo prompts say which cut to post and which revisions the order includes", () => {
+  const shorts = findGuide("how-many-shorts-per-day")!.guide.demo;
+  const clipper = findGuide("how-to-become-a-clipper")!.guide.demo;
+  assert.ok(shorts?.kind === "curve" && clipper?.kind === "brief");
+  assert.match(shorts.label, /Compare these openings\. Which cut would you post\?/);
+  assert.match(shorts.shapes.find(({ id }) => id === "ready")!.answer, /Post this one if your regular slots are covered/);
+  assert.match(clipper.takes.find(({ line }) => line === "review")!.verdict, /one round of revisions on the original cut/);
+});
+
+test("the beginner guide retains sourced account, supervision and withdrawal eligibility", () => {
+  const { blocks } = guideSection("how-to-become-a-clipper", "under-18");
+  const sourced = blocks.filter((block) => typeof block === "object" && "src" in block);
+  const fiverrPolicy = sourced.find(({ src }) => src.some(({ href, read }) => read && href.includes("/37333235546641-")));
+  const fiverrPayout = sourced.find(({ src }) => src.some(({ href, read }) => read && href.includes("/360010530058-")));
+  assert.ok(fiverrPolicy && fiverrPayout, "the age rules need dated ownership and payout sources");
+  assert.match(fiverrPolicy.p, /parent or legal guardian.*account/i);
+  assert.match(fiverrPolicy.p, /supervise/i);
+  assert.match(fiverrPayout.p, /withdrawn through their account/i);
+});
 
 test("every page has its own title, description and address, short enough for a results page", () => {
   assert.deepEqual(twice(pages.map((page) => page.path)), []);

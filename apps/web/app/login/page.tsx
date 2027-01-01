@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { WORKSPACE_FONT } from "@/app/app/fonts/workspace";
 import { ProductMark } from "@/components/product/product-primitives";
+import { PageLanguage } from "@/components/site/page-language";
 import { LIVE } from "@/content/launch";
 import { SITE_ROUTES } from "@/content/pages";
 import { pageAfterSignIn, videoWaiting } from "@/lib/auth/redirect";
@@ -64,6 +65,7 @@ export default async function LoginPage({
         LIVE.twoVersions && "lg:grid lg:grid-cols-[minmax(400px,32%)_minmax(0,1fr)]",
       )}
     >
+      <PageLanguage locale={locale} />
       <style>{WORKSPACE_FONT}</style>
       <main id="main-content" className="flex flex-col lg:min-h-dvh">
         {/* Where the app keeps it: signing in changes the page, not the name on it. */}

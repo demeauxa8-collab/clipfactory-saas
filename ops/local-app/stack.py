@@ -134,6 +134,8 @@ RELATIONS = {
     ("jobs", "campaigns"): ("one", "{c}.id = {p}.campaign_id"),
     ("clips", "jobs"): ("one", "{c}.id = {p}.job_id"),
     ("clips", "campaign_feedback"): ("many", "{c}.clip_id = {p}.id"),
+    ("prospects", "jobs"): ("one", "{c}.id = {p}.job_id"),
+    ("prospects", "prospect_letters"): ("many", "{c}.prospect_id = {p}.id"),
 }
 IDENT = re.compile(r"[a-z_][a-z0-9_]*")
 
@@ -301,18 +303,18 @@ async def stripe_sessions():
 
 # ── Processes ────────────────────────────────────────────────────────────────
 def api_env(run: Path) -> dict[str, str]:
-    dummy = {name: "local-only" for name in (
-        "SUPABASE_SERVICE_ROLE_KEY", "STRIPE_WEBHOOK_SECRET", "OPENAI_API_KEY",
-        "ANTHROPIC_API_KEY")}
     base = {k: v for k, v in os.environ.items() if k in {"PATH", "HOME", "LANG", "TMPDIR"}}
-    return {**base, **dummy,
+    return {**base,
             "DATABASE_URL": f"postgresql://postgres@127.0.0.1:{PG_PORT}/clipfactory_local",
             "REDIS_URL": f"redis://127.0.0.1:{REDIS_PORT}/0",
             "SUPABASE_URL": f"http://localhost:{GATEWAY_PORT}", "SUPABASE_JWT_SECRET": JWT_SECRET,
-            "STRIPE_SECRET_KEY": "sk_test_local", "STRIPE_STARTER_PRICE_ID": "price_local",
+            "STRIPE_SECRET_KEY": "sk_test_local", "STRIPE_WEBHOOK_SECRET": "local-only",
+            "STRIPE_STARTER_PRICE_ID": "price_local",
             "STORAGE_BACKEND": "local", "STORAGE_LOCAL_DIR": str(run / "media"),
+            "CORRECTIONS_FOR": "everyone",
             "MEDIA_SIGNING_SECRET": "local-only-media-secret-000000000000000000",
             "API_BASE_URL": f"http://localhost:{API_PORT}", "WEB_BASE_URL": WEB,
+            "PROSPECTS_FOR": "everyone",
             "PYTHONPATH": str(ROOT / "apps" / "api")}
 
 

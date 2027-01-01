@@ -37,7 +37,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
           action={
             <>
               <Button
-                disabled={retrying}
+                inactive={retrying}
                 // The failed read happened on the server: reset alone would show the same result.
                 onClick={() =>
                   startRetry(() => {

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import reactReplay from "./scripts/react-replay.cjs";
 
 // Next.js dev (HMR / react-refresh) requires 'unsafe-eval', and localhost API
 // calls are plain http — so the strict CSP only applies in production builds.
@@ -35,12 +36,20 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
+  // Three faults of the React inside Next, repaired until Next ships the React that has the repairs.
+  webpack(built, { isServer }) {
+    if (!isServer) built.module.rules.push(reactReplay.rule);
+    return built;
+  },
   async rewrites() {
     return [{ source: "/api/backend/:path*", destination: `${apiOrigin}/:path*` }];
   },
   async redirects() {
     // Links shared before the pictures moved to public/media/share still ask for this one.
-    return [{ source: "/opengraph-image", destination: "/media/share/clipfactory.jpg", permanent: true }];
+    return [
+      { source: "/opengraph-image", destination: "/media/share/clipfactory.jpg", permanent: true },
+      { source: "/admin/:path*", destination: "/app/admin", permanent: false },
+    ];
   },
   async headers() {
     return [

@@ -26,6 +26,9 @@ Every write has a rate limit, by account: 60/min where the table gives none (`LI
 | Method | Path | Body | Returns | Rate limit |
 | --- | --- | --- | --- | --- |
 | GET | `/me` | — | `MeResponse` (profile + sub + credits) | — |
+| PUT | `/me/trade` | `{ trade: creator \| agency \| clipper \| unsaid }` | `{ trade }`: what its owner does. It orders what the app shows them, and takes nothing away | 60/min |
+| PUT | `/me/here` | `{ "language": "fr" \| "en" }` | 204. A page of their space is in front of them: no e-mail about a video for now | — |
+| PUT | `/me/letters` | `{ "wanted": bool }` | the same: whether they want the e-mail that says a video is over | — |
 | GET | `/credits` | — | `{ "balance": int }` | — |
 | GET | `/campaigns` | — | `Campaign[]` | — |
 | POST | `/campaigns` | `CampaignCreate` | `Campaign` | 30/hour |
@@ -38,6 +41,7 @@ Every write has a rate limit, by account: 60/min where the table gives none (`LI
 | POST | `/clips/{id}/feedback` | `FeedbackCreate` | `Feedback` | 60/min |
 | POST | `/reports` | `ReportCreate` | 201 `{ "received": true }` ; 429 `too_many_reports` au-delà de 20 par compte sur 24 heures | 6/min |
 | GET | `/clips/posters?ids=…` | — | `{ posters: [{ clip_id, poster_url, other_url }], expires_in_seconds }` (signed stills of up to 100 clips, TTL 1 h; `other_url`: the still of the version that is not in use, `null` when there is one version) | — |
+| POST | `/clips/words` | `WordEdits` (`{ edits: [{ clip_id, version, word, was, becomes }] }`, all or none; `becomes: ""` removes the word) | `{ films }` (how many are made again); 404 `clip_not_found` when `CORRECTIONS_FOR` is closed to the account; 409 `words_changed`, `words_closed`, `words_ceiling`, `word_too_long`, `word_unreadable` | 60/min |
 | GET | `/clips/{id}/preview` | — | `{ url, poster_url, expires_in_seconds }` (signed URLs, inline playback, TTL 10 min; on the trial, of the marked copy; `poster_url`: the still of that version, to show while the film loads) | — |
 | GET | `/clips/{id}/download` | — | `{ url, expires_in_seconds }` (signed URL, attachment `clipsfactory-<campaign>-<NN>-<title>.mp4`, TTL 10 min); 402 `upgrade_required` on the trial | — |
 | POST | `/billing/checkout` | `{ "plan_code": "starter" or "pro", "locale": "fr" or "en" }` | `{ "checkout_url": str }` | 20/hour |
@@ -48,10 +52,9 @@ Every write has a rate limit, by account: 60/min where the table gives none (`LI
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
-| GET | `/admin/overview` | — | `AdminOverview` (MRR, users, jobs, fallback usage…) |
-| GET | `/admin/users?limit=&offset=` | — | `AdminUserRow[]` (email, plan, credits, jobs total, is_admin) |
-| GET | `/admin/jobs?status=&limit=` | — | `AdminJobRow[]` (job + user email + cost + fallback flag) |
-| GET | `/admin/finance?months=6` | — | `FinanceMonth[]` (revenue / cost split / margin per month) |
+| GET | `/admin/space?among=&people=&videos=` | — | `Space`: how far people went (`path`), the money, what waits for an answer (`reports`, `left_empty`, `stuck`), the last people and videos. `among`: `signed`, `sent`, `received`, `kept`, `wanting`, `unpaid` or `ending`, the people behind that number |
+| PATCH | `/admin/reports/{id}` | `{ "status": "new", "working", "fixed" or "closed" }` | 204; 404 `report_not_found` |
+| PUT | `/admin/videos/{job_id}/settled` | `{ "settled": bool }` | 204: a failed video the administrator has dealt with; 404 `job_not_found` |
 
 Non-admin users hitting `/admin/*` get HTTP 403 `{ detail: "admin_required" }`.
 
@@ -409,7 +412,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 
 ## Pagination
 
-V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défaut. `GET /campaigns` retourne tout. `GET /admin/users` accepte `limit` (default 50, max 200) et `offset`. `GET /admin/jobs` accepte `limit` (default 100, max 500) et `status` filter.
+V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défaut. `GET /campaigns` retourne tout. `GET /admin/space` accepte `people` (défaut 100, 500 au plus) et `videos` (défaut 20, 100 au plus).
 
 ---
 

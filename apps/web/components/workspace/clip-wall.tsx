@@ -32,7 +32,7 @@ export function ClipWall({
   plan: PaywallPlan | null;
 }) {
   const { t } = useI18n();
-  const posters = usePosters(clips.map((clip) => clip.id));
+  const posters = usePosters(clips);
   const decisions = clips.map(decisionOf);
   // While nothing is decided, "to choose" under every clip says nothing.
   const begun = decisions.some((decision) => decision.kept !== null || decision.refused);

@@ -20,8 +20,8 @@ from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 
-FFMPEG = "/Users/augustindemeaux/homebrew/bin/ffmpeg"
-FFPROBE = "/Users/augustindemeaux/homebrew/bin/ffprobe"
+FFMPEG = "ffmpeg"
+FFPROBE = "ffprobe"
 
 # Openings that mark a clip starting on a run-up rather than on content.
 WEAK_OPENERS = {
@@ -123,7 +123,7 @@ async def transcribe_clip(path: Path) -> str:
     if cache.exists() and cache.stat().st_size > 0:
         return cache.read_text(encoding="utf-8")
     import sys
-    sys.path.insert(0, "/Users/augustindemeaux/clipfactory-saas/apps/worker")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from app.pipeline.transcribe import transcribe  # noqa: E402
     t = await transcribe(str(path))
     said = " ".join(w.word for w in t.words)

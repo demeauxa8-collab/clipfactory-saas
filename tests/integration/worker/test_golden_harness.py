@@ -67,6 +67,7 @@ async def test_synthetic_source_uses_real_runner_render_and_exports(
         "WORKER_TMP_DIR": str(work),
         "OPENAI_API_KEY": "offline",
         "OPENROUTER_API_KEY": "offline",
+        "SELECTION_METHOD": "legacy",
         "CLIP_JUDGE_ENABLED": "false",
         "ENABLE_FALLBACK": "false",
     }.items():

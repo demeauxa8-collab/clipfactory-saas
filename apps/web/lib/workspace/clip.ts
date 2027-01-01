@@ -1,9 +1,12 @@
 // Facts derived from a clip row: nothing here is estimated.
 import type { Translator } from "@/lib/i18n/translate";
+import { readChecks, type Check } from "@/lib/workspace/brief";
 
 export type ClipSegment = {
   start: number;
   end: number;
+  /** When it starts in the edit. A clip made before this was written down has none. */
+  at?: number;
   transcript_excerpt?: string;
 };
 
@@ -42,6 +45,8 @@ export type ClipVersion = {
   said: string | null;
   seconds: number;
   segments: ClipSegment[];
+  /** Every rule of its campaign's brief, and what this version does of it. */
+  checks: Check[];
 };
 
 export type ClipDetail = Omit<ClipRow, "second_version"> & {
@@ -69,7 +74,10 @@ function readSegments(value: unknown): ClipSegment[] {
     if (last && start >= last.end - 0.05 && start - last.end <= SAME_PASSAGE_SECONDS) {
       last.end = end;
       last.transcript_excerpt = [last.transcript_excerpt, said].filter(Boolean).join(" ") || undefined;
-    } else passages.push({ start, end, transcript_excerpt: said });
+    } else {
+      const at = typeof segment.at === "number" ? segment.at : undefined;
+      passages.push({ start, end, ...(at === undefined ? {} : { at }), transcript_excerpt: said });
+    }
   }
   return passages;
 }
@@ -111,6 +119,7 @@ export function readClipDetail({ versions, rationale, transcript_excerpt, ...row
             start_seconds: Number(version.start_seconds),
             end_seconds: Number(version.end_seconds),
           }),
+          checks: readChecks(version.checks),
         }))
       : [
           {
@@ -121,6 +130,7 @@ export function readClipDetail({ versions, rationale, transcript_excerpt, ...row
             said: text(transcript_excerpt),
             seconds: clipSeconds(clip),
             segments: segmentsOf({ ...clip, transcript_excerpt }),
+            checks: [],
           },
         ],
   };
@@ -183,29 +193,40 @@ export function clipsLeft(
 }
 
 /**
- * Where a moment of the rendered clip comes from in the source. Transitions make
- * the file slightly shorter than its passages, so the clip is stretched onto them.
+ * When each passage starts in the rendered clip. The edit takes out silences, more in one passage
+ * than in another: when it did not write this down, they are taken as even.
  */
+function startsOf(segments: ClipSegment[], clipDuration: number): number[] {
+  const stored = segments.flatMap((segment) => segment.at ?? []);
+  if (stored.length === segments.length) return stored;
+  const total = lengthOf(segments);
+  return segments.map((_, index) =>
+    total > 0 ? (lengthOf(segments.slice(0, index)) / total) * clipDuration : 0,
+  );
+}
+
+/** Where a moment of the rendered clip comes from in the source. */
 export function sourcePosition(
   segments: ClipSegment[],
   clipTime: number,
   clipDuration: number,
 ): { index: number; seconds: number } {
-  const total = lengthOf(segments);
-  let left = clipDuration > 0 ? (Math.min(clipTime, clipDuration) / clipDuration) * total : 0;
-  for (const [index, segment] of segments.entries()) {
-    const seconds = segment.end - segment.start;
-    if (left <= seconds || index === segments.length - 1)
-      return { index, seconds: segment.start + Math.min(left, seconds) };
-    left -= seconds;
-  }
-  return { index: 0, seconds: segments[0]?.start ?? 0 };
+  // the length of the film is not known yet: nothing can be placed on it
+  if (!(clipDuration > 0)) return { index: 0, seconds: segments[0]?.start ?? 0 };
+  const starts = startsOf(segments, clipDuration);
+  const now = Math.min(clipTime, clipDuration);
+  const index = Math.max(0, starts.findLastIndex((start) => start <= now));
+  const segment = segments[index];
+  if (!segment) return { index: 0, seconds: 0 };
+  const from = starts[index] ?? 0;
+  const until = starts[index + 1] ?? clipDuration;
+  const share = until > from ? Math.min(1, Math.max(0, (now - from) / (until - from))) : 0;
+  return { index, seconds: segment.start + share * (segment.end - segment.start) };
 }
 
 /** The reverse: when a passage starts in the rendered clip. */
 export function clipTimeOf(segments: ClipSegment[], index: number, clipDuration: number): number {
-  const total = lengthOf(segments);
-  return total > 0 ? (lengthOf(segments.slice(0, index)) / total) * clipDuration : 0;
+  return startsOf(segments, clipDuration)[index] ?? 0;
 }
 
 export function lengthOf(segments: ClipSegment[]): number {

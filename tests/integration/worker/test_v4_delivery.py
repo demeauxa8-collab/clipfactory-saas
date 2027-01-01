@@ -13,11 +13,13 @@ from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from app.models import Transcript
-from app.pipeline import clip_store, job_artifacts, runner
+from app.pipeline import clip_store, corrections, job_artifacts, runner
 from app.pipeline.clip_render import ClipRejected
+from app.pipeline.ffmpeg import FFmpegError
 from app.pipeline.tracks import looks, read_timeline
 from app.pipeline.v4 import door, product, run
 from app.providers.base import LLMCallResult, ProviderError
@@ -27,7 +29,7 @@ from test_runner_delivery import new_trial_account
 
 # The invented episode and the careful editor of the unit tests.
 sys.path.insert(0, str(Path(__file__).parents[3] / "apps/worker/tests"))
-from test_v4_run import Distracted, M, Model, silent_about_o2  # noqa: E402
+from test_v4_run import Distracted, M, Model, Paid, silent_about_o2  # noqa: E402
 
 pytestmark = pytest.mark.asyncio
 
@@ -175,6 +177,8 @@ async def test_a_video_becomes_clips_in_two_versions(db_pool, account, studio):
         assert [first["preview_r2_key"], second["preview_r2_key"]] == [None, None]
         roles = [part["role"] for part in first["segments"]]
         assert roles[0] == "setup" and roles[-1] == "payoff" and set(roles[1:-1]) <= {"transition"}
+        starts = [part["at"] for part in first["segments"]]
+        assert starts[0] == 0 and starts == sorted(set(starts))
 
 
 @pytest.mark.parametrize("chosen", [None, *looks.LOOKS])
@@ -189,6 +193,103 @@ async def test_both_versions_are_written_in_the_look_its_owner_chose(
     _, _, versions = await result(db_pool, job_id)
     assert [len(both) for both in versions] == [2, 2]
     assert studio.looks == [chosen or looks.DEFAULT] * 4
+
+
+async def test_only_an_account_that_may_correct_keeps_the_rushes_and_the_words_of_its_clips(
+    db_pool, account, studio
+):
+    async def kept(delivered, *, timeline, source):
+        assert Path(source).read_bytes() == b"source fixture"
+        rushes = Path(delivered.manifest_path).with_name("kept.mp4")
+        if len(studio.renders) == 2:
+            raise FFmpegError("the rushes cannot be kept: No space left on device")
+        rushes.write_bytes(b"rushes")
+        return str(rushes)
+
+    studio.monkeypatch.setattr(corrections, "keep_rushes", kept)
+    studio.monkeypatch.setattr(corrections, "upload_file", clip_store.upload_file)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    assert await db_pool.fetchval("select count(*) from clip_words") == 0
+    assert not any(key.startswith("rushes/") for key in studio.stored)
+
+    studio.renders.clear()
+    settings = corrections.get_settings().model_copy(
+        update={"corrections_for": f"{uuid4()}, {account[0]}"})
+    studio.monkeypatch.setattr(corrections, "get_settings", lambda: settings)
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, clips, versions = await result(db_pool, job_id)
+    rows = await db_pool.fetch(
+        """select w.*, c.idx from clip_words w join clips c on c.id = w.clip_id
+            order by c.idx, w.version""")
+    # the version whose rushes could not be kept is delivered like the others
+    assert [len(both) for both in versions] == [2, 2]
+    assert [(row["idx"], row["version"]) for row in rows] == [(0, 1), (1, 1), (1, 2)]
+    for row in rows:
+        film = versions[row["idx"]][row["version"] - 1]
+        assert row["clip_id"] == clips[row["idx"]]["id"] and row["user_id"] == account[0]
+        assert studio.stored[row["rushes_key"]] == b"rushes"
+        assert row["manifest_key"] == film["r2_key"].replace(".mp4", ".manifest.json")
+        assert row["manifest_key"] in studio.stored
+        words = json.loads(row["words"])
+        assert " ".join(w["text"] for w in words if w["kind"] == "title") == film["hook_text"]
+        said = " ".join(w["text"] for w in words if w["kind"] == "said")
+        heard = re.sub(r"\| |\([\d,]+ s de silence\) ?", "", film["transcript_excerpt"])
+        assert said == heard.strip()
+
+
+BRIEF = "Clips: 20 s max\nNever talk about a boss\nTag #TideHouse\nPost on TikTok"
+READ = {"regles": [
+    {"brief": "20 s max", "genre": "duree", "min": None, "max": 20},
+    {"brief": "Never talk about a boss", "genre": "clip"},
+    {"brief": "Tag #TideHouse", "genre": "tags", "mots": ["#TideHouse"]},
+    {"brief": "Post on TikTok", "genre": "toi"},
+]}
+
+
+async def new_clipper(pool, account, studio, *, read):
+    studio.provider.model = Paid()
+    studio.provider.model.read_rules = read
+    job_id = await new_job(pool, account, clips=3)
+    await pool.execute("update jobs set posting_brief = $2 where id = $1", job_id, BRIEF)
+    return job_id
+
+
+async def test_a_clip_made_for_a_campaign_says_what_it_does_of_each_rule(
+    db_pool, account, studio
+):
+    job_id = await new_clipper(db_pool, account, studio, read=lambda text: READ)
+    assert await runner.run_job(db_pool, job_id) is None
+    job, _, versions = await result(db_pool, job_id)
+    assert [(rule["brief"], rule["kind"]) for rule in json.loads(job["posting_rules"])] == [
+        ("20 s max", "length"), ("Never talk about a boss", "clip"),
+        ("Tag #TideHouse", "tags"), ("Post on TikTok", "yours"),
+    ]
+    asked = [json.loads(user) for step, user in studio.provider.answered if step == "read_rules"]
+    assert asked == [{"brief": BRIEF}]
+    for step, user in studio.provider.answered:  # the editor knows them all along
+        if step in {"scout", "plain", "ideas", "opening", "cut", "title", "dress"}:
+            assert "20 s max" in user and "a boss" in user and "#TideHouse" not in user, step
+    clips = [version for both in versions for version in both]
+    assert len(clips) == 6 and {json.dumps(clip["checks"][1]["words"]) for clip in clips} == {
+        "[]", '["patron"]'}
+    for clip in clips:
+        length, boss, tags, post = clip["checks"]
+        assert length == {
+            "brief": "20 s max", "kind": "length", "verdict": "broken", "seconds": 30}
+        assert boss["verdict"] == ("broken" if boss["words"] else "kept")
+        assert (tags["verdict"], tags["words"]) == ("yours", ["#TideHouse"])
+        assert post["verdict"] == "yours"
+
+
+async def test_a_brief_nobody_could_read_costs_no_clip(db_pool, account, studio):
+    job_id = await new_clipper(db_pool, account, studio, read=lambda text: {"sorry": "no"})
+    assert await runner.run_job(db_pool, job_id) is None
+    job, _, versions = await result(db_pool, job_id)
+    assert (job["status"], job["posting_rules"], len(versions)) == ("completed", None, 3)
+    assert [step for step, _ in studio.provider.answered].count("read_rules") == 2
+    assert not any(version["checks"] for both in versions for version in both)
 
 
 async def test_the_worker_writes_every_look_an_owner_can_choose(db_pool):
@@ -346,6 +447,26 @@ async def test_a_version_that_cannot_be_rendered_only_costs_itself(db_pool, acco
     assert all(clip["r2_key"] == kept[0]["r2_key"] for clip, kept in zip(clips, versions, strict=True))
     outcomes = studio.checkpoints["render_outcomes"]["outcomes"]
     assert [list(outcome["refused"].values()) for outcome in outcomes] == [["render_qc:test"]] * 2
+
+
+async def test_the_rushes_follow_the_version_that_was_delivered(db_pool, account, studio):
+    async def kept(delivered, *, timeline, source):
+        rushes = Path(delivered.manifest_path).with_name("kept.mp4")
+        rushes.write_bytes(b"rushes")
+        return str(rushes)
+
+    first = []
+    studio.refuses = lambda name: not first and not first.append(name)
+    studio.monkeypatch.setattr(corrections, "keep_rushes", kept)
+    studio.monkeypatch.setattr(corrections, "upload_file", clip_store.upload_file)
+    settings = corrections.get_settings().model_copy(update={"corrections_for": "everyone"})
+    studio.monkeypatch.setattr(corrections, "get_settings", lambda: settings)
+    job_id = await new_job(db_pool, account, clips=1)
+    assert await runner.run_job(db_pool, job_id) is None
+    _, _, ((film,),) = await result(db_pool, job_id)
+    row = await db_pool.fetchrow("select * from clip_words")
+    assert row["version"] == 1  # the only one its owner sees
+    assert row["manifest_key"] == film["r2_key"].replace(".mp4", ".manifest.json")
 
 
 async def test_a_version_whose_text_nobody_checked_is_delivered_without_one(

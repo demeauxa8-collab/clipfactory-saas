@@ -8,8 +8,10 @@ import {
   type Vote,
 } from "@/lib/workspace/clip";
 import { RUNNING_STATUSES } from "@/lib/job-status";
+import { readRules, type Rule } from "@/lib/workspace/brief";
 import { readDossier, type Dossier } from "@/lib/workspace/dossier";
 import type { Look } from "@/lib/workspace/looks";
+import type { StoredWords } from "@/lib/workspace/words";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // Server reads of the signed-in app, under the caller's RLS. A failed read
@@ -41,6 +43,8 @@ export type Campaign = {
   created_at: string;
   /** "video": made for the only video it holds, by the link that was pasted. */
   origin: CampaignOrigin;
+  /** The brief its owner clips for, as they last pasted it. */
+  posting_brief: string | null;
 };
 
 export type CampaignOrigin = "owner" | "video";
@@ -70,6 +74,7 @@ export type CampaignSummary = {
   id: string;
   name: string;
   origin: CampaignOrigin;
+  posting_brief: string | null;
   jobs: Array<Pick<Video, "id" | "status">> | null;
 };
 
@@ -111,7 +116,7 @@ export const listCampaigns = cache(async (): Promise<CampaignSummary[]> => {
   return read(
     await supabase
       .from("campaigns")
-      .select("id, name, origin, jobs(id, status)")
+      .select("id, name, origin, posting_brief, jobs(id, status)")
       .order("created_at", { ascending: false })
       .limit(200),
   );
@@ -129,7 +134,7 @@ export const getCampaign = cache(async (id: string): Promise<Campaign | null> =>
   return read(
     await supabase
       .from("campaigns")
-      .select("id, name, audience, niche, tone, goal, avoid_topics, example_hooks, created_at, origin")
+      .select("id, name, audience, niche, tone, goal, avoid_topics, example_hooks, created_at, origin, posting_brief")
       .eq("id", id)
       .maybeSingle(),
   );
@@ -172,19 +177,29 @@ export async function listVideos(
   };
 }
 
-export async function getVideo(id: string): Promise<(Video & { dossier: Dossier | null }) | null> {
+export type VideoDetail = Video & {
+  dossier: Dossier | null;
+  /** The brief its clips were made with, and the rules that were read in it: null, nobody read it. */
+  posting_brief: string | null;
+  posting_rules: Rule[] | null;
+};
+
+export async function getVideo(id: string): Promise<VideoDetail | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createSupabaseServerClient();
-  const video = read<(Video & { dossier: unknown; dossier_by_owner: unknown }) | null>(
+  const video = read<
+    | (Video & Pick<VideoDetail, "posting_brief"> & { posting_rules: unknown; dossier: unknown; dossier_by_owner: unknown })
+    | null
+  >(
     await supabase
       .from("jobs")
-      .select(`${VIDEO_COLUMNS}, dossier, dossier_by_owner`)
+      .select(`${VIDEO_COLUMNS}, posting_brief, posting_rules, dossier, dossier_by_owner`)
       .eq("id", id)
       .maybeSingle(),
   );
   if (!video) return null;
-  const { dossier, dossier_by_owner, ...row } = video;
-  return { ...row, dossier: readDossier(dossier, dossier_by_owner) };
+  const { dossier, dossier_by_owner, posting_rules, ...row } = video;
+  return { ...row, posting_rules: readRules(posting_rules), dossier: readDossier(dossier, dossier_by_owner) };
 }
 
 export async function getSeries(
@@ -275,4 +290,17 @@ export async function getClip(id: string): Promise<ClipDetail | null> {
       .maybeSingle(),
   );
   return clip && readClipDetail(clip);
+}
+
+/** The words of every clip of a video, all versions: a name is misspelt in all of them. */
+export async function listWords(jobId: string): Promise<StoredWords[]> {
+  const supabase = await createSupabaseServerClient();
+  return read(
+    await supabase
+      .from("clip_words")
+      .select("clip_id, version, words, asked, made, corrections, renders, failed_at, kept_until")
+      .eq("job_id", jobId)
+      .order("clip_id")
+      .order("version"),
+  );
 }

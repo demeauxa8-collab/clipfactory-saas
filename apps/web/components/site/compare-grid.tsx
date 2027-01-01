@@ -9,7 +9,7 @@ import type { GridCopy } from "@/content/article";
 import type { SiteLocale } from "@/content/pages";
 
 import s from "./compare-grid.module.css";
-import { Inline } from "./doc-kit";
+import { Inline } from "./inline";
 
 export function CompareGrid({ copy, locale }: { copy: GridCopy; locale: SiteLocale }) {
   const { caption, columns, rows, cards, foot } = copy;

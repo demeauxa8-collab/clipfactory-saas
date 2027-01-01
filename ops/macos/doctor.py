@@ -18,10 +18,14 @@ import httpx
 import redis
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from doctor_checks import (  # noqa: E402 - the doctor runs as a script
+import nightly_backup  # noqa: E402 - the doctor runs as a script
+from doctor_checks import (  # noqa: E402
     WHISPER_1_RETIREMENT,
     CheckError,
     balance_left,
+    base_copied,
+    broken_pages,
+    ffmpeg_can,
     heard_languages,
     native_tool_state,
     pinned_yt_dlp_version,
@@ -96,9 +100,11 @@ def require_settings():
 
 def tools_check():
     names = ["python3.12", "ffmpeg", "ffprobe", "yt-dlp", "deno"]
-    versions = []
+    # The worker takes the ones its .env names, and another one on our PATH proves nothing.
+    own = {name: worker_env.get(f"{name.upper()}_BIN") for name in ("ffmpeg", "ffprobe")}
+    versions, paths = [], {}
     for name in names:
-        path = shutil.which(name)
+        path = paths[name] = shutil.which(own.get(name) or name)
         if path is None:
             raise CheckError(f"{name} missing")
         first_line = run(
@@ -109,10 +115,8 @@ def tools_check():
             parts[0] if name == "yt-dlp" else parts[1]
         )
         versions.append(f"{name} {version}")
-    filters = run("ffmpeg", "-hide_banner", "-filters")
-    if not re.search(r"\s+ass\s", filters) or not re.search(r"\s+subtitles\s", filters):
-        raise CheckError("libass filters missing")
-    return ", ".join(versions) + ", libass"
+    lists = [run(paths["ffmpeg"], "-hide_banner", of) for of in ("-filters", "-encoders")]
+    return ", ".join([*versions, ffmpeg_can(*lists)])
 
 
 def redis_check():
@@ -175,6 +179,24 @@ async def database_check_async():
             raise CheckError("select 1 failed")
     finally:
         await conn.close()
+
+
+async def broken_pages_today() -> list[tuple[str, int, int]]:
+    conn = await asyncpg.connect(require_settings().database_url, statement_cache_size=0,
+                                 timeout=10)
+    try:
+        rows = await conn.fetch(
+            """select regexp_replace(coalesce(properties->>'path', '?'),
+                                     '[0-9a-f]{8}-[0-9a-f-]{27}', '*', 'g') as page,
+                      count(*)::int as times,
+                      count(distinct coalesce(user_id::text, anon_id, session_id))::int as people
+                 from analytics_events
+                where event_name = 'app_error' and created_at > now() - interval '1 day'
+                group by 1 order by 2 desc limit 5"""
+        )
+    finally:
+        await conn.close()
+    return [tuple(row) for row in rows]
 
 
 def storage_check():
@@ -334,6 +356,16 @@ def services_check():
     return f"api and worker running, {videos_at_once(output, run('ps', '-axo', 'ppid='), AT_ONCE)}"
 
 
+def database_copy_check():
+    kept = nightly_backup.copies()
+    try:
+        hours = nightly_backup.hours_old(kept[-1]) if kept else None
+        rows = nightly_backup.read_again(kept[-1])[0] if kept else {}
+    except (nightly_backup.Stop, OSError):
+        raise CheckError("the last one cannot be read to its end: make another one") from None
+    return base_copied(hours, rows, len(kept), nightly_backup.TOO_OLD_HOURS)
+
+
 def disk_check():
     free = shutil.disk_usage(Path.home()).free / 1024**3
     if free < 40:
@@ -367,6 +399,8 @@ if __name__ == "__main__":
     check("Public API", public_health)
     check("CORS", cors_check)
     check("Database", lambda: (asyncio.run(database_check_async()), "select 1")[1])
+    check("Database copy", database_copy_check)
+    check("Pages", lambda: broken_pages(asyncio.run(broken_pages_today())))
     check("Storage", storage_check)
     check("Stripe", stripe_check)
     check("OpenRouter", lambda: provider_check("https://openrouter.ai/api/v1/key",

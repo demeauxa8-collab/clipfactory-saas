@@ -3,15 +3,18 @@
 import * as React from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { ArrowRightIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowRightIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
+import { ClipChecks } from "@/components/workspace/clip-checks";
 import { ClipList } from "@/components/workspace/clip-list";
 import { ClipRefusal } from "@/components/workspace/clip-refusal";
-import { ClipTexts } from "@/components/workspace/clip-texts";
+import { CaptionToPost, ClipTexts } from "@/components/workspace/clip-texts";
 import { ClipVersionFilm } from "@/components/workspace/clip-version";
+import { CorrectionHint, CorrectionStatus, useCorrections, Words } from "@/components/workspace/clip-words";
 import { DownloadClip } from "@/components/workspace/download-clip";
 import { ButtonLink } from "@/components/workspace/parts";
 import { Problem } from "@/components/workspace/problem";
+import { RefreshWhile } from "@/components/workspace/refresh";
 import { ReportProblem } from "@/components/workspace/report-problem";
 import { PageHeader } from "@/components/workspace/shell";
 import { SourceStrip } from "@/components/workspace/source-strip";
@@ -21,8 +24,14 @@ import { useDecision } from "@/components/workspace/use-decision";
 import { useI18n } from "@/lib/i18n/client";
 import { formatClock, formatLength } from "@/lib/i18n/format";
 import { useEvent } from "@/lib/use-event";
+import { breaksItsBrief, captionOf, tagsOf } from "@/lib/workspace/brief";
 import { clipTimeOf, segmentsOf, sourcePosition, type ClipDetail, type ClipRow } from "@/lib/workspace/clip";
 import { arriveAt, leaveFrom } from "@/lib/workspace/morph";
+import { cn } from "@/lib/utils";
+import { byPassage, notesOf, textOf, type StoredWords } from "@/lib/workspace/words";
+
+/** Somebody waits for the film in front of the page. */
+const CORRECTED_EVERY_MS = 4000;
 
 export type ClipNav = {
   back: string;
@@ -39,9 +48,11 @@ export function ClipBench({
   video,
   clips,
   campaign,
+  briefUnread,
   nav,
   locked,
   plan,
+  words,
 }: {
   clip: ClipDetail;
   title: string;
@@ -50,9 +61,13 @@ export function ClipBench({
   clips: ClipRow[];
   /** Left out when the campaign is the video itself. */
   campaign: { id: string; name: string } | null;
+  /** A brief was pasted for this video, and nobody could read it. */
+  briefUnread: boolean;
   nav: ClipNav;
   locked: boolean;
   plan: PaywallPlan | null;
+  /** What every clip of the video writes on its pictures. Null: closed to this account. */
+  words: StoredWords[] | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -60,11 +75,34 @@ export function ClipBench({
   const alone = versions.length === 1;
   const choice = useDecision(clip);
   const { decision, busy, keep, refuse } = choice;
-  const [active, setActive] = React.useState(decision.kept ?? 1);
   const [position, setPosition] = React.useState<{ index: number; seconds: number } | null>(null);
   const [films] = React.useState(() => versions.map(() => React.createRef<HTMLVideoElement>()));
-  const shown = versions[active - 1] ?? versions[0]!;
   const state = decision.refused ? "none" : decision.kept ? "kept" : "open";
+  // A clip that breaks its brief is not paid: the page opens on one that can be posted.
+  const fits = versions.filter(({ checks }) => !breaksItsBrief(checks));
+  const judged = versions.some(({ checks }) => checks.length > 0);
+  const [active, setActive] = React.useState(decision.kept ?? fits[0]?.number ?? 1);
+  const shown = versions[active - 1] ?? versions[0]!;
+  const advice =
+    state !== "open" || fits.length === versions.length
+      ? null
+      : alone
+        ? t("ws.bench.offBriefAlone")
+        : fits[0]
+          ? t("ws.bench.offBrief", { number: versions.find((one) => !fits.includes(one))!.number, other: fits[0].number })
+          : t("ws.bench.offBriefBoth");
+
+  const corrections = useCorrections(words, clip.id, shown.number, (word, play) => {
+    const film = films[shown.number - 1]?.current;
+    if (!film) return;
+    if (play) return playFrom(film, Math.max(0, word.at / 1000 - 1));
+    film.pause();
+    film.currentTime = word.at / 1000 + 0.05; // the word is on the picture by then
+  });
+  const editable = corrections?.film?.closed === null ? corrections : null;
+  const written = editable?.film?.words ?? [];
+  const top = written.filter((word) => word.kind === "title");
+  const passages = byPassage(written, shown.segments, shown.seconds);
 
   /** One version at a time is heard, and the page beside it speaks of that one. */
   function show(number: number) {
@@ -86,17 +124,18 @@ export function ClipBench({
     });
   }
 
-  function seek(index: number) {
-    const film = films[shown.number - 1]?.current;
-    if (!film) return;
-    film.currentTime = clipTimeOf(
-      shown.segments,
-      index,
-      Number.isFinite(film.duration) ? film.duration : shown.seconds,
-    );
+  function playFrom(film: HTMLVideoElement, seconds: number) {
+    film.currentTime = seconds;
     void film.play().catch(() => undefined);
     // On a phone the film is above: bring it back into view.
     film.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+
+  function seek(index: number) {
+    const film = films[shown.number - 1]?.current;
+    if (!film) return;
+    const length = Number.isFinite(film.duration) ? film.duration : shown.seconds;
+    playFrom(film, clipTimeOf(shown.segments, index, length));
   }
 
   const onKey = useEvent((event: KeyboardEvent) => {
@@ -142,6 +181,8 @@ export function ClipBench({
       plan={plan}
     />
   ) : null;
+  const kept = versions.find(({ number }) => number === decision.kept);
+  const caption = kept && !locked ? captionOf(kept) : null;
   const panel = "px-4 @min-[960px]:col-start-2 @min-[960px]:border-l @min-[960px]:border-border @min-[960px]:bg-surface @min-[960px]:px-6";
 
   return (
@@ -167,16 +208,29 @@ export function ClipBench({
 
       {/* On a phone: what to do, the films, then the rest. On a computer the films stay in
           sight on the left while the panel beside them is read. */}
+      <RefreshWhile
+        moving={corrections?.films.some((film) => film.clipId === clip.id && film.waiting) ?? false}
+        every={CORRECTED_EVERY_MS}
+      />
       <main id="main-content" className="@container flex-1">
         <div className="grid @max-[959px]:grid-cols-[minmax(0,1fr)] @min-[960px]:grid-cols-[minmax(0,1fr)_360px] @min-[960px]:grid-rows-[auto_1fr]">
           <div className={`pt-4 @min-[960px]:pt-6 ${panel}`}>
             <h1 className="text-[20px] leading-tight font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">
               {title}
             </h1>
-            <p role="status" className="mt-1 flex items-start gap-1.5 text-[14px] leading-relaxed text-muted-foreground">
+            <p
+              role="status"
+              className={cn(
+                "mt-1 flex items-start gap-1.5 text-[14px] leading-relaxed",
+                advice ? "font-medium" : "text-muted-foreground",
+              )}
+            >
               {state === "kept" ? <CheckIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok" /> : null}
+              {advice && fits.length === 0 ? (
+                <AlertTriangleIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-destructive" />
+              ) : null}
               {state === "open"
-                ? t(alone ? "ws.bench.chooseAlone" : "ws.bench.choose")
+                ? (advice ?? t(alone ? "ws.bench.chooseAlone" : "ws.bench.choose"))
                 : state === "kept"
                   ? t(alone ? "ws.bench.keptLineAlone" : "ws.bench.keptLine", { number: decision.kept ?? 1 })
                   : t(alone ? "ws.bench.noneLineAlone" : "ws.bench.noneLine")}
@@ -194,14 +248,21 @@ export function ClipBench({
                     name="version"
                     options={versions.map(({ number }) => ({
                       value: number,
-                      label: <span className="px-3">{t("ws.bench.version", { number })}</span>,
+                      label: (
+                        <span className="flex items-center gap-1.5 px-3">
+                          {advice && !fits.some((one) => one.number === number) ? (
+                            <AlertTriangleIcon aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />
+                          ) : null}
+                          {t("ws.bench.version", { number })}
+                        </span>
+                      ),
                     }))}
                     value={active}
                     onChange={slideTo}
                   />
                 </div>
               )}
-              <Films clipId={clip.id} first={active} onShow={show}>
+              <Films clipId={clip.id} first={active} judged={judged} onShow={show}>
                 {versions.map((version, index) => (
                   <ClipVersionFilm
                     key={version.number}
@@ -209,9 +270,11 @@ export function ClipBench({
                     older={clip.older}
                     title={title}
                     version={version}
+                    revision={words?.find((row) => row.clip_id === clip.id && row.version === version.number)?.renders ?? 0}
                     alone={alone}
                     kept={decision.kept === version.number}
                     open={state === "open"}
+                    offBrief={!fits.includes(version)}
                     aside={decision.kept !== null && decision.kept !== version.number}
                     busy={busy}
                     locked={locked}
@@ -240,13 +303,13 @@ export function ClipBench({
               {/* The third answer, beside the two others and never as loud. */}
               <div className="flex justify-center px-4 pb-4 max-md:pt-1 max-md:pb-0">
                 <Button
-                  variant="ghost"
+                  variant={advice && fits.length === 0 ? "outline" : "ghost"}
                   aria-pressed={state === "none"}
-                  disabled={busy}
+                  inactive={busy}
                   onClick={() => {
                     if (state !== "none") void refuse(null);
                   }}
-                  className="text-muted-foreground hover:text-foreground disabled:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground"
+                  className="text-muted-foreground hover:text-foreground aria-disabled:opacity-100 aria-pressed:bg-muted aria-pressed:text-foreground"
                 >
                   {state === "none" ? <CheckIcon aria-hidden="true" /> : null}
                   {t(alone ? "ws.bench.noneAlone" : "ws.bench.none")}
@@ -267,7 +330,16 @@ export function ClipBench({
                 <p className="text-[13px] leading-relaxed text-muted-foreground">{t("ws.bench.noneChange")}</p>
                 {next ? <div className="flex">{next}</div> : null}
               </div>
+            ) : fits.length === 0 && next ? (
+              <div className="flex">{next}</div>
             ) : null}
+            <ClipChecks
+              key={`brief-${shown.number}`}
+              version={shown}
+              alone={alone}
+              unread={briefUnread}
+              posting={decision.kept === shown.number}
+            />
             {shown.question ? (
               <section aria-labelledby="bench-question">
                 <h2 id="bench-question" className="text-[13px] font-semibold">
@@ -276,7 +348,38 @@ export function ClipBench({
                 <p className="mt-1 text-[14px] leading-relaxed [overflow-wrap:anywhere]">{shown.question}</p>
               </section>
             ) : null}
-            <ClipTexts key={shown.number} text={shown.text} others={shown.otherTexts} />
+            <div className="space-y-3">
+              {/* Once a word was corrected here, the answer is next to it. */}
+              {!corrections ? null : editable && editable.last !== null ? (
+                <CorrectionHint />
+              ) : (
+                <CorrectionStatus corrections={corrections} />
+              )}
+              <ClipTexts
+                key={shown.number}
+                text={textOf(top.filter((word) => word.text)) || shown.text}
+                written={
+                  editable && top.length > 0 ? (
+                    <Words words={top} label={t("ws.words.top")} corrections={editable} />
+                  ) : undefined
+                }
+                others={shown.otherTexts}
+                wanted={tagsOf(shown.checks)}
+              >
+                {editable && written.some((word) => word.kind === "added") ? (
+                  <>
+                    <h3 className="mt-3 text-[13px] text-muted-foreground">{t("ws.words.added")}</h3>
+                    <ul className="mt-1 divide-y divide-border">
+                      {notesOf(written).map((note) => (
+                        <li key={note[0]?.n} className="py-1.5 text-[14px] leading-snug">
+                          <Words words={note} label={t("ws.words.note")} corrections={editable} />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : null}
+              </ClipTexts>
+            </div>
             <section aria-labelledby="bench-said">
               <h2 id="bench-said" className="text-[13px] font-semibold">
                 {t("ws.bench.said")}
@@ -288,26 +391,52 @@ export function ClipBench({
                 )}
               </h2>
               <ol className="mt-1 -mx-2">
-                {shown.segments.map((segment, index) => (
-                  <li key={index}>
-                    <button
-                      type="button"
-                      onClick={() => seek(index)}
-                      title={t("ws.bench.playFrom")}
-                      aria-current={position?.index === index ? "true" : undefined}
-                      className="group grid w-full grid-cols-[minmax(36px,auto)_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-1.5 text-left text-[14px] leading-snug outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:text-primary max-md:py-3"
+                {shown.segments.map((segment, index) => {
+                  const said = passages[index] ?? [];
+                  return editable && said.length > 0 ? (
+                    <li
+                      key={index}
+                      aria-current={position?.index === index && editable.open === null ? "true" : undefined}
+                      className="grid grid-cols-[minmax(36px,auto)_minmax(0,1fr)] gap-x-1 px-2 py-1 text-[14px] leading-snug aria-[current=true]:text-primary"
                     >
-                      <span className="pt-px text-[13px] text-muted-foreground group-aria-[current=true]:text-primary">
+                      <button
+                        type="button"
+                        onClick={() => seek(index)}
+                        title={t("ws.bench.playFrom")}
+                        aria-label={`${t("ws.bench.playFrom")}, ${formatClock(segment.start)}`}
+                        className="-ml-2 self-start rounded-md px-2 py-1 text-left text-[13px] text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring in-aria-[current=true]:text-primary max-md:min-h-11 max-md:min-w-11"
+                      >
                         {formatClock(segment.start)}
-                      </span>
-                      <span className="[overflow-wrap:anywhere]">
-                        {segment.transcript_excerpt ?? (
-                          <span className="text-muted-foreground">{t("ws.bench.noTranscript")}</span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      </button>
+                      <div className="min-w-0 py-0.5 max-md:py-1.5">
+                        <Words
+                          words={said}
+                          label={t("ws.words.passage", { at: formatClock(segment.start) })}
+                          corrections={editable}
+                        />
+                      </div>
+                    </li>
+                  ) : (
+                    <li key={index}>
+                      <button
+                        type="button"
+                        onClick={() => seek(index)}
+                        title={t("ws.bench.playFrom")}
+                        aria-current={position?.index === index ? "true" : undefined}
+                        className="group grid w-full grid-cols-[minmax(36px,auto)_minmax(0,1fr)] gap-x-3 rounded-md px-2 py-1.5 text-left text-[14px] leading-snug outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=true]:text-primary max-md:py-3"
+                      >
+                        <span className="pt-px text-[13px] text-muted-foreground group-aria-[current=true]:text-primary">
+                          {formatClock(segment.start)}
+                        </span>
+                        <span className="[overflow-wrap:anywhere]">
+                          {segment.transcript_excerpt ?? (
+                            <span className="text-muted-foreground">{t("ws.bench.noTranscript")}</span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ol>
             </section>
             {clips.length > 1 ? <ClipList clips={clips} current={clip.id} decision={decision} /> : null}
@@ -353,9 +482,12 @@ export function ClipBench({
           </section>
         </div>
         {state === "kept" ? (
-          <div className="sticky bottom-0 z-20 flex gap-2 border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] @min-[960px]:hidden">
-            <div className="min-w-0 flex-1">{file}</div>
-            {next ? <div className="flex shrink-0">{next}</div> : null}
+          <div className="sticky bottom-0 z-20 space-y-3 border-t border-border bg-surface p-3 pb-[max(12px,env(safe-area-inset-bottom))] @min-[960px]:hidden">
+            {caption ? <CaptionToPost key={caption} caption={caption} /> : null}
+            <div className="flex gap-2 max-[359px]:flex-col">
+              <div className="min-w-0 flex-1">{file}</div>
+              {next ? <div className="flex shrink-0">{next}</div> : null}
+            </div>
           </div>
         ) : null}
       </main>
@@ -364,17 +496,22 @@ export function ClipBench({
 }
 
 /** The versions side by side; on a phone, one after the other under the thumb. */
-function Films({
+export function Films({
   clipId,
   first,
+  judged = false,
   onShow,
+  className,
   children,
 }: {
   clipId: string;
-  /** The version the page opens on: the one that was kept. */
+  /** The version the page opens on: the one that was kept, or the first that can be posted. */
   first: number;
+  /** Each one has a verdict under it: the films leave it its room, and the buttons stay in sight. */
+  judged?: boolean;
   /** The version that a swipe brought to the middle. */
   onShow: (number: number) => void;
+  className?: string;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -409,13 +546,20 @@ function Films({
 
   return (
     <div className="@container">
+      {/* Relative: the words for screen readers of the second film stay in the row. Outside of it, they widen
+          the page of a phone, and what is stuck at its bottom leaves the screen. */}
       <div
         ref={ref}
-        className="flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pt-6 pb-2 [scrollbar-width:none] md:justify-center max-md:gap-3 max-md:px-4 max-md:pt-3 max-md:pb-1"
+        className={cn(
+          "relative flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pt-6 pb-2 [scrollbar-width:none] md:justify-center max-md:gap-3 max-md:px-4 max-md:pt-3 max-md:pb-1",
+          judged ? "[--around:324px] max-md:[--around:332px]" : "[--around:260px] max-md:[--around:264px]",
+          className,
+        )}
       >
         {React.Children.map(children, (film) => (
           // As tall as the window allows: never wider than half of the room, or than one and a bit on a phone.
-          <div className="w-[clamp(200px,calc((100dvh-260px)*0.5625),calc((100cqw-68px)/2))] shrink-0 snap-center max-md:w-[clamp(200px,calc((100dvh-264px)*0.5625),78cqw)]">
+          // --around: the height taken by what stands above and under them.
+          <div className="w-[clamp(200px,calc((100dvh-var(--around))*0.5625),calc((100cqw-68px)/2))] shrink-0 snap-center max-md:w-[clamp(200px,calc((100dvh-var(--around))*0.5625),78cqw)]">
             {film}
           </div>
         ))}
@@ -424,7 +568,7 @@ function Films({
   );
 }
 
-function Step({
+export function Step({
   href,
   label,
   shortcut,

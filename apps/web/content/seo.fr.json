@@ -2,20 +2,20 @@
   "clippingIa": {
     "reader": {
       "who": "creator",
-      "query": "outil de clipping IA",
+      "query": "clipping ia",
       "leaves": "une idée juste de ce que l’outil fait de sa vidéo, et l’envie d’essayer"
     },
     "card": {
-      "title": "Ce que fait un outil de clipping IA",
+      "title": "Clipping IA : ce que la machine fait, ce qu’elle rate",
       "text": "{{#twoVersions}}Une histoire montée de deux façons{{/twoVersions}}{{^twoVersions}}Un clip du début à la fin{{/twoVersions}}, le partage du travail, et les ratés que tu verras un jour."
     },
     "publishedIso": "2026-12-21",
-    "updatedIso": "2026-12-27",
+    "updatedIso": "2026-12-29",
     "meta": {
-      "title": "Outil de clipping IA : la machine coupe, tu tranches",
+      "title": "Clipping IA : la machine coupe, tu tranches",
       "description": "Colle un lien YouTube, reçois des clips verticaux sous-titrés. Ce que l’IA fait bien, ce qu’elle rate, ce que ça coûte, et un exemple à manipuler avant de t’inscrire."
     },
-    "titleA": "Outil de clipping IA :",
+    "titleA": "Clipping IA :",
     "titleB": "la machine coupe, tu tranches.",
     "lead": "ClipFactory est un outil de clipping IA en français. Tu colles le lien d’une vidéo YouTube et tu reçois trois clips au plus, verticaux et sous-titrés{{#twoVersions}}, chacun en deux versions{{/twoVersions}}. Tu gardes ceux que tu posterais.",
     "start": true,
@@ -403,7 +403,7 @@
           {
             "h3": "Je peux retoucher le clip ?"
           },
-          "Pas dans ClipFactory, il n’y a pas d’éditeur. Dans CapCut ou Premiere, tu peux raccourcir le MP4 ou lui ajouter un son. Les sous-titres font partie de l’image : un nom mal écrit y reste.",
+          "{{#corrections}}Les mots, oui : tu corriges un sous-titre et le clip est refait. Les coupes, non : dans CapCut ou Premiere, tu peux raccourcir le MP4 ou lui ajouter un son.{{/corrections}}{{^corrections}}Pas dans ClipFactory, il n’y a pas d’éditeur. Dans CapCut ou Premiere, tu peux raccourcir le MP4 ou lui ajouter un son. Les sous-titres font partie de l’image : un nom mal écrit y reste.{{/corrections}}",
           {
             "h3": "Il poste à ma place ?"
           },

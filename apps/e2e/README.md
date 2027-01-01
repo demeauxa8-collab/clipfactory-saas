@@ -19,8 +19,8 @@ The test covers:
 cd apps/e2e
 npm install
 npx playwright install chromium
-BASE_URL=https://clipfactory.app \
-API_BASE_URL=https://api.clipfactory.app \
+BASE_URL=https://staging.example.com \
+API_BASE_URL=https://api.staging.example.com \
 E2E_EMAIL=smoke@example.com \
 E2E_YOUTUBE_URL=https://www.youtube.com/watch?v=REPLACE_WITH_SHORT_PUBLIC_VIDEO \
 MAILTRAP_API_TOKEN=... \
@@ -29,11 +29,14 @@ MAILTRAP_INBOX_ID=... \
 npm test
 ```
 
+There is no default address: the test signs in, and a forgotten variable would hand its session
+to somebody else's domain.
+
 For a quick manual run, you can paste one fresh Supabase magic link instead of
 configuring Mailtrap:
 
 ```bash
-E2E_MAGIC_LINK='https://clipfactory.app/auth/callback?...' npm test
+E2E_MAGIC_LINK='https://staging.example.com/auth/callback?...' npm test
 ```
 
 If the test account already has credits, skip Stripe Checkout:

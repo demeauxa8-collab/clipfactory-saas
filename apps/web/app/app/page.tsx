@@ -34,6 +34,7 @@ export default async function HomePage({ searchParams }: Props) {
     listCampaigns(),
     usualMinutes(),
   ]);
+  const pasted = pastedVideo(query.video);
   const running = page === 1 ? videos.filter((video) => RUNNING_STATUSES.has(video.status)) : [];
   // Sent together, the last of the list is the first to be made.
   const making = running.findLast((video) => video.status !== "queued") ?? running.at(-1);
@@ -44,14 +45,19 @@ export default async function HomePage({ searchParams }: Props) {
   const choosing = clips.some((clip) => isOpen(decisionOf(clip)));
   const form = (
     <LaunchForm
-      campaigns={campaigns.filter((campaign) => campaign.origin === "owner").map(({ id, name }) => ({ id, name }))}
+      campaigns={campaigns
+        .filter((campaign) => campaign.origin === "owner")
+        .map(({ id, name, posting_brief: brief }) => ({ id, name, brief }))}
       admission={account.admission}
       plan={account.starter}
       lastLook={videos[0]?.look}
+      lastCampaign={videos[0]?.campaign_id}
       minutes={minutes}
       quiet={choosing}
       compact={total > 0}
-      video={pastedVideo(query.video)}
+      video={pasted}
+      // Asked before the first video only.
+      trade={{ ...account.trade, ask: account.trade.ask && total === 0 && !refused }}
     />
   );
 
@@ -65,7 +71,14 @@ export default async function HomePage({ searchParams }: Props) {
           <>
             {/* What stops a launch is said above, with its button: no form that would only refuse. */}
             {making ? (
-              <VideoSlot video={making} others={running.length - 1} minutes={minutes} last={refused} />
+              <VideoSlot
+                video={making}
+                others={running.length - 1}
+                minutes={minutes}
+                writesTo={account.letters ? account.email : null}
+                last={refused}
+                waiting={pasted !== null}
+              />
             ) : refused || page > 1 ? null : (
               <div className="mb-10 rounded-xl border border-border bg-surface p-5 max-md:mb-8 max-md:p-4">{form}</div>
             )}

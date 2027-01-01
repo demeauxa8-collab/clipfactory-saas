@@ -47,9 +47,17 @@ With `DISK_CLEANING_ENABLED=true`, off by default, the worker makes room before
 that: under twice the floor it removes what finished videos left in its own
 folders (the closed list is `apps/worker/app/disk_room.py`), and nothing else.
 
-Delivered clips live in `STORAGE_LOCAL_DIR`. Keep at least 40 GB free. No
-automatic retention or backup is installed; connect an external disk and
-configure a backup before relying on this as the only copy. When the Mac or
+The database is copied every night at 4:30, once `nightly_backup.py install` has
+been run: see the first lines of `ops/macos/nightly_backup.py` for the commands,
+the way back included. Each copy is read to its end before it counts, and the
+doctor says when a night made none. Make one by hand just before a migration and
+one just after: a copy only goes back into the version of the base it came from.
+The copies hold the addresses of customers: they stay on this Mac, and each goes
+after 28 days, as the privacy page promises.
+
+Delivered clips live in `STORAGE_LOCAL_DIR`, and nothing copies them: keep at
+least 40 GB free, and copy that folder to an external disk before relying on
+this as the only one. When the Mac or
 home Internet is offline, clients cannot download clips. `yt-dlp` needs regular
 updates as YouTube changes.
 

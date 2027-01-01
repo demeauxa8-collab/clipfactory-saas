@@ -18,6 +18,8 @@ export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
+    // A server that answers nothing is an error to show, not a page that never comes.
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     throw new Error(`admin_api ${res.status} ${path}`);

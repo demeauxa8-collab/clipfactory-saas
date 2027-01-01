@@ -88,9 +88,9 @@ def test_local_storage_configuration_validation(tmp_path: Path, monkeypatch: pyt
     base = dict(
         _env_file=None,
         database_url="postgres://example", supabase_url="https://example.invalid",
-        supabase_service_role_key="x", supabase_jwt_secret="",
+        supabase_jwt_secret="",
         stripe_secret_key="x", stripe_webhook_secret="x", stripe_starter_price_id="x",
-        openai_api_key="x", anthropic_api_key="x", storage_backend="local",
+        storage_backend="local",
     )
     with pytest.raises(ValueError):
         Settings(**base, media_signing_secret="x" * 32)

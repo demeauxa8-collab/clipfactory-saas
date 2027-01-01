@@ -13,7 +13,7 @@ import { RUNNING_STATUSES } from "@/lib/job-status";
 import { describeWait, type JobWaiting } from "@/lib/job-wait";
 import { cn } from "@/lib/utils";
 import { isBehind, type Progress } from "@/lib/workspace/follow";
-import { phaseOf, PHASES, stepText } from "@/lib/workspace/progress";
+import { leaveNote, minutesSince, phaseOf, PHASES, stepText } from "@/lib/workspace/progress";
 
 const POLL_INTERVAL_MS = 5000;
 /** Behind another tab, only the title of this one is seen. */
@@ -22,7 +22,7 @@ const POLL_HIDDEN_MS = 30_000;
 const RETRY_INTERVAL_MS = 10000;
 
 type JobView = {
-  job: { id: string; status: string; current_step: string | null };
+  job: { id: string; status: string; current_step: string | null; started_at: string | null };
   clips: unknown[];
   waiting: JobWaiting | null;
 };
@@ -63,6 +63,7 @@ export function VideoProgress({
   shown,
   clipCount,
   minutes,
+  writesTo = null,
   then,
   bare = false,
 }: {
@@ -72,6 +73,8 @@ export function VideoProgress({
   clipCount: number;
   /** How long a video usually takes. */
   minutes: number | null;
+  /** Where an e-mail goes when it is over, for whoever closed the page. Null when none leaves. */
+  writesTo?: string | null;
   /** What comes after it. */
   then?: React.ReactNode;
   /** Part of a block that has its own frame. */
@@ -128,13 +131,12 @@ export function VideoProgress({
     : !ended && ready > 0
       ? t("monitor.readyClips", { count: ready, total: clipCount })
       : (stepText(step, t) ?? t(`monitor.phases.${phase}.description`));
+  const since = queued ? null : minutesSince(data?.job.started_at ?? null, Date.now());
   const note = error
     ? t(serverDown ? "monitor.footerDown" : error instanceof TypeError ? "monitor.footerOffline" : "ws.video.lost")
     : wait
-      ? `${wait.detail} ${t("monitor.footerQueued")}`
-      : minutes === null
-        ? t("ws.video.leave")
-        : t("ws.video.usual", { minutes });
+      ? `${wait.detail} ${t("monitor.footerQueued")} ${writesTo ? t("ws.video.written", { email: writesTo }) : ""}`
+      : leaveNote({ minutes, since, writesTo }, t);
 
   return (
     <section
@@ -149,7 +151,7 @@ export function VideoProgress({
           {now}
         </p>
         {queued ? (
-          <Button variant="outline" size="sm" onClick={() => void cancel()} disabled={canceling}>
+          <Button variant="outline" size="sm" onClick={() => void cancel()} inactive={canceling}>
             {t(canceling ? "monitor.canceling" : "monitor.cancel")}
           </Button>
         ) : missed ? (
@@ -170,7 +172,7 @@ export function VideoProgress({
               key={key}
               aria-current={state === "active" ? "step" : undefined}
               className={cn(
-                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l @max-[719px]:flex-col @max-[719px]:gap-1 @max-[719px]:px-0.5 @max-[719px]:text-[12px]",
+                "flex min-w-0 items-center gap-1.5 border-border px-4 py-2.5 text-[13px] not-first:border-l @max-[719px]:flex-col @max-[719px]:gap-1 @max-[719px]:px-0.5 @max-[719px]:text-[12px] @max-[340px]:tracking-tight",
                 bare && "@min-[720px]:first:pl-5",
                 state === "pending" && "text-muted-foreground",
                 state === "active" && "font-semibold text-primary shadow-[inset_0_-2px_0_var(--color-primary)]",
@@ -195,7 +197,7 @@ export function VideoProgress({
         <p
           role={error ? "status" : undefined}
           className={cn(
-            "border-t border-border py-2.5 text-[13px] leading-relaxed text-pretty",
+            "border-t border-border py-2.5 text-[13px] leading-relaxed text-pretty [overflow-wrap:anywhere]",
             side,
             error ? "bg-wait-soft" : "text-muted-foreground",
           )}

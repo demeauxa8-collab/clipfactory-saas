@@ -25,7 +25,7 @@ export function ClipList({
   decision: Decision;
 }) {
   const { t } = useI18n();
-  const posters = usePosters(clips.map((clip) => clip.id));
+  const posters = usePosters(clips);
   const rows = clips.map((clip) => ({ clip, ...(clip.id === current ? decision : decisionOf(clip)) }));
   const kept = rows.filter((row) => row.kept !== null).length;
   const open = rows.filter((row) => row.kept === null && !row.refused).length;

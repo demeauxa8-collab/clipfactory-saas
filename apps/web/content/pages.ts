@@ -54,10 +54,10 @@ export type SiteRouteKey = keyof typeof SITE_ROUTES;
 
 /** The day the facts of a product page were last read over. The page shows it, and the sitemap gives the same one. */
 export const PAGES_UPDATED = {
-  how: "2026-12-27",
-  who: "2026-12-31",
-  agencies: "2026-12-31",
-  clippers: "2026-12-31",
+  how: "2027-01-01",
+  who: "2027-01-01",
+  agencies: "2027-01-01",
+  clippers: "2027-01-01",
   pricing: "2026-12-27",
   compare: "2026-12-27",
   faq: "2026-12-27",

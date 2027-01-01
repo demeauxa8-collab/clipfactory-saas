@@ -1,6 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.BASE_URL ?? "https://clipfactory.app";
+// Always said by whoever runs it: the test signs in, and its session goes to these addresses.
+const baseURL = process.env.BASE_URL;
+if (!baseURL || !process.env.API_BASE_URL) {
+  throw new Error("Set BASE_URL and API_BASE_URL to the deployment under test.");
+}
 
 export default defineConfig({
   testDir: "./test",

@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     # Primary LLM stack (OpenRouter — text + vision deep + vision cheap)
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_http_referer: str = "https://clipfactory.app"
+    openrouter_http_referer: str = "https://www.clipsfactory.app"
     openrouter_app_name: str = "ClipFactory"
 
     # A dead or expired ID returns a 400 and the job silently falls through to
@@ -148,7 +148,7 @@ class Settings(BaseSettings):
     # (pipeline/moment_scout.py, montage_editor.py, clip_review.py). "v4" = the editor: a
     # campaign for each video, stories told in two versions, rendered from timelines
     # (pipeline/v4/).
-    selection_method: Literal["legacy", "editorial", "montage", "v4"] = "legacy"
+    selection_method: Literal["legacy", "editorial", "montage", "v4"] = "v4"
     # Montage method only; empty = the primary text model (viewer: the clip
     # judge's native-video model).
     montage_scout_model: str = ""
@@ -159,6 +159,9 @@ class Settings(BaseSettings):
     montage_viewer_model: str = ""
     # Second edits after watching, per clip asked for (0 = deliver the first).
     montage_retouches: int = Field(default=1, ge=0, le=2)
+    # Messages for the clients an account wants to win (app/prospecting). Empty: nobody asks for
+    # any, and their tables are never read. The API and the site hold the same setting.
+    prospects_for: str = ""
     # The editor (SELECTION_METHOD=v4, pipeline/v4/): who looks up the people of the video, who
     # reads, writes, cuts and judges, and who writes the first seconds.
     campaign_model: str = _locked("campaign")
@@ -170,6 +173,23 @@ class Settings(BaseSettings):
     # The beats it may lay under a clip, with their catalogue.json (pipeline/v4/music.py): licensed
     # files, kept out of this repository. No job reads this yet: a clip never has music.
     beats_dir: str = ""
+    # Whose clips keep what it takes to put a word right after delivery (pipeline/corrections.py):
+    # nobody's when empty, "everyone", or account ids separated by commas. The API and the site
+    # read the same setting.
+    corrections_for: str = ""
+
+    # ---------------- Letters ----------------
+
+    # The e-mail that says a video is over (letters.py). For whom: "everyone", or the ids of some
+    # accounts between commas. Empty, or without the key: nobody is written to. The site reads the
+    # same switch (LETTERS_FOR) before it promises a letter.
+    letters_for: str = ""
+    resend_api_key: str = ""
+    letters_from: str = "ClipFactory <clips@clipsfactory.app>"
+    letters_reply_to: str = ""
+    # Of the hundred e-mails a day of the free plan, the links people sign in with keep the rest.
+    letters_per_day: int = Field(default=40, ge=0)
+    site_url: str = "https://www.clipsfactory.app"
 
     # ---------------- App ----------------
 
@@ -188,6 +208,24 @@ class Settings(BaseSettings):
     cost_vision_cheap_cents_per_frame: float | None = None
     cost_vision_deep_cents_per_frame: float | None = None
     cost_text_cents_per_1k_tokens: float | None = None
+
+    def corrects_for(self, user_id: str) -> bool:
+        return self._includes(self.corrections_for, user_id)
+
+    @staticmethod
+    def _includes(selection: str, user_id: str) -> bool:
+        accounts = {account.strip() for account in selection.split(",")} - {""}
+        return bool(accounts & {"everyone", user_id})
+
+    @property
+    def writes_letters(self) -> bool:
+        return bool(self.letters_for.strip() and self.resend_api_key)
+
+    @property
+    def accounts_written_to(self) -> list[str] | None:
+        """None: every account."""
+        chosen = [name for name in map(str.strip, self.letters_for.split(",")) if name]
+        return None if "everyone" in chosen else chosen
 
     @property
     def needed_models(self) -> frozenset[str]:

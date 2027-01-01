@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import type { CampaignDemoCopy } from "@/content/article";
 import type { SiteLocale } from "@/content/pages";
-import { paidFrom, paidUntil, payout, placeToViews, stepViews, VIEWS, viewsToPlace, type Terms } from "@/lib/campaign";
+import { campaignResult, placeToViews, stepViews, VIEWS, viewsToPlace, type Terms } from "@/lib/campaign";
 
 import s from "./campaign-demo.module.css";
 import { NumberField } from "./fields";
@@ -33,15 +33,8 @@ export function CampaignDemo({ copy, locale }: { copy: CampaignDemoCopy; locale:
   };
 
   const complete = FIELDS.every((field) => terms[field] >= 0) && terms.rate > 0;
-  const from = paidFrom(terms);
-  const until = Math.max(from, paidUntil(terms));
-  const zone = views < from ? "under" : views > until ? "over" : "paid";
+  const { from, until, zone, verdict } = campaignResult(views, terms, copy.verdicts, locale);
   const sheet = copy.presets.find((item) => FIELDS.every((field) => item[field] === terms[field]));
-  const verdict = copy.verdicts[zone]
-    .replace("{views}", number(views))
-    .replace("{missing}", number(from - views))
-    .replace("{cap}", number(until))
-    .replace("{amount}", dollars(payout(views, terms)));
   const lit: [number, number] = complete ? [viewsToPlace(from), viewsToPlace(until)] : [0, 0];
 
   return (
@@ -67,6 +60,7 @@ export function CampaignDemo({ copy, locale }: { copy: CampaignDemoCopy; locale:
               key={field}
               label={copy.fields[field]}
               unit="$"
+              unitFirst={locale === "en"}
               step={field === "rate" ? 0.1 : 1}
               value={terms[field]}
               onChange={(value) => setTerms({ rate: terms.rate, min: terms.min, max: terms.max, [field]: value })}

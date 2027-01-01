@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { FilmIcon } from "lucide-react";
-import { youtubeId } from "@/lib/workspace/video";
+import { videoStill } from "@/lib/workspace/video";
 import { cn } from "@/lib/utils";
 
 /** YouTube answers a missing picture with this 120-pixel placeholder. */
@@ -86,10 +86,9 @@ export function Pile({
 
 /** YouTube's own thumbnail, fetched by the browser without saying where from. */
 export function VideoThumb({ source, className }: { source: string; className: string }) {
-  const id = youtubeId(source);
   return (
     <Thumb
-      src={id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null}
+      src={videoStill(source)}
       minWidth={YOUTUBE_PLACEHOLDER_WIDTH + 1}
       className={cn("aspect-video", className)}
     />

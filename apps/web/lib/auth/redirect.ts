@@ -15,11 +15,7 @@ export function safeProtectedPath(value?: unknown): string {
 
   try {
     const url = new URL(value, AUTH_REDIRECT_BASE);
-    const isProtectedPath =
-      url.pathname === "/app" ||
-      url.pathname.startsWith("/app/") ||
-      url.pathname === "/admin" ||
-      url.pathname.startsWith("/admin/");
+    const isProtectedPath = url.pathname === "/app" || url.pathname.startsWith("/app/");
 
     if (url.origin !== AUTH_REDIRECT_BASE || !isProtectedPath) {
       return "/app";

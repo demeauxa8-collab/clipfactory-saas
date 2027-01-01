@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -13,6 +13,7 @@ from pydantic import (
     Field,
     HttpUrl,
     StringConstraints,
+    model_validator,
 )
 
 JobStatus = Literal[
@@ -27,6 +28,26 @@ JobStatus = Literal[
 ]
 
 FeedbackKind = Literal["good", "bad"]
+
+
+def _storable(said: Any) -> Any:
+    """Without what PostgreSQL refuses to keep: a NUL, or the half of an emoji cut in two."""
+    if isinstance(said, str):
+        return said.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    if isinstance(said, list):
+        return [_storable(part) for part in said]
+    if isinstance(said, dict):
+        return {key: _storable(part) for key, part in said.items()}
+    return said
+
+
+class Written(BaseModel):
+    """What somebody wrote, and we keep."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def storable(cls, said: Any) -> Any:
+        return _storable(said)
 
 
 # =============================================================
@@ -55,7 +76,7 @@ AppTheme = Literal["blanc", "encre", "petrole", "montage"]
 
 
 class ThemeUpdate(BaseModel):
-    """The only field of a profile the app may write. Anything else is refused."""
+    """One field of a profile. Anything else is refused."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -66,6 +87,25 @@ class ThemeUpdate(BaseModel):
 
 class ThemeSaved(BaseModel):
     saved: bool
+
+
+class TradeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # unsaid: the question was seen. It never replaces an answer.
+    trade: Literal["creator", "agency", "clipper", "unsaid"]
+
+
+class Here(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language: Literal["fr", "en"]  # the one their pages are in: the letters follow it
+
+
+class Letters(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    wanted: bool
 
 
 class MeResponse(BaseModel):
@@ -107,7 +147,7 @@ def _at_most(letters: int) -> AfterValidator:
 FreeList = Annotated[list[str], _at_most(8000)]
 
 
-class CampaignCreate(BaseModel):
+class CampaignCreate(Written):
     name: str = Field(min_length=1, max_length=80)
     audience: str = Field(default="", max_length=400)
     niche: str = Field(default="", max_length=120)
@@ -141,11 +181,19 @@ class Campaign(BaseModel):
 Look = Literal["brut", "etiquettes", "surligne"]
 
 
+# The brief of the campaign a clipper clips for, as they pasted it. Left out: the one that campaign,
+# or the same video, had last time. Empty: none.
+PostingBrief = Annotated[
+    str, StringConstraints(strip_whitespace=True, max_length=6000), BeforeValidator(_storable)
+]
+
+
 class JobCreate(BaseModel):
-    campaign_id: str | None = None  # without one, the video gets its own
+    campaign_id: UUID | None = None  # without one, the video gets its own
     source_url: HttpUrl
     target_clip_count: int = Field(default=3, ge=1, le=3)
     look: Look | None = None  # without one, the worker takes its default
+    posting_brief: PostingBrief | None = None
 
 
 class JobOut(BaseModel):
@@ -193,7 +241,7 @@ class DossierPerson(BaseModel):
     facts: list[DossierFact] = Field(default_factory=list, max_length=5)
 
 
-class DossierChanges(BaseModel):
+class DossierChanges(Written):
     """What the owner of a video puts right in what was found about it. The limits are those of
     the worker (pipeline/v4/campaign.py); a field left out stays as it was."""
 
@@ -211,10 +259,11 @@ class DossierChanges(BaseModel):
 
 
 class SeriesCreate(BaseModel):
-    campaign_id: str | None = None
+    campaign_id: UUID | None = None
     source_urls: list[HttpUrl] = Field(min_length=2, max_length=5)
     target_clip_count: int = Field(default=3, ge=1, le=3)
     look: Look | None = None  # of every video of the series
+    posting_brief: PostingBrief | None = None  # of every video of the series
 
 
 class SeriesOut(BaseModel):
@@ -237,6 +286,7 @@ class ClipSegment(BaseModel):
     role: SegmentRole = "single"
     start: float
     end: float
+    at: float | None = None  # when it starts in the edit; none on a clip made before this was kept
     transcript_excerpt: str = ""
 
 
@@ -283,6 +333,25 @@ class ClipVersionChoice(BaseModel):
     version: int = Field(ge=1, le=VERSIONS_MAX)
 
 
+class WordEdit(BaseModel):
+    """One word a version writes: its number there, how the owner saw it, what it becomes
+    (nothing: it goes)."""
+
+    clip_id: UUID
+    version: int = Field(ge=1, le=VERSIONS_MAX)
+    word: int = Field(ge=0, le=5000)
+    was: str = Field(max_length=200)
+    becomes: Annotated[str, StringConstraints(max_length=200), BeforeValidator(_storable)]
+
+
+class WordEdits(BaseModel):
+    edits: list[WordEdit] = Field(min_length=1, max_length=500)
+
+
+class WordEditsTaken(BaseModel):
+    films: int  # made again
+
+
 class ClipDownloadUrl(BaseModel):
     url: str
     expires_in_seconds: int
@@ -326,7 +395,7 @@ class JobWithClips(BaseModel):
 # =============================================================
 
 
-class FeedbackCreate(BaseModel):
+class FeedbackCreate(Written):
     kind: FeedbackKind
     note: str | None = Field(default=None, max_length=500)
 
@@ -344,15 +413,8 @@ class Feedback(BaseModel):
 # =============================================================
 
 
-def _storable(said: object) -> object:
-    """Without what PostgreSQL refuses to keep: a NUL, or the half of an emoji cut in two."""
-    if isinstance(said, str):
-        return said.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
-    return said
-
-
-ShortWord = Annotated[str, StringConstraints(max_length=40), BeforeValidator(_storable)]
-ShownError = Annotated[str, StringConstraints(max_length=200), BeforeValidator(_storable)]
+ShortWord = Annotated[str, StringConstraints(max_length=40)]
+ShownError = Annotated[str, StringConstraints(max_length=200)]
 
 
 class ReportScene(BaseModel):
@@ -368,7 +430,7 @@ class ReportScene(BaseModel):
     version: ShortWord | None = None
 
 
-class ReportCreate(BaseModel):
+class ReportCreate(Written):
     """Something is wrong, said by a customer. Anything else is refused."""
 
     model_config = ConfigDict(extra="forbid")
@@ -376,13 +438,11 @@ class ReportCreate(BaseModel):
     message: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=3, max_length=2000),
-        BeforeValidator(_storable),
     ]
     # The path alone: what follows a "?" may open a session, and has no place here.
     page: Annotated[
         str,
         StringConstraints(pattern=r"^/[^?#\s]*$", max_length=200),
-        BeforeValidator(_storable),
     ]
     clip_id: UUID | None = None
     job_id: UUID | None = None
@@ -391,6 +451,123 @@ class ReportCreate(BaseModel):
 
 class ReportReceived(BaseModel):
     received: Literal[True] = True
+
+
+# =============================================================
+# Winning a client
+# =============================================================
+
+Network = Literal["instagram", "tiktok", "linkedin", "discord", "x", "email", "other"]
+
+
+def _one_line(said: object) -> object:
+    return " ".join(said.split()) if isinstance(said, str) else said
+
+
+# Words of the account, on one line, as the database can keep them.
+_Line = Annotated[str, BeforeValidator(_one_line), BeforeValidator(_storable)]
+NameOf = Annotated[_Line, StringConstraints(max_length=60)]
+OwnName = Annotated[_Line, StringConstraints(min_length=1, max_length=60)]
+Link = Annotated[_Line, StringConstraints(min_length=3, max_length=500)]
+Address = Annotated[
+    _Line, StringConstraints(max_length=200, pattern=r"^([^\s@/?&]+@[^\s@/?&]+\.[a-zA-Z]{2,})?$")
+]
+ShortSaid = Annotated[_Line, StringConstraints(max_length=200)]
+LongSaid = Annotated[_Line, StringConstraints(max_length=400)]
+Answered = Annotated[_Line, StringConstraints(max_length=800)]
+
+
+class ProspectCreate(BaseModel):
+    """Somebody to win: their profile, and one of their videos."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    profile: Link
+    video: Link
+
+
+class ProspectVideo(BaseModel):
+    """Another of their videos, when the first one gave no clip."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    video: Link
+
+
+class ProspectChange(BaseModel):
+    """What the account corrects. Left out: unchanged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: NameOf | None = None
+    close: bool | None = None
+    alone: bool | None = None  # nobody else speaks in the video: what is heard is theirs
+    true_thing: ShortSaid | None = None
+    clip_id: UUID | None = None  # another clip of the same video goes with the messages
+    network: Network | None = None
+    address: Address | None = None  # their e-mail, found on their channel; empty to forget it
+    state: Literal["open", "sent", "yes", "no"] | None = None
+
+
+class ProspectSent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    network: Network
+    today: date  # of the account: the day a reminder is due is theirs
+    letter_id: UUID | None = None  # the message that left, and which writing of it
+    at: Annotated[int, Field(ge=0, le=9)] = 0
+
+
+class ProspectOut(BaseModel):
+    id: str
+    job_id: str | None
+    profile: str
+    name: str
+    close: bool
+    alone: bool
+    true_thing: str
+    clip_id: str | None
+    network: Network
+    address: str
+    state: Literal["open", "sent", "yes", "no"]
+    sent_at: datetime | None
+    sent_count: int
+    remind_on: date | None
+
+
+class SenderIn(BaseModel):
+    """Who writes: said once, kept for every message."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: OwnName
+    does: ShortSaid = ""
+    offers: LongSaid = ""
+
+
+class LetterAsk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["first", "clip", "again", "reply"] = "first"
+    network: Network
+    wish: ShortSaid = ""
+    answer: Answered = ""  # what they said, for a reply
+
+
+class LetterAsked(BaseModel):
+    id: str
+
+
+class LetterEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at: Annotated[int, Field(ge=0, le=9)]
+    text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=3000),
+        BeforeValidator(_storable),
+    ]
+    subject: ShortSaid = ""
 
 
 # =============================================================

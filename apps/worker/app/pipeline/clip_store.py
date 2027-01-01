@@ -7,14 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 import asyncpg
 
 from ..models import JobContext
-from ..storage import upload_file
+from ..storage import delete_file, upload_file
 from .job_state import JobStateError
 from .poster import upload_poster
 
@@ -55,9 +55,23 @@ class StoredClip:
     bytes: int
 
 
+def _stem(ctx: JobContext, name: str) -> str:
+    return f"clips/{ctx.user_id}/{ctx.job_id}/{ctx.run_token}/{name}"
+
+
+async def discard_files(ctx: JobContext, name: str, log: Any) -> None:
+    """Only keys of this attempt's unpublished version, including a partial upload."""
+    stem = _stem(ctx, name)
+    for extension in (".mp4", ".manifest.json", ".jpg", ".preview.mp4"):
+        try:
+            await asyncio.to_thread(delete_file, stem + extension)
+        except Exception as exc:
+            log.warning("v4.cleanup_failed", version=name, error=type(exc).__name__)
+
+
 async def store_files(ctx: JobContext, name: str, clip: str, manifest: str) -> StoredClip:
     """``name``: of the clip among the ones of its attempt."""
-    stem = f"clips/{ctx.user_id}/{ctx.job_id}/{ctx.run_token}/{name}"
+    stem = _stem(ctx, name)
     size = await asyncio.to_thread(upload_file, clip, f"{stem}.mp4")
     manifest_key = f"{stem}.manifest.json"
     ctx.storage_bytes += size + await asyncio.to_thread(
@@ -87,6 +101,15 @@ class ClipVersion:
     bytes: int
     opens_on: str = ""  # how it begins, in a few words
     other_texts: list[str] = field(default_factory=list)  # that its top could wear as well
+    checks: list[dict[str, Any]] = field(default_factory=list)  # each rule of its campaign
+
+
+@dataclass(frozen=True)
+class Rushes:
+    """What a version is made again from once the video is gone (corrections.py)."""
+
+    key: str
+    words: list[dict[str, Any]]  # what it writes on its pictures (v4/respell.py)
 
 
 @dataclass(frozen=True)
@@ -97,11 +120,12 @@ class Clip:
     score_total: int | None = None
     score_breakdown: dict[str, int] = field(default_factory=dict)
     visual_summary: str | None = None
+    rushes: Mapping[int, Rushes] = field(default_factory=dict)  # by version, from 1
 
 
 async def insert_clip(pool: asyncpg.Pool, ctx: JobContext, clip: Clip) -> None:
     shown = clip.versions[0]
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():
         saved = await conn.fetchval(
             """
             insert into clips
@@ -139,5 +163,19 @@ async def insert_clip(pool: asyncpg.Pool, ctx: JobContext, clip: Clip) -> None:
             json.dumps([asdict(version) for version in clip.versions], ensure_ascii=False),
             ctx.run_token,
         )
-    if saved is None:
-        raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")
+        if saved is None:
+            raise JobStateError("job_ownership_lost", "Cannot publish a replaced attempt.")
+        for version, rushes in clip.rushes.items():
+            film = clip.versions[version - 1].r2_key
+            await conn.execute(
+                """insert into clip_words
+                     (clip_id, version, user_id, job_id, words, rushes_key, manifest_key)
+                   values ($1, $2, $3, $4, $5::jsonb, $6, $7)""",
+                saved,
+                version,
+                ctx.user_id,
+                ctx.job_id,
+                json.dumps(rushes.words, ensure_ascii=False),
+                rushes.key,
+                film.removesuffix(".mp4") + ".manifest.json",
+            )

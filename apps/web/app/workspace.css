@@ -2,7 +2,7 @@
 
 /* Signed-in app: shape, type and motion. Colours are in workspace-themes.css.
    Everything is scoped to pages that render
-   [data-app="workspace"]. /admin keeps globals.css. The public site, [data-site],
+   [data-app="workspace"]. The public site, [data-site],
    takes the same colours, face and corners: one house on both sides of the door.
    :has() on the root (not a class on the shell) lets dialogs portalled into
    <body> read the same tokens. */

@@ -22,7 +22,7 @@ from typing import Any
 from ...providers.base import ProviderError
 from . import cut as cutting
 from . import dress as dressing
-from . import duel, headline, ideas, music, opening, passages, scout, straight, timeline
+from . import duel, headline, ideas, music, opening, passages, rules, scout, straight, timeline
 from .asking import together, trusted
 from .cut import Cut
 from .dress import Dress
@@ -64,6 +64,8 @@ TITLE = Step("title", WRITE, "medium", 20_000)
 PICK = Step("pick", JUDGE, "medium", 6_000)
 MUSIC = Step("music", JUDGE, "medium", 6_000)
 DRESS = Step("dress", WRITE, max_tokens=20_000)
+READ_RULES = Step("read_rules", READ, "medium", 8_000)
+HOLD_RULES = Step("hold_rules", JUDGE, "medium", 10_000)
 
 Send = Callable[[Step, str, str, str], Awaitable[Any]]  # (step, system, text, about) -> its JSON
 
@@ -73,7 +75,9 @@ IDEAS_PER_STORY, MOST_IDEAS = 2, 8  # places that also get bolder ideas
 LETTERS = "abcdefgh"  # the scripts of one place; a writer who sends more is not read further
 SPARE_STORIES = 2
 VERSIONS = 2
+HEARD_SECONDS = 12.0  # of a place, kept with what its editor wrote about it
 OPENING_TRIES = CUT_TRIES = TITLE_TRIES = PICK_TRIES = DRESS_TRIES = 2
+UNPAID = 100.0  # taken from the strength of a clip whose length its campaign refuses
 
 
 class NothingToEdit(Exception):
@@ -107,6 +111,7 @@ class Desk:
     doubtful: Sequence[int] = ()  # words the transcription is unsure of
     beats: Mapping[str, music.Beat] = field(default_factory=dict)  # the music that may be laid
     look: str | None = None  # how the clips are written, when their owner chose it
+    rules: Sequence[rules.Rule] = ()  # of the campaign the clips are for, when it has a brief
     keep: Callable[[str, Any], None] = _forget  # the working papers, by name
     enter: Callable[[str], Awaitable[None]] = _unwatched  # told the name of each part it starts
     web: bool = False  # the writer may search the web
@@ -131,6 +136,14 @@ class Desk:
                 self.silences.append(exc)
                 self.keep(f"silence/{step.name}-{about or 'all'}", f"{exc.kind}: {exc}"[:300])
                 return None
+
+    def paid_first(
+        self, strength: Mapping[str, float], seconds: Mapping[str, float]
+    ) -> dict[str, float]:
+        """A clip whose length its campaign refuses comes after all the others, however strong:
+        it is only told when there is nothing else."""
+        low, high = rules.seconds_allowed(self.rules)
+        return {n: s if low <= seconds[n] <= high else s - UNPAID for n, s in strength.items()}
 
     async def judge(self, system: str, text: str) -> Any:
         return await self.ask(DUEL, system, text)
@@ -158,6 +171,7 @@ class Version:
     marks: Marks | None
     faces: list[Face]
     titles: list[str] = field(default_factory=list)  # texts for the top, the one it wears first
+    held: Mapping[int, rules.Verdict] = field(default_factory=dict)  # what was read of each rule
     beat: music.Beat | None = None
     dress: Dress | None = None
     timeline: dict[str, Any] = field(default_factory=dict)
@@ -170,6 +184,11 @@ class Version:
     @property
     def left_to_fix(self) -> list[str]:
         return self.dress.problems if self.dress else []
+
+    @property
+    def words(self) -> rules.Words:
+        top = self.titles[0] if self.titles else ""
+        return rules.Words(heard(self.cut.voice, self.cut.spelling), top)
 
     def record(self) -> dict[str, Any]:
         return {
@@ -201,6 +220,7 @@ async def edit(desk: Desk, *, stories: int, versions: int = VERSIONS) -> list[St
     scripts = await write(desk, places, stories=stories)
     await desk.enter("fight")
     strength = await fight(desk, scripts)
+    strength = desk.paid_first(strength, {n: scripts[n].voice.duration for n in strength})
     chosen = ideas.batch(scripts, strength, count=stories + SPARE_STORIES)
     desk.keep("chosen", [{"id": n, "strength": round(strength[n], 2)} for n in chosen])
     hands = dressing.deal(desk.m, {n: scripts[n].spans for n in chosen})
@@ -265,10 +285,23 @@ async def read(desk: Desk, *, stories: int) -> tuple[list[Moment], str]:
     )
     desk.keep("scenes", [scene.record() for scene in scenes])
     desk.keep("sorted", [{**p.record(), "strength": round(strength[p.id], 2)} for p in pieces])
-    desk.keep("places", [place.record() for place in places])
+    desk.keep("places", [_noted(place, m) for place in places])
     who = "\n".join(text for text in (desk.about, scout.who_speaks(scouted, m)) if text)
     desk.keep("who", who)
     return places, who
+
+
+def _noted(place: Moment, m: Material) -> dict[str, Any]:
+    """A place as its editor wrote it, with its time and its first words: whoever writes about the
+    video once the clip is made has neither the episode nor its clock."""
+    lines = m.units[place.first : place.last + 1]
+    start = lines[0].start
+    return {
+        **place.record(),
+        "at": start,
+        "until": lines[-1].end,
+        "heard": " ".join(line.text for line in lines if line.start < start + HEARD_SECONDS),
+    }
 
 
 async def _sorted(desk: Desk) -> tuple[list[passages.Passage], dict[str, float]]:
@@ -419,6 +452,7 @@ async def openings(
         clips["o0"] = opening.Opening("comme avant", idea, marks=marks)
     words = {k: ideas.text_of(o.idea) for k, o in clips.items()}
     power = (await duel.compare(words, desk.judge)).strengths() if len(words) > 1 else {}
+    power = desk.paid_first(power, {k: clips[k].idea.voice.duration for k in power})
     desk.keep(
         f"openings/{name}",
         {
@@ -481,6 +515,7 @@ async def present(desk: Desk, stories: Sequence[Sequence[Version]], *, who: str)
     places a name or a figure at the top may come from; the other is what is heard."""
     clips = [clip for versions in stories for clip in versions]
     await title(desk, stories, who=who)
+    await hold(desk, clips)
     await score(desk, clips)
     await together(*(dress(desk, clip) for clip in clips))
     for clip in clips:
@@ -574,6 +609,21 @@ async def _checked(
 
 def _groups(clips: Sequence[headline.Clip]) -> list[Sequence[headline.Clip]]:
     return [clips[i : i + headline.PER_CALL] for i in range(0, len(clips), headline.PER_CALL)]
+
+
+async def hold(desk: Desk, clips: Sequence[Version]) -> None:
+    """The clips against the rules of their campaign, for those one can judge by reading. Without
+    an answer the clipper is told to look for themselves."""
+    if not any(rule.kind == rules.CLIP for rule in desk.rules):
+        return
+    words = {clip.name: clip.words for clip in clips}
+    answer = await desk.ask(
+        HOLD_RULES, rules.judge_prompt(), rules.judge_request(desk.rules, words)
+    )
+    found = rules.judged(answer, words)
+    for clip in clips:
+        clip.held = found.get(clip.name, {})
+    desk.keep("rules", answer)
 
 
 async def score(desk: Desk, clips: Sequence[Version]) -> None:

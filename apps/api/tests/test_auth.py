@@ -105,10 +105,9 @@ async def test_the_others_are_answered_while_supabase_gives_its_keys(monkeypatch
 def test_a_shared_secret_cut_short_stops_the_api_and_says_what_to_do():
     """Half of it pasted: better a service that says so than one that signs nobody in."""
     others = dict.fromkeys((
-        "database_url", "supabase_url", "supabase_service_role_key", "openai_api_key",
-        "anthropic_api_key", "stripe_secret_key", "stripe_webhook_secret",
-        "stripe_starter_price_id", "r2_account_id", "r2_access_key_id", "r2_secret_access_key",
-        "r2_endpoint_url",
+        "database_url", "supabase_url", "stripe_secret_key",
+        "stripe_webhook_secret", "stripe_starter_price_id", "r2_account_id", "r2_access_key_id",
+        "r2_secret_access_key", "r2_endpoint_url",
     ), "filled")
     with pytest.raises(ValueError, match=r"13 characters.*copy it whole.*leave it") as stopped:
         Settings(_env_file=None, supabase_jwt_secret="half-a-secret", **others)

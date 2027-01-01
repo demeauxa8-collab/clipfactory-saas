@@ -102,7 +102,7 @@ The manual steps below remain as reference.
    - `R2_SECRET_ACCESS_KEY`
 3. Note the account ID (top-right of the dashboard) → `R2_ACCOUNT_ID`.
 4. Endpoint URL: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` → `R2_ENDPOINT_URL`.
-5. **CORS**: presigned URLs require none — the client never hits R2 directly for V1. Skip.
+5. **CORS**: allow `GET` from the site's origin. On an iPhone the page reads the film to hand it to the share sheet (`lib/clip-file.ts`). Files served by our own API (`STORAGE_BACKEND=local`) already carry the header.
 
 ## Step 4 — LLM keys (≈ 10 min)
 

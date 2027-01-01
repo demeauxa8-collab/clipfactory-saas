@@ -73,15 +73,15 @@ async def test_trial_limits_come_from_the_trial_plan(db_pool, account):
     user_id, _ = await trial_job(db_pool)
     async with db_pool.acquire() as conn:
         limits = await trial_plan_limits(conn, str(user_id))
-        assert dict(limits) == {"max_video_minutes": 15, "max_clips_per_video": 3}
+        assert dict(limits) == {"max_video_minutes": 30, "max_clips_per_video": 3}
         # A paying account (the shared fixture) has no trial row.
         assert await trial_plan_limits(conn, str(account[0])) is None
 
 
-async def test_trial_source_over_fifteen_minutes_fails_before_any_debit(
+async def test_a_trial_video_over_the_limit_fails_before_any_debit(
     db_pool, until_transcription
 ):
-    until_transcription.return_value = 15 * 60 + 30
+    until_transcription.return_value = 30 * 60 + 30
     user_id, job_id = await trial_job(db_pool)
     await runner.run_job(db_pool, job_id)
     async with db_pool.acquire() as conn:

@@ -46,13 +46,13 @@ export function UpgradeWall({
           <Button
             size="lg"
             variant={quiet ? "outline" : "default"}
-            className="aria-disabled:opacity-50 max-md:flex-1"
+            className="aria-disabled:opacity-50 max-md:flex-auto"
             onClick={() => void billing.checkout(plan.code)}
             aria-disabled={billing.off}
           >
             {billing.busy ? t("billing.plans.busy") : t("job.upgrade.cta")}
           </Button>
-          <ButtonLink href="/app/billing" size="lg" variant="ghost">
+          <ButtonLink href="/app/billing" size="lg" variant="ghost" className="max-md:flex-auto">
             {t("job.upgrade.secondary")}
           </ButtonLink>
         </div>

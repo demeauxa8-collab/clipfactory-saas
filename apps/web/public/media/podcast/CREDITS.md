@@ -39,3 +39,11 @@ app's theme picker.
 
 `../app/choisir-*.webp` are captures of the app itself, with an invented account and episode
 (`ops/local-app`): the clip page with two versions, and with one, on a computer and on a phone.
+
+`../app/sample-live.webp` and `../app/sample-clip-*.webp` are crops of `studio-host.jpg`, darkened,
+without a face, with an invented sentence written on them by the product: the invented live and
+the clip shown as an example in the prospect tool.
+
+`../app/prospect-fr-wide.webp`, `prospect-fr-phone.webp` and their English twins are pictures
+of the product itself. The two clips they show are crops of `studio-host.jpg` without the
+face, with invented sentences. Nolwa and Sohan do not exist.

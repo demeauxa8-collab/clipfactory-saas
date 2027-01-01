@@ -21,7 +21,7 @@ pytestmark = pytest.mark.asyncio
 @pytest.fixture
 def offline_pipeline(monkeypatch, tmp_path):
     settings = runner.get_settings().model_copy(
-        update={"worker_tmp_dir": str(tmp_path)}
+        update={"worker_tmp_dir": str(tmp_path), "selection_method": "legacy"}
     )
     monkeypatch.setattr(runner, "get_settings", lambda: settings)
     monkeypatch.setattr(
@@ -552,7 +552,7 @@ async def test_transcription_failure_has_its_own_code_and_refunds(
         )
     assert (job["status"], job["error_code"], job["failed_step"]) == (
         "failed", "transcription_failed", "transcribe")
-    assert "http_503" in job["error_message"]
+    nothing_internal_in(job["error_message"])
     assert job["credits_charged"] == 0
     assert sorted(r["reason"] for r in ledger) == ["job_debit", "job_refund"]
     assert sum(r["delta"] for r in ledger) == 0

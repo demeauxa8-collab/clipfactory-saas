@@ -7,10 +7,11 @@ import { PageHeader } from "@/components/workspace/shell";
 import { SourceLink } from "@/components/workspace/source-link";
 import { VideoThumb } from "@/components/workspace/thumb";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
+import { VideoBrief } from "@/components/workspace/video-brief";
 import { VideoDossier } from "@/components/workspace/video-dossier";
 import { VideoFailure } from "@/components/workspace/video-failure";
 import { VideoProgress } from "@/components/workspace/video-progress";
-import { formatLength, formatRelative } from "@/lib/i18n/format";
+import { formatLength, formatRelative, inOneLine } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import { fellShort } from "@/lib/job-failure";
 import { RUNNING_STATUSES } from "@/lib/job-status";
@@ -65,10 +66,24 @@ export default async function VideoPage({ params }: Props) {
       />
       <Page
         aside={
-          video.dossier ? (
-            <VideoDossier videoId={video.id} found={video.dossier} />
-          ) : running ? (
-            <p className="text-[14px] leading-relaxed text-muted-foreground">{t("ws.dossier.waiting")}</p>
+          video.posting_brief || video.dossier || running ? (
+            <div className="space-y-10">
+              {video.posting_brief ? (
+                <VideoBrief
+                  videoId={video.id}
+                  brief={video.posting_brief}
+                  rules={video.posting_rules}
+                  running={running}
+                  clips={clips.length}
+                  t={t}
+                />
+              ) : null}
+              {video.dossier ? (
+                <VideoDossier videoId={video.id} found={video.dossier} />
+              ) : running ? (
+                <p className="text-[14px] leading-relaxed text-muted-foreground">{t("ws.dossier.waiting")}</p>
+              ) : null}
+            </div>
           ) : undefined
         }
       >
@@ -78,13 +93,11 @@ export default async function VideoPage({ params }: Props) {
           status={video.status === "completed" ? null : <VideoStatus status={running ? phaseOf(video.status, video.current_step) : video.status} t={t} />}
           meta={
             <>
-              {[
+              {inOneLine([
                 t("ws.video.launched", { when: formatRelative(video.queued_at, locale) }),
                 video.source_channel,
                 video.duration_seconds ? formatLength(Number(video.duration_seconds)) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              ])}
               <span className="block">
                 <SourceLink url={sourceUrlAt(video.source_url)} label={source} />
               </span>
@@ -109,6 +122,7 @@ export default async function VideoPage({ params }: Props) {
                 shown={{ status: video.status, step: video.current_step, ready: clips.length }}
                 clipCount={video.target_clip_count}
                 minutes={minutes}
+                writesTo={account.letters ? account.email : null}
               />
             ) : (
               <VideoFailure video={video} admission={account.admission} plan={account.starter} busy={other !== null} />

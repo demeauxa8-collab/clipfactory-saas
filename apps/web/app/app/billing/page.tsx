@@ -2,8 +2,10 @@ import { Page } from "@/components/workspace/page";
 import { PageHeader } from "@/components/workspace/shell";
 import { getI18n } from "@/lib/i18n/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireAccount } from "@/lib/workspace/account";
 import { BillingContent } from "./billing-content";
 import type { LiveSubscription, PlanRow, TrialRow } from "./billing-state";
+import { Letters } from "./letters";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -17,8 +19,9 @@ export default async function BillingPage({
 }) {
   const { status } = await searchParams;
   const supabase = await createSupabaseServerClient();
-  const [i18n, live, history, plans, trial, balance, profile] = await Promise.all([
+  const [i18n, account, live, history, plans, trial, balance, profile] = await Promise.all([
     getI18n(),
+    requireAccount(),
     supabase
       .from("subscriptions")
       .select("plan_code, status, current_period_end, cancel_at_period_end")
@@ -63,6 +66,9 @@ export default async function BillingPage({
         live.error || history.error || plans.error || trial.error || balance.error || profile.error,
       )}
     />
+        {account.letters !== null && account.email ? (
+          <Letters email={account.email} wanted={account.letters} />
+        ) : null}
       </Page>
     </>
   );

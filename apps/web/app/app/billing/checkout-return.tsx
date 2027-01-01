@@ -3,10 +3,11 @@
 import * as React from "react";
 import { syncBilling } from "@/components/product/stripe-refresh";
 import { ButtonLink, Notice } from "@/components/workspace/parts";
+import { WayOut } from "@/components/workspace/problem";
 import { useCatchUp } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
 import { apiFetch } from "@/lib/api";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { SITE } from "@/lib/site";
 
@@ -26,7 +27,7 @@ type Me = {
 type ReturnState =
   | { kind: "pending" }
   | { kind: "active"; planCode: string; balance: number }
-  | { kind: "timeout"; lastError: string | null };
+  | { kind: "timeout"; lastError: DescribedError | null };
 
 export function CheckoutReturn({
   initiallyActive,
@@ -49,7 +50,7 @@ export function CheckoutReturn({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController();
     const deadline = Date.now() + LATE_AFTER_MS;
-    let lastError: string | null = null;
+    let lastError: DescribedError | null = null;
     let synced = alreadyActive.current;
 
     async function check() {
@@ -71,7 +72,7 @@ export function CheckoutReturn({
         // One failed poll is not an answer: keep asking, and past the deadline
         // say what went wrong last.
         if (controller.signal.aborted) return;
-        lastError = describeApiError(error, t).message;
+        lastError = describeApiError(error, t);
       }
       if (cancelled) return;
       const late = Date.now() >= deadline;
@@ -136,7 +137,11 @@ export function CheckoutReturn({
         }
       >
         <p>{t("billing.checkoutReturn.timeoutBody")}</p>
-        {state.lastError ? <p>{state.lastError}</p> : null}
+        {state.lastError ? (
+          <p>
+            {state.lastError.message} <WayOut error={state.lastError} />
+          </p>
+        ) : null}
       </Notice>
     );
   }

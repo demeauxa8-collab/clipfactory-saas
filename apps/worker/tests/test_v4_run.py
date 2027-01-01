@@ -10,7 +10,7 @@ from v4_story import material
 
 from app.pipeline.tracks import looks
 from app.pipeline.v4 import dress as dressing
-from app.pipeline.v4 import headline, ideas, music, opening, run, timeline
+from app.pipeline.v4 import headline, ideas, music, opening, rules, run, timeline
 from app.pipeline.v4.asking import TRUST
 from app.pipeline.v4.door import Away
 from app.providers.base import ProviderError
@@ -211,6 +211,61 @@ def test_no_answer_is_cut_short_even_if_all_of_it_is_thinking(name):
     assert step.max_tokens * for_thinking >= LONGEST[name]
 
 
+class Paid(Model):
+    """Its clips are for a campaign: a reader holds them to the rules of its brief."""
+
+    def hold_rules(self, text):
+        asked = _data(text)
+        return {"clips": [
+            {"id": clip["id"], "regles": [
+                {"n": int(n), "verdict": "non" if "patron" in clip["on_entend"] else "oui",
+                 "mots": "patron" if "patron" in clip["on_entend"] else None}
+                for n in asked["regles"]
+            ]}
+            for clip in asked["clips"]
+        ]}
+
+
+HELD = [rules.Rule("30 s max", rules.LENGTH, None, 30), rules.Rule("No bosses", rules.CLIP)]
+
+
+def test_every_clip_of_a_campaign_is_read_against_its_rules_in_one_question():
+    model = Paid()
+    told, papers = edited(model, stories=3, rules=HELD)
+    clips = [clip for story in told for clip in story.versions]
+    assert [step for step, _ in model.asked].count("hold_rules") == 1
+    assert len(clips) == 6 and papers["rules"]
+    for clip in clips:
+        wrong = "patron" in clip.words.heard
+        expected = rules.Verdict("broken", "patron") if wrong else rules.Verdict("kept")
+        assert clip.held == {2: expected}
+        assert clip.words.top == clip.titles[0]
+
+
+def test_without_a_rule_to_read_nobody_is_asked_anything_more():
+    for held in ([], HELD[:1]):
+        model = Paid()
+        told, papers = edited(model, rules=held)
+        assert "hold_rules" not in dict(model.asked) and "rules" not in papers
+        assert not any(clip.held for story in told for clip in story.versions)
+
+
+def test_rules_nobody_could_read_cost_no_clip():
+    told, _ = edited(Paid(silent={"hold_rules"}), rules=HELD)
+    assert len(told) == 2 and not any(clip.held for story in told for clip in story.versions)
+
+
+def test_a_length_the_campaign_refuses_comes_after_every_other():
+    """The bolder ideas say four sentences, the plain cuts seven: the judge prefers the longer."""
+    free, _ = edited(Model(), stories=1)
+    long = free[0].idea.voice.duration
+    held, _ = edited(Model(), stories=1, rules=[rules.Rule("…", rules.LENGTH, None, long - 2)])
+    assert held[0].idea.voice.duration < long - 2
+    # nothing else to tell: a clip its campaign refuses is better than none
+    [told], _ = edited(Model(), stories=1, rules=[rules.Rule("…", rules.LENGTH, None, 1)])
+    assert told.versions and told.idea.voice.duration == long
+
+
 def test_an_episode_becomes_stories_with_two_versions_each():
     told, papers = edited(Model())
     assert len(told) == 2
@@ -223,6 +278,10 @@ def test_an_episode_becomes_stories_with_two_versions_each():
             assert version.record()["opens_on"].startswith("début")
     assert {"places", "scripts", "duels", "chosen"} <= set(papers)
     assert sum(name.startswith("timeline/") for name in papers) == 4
+    for place in papers["places"]:  # with its time and its first words, for whoever has no clock
+        assert place["at"] < place["until"] and place["scene"]
+        first = M.units[int(place["from"][1:]) - 1]
+        assert place["at"] == first.start and place["heard"].startswith(first.text)
 
 
 BEAT = music.Beat("dur", "/m/dur.mp3", "ose", 140.0, (16.0,))

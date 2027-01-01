@@ -87,7 +87,7 @@
     "limits": [
       {
         "title": "No built-in editor",
-        "body": "To retouch a clip, open the MP4 in your own editing tool."
+        "body": "{{#corrections}}A misspelt word can be fixed here. {{/corrections}}To {{#corrections}}change a cut{{/corrections}}{{^corrections}}retouch a clip{{/corrections}}, open the MP4 in your own editing tool."
       },
       {
         "title": "YouTube only",
@@ -125,7 +125,7 @@
           "What you correct once is kept for your next videos."
         ],
         "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
-        "read": "To make your first clips by hand: [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). To hire someone instead: [podcast clipping agency, freelancer or tool](/guides/podcast-clipping-agency)."
+        "read": "To make your first clips by hand, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). Before you hire a [podcast clipping agency](/guides/podcast-clipping-agency), check what its quote covers and who posts the clips."
       },
       {
         "id": "agencies",
@@ -134,12 +134,12 @@
         "titleB": "One brief for each.",
         "body": "Write one brief per campaign, with its audience, its tone and its no-go list: ClipFactory picks the moments with those lines in front of it. Your team reviews finished clips instead of starting from the whole video.",
         "points": [
+          "{{#prospects}}A clip of their video and the message that goes with it, to win the next client.{{/prospects}}{{^prospects}}No weak clip added to make up the number.{{/prospects}}",
           "One brief per campaign, kept from one video to the next.",
-          "{{#twoVersions}}Two versions of each clip to show the client.{{/twoVersions}}",
-          "No weak clip added to make up the number."
+          "{{#twoVersions}}Two versions of each clip to show the client.{{/twoVersions}}"
         ],
         "limit": "Good to know: videos are made one after the other, and there is no team space yet.",
-        "read": "[A brief, and what every line changes](/en/agencies): the page for your agency. To write yours: [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
+        "read": "{{#prospects}}[Win a client, then keep to their brief](/en/agencies){{/prospects}}{{^prospects}}[A brief, and what every line changes](/en/agencies){{/prospects}}: the page for your agency. To write yours: [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
       },
       {
         "id": "clippers",
@@ -148,7 +148,7 @@
         "titleB": "Every hour counts.",
         "body": "Every campaign has its rules: the subject, the tone, what must never be shown. Put them in the brief, and ClipFactory looks for moments that respect them. You spend your evening choosing and posting, not digging through hours of video.",
         "points": [
-          "The campaign’s rules guide the pick.",
+          "{{#briefChecks}}Paste the campaign’s brief: under each version, the rules it keeps and the ones it breaks.{{/briefChecks}}{{^briefChecks}}The campaign’s rules guide the pick.{{/briefChecks}}",
           "{{#twoVersions}}Two openings per clip, so you can keep the stronger one.{{/twoVersions}}",
           "On a paid plan, files with no watermark, ready for TikTok, Reels and Shorts."
         ],
@@ -160,12 +160,47 @@
   "agencies": {
     "meta": {
       "title": "Software for clipping agencies: one brief per client",
-      "description": "One brief per client, finished and captioned clips to review: what ClipFactory changes for a clipping agency, and what it does not do yet."
+      "description": "{{#prospects}}Win a client with a clip of their own video, then keep to their brief{{/prospects}}{{^prospects}}One brief per client, finished and captioned clips to review{{/prospects}}: what ClipFactory changes for a clipping agency, and what it does not do yet."
     },
     "titleA": "Say yes to the next client.",
     "titleB": "Without hiring.",
-    "lead": "Today, one more client means one more editor. With ClipFactory, your team pastes the video, gives the brief, and gets up to three clips, edited and captioned. They keep the good ones.",
+    "lead": "{{#prospects}}Today, one more client means one more editor. With ClipFactory, you win them with a clip of their own video, then your team follows their brief and gets up to three clips per video, edited and captioned. They keep the good ones.{{/prospects}}{{^prospects}}Today, one more client means one more editor. With ClipFactory, your team pastes the video, gives the brief, and gets up to three clips, edited and captioned. They keep the good ones.{{/prospects}}",
     "photoAlt": "On a black set, two people talk face to face, a microphone in front of each, under two tube lights.",
+    "win": {
+      "if": "prospects",
+      "titleA": "Win a client",
+      "titleB": "with a clip of their own video.",
+      "screen": {
+        "name": "prospect-en",
+        "alt": "The Prospects screen of ClipFactory: on the left, the clip made for Nolwa. On the right, the notification Nolwa will see on their phone, then the whole message, with the button “Copy and open TikTok”.",
+        "caption": "Their clip, and the message ready to go. Nolwa and Sohan are invented."
+      },
+      "steps": [
+        {
+          "title": "Paste their profile and one of their videos",
+          "body": "A channel, a streamer, a podcast you want as a client. We find their best moment and turn it into a vertical, captioned clip{{#twoVersions}}, in two versions{{/twoVersions}}.",
+          "points": [
+            "One clip per person, counted on your plan."
+          ]
+        },
+        {
+          "title": "Send the message, already written",
+          "body": "It talks about one precise moment of their video, down to the minute. Nobody takes that for a copy-paste.",
+          "points": [
+            "You see the notification the way their phone will show it.",
+            "Nothing leaves by itself: you read it, change a word, send it."
+          ]
+        },
+        {
+          "title": "They answer? Yours is ready",
+          "body": "Paste what they wrote, and the next message is there, with what your agency offers.",
+          "points": [
+            "No answer? One follow-up, only one, where the network allows it.",
+            "They say no? One click, and nothing more is written for them."
+          ]
+        }
+      ]
+    },
     "briefTitleA": "Your client asks for this.",
     "briefTitleB": "Here is what we look for.",
     "brief": {
@@ -204,6 +239,7 @@
         "title": "One brief per client, written once",
         "body": "The goal, the tone, the off-limits topics, the hooks they like: they stay with their campaign and serve every video. The client changes their mind? Open a new campaign.",
         "points": [
+          "{{#briefChecks}}Under each version: the rules it keeps, the ones it breaks, the ones to check yourself.{{/briefChecks}}",
           "As many campaigns as you have clients.",
           "{{starterVideos}} videos pasted at once on Starter."
         ]
@@ -237,8 +273,8 @@
         "body": "No separate logins or roles yet."
       },
       {
-        "title": "No touch-ups in the tool",
-        "body": "Somebody reviews before it goes out: a mistake in a caption cannot be fixed inside ClipFactory yet."
+        "title": "{{#corrections}}A word can be fixed, the edit cannot{{/corrections}}{{^corrections}}No touch-ups in the tool{{/corrections}}",
+        "body": "{{#corrections}}A mistake in a caption: change the word and the clip is made again, at no cost in clips, for 30 days. For cuts and framing, open the MP4 in your own editing tool.{{/corrections}}{{^corrections}}Somebody reviews before it goes out: a mistake in a caption cannot be fixed inside ClipFactory yet.{{/corrections}}"
       },
       {
         "title": "YouTube only",
@@ -246,7 +282,7 @@
       },
       {
         "title": "Your client’s permission",
-        "body": "They hold the rights to their video. Ask before you clip it, in writing."
+        "body": "{{#prospects}}They hold the rights to their video. The clip made to reach them is a present: give it, don’t post it. Before publishing, get their permission in writing.{{/prospects}}{{^prospects}}They hold the rights to their video. Ask before you clip it, in writing.{{/prospects}}"
       }
     ]
   },
@@ -266,8 +302,10 @@
     "chapters": [
       {
         "title": "Give the rules",
-        "body": "What the campaign wants, what it forbids: sum it up in the brief. The moments are picked with it.",
+        "body": "{{#briefChecks}}Paste the campaign’s brief as it is. ClipFactory reads its rules, picks the moments with them, and checks every version.{{/briefChecks}}{{^briefChecks}}What the campaign wants, what it forbids: sum it up in the brief. The moments are picked with it.{{/briefChecks}}",
         "points": [
+          "{{#briefChecks}}Under each version: kept, broken, or to check yourself. A clip that is too short shows before you post, not after the refusal.{{/briefChecks}}",
+          "{{#briefChecks}}The caption comes with the hashtags and the mention they ask for.{{/briefChecks}}",
           "Read again before you post: the campaign has the last word."
         ]
       },
@@ -559,7 +597,7 @@
           {
             "id": "versions",
             "q": "{{#twoVersions}}Why two versions of every clip?{{/twoVersions}}",
-            "a": "Because a clip is often won or lost on its opening, and you know your audience better than we do. It is the same story, with two openings and two lines on top. Keep the one you would post, or neither."
+            "a": "Because a clip is often won or lost on its opening, and you know your audience better than we do. It is the same story, with two openings and two lines on top. Keep the one you would post, or neither. If the second fails our checks, you get only one."
           },
           {
             "id": "count",
@@ -579,7 +617,7 @@
           {
             "id": "edit",
             "q": "Can I edit a clip?",
-            "a": "Not inside ClipFactory yet. In your own editing tool, you can shorten the MP4 or add a sound; the captions are part of the picture. To check the framing yourself, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
+            "a": "{{#corrections}}The words, yes, for 30 days: you put them right, the clip is made again, and nothing is counted. The cuts, no: in your own editing tool, you can shorten the MP4 or add a sound.{{/corrections}}{{^corrections}}Not inside ClipFactory yet. In your own editing tool, you can shorten the MP4 or add a sound; the captions are part of the picture.{{/corrections}} To check the framing yourself, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts)."
           }
         ]
       },

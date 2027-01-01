@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
-const API_BASE_URL = process.env.API_BASE_URL ?? "https://api.clipfactory.app";
+const API_BASE_URL = process.env.API_BASE_URL ?? "";
 const SMOKE_EMAIL = process.env.E2E_EMAIL ?? "";
 const MAGIC_LINK = process.env.E2E_MAGIC_LINK ?? "";
 const MAILTRAP_API_TOKEN = process.env.MAILTRAP_API_TOKEN ?? "";

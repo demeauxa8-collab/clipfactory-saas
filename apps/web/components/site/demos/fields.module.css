@@ -24,6 +24,10 @@
   transition: border-color 140ms ease-out;
 }
 
+.box[data-unit-first] {
+  padding: 0 0 0 16px;
+}
+
 .box:hover {
   border-color: var(--color-foreground);
 }
@@ -45,6 +49,10 @@
   font-weight: 600;
   text-align: right;
   appearance: textfield;
+}
+
+.box[data-unit-first] input {
+  padding: 0 16px 0 0;
 }
 
 .box input:focus {

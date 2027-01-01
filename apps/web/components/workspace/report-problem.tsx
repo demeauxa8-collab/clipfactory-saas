@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { CheckIcon } from "lucide-react";
+import { WayOut } from "@/components/workspace/problem";
 import { Button } from "@/components/workspace/ui/button";
 import {
   Dialog,
@@ -13,7 +14,7 @@ import {
 } from "@/components/workspace/ui/dialog";
 import { Textarea } from "@/components/workspace/ui/input";
 import { useReport } from "@/components/workspace/use-report";
-import { describeApiError } from "@/lib/api-errors";
+import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
 import { SITE } from "@/lib/site";
 import { REPORT_MAX, saysSomething, type ReportSubject } from "@/lib/workspace/report";
@@ -25,14 +26,23 @@ const COUNT_FROM = 200;
 let draft = "";
 
 /** "This does not work", from wherever it is seen. The button is the child. */
-export function ReportProblem({ subject = {}, children }: { subject?: ReportSubject; children: React.ReactElement }) {
+export function ReportProblem({
+  subject = {},
+  ofBrief = false,
+  children,
+}: {
+  subject?: ReportSubject;
+  /** We misread a rule of their campaign: the window asks which one. */
+  ofBrief?: boolean;
+  children: React.ReactElement;
+}) {
   const { t } = useI18n();
   const report = useReport();
   const id = React.useId();
   const field = React.useRef<HTMLTextAreaElement>(null);
   const [message, setMessage] = React.useState("");
   const [status, setStatus] = React.useState<"writing" | "sending" | "sent">("writing");
-  const [problem, setProblem] = React.useState<{ text: string; ofMessage: boolean } | null>(null);
+  const [problem, setProblem] = React.useState<(DescribedError & { ofMessage: boolean }) | null>(null);
 
   function write(next: string) {
     draft = next;
@@ -44,7 +54,7 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
     event.preventDefault();
     if (status === "sending") return;
     if (!saysSomething(message)) {
-      setProblem({ text: t("ws.report.empty"), ofMessage: true });
+      setProblem({ message: t("ws.report.empty"), ofMessage: true });
       field.current?.focus();
       return;
     }
@@ -55,7 +65,7 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
       write("");
       setStatus("sent");
     } catch (caught) {
-      setProblem({ text: describeApiError(caught, t).message, ofMessage: false });
+      setProblem({ ...describeApiError(caught, t), ofMessage: false });
       setStatus("writing");
     }
   }
@@ -85,10 +95,10 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
           </div>
         ) : (
           <form onSubmit={send} noValidate>
-            <DialogTitle>{t("ws.report.title")}</DialogTitle>
+            <DialogTitle>{t(ofBrief ? "ws.report.brief" : "ws.report.title")}</DialogTitle>
             <div className="mt-4 mb-1.5 flex items-baseline justify-between gap-3">
               <label htmlFor={id} className="text-[14px] font-medium">
-                {t("ws.report.label")}
+                {t(ofBrief ? "ws.report.briefLabel" : "ws.report.label")}
               </label>
               {REPORT_MAX - message.length <= COUNT_FROM ? (
                 <span className="text-[13px] text-muted-foreground tabular-nums">
@@ -103,7 +113,7 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
               onChange={(event) => write(event.target.value)}
               // What was kept goes on where it stopped.
               onFocus={({ currentTarget: { value }, currentTarget }) => currentTarget.setSelectionRange(value.length, value.length)}
-              placeholder={t("ws.report.example")}
+              placeholder={t(ofBrief ? "ws.report.briefExample" : "ws.report.example")}
               maxLength={REPORT_MAX}
               readOnly={status === "sending"}
               aria-invalid={problem?.ofMessage || undefined}
@@ -112,12 +122,12 @@ export function ReportProblem({ subject = {}, children }: { subject?: ReportSubj
             />
             {problem ? (
               <p id={`${id}-problem`} role="alert" className="mt-2 text-[13px] leading-relaxed text-destructive">
-                {problem.text}
+                {problem.message} <WayOut error={problem} />
               </p>
             ) : null}
             <DialogDescription className="mt-2 text-[13px]">{t("ws.report.joined")}</DialogDescription>
             {/* Never `disabled`: the focus would leave the window, and a failed send needs a second press. */}
-            <Button type="submit" aria-disabled={status === "sending"} className="mt-5 aria-disabled:opacity-50 max-md:w-full">
+            <Button type="submit" inactive={status === "sending"} className="mt-5 max-md:w-full">
               {t(status === "sending" ? "ws.report.sending" : "ws.report.send")}
             </Button>
           </form>

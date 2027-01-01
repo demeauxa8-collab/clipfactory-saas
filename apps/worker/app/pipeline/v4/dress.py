@@ -688,8 +688,10 @@ def _notes(payload: dict[str, Any], voice: Voice, problems: list[str]) -> list[N
                 f"L'indication « {text} » est trop longue : {NOTE_CHARS} caractères au plus."
             )
             continue
-        b = b if b is not None and b > a + 0.5 else a + 1.4
-        notes.append(Note(a, min(b, a + 3.0, voice.duration), f"*{text}*"))
+        b = min(b if b is not None and b > a + 0.5 else a + 1.4, a + 3.0, voice.duration)
+        if any(a < note.until and note.at < b for note in notes):
+            continue  # they are all written at the same place
+        notes.append(Note(a, b, f"*{text}*"))
     return notes[:MAX_NOTES]
 
 

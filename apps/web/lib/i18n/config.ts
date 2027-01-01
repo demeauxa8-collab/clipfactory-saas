@@ -29,8 +29,13 @@ export function resolveLocale({
 
 /** Guides share /guides/ whatever their language. Named here so that the middleware does not load their texts. */
 const ENGLISH_GUIDES = [
+  "find-twitch-vod-highlights",
+  "how-clipping-campaigns-work",
+  "how-many-shorts-per-day",
+  "how-to-become-a-clipper",
   "podcast-clipping-agency",
   "podcast-clips-for-social-media",
+  "twitch-clips-to-tiktok",
   "video-clipping-campaign-brief",
   "youtube-video-to-shorts",
 ];
@@ -39,7 +44,7 @@ const ENGLISH_GUIDES = [
 export function localeOfPage(path: string): Locale | null {
   const [, section = "", slug = ""] = path.split("/");
   if (section === "en" || (section === "guides" && ENGLISH_GUIDES.includes(slug))) return "en";
-  return ["app", "admin", "auth", "login"].includes(section) ? null : "fr";
+  return ["app", "auth", "login"].includes(section) ? null : "fr";
 }
 
 /** Accept-Language tags, most preferred first (q weights, then header order). */

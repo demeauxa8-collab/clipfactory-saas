@@ -43,3 +43,9 @@ export function sourceUrlAt(source: string, seconds?: number): string | null {
   }
   return /^https?:\/\//.test(source) ? source : null;
 }
+
+/** A still of the video, as YouTube serves it: small, and there for every video. */
+export function videoStill(source: string): string | null {
+  const id = youtubeId(source);
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null;
+}

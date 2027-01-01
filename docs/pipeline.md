@@ -372,6 +372,7 @@ Colonnes dans `jobs` (déjà créées en migration 0002 + ajouts 0003) :
 - Pipeline story sur vidéo 30 min : cible totale **< 8 minutes wall-time** (transcription dominant)
 - Source téléchargée : supprimée avec le dossier de travail à la fin de chaque tentative (livrée ou échouée), sauf `KEEP_SOURCES=true` (déplacée dans `KEPT_SOURCES_DIR`)
 - Clips livrés : gardés, rien ne les efface automatiquement
+- Mots d'un clip livré (`CORRECTIONS_FOR`, fermé par défaut) : les passages de la source dont le clip est fait sont copiés sans réencodage sous `rushes/` et gardés 30 jours. Une correction refait le clip à partir d'eux et de sa timeline (`corrections.py`), un à la fois, sans appel à un modèle. Passé ce délai, les passages et les films remplacés sont effacés
 
 ---
 

@@ -134,7 +134,7 @@ export type CampaignDemoCopy = {
   from: string;
   until: string;
   zones: { under: string; paid: string; over: string };
-  /** {views}, {missing}, {cap} and {amount} are replaced. */
+  /** {views}, {missing}, {cap}, {amount}, {standardBudget} and {verifiedBudget} are replaced. */
   verdicts: { under: string; paid: string; over: string };
   spent: string;
   average: string;

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { fillCopy } from "@/content/fill";
 import { LIVE } from "@/content/launch";
 import { PLANS } from "@/content/plans";
+import { isTwitch, TWITCH_TO_YOUTUBE } from "@/lib/workspace/links";
 import { messages } from "./messages/index";
 import { en } from "./messages/en";
 import { fr } from "./messages/fr";
@@ -38,7 +39,7 @@ test("a sentence without a switch reaches the app as it was written", () => {
 
 test("with one version of each clip, nothing promises two", () => {
   // Said only when there are two of them on the screen, or while the worker makes them.
-  const seen = /^(ws\.home\.readyTwice|ws\.bench|monitor\.steps\.edit_tell|login\.clips)/;
+  const seen = /^(ws\.home\.readyTwice|ws\.bench|ws\.prospects\.(message\.stale|films\.watch)|monitor\.steps\.edit_tell|login\.clips)/;
   const promise = /deux (versions|fois|débuts|textes)|two (versions|openings|texts)|twice|la version|the version/i;
   for (const [locale, written] of LANGUAGES) {
     const left = texts(fillCopy(written, { ...LIVE, twoVersions: false }))
@@ -61,5 +62,18 @@ test("whoever asked to be told is found by the words of ops/reports.py", () => {
   for (const locale of ["fr", "en"] as const) {
     const wish = messages[locale].billing.plans.wish.replace("{plan}", PLANS.starter.name);
     assert.ok(tool.includes(`'${wish}'`), wish);
+  }
+});
+
+test("a replay that is on Twitch is told how to reach YouTube, the only place it is read from", () => {
+  assert.deepEqual(TWITCH_TO_YOUTUBE.map(({ step }) => step), ["connect", "verify", "send"]);
+  for (const { href } of TWITCH_TO_YOUTUBE) assert.ok(/^https:\/\/(link\.twitch\.tv|www\.youtube\.com)\//.test(href), href);
+  assert.ok(isTwitch(TWITCH_TO_YOUTUBE[2].href));
+  for (const [locale, { ws }] of LANGUAGES) {
+    for (const { step } of TWITCH_TO_YOUTUBE) {
+      const { said, link } = ws.launch.fromTwitch[step];
+      assert.ok(said.includes("{link}") && link, `${locale}: ${step} has its link in it`);
+    }
+    assert.match(ws.trade.creator.help, /YouTube/, `${locale}: whoever streams is not invited to paste a Twitch link`);
   }
 });

@@ -156,6 +156,30 @@ async def test_a_worker_beside_others_stops_when_its_parent_is_gone(begin, monke
         await begin(loop)
 
 
+@pytest.mark.parametrize(("accounts", "slot", "desks"), [
+    ("everyone", 0, 1), ("everyone", 1, 1), ("everyone", 2, 0), ("", 0, 0)])
+async def test_one_worker_at_most_corrects_clips_and_only_when_an_account_may(
+    begin, monkeypatch, accounts, slot, desks
+):
+    opened, closed = [], []
+
+    async def desk(_pool, stop):
+        opened.append(stop)
+        try:
+            await stop.wait()
+        finally:
+            closed.append(stop)
+
+    async def loop(_stop, _journal, *, slot):
+        await asyncio.sleep(0)
+
+    monkeypatch.setenv("CORRECTIONS_FOR", accounts)
+    monkeypatch.setattr(main, "get_pool", lambda: None)
+    monkeypatch.setattr(main, "keep_correcting", desk)
+    await begin(loop, slot=slot, at_once=2 if slot else 1)
+    assert len(opened) == len(closed) == desks
+
+
 async def test_the_parent_makes_no_video_itself(begin, monkeypatch):
     asked = []
 

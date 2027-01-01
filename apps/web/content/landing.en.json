@@ -237,8 +237,8 @@
         "id": "founder",
         "name": "Clipping agency",
         "role": "You want more clients",
-        "audience": "A client’s videos, {{starterVideos}} at a time",
-        "goal": "Following their brief: goal, tone, off-limits topics",
+        "audience": "{{#prospects}}A prospect’s video, or a client’s{{/prospects}}{{^prospects}}A client’s videos, {{starterVideos}} at a time{{/prospects}}",
+        "goal": "{{#prospects}}The clip and the message that win them, then their brief{{/prospects}}{{^prospects}}Following their brief: goal, tone, off-limits topics{{/prospects}}",
         "tone": "MP4s with no watermark, ready to show them",
         "avoid": "{{#threeStyles}}A caption look for each client{{/threeStyles}}{{^threeStyles}}The clips you send them{{/threeStyles}}",
         "hook": "Hiring an editor for every new contract"
@@ -479,7 +479,7 @@
       },
       {
         "q": "Does the AI change what I say?",
-        "a": "No. Your voice, your face and your sentences stay yours. It picks the moments and can change their order. Read the names before you post: a mistake in a caption cannot be fixed inside ClipFactory yet."
+        "a": "No. Your voice, your face and your sentences stay yours. It picks the moments and can change their order. Read the names before you post: {{#corrections}}a mistake in a caption can be fixed, and the clip is made again at no cost in clips.{{/corrections}}{{^corrections}}a mistake in a caption cannot be fixed inside ClipFactory yet.{{/corrections}}"
       },
       {
         "q": "Can I stop whenever I like?",

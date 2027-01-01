@@ -87,7 +87,7 @@
     "limits": [
       {
         "title": "Pas d’éditeur intégré",
-        "body": "Pour retoucher un clip, tu ouvres le MP4 dans ton outil de montage."
+        "body": "{{#corrections}}Un mot mal écrit se corrige ici. {{/corrections}}Pour {{#corrections}}changer une coupe{{/corrections}}{{^corrections}}retoucher un clip{{/corrections}}, tu ouvres le MP4 dans ton outil de montage."
       },
       {
         "title": "YouTube seulement",
@@ -134,12 +134,12 @@
         "titleB": "Un brief pour chacun.",
         "body": "Écris un brief par campagne, avec son audience, son ton et ses interdits : ClipFactory choisit les moments avec ces lignes sous les yeux. Ton équipe relit des clips montés, au lieu de repartir de la vidéo entière.",
         "points": [
+          "{{#prospects}}Un clip de sa vidéo et le message qui va avec, pour décrocher le prochain client.{{/prospects}}{{^prospects}}Aucun clip faible ajouté pour faire le compte.{{/prospects}}",
           "Un brief par campagne, gardé d’une vidéo à l’autre.",
-          "{{#twoVersions}}Deux versions à proposer au client pour chaque clip.{{/twoVersions}}",
-          "Aucun clip faible ajouté pour faire le compte."
+          "{{#twoVersions}}Deux versions à proposer au client pour chaque clip.{{/twoVersions}}"
         ],
         "limit": "À savoir : les vidéos passent l’une après l’autre, et il n’y a pas encore d’espace d’équipe.",
-        "read": "[Un brief, et ce que chaque ligne change](/agences) : la page pour ton agence. Et si tu démarres : [créer une agence de clipping](/guides/creer-une-agence-de-clipping) à partir d’un seul client."
+        "read": "{{#prospects}}[Décrocher un client, puis tenir son brief](/agences){{/prospects}}{{^prospects}}[Un brief, et ce que chaque ligne change](/agences){{/prospects}} : la page pour ton agence. Et si tu démarres : [créer une agence de clipping](/guides/creer-une-agence-de-clipping) à partir d’un seul client."
       },
       {
         "id": "clippeurs",
@@ -148,7 +148,7 @@
         "titleB": "Chaque heure compte.",
         "body": "Chaque campagne a ses règles : le sujet, le ton, ce qu’il ne faut surtout pas montrer. Mets-les dans le brief, et ClipFactory cherche les moments qui les respectent. Tu passes ton temps à choisir et à poster, plus à fouiller des heures de vidéo.",
         "points": [
-          "Les règles de la campagne guident le choix des moments.",
+          "{{#briefChecks}}Colle le brief de la campagne : sous chaque version, les règles tenues et celles qui sont cassées.{{/briefChecks}}{{^briefChecks}}Les règles de la campagne guident le choix des moments.{{/briefChecks}}",
           "{{#twoVersions}}Deux débuts par clip, pour garder le plus fort.{{/twoVersions}}",
           "Avec un plan, des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
         ],
@@ -160,12 +160,47 @@
   "agencies": {
     "meta": {
       "title": "Logiciel pour agence de clipping : un brief par client",
-      "description": "Un brief par client, des clips montés et sous-titrés à relire : ce que ClipFactory change pour une agence de clipping, et ce qu’il ne fait pas encore."
+      "description": "{{#prospects}}Décroche un client avec un clip de sa vidéo, puis tiens son brief{{/prospects}}{{^prospects}}Un brief par client, des clips montés et sous-titrés à relire{{/prospects}} : ce que ClipFactory change pour une agence de clipping, et ce qu’il ne fait pas encore."
     },
     "titleA": "Dis oui au prochain client.",
     "titleB": "Sans recruter.",
-    "lead": "Aujourd’hui, un client de plus, c’est un monteur de plus. Avec ClipFactory, ton équipe colle la vidéo, donne le brief, reçoit jusqu’à trois clips montés et sous-titrés. Elle garde les bons.",
+    "lead": "{{#prospects}}Aujourd’hui, un client de plus, c’est un monteur de plus. Avec ClipFactory, tu le décroches avec un clip de sa vidéo, puis ton équipe suit son brief et reçoit jusqu’à trois clips montés et sous-titrés par vidéo. Elle garde les bons.{{/prospects}}{{^prospects}}Aujourd’hui, un client de plus, c’est un monteur de plus. Avec ClipFactory, ton équipe colle la vidéo, donne le brief, reçoit jusqu’à trois clips montés et sous-titrés. Elle garde les bons.{{/prospects}}",
     "photoAlt": "Sur un plateau noir, deux personnes se parlent face à face, un micro devant chacune, sous deux néons.",
+    "win": {
+      "if": "prospects",
+      "titleA": "Décroche un client",
+      "titleB": "avec un clip de sa vidéo.",
+      "screen": {
+        "name": "prospect-fr",
+        "alt": "L’écran Prospects de ClipFactory : à gauche, le clip fait pour Nolwa. À droite, la notification que Nolwa verra sur son téléphone, puis le message entier, avec le bouton « Copier et ouvrir TikTok ».",
+        "caption": "Son clip, et le message prêt à partir. Nolwa et Sohan sont des personnages inventés."
+      },
+      "steps": [
+        {
+          "title": "Colle son profil et une de ses vidéos",
+          "body": "Une chaîne, un streamer, un podcast que tu veux comme client. On trouve son meilleur moment et on en fait un clip vertical, sous-titré{{#twoVersions}}, en deux versions{{/twoVersions}}.",
+          "points": [
+            "Un clip par personne, compté sur ton plan."
+          ]
+        },
+        {
+          "title": "Envoie le message déjà écrit",
+          "body": "Il parle d’un moment précis de sa vidéo, à la minute près. Personne ne prend ça pour un copier-coller.",
+          "points": [
+            "Tu vois la notification comme elle s’affichera sur son téléphone.",
+            "Rien ne part tout seul : tu relis, tu changes un mot, tu envoies."
+          ]
+        },
+        {
+          "title": "Sa réponse arrive ? La tienne est prête",
+          "body": "Colle ce qu’on t’a répondu, et la suite s’écrit, avec ce que ton agence propose.",
+          "points": [
+            "Pas de réponse ? Une relance, une seule, là où le réseau la permet.",
+            "On te dit non ? Un clic, et plus rien ne s’écrit pour cette personne."
+          ]
+        }
+      ]
+    },
     "briefTitleA": "Ton client demande ça.",
     "briefTitleB": "Voilà ce qu’on cherche.",
     "brief": {
@@ -204,6 +239,7 @@
         "title": "Un brief par client, écrit une fois",
         "body": "Le but, le ton, les sujets interdits, les accroches qu’il aime : ils restent avec sa campagne et servent à chaque vidéo. Le client change d’avis ? Tu ouvres une nouvelle campagne.",
         "points": [
+          "{{#briefChecks}}Sous chaque version : les règles tenues, celles qui sont cassées, celles à vérifier toi-même.{{/briefChecks}}",
           "Autant de campagnes que de clients.",
           "{{starterVideos}} vidéos collées d’un coup avec Starter."
         ]
@@ -237,8 +273,8 @@
         "body": "Un accès pour chacun, avec des rôles, n’existe pas encore."
       },
       {
-        "title": "Pas de retouche dans l’outil",
-        "body": "Quelqu’un relit avant d’envoyer : une faute dans un sous-titre ne se corrige pas encore dans ClipFactory."
+        "title": "{{#corrections}}Un mot se corrige, pas le montage{{/corrections}}{{^corrections}}Pas de retouche dans l’outil{{/corrections}}",
+        "body": "{{#corrections}}Une faute dans un sous-titre : tu changes le mot, le clip est refait, sans rien décompter, pendant 30 jours. Pour les coupes et le cadrage, tu ouvres le MP4 dans ton outil de montage.{{/corrections}}{{^corrections}}Quelqu’un relit avant d’envoyer : une faute dans un sous-titre ne se corrige pas encore dans ClipFactory.{{/corrections}}"
       },
       {
         "title": "YouTube seulement",
@@ -246,7 +282,7 @@
       },
       {
         "title": "L’accord de ton client",
-        "body": "C’est lui qui a les droits sur sa vidéo. Demande-lui avant de clipper, par écrit."
+        "body": "{{#prospects}}C’est lui qui a les droits sur sa vidéo. Le clip fait pour l’approcher, tu le lui offres, tu ne le postes pas. Avant de publier, demande son accord par écrit.{{/prospects}}{{^prospects}}C’est lui qui a les droits sur sa vidéo. Demande-lui avant de clipper, par écrit.{{/prospects}}"
       }
     ]
   },
@@ -266,8 +302,10 @@
     "chapters": [
       {
         "title": "Donne les règles",
-        "body": "Ce que la campagne veut, ce qu’elle interdit : résume-le dans le brief. Les moments sont choisis avec.",
+        "body": "{{#briefChecks}}Colle le brief de la campagne tel quel. ClipFactory lit ses règles, choisit les moments avec, et vérifie chaque version.{{/briefChecks}}{{^briefChecks}}Ce que la campagne veut, ce qu’elle interdit : résume-le dans le brief. Les moments sont choisis avec.{{/briefChecks}}",
         "points": [
+          "{{#briefChecks}}Sous chaque version : tenue, cassée, ou à vérifier toi-même. Une durée trop courte se voit avant de poster, pas après le refus.{{/briefChecks}}",
+          "{{#briefChecks}}La légende arrive avec les hashtags et la mention demandés.{{/briefChecks}}",
           "Relis avant de poster : c’est la campagne qui a le dernier mot."
         ]
       },
@@ -559,7 +597,7 @@
           {
             "id": "versions",
             "q": "{{#twoVersions}}Pourquoi deux versions de chaque clip ?{{/twoVersions}}",
-            "a": "Parce qu’un clip se joue souvent sur son début, et que tu connais ton public mieux que nous. C’est la même histoire, avec deux débuts et deux textes. Tu gardes celle que tu posterais, ou aucune des deux."
+            "a": "Parce qu’un clip se joue souvent sur son début, et que tu connais ton public mieux que nous. C’est la même histoire, avec deux débuts et deux textes. Tu gardes celle que tu posterais, ou aucune des deux. Si la deuxième ne passe pas nos contrôles, tu n’en reçois qu’une."
           },
           {
             "id": "nombre",
@@ -579,7 +617,7 @@
           {
             "id": "modifier",
             "q": "Puis-je modifier un clip ?",
-            "a": "Pas encore dans ClipFactory. Dans ton outil de montage, tu peux raccourcir le MP4 ou lui ajouter un son ; les sous-titres, eux, font partie de l’image. Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
+            "a": "{{#corrections}}Les mots, oui, pendant 30 jours : tu corriges, le clip est refait, sans rien décompter. Les coupes, non : dans ton outil de montage, tu peux raccourcir le MP4 ou lui ajouter un son.{{/corrections}}{{^corrections}}Pas encore dans ClipFactory. Dans ton outil de montage, tu peux raccourcir le MP4 ou lui ajouter un son ; les sous-titres, eux, font partie de l’image.{{/corrections}} Pour refaire le cadre toi-même : [transformer une vidéo YouTube en Shorts à la main](/guides/transformer-une-video-youtube-en-shorts#main)."
           }
         ]
       },

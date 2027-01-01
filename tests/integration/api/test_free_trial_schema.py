@@ -61,7 +61,7 @@ async def test_confirmed_signup_gets_its_free_clip_once(db_pool):
             user,
         )
     assert dict(limits) == {
-        "plan_code": "trial", "max_video_minutes": 15, "max_clips_per_video": 3,
+        "plan_code": "trial", "max_video_minutes": 30, "max_clips_per_video": 3,
         "max_series_sources": 1,
     }
 
@@ -263,7 +263,7 @@ async def test_the_free_video_is_used_by_a_job_that_did_not_fail(db_pool):
 
 async def test_three_failures_caused_by_the_video_end_the_trial(db_pool):
     user = await signup(db_pool, "retry@tests.clipsfactory.app")
-    for code in ("invalid_url", "video_too_long"):
+    for code in ("invalid_url", "probe_failed"):
         await job(db_pool, user, "failed", code)
     assert (await trial_state(db_pool, user))["trial_used"] is False
     await job(db_pool, user, "failed", "download_failed")
@@ -272,8 +272,8 @@ async def test_three_failures_caused_by_the_video_end_the_trial(db_pool):
 
 @pytest.mark.parametrize(
     "code",
-    ["invalid_url", "video_too_long", "download_failed", "probe_failed", "no_speech",
-     "no_clips_selected", "render_qc_failed"],
+    ["invalid_url", "download_failed", "probe_failed", "no_speech", "no_clips_selected",
+     "render_qc_failed"],
 )
 async def test_every_failure_explained_by_the_video_counts(db_pool, code):
     """Each one cost a download, sometimes a transcription: three are enough."""
@@ -281,6 +281,16 @@ async def test_every_failure_explained_by_the_video_counts(db_pool, code):
     for _ in range(3):
         assert (await trial_state(db_pool, user))["trial_used"] is False
         await job(db_pool, user, "failed", code)
+    assert (await trial_state(db_pool, user))["trial_used"] is True
+
+
+async def test_videos_over_the_limit_leave_the_trial_alone(db_pool):
+    """Refused on their length, before any download: somebody finds the limit by trying."""
+    user = await signup(db_pool, "long.streams@tests.clipsfactory.app")
+    for _ in range(9):
+        await job(db_pool, user, "failed", "video_too_long")
+        assert (await trial_state(db_pool, user))["trial_used"] is False
+    await job(db_pool, user, "failed", "video_too_long")  # ten attempts in all is the outer bound
     assert (await trial_state(db_pool, user))["trial_used"] is True
 
 

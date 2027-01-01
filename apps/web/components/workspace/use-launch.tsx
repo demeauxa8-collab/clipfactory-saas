@@ -15,7 +15,9 @@ import { describeApiError, type DescribedError } from "@/lib/api-errors";
 import { track } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n/client";
 import type { Admission } from "@/lib/workspace/admission";
+import { launchRequest } from "@/lib/workspace/launch";
 import type { Look } from "@/lib/workspace/looks";
+import type { NewCampaign } from "@/lib/workspace/trade";
 
 /** Starts one video or a series, and opens the paywall when the answer is a plan. */
 export function useLaunch({
@@ -35,7 +37,29 @@ export function useLaunch({
   const [error, setError] = React.useState<DescribedError | null>(null);
   const [paywall, setPaywall] = React.useState<{ reason: PaywallReason; source?: string } | null>(null);
 
-  async function launch(urls: string[], clipCount: number, look: Look | null) {
+  // Made for a launch that was then refused: the next try goes in the same one.
+  const made = React.useRef<{ like: string; id: string } | null>(null);
+
+  async function campaignFor(into?: string | NewCampaign): Promise<string | undefined> {
+    if (typeof into !== "object") return into ?? campaignId;
+    const like = JSON.stringify(into);
+    if (made.current?.like !== like) {
+      const { id } = await apiFetch<{ id: string }>("/campaigns", { method: "POST", json: into });
+      made.current = { like, id };
+    }
+    return made.current.id;
+  }
+
+  /**
+   * `into`: another campaign than the hook's, made first when it does not exist. Without `brief`:
+   * the one that the campaign, or this same video, had last time.
+   */
+  async function launch(
+    urls: string[],
+    clipCount: number,
+    look: Look | null,
+    { into, brief }: { into?: string | NewCampaign; brief?: string } = {},
+  ) {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -45,17 +69,10 @@ export function useLaunch({
       target_clip_count: clipCount,
     });
     try {
-      const single = urls.length === 1;
-      const created = await apiFetch<{ id: string }>(single ? "/jobs" : "/series", {
-        method: "POST",
-        json: {
-          ...(campaignId ? { campaign_id: campaignId } : {}),
-          target_clip_count: clipCount,
-          look,
-          ...(single ? { source_url: urls[0] } : { source_urls: urls }),
-        },
-      });
-      router.push(`/app/${single ? "jobs" : "series"}/${created.id}` as Route);
+      const campaign = await campaignFor(into);
+      const { path, page, json } = launchRequest({ urls, clipCount, look, brief, campaign });
+      const created = await apiFetch<{ id: string }>(path, { method: "POST", json });
+      router.push(`/app/${page}/${created.id}` as Route);
       refresh();
     } catch (caught) {
       const described = describeApiError(caught, t, {

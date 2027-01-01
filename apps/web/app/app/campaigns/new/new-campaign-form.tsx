@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import { Field } from "@/components/workspace/field";
 import { Problem } from "@/components/workspace/problem";
 import { useRefresh } from "@/components/workspace/refresh";
 import { Button } from "@/components/workspace/ui/button";
@@ -128,49 +129,12 @@ export function NewCampaignForm() {
       <div className="border-t border-border pt-5">
         {error ? <Problem error={error} className="mb-3 text-[14px]" /> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button type="submit" size="lg" disabled={busy} className="max-md:w-full">
+          <Button type="submit" size="lg" inactive={busy} className="max-md:w-full">
             {t(busy ? "ws.create.busy" : "ws.create.submit")}
           </Button>
           <p className="text-[13px] text-muted-foreground">{t("ws.create.next")}</p>
         </div>
       </div>
     </form>
-  );
-}
-
-function Field({
-  id,
-  label,
-  help,
-  error,
-  optional = false,
-  children,
-}: {
-  id: string;
-  label: string;
-  help?: string;
-  error?: string;
-  optional?: boolean;
-  children: React.ReactNode;
-}) {
-  const { t } = useI18n();
-  return (
-    <div>
-      <label htmlFor={id} className="block text-[14px] font-medium">
-        {label}
-        {optional ? <span className="font-normal text-muted-foreground"> ({t("ws.create.optional")})</span> : null}
-      </label>
-      {help ? (
-        <p id={`${id}-help`} className="mt-0.5 text-[13px] text-muted-foreground">
-          {help}
-        </p>
-      ) : null}
-      <div className="mt-1.5">{children}</div>
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 text-[13px] text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
   );
 }
