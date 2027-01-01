@@ -77,8 +77,12 @@ def parse(payload: Any, road: Road) -> list[Letter]:
     return letters
 
 
+# No letter of any language: the base refuses a null, and half of an emoji cannot be written.
+_UNWRITABLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff]")
+
+
 def _clean(value: Any) -> str:
-    text = str(value or "").replace("\r", "")[:MAX_CHARS]
+    text = _UNWRITABLE.sub("", str(value or ""))[:MAX_CHARS]
     text = re.sub(r"[ \t]+\n", "\n", re.sub(r"\n{3,}", "\n\n", text))
     text = re.sub(r"[ \t]{2,}", " ", text).strip()
     if text[:1] == text[-1:] == '"' and text.count('"') == 2:  # the whole message in quotes
@@ -87,7 +91,7 @@ def _clean(value: Any) -> str:
 
 
 def _line(value: Any) -> str:
-    return " ".join(str(value or "").split())[:120]
+    return " ".join(_UNWRITABLE.sub(" ", str(value or "")).split())[:120]
 
 
 def reader_request(case: Case, letters: Sequence[Letter]) -> str:

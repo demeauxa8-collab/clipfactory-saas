@@ -7,6 +7,7 @@ from typing import Any
 
 EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 ADDRESS_MAX = 300
+SIGNATURE_RE = re.compile(r"(?<=[?&]sig=)[^&\s]+")
 
 
 def _hash_email(value: str) -> str:
@@ -28,10 +29,11 @@ def _scrub(value: Any) -> Any:
 
 def short_address(record: logging.LogRecord) -> bool:
     """A filter for the journal of uvicorn: one line for each request, with its address, which is
-    as long as whoever asks wants it to be."""
+    as long as whoever asks wants it to be. The signature of a link opens a film: it is not kept."""
     if isinstance(record.args, tuple):
         record.args = tuple(
-            arg[:ADDRESS_MAX] if isinstance(arg, str) else arg for arg in record.args
+            SIGNATURE_RE.sub("-", arg[:ADDRESS_MAX]) if isinstance(arg, str) else arg
+            for arg in record.args
         )
     return True
 

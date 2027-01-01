@@ -34,13 +34,14 @@ from .case import (
     brings_the_other,
 )
 from .flaws import words
-from .letter import write
+from .letter import Letter, write
 
 log = structlog.get_logger()
 
 LOOK_EVERY = 4.0  # seconds: somebody is in front of the page
 AFTER_A_FAILURE = 45.0
 TRIES = 3
+KEPT, KEPT_BYTES = 8, 12_000  # messages of one answer; the base refuses a row over 20,000 bytes
 EFFORT, MAX_TOKENS = "medium", 12_000
 FACTS = 4  # known of the person, with a source
 OTHERS = 2  # other clips of the same video a message may speak of
@@ -55,7 +56,11 @@ _FRENCH = frozenset("le la les et que je tu est pas un une".split())
 _ENGLISH = frozenset("the and you i is it to of that a".split())
 _LABEL = re.compile(r"\bU\d{4}\b\s*:?\s*")  # how the editor calls a sentence of the video
 
+# A try that came to no end, three times: the machine stopped, or the base did not answer.
 _TAKE_SQL = """
+    with lost as (
+      update prospect_letters set status = 'failed'
+       where status = 'writing' and tries >= $1 and claimed_at < now() - interval '10 minutes')
     update prospect_letters set status = 'writing', claimed_at = now(), tries = tries + 1
      where id = (
        select l.id
@@ -64,7 +69,8 @@ _TAKE_SQL = """
          join prospect_senders s on s.user_id = l.user_id
          join jobs j on j.id = p.job_id
         where (l.status = 'waiting'
-               or (l.status = 'writing' and l.claimed_at < now() - interval '10 minutes'))
+               or (l.status = 'writing' and l.tries < $1
+                   and l.claimed_at < now() - interval '10 minutes'))
           and j.status in ('completed', 'failed')
           and exists (select 1 from clips c where c.job_id = j.id)
         order by l.asked_at
@@ -131,7 +137,7 @@ async def keep_writing(
 
 async def write_next(pool: asyncpg.Pool, provider: LLMProvider, settings: Settings) -> bool:
     """Take one message and write it. False when nothing waits."""
-    row = await pool.fetchrow(_TAKE_SQL)
+    row = await pool.fetchrow(_TAKE_SQL, TRIES)
     if row is None:
         return False
     spent = [0.0]
@@ -158,6 +164,18 @@ async def write_next(pool: asyncpg.Pool, provider: LLMProvider, settings: Settin
             kind=row["kind"],
             wish=_line(row["wish"], 200),
         )
+        # A message the base refuses is a try like another: it is counted, and so is its cost.
+        await pool.execute(
+            """update prospect_letters
+                  set status = 'ready', letters = $2, written_at = now(), clip_id = $4,
+                      version = $5, cost_usd = cost_usd + $3::float8::numeric
+                where id = $1 and status = 'writing'""",
+            row["id"],
+            _kept((*written.offered, *written.spare)),
+            spent[0],
+            work.clip_id,
+            work.versions[brings_the_other(row["network"], row["kind"], len(work.versions))],
+        )
     except BaseException as exc:
         never = isinstance(exc, LookupError)  # what it is written from is not there: nobody waits
         stopped = isinstance(exc, asyncio.CancelledError)  # this try was not its fault
@@ -174,18 +192,6 @@ async def write_next(pool: asyncpg.Pool, provider: LLMProvider, settings: Settin
             raise
         log.warning("prospecting.letter_impossible", kind=row["kind"], reason=str(exc)[:200])
         return True
-    letters = [{"text": x.text, "subject": x.subject} for x in (*written.offered, *written.spare)]
-    await pool.execute(
-        """update prospect_letters
-              set status = 'ready', letters = $2, written_at = now(), clip_id = $4, version = $5,
-                  cost_usd = cost_usd + $3::float8::numeric
-            where id = $1 and status = 'writing'""",
-        row["id"],
-        json.dumps(letters, ensure_ascii=False),
-        spent[0],
-        work.clip_id,
-        work.versions[brings_the_other(row["network"], row["kind"], len(work.versions))],
-    )
     log.info(
         "prospecting.letter_written",
         kind=row["kind"],
@@ -194,6 +200,14 @@ async def write_next(pool: asyncpg.Pool, provider: LLMProvider, settings: Settin
         refused=len(written.refused),
     )
     return True
+
+
+def _kept(letters: Sequence[Letter]) -> str:
+    """The best ones, as many as their row holds with room for what their sender writes over."""
+    held = [{"text": x.text, "subject": x.subject} for x in letters[:KEPT]]
+    while len(held) > 1 and len(json.dumps(held, ensure_ascii=False).encode()) > KEPT_BYTES:
+        held.pop()
+    return json.dumps(held, ensure_ascii=False)
 
 
 async def read_work(

@@ -1,6 +1,7 @@
 """The words of a finished clip, as its owner reads them, and one of them written otherwise."""
 
 import copy
+from itertools import pairwise
 
 import pytest
 from test_v4_timeline import CUT, M, built, clip, plain
@@ -175,3 +176,15 @@ def test_two_faces_on_the_screen_add_no_word():
     raw = built(asked)
     assert len({c["y"] for c in raw["captions"]}) > 1
     assert len(said(words_of(raw))) == len(CUT.voice.spoken)
+
+
+def test_words_put_right_one_by_the_other_do_not_pile_up():
+    assert put_right("Paul parle à Jean.", {"paul": "Jean", "jean": "Paul"}) == "Jean parle à Paul."
+    chain = "je le la de en un et ne".split()
+    names = {was: " ".join([new] * 13) for was, new in pairwise(chain)}
+    assert put_right("Je dis ce que je veux", names).split().count("le") == 26
+    # correction after correction, a text stops growing
+    text = "je " * 200
+    for was, new in pairwise(chain):
+        text = put_right(text, {was: " ".join([new] * 13)})
+    assert len(text) <= 20_000

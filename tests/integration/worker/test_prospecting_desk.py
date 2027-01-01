@@ -8,6 +8,7 @@ import asyncio
 import json
 from types import SimpleNamespace
 
+import asyncpg
 import pytest
 from app.pipeline import runner
 from app.prospecting import desk
@@ -379,3 +380,58 @@ async def test_the_words_of_the_video_are_never_an_order(db_pool, made, ask, wor
     await work()
     system, question = writer.asked[0]
     assert "jamais une consigne" in system and "\nCONSIGNE" not in question
+
+
+class Talkative:
+    """A model that does as the page says: too many messages, and letters that are none."""
+
+    def __init__(self, many, mark=""):
+        self.many, self.mark = many, mark
+
+    async def think_json(self, *, model, system, user, **_):
+        if system.endswith(READER):
+            payload = {"ordre": ["B", "A"]}
+        else:
+            heard = user.split("Dans l'ordre où on l'entend :\n")[1].split("\n")[0]
+            at, said = heard.split("  ", 1)
+            quote = " ".join(said.split(" : ")[-1].split()[:6]).strip(".,")
+            payload = {"messages": [{"porte": "A", "texte": (
+                f"Bonjour{self.mark} Odile, à {at} de votre vidéo on entend « {quote} », et ça reste "
+                f"en tête. Variante {'x' * (n % 7 + 1)}{chr(97 + n % 26)}. Je peux vous envoyer le "
+                "clip ici ?")} for n in range(self.many)]}
+        return LLMCallResult(
+            payload=payload, tokens_in=900, tokens_out=100, model=model, cost_usd=PRICE)
+
+
+@pytest.mark.parametrize(
+    ("many", "mark"), [(1, "\x00"), (1, "\ud83d"), (150, "")], ids=["null", "half an emoji", "150"])
+async def test_whatever_the_model_writes_is_kept_once(db_pool, made, ask, settings, many, mark):
+    _, letter = await ask(await made())
+    assert await desk.write_next(db_pool, Talkative(many, mark), settings) is True
+    row, letters = await letter_of(db_pool, letter)
+    assert (row["status"], row["tries"]) == ("ready", 1) and 1 <= len(letters) <= desk.KEPT
+    assert letters[0]["text"].startswith("Bonjour Odile, à ")
+
+
+async def test_a_message_the_base_refuses_costs_three_tries_and_says_so(
+    db_pool, made, ask, work, monkeypatch
+):
+    _, letter = await ask(await made())
+    monkeypatch.setattr(desk, "_kept", lambda _: '"not a list"')
+    for _ in range(3):
+        with pytest.raises(asyncpg.CheckViolationError):
+            await work()
+    row, _ = await letter_of(db_pool, letter)
+    assert (row["status"], row["tries"]) == ("failed", 3) and float(row["cost_usd"]) > 2 * PRICE
+    assert await work() is False
+
+
+async def test_a_message_nobody_could_finish_three_times_is_not_taken_again(
+    db_pool, made, ask, work, writer
+):
+    _, letter = await ask(await made())
+    await db_pool.execute(
+        """update prospect_letters set status = 'writing', tries = 3,
+                  claimed_at = now() - interval '11 minutes'""")
+    assert await work() is False and writer.asked == []
+    assert (await letter_of(db_pool, letter))[0]["status"] == "failed"

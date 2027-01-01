@@ -1,22 +1,57 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import ssl
+import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 import certifi
 import jwt
 from fastapi import HTTPException, Request, status
 from jwt import PyJWKClient
+from jwt.exceptions import PyJWKClientConnectionError
 
 from .settings import SHARED_SECRET_BYTES, get_settings
 
 KEYS_TIMEOUT_SECONDS = 5
+ASK_AGAIN_SECONDS = 60.0  # for a key we do not know, and for everybody together
+NO_KEYS_SECONDS = 2.0  # while we have none at all
+
+
+class ProjectKeys(PyJWKClient):
+    """A token may name a key nobody has: it does not make us ask each time, and when Supabase does
+    not answer, the keys we have still open the door to those who hold a good token."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._one_at_a_time = threading.Lock()
+        self._known: Any = None
+        self._asked = -math.inf
+
+    def fetch_data(self) -> Any:
+        with self._one_at_a_time:
+            wait = ASK_AGAIN_SECONDS if self._known else NO_KEYS_SECONDS
+            if time.monotonic() - self._asked >= wait:
+                self._asked = time.monotonic()
+                try:
+                    said = super().fetch_data()
+                except (PyJWKClientConnectionError, ValueError):  # away, or a page that is no list
+                    said = None
+                if isinstance(said, dict) and said.get("keys"):
+                    self._known = said
+                elif self._known and self.jwk_set_cache:
+                    self.jwk_set_cache.put(self._known)
+            if not self._known:
+                raise PyJWKClientConnectionError("the keys of this project are not known yet")
+            return self._known
 
 
 @lru_cache(maxsize=1)
-def _jwk_client() -> PyJWKClient:
+def _jwk_client() -> ProjectKeys:
     """JWKS client for Supabase asymmetric (ES256/RS256) access tokens.
 
     Uses certifi's CA bundle explicitly because the macOS system Python does not
@@ -25,7 +60,7 @@ def _jwk_client() -> PyJWKClient:
     settings = get_settings()
     jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
     ssl_context = ssl.create_default_context(cafile=certifi.where())
-    return PyJWKClient(jwks_url, ssl_context=ssl_context, timeout=KEYS_TIMEOUT_SECONDS)
+    return ProjectKeys(jwks_url, ssl_context=ssl_context, timeout=KEYS_TIMEOUT_SECONDS)
 
 
 @dataclass(frozen=True)

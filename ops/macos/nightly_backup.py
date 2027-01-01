@@ -267,7 +267,8 @@ def put_back(copy: Path, tables: list[str], columns: dict[str, str]) -> None:
         script = ["create temp table today as table public.profiles; update pg_temp.today set trial_granted_at = null;",
                   "set session_replication_role = replica;"]  # no trigger: nobody of the copy gets a second trial
         for table in ACCOUNTS:
-            block = data[data.index(f"COPY {table} ("):]
+            # At the start of a line: a name somebody chose may hold the same words, never a real line break.
+            block = data[data.index(f"\nCOPY {table} (") + 1:]
             block = block[: block.index("\n\\.\n") + 4]
             listed = block[block.index("("): block.index(") FROM stdin;") + 1]
             beside = "copy_" + table.partition(".")[2]

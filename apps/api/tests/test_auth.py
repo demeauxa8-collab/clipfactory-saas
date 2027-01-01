@@ -6,13 +6,16 @@ import hashlib
 import hmac
 import json
 import time
+from io import BytesIO
 from types import SimpleNamespace
+from urllib.error import URLError
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import HTTPException
+from jwt.algorithms import ECAlgorithm
 
 from app import auth
 from app.settings import Settings
@@ -120,3 +123,59 @@ def refused(signed: str) -> None:
     with pytest.raises(HTTPException) as refusal:
         auth.verify_supabase_jwt(signed)
     assert refusal.value.status_code == 401
+
+
+@pytest.fixture
+def supabase(monkeypatch):
+    """Where the keys of the project are given: how often it is asked, and what it answers."""
+    keys = {"keys": [{**json.loads(ECAlgorithm.to_jwk(OURS.public_key())), "kid": "ours"}]}
+    seen = SimpleNamespace(asked=0, answer=json.dumps(keys), clock=1000.0)
+
+    def urlopen(*_, **__):
+        seen.asked += 1
+        if seen.answer is None:
+            raise URLError("too many requests")
+        return BytesIO(seen.answer.encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr(auth.time, "monotonic", lambda: seen.clock)
+    client = auth.ProjectKeys("https://project.example/keys")
+    monkeypatch.setattr(auth, "_jwk_client", lambda: client)
+    return seen
+
+
+def named(kid, key=OURS):
+    said = {"sub": "someone", "aud": "authenticated", "exp": int(time.time()) + 60}
+    return jwt.encode(said, key, "ES256", headers={"kid": kid})
+
+
+def test_tokens_that_name_no_key_of_ours_do_not_make_us_ask_each_time(supabase):
+    assert auth.verify_supabase_jwt(named("ours")).user_id == "someone"
+    for n in range(50):
+        with pytest.raises(HTTPException):
+            auth.verify_supabase_jwt(named(f"made up {n}", THEIRS))
+    assert supabase.asked == 1
+    supabase.clock += 61  # a new key of the project is found within the minute
+    supabase.answer = supabase.answer.replace('"ours"', '"new"')
+    assert auth.verify_supabase_jwt(named("new")).user_id == "someone"
+    assert supabase.asked == 2
+
+
+@pytest.mark.parametrize("answer", [None, "{}", "<html>"])
+def test_when_supabase_does_not_answer_a_good_token_is_still_good(supabase, answer):
+    auth.verify_supabase_jwt(named("ours"))
+    supabase.answer, supabase.clock = answer, supabase.clock + 400
+    with pytest.raises(HTTPException):
+        auth.verify_supabase_jwt(named("made up", THEIRS))
+    assert auth.verify_supabase_jwt(named("ours")).user_id == "someone"
+    assert supabase.asked == 2
+
+
+def test_without_any_key_we_ask_again_soon(supabase):
+    good, supabase.answer = supabase.answer, None
+    for _ in range(3):
+        with pytest.raises(HTTPException):
+            auth.verify_supabase_jwt(named("ours"))
+    assert supabase.asked == 1
+    supabase.answer, supabase.clock = good, supabase.clock + 2
+    assert auth.verify_supabase_jwt(named("ours")).user_id == "someone"

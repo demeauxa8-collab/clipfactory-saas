@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from dataclasses import replace
 
 import pytest
@@ -301,3 +302,11 @@ def test_the_video_is_read_once_however_many_facts_are_checked_against_it(monkey
     assert [fact.says for fact in found.people[0].facts] == says
     assert len(read_whole) == 1
 
+
+def test_the_links_of_a_page_go_and_a_page_of_signs_is_read_at_once():
+    page = "Merci à (https://exemple.fr/a?b) et www.exemple.fr, puis odile@exemple.fr. Par @nolwa"
+    assert c._LINK.sub("", page).split() == "Merci à et puis Par @nolwa".split()
+    began = time.perf_counter()
+    for signs in ("@" * 5000, "a@" * 2500, "a" * 5000, "w" * 2500 + "@" * 2500, "@a." * 1600):
+        c._LINK.sub("", signs)
+    assert time.perf_counter() - began < 1

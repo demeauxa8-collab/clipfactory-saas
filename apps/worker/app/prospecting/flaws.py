@@ -61,7 +61,11 @@ _HELLO = re.compile(
     r"[^,.!?\n:]*[,.!\n:]?\s*",
     re.I,
 )
-_LINK = re.compile(r"https?://|www\.|\b\w+\.(?:com|fr|app|io|net|tv|gg)\b|[@#]\w", re.I)
+_LINK = re.compile(
+    r"https?://|www\.|\b\w+\.[a-z]{2,}/\w|[@#]\w"
+    r"|\b\w+\.(?:com|fr|app|io|net|tv|gg|org|eu|ly|xyz|shop|store|site|online|link|info|dev)\b",
+    re.I,
+)
 _LIST = re.compile(r"\*\*|__|^\s*(?:[-•*]|\d+\.)\s", re.M)
 _EMPTY = frozenset(  # long enough to count, and said about any video
     "avec dans pour mais plus tout tous cette comme quand votre notre vous nous fait faire clip "

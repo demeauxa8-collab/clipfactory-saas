@@ -44,7 +44,9 @@ def test_a_long_address_makes_a_short_line_in_the_journal(caplog):
         journal.info(said, "127.0.0.1:1", "GET", "/jobs?page=2", "1.1", 200)
         journal.info(said, "127.0.0.1:1", "GET", "/" + "a" * 60_000, "1.1", 404)
         journal.info("nothing to fill in")
+        journal.info(said, "127.0.0.1:1", "GET", "/media/a.mp4?exp=17&sig=secret", "1.1", 200)
     show = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False)
-    ordinary, long, _ = caplog.records
+    ordinary, long, _, film = caplog.records
+    assert "/media/a.mp4?exp=17&sig=- HTTP" in show.format(film)
     assert show.format(ordinary) == '127.0.0.1:1 - "GET /jobs?page=2 HTTP/1.1" 200 OK'
     assert len(show.format(long)) < 400 and show.format(long).endswith("404 Not Found")

@@ -30,6 +30,7 @@ from .timeline import (
 Kind = Literal["title", "said", "added"]  # added: a note or a count, that nobody says
 Raw = dict[str, Any]
 SAME_MOMENT_MS = 500  # a word of a card and of its caption begin this close
+LONGEST_TEXT = 20_000  # characters of one text about a clip
 _MARKS = " ,.;:…«»\"“”!?()*"
 
 
@@ -72,10 +73,15 @@ def renamed(
 
 
 def put_right(text: str, names: Mapping[str, str]) -> str:
-    for was, name in names.items():
-        text = re.sub(rf"(?<!\w){re.escape(was)}(?!\w)", lambda _, name=name: name, text,
-                      flags=re.IGNORECASE)
-    return text
+    """All of them at once: what was just written is never read again, and two words may swap."""
+    new = {was.casefold(): name for was, name in names.items()}
+    if not new:
+        return text
+    any_of = "|".join(re.escape(was) for was in sorted(new, key=len, reverse=True))
+    right = re.sub(rf"(?<!\w)(?:{any_of})(?!\w)",
+                   lambda found: new.get(found[0].casefold(), found[0]), text, flags=re.IGNORECASE)
+    # Every correction starts from the one before: a text that only grows keeps its old words.
+    return right if len(right) <= max(len(text), LONGEST_TEXT) else text
 
 
 def _names(words: Sequence[Mapping[str, Any]], edits: Mapping[int, str]) -> dict[str, str]:

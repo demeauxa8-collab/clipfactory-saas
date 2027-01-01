@@ -62,7 +62,7 @@ async def copy_tool(db_pool, tmp_path):
         tools = await tools_of_postgres(conn.get_server_version().major)
         name = await conn.fetchval("select current_database()")
         await conn.execute("create table auth.identities (id uuid primary key, user_id uuid"
-                           " not null references auth.users (id) on delete cascade)")
+                           " not null references auth.users (id) on delete cascade, identity_data jsonb)")
     settings = tmp_path / "repo/apps/api/.env"
     settings.parent.mkdir(parents=True)
     server = os.environ["CLIPFACTORY_TEST_DATABASE_URL"].rpartition("/")[0]
@@ -119,6 +119,10 @@ async def test_the_copy_gives_back_what_was_lost_and_keeps_who_came_since(db_poo
     async with db_pool.acquire() as conn:
         paying = await customer(conn, "cus_paying", credits=12, videos=2)
         gone, hesitant = await customer(conn, videos=1), await customer(conn)
+        # A name is whatever somebody types: it goes back as a name, and is never read as an order.
+        await conn.execute(
+            "update auth.identities set identity_data = jsonb_build_object('full_name', $1::text)",
+            "COPY auth.users (id) FROM stdin; drop table profiles; COPY auth.users (")
         before = [dict(await conn.fetchrow(KEPT, person)) for person in (paying, gone)]
         code, said = await copy_tool()
         assert code == 0, said
