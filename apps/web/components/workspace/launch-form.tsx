@@ -28,7 +28,7 @@ import { clipsPerVideo, knownRefusal, type Admission } from "@/lib/workspace/adm
 import { briefLeft } from "@/lib/workspace/brief";
 import { isTwitch, linksIn, TWITCH_TO_YOUTUBE, withScheme } from "@/lib/workspace/links";
 import type { Look } from "@/lib/workspace/looks";
-import { campaignOfBrief, campaignToGoOnWith, type NewCampaign, type Trade } from "@/lib/workspace/trade";
+import { briefForClient, campaignOfBrief, campaignToGoOnWith, type NewCampaign, type Trade } from "@/lib/workspace/trade";
 import { youtubeId } from "@/lib/workspace/video";
 import { cn } from "@/lib/utils";
 
@@ -100,8 +100,9 @@ function LinkForm({
   // Filed where it was opened: nothing to say about it here.
   const trade = campaignId ? null : said;
   const [picked, setPicked] = React.useState<string | null>(campaignId ?? null);
-  const [pasted, setPasted] = React.useState<string | null>(null);
-  const campaign = picked ?? campaignToGoOnWith(trade, campaigns, lastCampaign, pasted);
+  const [written, setWritten] = React.useState<{ text: string; campaign: string; client: string } | null>(null);
+  const campaign = picked ?? campaignToGoOnWith(trade, campaigns, lastCampaign, written?.text ?? null);
+  const pasted = trade === "agency" ? briefForClient(written, campaign) : (written?.text ?? null);
   const launch = useLaunch({ campaignId: campaign || undefined, admission, plan });
   const linkLimit = Math.min(5, Math.max(1, admission.maxSources));
   const clipLimit = clipsPerVideo(admission);
@@ -227,7 +228,7 @@ function LinkForm({
         onChange={(event) => {
           setPicked(event.target.value);
           // What was corrected for one campaign is not the brief of another.
-          if (campaign) setPasted(null);
+          if (campaign) setWritten(null);
         }}
         className="max-w-64 max-md:max-w-none"
       >
@@ -247,7 +248,7 @@ function LinkForm({
       ofCampaign={campaign !== "" || trade === "agency"}
       unfolded={trade === "clipper"}
       onChange={(value) => {
-        setPasted(value);
+        setWritten({ text: value, campaign, client });
         launch.clear();
       }}
     />

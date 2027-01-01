@@ -129,6 +129,7 @@ export function ClipVersionFilm({
         <DownloadClip
           clipId={clipId}
           version={older ? undefined : version.number}
+          revision={revision}
           name={name}
           locked={locked}
           plan={plan}

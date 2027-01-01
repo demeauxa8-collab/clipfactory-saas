@@ -31,9 +31,9 @@ export function useDrafts(letter: Letter) {
   const unsaved = React.useRef(new Map<number, Words>());
   const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  /** Null once everything typed is kept, else what stopped it. */
-  const save = React.useCallback(async (): Promise<DescribedError | null> => {
-    clearTimeout(timer.current);
+  const saving = React.useRef<Promise<DescribedError | null>>(Promise.resolve(null));
+
+  const keep = React.useCallback(async (): Promise<DescribedError | null> => {
     if (unsaved.current.size === 0) return null;
     setState("saving");
     try {
@@ -50,6 +50,13 @@ export function useDrafts(letter: Letter) {
       return problem;
     }
   }, [letter.id, t]);
+
+  /** Null once everything typed is kept, else what stopped it. One after the other: the words typed last are
+   * the last ones written, however long the save before them takes. */
+  const save = React.useCallback(() => {
+    clearTimeout(timer.current);
+    return (saving.current = saving.current.then(keep));
+  }, [keep]);
 
   // Leaving for the next person in the middle of a word keeps it too.
   React.useEffect(() => () => void save(), [save]);

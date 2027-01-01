@@ -45,6 +45,7 @@ function Ring({ percent }: { percent: number }) {
 export function DownloadClip({
   clipId,
   version,
+  revision = 0,
   name,
   locked,
   plan,
@@ -55,6 +56,8 @@ export function DownloadClip({
   clipId: string;
   /** The version in use when left out. */
   version?: number;
+  /** Goes up each time the film is made again, as in the player: the one brought before is not the clip any more. */
+  revision?: number;
   name: string;
   locked: boolean;
   plan: PaywallPlan | null;
@@ -74,7 +77,7 @@ export function DownloadClip({
   const [percent, setPercent] = React.useState<number | null>(null);
   const [brought, setBrought] = React.useState<{ of: string; file: File; pressAgain: boolean } | null>(null);
   // The button stays when another version is kept: a film only serves the version it was brought for.
-  const film = `${clipId} ${version}`;
+  const film = `${clipId} ${version} ${revision}`;
   const waiting = brought?.of === film ? brought : null;
   const [done, setDone] = React.useState(false);
 

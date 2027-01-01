@@ -166,6 +166,8 @@ export function ClipBench({
     return () => window.removeEventListener("keydown", onKey);
   }, [onKey]);
 
+  const rendersOf = (number: number) =>
+    words?.find((row) => row.clip_id === clip.id && row.version === number)?.renders ?? 0;
   const next = nav.next ? (
     <ButtonLink href={nav.next} variant="outline" size="lg" className="flex-1">
       {t("ws.bench.next")}
@@ -176,6 +178,7 @@ export function ClipBench({
     <DownloadClip
       clipId={clip.id}
       version={clip.older ? undefined : decision.kept}
+      revision={rendersOf(decision.kept)}
       name={title}
       locked={locked}
       plan={plan}
@@ -270,7 +273,7 @@ export function ClipBench({
                     older={clip.older}
                     title={title}
                     version={version}
-                    revision={words?.find((row) => row.clip_id === clip.id && row.version === version.number)?.renders ?? 0}
+                    revision={rendersOf(version.number)}
                     alone={alone}
                     kept={decision.kept === version.number}
                     open={state === "open"}

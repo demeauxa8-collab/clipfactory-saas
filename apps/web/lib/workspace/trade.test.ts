@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { campaignOfBrief, campaignToGoOnWith, isTrade } from "./trade";
+import { briefForClient, campaignOfBrief, campaignToGoOnWith, isTrade } from "./trade";
 
 test("a brief is filed under its first line", () => {
   assert.deepEqual(campaignOfBrief("  Rentrée  des selliers\nDes clips de 30 s, sans musique. "), {
@@ -48,4 +48,16 @@ test("another brief pasted over the one offered is another campaign: the first o
   assert.equal(campaignToGoOnWith("clipper", CAMPAIGNS, "a", ""), "", "emptied, on the way to another one");
   assert.equal(campaignToGoOnWith("clipper", CAMPAIGNS, "a", "Rentrée des selliers\nEntre 20 et 30 secondes"), "a", "a rule was corrected");
   assert.equal(campaignToGoOnWith("clipper", [{ id: "c", brief: null }], "c", "Entre 20 et 30 s"), "c", "it had none yet");
+});
+
+test("the brief an agency wrote for one client never becomes the one of another", () => {
+  const forSelliers = { text: "Entre 20 et 30 secondes", campaign: "a", client: "Selliers" };
+  assert.equal(briefForClient(forSelliers, "a"), forSelliers.text);
+  assert.equal(briefForClient(forSelliers, "b"), null, "the other client keeps its own");
+  assert.equal(briefForClient(forSelliers, ""), null, "a new client has none yet");
+  const forSomebodyNew = { ...forSelliers, campaign: "", client: "Les voiliers" };
+  assert.equal(briefForClient(forSomebodyNew, ""), forSelliers.text, "their name is still being typed");
+  assert.equal(briefForClient(forSomebodyNew, "b"), null);
+  assert.equal(briefForClient({ ...forSomebodyNew, client: "" }, "b"), forSelliers.text, "pasted first, named after");
+  assert.equal(briefForClient(null, "a"), null);
 });

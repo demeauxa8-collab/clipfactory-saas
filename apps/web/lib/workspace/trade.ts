@@ -25,6 +25,18 @@ export function campaignOfBrief(brief: string): NewCampaign {
 }
 
 /**
+ * What an agency wrote as a brief goes with the client it was written for: under the name of another one, that one
+ * keeps its own. Written before any name, it is for whoever is named next. Null: nothing was written for this one.
+ */
+export function briefForClient(
+  written: { text: string; campaign: string; client: string } | null,
+  campaign: string,
+): string | null {
+  if (!written) return null;
+  return written.campaign === campaign || (!written.campaign && !written.client.trim()) ? written.text : null;
+}
+
+/**
  * The campaign the next video goes to until its owner picks one: for a clipper, the one of their last video. Left
  * without it, the clips are not held against any brief. `pasted`: what the brief field was changed to; under another
  * first line it is the brief of another campaign, and this one keeps its own.
