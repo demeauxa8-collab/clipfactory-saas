@@ -13,7 +13,7 @@ import certifi
 import jwt
 from fastapi import HTTPException, Request, status
 from jwt import PyJWKClient
-from jwt.exceptions import PyJWKClientConnectionError
+from jwt.exceptions import PyJWKClientConnectionError, PyJWKClientError
 
 from .settings import SHARED_SECRET_BYTES, get_settings
 
@@ -39,7 +39,7 @@ class ProjectKeys(PyJWKClient):
                 self._asked = time.monotonic()
                 try:
                     said = super().fetch_data()
-                except (PyJWKClientConnectionError, ValueError):  # away, or a page that is no list
+                except (PyJWKClientError, ValueError):  # away, or a page that is no list
                     said = None
                 if isinstance(said, dict) and said.get("keys"):
                     self._known = said

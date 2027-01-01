@@ -5,10 +5,10 @@ import base64
 import hashlib
 import hmac
 import json
+import threading
 import time
-from io import BytesIO
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
-from urllib.error import URLError
 
 import jwt
 import pytest
@@ -39,18 +39,18 @@ def token(key, algorithm: str, **claims) -> str:
     claims = {"sub": "someone", "email": "someone@example.com", "aud": "authenticated",
               "exp": int(time.time()) + 60, **claims}
     claims = {k: v for k, v in claims.items() if v is not None}
-    if algorithm == "HS256" and isinstance(key, str):
-        return forged(key, claims)
+    if algorithm == "HS256":
+        return forged(key if isinstance(key, bytes) else key.encode(), claims)
     return jwt.encode(claims, key, algorithm)
 
 
-def forged(secret: str, claims: dict) -> str:
+def forged(secret: bytes, claims: dict) -> str:
     """Signed by hand, as a forger does: the library may refuse to sign with a poor secret."""
     def part(raw: bytes) -> bytes:
         return base64.urlsafe_b64encode(raw).rstrip(b"=")
 
     said = part(b'{"alg":"HS256","typ":"JWT"}') + b"." + part(json.dumps(claims).encode())
-    seal = hmac.new(secret.encode(), said, hashlib.sha256).digest()
+    seal = hmac.new(secret, said, hashlib.sha256).digest()
     return (said + b"." + part(seal)).decode()
 
 
@@ -131,17 +131,25 @@ def supabase(monkeypatch):
     keys = {"keys": [{**json.loads(ECAlgorithm.to_jwk(OURS.public_key())), "kid": "ours"}]}
     seen = SimpleNamespace(asked=0, answer=json.dumps(keys), clock=1000.0)
 
-    def urlopen(*_, **__):
-        seen.asked += 1
-        if seen.answer is None:
-            raise URLError("too many requests")
-        return BytesIO(seen.answer.encode())
+    class Keys(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.asked += 1
+            self.send_response(200 if seen.answer else 429)
+            self.end_headers()
+            self.wfile.write((seen.answer or "").encode())
 
-    monkeypatch.setattr("urllib.request.urlopen", urlopen)
-    monkeypatch.setattr(auth.time, "monotonic", lambda: seen.clock)
-    client = auth.ProjectKeys("https://project.example/keys")
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Keys)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}).start()
+    client = auth.ProjectKeys(f"http://127.0.0.1:{server.server_port}/keys", timeout=5)
     monkeypatch.setattr(auth, "_jwk_client", lambda: client)
-    return seen
+    monkeypatch.setattr(time, "monotonic", lambda: seen.clock)
+    yield seen
+    monkeypatch.undo()
+    server.shutdown()
+    server.server_close()
 
 
 def named(kid, key=OURS):
@@ -161,7 +169,7 @@ def test_tokens_that_name_no_key_of_ours_do_not_make_us_ask_each_time(supabase):
     assert supabase.asked == 2
 
 
-@pytest.mark.parametrize("answer", [None, "{}", "<html>"])
+@pytest.mark.parametrize("answer", [None, "{}", "[]", "<html>"])
 def test_when_supabase_does_not_answer_a_good_token_is_still_good(supabase, answer):
     auth.verify_supabase_jwt(named("ours"))
     supabase.answer, supabase.clock = answer, supabase.clock + 400
