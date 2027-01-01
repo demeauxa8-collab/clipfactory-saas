@@ -57,6 +57,7 @@ def _refused(exc: svc.ProspectError) -> HTTPException:
     codes = {
         "already_yours": status.HTTP_409_CONFLICT,
         "too_many_letters": status.HTTP_429_TOO_MANY_REQUESTS,
+        "letters_full": status.HTTP_429_TOO_MANY_REQUESTS,
     }
     return HTTPException(
         status_code=codes.get(exc.detail["code"], status.HTTP_422_UNPROCESSABLE_ENTITY),

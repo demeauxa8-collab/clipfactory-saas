@@ -1221,6 +1221,7 @@ export const en: Messages = {
       already_yours: "This person is already in your list.",
       who_are_you: "Say who writes first: your first name is missing.",
       too_many_letters: "You asked for many messages today. Come back tomorrow for the next ones.",
+      letters_full: "We've already written all the messages planned for today. Come back tomorrow, your clip is safe.",
       letter_too_long: "This message is too long to be kept.",
       prospect_not_found: "This person is no longer in your list.",
       answer_missing: "Paste their answer: what comes next is written from it.",

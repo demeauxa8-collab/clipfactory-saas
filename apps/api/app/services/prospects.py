@@ -18,6 +18,7 @@ from ..schemas import JobCreate, ProspectChange, ProspectOut, SenderIn
 from . import jobs as jobs_svc
 
 LETTERS_PER_DAY = 40  # asked by one account: each one is a question to a paid model
+LETTERS_PER_DAY_OF_ALL = 200  # by everybody together: what a day may cost, whoever comes
 REMIND_AFTER = timedelta(days=3)
 LONGEST_KEY = 200  # what the base accepts for one person (prospects_key_length)
 # Where a second message can follow the first without an answer. Instagram, TikTok and LinkedIn
@@ -366,15 +367,17 @@ async def ask_letter(
             "select true from prospect_senders where user_id = $1", user_id
         ):
             raise ProspectError("who_are_you", "Say who is writing first.")
-        asked = await conn.fetchval(
-            """select count(*) from prospect_letters
-                where user_id = $1 and asked_at > now() - interval '24 hours'""",
+        asked, of_all = await conn.fetchrow(
+            """select count(*) filter (where user_id = $1), count(*) from prospect_letters
+                where asked_at > now() - interval '24 hours'""",
             user_id,
         )
         if asked >= LETTERS_PER_DAY:
             raise ProspectError(
                 "too_many_letters", f"{LETTERS_PER_DAY} messages a day at most. Come back tomorrow."
             )
+        if of_all >= LETTERS_PER_DAY_OF_ALL:
+            raise ProspectError("letters_full", "No more messages today. Come back tomorrow.")
         # Asked again before it is written: only the last thing asked is worth writing.
         waiting = await conn.fetchval(
             """

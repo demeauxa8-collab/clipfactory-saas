@@ -435,3 +435,26 @@ async def test_a_message_nobody_could_finish_three_times_is_not_taken_again(
                   claimed_at = now() - interval '11 minutes'""")
     assert await work() is False and writer.asked == []
     assert (await letter_of(db_pool, letter))[0]["status"] == "failed"
+
+
+@pytest.mark.parametrize("many", [1, 150], ids=["written", "the reader is away"])
+async def test_what_was_spent_for_somebody_erased_meanwhile_is_counted(
+    db_pool, made, ask, settings, many
+):
+    _, letter = await ask(await made())
+
+    class Slow(Talkative):
+        async def think_json(self, **said):
+            await db_pool.execute("update prospect_letters set status = 'failed'")
+            if said["system"].endswith(READER):
+                raise ProviderError("gone")
+            return await super().think_json(**said)
+
+    if many == 1:
+        await desk.write_next(db_pool, Slow(many), settings)
+    else:
+        with pytest.raises(ProviderError):
+            await desk.write_next(db_pool, Slow(many), settings)
+    row, letters = await letter_of(db_pool, letter)
+    assert (row["status"], letters) == ("failed", [])
+    assert float(row["cost_usd"]) == pytest.approx(PRICE)

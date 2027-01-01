@@ -165,24 +165,32 @@ async def write_next(pool: asyncpg.Pool, provider: LLMProvider, settings: Settin
             wish=_line(row["wish"], 200),
         )
         # A message the base refuses is a try like another: it is counted, and so is its cost.
-        await pool.execute(
-            """update prospect_letters
-                  set status = 'ready', letters = $2, written_at = now(), clip_id = $4,
-                      version = $5, cost_usd = cost_usd + $3::float8::numeric
-                where id = $1 and status = 'writing'""",
-            row["id"],
-            _kept((*written.offered, *written.spare)),
-            spent[0],
-            work.clip_id,
-            work.versions[brings_the_other(row["network"], row["kind"], len(work.versions))],
-        )
+        # Somebody erased meanwhile stays erased; what was spent for them is written all the same.
+        async with pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                """update prospect_letters set cost_usd = cost_usd + $2::float8::numeric
+                    where id = $1""",
+                row["id"],
+                spent[0],
+            )
+            await conn.execute(
+                """update prospect_letters
+                      set status = 'ready', letters = $2, written_at = now(), clip_id = $3,
+                          version = $4
+                    where id = $1 and status = 'writing'""",
+                row["id"],
+                _kept((*written.offered, *written.spare)),
+                work.clip_id,
+                work.versions[brings_the_other(row["network"], row["kind"], len(work.versions))],
+            )
     except BaseException as exc:
         never = isinstance(exc, LookupError)  # what it is written from is not there: nobody waits
         stopped = isinstance(exc, asyncio.CancelledError)  # this try was not its fault
         await pool.execute(
             """update prospect_letters
-                  set status = $2, tries = tries - $4, cost_usd = cost_usd + $3::float8::numeric
-                where id = $1 and status = 'writing'""",
+                  set status = case when status = 'writing' then $2 else status end,
+                      tries = tries - $4, cost_usd = cost_usd + $3::float8::numeric
+                where id = $1""",
             row["id"],
             "failed" if never or (row["tries"] >= TRIES and not stopped) else "waiting",
             spent[0],

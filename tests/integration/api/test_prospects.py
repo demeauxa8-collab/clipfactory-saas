@@ -218,6 +218,19 @@ async def test_the_day_has_an_end(db_pool, account, ask, monkeypatch):
     assert (late.status_code, late.json()["detail"]["code"]) == (429, "too_many_letters")
 
 
+async def test_a_day_has_an_end_for_everybody_together_too(db_pool, account, ask, monkeypatch):
+    monkeypatch.setattr(prospects, "LETTERS_PER_DAY_OF_ALL", 1)
+    made = (await ask("POST", "", NOLWA)).json()
+    await ask("PUT", "/sender", SOHAN)
+    other = await db_pool.fetchval(
+        "insert into auth.users (id, email) values ($1, 'other@example.com') returning id", uuid4())
+    await db_pool.execute(
+        """insert into prospect_letters (user_id, kind, network, status)
+           values ($1, 'first', 'email', 'failed')""", other)
+    full = await ask("POST", f"/{made['id']}/letters", {"network": "email"})
+    assert (full.status_code, full.json()["detail"]["code"]) == (429, "letters_full")
+
+
 @pytest.mark.parametrize(
     ("network", "due"), [("email", "2026-12-31"), ("instagram", None), ("linkedin", None)]
 )

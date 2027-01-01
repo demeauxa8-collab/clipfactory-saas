@@ -1221,6 +1221,7 @@ export const fr = {
       already_yours: "Cette personne est déjà dans ta liste.",
       who_are_you: "Dis d'abord qui écrit : il manque ton prénom.",
       too_many_letters: "Tu as demandé beaucoup de messages aujourd'hui. Reviens demain pour les suivants.",
+      letters_full: "On a déjà écrit tous les messages prévus aujourd'hui. Reviens demain, ton clip est gardé.",
       letter_too_long: "Ce message est trop long pour être gardé.",
       prospect_not_found: "Cette personne n'est plus dans ta liste.",
       answer_missing: "Colle sa réponse : la suite s'écrit à partir d'elle.",
