@@ -471,16 +471,55 @@
     },
     {
       "slug": "youtube-video-to-shorts",
+      "reader": {
+        "who": "creator",
+        "query": "how to turn a YouTube video into Shorts",
+        "leaves": "the right method for the length of the moment, and a check before posting"
+      },
       "category": "Source to short",
       "meta": {
         "title": "How to turn a YouTube video into Shorts",
-        "description": "A practical workflow to pick complete moments from a long YouTube video, check the vertical crop, review captions and prepare a clip series."
+        "description": "Use Remix in the YouTube app for up to 60 seconds, or cut a vertical file for up to three minutes. Then pick the moment, the crop and the captions."
       },
       "titleA": "How to turn a YouTube video into Shorts",
       "titleB": "",
-      "lead": "Start with a moment that makes sense to someone who has never seen your channel. A useful Short answers one question or delivers one complete idea. The job is to keep that idea intact as you shorten the source and change the frame.",
-      "updatedIso": "2026-12-25",
+      "lead": "If the video is on your own channel, open it in the YouTube app, tap Remix, then Edit into a Short. It’s free and takes up to 60 seconds of your video. For a longer moment, cut a vertical file yourself or with a clipping tool, then upload it: a Short can run up to three minutes.",
+      "updatedIso": "2027-01-02",
       "sections": [
+        {
+          "id": "youtube-app",
+          "title": "How do you edit a YouTube video into a Short in the app?",
+          "blocks": [
+            {
+              "p": "Open your video’s watch page, tap Remix, then Edit into a Short. Select up to 60 seconds, tap Next, add your text and upload. YouTube links the Short back to the full video for you.",
+              "src": [
+                {
+                  "label": "YouTube Help, create Shorts from your videos",
+                  "href": "https://support.google.com/youtube/answer/12836917?hl=en",
+                  "read": "2027-01-02"
+                }
+              ]
+            },
+            "It only works on a long video you uploaded yourself and made public. A private or unlisted video won’t do, and neither will one with a third-party copyright claim."
+          ]
+        },
+        {
+          "id": "longer",
+          "title": "What if the moment runs past 60 seconds?",
+          "blocks": [
+            {
+              "p": "Cut it from your original file, export it vertical or square, and upload it as a new video. YouTube accepts Shorts of up to three minutes. Check the music first: past one minute, a Short with an active copyright claim is blocked worldwide.",
+              "src": [
+                {
+                  "label": "YouTube Help, three-minute Shorts",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=en",
+                  "read": "2027-01-02"
+                }
+              ]
+            },
+            "Say your story about a dead microphone starts at 41:10 and the punchline lands at 42:25. That is 75 seconds, so the app would make you drop the setup or the ending. Cut that one outside the app and keep both."
+          ]
+        },
         {
           "id": "section-1",
           "title": "Choose the audience before the timestamp",
