@@ -28,7 +28,7 @@ log = structlog.get_logger()
 # Keep a strong ref to in-flight background tasks so they are not GC'd mid-flight.
 _background: set[asyncio.Task[Any]] = set()
 
-MOST_A_DAY = 2000  # lines of one account; a long day of work makes a few hundred
+MOST_A_DAY = 1000  # lines of one account; a long day of work makes a few hundred
 
 
 class Seen:

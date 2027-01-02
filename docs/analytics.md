@@ -27,9 +27,11 @@ Worker         ── pipeline stage events ──────┘        │
 - Analytics **never adds latency** — events are scheduled fire-and-forget on their own
   DB connection, never inside a domain transaction.
 - **No raw PII** in `analytics_events`: we store `user_id` (FK) but never email/name.
-- Analytics **stays small** — the API writes at most 2,000 lines a day for one account, and
-  nothing for somebody who is not signed in. An event of the site holds 4,000 letters at most.
-  A browser cannot write to the table by itself.
+- Analytics **stays small** — the API writes at most 1,000 lines a day for one account, and
+  nothing for somebody who is not signed in. An event of the site holds 1,500 letters at most, and
+  an address is cut at 300. A browser cannot write to the table by itself, and can only tell the
+  events that the site has (`SiteEvent` in `apps/api/app/schemas.py`: a new one goes there too).
+  With `VISITS_KEPT_DAYS`, the worker forgets what browsers told longer ago than that.
 
 ## Event taxonomy
 
@@ -52,7 +54,7 @@ Worker         ── pipeline stage events ──────┘        │
 | `app_theme_chosen` | api | `theme`, `from` (`first_run` \| `dismissed` \| `menu`) |
 | `clip_feedback` | api | `clip_id`, `kind` |
 | `job_started` | worker | `job_id`, `target_clip_count`, `primary_provider` |
-| `job_completed` | worker | `clips`, `mode`, `duration_seconds`, `cost_cents`, `credits_charged`, `fallback_used` |
+| `job_completed` | worker | `clips`, `mode`, `duration_seconds`, `credits_charged`, `fallback_used` |
 | `job_failed` | worker | `code`, `step` |
 | `letter_sent` | worker | `videos`, `clips`: the e-mail that says a video is over, to somebody who had left. Counted for the ceiling of the day too |
 

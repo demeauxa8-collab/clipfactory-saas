@@ -7,6 +7,7 @@ import { VideoThumb } from "@/components/workspace/thumb";
 import { Button } from "@/components/workspace/ui/button";
 import { Input } from "@/components/workspace/ui/input";
 import { track } from "@/lib/analytics";
+import { rememberLinkAsked } from "@/lib/auth/link";
 import { safeProtectedPath } from "@/lib/auth/redirect";
 import { useI18n } from "@/lib/i18n/client";
 import { Rich } from "@/lib/i18n/rich";
@@ -227,6 +228,7 @@ export function LoginForm({
         return;
       }
       rememberMethod("email");
+      rememberLinkAsked();
       startResendWait(RESEND_AFTER_S);
       setSent((links) => links + 1);
     } catch {

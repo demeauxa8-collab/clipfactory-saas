@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { en } from "./i18n/messages/en";
 import { fr } from "./i18n/messages/fr";
 import { createTranslator } from "./i18n/translate";
-import { describeJobFailure, fellShort } from "./job-failure";
+import { describeJobFailure, fellShort, nextStep } from "./job-failure";
 import { RUNNING_STATUSES } from "./job-status";
 
 test("a video that ends with only some of its clips says so on its page", () => {
@@ -25,4 +25,10 @@ test("the clips delivered before our fault are counted, and nothing tells the co
     describeJobFailure("clips_missing", null, createTranslator("en", en)).body,
     /only those are counted/,
   );
+});
+
+test("a video at its limit is not to be sent again", () => {
+  assert.equal(nextStep("video_too_heavy"), "another_video");
+  const { title, body } = describeJobFailure("video_too_heavy", null, createTranslator("fr", fr));
+  assert.match(`${title} ${body}`, /trop d'analyse.*plus courte/);
 });

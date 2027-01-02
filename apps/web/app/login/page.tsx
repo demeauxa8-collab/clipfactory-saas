@@ -19,6 +19,7 @@ import enSecond from "@/public/media/looks/en/open-2-large.webp";
 import frFirst from "@/public/media/looks/fr/open-1-large.webp";
 import frSecond from "@/public/media/looks/fr/open-2-large.webp";
 import { LAST_METHOD_COOKIE, readLastMethod } from "./last-method";
+import { LinkOpened } from "./link-opened";
 import { LoginForm } from "./login-form";
 
 /** One story, two openings, made by our own renderer (public/media/looks/CREDITS-guides.md). */
@@ -43,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; video?: string; error?: string; auth?: string }>;
+  searchParams: Promise<{ next?: string; video?: string; error?: string; auth?: string; link?: string }>;
 }) {
   const [query, { locale, t }, store, asked] = await Promise.all([searchParams, getI18n(), cookies(), headers()]);
   const next = pageAfterSignIn({ ...query, from: asked.get("referer") });
@@ -80,20 +81,24 @@ export default async function LoginPage({
           </Link>
         </div>
         <div className="mx-auto flex w-full max-w-[424px] flex-1 flex-col justify-center px-5 pt-6 pb-10 lg:max-w-[392px] lg:pb-20">
-          <I18nProvider locale={locale}>
-            <LoginForm
-              searchParams={{ ...query, next }}
-              video={videoWaiting(next)}
-              lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
-              insideApp={insideApp(asked.get("user-agent"))}
-              legal={
-                <Rich
-                  text={t("login.legal")}
-                  parts={{ terms: legalPage("terms"), sales: legalPage("sales"), privacy: legalPage("privacy") }}
-                />
-              }
-            />
-          </I18nProvider>
+          {query.link === "opened" ? (
+            <LinkOpened next={next} />
+          ) : (
+            <I18nProvider locale={locale}>
+              <LoginForm
+                searchParams={{ ...query, next }}
+                video={videoWaiting(next)}
+                lastMethod={readLastMethod(store.get(LAST_METHOD_COOKIE)?.value)}
+                insideApp={insideApp(asked.get("user-agent"))}
+                legal={
+                  <Rich
+                    text={t("login.legal")}
+                    parts={{ terms: legalPage("terms"), sales: legalPage("sales"), privacy: legalPage("privacy") }}
+                  />
+                }
+              />
+            </I18nProvider>
+          )}
         </div>
       </main>
       {LIVE.twoVersions ? (

@@ -11,6 +11,7 @@ from uuid import UUID
 import redis.asyncio as redis_async
 import structlog
 
+from .analytics import keep_forgetting
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
 from .letters import keep_posting
@@ -215,6 +216,7 @@ async def main() -> None:
     letters: asyncio.Task[None] | None = None
     desk: asyncio.Task[None] | None = None
     corrections: asyncio.Task[None] | None = None
+    forgetting: asyncio.Task[None] | None = None
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:
             await init_pool()
@@ -227,6 +229,10 @@ async def main() -> None:
                 )
             if settings.corrections_for and slot <= 1:
                 corrections = asyncio.create_task(keep_correcting(get_pool(), stop_event))
+            if settings.visits_kept_days > 0 and slot <= 1:
+                forgetting = asyncio.create_task(
+                    keep_forgetting(get_pool(), settings.visits_kept_days, stop_event)
+                )
             await _worker_loop(stop_event, journal, slot=slot)
         finally:
             if letters is not None:
@@ -239,6 +245,10 @@ async def main() -> None:
                 corrections.cancel()
                 with suppress(asyncio.CancelledError):
                     await corrections
+            if forgetting is not None:
+                forgetting.cancel()
+                with suppress(asyncio.CancelledError):
+                    await forgetting
             if alone is not None:
                 alone.cancel()
             await close_pool()

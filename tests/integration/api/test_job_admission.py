@@ -292,6 +292,60 @@ async def test_other_failures_never_ask_for_a_pause(db_pool, account, quiet_queu
     assert (await create(db_pool, account)).status == "queued"
 
 
+async def paid_for(pool, account):
+    """Their clips had been reserved: each was analyzed before it stopped."""
+    await pool.execute(
+        """insert into credit_ledger (user_id, job_id, delta, reason)
+           select user_id, id, d.delta, d.reason::credit_reason
+             from jobs, (values (-1, 'job_debit'), (1, 'job_refund')) as d (delta, reason)
+            where user_id = $1""",
+        account[0],
+    )
+
+
+async def test_ten_videos_analyzed_for_nothing_ask_for_a_pause(db_pool, account, quiet_queue):
+    await ended(db_pool, account, "internal_error", *range(1, 9))
+    await ended(db_pool, account, "worker_interrupted", 23)
+    await ended(db_pool, account, None, 2)  # an old row without a code
+    await ended(db_pool, account, "internal_error", 25)
+    assert (job := await create(db_pool, account)).status == "queued", "nothing was analyzed"
+    await db_pool.execute("delete from jobs where id = $1", job.id)
+    await paid_for(db_pool, account)
+    with pytest.raises(jobs.JobError) as refused:
+        await create(db_pool, account)
+    assert refused.value.code == "too_many_empty_videos"
+    wait = refused.value.retry_at - datetime.now(UTC)
+    assert timedelta(minutes=59) < wait <= timedelta(hours=1)
+
+
+@pytest.mark.parametrize("code", ["provider_unavailable", "network_unavailable"])
+async def test_our_outages_never_ask_for_a_pause(db_pool, account, quiet_queue, code):
+    await ended(db_pool, account, code, *range(1, 16))
+    await paid_for(db_pool, account)
+    assert (await create(db_pool, account)).status == "queued"
+
+
+async def test_an_account_sends_so_many_videos_in_a_day(
+    db_pool, account, quiet_queue, monkeypatch
+):
+    monkeypatch.setattr(jobs, "SENT_VIDEOS_PER_DAY", 3)
+    await ended(db_pool, account, None, 1, 1, 1, status="canceled")
+    await db_pool.execute("delete from jobs where id = (select id from jobs limit 1)")
+    with pytest.raises(jobs.JobError) as together:
+        await create_series(db_pool, account, 2)  # two are sent, and there is room for one
+    assert together.value.code == "too_many_videos"
+    await ended(db_pool, account, None, 1, status="canceled")
+    await db_pool.execute("update jobs set queued_at = now() - interval '23 hours'")
+    for refuse in (create(db_pool, account), create_series(db_pool, account, 2)):
+        with pytest.raises(jobs.JobError) as refused:
+            await refuse
+        assert refused.value.code == "too_many_videos"
+        wait = refused.value.retry_at - datetime.now(UTC)
+        assert timedelta(minutes=59) < wait <= timedelta(hours=1)
+    await db_pool.execute("update jobs set queued_at = now() - interval '25 hours'")
+    assert (await create(db_pool, account)).status == "queued"
+
+
 @pytest.mark.parametrize("path", ["/jobs", "/series"])
 async def test_the_refusal_says_when_to_come_back(
     db_pool, account, quiet_queue, monkeypatch, path

@@ -15,6 +15,10 @@ const FAILURES: Record<string, FailureCopy> = {
     title: "jobFailure.render_qc_failed.title",
     body: "jobFailure.render_qc_failed.body",
   },
+  video_too_heavy: {
+    title: "jobFailure.video_too_heavy.title",
+    body: "jobFailure.video_too_heavy.body",
+  },
   video_not_finished: {
     title: "jobFailure.video_not_finished.title",
     body: "jobFailure.video_not_finished.body",
@@ -67,6 +71,7 @@ const FAILURES: Record<string, FailureCopy> = {
 const NEEDS_ANOTHER_VIDEO = new Set([
   "invalid_url",
   "video_too_long",
+  "video_too_heavy",
   "no_clips_selected",
   "no_speech",
   "probe_failed",

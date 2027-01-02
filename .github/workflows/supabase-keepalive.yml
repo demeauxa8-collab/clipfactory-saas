@@ -9,6 +9,8 @@ on:
     - cron: "17 4 */3 * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   ping:
     runs-on: ubuntu-latest

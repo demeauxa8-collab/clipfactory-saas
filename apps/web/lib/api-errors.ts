@@ -59,6 +59,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   word_too_long: "errors.codes.word_too_long",
   word_unreadable: "errors.codes.word_unreadable",
   too_many_reports: "errors.codes.too_many_reports",
+  too_many_campaigns: "errors.codes.too_many_campaigns",
   unknown_profile: "errors.codes.unknown_profile",
   profile_is_a_video: "errors.codes.profile_is_a_video",
   already_yours: "errors.codes.already_yours",
@@ -126,6 +127,14 @@ export function describeApiError(
       return {
         message: retry_at
           ? t("errors.codes.too_many_empty_videos", { when: formatDateTime(retry_at, context.locale ?? "fr") })
+          : t("errors.rateLimited"),
+      };
+    }
+    case "too_many_videos": {
+      const { retry_at } = (body?.detail ?? {}) as { retry_at?: string };
+      return {
+        message: retry_at
+          ? t("errors.codes.too_many_videos", { when: formatDateTime(retry_at, context.locale ?? "fr") })
           : t("errors.rateLimited"),
       };
     }

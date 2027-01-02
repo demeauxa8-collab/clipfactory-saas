@@ -1139,6 +1139,14 @@ export const fr = {
       resendIn: "Renvoyer le lien dans {seconds} s",
       change: "Changer d'adresse",
     },
+    opened: {
+      title: "C'est toi qui as demandé ce lien ?",
+      body: "Il ouvre le compte de la personne qui l'a demandé. Si quelqu'un d'autre te l'a envoyé, ne continue pas.",
+      go: "Oui, me connecter",
+      notMe: "Non, utiliser mon adresse",
+      already: "Tu es déjà connecté avec {email}. Continuer te fait passer sur le compte de la personne qui a demandé ce lien.",
+      stay: "Non, rester sur mon compte",
+    },
     linkExpired: {
       title: "Ce lien ne marche plus.",
       body: "Il ne sert qu'une fois, pendant une heure. Redonne ton e-mail, on t'en envoie un nouveau.",
@@ -1191,6 +1199,8 @@ export const fr = {
     codes: {
       no_active_subscription: "Il te faut un plan actif pour lancer une vidéo.",
       insufficient_credits: "Tu as utilisé tous tes clips. Les suivants arrivent à ton prochain paiement.",
+      too_many_videos: "Tu as envoyé beaucoup de vidéos en un jour. Tu pourras en lancer une autre le {when}.",
+      too_many_campaigns: "Tu as ouvert autant de campagnes qu'un compte peut en avoir. Écris-nous pour en ouvrir d'autres.",
       too_many_empty_videos: "Tes dernières vidéos n'ont donné aucun clip. Tu pourras en lancer une autre le {when}.",
       trial_used: "Ta vidéo d'essai est déjà utilisée.",
       trials_full:
@@ -1246,6 +1256,10 @@ export const fr = {
     no_clips_selected: {
       title: "Aucun moment assez fort dans cette vidéo.",
       body: "On préfère ne rien livrer plutôt qu'un clip faible. Rien ne t'a été décompté : essaie une vidéo où il se passe plus de choses.",
+    },
+    video_too_heavy: {
+      title: "Cette vidéo demande trop d'analyse.",
+      body: "On s'est arrêtés avant la fin, et rien ne t'a été décompté. Essaie une vidéo plus courte, ou écris-nous à {email}.",
     },
     render_qc_failed: {
       title: "Le montage n'a pas passé nos contrôles de qualité.",

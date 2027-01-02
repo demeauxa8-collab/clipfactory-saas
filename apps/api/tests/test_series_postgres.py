@@ -55,7 +55,10 @@ async def database():
             await conn.execute(
                 f"create temporary table {table} (like public.{table} including all) on commit drop"
             )
-        await conn.execute("create temporary table credit_ledger (user_id uuid, delta integer)")
+        await conn.execute(
+            """create temporary table credit_ledger
+                 (user_id uuid, delta integer, job_id uuid, reason text)"""
+        )
         await conn.execute(
             """
             insert into plan_definitions

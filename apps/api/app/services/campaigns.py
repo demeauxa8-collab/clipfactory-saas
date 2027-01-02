@@ -5,14 +5,22 @@ from uuid import UUID
 import asyncpg
 
 from ..schemas import Campaign, CampaignCreate
+from ..settings import get_settings
 from . import video_links
 
 _SHOWN = "id, name, audience, niche, tone, goal, avoid_topics, example_hooks, origin, created_at"
 
 
+class TooManyCampaigns(Exception):
+    """This account has as many campaigns as one may have."""
+
+
 async def list_campaigns(conn: asyncpg.Connection, user_id: str) -> list[Campaign]:
     rows = await conn.fetch(
-        f"select {_SHOWN} from campaigns where user_id = $1 order by created_at desc", user_id
+        f"""select {_SHOWN} from campaigns where user_id = $1
+             order by origin = 'owner' desc, created_at desc limit $2""",
+        user_id,
+        get_settings().campaigns_per_account,
     )
     return [_shown(row) for row in rows]
 
@@ -20,22 +28,30 @@ async def list_campaigns(conn: asyncpg.Connection, user_id: str) -> list[Campaig
 async def create_campaign(
     conn: asyncpg.Connection, *, user_id: str, payload: CampaignCreate
 ) -> Campaign:
-    row = await conn.fetchrow(
-        f"""
-        insert into campaigns
-          (user_id, name, audience, niche, tone, goal, avoid_topics, example_hooks)
-        values ($1, $2, $3, $4, $5, $6, $7, $8)
-        returning {_SHOWN}
-        """,
-        user_id,
-        payload.name,
-        payload.audience,
-        payload.niche,
-        payload.tone,
-        payload.goal,
-        payload.avoid_topics,
-        payload.example_hooks,
-    )
+    async with conn.transaction():
+        # The lock of the account, as for its videos: two sent at once are counted one by one.
+        await conn.execute("select pg_advisory_xact_lock(hashtext($1))", user_id)
+        opened = await conn.fetchval(
+            "select count(*) from campaigns where user_id = $1 and origin = 'owner'", user_id
+        )
+        if opened >= get_settings().campaigns_per_account:
+            raise TooManyCampaigns
+        row = await conn.fetchrow(
+            f"""
+            insert into campaigns
+              (user_id, name, audience, niche, tone, goal, avoid_topics, example_hooks)
+            values ($1, $2, $3, $4, $5, $6, $7, $8)
+            returning {_SHOWN}
+            """,
+            user_id,
+            payload.name,
+            payload.audience,
+            payload.niche,
+            payload.tone,
+            payload.goal,
+            payload.avoid_topics,
+            payload.example_hooks,
+        )
     return _shown(row)
 
 

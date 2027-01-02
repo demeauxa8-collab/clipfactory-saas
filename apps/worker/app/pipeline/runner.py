@@ -229,6 +229,8 @@ def _public_failure(exc: Exception) -> tuple[str, str, str]:
         return "source_blocked", step, "The video could not be fetched from our side."
     if known:
         return exc.code, step, exc.message
+    if isinstance(exc, door.Spent):
+        return "video_too_heavy", "analyze", "This video takes more analysis than one may."
     return "internal_error", step, "An unexpected error on our side stopped this video."
 
 
@@ -395,6 +397,7 @@ async def _end_attempt(
     step: str,
     message: str,
     cause: Exception | None = None,
+    cost_cents: int = 0,
 ) -> bool:
     """True when the video goes on without this attempt: back in the queue, where a new one can
     succeed, or in the hands of another that took it over.
@@ -412,12 +415,35 @@ async def _end_attempt(
         # and this one does not pay for it with an attempt.
         counted = not (away and (account_refused(cause) or not await provider_answers()))
     async with pool.acquire() as conn:
+        # Paid for, whatever the video gives. The next attempt counts the same answers again.
+        await conn.execute(
+            """update jobs set total_cost_estimate_cents =
+                      greatest(coalesce(total_cost_estimate_cents, 0), $2)
+                where id = $1 and worker_id = $3 and $2 > 0""",
+            job_id,
+            cost_cents,
+            token,
+        )
         if restart and await restart_job(conn, **attempt, counted=counted):
             log.warning(
                 "pipeline.restarted", job_id=job_id, code=code, step=step, counted=counted
             )
             return True
         return not await fail_job(conn, **attempt, code=code, step=step, message=message)
+
+
+def _cost_cents(ctx: JobContext) -> int:
+    """What the questions of this video were billed, as far as it went."""
+    analysis = (
+        ctx.analysis_cost_usd * 100  # what was billed, for the methods that keep it
+        or ctx.analysis_tokens / 1000.0 * get_settings().cost_text_cents_per_1k_tokens
+    )
+    return (
+        (ctx.transcription_cost_cents or 0)
+        + (ctx.video_map_cost_cents or 0)
+        + (ctx.deep_vision_cost_cents or 0)
+        + round(analysis)
+    )
 
 
 async def _advisory_clip_verdict(
@@ -1325,16 +1351,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 charged = await settle_clips(
                     conn, job_id=job_id, user_id=user_id, token=token
                 )
-                analysis_cents = (
-                    ctx.analysis_cost_usd * 100  # what was billed, for the methods that keep it
-                    or ctx.analysis_tokens / 1000.0 * settings.cost_text_cents_per_1k_tokens
-                )
-                total_cost_cents = (
-                    (ctx.transcription_cost_cents or 0)
-                    + (ctx.video_map_cost_cents or 0)
-                    + (ctx.deep_vision_cost_cents or 0)
-                    + round(analysis_cents)
-                )
+                total_cost_cents = _cost_cents(ctx)
                 await conn.execute(
                     """
                     update jobs
@@ -1387,7 +1404,6 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                     "clips": int(clips_saved),
                     "mode": mode,
                     "duration_seconds": ctx.duration_seconds,
-                    "cost_cents": int(total_cost_cents),
                     "credits_charged": charged,
                     "fallback_used": bool(ctx.fallback_used),
                     "primary_provider": ctx.primary_provider,
@@ -1407,6 +1423,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
                 code="worker_interrupted",
                 step="interrupted",
                 message="Worker attempt was canceled.",
+                cost_cents=_cost_cents(ctx),
             )
         )
         raise
@@ -1427,6 +1444,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
             message=message,
             token=token,
             cause=exc,
+            cost_cents=_cost_cents(ctx),
         )
         if not again:
             analytics.fire_and_forget(

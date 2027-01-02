@@ -32,6 +32,8 @@ WAITS = (20.0, 60.0, 120.0)  # seconds between two tries of a question nobody an
 PATIENCE = 900.0  # seconds after which one question is not asked again
 FORBIDDEN = 403  # this question, or everything we ask: only another question can tell
 CAMPAIGN_EFFORT, CAMPAIGN_TOKENS = "medium", 20_000
+# Dollars that one video may spend on questions: three times the dearest one ever made.
+MOST_USD = 12.0
 
 
 class Away(Exception):
@@ -39,6 +41,11 @@ class Away(Exception):
     answer a clip would go out with a part missing, and the next attempt buys nothing twice."""
 
     status_code = 503  # an outage, for whoever ends the attempt (failures.py), even behind a 403
+
+
+class Spent(Exception):
+    """This video has cost as much as one may. It stops for good: another attempt reads the same
+    answers back, and starts from the same bill."""
 
 
 class Door:
@@ -132,6 +139,10 @@ class Door:
         while True:
             if self._gone:
                 await self._stop(step, self._gone)
+            if self._ctx.analysis_cost_usd >= MOST_USD:
+                if self._out:  # paid for too: their price is part of what the video cost
+                    await asyncio.wait(set(self._out), timeout=TIMEOUT)
+                raise Spent(f"{step}: {self._ctx.analysis_cost_usd:.2f} $ already")
             asked = asyncio.ensure_future(provider.think_json(**question))
             self._out.add(asked)
             asked.add_done_callback(self._out.discard)

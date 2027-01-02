@@ -168,10 +168,12 @@ durations apply.
   use goes to the next ones. A series with more sources than clips left is refused.
 - Five videos that gave no clip in 24 hours (`no_speech`, `no_clips_selected`,
   `render_qc_failed`) ask for a pause: `too_many_empty_videos`, with `retry_at`, the time
-  the next video will be accepted (ISO 8601). Our own failures and links that lead
-  nowhere never count.
+  the next video will be accepted (ISO 8601). So do ten videos that were analyzed and then failed,
+  whatever stopped them. Our outages and links that lead nowhere never count.
+- An account sends 50 videos in 24 hours at most, canceled ones included: `too_many_videos`.
 - Free trials: `TRIAL_VIDEOS_PER_DAY` videos in 24 hours (25) for the whole product, since they
-  share one machine with the customers who pay. Beyond, 429 `trials_full`, with `retry_at`, the
+  share one machine with the customers who pay, and 3 for one e-mail domain, the large mail
+  services aside. Beyond, 429 `trials_full`, with `retry_at`, the
   time a place opens; without it when the number is 0 (no trial). Nothing is created and the
   trial stays unused. A video canceled while it waited, one that failed because of us and a link
   that leads nowhere give their place back; deleting the account does not.
@@ -397,6 +399,8 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 | `upgrade_required` | 402 | `GET /clips/{id}/download` on a trial account; `GET /clips/{id}/preview` too when the clip has no marked copy |
 | `insufficient_credits` | 422 | no clip left, or fewer clips than videos in a series |
 | `too_many_empty_videos` | 422 | five videos gave no clip in the last 24 hours; `retry_at` says when the next one is accepted |
+| `too_many_videos` | 422 | 50 videos sent in the last 24 hours; `retry_at` says when the next one is accepted |
+| `too_many_campaigns` | 409 | `POST /campaigns`: the account has as many campaigns as one may have (`CAMPAIGNS_PER_ACCOUNT`, 500) |
 | `trials_full` | 429 | trial account, once the free trials of the last 24 hours are all taken; `retry_at` says when a place opens (absent when trials are closed) |
 | `clip_count_exceeded` | 422 | target_clip_count > plan max |
 | `concurrent_jobs_exceeded` | 422 | user has too many running jobs |
@@ -412,7 +416,7 @@ Signature replay window: `apps/api/app/services/billing.py::construct_event()` u
 
 ## Pagination
 
-V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défaut. `GET /campaigns` retourne tout. `GET /admin/space` accepte `people` (défaut 100, 500 au plus) et `videos` (défaut 20, 100 au plus).
+V1 = aucune pagination explicite. `GET /jobs` retourne les 50 derniers par défaut. `GET /campaigns` retourne celles que le compte a ouvertes, puis celles de ses vidéos, `CAMPAIGNS_PER_ACCOUNT` au plus. `GET /admin/space` accepte `people` (défaut 100, 500 au plus) et `videos` (défaut 20, 100 au plus).
 
 ---
 

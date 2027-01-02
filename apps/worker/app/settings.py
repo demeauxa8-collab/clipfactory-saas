@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     # On: under twice that room, the worker removes the closed list of disk_room.py.
     # Off: it removes nothing, a person decides (ops/macos/disk_report.py says what is there).
     disk_cleaning_enabled: bool = False
+    # Days after which a page somebody opened is forgotten, once a day. 0: nothing is taken away.
+    visits_kept_days: int = Field(default=0, ge=0)
     ffmpeg_bin: str = "ffmpeg"
     ffprobe_bin: str = "ffprobe"
     # Defaults to the yt-dlp pinned in this environment (requirements.lock), so

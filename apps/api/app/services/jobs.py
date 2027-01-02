@@ -21,10 +21,28 @@ ENQUEUE_TIMEOUT_SECONDS = 3.0
 
 # Watched or listened to in full, and nothing to make a clip of. A wrong link costs us
 # nothing, and a failure of ours is not the customer's: neither counts.
-EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed")
+EMPTY_VIDEO_CODES = ("no_speech", "no_clips_selected", "render_qc_failed", "video_too_heavy")
 EMPTY_VIDEOS_PER_DAY = 5
+# Whatever stopped it, a video whose clips were reserved has been analyzed, and paid for by us.
+# When nobody answered us, it was not, and its owner sends it again as often as it takes.
+AWAY_CODES = ("provider_unavailable", "network_unavailable")
+STOPPED_VIDEOS_PER_DAY = 10
+# Sent, then given up before their turn or not: no plan makes as many in a month.
+SENT_VIDEOS_PER_DAY = 50
 # Videos of one account that may wait behind the one being made, where a page lets them.
 IN_LINE = 9
+
+# Free trials of one e-mail domain in a day: whoever owns a domain has as many addresses as they
+# like. Everybody shares those of the large mail services, which are left out of it.
+TRIALS_OF_ONE_DOMAIN = 3
+SHARED_MAIL = (
+    r"^((gmail|googlemail|icloud|me|mac|aol|msn|mail|pm|proton|protonmail|duck|hey|fastmail|zoho"
+    r"|ymail|tutanota)\.(com|me)"
+    r"|(orange|wanadoo|free|sfr|neuf|laposte|bbox|numericable|aliceadsl|club-internet)\.(fr|net)"
+    r"|(yahoo|hotmail|outlook|live|gmx)\.([a-z]{2,3}|com?\.[a-z]{2})|web\.de|qq\.com)$"
+)
+# What somebody had to buy: "studio.fr" in "a.b.studio.fr", "studio.co.uk" in "a.studio.co.uk".
+BOUGHT = r"[^.@]+\.(?:(?:com?|org|net|ac|gov|edu)\.)?[^.@]+$"
 
 # Held until the video is written: two trials sent together are counted one after the other.
 TRIAL_PLACES_LOCK = "select pg_advisory_xact_lock(hashtext('trial-videos'))"
@@ -92,31 +110,54 @@ async def _concurrent_jobs(conn: asyncpg.Connection, user_id: str) -> int:
     return int(row["n"]) if row else 0
 
 
-async def refuse_after_empty_videos(conn: asyncpg.Connection, user_id: str) -> None:
+async def refuse_after_empty_videos(
+    conn: asyncpg.Connection, user_id: str, *, sending: int = 1
+) -> None:
     """A video that gives nothing is free, and still takes its turn from everyone else's."""
-    retry_at = await conn.fetchval(
+    row = await conn.fetchrow(
         """
-        select finished_at + interval '24 hours'
-          from jobs
-         where user_id = $1 and status = 'failed' and error_code = any($2::text[])
-           and finished_at > now() - interval '24 hours'
-         order by finished_at desc
-        offset $3 limit 1
+        with stopped as (
+          select finished_at, error_code = any($2::text[]) as empty,
+                 coalesce(error_code, '') <> all($4::text[])
+                   and exists (select 1 from credit_ledger l
+                                where l.job_id = jobs.id and l.reason = 'job_debit') as analyzed
+            from jobs
+           where user_id = $1 and status = 'failed'
+             and finished_at > now() - interval '24 hours')
+        select greatest(
+                 (select finished_at from stopped where empty
+                   order by finished_at desc offset $3 limit 1),
+                 (select finished_at from stopped where analyzed
+                   order by finished_at desc offset $5 limit 1)
+               ) + interval '24 hours' as stopped,
+               (select queued_at from jobs
+                 where user_id = $1 and queued_at > now() - interval '24 hours'
+                 order by queued_at desc offset $6 limit 1) + interval '24 hours' as sent
         """,
         user_id,
         list(EMPTY_VIDEO_CODES),
         EMPTY_VIDEOS_PER_DAY - 1,
+        list(AWAY_CODES),
+        STOPPED_VIDEOS_PER_DAY - 1,
+        SENT_VIDEOS_PER_DAY - sending,
     )
-    if retry_at is not None:
+    if retry_at := row["stopped"]:
         raise JobError(
             "too_many_empty_videos",
-            f"{EMPTY_VIDEOS_PER_DAY} videos gave no clip in the last 24 hours. "
+            "Too many videos gave no clip in the last 24 hours. "
+            f"You can send another one on {retry_at:%d %B at %H:%M} UTC.",
+            retry_at=retry_at,
+        )
+    if retry_at := row["sent"]:
+        raise JobError(
+            "too_many_videos",
+            f"{SENT_VIDEOS_PER_DAY} videos in the last 24 hours is the most one account may send. "
             f"You can send another one on {retry_at:%d %B at %H:%M} UTC.",
             retry_at=retry_at,
         )
 
 
-async def refuse_when_the_day_of_trials_is_full(conn: asyncpg.Connection) -> None:
+async def refuse_when_the_day_of_trials_is_full(conn: asyncpg.Connection, user_id: str) -> None:
     """Trials share one machine and one model key with the customers who pay.
 
     A place comes back when the video failed because of us or led nowhere, or when its
@@ -139,6 +180,29 @@ async def refuse_when_the_day_of_trials_is_full(conn: asyncpg.Connection) -> Non
             """,
             list(EMPTY_VIDEO_CODES),
             per_day - 1,
+        )
+        retry_at = retry_at or await conn.fetchval(
+            """
+            with mine as (
+              select substring(lower(email) from $2) as domain from auth.users
+               where id = $1 and lower(split_part(email, '@', 2)) !~ $3
+            ), others as (
+              select max(t.sent_at) as sent_at
+                from trial_videos t
+                join jobs j on j.id = t.job_id
+                join auth.users u on u.id = j.user_id
+                join mine on mine.domain = substring(lower(u.email) from $2)
+               where t.sent_at > now() - interval '24 hours' and u.id <> $1
+                 and (j.status not in ('failed', 'canceled') or j.error_code = any($4::text[]))
+               group by u.id)
+            select sent_at + interval '24 hours' from others
+             order by sent_at desc offset $5 limit 1
+            """,
+            user_id,
+            BOUGHT,
+            SHARED_MAIL,
+            list(EMPTY_VIDEO_CODES),
+            TRIALS_OF_ONE_DOMAIN - 1,
         )
         if retry_at is None:
             return
@@ -189,12 +253,6 @@ def _row_to_job_out(row: asyncpg.Record) -> JobOut:
         error_message=row["error_message"],
         failed_step=row["failed_step"],
         retry_count=int(row["retry_count"] or 0),
-        transcription_cost_cents=row["transcription_cost_cents"],
-        analysis_tokens=row["analysis_tokens"],
-        vision_frames_count=row["vision_frames_count"],
-        render_seconds=row["render_seconds"],
-        storage_bytes=int(row["storage_bytes"]) if row["storage_bytes"] is not None else None,
-        total_cost_estimate_cents=row["total_cost_estimate_cents"],
         queued_at=row["queued_at"],
         started_at=row["started_at"],
         finished_at=row["finished_at"],
@@ -206,8 +264,6 @@ _JOB_COLUMNS = """
     source_title, source_channel, target_clip_count, look, status, current_step,
     duration_seconds, credits_estimated, credits_charged,
     error_code, error_message, failed_step, retry_count,
-    transcription_cost_cents, analysis_tokens, vision_frames_count,
-    render_seconds, storage_bytes, total_cost_estimate_cents,
     queued_at, started_at, finished_at
 """
 
@@ -297,7 +353,7 @@ async def create_job(
         await refuse_after_empty_videos(conn, user_id)
         on_trial = sub["plan_code"] == "trial"
         if on_trial:
-            await refuse_when_the_day_of_trials_is_full(conn)
+            await refuse_when_the_day_of_trials_is_full(conn, user_id)
 
         brief = await campaigns_svc.brief_for(
             conn, campaign_id=campaign_id, source_url=source_url, pasted=payload.posting_brief
