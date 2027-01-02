@@ -525,7 +525,7 @@
           "id": "section-6",
           "title": "Give every clip one final editorial check",
           "blocks": [
-            "Before posting, watch the short once with sound and once without. Keep the clip only if the opening is understandable, the ending delivers what the opening promises, and the image and captions support the same idea.",
+            "Before posting, watch the short once with sound and once without. Keep the clip only if the opening is understandable, the ending delivers what the opening promises, and the image and captions support the same idea. If several pass, [decide how many Shorts to post per day](/guides/how-many-shorts-per-day) before you upload them all.",
             {
               "ul": [
                 "The first sentence makes sense without the original episode.",
@@ -597,7 +597,7 @@
           "id": "section-5",
           "title": "Turn your candidates into a coherent series",
           "blocks": [
-            "Give each selected clip a one-sentence purpose and compare them side by side. One can explain the problem, one can show the practical method, and one can cover a limitation. Each should stand alone, since viewers may encounter the clips in any order.",
+            "Give each selected clip a one-sentence purpose and compare them side by side. One can explain the problem, one can show the practical method, and one can cover a limitation. Each should stand alone, since viewers may encounter the clips in any order. If someone else does the cutting, put those purposes in [a brief for your clipper](/guides/video-clipping-campaign-brief).",
             "ClipFactory works from a public YouTube link to the video podcast, {{starterLongest}} at most on Starter; file and audio uploads are not available.{{#autoCampaign}} It writes the sheet for the episode itself: who is speaking, what is known about the guest, who the clips are for.{{/autoCampaign}}"
           ]
         },

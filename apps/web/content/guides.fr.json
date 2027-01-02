@@ -1349,7 +1349,7 @@
               "verdict": "La première phrase pose la question, la dernière y répond, et le clip s’arrête là."
             },
             {
-              "p": "Combien de temps ? Celui de l’histoire. L’exemple du micro tient en une quinzaine de secondes. Pour un Short vertical sur YouTube, reste sous trois minutes.",
+              "p": "Combien de temps ? Celui de l’histoire. L’exemple du micro tient en une quinzaine de secondes. Pour un Short vertical sur YouTube, [reste sous trois minutes](/guides/duree-d-un-short-youtube).",
               "src": [
                 {
                   "label": "YouTube, durée des Shorts",
@@ -1894,7 +1894,7 @@
           "title": "Combien de clips, et de quelle durée ?",
           "blocks": [
             "Autant que de phrases qui se comprennent seules. Certains épisodes en donnent plusieurs, d’autres aucun. Et si deux clips racontent la même histoire, garde le meilleur.",
-            "Pour la durée, suis l’histoire. La nôtre tient en vingt secondes parce que la réponse arrive vite. S’il lui faut une minute, laisse-lui une minute."
+            "Pour la durée, suis l’histoire. La nôtre tient en vingt secondes parce que la réponse arrive vite. S’il lui faut une minute, laisse-lui une minute. Au-delà, [regarde ce que YouTube accepte pour un Short](/guides/duree-d-un-short-youtube)."
           ]
         },
         {
@@ -4904,7 +4904,7 @@
     {
       "slug": "agence-de-clipping",
       "reader": {
-        "who": "agency",
+        "who": "creator",
         "query": "agence de clipping",
         "leaves": "un devis à comparer et une coupe à demander avant de signer"
       },
@@ -5206,13 +5206,13 @@
           "blocks": [
             "Si tu sais déjà quel passage garder et que tu publies toi-même, commence par monter un extrait. Si seule la coupe te prend trop de temps, [essaie un clippeur](/guides/trouver-un-clippeur#essai).",
             "Pour trier les explications d’un long entretien, ClipFactory part du lien YouTube public et propose des passages sous-titrés. Il ne recrute personne et ne diffuse pas les clips. À toi de vérifier que la condition sur l’anse est toujours là.",
-            "[Voir comment préparer une fiche par client](/agences)."
+            "[Voir comment préparer les clips de ma chaîne](/)."
           ]
         }
       ],
       "next": [
-        "creer-une-agence-de-clipping",
-        "trouver-des-clients-agence-clipping"
+        "trouver-un-clippeur",
+        "brief-campagne-de-clipping"
       ]
     },
     {

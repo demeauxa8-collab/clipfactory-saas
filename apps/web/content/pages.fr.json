@@ -125,7 +125,7 @@
           "Ce que tu corriges une fois sert aux vidéos suivantes."
         ],
         "limit": "À savoir : un bon clip te fait découvrir, mais personne ne peut te promettre qu’il percera. S’il reste à 200 vues, [voilà où regarder](/guides/pourquoi-mon-clip-ne-perce-pas). Avec Starter, une vidéo dure {{starterLongest}} au plus.{{^twitchLinks}} Et si tu streames sur Twitch, passe d’abord ta rediffusion sur YouTube.{{/twitchLinks}}",
-        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast). Pour confier ça à quelqu’un : [trouver un clippeur pour ta chaîne](/guides/trouver-un-clippeur)."
+        "read": "Pour faire tes premiers clips à la main : [transformer une vidéo YouTube en Shorts](/guides/transformer-une-video-youtube-en-shorts) ou [clipper un podcast](/guides/clipper-un-podcast). Tu streames ? Pars de ton [live Twitch](/guides/clipper-un-live-twitch) ou de ton [live YouTube](/guides/clip-live-youtube). Pour confier ça à quelqu’un : [trouver un clippeur pour ta chaîne](/guides/trouver-un-clippeur) ou [choisir une agence de clipping](/guides/agence-de-clipping)."
       },
       {
         "id": "agences",
@@ -153,7 +153,7 @@
           "Avec un plan, des fichiers sans filigrane, prêts pour TikTok, Reels et Shorts."
         ],
         "limit": "À savoir : trois clips au plus par vidéo, et c’est toujours la campagne qui accepte ou refuse les tiens.",
-        "read": "[Du brief au clip posté](/clippeurs) : la page pour toi, avec le prix d’un clip. Tu n’en as jamais fait ? [Ton premier clip, pas à pas](/guides/comment-faire-du-clipping)."
+        "read": "[Du brief au clip posté](/clippeurs) : la page pour toi, avec le prix d’un clip. Tu n’en as jamais fait ? [Ton premier clip, pas à pas](/guides/comment-faire-du-clipping), puis [ton premier mois de clippeur](/guides/devenir-clippeur)."
       }
     ]
   },
