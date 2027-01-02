@@ -125,7 +125,7 @@
           "What you correct once is kept for your next videos."
         ],
         "limit": "Good to know: a good clip gets you discovered, but nobody can promise it will take off. On Starter, a video can last {{starterLongest}} at most.{{^twitchLinks}} And if you stream on Twitch, send your replay to YouTube first.{{/twitchLinks}}",
-        "read": "To make your first clips by hand, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). Before you hire a [podcast clipping agency](/guides/podcast-clipping-agency), check what its quote covers and who posts the clips."
+        "read": "To make your first clips by hand, see [how to turn a YouTube video into Shorts](/guides/youtube-video-to-shorts). If you stream, [find the best moments in your Twitch VOD](/guides/find-twitch-vod-highlights), then [post those clips on TikTok](/guides/twitch-clips-to-tiktok). Before you hire a [podcast clipping agency](/guides/podcast-clipping-agency), check what its quote covers and who posts the clips."
       },
       {
         "id": "agencies",
@@ -139,7 +139,7 @@
           "{{#twoVersions}}Two versions of each clip to show the client.{{/twoVersions}}"
         ],
         "limit": "Good to know: videos are made one after the other, and there is no team space yet.",
-        "read": "{{#prospects}}[Win a client, then keep to their brief](/en/agencies){{/prospects}}{{^prospects}}[A brief, and what every line changes](/en/agencies){{/prospects}}: the page for your agency. To write yours: [how to write a clipping brief](/guides/video-clipping-campaign-brief)."
+        "read": "{{#prospects}}[Win a client, then keep to their brief](/en/agencies){{/prospects}}{{^prospects}}[A brief, and what every line changes](/en/agencies){{/prospects}}: the page for your agency. To write yours: [how to write a clipping brief](/guides/video-clipping-campaign-brief). To set the pay: [how clipping campaigns work](/guides/how-clipping-campaigns-work)."
       },
       {
         "id": "clippers",
@@ -153,7 +153,7 @@
           "On a paid plan, files with no watermark, ready for TikTok, Reels and Shorts."
         ],
         "limit": "Good to know: three clips per video at most, and it is always the campaign that accepts or refuses yours.",
-        "read": "[From the brief to the posted clip](/en/clippers): the page for you, with the price of a clip. To pick stronger moments: [how to choose podcast clips](/guides/podcast-clips-for-social-media)."
+        "read": "[From the brief to the posted clip](/en/clippers): the page for you, with the price of a clip. No client yet? [How to become a clipper](/guides/how-to-become-a-clipper)."
       }
     ]
   },
