@@ -416,8 +416,8 @@
     "eyebrow": "Légal",
     "titleA": "Politique de",
     "titleB": "confidentialité",
-    "updated": "Dernière mise à jour : 28 décembre 2026",
-    "updatedIso": "2026-12-28",
+    "updated": "Dernière mise à jour : 1er janvier 2027",
+    "updatedIso": "2027-01-01",
     "tocLabel": "Sommaire",
     "sections": [
       {
@@ -435,8 +435,9 @@
           {
             "ul": [
               "**Ton compte** : adresse e-mail, identifiant de compte, et, si tu te connectes avec Google, l’identifiant que Google nous transmet.",
-              "**Ton usage du service** : liens YouTube soumis, descriptions de campagne, état et résultat des vidéos, clips décomptés, tes choix et tes remarques sur les clips.",
+              "**Ton usage du service** : liens YouTube soumis, descriptions de campagne, état et résultat des vidéos, clips décomptés, tes choix et tes remarques sur les clips, ce que tu dis faire (créateur, agence ou clippeur){{#letters}}, et la dernière fois que tu as eu ton espace sous les yeux{{/letters}}.",
               "**Tes vidéos et ce qui en est tiré** : la vidéo téléchargée depuis le lien YouTube, sa transcription, des images extraites, les clips produits. Ces contenus peuvent contenir des données personnelles de tiers (voix, visages) ; c’est ta responsabilité d’avoir le droit de les soumettre (voir les [CGU](/cgu)).",
+              "{{#prospects}}**Les personnes que tu veux comme clients** : l’adresse de leur profil, leur nom, leur e-mail si tu le donnes, le lien de leur vidéo, les messages écrits pour elles et les réponses que tu colles. C’est toi qui les choisis et c’est toi qui leur écris : rien ne part d’ici.{{/prospects}}",
               "**Ton abonnement** : offre, statut, dates de renouvellement, identifiant client Stripe. Les données de carte bancaire sont collectées par Stripe, pas par nous.",
               "**Données techniques** : adresse IP et journaux de sécurité (limitation de débit, anti-abus), événements d’usage du produit lorsque tu es connecté. Si tu es venu par un lien que nous avons partagé, nous notons aussi lequel : TikTok, Discord, un créateur ou une agence.",
               "**Tes messages** : ce que tu nous écris. Quand tu signales un problème, ou que tu demandes à être prévenu, depuis l’espace connecté, nous recevons aussi la page où tu étais, la vidéo ou le clip concerné, l’erreur affichée, la taille de ton écran, ta langue, ton thème et le nom de ton navigateur."
@@ -465,6 +466,16 @@
                   "Fournir le service : transcrire, analyser, monter et livrer tes clips",
                   "Exécution du contrat",
                   "Briefs, liens, vidéos, transcriptions, images, clips"
+                ],
+                [
+                  "{{#prospects}}Préparer le message que tu envoies à une personne que tu veux comme cliente{{/prospects}}",
+                  "Exécution du contrat",
+                  "Ce que tu as écrit sur cette personne, sa vidéo, le clip"
+                ],
+                [
+                  "{{#letters}}T’écrire qu’une vidéo est finie, si tu avais quitté le site avant la fin. Tu peux l’arrêter sur la page de ton abonnement{{/letters}}",
+                  "Exécution du contrat",
+                  "E-mail, dernière visite, langue, titre de la vidéo, textes et images des clips"
                 ],
                 [
                   "Gérer l’abonnement, le décompte des clips, la facturation",
@@ -512,7 +523,7 @@
                 ],
                 [
                   "Resend",
-                  "Envoi des e-mails de connexion",
+                  "Envoi des e-mails : lien de connexion{{#letters}}, vidéo finie{{/letters}}",
                   "Société américaine ; garanties de transfert ci-dessous"
                 ],
                 [
@@ -527,7 +538,7 @@
                 ],
                 [
                   "OpenRouter et les fournisseurs de modèles d’IA accessibles par OpenRouter",
-                  "Transcription du son de la vidéo, analyse de cette transcription et d’images extraites de la vidéo, choix des passages, textes des clips",
+                  "Transcription du son de la vidéo, analyse de cette transcription et d’images extraites de la vidéo, choix des passages, textes des clips{{#prospects}}, messages pour les personnes que tu veux comme clients{{/prospects}}",
                   "États-Unis et autres pays selon le modèle utilisé ; garanties de transfert ci-dessous"
                 ],
                 [
@@ -580,6 +591,10 @@
               [
                 "Clips produits",
                 "{{retentionClips}}."
+              ],
+              [
+                "{{#prospects}}Personnes que tu veux comme clients{{/prospects}}",
+                "Tant que ton compte est ouvert. Sur sa fiche, tu effaces une personne quand tu veux : son nom, son adresse et ses messages partent aussitôt."
               ],
               [
                 "Factures et pièces comptables",

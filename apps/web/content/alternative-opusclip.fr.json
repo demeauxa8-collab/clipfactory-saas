@@ -147,7 +147,7 @@
                 "label": "Retoucher",
                 "cells": [
                   "Un éditeur, par le texte ou sur la piste de montage",
-                  "Pas d’éditeur : tu reprends le MP4 dans ton logiciel"
+                  "{{#corrections}}Les mots à l’image se corrigent. Pour les coupes, tu reprends le MP4 dans ton logiciel{{/corrections}}{{^corrections}}Pas d’éditeur : tu reprends le MP4 dans ton logiciel{{/corrections}}"
                 ]
               },
               {

@@ -169,21 +169,21 @@ def _clock(words):
 
 
 def test_a_sentence_end_running_over_the_next_words_is_trimmed():
-    # Verbatim from a provider's pass on TTDtkgCpyUk (2026-12-21).
-    words = [_w("rien", 12.58, 12.92), _w("du", 12.92, 13.1), _w("tout.", 13.1, 13.66),
-             _w("Aujourd'hui", 13.2, 13.52), _w("ça", 13.52, 13.66), _w("va", 13.66, 13.74)]
+    # The times of a real pass (2026-12-21), other words.
+    words = [_w("bout", 12.58, 12.92), _w("du", 12.92, 13.1), _w("quai.", 13.1, 13.66),
+             _w("Dimanche", 13.2, 13.52), _w("on", 13.52, 13.66), _w("part", 13.66, 13.74)]
     repaired, counts = transcribe.repair_word_clock(words)
-    assert _clock(repaired) == [("rien", 12.58, 12.92), ("du", 12.92, 13.1),
-                                ("tout.", 13.1, 13.2), ("Aujourd'hui", 13.2, 13.52),
-                                ("ça", 13.52, 13.66), ("va", 13.66, 13.74)]
+    assert _clock(repaired) == [("bout", 12.58, 12.92), ("du", 12.92, 13.1),
+                                ("quai.", 13.1, 13.2), ("Dimanche", 13.2, 13.52),
+                                ("on", 13.52, 13.66), ("part", 13.66, 13.74)]
     assert counts == {"trimmed_ends": 1, "moved_starts": 0, "max_shift_s": 0.46}
 
 
 def test_a_start_jumping_back_moves_to_the_previous_word_end():
-    words = [_w("transpirant.", 97.06, 97.58), _w("On", 97.58, 97.66), _w("a", 97.66, 97.7),
-             _w("maintenant", 97.7, 98.0), _w("31", 97.54, 98.68), _w("euros,", 98.68, 99.06)]
+    words = [_w("poissonnerie.", 97.06, 97.58), _w("Il", 97.58, 97.66), _w("y", 97.66, 97.7),
+             _w("avait", 97.7, 98.0), _w("40", 97.54, 98.68), _w("caisses,", 98.68, 99.06)]
     repaired, counts = transcribe.repair_word_clock(words)
-    assert _clock(repaired)[4] == ("31", 98.0, 98.68)
+    assert _clock(repaired)[4] == ("40", 98.0, 98.68)
     assert _clock(repaired)[:4] == _clock(words)[:4]
     assert counts["moved_starts"] == 1 and counts["trimmed_ends"] == 0
 

@@ -48,7 +48,7 @@ CAPTION_SIZE, BIG_SIZE, NOTE_SIZE = 114, 204, 90
 # of the second. The platforms write from 1520 on.
 NOTE_Y, STACK_NOTE_Y = 1488, 1078
 STRIP_Y, STACK_STRIP_Y = 430, 884
-COUNTER_Y, COUNTER_SIZE = 262, 170
+COUNTER_Y, COUNTER_SIZE, COUNTER_WIDE = 262, 170, 960
 TITLED_EYES = 0.43  # the strip ends at 0.31 of the height: eyes are kept well under it
 # Where a picture can be read, in shares of the height: under the tabs of the applications, or
 # under what the clip writes at the top, and over the words that are said. Then on each half of a
@@ -597,7 +597,13 @@ def _one(
 # --- texts --------------------------------------------------------------------
 
 
-def _bare(text: str) -> str:
+def sized(text: str, most: int, wide: int = 980) -> int:
+    """The size of a line that fits in `wide` pixels: `most`, when it is short."""
+    return min(most, int(wide / (_LETTER * max(1, len(text)))))
+
+
+def bare(text: str) -> str:
+    """A word alone on the screen, without the marks of its sentence."""
     text = text.strip().strip(' ,.;:…«»"').replace("\u2019", "'")
     return re.sub(r"\s+", " ", text)
 
@@ -611,8 +617,8 @@ def _written(cut: Cut, word: Spoken) -> str:
 def _shown(m: Material, cut: Cut, word: Spoken) -> str:
     """A word alone on the screen: no full stop, no comma, no capital but the one of a name."""
     if word.word in cut.spelling:
-        return _bare(_written(cut, word))
-    return _bare(m.uncapped(word.word))
+        return bare(_written(cut, word))
+    return bare(m.uncapped(word.word))
 
 
 def cues(
@@ -625,7 +631,7 @@ def cues(
         after = voice.spoken[n + 1] if n + 1 < len(voice.spoken) else None
         current.append(word)
         written = spelling.get(word.word, word.text)
-        letters = sum(len(_bare(spelling.get(w.word, w.text))) for w in current)
+        letters = sum(len(bare(spelling.get(w.word, w.text))) for w in current)
         stops = (
             after is None
             or after.piece != word.piece
@@ -655,7 +661,7 @@ def _captions(
         after = groups[n + 1][0].at if n + 1 < len(groups) else duration
         end = min(end if (after - end) * 1000 > BLINK else after, after, duration)
         large = any(w.n in dress.big for w in group)
-        size = min(BIG_SIZE if large else CAPTION_SIZE, int(980 / (_LETTER * max(1, len(text)))))
+        size = sized(text, BIG_SIZE if large else CAPTION_SIZE)
         out.append(
             {
                 "at": ms(start),
@@ -683,7 +689,7 @@ def _captions(
     out = _placed(out, _runs(pictures, words_go))
     notes = _runs(pictures, lambda picture: STACK_NOTE_Y if picture["stack"] else NOTE_Y)
     for note in dress.notes:
-        size = min(NOTE_SIZE, int(980 / (_LETTER * len(note.text))))
+        size = sized(note.text, NOTE_SIZE)
         text = {"text": note.text, "size": size, "style": "direction"}
         out += _wherever(text, ms(note.at), ms(note.until), notes)
     return out + _counter(dress, duration, _runs(pictures, counter_goes))
@@ -767,7 +773,7 @@ def _counter(
     out = []
     for n, (t, text) in enumerate(dress.counter):
         ends = dress.counter[n + 1][0] if n + 1 < len(dress.counter) else duration
-        size = min(COUNTER_SIZE, int(960 / (_LETTER * max(1, len(text)))))
+        size = sized(text, COUNTER_SIZE, COUNTER_WIDE)
         out += _wherever({"text": text, "size": size, "style": "big"}, ms(t), ms(ends), places)
     return out
 

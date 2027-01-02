@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 import asyncpg
 
 from ..schemas import Campaign, CampaignCreate
@@ -38,7 +40,7 @@ async def create_campaign(
 
 
 async def get_campaign(
-    conn: asyncpg.Connection, *, user_id: str, campaign_id: str
+    conn: asyncpg.Connection, *, user_id: str, campaign_id: UUID
 ) -> Campaign | None:
     row = await conn.fetchrow(
         f"select {_SHOWN} from campaigns where id = $1 and user_id = $2", campaign_id, user_id
@@ -46,10 +48,13 @@ async def get_campaign(
     return _shown(row) if row else None
 
 
-async def of_video(conn: asyncpg.Connection, *, user_id: str, source_url: str) -> str:
+async def of_video(
+    conn: asyncpg.Connection, *, user_id: str, source_url: str, goal: str = ""
+) -> str:
     """The campaign of a video sent without one: the one made for it, the first time it was sent.
 
-    Its name is a short link until the worker has read the title. Call it under the lock of the
+    Its name is a short link until the worker has read the title. ``goal`` is what its clips are
+    for, when the page it was sent from knows. Call it under the lock of the
     account: the same video sent twice at once must not get two.
     """
     known = await conn.fetchval(
@@ -66,10 +71,41 @@ async def of_video(conn: asyncpg.Connection, *, user_id: str, source_url: str) -
     return str(
         known
         or await conn.fetchval(
-            "insert into campaigns (user_id, name, origin) values ($1, $2, 'video') returning id",
+            """insert into campaigns (user_id, name, goal, origin)
+               values ($1, $2, $3, 'video') returning id""",
             user_id,
             video_links.short(source_url),
+            goal,
         )
+    )
+
+
+async def brief_for(
+    conn: asyncpg.Connection, *, campaign_id: str, source_url: str, pasted: str | None
+) -> str | None:
+    """The brief a video is made with. A pasted one becomes the brief of the campaign, when its
+    owner opened it; left out, it is the one that campaign has, or the one this video had."""
+    if pasted is not None:
+        await conn.execute(
+            """
+            update campaigns set posting_brief = nullif($2, '')
+             where id = $1 and origin = 'owner' and posting_brief is distinct from nullif($2, '')
+            """,
+            campaign_id,
+            pasted,
+        )
+        return pasted or None
+    return await conn.fetchval(
+        """
+        select case when c.origin = 'owner' then c.posting_brief
+                    else (select j.posting_brief from jobs j
+                           where j.campaign_id = c.id and j.source_url = $2
+                           order by j.queued_at desc limit 1)
+               end
+          from campaigns c where c.id = $1
+        """,
+        campaign_id,
+        source_url,
     )
 
 

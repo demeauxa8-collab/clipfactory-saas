@@ -90,6 +90,8 @@ test("the site and the database sell the same thing", () => {
     assert.equal(Number(inserted?.[1]), plan.price * 100, `${code}: price in plan_definitions`);
     assert.equal(Number(inserted?.[2]), plan.videoMinutes, `${code}: longest video in plan_definitions`);
   }
+  const trialMinutes = [...sql.matchAll(/set max_video_minutes = (\d+) where code = 'trial'/g)].at(-1);
+  assert.equal(Number(trialMinutes?.[1]), PLANS.trial.videoMinutes, "trial: longest video in plan_definitions");
   // Written by the migration that turns credits into clips, once it is merged.
   const inClips = `${MIGRATIONS}20261223180100_plans_in_clips.sql`;
   if (!existsSync(inClips)) return;

@@ -8,7 +8,7 @@ const SITE = "https://www.example.com";
 const inLink = (value: string) => new URLSearchParams(`next=${encodeURIComponent(value)}`).get("next");
 
 test("a path of the app is kept, with its search and its anchor", () => {
-  for (const path of ["/app", "/app/campaigns/new", "/app/jobs/1?a=1&b=2#clips", "/admin/jobs"]) {
+  for (const path of ["/app", "/app/campaigns/new", "/app/jobs/1?a=1&b=2#clips", "/app/admin?stop=kept"]) {
     assert.equal(safeProtectedPath(path), path);
     assert.equal(signInDestination(path), path);
   }

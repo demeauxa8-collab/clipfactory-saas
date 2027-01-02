@@ -65,11 +65,11 @@ export const LEGAL_IDENTITY: Record<IdentityKey, Said | null> = {
   mediatorName: null,
   mediatorAddress: null,
   mediatorWebsite: null,
-  /** What the worker does (pipeline/retention.py), then what the seller commits to: nothing deletes
+  /** What the worker does (pipeline/retention.py, and corrections.py for the passages), then what the seller commits to: nothing deletes
    *  a clip or a closed account by itself, they go by hand when somebody asks. */
   retentionSources: {
-    fr: "Effacées de notre serveur dès que le traitement est terminé, réussi ou non. La transcription et les notes de montage sont gardées avec tes clips",
-    en: "Deleted from our server as soon as processing ends, whether it worked or not. The transcript and the editing notes are kept with your clips",
+    fr: "Effacées de notre serveur dès que le traitement est terminé, réussi ou non. Seuls les passages utilisés dans tes clips sont gardés 30 jours, pour que tu puisses y corriger un mot. La transcription et les notes de montage sont gardées avec tes clips",
+    en: "Deleted from our server as soon as processing ends, whether it worked or not. Only the passages used in your clips are kept, for 30 days, so that you can put a word right. The transcript and the editing notes are kept with your clips",
   },
   retentionClips: { fr: "Tant que ton compte est ouvert", en: "As long as your account is open" },
   retentionAccount: { fr: "un mois au plus", en: "one month at most" },

@@ -485,7 +485,6 @@ DATABASE_POOL_MAX=10
 
 # Supabase
 SUPABASE_URL=https://jsjaizcnjvghoduvyyea.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=...
 SUPABASE_JWT_SECRET=...
 
 # Redis

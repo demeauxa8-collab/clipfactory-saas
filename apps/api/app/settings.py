@@ -21,7 +21,6 @@ class Settings(BaseSettings):
 
     # Supabase
     supabase_url: str
-    supabase_service_role_key: str
     supabase_jwt_secret: str
 
     # Redis
@@ -45,10 +44,6 @@ class Settings(BaseSettings):
     r2_bucket_clips: str = "clipfactory-clips"
     r2_endpoint_url: str = ""
 
-    # LLM
-    openai_api_key: str
-    anthropic_api_key: str
-
     # App
     web_base_url: str = "http://localhost:3000"
     api_base_url: str = "http://localhost:8000"
@@ -61,6 +56,14 @@ class Settings(BaseSettings):
 
     # Videos of free trials taken in 24 hours, for the whole product. 0: no trial.
     trial_videos_per_day: int = 25
+
+    # Whose clips can have a word put right (services/corrections.py): nobody's when empty,
+    # "everyone", or account ids separated by commas. The same value as the worker and the site.
+    corrections_for: str = ""
+
+    # Who may win clients from here (/prospects): nobody when empty, "everyone", or account ids
+    # separated by commas. The site reads the same setting.
+    prospects_for: str = ""
 
     # Analytics — first-party always on; PostHog mirror optional (empty key = off)
     posthog_api_key: str = ""

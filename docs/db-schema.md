@@ -21,6 +21,8 @@ Migrations (à appliquer dans l'ordre) :
 - `db/migrations/20261225230000_look_of_each_video.sql` — `jobs.look`, le style d'écriture choisi pour les clips d'une vidéo (vide : le style par défaut du worker). À jouer avant de démarrer l'API et le worker, qui lisent la colonne. Retour arrière : `db/rollbacks/20261225230000_look_of_each_video.sql`.
 - `db/migrations/20261227150000_problem_reports.sql` — `problem_reports`, ce que les clients signalent (`POST /reports`). L'API seule y écrit ; aucun rôle client n'y touche, aucune route ne la relit : `ops/reports.py` la lit sur notre machine. Une ligne part avec son compte, et reste sans lien quand sa vidéo ou son clip part. À jouer avant de démarrer l'API. Revenir à l'API précédente ne demande rien : la table reste, personne ne la lit. Pour l'effacer : `db/rollbacks/20261227150000_problem_reports.sql`.
 - `db/migrations/20261227160000_clients_only_read.sql` — un navigateur lit les lignes de son propriétaire et n'écrit nulle part : tout ce qu'un client écrit passe par l'API. Se joue avant ou après l'API et le worker, qui gardent tous leurs droits. Retour arrière : le fichier du même nom dans `db/rollbacks/`.
+- `db/migrations/20261229040000_what_each_customer_does.sql` — ce que fait le client (`profiles.trade` : `creator`, `agency`, `clipper`, ou `unsaid` s'il passe la question ; vide tant qu'il n'a rien dit). À jouer avant l'API et le site. Retour arrière : `db/rollbacks/20261229040000_what_each_customer_does.sql`.
+- `db/migrations/20261231200000_words_of_a_clip.sql` — `clip_words` : les mots écrits sur chaque version d'un clip, ce que son propriétaire a demandé de corriger et ce qui est déjà fait. Une ligne attend tant que `asked` et `made` diffèrent. À appliquer avant de remplir `CORRECTIONS_FOR`.
 
 ## Overview
 
@@ -166,6 +168,14 @@ Appliquée en 2026-05-22.
 `text`, nullable, `blanc | encre | petrole | montage`. `null` : la question n'a jamais été posée.
 Lecture par le profil, écriture par `PUT /me/theme` seulement : les clients n'ont aucun droit
 d'écriture sur cette colonne. L'app et l'API marchent aussi sans elle.
+
+### `profiles.here_at`, `written_at`, `letters`, `language` (`20261231120000_letter_when_it_is_over.sql`)
+
+L'e-mail qui dit qu'une vidéo est finie (`apps/worker/app/letters.py`). `here_at` : la dernière fois
+qu'une page de l'espace était sous les yeux, écrite par `PUT /me/here`. `written_at` : la dernière
+lettre, écrite par le worker ; une autre ne part qu'une fois la personne revenue. `letters` : elle en
+veut ou non (`PUT /me/letters`). `language` : `fr` ou `en`, celle de ses pages. Lecture par le profil,
+aucune écriture par les clients.
 
 ### `profiles` — nouvelle colonne
 

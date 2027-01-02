@@ -137,7 +137,7 @@
 
 /* `.rest h2:lang(fr)` sets the tight leading of the home's titles. These run to two
    and three lines, with accents above and descenders below: they keep their own. */
-.page h2:is(.h2, .chapterTitle):lang(fr) {
+.page :is(.h2, .chapterTitle):lang(fr) {
   line-height: 1.12;
 }
 
@@ -180,7 +180,7 @@
   border-top: 1px solid var(--color-border);
 }
 
-.page :is(.note, .body, .faqItem p) a {
+.page :is(.note, .aside, .body, .faqItem p) a {
   color: var(--color-primary);
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
@@ -188,11 +188,11 @@
   transition: text-decoration-color 140ms ease-out;
 }
 
-.page :is(.note, .body, .faqItem p) a:hover {
+.page :is(.note, .aside, .body, .faqItem p) a:hover {
   text-decoration-color: currentColor;
 }
 
-.page :is(.note, .body, .faqItem p) a:focus-visible,
+.page :is(.note, .aside, .body, .faqItem p) a:focus-visible,
 .faqItem summary:focus-visible {
   border-radius: var(--radius-sm);
   outline: 2px solid var(--color-ring);
@@ -245,6 +245,11 @@
 
 .bleed {
   padding: 0 var(--kit-pad) clamp(64px, 7vw, 104px);
+}
+
+/* A real screen inside a section, between its title and its steps. */
+.showcase {
+  margin-bottom: clamp(48px, 5vw, 72px);
 }
 
 .photo {

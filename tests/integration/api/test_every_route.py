@@ -23,6 +23,7 @@ from app.services import analytics, billing, queue, service_state
 from app.settings import get_settings
 from fastapi.routing import APIRoute
 from test_clip_versions import saved_clip
+from test_clip_words import keep_words
 
 pytestmark = pytest.mark.asyncio
 
@@ -30,16 +31,17 @@ TOKENS, WEBHOOKS, FILES = "fixture-of-tokens" * 2, "whsec_" + "fixture" * 5, "fi
 SETTINGS = {
     "DATABASE_URL": "postgresql://nobody@127.0.0.1:9/none",
     "SUPABASE_URL": "http://127.0.0.1:9",
-    "SUPABASE_SERVICE_ROLE_KEY": "fixture",
     "SUPABASE_JWT_SECRET": TOKENS,
     "STRIPE_SECRET_KEY": "sk_test_" + "fixture",
     "STRIPE_WEBHOOK_SECRET": WEBHOOKS,
     "STRIPE_STARTER_PRICE_ID": "price_starter",
     "STORAGE_BACKEND": "local",
     "MEDIA_SIGNING_SECRET": FILES,
+    "CORRECTIONS_FOR": "everyone",
     "OPENAI_API_KEY": "fixture",
     "ANTHROPIC_API_KEY": "fixture",
     "TURNSTILE_SECRET_KEY": "fixture",
+    "PROSPECTS_FOR": "everyone",
 }
 
 
@@ -168,7 +170,7 @@ async def test_a_whole_visit_asks_every_route_and_none_fails(
         async def ask(user, method, path, status=200, **said):
             answer = await http.request(method, path, headers=token(user) if user else {}, **said)
             assert answer.status_code == status, f"{method} {path}: {answer.text}"
-            return answer.json()
+            return answer.json() if answer.content else None
 
         # Somebody passes by, then opens an account: nothing is known of them yet.
         assert (await ask(None, "GET", "/health"))["minutes"] is None
@@ -234,6 +236,11 @@ async def test_a_whole_visit_asks_every_route_and_none_fails(
         assert (await ask(customer, "GET", "/credits")) == me["credits"] == {"balance": 10}
         assert await ask(customer, "PUT", "/me/theme", json={
             "theme": "encre", "source": "menu"}) == {"saved": True}
+        assert await ask(customer, "PUT", "/me/trade", json={"trade": "agency"}) == {
+            "trade": "agency"}
+        await ask(customer, "PUT", "/me/here", 204, json={"language": "fr"})
+        assert await ask(customer, "PUT", "/me/letters", json={"wanted": False}) == {
+            "wanted": False}
         campaign = await ask(customer, "POST", "/campaigns", 201, json={"name": "Second"})
         assert campaign["id"] in [c["id"] for c in await ask(customer, "GET", "/campaigns")]
         assert (await ask(customer, "POST", "/billing/portal"))[
@@ -260,6 +267,10 @@ async def test_a_whole_visit_asks_every_route_and_none_fails(
             assert (await http.get(url.removeprefix("http://localhost:8000"))).content == holds
         assert (await ask(customer, "POST", f"/clips/{clip}/version", json={
             "version": 2}))["chosen_version"] == 2
+        await keep_words(db_pool, clip, ["Velo", "livre"])
+        assert await ask(customer, "POST", "/clips/words", json={"edits": [{
+            "clip_id": clip, "version": 1, "word": 0, "was": "Velo", "becomes": "Vélomiro"}]}) == {
+                "films": 1}
         assert (await ask(customer, "POST", f"/clips/{clip}/feedback", 201, json={
             "kind": "good"}))["clip_id"] == clip
         assert await ask(customer, "POST", "/events", json={"event": "clip_play"}) == {"ok": True}
@@ -272,14 +283,35 @@ async def test_a_whole_visit_asks_every_route_and_none_fails(
         page = await ask(customer, "GET", f"/jobs/{sent['id']}")
         assert page == {"job": sent, "clips": [], "waiting": {"ahead": 0, "service": "ready"}}
         assert (await ask(customer, "POST", f"/jobs/{sent['id']}/cancel"))["status"] == "canceled"
+        # It wins a client: a clip of their video, a message, what became of it.
+        nolwa = await ask(customer, "POST", "/prospects", 201, json={
+            "profile": "instagram.com/nolwa_live", "video": "https://youtu.be/efghijklmno"})
+        there = f"/prospects/{nolwa['id']}"
+        await ask(customer, "PUT", "/prospects/sender", 204, json={"name": "Sohan"})
+        letter = await ask(customer, "POST", f"{there}/letters", 202, json={"network": "x"})
+        await db_pool.execute(
+            """update prospect_letters set status = 'ready', letters = '[{"text": "a"}]'""")
+        await ask(customer, "PATCH", f"/prospects/letters/{letter['id']}", 204, json={
+            "at": 0, "text": "Salut Nolwa"})
+        assert (await ask(customer, "POST", f"{there}/sent", json={
+            "network": "x", "today": "2026-12-29", "letter_id": letter["id"]}))["sent_count"] == 1
+        back = await ask(customer, "DELETE", f"{there}/sent/{letter['id']}")
+        assert back["state"] == "open"
+        assert (await ask(customer, "PUT", f"{there}/video", json={
+            "video": "https://youtu.be/efghijklmno"}))["job_id"] == nolwa["job_id"]
+        assert (await ask(customer, "PATCH", there, json={"state": "yes"}))["state"] == "yes"
+        await ask(customer, "DELETE", there, 204)
+        await ask(customer, "POST", f"/jobs/{nolwa['job_id']}/cancel")
+
         series = await ask(customer, "POST", "/series", 201, json={"source_urls": [
             "https://youtu.be/cdefghijklm", "https://youtu.be/defghijklmn"]})
         assert await ask(customer, "GET", f"/series/{series['id']}") == series
 
         # The same account runs the service.
-        assert (await ask(customer, "GET", "/admin/overview"))["clips_generated"] == 1
-        for path in ("users", "jobs", "finance", "analytics"):
-            assert await ask(customer, "GET", f"/admin/{path}")
+        assert (await ask(customer, "GET", "/admin/space"))["money"]["clips"] == 1
+        report = await db_pool.fetchval("select min(id) from problem_reports")
+        await ask(customer, "PATCH", f"/admin/reports/{report}", 204, json={"status": "fixed"})
+        await ask(customer, "PUT", f"/admin/videos/{video}/settled", 204, json={"settled": True})
 
     routes = {(method, route.path) for route in application.routes
               if isinstance(route, APIRoute) for method in route.methods}

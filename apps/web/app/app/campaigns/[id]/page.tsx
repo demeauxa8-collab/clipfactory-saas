@@ -4,13 +4,13 @@ import { ClipWall } from "@/components/workspace/clip-wall";
 import { LaunchButton, LaunchForm } from "@/components/workspace/launch-form";
 import { Page } from "@/components/workspace/page";
 import { Pages, pageNumber } from "@/components/workspace/pages";
-import { ButtonLink, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
+import { ButtonLink, Disclosure, EmptyBox, PageTitle, Section } from "@/components/workspace/parts";
 import { RefreshWhile } from "@/components/workspace/refresh";
 import { PageHeader } from "@/components/workspace/shell";
 import { UpgradeWall } from "@/components/workspace/upgrade-wall";
 import { VideoList } from "@/components/workspace/video-list";
 import { ViewTabs } from "@/components/workspace/view-tabs";
-import { formatDate, formatRelative } from "@/lib/i18n/format";
+import { formatDate, formatRelative, inOneLine } from "@/lib/i18n/format";
 import { getI18n } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n/translate";
 import { requireAccount, type Account } from "@/lib/workspace/account";
@@ -64,6 +64,7 @@ export default async function CampaignPage({ params, searchParams }: Props) {
   const choosing = videos.some((video) => video.clips.some((clip) => isOpen(decisionOf(clip))));
   const form = {
     campaignId: id,
+    brief: campaign.posting_brief,
     admission: account.admission,
     plan: account.starter,
     lastLook: videos[0]?.look,
@@ -78,14 +79,12 @@ export default async function CampaignPage({ params, searchParams }: Props) {
       <Page>
         <PageTitle
           title={campaign.name}
-          meta={[
+          meta={inOneLine([
             t("ws.campaign.createdOn", { date: formatDate(campaign.created_at, locale) }),
             page === 1 && videos[0]
               ? t("ws.campaign.lastVideo", { when: formatRelative(videos[0].queued_at, locale) })
               : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          ])}
           actions={total > 0 ? <LaunchButton {...form} defaultOpen={search.add === "1"} quiet={choosing} /> : null}
         />
 
@@ -212,6 +211,7 @@ function Brief({ campaign, t }: { campaign: Campaign; t: Translator }) {
     { label: t("campaign.fields.tone"), value: campaign.tone },
     { label: t("campaign.fields.avoid"), value: campaign.avoid_topics?.join(", ") },
     { label: t("campaign.fields.hooks"), value: campaign.example_hooks?.join("\n") },
+    { label: t("ws.brief.name"), value: campaign.posting_brief, long: true },
   ];
   const filled = fields.filter((field) => field.value);
   return (
@@ -223,7 +223,15 @@ function Brief({ campaign, t }: { campaign: Campaign; t: Translator }) {
           {filled.map((field) => (
             <div key={field.label} className="grid grid-cols-[176px_minmax(0,1fr)] gap-x-4 px-4 py-3 max-md:grid-cols-1">
               <dt className="text-muted-foreground">{field.label}</dt>
-              <dd className="max-w-[68ch] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{field.value}</dd>
+              <dd className="max-w-[68ch] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
+                {field.long ? (
+                  <div className="-my-1 max-md:-my-3">
+                    <Disclosure label={t("ws.brief.whole")}>{field.value}</Disclosure>
+                  </div>
+                ) : (
+                  field.value
+                )}
+              </dd>
             </div>
           ))}
         </dl>

@@ -1,7 +1,16 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
-import { AlertTriangleIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, CircleIcon, ClockIcon, LoaderCircleIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleIcon,
+  ClockIcon,
+  LoaderCircleIcon,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/workspace/ui/button";
 import type { Translator } from "@/lib/i18n/translate";
 import { readableJobStatus, RUNNING_STATUSES } from "@/lib/job-status";
@@ -141,15 +150,19 @@ export function Notice({
   children,
   action,
   tone = "wait",
+  icon,
   role,
 }: {
   title: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
   tone?: keyof typeof NOTICES;
+  /** When the sign of the tone says more than what happened: a reminder is not a warning. */
+  icon?: LucideIcon;
   role?: "alert" | "status";
 }) {
-  const { icon: Icon, box, ink } = NOTICES[tone];
+  const { icon: usual, box, ink } = NOTICES[tone];
+  const Icon = icon ?? usual;
   return (
     <div
       role={role}
@@ -166,9 +179,17 @@ export function Notice({
 }
 
 /** What can wait: one press away, in place. */
-export function Disclosure({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function Disclosure({
+  label,
+  onOpen,
+  children,
+}: {
+  label: ReactNode;
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <details className="group">
+    <details className="group" onToggle={onOpen && ((event) => event.currentTarget.open && onOpen())}>
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm py-1 text-[13px] text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-md:py-3 [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon
           aria-hidden="true"

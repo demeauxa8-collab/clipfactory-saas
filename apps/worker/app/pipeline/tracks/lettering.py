@@ -130,6 +130,14 @@ def _runs(text: str) -> list[tuple[bool, str]]:
     return [(n % 2 == 1, part) for n, part in enumerate(parts) if part]
 
 
+def missing(text: str, face: Face = "bold") -> str:
+    """The letters there is no drawing for: they would be empty boxes on the picture."""
+    letters = font(face, 60)
+    box = bytes(letters.getmask("\ufffe"))
+    parts = [part for emoji, part in _runs(text) if not emoji or _emoji(part, 60) is None]
+    return "".join(one for part in parts for one in part if bytes(letters.getmask(one)) == box)
+
+
 @lru_cache(maxsize=4096)
 def width(text: str, face: Face, size: int, tracking: float = 0.0) -> float:
     letters = font(face, size)

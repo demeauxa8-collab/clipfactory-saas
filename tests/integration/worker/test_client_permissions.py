@@ -22,6 +22,10 @@ READ_ONLY = "20261227160000_clients_only_read.sql"
     "update campaigns set name = 'mine'",
     "delete from campaigns",
     "truncate campaigns cascade",
+    "insert into prospect_senders (user_id, name) values ('{me}', 'mine')",
+    "update prospects set state = 'yes'",
+    "delete from prospects",
+    "update prospect_letters set status = 'waiting'",
     "update profiles set full_name = 'Alice'",
     "update profiles set is_admin = true",
     "update profiles set email = 'other@example.com'",
@@ -50,6 +54,14 @@ async def test_a_browser_still_reads_what_is_its_own(db_pool, account):
                 "insert into campaigns (user_id, name) values ($1, 'seen')", owner)
             await conn.execute(
                 "insert into analytics_events (user_id, event_name) values ($1, 'seen')", owner)
+            await conn.execute(
+                "insert into prospect_senders (user_id, name) values ($1, 'seen')", owner)
+            someone = await conn.fetchval(
+                """insert into prospects (user_id, profile, profile_key, network)
+                   values ($1, 'x.com/seen', 'x.com/seen', 'x') returning id""", owner)
+            await conn.execute(
+                """insert into prospect_letters (user_id, prospect_id, network)
+                   values ($1, $2, 'x')""", owner, someone)
         async with conn.transaction():
             await conn.execute("set local role authenticated")
             await conn.fetchval(
@@ -57,6 +69,9 @@ async def test_a_browser_still_reads_what_is_its_own(db_pool, account):
             )
             for query in ("select user_id from campaigns where name = 'seen'",
                           "select user_id from analytics_events where event_name = 'seen'",
+                          "select user_id from prospect_senders",
+                          "select user_id from prospects",
+                          "select user_id from prospect_letters",
                           "select user_id from profiles"):
                 assert [row["user_id"] for row in await conn.fetch(query)] == [account[0]], query
 
@@ -240,11 +255,15 @@ async def test_what_a_client_reaches_without_the_api_is_this_list_and_nothing_el
         "campaign_feedback": "r",
         "campaigns": "r",
         "clip_series": "r",
+        "clip_words": "r",
         "clips": "r",
         "credit_ledger": "r",
         "jobs": "r",
         "plan_definitions": "r",
         "profiles": "r",
+        "prospect_letters": "r",
+        "prospect_senders": "r",
+        "prospects": "r",
         "subscriptions": "r",
     }
     assert [view["relname"] for view in views] == ["public_stats"]

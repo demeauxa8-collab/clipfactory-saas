@@ -56,11 +56,18 @@ async def test_permanent_http_failures_do_not_spend_five_retries(monkeypatch, st
     sleeper.assert_not_awaited()
 
 
-async def test_reasoning_recovery_keeps_original_budget(monkeypatch):
+@pytest.mark.parametrize("refusal", [
+    httpx.Response(400, text="reasoning is mandatory and cannot be disabled"),
+    httpx.Response(400, json={"error": {
+        "code": 400, "message": "Provider returned error",
+        "metadata": {"raw": "Budget 0 is invalid for thinking_budget"},
+    }}),
+])
+async def test_reasoning_recovery_keeps_original_budget(monkeypatch, refusal):
     provider, requests, _ = client(
         monkeypatch,
         [
-            httpx.Response(400, text="reasoning is mandatory and cannot be disabled"),
+            refusal,
             httpx.Response(200, json=response()),
         ],
     )
@@ -271,6 +278,13 @@ async def test_a_failure_says_what_it_cost(monkeypatch):
 CAPPED = {"message": "Key limit exceeded", "metadata": {"limit_source": "openrouter_key_limit"}}
 
 
+MODERATED = {
+    "error": {"code": 403, "message": "Your input was flagged",
+              "metadata": {"flagged_input": "Une phrase du client", "reasons": ["violence"]}},
+    "user_id": "user_2x",
+}
+
+
 @pytest.mark.parametrize("reply", [
     httpx.Response(403, json={"error": {"code": 403, **CAPPED}}),
     httpx.Response(200, json={"error": {"code": 403, **CAPPED}}),
@@ -287,6 +301,20 @@ async def test_a_forbidden_request_stays_forbidden(monkeypatch):
     with pytest.raises(ProviderError) as error:
         await think(provider)
     assert error.value.status_code == 403 and not account_refused(error.value)
+
+
+@pytest.mark.parametrize("reply", [
+    httpx.Response(403, json=MODERATED),
+    httpx.Response(200, json=MODERATED),
+    httpx.Response(502, text="<html>Une phrase du client</html>"),
+])
+async def test_a_refusal_never_repeats_the_words_of_the_customer(monkeypatch, reply):
+    """It goes to a log, and OpenRouter quotes what it was sent beside the reason it gives."""
+    provider, _, _ = client(monkeypatch, [reply] * 5)
+    with pytest.raises(ProviderError) as error:
+        await call(provider)
+    assert "phrase du client" not in str(error.value) and "user_2x" not in str(error.value)
+    assert "flagged" in str(error.value) or "openrouter 502" in str(error.value)
 
 
 def refused(limit_source):

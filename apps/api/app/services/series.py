@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncpg
 
 from ..schemas import SeriesCreate, SeriesOut
+from . import campaigns as campaigns_svc
 from . import credits as credits_svc
 from . import jobs as jobs_svc
 
@@ -74,12 +75,16 @@ async def create_series(
         jobs = []
         clips = _share(balance, sources=len(urls), asked=payload.target_clip_count)
         for position, url in enumerate(urls):
+            brief = await campaigns_svc.brief_for(
+                conn, campaign_id=campaign_id, source_url=url, pasted=payload.posting_brief
+            )
             row = await conn.fetchrow(
                 f"""
                 insert into jobs
                   (user_id, campaign_id, series_id, series_position, source_url,
-                   target_clip_count, look, status, current_step, credits_estimated)
-                values ($1, $2, $3, $4, $5, $6, $7, 'queued', 'queued', $8)
+                   target_clip_count, look, status, current_step, credits_estimated,
+                   posting_brief)
+                values ($1, $2, $3, $4, $5, $6, $7, 'queued', 'queued', $8, $9)
                 returning {jobs_svc._JOB_COLUMNS}
                 """,
                 user_id,
@@ -90,6 +95,7 @@ async def create_series(
                 payload.target_clip_count,
                 payload.look,
                 clips[position],
+                brief,
             )
             jobs.append(jobs_svc._row_to_job_out(row))
 

@@ -44,6 +44,13 @@ def put(path: str, value):
     return change
 
 
+def tune(*spans):
+    """The pieces of a music: when each starts, and the part of the file it plays."""
+    return {"file": "song.mp3", "pieces": [
+        {"at": at, "from": start, "to": end, "under_db": 20, "alone_db": 10, "thin": False}
+        for at, start, end in spans]}
+
+
 @pytest.mark.parametrize(("change", "code", "where"), [
     (put("pictures.1.at", 1000), "hole_between_pictures", "pictures[1]"),
     (put("pictures.1.at", 800), "two_pictures_at_once", "pictures[1]"),
@@ -77,11 +84,24 @@ def put(path: str, value):
     (put("captions", "mot"), "not_a_list", "captions"),
     (put("sounds.0.kind", "boing"), "unknown_sound", "sounds[0].kind"),
     (put("sounds.0.at", 2000), "after_the_end_of_the_clip", "sounds[0]"),
+    (put("music", tune((0, 500, 500))), "ends_before_it_starts", "music.pieces[0]"),
+    (put("music", tune((0, 0, 1000), (900, 0, 500))), "two_musics_at_once", "music.pieces[1]"),
+    (put("accent", "red"), "not_a_colour", "accent"),
+    (put("accent", "#ff00"), "not_a_colour", "accent"),
+    (put("accent", 0xFF0000), "not_a_colour", "accent"),
     (put("duration", 0), "out_of_bounds", "duration"),
     (put("subtitles", []), "unknown_field", "subtitles"),
 ])
 def test_each_fault_has_its_code_and_its_place(change, code, where):
     assert (code, where) in refused(change)
+
+
+def test_two_musics_may_follow_each_other():
+    line = read_timeline(GOOD | {"music": tune((0, 0, 1000), (1000, 4000, 4500)),
+                                 "accent": "#FF8000"})
+    assert [(piece.at_ms, piece.until_ms) for piece in line.music.pieces] == [
+        (0, 1000), (1000, 1500)]
+    assert line.accent == (255, 128, 0)
 
 
 def test_a_card_says_what_is_wrong_with_it():

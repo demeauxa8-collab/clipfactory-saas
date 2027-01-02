@@ -42,6 +42,18 @@ def service_health(answer: dict) -> str:
     return detail if (videos, credit) == ("ok", "ok") else f"WARN {detail}"
 
 
+def broken_pages(seen: list[tuple[str, int, int]]) -> str:
+    """The pages that broke in front of somebody: (page, times, people), the worst first.
+
+    A browser wrote the address: only what an address is made of goes to the log.
+    """
+    if not seen:
+        return "none in 24 hours"
+    told = [f"{re.sub(r'[^a-z0-9/*-]', '', page)[:60] or '?'} {times} times for {people}"
+            for page, times, people in seen]
+    return f"WARN {', '.join(told)}: read app_error in analytics_events"
+
+
 def balance_left(status: int, account: dict) -> str:
     """OpenRouter's answer about our credits. It may refuse it to a key that only asks questions."""
     if status != 200:
@@ -51,6 +63,30 @@ def balance_left(status: int, account: dict) -> str:
         return f"{left:.2f} $ left"
     return (f"{left:.2f} $ left WARN: under {FULL_SPEED_DOLLARS} $, "
             "the questions of two videos wait for one another")
+
+
+def base_copied(hours: float | None, rows: dict[str, int], kept: int, most: int) -> str:
+    """The copy nightly_backup.py makes every night. The day the base is lost, it is all there is."""
+    if hours is None:
+        raise CheckError("none on this Mac: run ops/macos/nightly_backup.py install")
+    if hours > most:
+        raise CheckError(f"the last one is {hours:.0f} h old: its log says why the night made none")
+    return (f"{hours:.0f} h old, read to its end: {rows.get('auth.users', 0)} accounts, "
+            f"{rows.get('public.jobs', 0)} videos, {kept} kept")
+
+
+def ffmpeg_can(filters: str, encoders: str) -> str:
+    """Has this ffmpeg all that a clip is made with? The one of Homebrew has come without libass
+    since its version 9.1: there, `ffmpeg-full` is the one that writes captions."""
+
+    def missing(names: tuple[str, ...], listed: str) -> list[str]:
+        return [name for name in names if not re.search(rf"^\s*\S+\s+{name}\s", listed, re.M)]
+
+    gaps = missing(("ass", "subtitles"), filters)
+    gaps += missing(("libx264", "utvideo", "aac"), encoders)
+    if gaps:
+        raise CheckError(f"ffmpeg without {', '.join(gaps)}: name ffmpeg-full in FFMPEG_BIN")
+    return "libass, H.264, AAC"
 
 
 def videos_at_once(service: str, parents: str, wanted: int) -> str:

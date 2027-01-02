@@ -5,15 +5,18 @@ import { getAccount } from "@/lib/workspace/account";
 
 /**
  * Width and rhythm shared by every page, with what blocks the account on top.
- * `aside`: what explains the page, in a panel on its right; under it when there is no room.
+ * `aside`: what explains the page, in a panel on its right; under it when there is no room, unless
+ * it is `besideOnly`: the page then says it in its own way.
  */
 export async function Page({
   children,
   aside,
+  besideOnly = false,
   narrow = false,
 }: {
   children: ReactNode;
   aside?: ReactNode;
+  besideOnly?: boolean;
   narrow?: boolean;
 }) {
   const account = await getAccount();
@@ -25,7 +28,12 @@ export async function Page({
             <AccountNotice state={account?.state ?? null} balance={account?.balance ?? null} renewal={account?.renewal ?? null} />
             {children}
           </div>
-          <aside className="border-t border-border bg-surface px-8 pt-6 pb-12 max-md:px-4 @min-[960px]:border-t-0 @min-[960px]:border-l @min-[960px]:px-6">
+          <aside
+            className={cn(
+              "border-t border-border bg-surface px-8 pt-6 pb-12 max-md:px-4 @min-[960px]:border-t-0 @min-[960px]:border-l @min-[960px]:px-6",
+              besideOnly && "@max-[959px]:hidden",
+            )}
+          >
             {aside}
           </aside>
         </div>

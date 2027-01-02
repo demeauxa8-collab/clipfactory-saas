@@ -73,7 +73,7 @@ export function useCatchUp(behind: boolean, reading: string): boolean {
 }
 
 /** Reads the page again while something on it is still moving, and at once when somebody comes back. */
-export function RefreshWhile({ moving }: { moving: boolean }) {
+export function RefreshWhile({ moving, every = EVERY_MS }: { moving: boolean; every?: number }) {
   const refresh = useRefresh();
   const returns = useReturns();
   React.useEffect(() => {
@@ -81,8 +81,8 @@ export function RefreshWhile({ moving }: { moving: boolean }) {
     if (returns > 0) refresh();
     const timer = setInterval(() => {
       if (watched()) refresh();
-    }, EVERY_MS);
+    }, every);
     return () => clearInterval(timer);
-  }, [moving, returns, refresh]);
+  }, [moving, every, returns, refresh]);
   return null;
 }

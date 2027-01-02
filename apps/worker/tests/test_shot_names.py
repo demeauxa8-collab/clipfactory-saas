@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.pipeline.shot_calls import Name, calls, find_name, sentences_of, sounds, text_of
-from app.pipeline.shot_names import SURE, call_by_name, name_them
+from app.pipeline.shot_names import SURE, _Formula, _host_scores, call_by_name, name_them
 
 HOST = {"name": "Solenne Kermadec", "role": "host"}
 GUEST = {"name": "Idriss Valcourt", "role": "guest"}
@@ -101,6 +101,14 @@ def test_a_first_name_said_twice_is_enough_when_the_page_says_no_role():
     assert once.names("Solenne Kermadec", "Idriss Valcourt") == {ONE: "", TWO: ""}
 
 
+def test_the_sentence_after_a_name_may_say_that_it_is_a_call():
+    talk = interview((TWO, "Idriss, une question. Tu dormais où pendant ces trois années ?"),
+                     (ONE, "Sur place, entre deux cartons."))
+    link = name_them(talk.persons, [HOST, GUEST], talk.words)[ONE]
+    assert [proof["text"] for proof in link["proofs"] if proof["kind"] == "first_name"] == [
+        "Idriss, une question."]
+
+
 def test_a_name_heard_with_another_spelling_is_the_same_name():
     talk = interview((TWO, "Merci Matilde."), (ONE, "Merci à toi."))
     guest = SimpleNamespace(name="Mathilde Hazebrouck", role="guest")
@@ -121,6 +129,24 @@ def test_a_banner_names_the_one_who_is_alone_under_it():
     assert SURE <= link["confidence"] < 0.98
     assert link["proofs"][0]["says"] == (
         "le nom est écrit à l'image pendant que personne 1 y est seul")
+
+
+def test_a_banner_says_what_nobody_is_saying_at_that_time():
+    said = (ONE, "Les gens écrivent toujours Idriss Valcourt avec un seul s, c'est comme ça.")
+    talk = interview(said)
+    start = next(at for _, at, _, text in talk.lines if text == said[1])
+
+    def named(at):
+        shown = [(ONE, "IDRISS VALCOURT", at, at + 4.0)]
+        return interview(said, texts=shown).names("Idriss Valcourt", "Maud Verlinden")[ONE]
+
+    assert named(8.0) == "Idriss Valcourt"
+    assert named(start) == ""  # the caption of what is said
+
+
+def test_a_name_of_four_letters_is_read_with_what_follows_it():
+    banner = (ONE, "NORA Créatrice de lampes en papier plié à la main", 8.0, 12.0)
+    assert interview(texts=[banner]).names("Nora", "Maud Verlinden")[ONE] == "Nora"
 
 
 @pytest.mark.parametrize("short", ["Ben", "Al", "Mister K", "D.", "\N{FIRE}"])
@@ -272,6 +298,14 @@ def test_a_guest_who_asks_the_questions_stays_the_guest():
     assert names[ONE] != "Solenne Kermadec" and names[TWO] != "Idriss Valcourt"
 
 
+def test_what_is_said_never_tells_for_certain_who_receives():
+    """However many questions and welcomes: the names that are called may still say no."""
+    asked = {TWO: [()] * 60}
+    formulas = [_Formula(TWO, 9.0, 0.0, "Bienvenue"), _Formula(ONE, -9.0, 1.0, "Merci de…")]
+    scores = _host_scores([ONE, TWO], asked, formulas, unseen=1.0)
+    assert scores[TWO] == 0.0 and scores[ONE] == scores[OFF] == -5.0
+
+
 def test_the_questions_alone_do_not_make_a_host():
     # Nobody welcomes anybody and no name is said: the questions would point at the wrong one.
     talk = Talk(*ASKED_BACK, *ASKED_BACK, *ASKED_BACK)
@@ -345,6 +379,16 @@ def test_three_people_each_get_their_own_name():
     assert Talk(*THREE_PEOPLE).names(HOST, GUEST, MAUD) == everybody
     # In any order, and with somebody the page only mentions.
     assert Talk(*THREE_PEOPLE).names("Thibault Arnoux", MAUD, GUEST, HOST) == everybody
+
+
+def test_two_hosts_may_receive_together():
+    """One of them leads, the other sits with the guest: both links stay likely."""
+    talk = Talk(*THREE_PEOPLE)
+    links = name_them(talk.persons, [HOST, MAUD | {"role": "host"}, GUEST], talk.words)
+    assert links[ONE]["name"] == "Idriss Valcourt"
+    likely = {who: links[who]["maybe"] for who in (TWO, THREE)}
+    assert likely == {TWO: "Solenne Kermadec", THREE: "Maud Verlinden"}
+    assert all(0.8 < links[who]["confidence"] < SURE for who in likely)
 
 
 def test_among_three_people_a_guest_nobody_calls_stays_without_a_name():

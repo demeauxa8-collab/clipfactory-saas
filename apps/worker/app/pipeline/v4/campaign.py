@@ -36,7 +36,8 @@ SEARCHES = (3, 6)
 MAX_PEOPLE, MAX_STARS, MAX_FACTS, MAX_WORKS, MAX_WORDS, MAX_AVOID = 5, 2, 5, 6, 12, 8
 LINE, KNOWN_CHARS = 260, 90  # characters of one fact, and of what a person is known for
 LIKE_SAID = 0.8  # a name counts as said when the transcription misspelt it
-_LINK = re.compile(r"\S*(?:https?://|www\.)\S*|\S+@\S+\.\S+")
+# Word by word: a page of « @ » is read as fast as any other.
+_LINK = re.compile(r"(?<!\S)\S*(?:https?://|www\.|[^\s@]@[^\s@]+\.[^\s@])\S*")
 
 # What every step that chooses or shows something is told of the known faces, before its own line.
 KNOWN_FACES = """QUI LES GENS RECONNAISSENT. "a_mettre_en_avant", dans le brief, nomme ceux que le public a déjà vus passer sur son téléphone, le plus connu d'abord. Leur visage, leur voix ou leur nom arrête le pouce avant même qu'on ait compris de quoi ça parle. """  # noqa: E501

@@ -63,9 +63,6 @@ export default function RootLayout({
   return (
     <Document>
       <body className={`${inter.variable} min-h-dvh flex flex-col`}>
-        <a className="cf-skip-link" href="#main-content">
-          Aller au contenu principal
-        </a>
         <Analytics />
         {children}
       </body>

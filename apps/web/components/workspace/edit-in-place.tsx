@@ -6,6 +6,7 @@ import { Problem } from "@/components/workspace/problem";
 import { Button } from "@/components/workspace/ui/button";
 import type { DescribedError } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
+import { cn } from "@/lib/utils";
 
 /** How long the pencil shows that the correction is saved. */
 const SAVED_MS = 2500;
@@ -92,7 +93,7 @@ export function EditForm({
   /** Null once saved, else the reason. */
   onSave: () => Promise<DescribedError | null>;
   onClose: CloseEdit;
-  remove?: { label: string; run: () => Promise<DescribedError | null> };
+  remove?: { label: string; run: () => Promise<DescribedError | null>; className?: string };
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = React.useState(false);
@@ -145,7 +146,7 @@ export function EditForm({
       {children}
       {error ? <Problem error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" inactive={busy}>
           {t(busy ? "ws.edit.saving" : "ws.edit.save")}
         </Button>
         <Button type="button" variant="ghost" onClick={() => onClose(false)}>
@@ -155,9 +156,9 @@ export function EditForm({
           <Button
             type="button"
             variant="ghost"
-            disabled={busy}
+            inactive={busy}
             onClick={() => void run(remove.run)}
-            className="text-destructive"
+            className={cn("text-destructive", remove.className)}
           >
             {remove.label}
           </Button>

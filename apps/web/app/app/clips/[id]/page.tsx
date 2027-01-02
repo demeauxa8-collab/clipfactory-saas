@@ -11,6 +11,7 @@ import {
   getVideo,
   listClipIds,
   listClips,
+  listWords,
 } from "@/lib/workspace/queries";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ verdict?: string }> };
@@ -32,10 +33,11 @@ export default async function ClipPage({ params, searchParams }: Props) {
 
   const campaignId = video.campaign_id;
   const scope = campaignId ? { campaignId, vote } : { jobIds: [video.id], vote };
-  const [campaign, siblings, filtered] = await Promise.all([
+  const [campaign, siblings, filtered, words] = await Promise.all([
     campaignId ? getCampaign(campaignId) : null,
     listClips({ jobIds: [video.id] }),
     listClipIds(scope),
+    account.corrections ? listWords(video.id) : null,
   ]);
 
   // Changing the verdict can take the clip out of the list it was opened from.
@@ -65,6 +67,7 @@ export default async function ClipPage({ params, searchParams }: Props) {
       }}
       clips={siblings.clips}
       campaign={group && { id: group.id, name: group.name }}
+      briefUnread={Boolean(video.posting_brief) && video.posting_rules === null}
       nav={{
         back: group ? `/app/campaigns/${group.id}${search}` : `/app/jobs/${video.id}`,
         previous: href(list[index - 1]),
@@ -74,6 +77,7 @@ export default async function ClipPage({ params, searchParams }: Props) {
       }}
       locked={account.downloadsLocked}
       plan={account.starter}
+      words={words}
     />
   );
 }

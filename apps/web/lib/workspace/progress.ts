@@ -41,3 +41,25 @@ export function phaseOf(status: string, step: string | null): Phase {
   const late = status === "analyzing" && step ? STEPS[step]?.phase : undefined;
   return late ?? PHASES.find((phase) => phase === status) ?? "queued";
 }
+
+/** Whole minutes since the work began. */
+export function minutesSince(startedAt: string | null, now: number): number | null {
+  const start = startedAt ? Date.parse(startedAt) : NaN;
+  return Number.isFinite(start) && now >= start ? Math.floor((now - start) / 60_000) : null;
+}
+
+/**
+ * What somebody can do while a video is made: leave, and where they are told that it is over. Past
+ * the usual time that time is no longer said: beside the hour it began, it would sound like a stop.
+ */
+export function leaveNote(
+  { minutes, since, writesTo }: { minutes: number | null; since: number | null; writesTo: string | null },
+  t: Translator,
+): string {
+  const late = minutes !== null && since !== null && since > minutes;
+  if (writesTo && late) return t("ws.video.lateWritten", { email: writesTo });
+  if (writesTo && minutes !== null) return t("ws.video.usualWritten", { email: writesTo, minutes });
+  if (writesTo) return t("ws.video.leaveWritten", { email: writesTo });
+  if (late) return t("ws.video.late");
+  return minutes === null ? t("ws.video.leave") : t("ws.video.usual", { minutes });
+}

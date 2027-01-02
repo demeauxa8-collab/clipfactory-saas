@@ -39,8 +39,6 @@ export const config = {
   matcher: [
     "/app",
     "/app/:path*",
-    "/admin",
-    "/admin/:path*",
     // Every public page shows a link to it, and Next asks for it in advance: nobody signs in yet.
     { source: "/login", missing: [{ type: "header", key: "next-router-prefetch" }] },
     "/auth/:path*",

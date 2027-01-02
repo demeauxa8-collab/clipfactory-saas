@@ -13,10 +13,15 @@ import structlog
 
 from .attempt_journal import AttemptJournal
 from .db import close_pool, get_pool, init_pool
+from .letters import keep_posting
 from .log_sanitize import scrub_email_values
+from .pipeline.corrections import keep_correcting
 from .pipeline.job_state import end_abandoned_attempts
 from .pipeline.runner import run_job
+from .pipeline.v4.asking import let_go
 from .pipeline.v4.ready import require_tools
+from .prospecting.desk import keep_writing
+from .providers.openrouter import OpenRouterProvider
 from .series_queue import claim_next_series_job
 from .settings import get_settings
 from .side_by_side import SLOT, keep_side_by_side, stop_when_alone
@@ -207,11 +212,33 @@ async def main() -> None:
     if slot > 1:  # the first one keeps the folder of a worker alone, and what was cut there
         state_dir = os.path.join(state_dir, f"worker-{slot}")
     alone = asyncio.create_task(stop_when_alone(stop_event)) if slot else None
+    letters: asyncio.Task[None] | None = None
+    desk: asyncio.Task[None] | None = None
+    corrections: asyncio.Task[None] | None = None
     with AttemptJournal(state_dir, settings.worker_tmp_dir) as journal:
         try:
             await init_pool()
+            # One desk and one pen are enough, however many videos are made side by side.
+            if settings.writes_letters and slot <= 1:
+                letters = asyncio.create_task(keep_posting(get_pool(), settings, stop_event))
+            if settings.prospects_for and slot <= 1:
+                desk = asyncio.create_task(
+                    keep_writing(get_pool(), OpenRouterProvider(), settings, stop_event)
+                )
+            if settings.corrections_for and slot <= 1:
+                corrections = asyncio.create_task(keep_correcting(get_pool(), stop_event))
             await _worker_loop(stop_event, journal, slot=slot)
         finally:
+            if letters is not None:
+                letters.cancel()
+                with suppress(asyncio.CancelledError):
+                    await letters
+            if desk is not None:
+                await let_go(desk)
+            if corrections is not None:
+                corrections.cancel()
+                with suppress(asyncio.CancelledError):
+                    await corrections
             if alone is not None:
                 alone.cancel()
             await close_pool()

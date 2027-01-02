@@ -1,10 +1,22 @@
+from contextlib import suppress
+
 import asyncpg
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
 from ..rate_limit import LIMIT_CHANGES, limiter
-from ..schemas import CreditBalance, MeResponse, Profile, SubscriptionInfo, ThemeSaved, ThemeUpdate
+from ..schemas import (
+    CreditBalance,
+    Here,
+    Letters,
+    MeResponse,
+    Profile,
+    SubscriptionInfo,
+    ThemeSaved,
+    ThemeUpdate,
+    TradeUpdate,
+)
 from ..services import analytics
 from ..services import credits as credits_svc
 
@@ -101,3 +113,61 @@ async def set_theme(
         )
     )
     return ThemeSaved(saved=saved)
+
+
+@router.put("/me/trade", response_model=TradeUpdate)
+@limiter.limit(LIMIT_CHANGES)
+async def set_trade(
+    request: Request, payload: TradeUpdate, user: CurrentUser = Depends(current_user)
+) -> TradeUpdate:
+    """What the caller does: it only orders what the app shows. Answers what is kept."""
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        kept = await conn.fetchval(
+            """
+            update profiles set trade = case when $2 = 'unsaid' then coalesce(trade, $2) else $2 end
+             where user_id = $1
+            returning trade
+            """,
+            user.user_id,
+            payload.trade,
+        )
+    analytics.fire_and_forget(
+        analytics.track_with_pool(
+            pool,
+            event_name="trade_said",
+            source="api",
+            user_id=user.user_id,
+            properties={"trade": payload.trade},
+        )
+    )
+    return TradeUpdate(trade=kept)
+
+
+@router.put("/me/here", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(LIMIT_CHANGES)
+async def set_here(
+    request: Request, payload: Here, user: CurrentUser = Depends(current_user)
+) -> None:
+    """Their space is in front of them: the worker writes to those who left (letters.py)."""
+    async with get_pool().acquire() as conn:
+        # Deployed ahead of its migration: nobody is written to yet.
+        with suppress(asyncpg.UndefinedColumnError):
+            await conn.execute(
+                "update profiles set here_at = now(), language = $2 where user_id = $1",
+                user.user_id,
+                payload.language,
+            )
+
+
+@router.put("/me/letters", response_model=Letters)
+@limiter.limit(LIMIT_CHANGES)
+async def set_letters(
+    request: Request, payload: Letters, user: CurrentUser = Depends(current_user)
+) -> Letters:
+    """Whether they want the e-mail that says a video is over."""
+    async with get_pool().acquire() as conn:
+        await conn.execute(
+            "update profiles set letters = $2 where user_id = $1", user.user_id, payload.wanted
+        )
+    return payload

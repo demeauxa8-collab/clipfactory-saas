@@ -1678,6 +1678,17 @@
   line-height: 1.55;
 }
 
+.faqList details > p a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+  text-underline-offset: 4px;
+}
+
+.faqList details > p a:hover {
+  text-decoration-color: currentColor;
+}
+
 .closingSection {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 560px);

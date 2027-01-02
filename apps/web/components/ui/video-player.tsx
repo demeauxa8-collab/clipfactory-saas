@@ -24,6 +24,36 @@ type SafariFullscreenVideo = HTMLVideoElement & {
   webkitExitFullscreen?: () => void;
 };
 
+/**
+ * From a press elsewhere on the page: the film plays over the whole screen, and stops when it is
+ * closed. False where the browser has no such thing; the film plays in its place.
+ */
+export async function watchWhole(media: HTMLVideoElement): Promise<boolean> {
+  const video = media as SafariFullscreenVideo;
+  const root = video.parentElement;
+  void video.play().catch(() => undefined);
+  try {
+    if (root?.requestFullscreen) {
+      await root.requestFullscreen();
+      // The same event says that it opened, sometimes after the promise did.
+      const closed = () => {
+        if (document.fullscreenElement) return;
+        document.removeEventListener("fullscreenchange", closed);
+        video.pause();
+      };
+      document.addEventListener("fullscreenchange", closed);
+      return true;
+    }
+    // An iPhone only opens the film itself, once it knows its size.
+    if (!video.webkitEnterFullscreen || video.readyState < HTMLMediaElement.HAVE_METADATA) return false;
+    video.webkitEnterFullscreen();
+    video.addEventListener("webkitendfullscreen", () => video.pause(), { once: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type ProgressStyle = React.CSSProperties & {
   "--video-progress": string;
 };

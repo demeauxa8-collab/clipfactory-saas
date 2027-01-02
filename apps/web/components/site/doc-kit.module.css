@@ -227,16 +227,6 @@
 }
 
 /* A field the seller has not filled in yet: impossible to miss. */
-.todo {
-  padding: 0 4px;
-  border: 1px dashed var(--color-primary);
-  border-radius: var(--radius-sm);
-  background: var(--color-primary-soft);
-  color: inherit;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
 .crumbs {
   margin: 0 0 24px;
   color: var(--color-muted-foreground);

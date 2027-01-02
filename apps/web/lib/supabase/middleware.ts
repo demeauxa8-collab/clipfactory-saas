@@ -56,11 +56,7 @@ async function getUserOrNull(
 
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const isProtected =
-    path === "/app" ||
-    path.startsWith("/app/") ||
-    path === "/admin" ||
-    path.startsWith("/admin/");
+  const isProtected = path === "/app" || path.startsWith("/app/");
   const isAuthRoute = path === "/login" || path === "/auth/callback";
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

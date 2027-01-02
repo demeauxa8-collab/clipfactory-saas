@@ -197,13 +197,15 @@ TOP_ARCS_FOR_DEEP_VISION = 5
 
 
 class PipelineFailure(RuntimeError):
-    """``message`` reaches the customer's browser: a plain sentence, never raw output."""
+    """``message`` reaches the customer's browser: a plain sentence, never raw output, which goes
+    in ``detail``, for our log alone."""
 
-    def __init__(self, code: str, step: str, message: str) -> None:
+    def __init__(self, code: str, step: str, message: str, *, detail: str = "") -> None:
         super().__init__(message)
         self.code = code
         self.step = step
         self.message = message
+        self.detail = detail[:500]
 
 
 class DamagedDownload(PipelineFailure):
@@ -948,6 +950,7 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         source_url=job_row["source_url"],
         target_clip_count=int(job_row["target_clip_count"]),
         look=job_row["look"],
+        posting_brief=job_row["posting_brief"],
         workdir=workdir,
         run_token=token,
         sent_on=job_row["queued_at"].date().isoformat(),
@@ -1114,7 +1117,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
         except Exception as exc:
             # Its own code: the page says what failed, and that it was our side.
             raise PipelineFailure(
-                "transcription_failed", "transcribe", f"{type(exc).__name__}: {exc}"[:500]
+                "transcription_failed", "transcribe", "The video could not be transcribed.",
+                detail=f"{type(exc).__name__}: {exc}",
             ) from exc
         memory.write_transcript(ctx.transcript, dur)
         ctx.transcription_cost_cents = (
@@ -1409,7 +1413,8 @@ async def run_job(pool: asyncpg.Pool, job_id: str, *, attempt_journal=None) -> s
     except Exception as exc:
         code, step, message = _public_failure(exc)
         if isinstance(exc, (PipelineFailure, JobStateError)):
-            log_ctx.error("pipeline.failed", step=step, code=code, err=exc.message)
+            why = getattr(exc, "detail", "") or exc.message
+            log_ctx.error("pipeline.failed", step=step, code=code, err=why)
         else:
             log_ctx.exception("pipeline.crashed", code=code, err=str(exc))
         again = True  # when nobody can be told, the video is taken again: its memory stays
@@ -2013,7 +2018,8 @@ async def _run_editorial(
         except ProviderError as exc:
             if not _editorial_round_failed(report, round_no, "select", exc, log_ctx=log_ctx):
                 raise PipelineFailure(
-                    "editorial_selection_failed", "editorial_select", f"{exc.kind}: {exc}"[:300]
+                    "editorial_selection_failed", "editorial_select",
+                    "The clips could not be chosen.", detail=f"{exc.kind}: {exc}",
                 ) from exc
             break
         if used.name != primary.name:
@@ -2066,7 +2072,8 @@ async def _run_editorial(
             except ProviderError as exc:
                 if not _editorial_round_failed(report, round_no, "audit", exc, log_ctx=log_ctx):
                     raise PipelineFailure(
-                        "editorial_audit_failed", "editorial_audit", f"{exc.kind}: {exc}"[:300]
+                        "editorial_audit_failed", "editorial_audit",
+                        "The clips could not be checked.", detail=f"{exc.kind}: {exc}",
                     ) from exc
                 break
             ctx.analysis_tokens += audit.tokens_total
@@ -2282,7 +2289,8 @@ async def _run_montage(
                                 heatmap=heatmap))
     except ProviderError as exc:
         raise PipelineFailure(
-            "montage_scout_failed", "montage_scout", f"{exc.kind}: {exc}"[:300]
+            "montage_scout_failed", "montage_scout", "The clips could not be chosen.",
+            detail=f"{exc.kind}: {exc}",
         ) from exc
     moments = moment_scout.parse_moments(payload, units, heatmap=heatmap)
     queue = moment_scout.pick_moments(moments, units, wanted=len(moments))
@@ -2454,7 +2462,8 @@ async def _run_montage(
         except ProviderError as exc:
             if not ready and (batch_no == MONTAGE_MAX_BATCHES or not queue):
                 raise PipelineFailure(
-                    "montage_check_failed", "montage_check", f"{exc.kind}: {exc}"[:300]
+                    "montage_check_failed", "montage_check", "The clips could not be checked.",
+                    detail=f"{exc.kind}: {exc}",
                 ) from exc
             reject("", f"check:{exc.kind}")
             return

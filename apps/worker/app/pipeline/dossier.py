@@ -64,6 +64,16 @@ async def keep_dossier(pool: asyncpg.Pool, ctx: JobContext, campaign: Campaign) 
     )
 
 
+async def keep_rules(pool: asyncpg.Pool, ctx: JobContext, rules: list[dict[str, Any]]) -> None:
+    """What was understood of the brief of a campaign, shown while the clips are made."""
+    await pool.execute(
+        "update jobs set posting_rules = $3::jsonb where id = $1 and worker_id = $2",
+        ctx.job_id,
+        ctx.run_token,
+        json.dumps(rules, ensure_ascii=False),
+    )
+
+
 async def known_before(
     pool: asyncpg.Pool, ctx: JobContext, memory: JobMemory
 ) -> tuple[Campaign | None, Mapping[str, Any]]:

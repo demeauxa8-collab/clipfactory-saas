@@ -635,88 +635,1471 @@
       "slug": "video-clipping-campaign-brief",
       "reader": {
         "who": "agency",
-        "query": "video clipping campaign brief",
-        "leaves": "a brief to copy, filled in for one client"
+        "query": "how to brief a clipper",
+        "leaves": "a copyable clipping brief, a worked example, and a way to approve or refuse each cut"
       },
+      "twin": "brief-campagne-de-clipping",
       "category": "Campaign planning",
-      "meta": {
-        "title": "How to write a brief for AI video clipping",
-        "description": "Use a concrete campaign brief to guide AI clip selection: audience, objective, tone and boundaries, with an example you can adapt."
+      "publishedIso": "2026-09-06",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "How to brief a clipper",
+        "text": "Try approving cuts from a playtest, then copy the ten lines your own clipper needs."
       },
-      "titleA": "How to write a brief for AI video clipping",
-      "titleB": "",
-      "lead": "‘Find the best clips’ leaves the most important decision unanswered: best for whom? A campaign brief makes the selection criteria explicit so that you can judge the output against the same objective you gave the tool.",
-      "updatedIso": "2026-12-25",
+      "meta": {
+        "title": "How to brief a clipper: clipping brief template and example",
+        "description": "See what to put in a clipping brief, approve or refuse sample cuts, and copy a template for an editor or an open clipping campaign."
+      },
+      "titleA": "How to brief a clipper",
+      "titleB": "with a copyable template",
+      "lead": "Give your clipper the exact source, a cut you would approve, a cut you would send back, and the delivery and payout terms. Say who gets the final file or who posts it before the editor starts.",
+      "demo": {
+        "kind": "brief",
+        "title": "Which playtest clip would you approve?",
+        "label": "Select a cut to see the line that decides. The game, campaign, and dialogue are invented.",
+        "briefTitle": "The playtest brief",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Subject",
+            "text": "A playtest of a puzzle game set in a rail yard."
+          },
+          {
+            "id": "who",
+            "label": "Audience",
+            "text": "Puzzle players seeing this game for the first time."
+          },
+          {
+            "id": "yes",
+            "label": "Keep",
+            "text": "A wrong guess, the visible clue, and the choice it changes."
+          },
+          {
+            "id": "no",
+            "label": "Reject",
+            "text": "Unreleased levels, private playtest chat, and debug overlays, even in cutaways."
+          },
+          {
+            "id": "format",
+            "label": "Format",
+            "text": "Vertical, captioned. Keep the clue and the move it prompts in frame."
+          },
+          {
+            "id": "screen",
+            "label": "On screen",
+            "text": "Name the game by the first move. Keep captions clear of the track controls."
+          },
+          {
+            "id": "pay",
+            "label": "Payout",
+            "text": "Agree on a flat fee for the edit. The creator posts from their own account."
+          }
+        ],
+        "takesTitle": "Cuts up for review",
+        "takes": [
+          {
+            "text": "“I followed the wrong track.” The tester spots a broken signal and reroutes the train.",
+            "line": "yes",
+            "ok": true,
+            "verdict": "The wrong turn gives you the hook. The signal explains the reroute, so the move makes sense to a new viewer."
+          },
+          {
+            "text": "“That switch was a decoy.” The signal is in frame, but the cut ends before the train changes tracks.",
+            "line": "yes",
+            "ok": false,
+            "verdict": "Stay on the board through the reroute. The train taking the new track is the payoff."
+          },
+          {
+            "text": "“The green light fooled me.” The vertical crop shows the lift gate opening and keeps the signal offscreen.",
+            "line": "format",
+            "ok": false,
+            "verdict": "Show the green signal, then the gate. If one crop loses either, use a cut between two fixed frames."
+          },
+          {
+            "text": "“Read the tracks before you trust the signal.” The cut shows the fix, then flashes private playtest chat.",
+            "line": "no",
+            "ok": false,
+            "verdict": "Replace the replay with the cleared live take. Step through the transition frame by frame before resubmitting."
+          }
+        ],
+        "accepted": "Approve",
+        "refused": "Send back",
+        "copy": {
+          "idle": "Copy the brief template",
+          "done": "Template copied",
+          "failed": "Couldn’t copy the template"
+        },
+        "blank": "CLIPPING BRIEF\n\nSubject: [source topic in one sentence]\nAudience: [who should stop and what they already know]\nKeep: [source timestamp and the payoff that must remain]\nReject: [spoilers, private material, misleading edits]\nFormat: [aspect ratio, captions, max length, final file or post URL]\nOn screen: [exact required text, placement, disclosure if applicable]\nPayout: [fee, revision scope, due date or link to public campaign terms]\nCountries: [eligible regions for views, or leave blank for a flat-fee edit]\nSource footage: [approved links, permitted edits, posting accounts and reuse deadline]\nReview contact: [reviewer, submission route, response window and resubmission deadline]"
+      },
       "sections": [
         {
-          "id": "section-1",
-          "title": "Name a specific audience and its starting point",
+          "id": "template",
+          "title": "What should a clipping brief include?",
           "blocks": [
-            "Choose the viewer's situation, not just a demographic. ‘People interested in business’ is broad. ‘Solo founders preparing their first customer demo’ tells you what knowledge the clip can assume and which problems deserve attention.",
-            "Include what the audience already knows. A specialist audience may understand an acronym that would lose a first-time viewer. This helps you decide whether a technically strong passage is ready to stand alone or needs too much explanation for a short."
-          ]
-        },
-        {
-          "id": "section-2",
-          "title": "Give the series one primary objective",
-          "blocks": [
-            "Choose what the series should help the viewer do or understand. Useful objectives include explaining a product decision, showing a specific method or answering a recurring objection. ‘Get views’ describes an outcome, but it does not explain which source moments belong in the series.",
-            "For example, a webinar may contain a product tour and a long discussion of the market. If the objective is to show how the product solves one workflow problem, a compelling market quote can still be the wrong clip."
-          ]
-        },
-        {
-          "id": "section-3",
-          "title": "Describe tone through choices",
-          "blocks": [
-            "Words such as ‘engaging’ and ‘professional’ are difficult to evaluate. Translate tone into instructions: keep the speaker's plain language, prefer a concrete example over a slogan, retain relevant uncertainty, and avoid an alarmist headline.",
-            "A hook example should describe a pattern you want to find in the source. ‘Open on the constraint, then show the workaround’ gives editorial direction. It does not authorize a tool to invent a sentence the speaker never said."
-          ]
-        },
-        {
-          "id": "section-4",
-          "title": "Set boundaries that can reject a candidate",
-          "blocks": [
-            "List subjects, claims or details that should stay out of the series. For a product campaign, that might include internal revenue figures, a roadmap announcement or a customer name. Review the source yourself when those boundaries matter; an automated check can miss context.",
-            "Also define what makes a candidate incomplete: an answer without its question, a demonstration whose evidence falls outside the crop, or an ending that stops before the result. A useful brief provides reasons to say no."
-          ]
-        },
-        {
-          "id": "section-5",
-          "title": "An example brief to adapt",
-          "blocks": [
-            "Audience: solo founders preparing a first product demo. Objective: help them understand why showing one complete workflow is more useful than listing features. Tone: direct and practical, keeping the speaker's qualifications. Prefer: a mistake followed by the concrete change. Avoid: fundraising advice, revenue numbers and claims of guaranteed conversion.",
-            "Hook direction: begin with the problem the speaker actually encountered, then show the evidence for the decision. Each clip should deliver one complete lesson and make sense to someone who has not watched the full interview.",
-            "This is an illustrative brief, not a claim about a particular video or a measured campaign result. Adapt it to what your source actually contains."
-          ]
-        },
-        {
-          "id": "section-6",
-          "title": "Evaluate the output against the brief",
-          "blocks": [
-            "Put each delivered clip next to the brief and read the brief line by line. Ask whether the result follows it and remains faithful to the source. If two people review, let them judge separately first: where they disagree is usually where the brief is vague.",
-            "{{#autoCampaign}}ClipFactory writes a sheet like this one for every video you paste: who is speaking, what is known about them, who the clips are for. {{/autoCampaign}}If the output misses the objective, fix the brief in writing before the next video.",
+            "Give the editor a source they can open and a rule they can test on the timeline. Copy the brief above, then replace the vague lines with instructions like these.",
             {
-              "ul": [
-                "The intended viewer is specific.",
-                "The objective can guide a real editorial choice.",
-                "Tone instructions describe observable choices.",
-                "The brief includes topics and claims to avoid.",
-                "The hook pattern can be found in the source.",
-                "Each candidate can be accepted or rejected against these criteria."
-              ]
+              "grid": {
+                "caption": "Ten lines to copy into a clipping brief, with an invented puzzle-game playtest as the worked example",
+                "columns": [
+                  {
+                    "name": "Too vague",
+                    "dim": true
+                  },
+                  {
+                    "name": "Useful",
+                    "own": true
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Subject",
+                    "cells": [
+                      "Gaming stream",
+                      "A rail-yard puzzle game, seen through a first-time playtest"
+                    ]
+                  },
+                  {
+                    "label": "Audience",
+                    "cells": [
+                      "Gamers",
+                      "Puzzle players who have never seen this board"
+                    ]
+                  },
+                  {
+                    "label": "Keep",
+                    "cells": [
+                      "The best reactions",
+                      "Keep a wrong guess, the clue in frame, and the next move"
+                    ]
+                  },
+                  {
+                    "label": "Reject",
+                    "cells": [
+                      "Keep it brand-safe",
+                      "No unreleased levels, private playtest chat, or debug overlays, even in cutaways"
+                    ]
+                  },
+                  {
+                    "label": "Format",
+                    "cells": [
+                      "Short and punchy",
+                      "Deliver a vertical MP4 with captions, up to [agreed length]. End after the train takes the new track."
+                    ]
+                  },
+                  {
+                    "label": "On screen",
+                    "cells": [
+                      "On brand",
+                      "Name the game by the first move. Move captions clear of the track controls"
+                    ]
+                  },
+                  {
+                    "label": "Payout",
+                    "cells": [
+                      "Paid edits",
+                      "The agreed fee covers the final file and one round of notes. Put the amount, what counts as a new cut, and the due date in the order."
+                    ]
+                  },
+                  {
+                    "label": "Countries",
+                    "cells": [
+                      "English views",
+                      "Creator posts the edit. No country filter or view-based payout"
+                    ]
+                  },
+                  {
+                    "label": "Source footage",
+                    "cells": [
+                      "Use the stream",
+                      "Use the cleared playtest recording only. The creator posts the cut. Ask before reusing footage elsewhere"
+                    ]
+                  },
+                  {
+                    "label": "Review contact",
+                    "cells": [
+                      "Send it over",
+                      "Send the draft and source timecode in the edit thread. [Reviewer] replies by [date] so the editor can deliver by [date]."
+                    ]
+                  }
+                ],
+                "cards": "rows",
+                "foot": "Example invented for this guide. Copy the blank brief above or use the row labels as headings."
+              }
             }
+          ]
+        },
+        {
+          "id": "first-line",
+          "title": "What should you write first?",
+          "blocks": [
+            "Write the reject line first. “No debug overlay, including during replays” tells an editor where to look before doing the captions.",
+            {
+              "p": "On Content Rewards, put rejection criteria on the campaign page. Its review rules require a reason tied to the written campaign requirements.",
+              "src": [
+                {
+                  "label": "Content Rewards Help, Approval and review",
+                  "href": "https://help.contentrewards.com/en/articles/15319801-approval-and-review",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Give two reviewers the same rough cut before the campaign goes live. If one passes the green-light clip and the other sends it back, add the missing test: “Show the signal in frame before the train turns.”"
+          ]
+        },
+        {
+          "id": "rate",
+          "title": "Write down what gets paid",
+          "blocks": [
+            "For a file you post yourself, write the fee, included revision round, and payment due date. If you ask for a different source moment after the first cut, price that separately in the order.",
+            "For an open campaign, put the posting rules and the qualifying views, CPM, minimum, and cap where clippers can read them before cutting. Use the [campaign calculator](/guides/how-clipping-campaigns-work) to estimate the gross creator payout and the budget cost with the brand fee."
+          ]
+        },
+        {
+          "id": "review",
+          "title": "How do you check a clip against the brief?",
+          "blocks": [
+            "Watch the draft without the source open first. Reopen the source to check a claim or a reaction the edit could have moved. Send back the first failed rule with the draft timecode.",
+            {
+              "checks": [
+                "The hook makes sense to somebody who missed the stream.",
+                "The source supports what the cut implies. The clue and payoff both survive the edit.",
+                "The crop keeps the action in frame and the captions clear of the controls.",
+                "The cut passes every reject rule, including during cutaways and transitions.",
+                "The delivered file or post matches the agreed format and uses cleared footage."
+              ]
+            },
+            {
+              "h3": "How do you refuse a clip in one line?"
+            },
+            "Quote the rule and mark the frame. Give the editor one edit they can make.",
+            {
+              "take": "00:12, Reject rule: private chat flashes over the switch during the replay. Replace that replay with the live take and send the new draft in this thread.",
+              "ok": true,
+              "verdict": "The editor knows which frames to replace and where the revision goes."
+            }
+          ]
+        },
+        {
+          "id": "open-campaign",
+          "title": "What changes when the brief goes public?",
+          "blocks": [
+            "Publish every rule you will enforce on the campaign page. Give one hired editor a private review thread and a date for notes.",
+            {
+              "grid": {
+                "caption": "What changes between briefing one editor and briefing an open campaign",
+                "columns": [
+                  {
+                    "name": "One editor"
+                  },
+                  {
+                    "name": "Open campaign"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Delivery",
+                    "cells": [
+                      "Draft, approval, final file, and revision scope",
+                      "Approved source links, allowed posting accounts, post-link submission, and any preapproval step"
+                    ]
+                  },
+                  {
+                    "label": "Payout",
+                    "cells": [
+                      "Flat fee or retainer, named deliverables, and due date",
+                      "CPM, eligible views, minimum, cap, counting window, payout timing, and what happens at budget exhaustion"
+                    ]
+                  },
+                  {
+                    "label": "Brand safety",
+                    "cells": [
+                      "One reviewer checks the final file before it goes live",
+                      "Publish the reject rules up front. Say who handles duplicates, reposts, takedowns, and appeals"
+                    ]
+                  },
+                  {
+                    "label": "Rights",
+                    "cells": [
+                      "Agree who may post and reuse the finished file",
+                      "State who may use which footage, on what accounts, and for how long"
+                    ]
+                  }
+                ],
+                "cards": "rows"
+              }
+            },
+            "Write which submission wins if two clippers post the same edit, and tell editors who can authorize a corrected repost. Set those rules before you review either link."
+          ]
+        },
+        {
+          "id": "send",
+          "title": "Send an approved source with the brief",
+          "blocks": [
+            "Open each source link from an account with the same access as the editor. If a folder is locked, fix access before you put a delivery date in the brief.",
+            "If the source is a livestream, [shortlist the Twitch VOD moments first](/guides/find-twitch-vod-highlights). Give the editor the timestamp of the setup as well as the reaction."
           ]
         }
       ],
-      "publishedIso": "2026-09-06",
-      "twin": "brief-campagne-de-clipping",
-      "card": {
-        "title": "How to write a brief for AI video clipping",
-        "text": "Use a concrete campaign brief to guide AI clip selection: audience, objective, tone and boundaries, with an example you can adapt."
-      },
       "next": [
-        "youtube-video-to-shorts",
-        "podcast-clips-for-social-media"
+        "how-clipping-campaigns-work",
+        "how-to-become-a-clipper",
+        "find-twitch-vod-highlights"
+      ]
+    },
+    {
+      "slug": "how-clipping-campaigns-work",
+      "reader": {
+        "who": "agency",
+        "query": "how clipping campaigns work",
+        "leaves": "a payout and budget sanity check they can run before funding a per-view campaign"
+      },
+      "category": "Campaign planning",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "How do clipping campaigns work?",
+        "text": "Move the view count on two public campaign sheets to see when a clip qualifies, earns more, or hits its payout cap."
+      },
+      "meta": {
+        "title": "How clipping campaigns work: CPM, minimums and caps",
+        "description": "Test what a pay-per-view clipping campaign pays at different view counts, then check who posts the clips, when payouts settle, and what the budget covers."
+      },
+      "titleA": "How clipping campaigns work",
+      "titleB": "from post to payout",
+      "lead": "In a per-view clipping campaign, clippers post your footage from their accounts and submit the live links for review. Approved posts can earn from the campaign budget on eligible views, once they clear the minimum and up to the per-clip cap.",
+      "demo": {
+        "kind": "campaign",
+        "title": "What would this clip earn before fees?",
+        "label": "Slide the eligible views or change the terms. The sheets were read on December 28, 2026. The example view count is invented. Brand budget estimates include the platform fee. Deposit processing is separate.",
+        "presetsLabel": "Public campaign sheets",
+        "presets": [
+          {
+            "id": "boxabl",
+            "label": "Boxabl",
+            "rate": 1,
+            "min": 3,
+            "max": 500,
+            "paid": 33237,
+            "budget": 110065,
+            "clippers": 1092,
+            "href": "https://contentrewards.com/c/campaigns/188c3e39-7850-4896-94df-e7a5be0cfec3"
+          },
+          {
+            "id": "samsung",
+            "label": "Samsung phone (paused)",
+            "rate": 2,
+            "min": 2,
+            "max": 500,
+            "paid": 14896,
+            "budget": 15000,
+            "clippers": 429,
+            "href": "https://contentrewards.com/c/campaigns/491167cf-de51-4f1a-aa8a-e2d5dd1b3dad"
+          }
+        ],
+        "fields": {
+          "rate": "Rate per 1,000 views",
+          "min": "Minimum payout",
+          "max": "Cap per clip"
+        },
+        "views": 2000,
+        "viewsLabel": "Eligible views on one approved clip",
+        "viewsUnit": "views",
+        "from": "Minimum clears at",
+        "until": "Cap reached at",
+        "zones": {
+          "under": "Below minimum",
+          "paid": "Payout grows",
+          "over": "Capped"
+        },
+        "verdicts": {
+          "under": "{views} eligible views: $0. This clip needs {missing} more to clear the minimum.",
+          "paid": "{views} eligible views. {amount} gross. Brand budget is {standardBudget} standard or {verifiedBudget} verified.",
+          "over": "{amount} gross at the {cap}-view cap. Brand budget is {standardBudget} standard or {verifiedBudget} verified."
+        },
+        "spent": "Budget used / funded budget",
+        "average": "Spend ÷ {clippers} listed clippers",
+        "sheetLink": "Read the campaign sheet",
+        "edited": "Hypothetical terms. Keep the cap at or above the minimum."
+      },
+      "sections": [
+        {
+          "id": "payout",
+          "title": "How does a clipping campaign calculate the payout?",
+          "blocks": [
+            {
+              "p": "Divide eligible views by 1,000 and multiply by the CPM. On Content Rewards, the result must reach the minimum payout before the clip qualifies, and it stops growing at the per-clip cap. This gives a gross estimate.",
+              "src": [
+                {
+                  "label": "Content Rewards, Creator Terms, sections 7.3 and 7.6 to 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Clip Farm, Boxabl Official Clipping campaign on Content Rewards",
+                  "href": "https://contentrewards.com/c/campaigns/188c3e39-7850-4896-94df-e7a5be0cfec3",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "Leave the demo at the invented 2,000 views and switch sheets. Boxabl falls short at a $1 CPM and $3 minimum. The Samsung sheet comes to $4 gross at a $2 CPM and $2 minimum. While the campaign is paused, eligible views on approved posts can still count. New earnings wait for it to resume and still need available funding.",
+              "src": [
+                {
+                  "label": "Clip Farm, Boxabl Official Clipping campaign on Content Rewards",
+                  "href": "https://contentrewards.com/c/campaigns/188c3e39-7850-4896-94df-e7a5be0cfec3",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ClippedIn, Samsung Galaxy Foldable Phone campaign on Content Rewards",
+                  "href": "https://contentrewards.com/c/campaigns/491167cf-de51-4f1a-aa8a-e2d5dd1b3dad",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Content Rewards, Creator Terms, sections 7.3 and 7.6 to 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Payout terms on the public sheets, read December 28, 2026",
+                "columns": [
+                  {
+                    "name": "CPM"
+                  },
+                  {
+                    "name": "Minimum"
+                  },
+                  {
+                    "name": "Views to qualify"
+                  },
+                  {
+                    "name": "Cap per clip"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Boxabl",
+                    "cells": [
+                      "$1",
+                      "$3",
+                      "3,000",
+                      "$500"
+                    ]
+                  },
+                  {
+                    "label": "Samsung phone (paused)",
+                    "cells": [
+                      "$2",
+                      "$2",
+                      "1,000",
+                      "$500"
+                    ]
+                  }
+                ],
+                "cards": "rows",
+                "foot": "The view thresholds are calculated from the public terms. The demo estimates one approved post. Check the campaign status and available balance before treating an estimate as payable."
+              }
+            },
+            {
+              "p": "On the public budget lines, Boxabl showed $33,237 used of $110,065. The paused Samsung campaign showed $14,896 used of $15,000. Treat spend divided by the listed clipper count as a budget ratio. The sheet does not tell you what the typical clipper took home.",
+              "src": [
+                {
+                  "label": "Clip Farm, Boxabl Official Clipping campaign on Content Rewards",
+                  "href": "https://contentrewards.com/c/campaigns/188c3e39-7850-4896-94df-e7a5be0cfec3",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "ClippedIn, Samsung Galaxy Foldable Phone campaign on Content Rewards",
+                  "href": "https://contentrewards.com/c/campaigns/491167cf-de51-4f1a-aa8a-e2d5dd1b3dad",
+                  "read": "2026-12-28"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "workflow",
+          "title": "Who posts, reviews, and pays?",
+          "blocks": [
+            {
+              "p": "The clipper sends the live post link and the campaign team reviews it. On Content Rewards, CPM views count from submission. Its help pages disagree on whether earnings are reserved during review. Check the available balance in your campaign dashboard before committing more money.",
+              "src": [
+                {
+                  "label": "Content Rewards Help, Approval and review",
+                  "href": "https://help.contentrewards.com/en/articles/15319801-approval-and-review",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Content Rewards Help, How much to spend",
+                  "href": "https://help.contentrewards.com/en/articles/16830145-how-much-to-spend-and-what-to-expect",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Record the source timestamp and allowed account from the [clipping brief](/guides/video-clipping-campaign-brief).",
+                "Open the live link and check the post caption, account, and cut against the public brief. Record the written rule if you send it back.",
+                "Record the submission date, approval date, eligible views, and any reservation confirmed in the dashboard. Check pending submissions before promising the remaining budget."
+              ]
+            },
+            {
+              "p": "On Content Rewards, a CPM round normally starts once approval and the minimum are both in place. A round normally runs for seven earning days and a three-day hold. The tracking window is usually 30 days from submission unless the campaign sets a different one. Late approval does not restart the clock.",
+              "src": [
+                {
+                  "label": "Content Rewards, Creator Terms, sections 7.3 and 7.6 to 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "budget",
+          "title": "What does the campaign budget cover?",
+          "blocks": [
+            {
+              "p": "Content Rewards lists a $1,000 minimum campaign budget and a brand fee of 10% of each creator payout, or 8% for a verified organization. On the $4 gross example, the budget cost is $4.40 at the standard rate or $4.32 for a verified organization. Whop adds payment processing when you fund the campaign.",
+              "src": [
+                {
+                  "label": "Content Rewards Help, How much to spend",
+                  "href": "https://help.contentrewards.com/en/articles/16830145-how-much-to-spend-and-what-to-expect",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Content Rewards Help, What Content Rewards costs",
+                  "href": "https://help.contentrewards.com/en/articles/16830146-what-content-rewards-costs",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Compare the available balance with the gross payout plus the brand fee. New CPM earnings on a paused campaign can only be funded after it resumes. If sufficient funds never become available, those earnings may never be paid. Payouts already reserved can still settle.",
+              "src": [
+                {
+                  "label": "Content Rewards, Creator Terms, sections 7.3 and 7.6 to 7.8",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "If you need finished files for your own feed, compare a flat-fee edit with a distribution campaign in the [podcast clipping agency guide](/guides/podcast-clipping-agency)."
+          ]
+        },
+        {
+          "id": "before-launch",
+          "title": "What should you test before you fund a campaign?",
+          "blocks": [
+            "Run a dry submission before you fund the campaign. Use an invented view count. Ask the person who will clear the queue to fill in this row.",
+            {
+              "message": {
+                "title": "Copy a review ledger row",
+                "lines": [
+                  {
+                    "text": "[Post URL] | [account] | [source timestamp] | [submitted at] | [approved at or rule failed] | [last eligible view count and date] | [confirmed reservation] | [brand fee] | [dashboard balance]"
+                  },
+                  {
+                    "text": "If money runs out while the post is pending: [what the clipper sees and who replies]."
+                  }
+                ],
+                "copy": {
+                  "idle": "Copy the ledger row",
+                  "done": "Copied",
+                  "failed": "Couldn’t copy the row"
+                }
+              }
+            },
+            "Try the same dry run with a repost and a pending clip when budget is low. If the reviewer has to guess which link takes priority, update the brief before opening submissions."
+          ]
+        }
+      ],
+      "next": [
+        "video-clipping-campaign-brief",
+        "how-to-become-a-clipper",
+        "podcast-clipping-agency"
+      ]
+    },
+    {
+      "slug": "find-twitch-vod-highlights",
+      "reader": {
+        "who": "creator",
+        "query": "how to find the best moments in a Twitch VOD",
+        "leaves": "a way to shortlist timestamps and a worked cut that shows exactly where the setup and payoff belong"
+      },
+      "category": "Choosing moments",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Find the best moments in a Twitch VOD",
+        "text": "Use chat and markers to find the scene. Move the cut on a repair stream to keep the setup and the payoff."
+      },
+      "meta": {
+        "title": "How to find the best moments in a Twitch VOD",
+        "description": "Shortlist Twitch VOD highlights with chat, stream markers, and viewer clips. Practice cutting a worked example around the setup and payoff."
+      },
+      "titleA": "Find the best moments",
+      "titleB": "in a Twitch VOD",
+      "lead": "Use Twitch markers, viewer clips, and chat spikes to find timecodes worth opening. At each one, rewind to what caused the reaction and play through to the frame or sound that proves what happened.",
+      "demo": {
+        "kind": "cut",
+        "title": "Where would you cut this repair stream?",
+        "label": "Try a preset or move either trim handle. This keyboard repair stream, its speakers, and its timecodes are invented.",
+        "presetsLabel": "Three cuts from the same stream",
+        "presets": [
+          {
+            "id": "reaction",
+            "label": "Clean click only",
+            "start": 5,
+            "end": 5
+          },
+          {
+            "id": "early",
+            "label": "Ends early",
+            "start": 1,
+            "end": 4
+          },
+          {
+            "id": "complete",
+            "label": "Both key presses",
+            "start": 1,
+            "end": 5
+          }
+        ],
+        "inLabel": "Start of cut",
+        "outLabel": "End of cut",
+        "of": "of",
+        "good": "You hear the fault and the fix.",
+        "firstFrame": "First words",
+        "lastFrame": "Last words",
+        "speakers": {
+          "host": "Ione",
+          "guest": "Teo"
+        },
+        "turns": [
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Is the bench mic on? Give me a second.",
+                "from": 0,
+                "to": 4
+              },
+              {
+                "text": "Hear that second click? That’s the space bar.",
+                "from": 4,
+                "to": 8
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "It only rattles when you press the right end.",
+                "from": 8,
+                "to": 12
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "You can see the wire sitting outside its clip.",
+                "from": 12,
+                "to": 17
+              },
+              {
+                "text": "I’m seating it. Now I’ll press the same corner.",
+                "from": 17,
+                "to": 23
+              },
+              {
+                "text": "One clean click. The rattle’s gone.",
+                "from": 23,
+                "to": 28
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Hang on, did we just get raided?",
+                "from": 28,
+                "to": 31
+              }
+            ]
+          }
+        ],
+        "entries": [
+          {
+            "to": 0,
+            "ok": false,
+            "text": "Drop the mic check. The rattle gives the viewer a reason to listen."
+          },
+          {
+            "to": 1,
+            "ok": true,
+            "text": "The bad click sets up the repair. Keep enough of the key press for the rattle to be heard."
+          },
+          {
+            "to": 2,
+            "ok": false,
+            "text": "“It” has no referent yet. Start on the bad space bar click."
+          },
+          {
+            "to": 4,
+            "ok": false,
+            "text": "The fix is already underway. Back up until you can hear what needs fixing."
+          },
+          {
+            "to": 5,
+            "ok": false,
+            "text": "This starts on the retest. Back up to the bad click so the viewer can compare the sound."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "The raid starts a new subject. Go back to the repair."
+          }
+        ],
+        "exits": [
+          {
+            "to": 0,
+            "ok": false,
+            "text": "You’ve only kept the mic check. Play through the second key press."
+          },
+          {
+            "to": 2,
+            "ok": false,
+            "text": "Keep going until the clean key press so the viewer can compare it with the rattle."
+          },
+          {
+            "to": 3,
+            "ok": false,
+            "text": "Show the wire going back in, then keep the press that tests the fix."
+          },
+          {
+            "to": 4,
+            "ok": false,
+            "text": "Keep the next key press. It proves that reseating the wire changed the sound."
+          },
+          {
+            "to": 5,
+            "ok": true,
+            "text": "End on the clean click. The raid is a different clip."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "The raid shifts the subject. End on the clean key press."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "shortlist",
+          "title": "Where do you look first in a Twitch VOD?",
+          "blocks": [
+            "Open marked moments and viewer clips first. Use chat spikes as timestamps and rewind before you score the moment. The message lands after whatever people saw.",
+            {
+              "p": "On your own published past broadcast, Twitch’s Stream Activity timeline on the web can point you to spikes and viewer clips. Twitch says it is rolling out to streamers and their editors between December 2026 and January 2027. If it is missing, work from saved markers, viewer clips, or chat replay.",
+              "src": [
+                {
+                  "label": "Twitch Help, On-Demand Content on Twitch",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Twitch Help, Creating Highlights and Stream Markers",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/creating-highlights-and-stream-markers",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "A shortlist from the invented keyboard repair stream",
+                "columns": [
+                  {
+                    "name": "What you find when you rewind"
+                  },
+                  {
+                    "name": "What to do"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Chat spike after the test",
+                    "cells": [
+                      "The rattle goes away when Ione presses the same corner again.",
+                      "Keep it. Back up to the bad click before you set the in-point."
+                    ]
+                  },
+                  {
+                    "label": "Chat spike at the raid",
+                    "cells": [
+                      "Teo reads names while the bench stays empty.",
+                      "Skip it. There is no repair to show at this timestamp."
+                    ]
+                  },
+                  {
+                    "label": "Quiet stream marker",
+                    "cells": [
+                      "The unplugged cable is visible just before Ione explains why the board looked dead.",
+                      "Try a separate cut. Keep it if the viewer can see the cable and the board light up after it is plugged in."
+                    ]
+                  }
+                ],
+                "cards": "rows"
+              }
+            }
+          ]
+        },
+        {
+          "id": "boundaries",
+          "title": "How do you find where the clip starts and ends?",
+          "blocks": [
+            "Roll the in-point back until the first frame or line makes the action clear. Roll the out-point forward until you see or hear what changed.",
+            "In the demo, starting on “One clean click” gives away the fix. Starting on the bad click lets the viewer hear the fault. The ending works because Ione presses the same corner again. A different key would give you a weaker comparison.",
+            {
+              "cuts": {
+                "strong": 5,
+                "rows": [
+                  {
+                    "preset": "reaction",
+                    "text": "The clean click is all you hear. There is no before-and-after."
+                  },
+                  {
+                    "preset": "early",
+                    "text": "You hear the fault and see the wire go back in. The edit stops before the retest."
+                  },
+                  {
+                    "preset": "complete",
+                    "text": "The first press rattles. The second press on the same corner sounds clean."
+                  }
+                ]
+              }
+            },
+            "Play the draft on a phone with sound on. You should hear both presses with the same part of the keyboard in frame. Keep B-roll off those two beats. The sound is the proof."
+          ]
+        },
+        {
+          "id": "quiet-chat",
+          "title": "How do you find a highlight when chat is quiet?",
+          "blocks": [
+            "Scrub for a visible state change. On this bench, watch for the board lighting up after the cable goes in. A pause before that change may be the setup worth keeping, even if chat stayed quiet.",
+            "Next stream, leave yourself a marker with a label that will still make sense at review: “space bar retest” beats “good bit.” Rewind when you open it."
+          ]
+        },
+        {
+          "id": "export",
+          "title": "Save the whole scene before you export",
+          "blocks": [
+            {
+              "p": "{{^twitchLinks}}Export the Twitch highlight to YouTube before you use it in ClipFactory. Keep the whole scene in the Highlighter, connect your YouTube account in Twitch, then use Export and confirm the YouTube video is public before you paste its link.{{/twitchLinks}}{{#twitchLinks}}Keep the whole scene in the Twitch Highlighter, then use that Twitch link in ClipFactory.{{/twitchLinks}}",
+              "src": [
+                {
+                  "label": "Twitch Help, On-Demand Content on Twitch",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "ClipFactory pulls vertical, captioned cuts from that source. Starter accepts up to {{starterLongest}}. Leave the setup in the export: a cut from that link cannot recover footage you trimmed out."
+          ]
+        },
+        {
+          "id": "handoff",
+          "title": "Hand off the timestamp with the reason to cut",
+          "blocks": [
+            "Send a source URL and an in/out pair, then name the proof. In the invented demo: “00:04 to 00:28. Keep the same corner of the space bar in frame for both presses.”",
+            "Hand that note to your editor with the [clipping brief](/guides/video-clipping-campaign-brief), or [build the TikTok version yourself](/guides/twitch-clips-to-tiktok)."
+          ]
+        }
+      ],
+      "next": [
+        "twitch-clips-to-tiktok",
+        "how-many-shorts-per-day",
+        "video-clipping-campaign-brief"
+      ]
+    },
+    {
+      "slug": "twitch-clips-to-tiktok",
+      "reader": {
+        "who": "creator",
+        "query": "how to post Twitch clips on TikTok",
+        "leaves": "a way to choose the export route and catch a missing action, chat context, or clipped caption before posting"
+      },
+      "category": "Editing clips",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Turn Twitch clips into TikToks",
+        "text": "Frame the listener’s reaction, then check chat and captions in the TikTok preview."
+      },
+      "meta": {
+        "title": "How to post Twitch clips on TikTok: crop, chat and captions",
+        "description": "Share a Twitch clip to TikTok or re-edit it first. Choose a portrait layout, check chat and captions on your phone, and clear the footage and audio."
+      },
+      "titleA": "Turn Twitch clips",
+      "titleB": "into TikToks",
+      "lead": "Open your clip in Twitch, check the portrait edit, and use Share to TikTok if the cut is ready. If the vertical frame drops the action or the joke needs a line from chat, export the clip and fix it before you post.",
+      "demo": {
+        "kind": "crop",
+        "title": "Hold on the reaction through the punchline",
+        "label": "The speaker on the right delivers the punchline. Choose what to show on that line. The Twitch scenario is invented.",
+        "alt": "Two people sit across a table with microphones in a wide interview shot.",
+        "presetsLabel": "Which shot stays in?",
+        "presets": [
+          {
+            "id": "speaker",
+            "label": "Follow the voice",
+            "at": 0.72
+          },
+          {
+            "id": "listener",
+            "label": "Hold the reaction",
+            "at": 0.34
+          }
+        ],
+        "handle": "Position of the portrait crop",
+        "screen": "Phone frame",
+        "zones": [
+          {
+            "to": 0.27,
+            "ok": false,
+            "text": "Slide right so the listener has room to look toward the speaker."
+          },
+          {
+            "to": 0.41,
+            "ok": true,
+            "text": "Hold on the listener’s reaction through the punchline. Keep the speaker’s audio."
+          },
+          {
+            "to": 0.6,
+            "ok": false,
+            "text": "The center crop leaves the listener at the edge. Move left so their reaction reads."
+          },
+          {
+            "to": 1,
+            "ok": false,
+            "text": "Following the voice loses the listener’s reaction. Move the frame to the left."
+          }
+        ],
+        "whole": "Both faces fit in the wide shot. Move in on the listener for the reaction."
+      },
+      "sections": [
+        {
+          "id": "share-or-edit",
+          "title": "Can you post a Twitch clip to TikTok directly?",
+          "blocks": [
+            {
+              "p": "Yes. On Twitch, open a clip from your channel or Clips Manager, select Share, then choose TikTok. For a clip you made of another channel, direct posting is available when that streamer has enabled it. Check the portrait version before using Share.",
+              "src": [
+                {
+                  "label": "Twitch Help, How to Create, Edit, and Share Clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "If you need to move the crop mid-clip or replace the audio, use Share’s download option and edit the file before uploading it in TikTok. Start from the landscape file if the portrait crop already cut off the action. To create a missing portrait file in Twitch, open its layout editor on desktop and save the clip.",
+              "src": [
+                {
+                  "label": "Twitch Help, How to Create, Edit, and Share Clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "Watch the draft with the TikTok posting preview open. A caption can look fine in your editor and land under the post description on the phone."
+          ]
+        },
+        {
+          "id": "frame",
+          "title": "What stays in the vertical frame?",
+          "blocks": [
+            {
+              "p": "Open Clips Manager on desktop to change the portrait layout. Choose Edit Layout, then Full for one crop or Stacked for separate source areas like facecam and gameplay. Adjust the divider if the game needs more room.",
+              "src": [
+                {
+                  "label": "Twitch Help, How to Create, Edit, and Share Clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "In the exercise above, hold on the listener while the speaker finishes the line off camera. Keep the words audible and the listener’s face clear of captions.",
+            "In an invented racing stream, Kez’s facecam catches the laugh, but the replay timer shows the finish was a tie. Give the timer room to be read. Use Full on the replay if Stacked makes the digits too small. Bring the facecam back after the result.",
+            "Scrub to the instant the timer changes. If a button covers the digits or the crop cuts a car in half, change the layout there. Checking only the opening frame misses the mistake that spoils the clip."
+          ]
+        },
+        {
+          "id": "chat-and-captions",
+          "title": "Keep one chat line when the joke needs it",
+          "blocks": [
+            "Use chat replay to recover the prompt. Leave the scrolling feed off the cut. In the invented racing clip, a short card reading “Chat called a tie” gives Kez’s reply a setup without dragging usernames into the frame. Put the card up before the answer, then clear it before the timer changes.",
+            {
+              "p": "In Clips Manager, you and your channel editors have 30 days from creation to correct captions. After that, edit the downloaded file separately. If the original words are burned in, use a caption-free source before adding new subtitles.",
+              "src": [
+                {
+                  "label": "Twitch Help, How to Create, Edit, and Share Clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "In your phone preview, play it once muted and once with sound. On mute, the card and the spoken captions should read in order. With sound, check the name and any number that changes the result. Move text away from the controls and keep it off the timer."
+          ]
+        },
+        {
+          "id": "rights",
+          "title": "Can you repost somebody else’s Twitch clip?",
+          "blocks": [
+            {
+              "p": "For a routine repost, get permission from the rights holder for the edit and the TikTok account that will publish it. TikTok’s intellectual property policy bars copyright infringement and recognizes that exceptions can apply. Twitch’s Share button can send a clip, but it cannot clear a song or somebody else’s footage in that clip.",
+              "src": [
+                {
+                  "label": "TikTok, Intellectual Property Policy",
+                  "href": "https://t.tiktok.com/legal/page/global/copyright-policy/en?lang=en",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Twitch Help, How to Create, Edit, and Share Clips",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/how-to-use-clips",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "message": {
+                "title": "Ask about the exact repost",
+                "lines": [
+                  {
+                    "text": "Can I edit [clip link] and post it from [TikTok account]? I’ll use [time range] and credit [channel]. Can you confirm the footage and audio in that section are cleared for this use?"
+                  }
+                ],
+                "copy": {
+                  "idle": "Copy the permission request",
+                  "done": "Copied",
+                  "failed": "Couldn’t copy the text"
+                }
+              }
+            },
+            "If you own the stream and the commentary shares a track with a song you cannot clear, go back to a clean mic track or choose another moment. A credit in the caption leaves the song in the file."
+          ]
+        },
+        {
+          "id": "from-a-replay",
+          "title": "Start from a replay when the clip is missing the setup",
+          "blocks": [
+            {
+              "p": "{{^twitchLinks}}Export the relevant stretch of your Twitch replay to YouTube first. Twitch’s Highlighter can save the whole exchange, and Export sends it to your connected YouTube account. Give ClipFactory the public YouTube link for a vertical, captioned first pass.{{/twitchLinks}}{{#twitchLinks}}Save the whole exchange with Twitch’s Highlighter and give ClipFactory the Twitch link for a vertical, captioned first pass.{{/twitchLinks}} It does not publish to TikTok or clear the source for you.",
+              "src": [
+                {
+                  "label": "Twitch Help, On-Demand Content on Twitch",
+                  "href": "https://help.twitch.tv/articles/en_US/Knowledge/video-on-demand",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "If you still need the setup timecode, start with the [Twitch VOD highlight guide](/guides/find-twitch-vod-highlights)."
+          ]
+        }
+      ],
+      "next": [
+        "find-twitch-vod-highlights",
+        "how-many-shorts-per-day",
+        "video-clipping-campaign-brief"
+      ]
+    },
+    {
+      "slug": "how-many-shorts-per-day",
+      "reader": {
+        "who": "creator",
+        "query": "how many YouTube Shorts should a streamer post per day",
+        "leaves": "a posting test on one channel with a ready-clip count, a fixed readout age, and a rule for keeping or dropping the extra slot"
+      },
+      "category": "Publishing clips",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "How many Shorts should you post per day?",
+        "text": "Test a second slot without feeding it weak cuts. Copy the log and compare posts at the same age."
+      },
+      "meta": {
+        "title": "How many YouTube Shorts should a streamer post per day?",
+        "description": "Start with a pace your streams can supply, then test an extra Shorts slot using engaged views, retention, shares, and editing time."
+      },
+      "titleA": "How many Shorts",
+      "titleB": "should you post per day?",
+      "lead": "Start with one YouTube Short on a posting day and leave days blank if your stream gives you fewer finished cuts. Test a second slot on one day of the week only when you have a spare edit with its own payoff. Judge the extra slot on the same watch and share numbers as your regular posts.",
+      "demo": {
+        "kind": "curve",
+        "title": "Would this clip earn the extra slot?",
+        "label": "Compare these openings. Which cut would you post? The pottery stream, dialogue, and retention curves are invented.",
+        "pickLabel": "Choose an edit",
+        "shapes": [
+          {
+            "id": "ready",
+            "label": "Ready cut",
+            "lines": [
+              {
+                "text": "The mug leaks right through the handle.",
+                "seconds": 3,
+                "left": 87
+              },
+              {
+                "text": "Here’s the seam I missed.",
+                "seconds": 3,
+                "left": 76
+              },
+              {
+                "text": "See the glaze glowing inside the crack?",
+                "seconds": 4,
+                "left": 68
+              }
+            ],
+            "answer": "The leak is visible at the start. Post this one if your regular slots are covered."
+          },
+          {
+            "id": "rushed",
+            "label": "Rushed cut",
+            "lines": [
+              {
+                "text": "Can you see the bench? I’ll move the camera.",
+                "seconds": 5,
+                "left": 48,
+                "cut": true
+              },
+              {
+                "text": "The mug leaks right through the handle.",
+                "seconds": 3,
+                "left": 39
+              },
+              {
+                "text": "Here’s the seam I missed.",
+                "seconds": 3,
+                "left": 33
+              },
+              {
+                "text": "See the glaze glowing inside the crack?",
+                "seconds": 4,
+                "left": 28
+              }
+            ],
+            "answer": "The leak is the first reason to stay. Trim the camera setup before you spend an extra slot on this edit."
+          }
+        ],
+        "here": "still watching",
+        "gone": "left on this beat"
+      },
+      "sections": [
+        {
+          "id": "pick-a-pace",
+          "title": "How do you pick a starting pace?",
+          "blocks": [
+            "Divide your weekly editing time by the time one finished Short takes. Round down, then cap that number at the number of distinct moments you have. Time the work from finding the moment through checking the upload.",
+            {
+              "p": "YouTube’s Shorts upload guide asks whether your schedule is sustainable and how long each Short takes to produce. Its broader performance FAQ says its analyses found no correlation between growth in views across uploads and the time between uploads. Use that to set an editing schedule you can keep.",
+              "src": [
+                {
+                  "label": "YouTube Help, Shorts upload schedule tips",
+                  "href": "https://support.google.com/youtube/answer/13616979?co=YOUTUBE._YTVideoType%3Dshorts&hl=en",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "YouTube Help, Performance FAQ",
+                  "href": "https://support.google.com/youtube/answer/141805?hl=en",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Say you have 3 distinct moments and 120 editing minutes a week. At 45 minutes per Short, you can finish 2 Shorts. Save the third moment. A second opening on the same mug still counts as the same moment."
+          ]
+        },
+        {
+          "id": "run-the-test",
+          "title": "Test the second slot on one day",
+          "blocks": [
+            "Keep your regular days and times. In the test week, add one extra slot on a day you already post. Cut from the same kind of stream and keep clip lengths in the same range. Save special guests and one-off events for their own comparison.",
+            "Alternate baseline and test weeks when you have comparable streams. Keep the extra post out of the regular-slot comparison so you can see if your usual posts held up. Record a clip’s numbers at the same age each time, for example seven days after posting. A lifetime count gives older clips a head start.",
+            {
+              "message": {
+                "title": "Copy a row for each Short",
+                "lines": [
+                  {
+                    "text": "[Post URL] | [stream and moment] | [regular or extra slot] | [posted at] | [read at] | [clip duration] | [engaged views] | [stayed to watch %] | [average % viewed] | [shares] | [edit minutes]"
+                  },
+                  {
+                    "text": "Spare clips still ready at the end of the week: [count]."
+                  }
+                ],
+                "copy": {
+                  "idle": "Copy the Shorts log",
+                  "done": "Copied",
+                  "failed": "Couldn’t copy the text"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "read-the-test",
+          "title": "Which Shorts numbers tell you to keep posting more?",
+          "blocks": [
+            {
+              "p": "In YouTube Studio, open Analytics, then Content and Shorts. Stayed to watch tells you how often people stayed past the opening seconds. Average percentage viewed describes viewing among those who stayed. Engaged views counts the times people stayed past the opening, excluding loops.",
+              "src": [
+                {
+                  "label": "YouTube Help, Understand your YouTube content performance",
+                  "href": "https://support.google.com/youtube/answer/12220281?hl=en",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            "Read both percentages together. A good average percentage viewed can sit beside a bad swipe rate. Compare clips of similar lengths, and use the median across regular posts so one outlier does not decide the calendar.",
+            {
+              "p": "Compare total engaged views and shares for all clips at the same post age. Use Advanced Mode to pull a per-video report with Shares if it is missing from your first view. If you divide shares by engaged views, use the same denominator each week and keep the raw counts beside it.",
+              "src": [
+                {
+                  "label": "YouTube Help, Advanced Mode for insights reports",
+                  "href": "https://support.google.com/youtube/answer/9717005?hl=en-CA",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "YouTube Analytics, Shares metric",
+                  "href": "https://developers.google.com/youtube/analytics/metrics#shares",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "What to do after you have comparable baseline and test weeks",
+                "columns": [
+                  {
+                    "name": "Next week"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Regular posts hold up, the extra clip adds engaged views and shares, and there is still a spare",
+                    "cells": [
+                      "Keep the extra slot and check another batch."
+                    ]
+                  },
+                  {
+                    "label": "Views rise, but regular cuts lose watch and share activity while edits run late",
+                    "cells": [
+                      "Drop the extra slot. Check the rushed cuts for weak openings or a missing payoff."
+                    ]
+                  },
+                  {
+                    "label": "One clip accounts for most of the change",
+                    "cells": [
+                      "Keep the baseline and repeat with another comparable stream."
+                    ]
+                  }
+                ],
+                "cards": "rows"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refill",
+          "title": "Refill the edit bin before adding another day",
+          "blocks": [
+            "Log one line as you watch a replay: “timecode, what changes, what proves it.” If you have marked nothing but reactions, [rewind to the setup](/guides/find-twitch-vod-highlights) before you count the cuts as ready.",
+            "{{^twitchLinks}}For a Twitch replay, export the section to YouTube first and use its public link.{{/twitchLinks}}{{#twitchLinks}}Paste the relevant Twitch replay link.{{/twitchLinks}} ClipFactory can pull captioned drafts from the source. It does not schedule them or read your channel’s results. Check each draft against the spare clip you would otherwise post."
+          ]
+        }
+      ],
+      "next": [
+        "find-twitch-vod-highlights",
+        "twitch-clips-to-tiktok",
+        "youtube-video-to-shorts"
+      ]
+    },
+    {
+      "slug": "how-to-become-a-clipper",
+      "reader": {
+        "who": "clipper",
+        "query": "how to become a video clipper",
+        "leaves": "a portfolio sample with source timecodes, a first paid edit offer, and a way to check age eligibility and payout before working"
+      },
+      "category": "Paid clipping",
+      "publishedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "How to become a clipper",
+        "text": "Show one cut you can defend, pitch a paid test, and check eligibility before agreeing to any work."
+      },
+      "meta": {
+        "title": "How to become a clipper and pitch your first paid clip",
+        "description": "Make a sample with source timecodes, copy a paid test offer, and check who can take the work and receive the payout."
+      },
+      "titleA": "How to become a clipper",
+      "titleB": "and pitch a paid test",
+      "lead": "Make one vertical sample from footage you can use, show the original timecodes, and pitch one captioned edit for a flat fee. Confirm the test, revision, and payout in writing before opening the client’s source.",
+      "demo": {
+        "kind": "brief",
+        "title": "Which reply lets you start the paid test?",
+        "label": "Pick the reply you would accept. The client, sewing stream, and messages are invented.",
+        "briefTitle": "The order to confirm",
+        "lines": [
+          {
+            "id": "scope",
+            "label": "Source and file",
+            "text": "One vertical, captioned edit from the cleared jacket repair stream."
+          },
+          {
+            "id": "review",
+            "label": "Revision",
+            "text": "One round of revisions on the original cut. A new source moment gets a new quote."
+          },
+          {
+            "id": "pay",
+            "label": "Fee and due date",
+            "text": "Agree on the fee and the date it’s due. The creator posts the file."
+          },
+          {
+            "id": "rights",
+            "label": "Reuse",
+            "text": "Confirm the creator’s posting account and ask before showing the edit in your portfolio."
+          }
+        ],
+        "takesTitle": "Replies to Neri’s pitch",
+        "takes": [
+          {
+            "text": "One paid cut from the jacket stream. We agree to your fee and due date. I’ll send one round of revisions and post the file.",
+            "line": "pay",
+            "ok": true,
+            "verdict": "You can point to the fee and the post owner. Record the approved source and date in the order before you start."
+          },
+          {
+            "text": "Make a few cuts first and we’ll pay for whichever one goes up.",
+            "line": "scope",
+            "ok": false,
+            "verdict": "That asks for several speculative edits. Quote one paid edit from a named source instead."
+          },
+          {
+            "text": "Send me new moments until there’s one I like.",
+            "line": "review",
+            "ok": false,
+            "verdict": "A new timestamp means another cut. Include one round of revisions on the original cut."
+          },
+          {
+            "text": "Use the guest’s stream; tag them when you upload it for us.",
+            "line": "rights",
+            "ok": false,
+            "verdict": "Get the source and posting permission in writing. Leave the file off your own account until reuse is agreed."
+          }
+        ],
+        "accepted": "Can accept",
+        "refused": "Clarify first",
+        "copy": {
+          "idle": "Copy the paid test order",
+          "done": "Copied",
+          "failed": "Couldn’t copy the text"
+        },
+        "blank": "PAID CLIP TEST\nApproved source: [link and permitted time range]\nDeliverable: one vertical captioned file from [moment]\nDraft due: [date]\nRevision: one round of revisions on the original cut. Another moment is a new quote.\nTotal fee: [amount and currency], due [date or delivery milestone] via [agreed payout method]\nPosting account: [client account]\nPortfolio use: [allowed in writing, private review only, or excluded]"
+      },
+      "sections": [
+        {
+          "id": "sample",
+          "title": "What should your first portfolio clip show?",
+          "blocks": [
+            "Show you can spot a moment and finish it. Record your own short source, or get permission to edit and show a source from the kind of creator you want to work with. Attach an in-point and an out-point so a reviewer can see what you kept.",
+            "In the invented jacket stream, Neri starts on the zipper snagging and ends on the same zipper closing after the repair. Keep the zipper in the vertical frame for both passes. Drop the wide shot of the host reaching for a tool if it adds nothing to the repair.",
+            "Beside the sample, write: “I picked the moment, reframed and captioned it. Source [link], in [time], out [time]. Kept both pulls so the fix reads with the sound off.” Use the [Twitch highlight guide](/guides/find-twitch-vod-highlights) if you have a long replay and no timestamp yet."
+          ]
+        },
+        {
+          "id": "pitch",
+          "title": "What do you send to get a first paid edit?",
+          "blocks": [
+            "Pitch a specific moment to a creator or agency already posting the kind of clips you cut. Send the finished sample you already have permission to show. Ask them to commission one test before you cut their footage.",
+            {
+              "message": {
+                "title": "Copy a pitch for one paid test",
+                "lines": [
+                  {
+                    "text": "Hi [name], at [timestamp] in [public source link], the zipper jams before the repair. I’d open on the jam and end on the same zipper closing. Here’s a sample of how I cut a before-and-after: [sample link]."
+                  },
+                  {
+                    "text": "I can cut one captioned vertical file for [fee and currency] by [date], including one round of revisions on the original cut. You post it. If that works, please send the cleared source and confirm when the fee is due."
+                  }
+                ],
+                "copy": {
+                  "idle": "Copy the pitch",
+                  "done": "Copied",
+                  "failed": "Couldn’t copy the text"
+                }
+              }
+            },
+            "Run a timer on review and caption fixes as well as cutting. Divide the fee you would receive after any fees by the total hours you expect to spend. If the scope keeps moving, reprice the new moment before you edit it. A flat-fee file and [a campaign that pays per view](/guides/how-clipping-campaigns-work) have different approval and payout terms."
+          ]
+        },
+        {
+          "id": "under-18",
+          "title": "Can you get paid to clip if you’re under 18?",
+          "blocks": [
+            "Check the age rules for the job and the payout route before you pitch. If a platform bars you, keep building samples on footage you can use while you and a parent or legal guardian check the options where you live.",
+            {
+              "p": "Content Rewards’ web platform requires users to be at least 18 even with parental consent. Upwork requires you to be 18 or your country’s age of majority, whichever is higher.",
+              "src": [
+                {
+                  "label": "Content Rewards, Creator Terms, section 2",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-28"
+                },
+                {
+                  "label": "Upwork Help, Who’s eligible to join and use Upwork?",
+                  "href": "https://support.upwork.com/hc/en-us/articles/211067778-Who-s-eligible-to-join-and-use-Upwork",
+                  "read": "2026-12-28"
+                }
+              ]
+            },
+            {
+              "p": "On Fiverr, if you’re 13 to 17, your parent or legal guardian must own and manage the account, supervise your work directly, and disclose the arrangement in the profile and each gig. Earnings must be withdrawn through their account. The adult account owner handles any ID verification.",
+              "src": [
+                {
+                  "label": "Fiverr Help, Navigating Fiverr as a minor",
+                  "href": "https://help.fiverr.com/hc/en-us/articles/37333235546641-Navigating-Fiverr-as-a-minor-How-to-stay-safe-and-compliant",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Fiverr Help, Withdrawing earnings and managing payout methods",
+                  "href": "https://help.fiverr.com/hc/en-us/articles/360010530058-Withdrawing-your-earnings-managing-payout-methods",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "For a direct offer, ask your parent or legal guardian to check local youth-work rules with you and read the order before you accept. Keep your school, home address, and ID out of the pitch. Use a platform’s official verification flow if its rules require ID."
+          ]
+        },
+        {
+          "id": "deliver",
+          "title": "Send the draft with the original timecode",
+          "blocks": [
+            "Send the preview and a note the client can act on: “First draft, source [in/out]. Please send one set of timecoded notes by [date].” Keep the original open when you check their notes. If they ask for another moment, send a new quote.",
+            "For a cleared public YouTube source you need to scan, ClipFactory can return captioned vertical drafts. It does not find clients or handle payment. Use your own sample, source timecodes, and review note to show the parts of the job you can do.",
+            "If the client says “just make it punchy,” send the [clipping brief](/guides/video-clipping-campaign-brief) and ask them to fill in one cut they would accept."
+          ]
+        }
+      ],
+      "next": [
+        "video-clipping-campaign-brief",
+        "how-clipping-campaigns-work",
+        "twitch-clips-to-tiktok"
       ]
     }
   ]

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { Inline } from "@/components/site/inline";
 import kit from "@/components/site/page-kit.module.css";
 import { SitePage } from "@/components/site/site-chrome";
 import changelog from "@/content/changelog.fr.json";
@@ -24,7 +25,9 @@ export default function ChangelogPage() {
               <h2 className={kit.chapterTitle}>{entry.title}</h2>
               <ul className={kit.points}>
                 {entry.body.map((line) => (
-                  <li key={line}>{line}</li>
+                  <li key={line}>
+                    <Inline text={line} locale="fr" />
+                  </li>
                 ))}
               </ul>
             </li>

@@ -236,7 +236,7 @@ Si un seuil n'est pas tenu : laisse `ASR_BACKEND=openai` dans le `.env` du Studi
   - `Content-Disposition: attachment` seulement si `?download=1` est dans l'URL signée (le site peut ainsi lire ou télécharger).
 - **Paywall inchangé** : toute règle d'accès existante (plan d'essai sans téléchargement, etc.) s'applique avant de signer. Ne pas créer de chemin qui la contourne. Vérifie dans le code de la PR #8 et de `worktree-free-trial-paywall` où ces règles vivent.
 - `settings.py` (api et worker) : les champs `R2_*` deviennent **optionnels** quand `STORAGE_BACKEND=local` ; l'application refuse de démarrer si `STORAGE_BACKEND=local` sans `STORAGE_LOCAL_DIR` (et, pour l'API, sans `MEDIA_SIGNING_SECRET` d'au moins 32 octets).
-- Le worker supprime la vidéo source et les fichiers intermédiaires en fin de job ; seuls les clips finaux restent dans `STORAGE_LOCAL_DIR`.
+- Le worker supprime la vidéo source et les fichiers intermédiaires en fin de job ; seuls les clips finaux restent dans `STORAGE_LOCAL_DIR`, avec les passages gardés 30 jours sous `rushes/` pour les comptes de `CORRECTIONS_FOR`.
 
 ### Tests
 - Signature : valide, expirée, falsifiée, clé modifiée → 200 / 403 / 403 / 403.

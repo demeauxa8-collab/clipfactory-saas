@@ -20,14 +20,14 @@ npm run dev                   # http://localhost:3000
 | `/login` | Magic-link signup/signin (Supabase) |
 | `/auth/callback`, `/auth/signout` | Auth flow plumbing |
 | `/app`, `/app/campaigns/*`, `/app/jobs/*`, `/app/billing` | User dashboard (protected) |
-| `/admin`, `/admin/users`, `/admin/jobs`, `/admin/finance` | Operator dashboard (is_admin only) |
+| `/app/admin` | How the service goes (is_admin only, `docs/admin.md`) |
 | `/sitemap.xml`, `/robots.txt`, `/opengraph-image` | SEO |
 
 ## Auth model
 
-Middleware `middleware.ts` calls `updateSession` from `lib/supabase/middleware.ts` on every request to refresh the Supabase session and gate `/app/*` and `/admin/*` (redirect to `/login` if not authenticated).
+Middleware `middleware.ts` calls `updateSession` from `lib/supabase/middleware.ts` on every request to refresh the Supabase session and gate `/app/*` (redirect to `/login` if not authenticated).
 
-Admin layout `/admin/layout.tsx` performs an additional server-side `is_admin` check before rendering — non-admin users get redirected to `/app`.
+`/app/admin` is not found for anybody whose profile is not `is_admin`; the API checks it again.
 
 API calls from client components go through `lib/api.ts` (`apiFetch`) which forwards the Supabase access token as a Bearer header. Server components use `lib/admin-api.ts` (`adminFetch`) for admin endpoints.
 

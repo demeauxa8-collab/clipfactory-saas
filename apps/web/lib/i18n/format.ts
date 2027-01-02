@@ -18,17 +18,22 @@ export function formatDateTime(value: string | number | Date, locale: Locale): s
   return formatDate(value, locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** "il y a 5 min" / "5 min. ago". */
+/** Details one after the other. The dot stays with what comes before it: no line starts with one. */
+export const inOneLine = (details: (string | null | undefined | false)[]): string =>
+  details.filter(Boolean).join("\u00a0· ");
+
+/** "il y a 5 min" / "5 min. ago", never cut at the end of a line. */
 export function formatRelative(value: string | number | Date, locale: Locale): string {
   const elapsedMinutes = Math.max(
     1,
     Math.round((Date.now() - new Date(value).getTime()) / 60_000),
   );
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "short" });
-  if (elapsedMinutes < 60) return relative.format(-elapsedMinutes, "minute");
+  const ago = (count: number, unit: "minute" | "hour" | "day") => relative.format(-count, unit).replaceAll(" ", "\u00a0");
+  if (elapsedMinutes < 60) return ago(elapsedMinutes, "minute");
   const hours = Math.round(elapsedMinutes / 60);
-  if (hours < 24) return relative.format(-hours, "hour");
-  return relative.format(-Math.round(hours / 24), "day");
+  if (hours < 24) return ago(hours, "hour");
+  return ago(Math.round(hours / 24), "day");
 }
 
 export function formatEuros(cents: number, locale: Locale): string {

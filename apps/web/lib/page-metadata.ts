@@ -41,7 +41,17 @@ const DRAWN = [
   "/guides/clipper-un-live-twitch",
   "/guides/percer-sur-twitch",
   "/guides/trouver-des-clients-agence-clipping",
+  "/guides/clip-live-youtube",
+  "/guides/agence-de-clipping",
+  "/guides/devenir-clippeur",
+  "/guides/duree-d-un-short-youtube",
   "/guides/clip-refuse-campagne-clipping",
+  "/guides/video-clipping-campaign-brief",
+  "/guides/how-clipping-campaigns-work",
+  "/guides/find-twitch-vod-highlights",
+  "/guides/twitch-clips-to-tiktok",
+  "/guides/how-many-shorts-per-day",
+  "/guides/how-to-become-a-clipper",
 ];
 export const shareImage = (path: string) =>
   DRAWN.includes(path) ? `/media/share/${path.split("/").at(-1)}.jpg` : undefined;

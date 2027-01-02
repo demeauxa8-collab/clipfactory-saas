@@ -32,3 +32,11 @@ export function pastedVideo(text: unknown): string | null {
 export function isTwitch(link: string): boolean {
   return /^(https?:\/\/)?([a-z]+\.)?twitch\.tv\//i.test(link.trim());
 }
+
+/** Twitch sends a replay to YouTube by itself once both accounts know each other. The addresses are those of its own
+ *  help page (help.twitch.tv, « Video on demand ») and of YouTube's, for what lasts more than 15 minutes. */
+export const TWITCH_TO_YOUTUBE = [
+  { step: "connect", href: "https://link.twitch.tv/myConnections" },
+  { step: "verify", href: "https://www.youtube.com/verify" },
+  { step: "send", href: "https://link.twitch.tv/VideoManager" },
+] as const;

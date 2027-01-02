@@ -47,12 +47,14 @@ Worker         ── pipeline stage events ──────┘        │
 | `checkout_started` | api | `plan_code` |
 | `billing_webhook` | api | `type` (Stripe event type) |
 | `clip_download` | api | `clip_id` |
+| `failed_video_settled` | api | `job_id` (an administrator dealt with it, `docs/admin.md`) |
 | `app_theme_shown` | api | `theme`: the first-visit question appeared |
 | `app_theme_chosen` | api | `theme`, `from` (`first_run` \| `dismissed` \| `menu`) |
 | `clip_feedback` | api | `clip_id`, `kind` |
 | `job_started` | worker | `job_id`, `target_clip_count`, `primary_provider` |
 | `job_completed` | worker | `clips`, `mode`, `duration_seconds`, `cost_cents`, `credits_charged`, `fallback_used` |
 | `job_failed` | worker | `code`, `step` |
+| `letter_sent` | worker | `videos`, `clips`: the e-mail that says a video is over, to somebody who had left. Counted for the ceiling of the day too |
 
 Plus PostHog **autocapture** (every click / input / pageview) when the web key is set —
 that is the "track everything" layer with no manual instrumentation.
@@ -63,6 +65,8 @@ that is the "track everything" layer with no manual instrumentation.
 - Which theme wins: `select app_theme, count(*) from profiles group by 1` for what people
   use; `app_theme_chosen` with `from <> 'dismissed'` for what they picked. The default is
   stored when the question is shown, so a closed question counts as `blanc` in the first.
+- What the e-mail is worth: people who came back within a day of one, `select count(*) filter (where p.here_at
+  between p.written_at and p.written_at + interval '1 day'), count(*) from profiles p where p.written_at is not null`.
 - Which of our links brings people: post `https://www.clipsfactory.app/?de=tiktok`, and the word follows
   the visitor from that page to sign-in, by Google or by e-mail, into the app. Nothing is stored on their
   device, so it is lost when they open another page of the site first. The first word each person came
@@ -77,7 +81,6 @@ that is the "track everything" layer with no manual instrumentation.
            order by e.user_id, e.created_at) as first_visit
    group by de order by people desc;
   ```
-- API: `GET /admin/analytics?days=14` (admin-only) returns event volume + unique users.
 - PostHog: funnels, retention, session replay (when the key is configured).
 
 ## Activation checklist

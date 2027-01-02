@@ -53,7 +53,21 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   clip_not_found: "errors.codes.clip_not_found",
   job_not_found: "errors.codes.job_not_found",
   not_waiting: "errors.codes.not_waiting",
+  words_changed: "errors.codes.words_changed",
+  words_closed: "errors.codes.words_closed",
+  words_ceiling: "errors.codes.words_ceiling",
+  word_too_long: "errors.codes.word_too_long",
+  word_unreadable: "errors.codes.word_unreadable",
   too_many_reports: "errors.codes.too_many_reports",
+  unknown_profile: "errors.codes.unknown_profile",
+  profile_is_a_video: "errors.codes.profile_is_a_video",
+  already_yours: "errors.codes.already_yours",
+  who_are_you: "errors.codes.who_are_you",
+  too_many_letters: "errors.codes.too_many_letters",
+  letters_full: "errors.codes.letters_full",
+  letter_too_long: "errors.codes.letter_too_long",
+  prospect_not_found: "errors.codes.prospect_not_found",
+  answer_missing: "errors.codes.answer_missing",
 };
 
 const SESSION_CODES = new Set([

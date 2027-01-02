@@ -163,6 +163,17 @@ def test_one_odd_value_never_breaks_the_reading_of_an_answer(step):
                 pytest.fail(f"{type(exc).__name__} on {odd!r:.40} at {at}: {exc!s:.80}")
 
 
+def test_two_notes_are_never_written_on_each_other():
+    def written(*notes):
+        rows = [{"at": at, "until": until, "text": text} for at, until, text in notes]
+        payload = ANSWERS["dress"][1] | {"notes": rows}
+        return [note.text for note in dress.parse(payload, M, CUT, M.faces).notes]
+
+    assert written(("8", "10", "aïe"), ("9", "11", "outch")) == ["*aïe*"]
+    assert written(("9", "11", "outch"), ("8", "10", "aïe")) == ["*outch*"]
+    assert written(("8", "10", "aïe"), ("20", "22", "outch")) == ["*aïe*", "*outch*"]
+
+
 @pytest.mark.parametrize("odd", ["6 +\u00a00,5", "6 +\u202f0,5", " 6+0.5 ", "6 + 0,5"])
 def test_a_place_reads_the_same_however_its_spaces_are_typed(odd):
     voice = CUT.voice

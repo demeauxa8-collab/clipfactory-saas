@@ -8,7 +8,7 @@ import { Badge, ButtonLink, VideoStatus } from "@/components/workspace/parts";
 import { ClipThumb, Pile, VideoThumb } from "@/components/workspace/thumb";
 import { RetryVideo } from "@/components/workspace/video-failure";
 import { useI18n } from "@/lib/i18n/client";
-import { formatLength, formatRelative } from "@/lib/i18n/format";
+import { formatLength, formatRelative, inOneLine } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import { describeJobFailure, nextStep } from "@/lib/job-failure";
 import { RUNNING_STATUSES } from "@/lib/job-status";
@@ -28,14 +28,12 @@ export const videoTitle = (video: VideoWithClips) => video.source_title ?? short
 
 /** Whose video, how long, when, and the campaign it belongs to when that is not where we are. */
 export const videoMeta = (video: VideoWithClips, locale: Locale, campaignId?: string) =>
-  [
+  inOneLine([
     video.source_channel,
     video.duration_seconds ? formatLength(Number(video.duration_seconds)) : null,
     formatRelative(video.queued_at, locale),
     video.campaigns?.origin === "owner" && video.campaigns.id !== campaignId ? video.campaigns.name : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ]);
 
 /**
  * Every video beside the clips it gave: one long picture, its tall ones. Last sent first,
@@ -57,7 +55,7 @@ export function VideoList({
   campaignId?: string;
 }) {
   const { locale } = useI18n();
-  const posters = usePosters(videos.flatMap((video) => video.clips.map((clip) => clip.id)));
+  const posters = usePosters(videos.flatMap((video) => video.clips));
   const first = videos.find((video) => video.clips.some(clipIsOpen));
 
   return (
@@ -187,7 +185,7 @@ function State({
     return (
       <p className="flex items-center gap-2">
         <LoaderCircleIcon aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" />
-        {[t(`monitor.phases.${phase}.label`), stepText(video.current_step, t)].filter(Boolean).join(" · ")}
+        {inOneLine([t(`monitor.phases.${phase}.label`), stepText(video.current_step, t)])}
       </p>
     );
   }

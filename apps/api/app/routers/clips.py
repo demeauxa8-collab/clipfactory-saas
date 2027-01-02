@@ -19,8 +19,10 @@ from ..schemas import (
     ClipPosters,
     ClipPreviewUrl,
     ClipVersionChoice,
+    WordEdits,
+    WordEditsTaken,
 )
-from ..services import analytics
+from ..services import analytics, corrections
 from ..services import clips as clips_svc
 from ..services.storage import object_exists, presigned_get_url
 
@@ -219,3 +221,37 @@ async def choose_version(
         )
     )
     return clip
+
+
+@router.post("/words", response_model=WordEditsTaken)
+@limiter.limit(LIMIT_CHANGES)
+async def correct_words(
+    request: Request, asked: WordEdits, user: CurrentUser = Depends(current_user)
+) -> WordEditsTaken:
+    """Put words right in clips that are delivered. Each keeps its film until the next is ready."""
+    if not corrections.allowed(user.user_id):
+        raise _not_found()
+    pool = get_pool()
+    async with pool.acquire() as conn:
+        try:
+            films = await corrections.ask(conn, user_id=user.user_id, edits=asked.edits)
+        except corrections.CorrectionError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, detail=exc.detail) from exc
+    if films is None:
+        raise _not_found()
+    first = asked.edits[0]
+    analytics.fire_and_forget(
+        analytics.track_with_pool(
+            pool,
+            event_name="clip_words_corrected",
+            source="api",
+            user_id=user.user_id,
+            properties={
+                "clip_id": str(first.clip_id),
+                "version": first.version,
+                "words": len(asked.edits),
+                "films": films,
+            },
+        )
+    )
+    return WordEditsTaken(films=films)

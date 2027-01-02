@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 
 import asyncpg
+from people import cast, win
 
 NOW = datetime.now(timezone.utc)
 DOMAIN = "local.localdomain"
@@ -24,7 +25,7 @@ class Story(NamedTuple):
 
 
 STREAM = [
-    Story("Le chat vote, elle dort dehors", "Va-t-elle vraiment passer la nuit dehors ?",
+    Story("Le tchat vote, elle dort dehors", "Va-t-elle vraiment passer la nuit dehors ?",
           [(412, 419, "Bon, le vote est fermé. Soixante et onze pour cent pour la nuit dehors."),
            (431, 434.5, "Vous êtes sérieux ? Il fait quatre degrés."),
            (601, 608, "Le voisin est descendu avec une couette. Il regardait le live depuis sa cuisine.")],
@@ -96,6 +97,29 @@ LONG = Story("Le banquier rappelle six ans plus tard", "Que lui veut le banquier
              (("Neuf livres vendus le premier mois", "Une librairie dans un garage"),
               ("Le banquier rappelle, six ans après", "Il avait refermé le dossier")))
 
+# The machine heard « Vélomirot » as it could: its owner puts it right (clip_words).
+MISHEARD = [
+    Story("Elle répare des vélos la nuit", "Pourquoi répare-t-elle la nuit ?",
+          [(62, 68, "Chez Velomiro, on ouvre à vingt-deux heures. Oui, le soir."),
+           (75, 81, "Les livreurs finissent tard, et leur vélo doit rouler le lendemain."),
+           (140, 147, "Au début, personne ne connaissait Velo miro. Un livreur en a parlé, puis trente.")],
+          (140, 143, "Au début, personne ne connaissait Velo miro."),
+          (("Velomiro ouvre à 22 heures", "Son atelier vit la nuit"),
+           ("Personne ne connaissait Velomiro", "Un livreur, puis trente"))),
+    Story("Le vélo volé qui revient seul", "Qui a rapporté le vélo ?",
+          [(301, 308, "Un matin, il y a un vélo devant la porte. C'est celui qu'on m'avait volé."),
+           (322, 329, "Avec un mot : pardon Velomiro, il freinait mal, je l'ai fait réparer ailleurs.")],
+          (322, 325, "Avec un mot : pardon Velomiro."),
+          (("Son vélo volé revient seul", "Le voleur a laissé un mot"),
+           ("« Pardon Velomiro »", "Il freinait mal"))),
+    Story("Trois euros la crevaison", "Combien gagne-t-elle à trois euros ?",
+          [(512, 519, "Trois euros la crevaison, tout le monde me dit que Velomiro va couler."),
+           (533, 541, "Sauf qu'une crevaison, c'est quelqu'un qui revient. Et qui revient avec ses freins.")],
+          (533, 536, "Une crevaison, c'est quelqu'un qui revient."),
+          (("Elle répare pour 3 euros", "Tout le monde la voit couler"),
+           ("Une crevaison revient toujours", "Le calcul de Velomiro"))),
+]
+
 DOSSIER = {
     "people": [
         {"name": "Nolwa", "role": "host", "known_for": "ses lives du soir depuis Quimper",
@@ -127,8 +151,46 @@ EPISODES = [
     "Fromagère après quinze ans de banque", "Un pressing, trois générations", "Libraire dans un garage",
 ]
 
+CLIP_BRIEF = """NOLWA EN LIVE · CLIPS DE NOVEMBRE
 
-def versions_of(story: Story, files: list[str]) -> list[dict[str, Any]]:
+1,20 € les 1 000 vues, TikTok et Shorts, payé le 5 décembre.
+
+Les règles
+- Entre 18 et 45 secondes
+- Dis au moins une fois « live » ou « stream »
+- Pas de gros mots, et jamais le nom d'une autre streameuse
+- On voit Nolwa à l'image
+- Mets #nolwaenlive et @nolwa.live dans la description
+- Un compte qui ne poste que Nolwa
+- Envoie ton lien avant le 30 novembre à minuit
+
+Un clip qui ne respecte pas une règle n'est pas payé."""
+# What the worker reads in it (apps/worker/app/pipeline/v4/rules.py): the rule, its kind, its words.
+CLIP_RULES: list[tuple[str, str, list[str]]] = [
+    ("Entre 18 et 45 secondes", "length", []),
+    ("Dis au moins une fois « live » ou « stream »", "clip", []),
+    ("Pas de gros mots, et jamais le nom d'une autre streameuse", "clip", []),
+    ("On voit Nolwa à l'image", "clip", []),
+    ("Mets #nolwaenlive et @nolwa.live dans la description", "tags", ["#nolwaenlive", "@nolwa.live"]),
+    ("Un compte qui ne poste que Nolwa", "yours", []),
+    ("Envoie ton lien avant le 30 novembre à minuit", "yours", []),
+]
+
+
+def checks_of(said: str, seconds: float) -> list[dict[str, Any]]:
+    """What the worker finds of each of these rules in a clip."""
+    named = [word for word in ("live", "stream") if word in said]
+    found: list[tuple[str, dict[str, Any]]] = [
+        ("kept" if 18 <= int(seconds) <= 45 else "broken", {"seconds": int(seconds)}),
+        ("kept" if named else "broken", {"words": named[:1]}),
+        ("kept", {"words": []}),
+    ]
+    found += [("yours", {"words": words} if words else {}) for _, _, words in CLIP_RULES[3:]]
+    return [{"brief": brief, "kind": kind, "verdict": verdict, **proof}
+            for (brief, kind, _), (verdict, proof) in zip(CLIP_RULES, found, strict=True)]
+
+
+def versions_of(story: Story, files: list[str], checked: bool) -> list[dict[str, Any]]:
     """The two ways a story was edited, as the worker stores them."""
     edits = (story.passages, [story.teaser, *story.passages])
     return [
@@ -145,9 +207,27 @@ def versions_of(story: Story, files: list[str]) -> list[dict[str, Any]]:
             "r2_key": file,
             "preview_r2_key": None,
             "bytes": 1,
+            "checks": checks_of(" ".join(said for _, _, said in passages),
+                                sum(end - start for start, end, _ in passages)) if checked else [],
         }
         for passages, tops, file in zip(edits, story.tops, files, strict=True)
     ]
+
+
+def written_on(version: dict[str, Any]) -> list[dict[str, Any]]:
+    """The words of a version, as the worker keeps them: the top first, then what is said, evenly,
+    and a note at the end."""
+    words = [{"kind": "title", "at": 0, "text": text} for text in version["hook_text"].split()]
+    at = 0.0
+    for passage in version["segments"]:
+        passage["at"] = round(at, 2)
+        said = passage["transcript_excerpt"].split()
+        lasts = passage["end"] - passage["start"]
+        words += [{"kind": "said", "at": round(1000 * (at + n * lasts / len(said))), "text": text}
+                  for n, text in enumerate(said)]
+        at += lasts
+    return [*words, *({"kind": "added", "at": round(1000 * at) - 900, "text": text}
+                      for text in ("La", "nuit,", "chez", "Velomiro"))]
 
 
 async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
@@ -180,10 +260,11 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
         fields = {**BRIEF, **brief}
         return str(await conn.fetchval(
             """insert into campaigns (user_id, name, audience, niche, tone, goal, avoid_topics,
-                                      example_hooks, created_at)
-               values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id""",
+                                      example_hooks, created_at, posting_brief)
+               values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id""",
             user, name, fields["audience"], fields["niche"], fields["tone"], fields["goal"],
-            fields["avoid_topics"], fields["example_hooks"], NOW - timedelta(days=days)))
+            fields["avoid_topics"], fields["example_hooks"], NOW - timedelta(days=days),
+            fields.get("posting_brief")))
 
     async def video(user: str, title: str | None, *, campaign_id: str | None = None,
                     channel: str = CHANNEL, status: str = "completed", step: str | None = None,
@@ -191,8 +272,9 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                     message: str | None = None, stories: list[Story] = STREAM, clips: int = 3,
                     choices: tuple[int | None, ...] = (), dossier: dict[str, Any] | None = None,
                     series: str | None = None, position: int | None = None,
-                    look: str = "brut") -> None:
-        """``choices``, clip by clip: the version its owner keeps, 0 for neither, None for not yet."""
+                    look: str = "brut", brief: str | None = None, read: bool = False) -> str:
+        """``choices``, clip by clip: the version its owner keeps, 0 for neither, None for not yet.
+        ``brief``: of the campaign its clips are for; ``read``: the worker made its rules of it."""
         nonlocal counter
         counter += 1
         queued = NOW - timedelta(hours=hours)
@@ -208,20 +290,22 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                                  target_clip_count, status, current_step, duration_seconds,
                                  credits_estimated, credits_charged, error_code, error_message,
                                  failed_step, queued_at, started_at, finished_at, series_id,
-                                 series_position, dossier, look)
+                                 series_position, dossier, look, posting_brief, posting_rules)
                values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $6, $10, $11, $12, $13, $14, $15, $16,
-                       $17, $18, $19::jsonb, $20)
+                       $17, $18, $19::jsonb, $20, $21, $22::jsonb)
                returning id""",
             user, campaign_id, url, title, channel if title else None, clips, status, step or status,
             duration, charged, error, message, step if status == "failed" else None, queued,
             None if status == "queued" else queued + timedelta(seconds=20),
             queued + timedelta(minutes=19) if ended else None, series, position,
-            json.dumps(dossier) if dossier else None, look))
+            json.dumps(dossier) if dossier else None, look, brief,
+            json.dumps([{"brief": rule, "kind": kind, "words": words}
+                        for rule, kind, words in CLIP_RULES]) if read else None))
         for idx in range(clips if status == "completed" else 0):
             story = stories[(idx + counter) % len(stories)]
             files = [media[(counter + idx * 2 + n) % len(media)] if media else "missing.mp4"
                      for n in range(2)]
-            versions = versions_of(story, files)
+            versions = versions_of(story, files, read)
             choice = choices[idx] if idx < len(choices) else None
             clip = await conn.fetchval(
                 """insert into clips (job_id, user_id, idx, title, hook_text, rationale,
@@ -238,6 +322,7 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                     """insert into campaign_feedback (clip_id, user_id, campaign_id, kind)
                        values ($1, $2, $3, $4)""",
                     clip, user, campaign_id, "good" if choice else "bad")
+        return job_id
 
     await conn.execute("update plan_definitions set is_active = true, stripe_price_id = "
                        "'price_local_' || code where code = 'pro'")
@@ -279,10 +364,47 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
                 "je recommençais demain", hours=3, dossier=DOSSIER)
     await video(user, "Je laisse le chat choisir ma journée", status="analyzing", step="edit_tell",
                 hours=0.2, look="etiquettes")
+    # A clipper: clips paid by a campaign, made with the brief they pasted. One nobody could read.
+    user = await account("clipper", plan="starter", clips=9)
+    paid = await campaign(user, "Nolwa, clips de novembre", days=12, audience="", niche="", tone="",
+                          goal="", avoid_topics=[], example_hooks=[], posting_brief=CLIP_BRIEF)
+    await video(user, "Un an de stream, on répond à tout", campaign_id=paid, hours=52, clips=2,
+                brief=CLIP_BRIEF)
+    await video(user, "Je laisse le chat choisir ma journée", campaign_id=paid, hours=3,
+                dossier=DOSSIER, brief=CLIP_BRIEF, read=True)
+    await video(user, "24 heures de live sans dormir", campaign_id=paid, status="analyzing",
+                step="edit_tell", hours=0.2, brief=CLIP_BRIEF, read=True)
     # A clip of 13 passages, its other version of 14.
     user = await account("montage", plan="starter", clips=9)
     await video(user, "Libraire dans un garage", channel="Arrière-boutique", stories=[LONG], clips=1,
                 hours=2)
+    # Words to put right: in the first clip; on their way, then failed, in the versions of the
+    # second; no longer, in the last. The clips of the other accounts were made before that.
+    user = await account("words", plan="starter", clips=6)
+    await video(user, "Une nuit à l'atelier", channel="Métiers de nuit", stories=MISHEARD, hours=1,
+                duration=1420)
+    rows = await conn.fetch("select id, job_id, versions from clips where user_id = $1 order by title",
+                            user)
+    for row in rows:
+        versions = json.loads(row["versions"])
+        for number, version in enumerate(versions, 1):
+            words = written_on(version)
+            await conn.execute(
+                """insert into clip_words (clip_id, version, user_id, job_id, words, rushes_key,
+                                           manifest_key)
+                   values ($1, $2, $3, $4, $5::jsonb, 'rushes/none.mp4', 'none.manifest.json')""",
+                row["id"], number, user, row["job_id"], json.dumps(words))
+        await conn.execute("update clips set versions = $2::jsonb where id = $1", row["id"],
+                           json.dumps(versions))
+    _, second, last = (row["id"] for row in rows)
+    await conn.execute(
+        """update clip_words set asked = '{"0": "Mon"}', asked_at = now(), corrections = 1
+            where clip_id = $1 and version = 1""", second)
+    await conn.execute(
+        """update clip_words set failed_at = now(), corrections = 1
+            where clip_id = $1 and version = 2""", second)
+    await conn.execute(
+        """update clip_words set kept_until = now() - interval '1 day' where clip_id = $1""", last)
     # Pro: many campaigns, many clips, series, long names.
     user = await account("pro", plan="pro", clips=21)
     big = await campaign(user, "Arrière-boutique, saison 4", days=30)
@@ -312,5 +434,19 @@ async def seed(conn: asyncpg.Connection, media: list[str]) -> None:
         extra = await campaign(user, name, days=40 + n * 5, goal="" if n % 3 else BRIEF["goal"])
         if n % 4:
             await video(user, name, campaign_id=extra, hours=900 + n * 40, clips=2, **shop)
+    # The people to win: nobody yet, then one in each state.
+    await account("prospects-new", plan="pro", clips=36)
+    await win(conn, await account("prospects", plan="pro", clips=21), cast(STREAM, SHOP, LONG),
+              video)
+    # Who runs the service, and what two customers told them.
+    owner = await account("owner")
+    await conn.execute("update profiles set is_admin = true where user_id = $1", owner)
+    await conn.executemany(
+        """insert into problem_reports (user_id, message, page, created_at)
+           select user_id, $2, $3, $4 from profiles where email = $1""",
+        [(f"trial-failed@{DOMAIN}", "Ça fait deux fois que ma vidéo s'arrête au même endroit, "
+          "c'est la durée ou c'est la musique ?", "/app", NOW - timedelta(hours=7)),
+         (f"trial-ready@{DOMAIN}", "Préviens-moi quand Starter ouvre.", "/app/billing",
+          NOW - timedelta(hours=2))])
     # Everyone has picked a theme, except the first sign-in: /app asks it there.
     await conn.execute("update profiles set app_theme = 'blanc' where email not like 'new@%'")

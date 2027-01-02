@@ -5,6 +5,15 @@
   },
   "entries": [
     {
+      "date": "Janvier 2027",
+      "title": "{{#prospects}}Décroche un client, {{/prospects}}{{#briefChecks}}tiens son brief{{/briefChecks}}{{#corrections}}, corrige un mot{{/corrections}}",
+      "body": [
+        "{{#prospects}}Prospects : donne le profil de quelqu’un et une de ses vidéos, tu reçois un clip et le message qui va avec. [Ce que ça change pour une agence](/agences).{{/prospects}}",
+        "{{#briefChecks}}Le brief de campagne, vérifié sous chaque version : règle tenue, règle cassée, ou à vérifier toi-même. [Pour les clippeurs](/clippeurs).{{/briefChecks}}",
+        "{{#corrections}}Un mot mal écrit dans un clip se corrige pendant 30 jours, sans rien décompter.{{/corrections}}"
+      ]
+    },
+    {
       "date": "Décembre 2026",
       "title": "Les prix se comptent en clips",
       "body": [

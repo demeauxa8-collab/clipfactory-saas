@@ -16,7 +16,7 @@ import structlog
 from openai import AsyncOpenAI
 
 from ..models import JobContext, Transcript, TranscriptSentence, TranscriptWord
-from ..providers.openrouter import NoRoom, refusal, when_there_is_room
+from ..providers.openrouter import NoRoom, own_words, refusal, when_there_is_room
 from ..settings import get_settings
 from . import asr_chunks
 from .asr_languages import whisper_language
@@ -107,7 +107,9 @@ def _joins_elision(cur: str, nxt: str) -> bool:
     last = _LAST_LETTERS.search(bare_left).group()
     if right[0] in _APOSTROPHES:
         clitic = right.lstrip(_APOSTROPHES)
-        if not clitic or not clitic[0].isalpha():
+        if not clitic:  # "j" + "'", and "ai" comes next
+            return last in _ELIDED_TOKENS or last == "aujourd"
+        if not clitic[0].isalpha():
             return False
         # "C" + "'est", "d" + "'arriver", "aujourd" + "'hui", "it" + "'s".
         return (
@@ -132,7 +134,7 @@ def repair_word_clock(
     Words must never overlap or run backwards: the EDL compiler rejects such a
     shot ("invalid source word timestamps") and the boundary check calls the
     neighbour a cut word. Some upstream providers behind OpenRouter's
-    whisper-large-v3 return both errors routinely. Measured on TTDtkgCpyUk
+    whisper-large-v3 return both errors routinely. Measured on one episode
     (2026-12-21, 2,876 words): 75 word ends running 50 ms to 0.96 s over the
     next word and 81 starts earlier than the previous word's; another
     provider's pass on the same audio, the same day, had none. The patterns:
@@ -577,7 +579,7 @@ async def _ask_openrouter(
     error = payload.get("error") if isinstance(payload, dict) else None
     if resp.status_code != 200 or error or not isinstance(payload, dict):
         log.warning("transcribe.refused", provider=provider, status=resp.status_code,
-                    reply=resp.text[:300])
+                    reply=own_words(error))
         status = resp.status_code
         if status == 200:  # an upstream failure is reported inside a 200 reply as well
             code = error.get("code") if isinstance(error, dict) else None

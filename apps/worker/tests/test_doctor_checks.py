@@ -33,6 +33,39 @@ def test_unusable_web_url_is_a_check_failure(url):
         checks.web_origin(url)
 
 
+FILTERS = """Filters:
+  T.. = Timeline support
+ ... aap               AA->A      Apply Affine Projection algorithm to first audio stream.
+ ... ass               V->V       Render ASS subtitles onto input video using the libass library.
+ ... subtitles         V->V       Render text subtitles onto input video using the libass library.
+"""
+ENCODERS = """Encoders:
+ V....D libx264              libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 (codec h264)
+ V....D libx264rgb           libx264 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10 RGB (codec h264)
+ VFS..D utvideo              Ut Video
+ A....D aac                  AAC (Advanced Audio Coding)
+"""
+
+
+def test_an_ffmpeg_that_cannot_make_a_clip_is_said_before_a_customer_sees_it():
+    assert checks.ffmpeg_can(FILTERS, ENCODERS) == "libass, H.264, AAC"
+    bare = "\n".join(line for line in FILTERS.splitlines() if "libass" not in line)
+    with pytest.raises(checks.CheckError, match="without ass, subtitles: name ffmpeg-full"):
+        checks.ffmpeg_can(bare, ENCODERS)
+    with pytest.raises(checks.CheckError, match="without libx264:"):
+        checks.ffmpeg_can(FILTERS, ENCODERS.replace(" libx264 ", " x264 ", 1))
+
+
+def test_a_night_without_a_copy_of_the_base_is_a_failure():
+    rows = {"auth.users": 14, "public.jobs": 31}
+    assert checks.base_copied(20.6, rows, 9, 26) == (
+        "21 h old, read to its end: 14 accounts, 31 videos, 9 kept")
+    with pytest.raises(checks.CheckError, match=r"none on this Mac: run .*backup\.py install"):
+        checks.base_copied(None, {}, 0, 26)
+    with pytest.raises(checks.CheckError, match="the last one is 30 h old"):
+        checks.base_copied(30, rows, 9, 26)
+
+
 @pytest.mark.parametrize(("wanted", "parents", "said"), [
     (1, " 1\n 900\n", "1 video(s) at a time"),
     (2, " 1\n 412\n 900\n 412\n", "2 video(s) at a time"),
@@ -187,3 +220,17 @@ def test_a_native_tool_the_worker_cannot_do_without_fails(tmp_path):
     with pytest.raises(checks.CheckError, match="macOS does not answer it"):
         state(broken)
     assert state(lambda *args: "ready\n") == "ready"
+
+
+@pytest.mark.parametrize(("seen", "said"), [
+    ([], "none in 24 hours"),
+    ([("/app/jobs/*", 14, 1), ("/app/clips/*", 2, 2)],
+     "WARN /app/jobs/* 14 times for 1, /app/clips/* 2 times for 2: "
+     "read app_error in analytics_events"),
+    ([("?", 1, 0)], "WARN ? 1 times for 0: read app_error in analytics_events"),
+    # An address is written by a browser: nothing else of it reaches the log.
+    ([("/app\nKO Database: <b>\x1b[31m", 1, 1)],
+     "WARN /appatabaseb31m 1 times for 1: read app_error in analytics_events"),
+])
+def test_a_page_that_broke_in_front_of_somebody_is_said(seen, said):
+    assert checks.broken_pages(seen) == said

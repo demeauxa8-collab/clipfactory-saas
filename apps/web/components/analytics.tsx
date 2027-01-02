@@ -18,8 +18,7 @@ const PH_SNIPPET = `!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[]
 
 export function Analytics() {
   const pathname = usePathname();
-  const isAuthenticatedSurface =
-    pathname?.startsWith("/app") || pathname?.startsWith("/admin");
+  const isAuthenticatedSurface = pathname?.startsWith("/app");
 
   // Public pages must not pay the Supabase bundle cost just to discover that
   // there is no session. Auth-only analytics are loaded after hydration and

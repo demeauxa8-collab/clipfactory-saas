@@ -7,3 +7,6 @@ export function typeset(text: string): string {
     .replace(/ (?=[»?!:;%€])/g, TIGHT)
     .replace(/(?<=\d) (?=\d{3}(?!\d))/g, TIGHT);
 }
+
+/** The other way round, for what leaves the page: the spaces a keyboard types. */
+export const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");

@@ -19,6 +19,30 @@ export function payout(views: number, terms: Terms): number {
   return views < paidFrom(terms) ? 0 : Math.min((views / 1000) * terms.rate, terms.max);
 }
 
+export function campaignResult(
+  views: number,
+  terms: Terms,
+  verdicts: Record<"under" | "paid" | "over", string>,
+  locale: "fr" | "en",
+) {
+  const from = paidFrom(terms);
+  const until = Math.max(from, paidUntil(terms));
+  const zone = views < from ? "under" : views > until ? "over" : "paid";
+  const gross = payout(views, terms);
+  const language = locale === "fr" ? "fr-FR" : "en-US";
+  const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+  const budget = new Intl.NumberFormat(language, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" });
+  const amount = number.format(gross);
+  const verdict = verdicts[zone]
+    .replace("{views}", number.format(views))
+    .replace("{missing}", number.format(from - views))
+    .replace("{cap}", number.format(until))
+    .replace("{amount}", locale === "fr" ? `${amount}\u00a0$` : `$${amount}`)
+    .replace("{standardBudget}", budget.format(gross * 1.10))
+    .replace("{verifiedBudget}", budget.format(gross * 1.08));
+  return { from, until, zone, verdict };
+}
+
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
 /* ── The scale of views: every tenfold takes the same width ── */

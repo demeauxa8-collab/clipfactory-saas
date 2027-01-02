@@ -40,6 +40,14 @@ class NoRoom(ProviderError):
     """Refused because of our other questions, not because of this one."""
 
 
+class MustThink(ProviderError):
+    """The model does not answer a question that forbids it to think."""
+
+
+# How that is said, by OpenRouter or by the provider behind it, whose answer comes in its metadata.
+_MUST_THINK = ("reasoning is mandatory", "cannot be disabled", "thinking_budget", "thinking budget")
+
+
 def refusal(message: str, error: Any, status: Any, retry_after: str | None) -> ProviderError:
     """What OpenRouter means. 402 when it is our account that cannot pay, whatever the status."""
     metadata = error.get("metadata") if isinstance(error, dict) else None
@@ -51,12 +59,21 @@ def refusal(message: str, error: Any, status: Any, retry_after: str | None) -> P
     if limit == IN_FLIGHT:
         wait = wait if wait > 0 else None
         return NoRoom(message, kind="http", status_code=402, retry_after=wait)
-    return ProviderError(
+    said = str(error).lower()
+    thinks = status in {400, 422} and any(words in said for words in _MUST_THINK)
+    return (MustThink if thinks else ProviderError)(
         message,
         kind="http",
         status_code=402 if limit in OUR_CAPS else status,
         retry_after=min(10, max(0, wait)) if math.isfinite(wait) else None,
     )
+
+
+def own_words(error: Any) -> str:
+    """Why OpenRouter refuses, as it says it. The rest of its answer may repeat what we sent, the
+    words of a customer's video, and names our account: neither belongs in a log."""
+    message = error.get("message") if isinstance(error, dict) else None
+    return str(message or "no reason given")[:300]
 
 
 async def when_there_is_room(ask: Callable[[], Awaitable[T]]) -> T:
@@ -140,9 +157,9 @@ class OpenRouterProvider(LLMProvider):
             try:
                 error = resp.json()["error"]
             except (ValueError, KeyError, TypeError):
-                error = None
+                error = resp.text
             raise refusal(
-                f"openrouter {resp.status_code}: {resp.text[:300]}",
+                f"openrouter {resp.status_code}: {own_words(error)}",
                 error,
                 resp.status_code,
                 resp.headers.get("retry-after"),
@@ -154,8 +171,9 @@ class OpenRouterProvider(LLMProvider):
                 raise ValueError("expected a JSON object")
             if isinstance(data.get("error"), dict):
                 error = data["error"]
-                message = str(error.get("message", "upstream error"))[:300]
-                raise refusal(message, error, error.get("code"), resp.headers.get("retry-after"))
+                raise refusal(
+                    own_words(error), error, error.get("code"), resp.headers.get("retry-after")
+                )
             return data
         except ValueError as exc:
             raise ProviderError(f"non-json response: {exc}", kind="parse") from exc
@@ -233,23 +251,8 @@ class OpenRouterProvider(LLMProvider):
                 )
             except (ProviderError, ValueError) as exc:
                 last_exc = exc
-                # Port the useful reasoning-refusal recovery from the backend
-                # branch, while retaining the caller's explicit output budget.
-                reasoning_refused = (
-                    isinstance(exc, ProviderError)
-                    and exc.status_code in {400, 422}
-                    and "reasoning" in body
-                    and any(
-                        needle in str(exc).lower()
-                        for needle in (
-                            "reasoning is mandatory",
-                            "cannot be disabled",
-                            "thinking_budget",
-                            "thinking budget",
-                        )
-                    )
-                )
-                if reasoning_refused:
+                if isinstance(exc, MustThink) and "reasoning" in body:
+                    # Asked again as the model likes it, with the output budget of the caller.
                     body.pop("reasoning")
                     log.info("openrouter.reasoning_required", model=model)
                 elif isinstance(exc, ProviderError) and exc.kind == "truncated":

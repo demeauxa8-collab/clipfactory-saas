@@ -18,7 +18,10 @@ YOUTUBE_HOSTS = {
 
 def youtube_id(url: str) -> str | None:
     """None for a channel, a playlist, or another site."""
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:  # brackets that hold no address
+        return None
     if parsed.hostname not in YOUTUBE_HOSTS or parsed.username or parsed.password:
         return None
     path = [part for part in parsed.path.split("/") if part]

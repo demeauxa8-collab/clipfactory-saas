@@ -316,8 +316,8 @@ export function LoginForm({
               variant="outline"
               size="lg"
               onClick={() => void sendLink()}
-              disabled={busy !== null || resendIn > 0}
-              className="w-full tabular-nums disabled:text-muted-foreground disabled:opacity-100"
+              inactive={busy !== null || resendIn > 0}
+              className="w-full tabular-nums aria-disabled:text-muted-foreground aria-disabled:opacity-100"
             >
               {busy
                 ? t("login.sendBusy")
@@ -325,7 +325,7 @@ export function LoginForm({
                   ? t("login.sent.resendIn", { seconds: resendIn })
                   : t("login.sent.resend")}
             </Button>
-            <Button type="button" variant="ghost" size="lg" onClick={changeAddress} disabled={busy !== null} className="w-full">
+            <Button type="button" variant="ghost" size="lg" onClick={changeAddress} inactive={busy !== null} className="w-full">
               {t("login.sent.change")}
             </Button>
           </div>
@@ -364,7 +364,8 @@ export function LoginForm({
                 variant="outline"
                 size="lg"
                 onClick={() => void continueWithGoogle()}
-                disabled={!authConfigured || busy !== null}
+                disabled={!authConfigured}
+                inactive={busy !== null}
                 className="mt-6 w-full gap-2.5 border-input"
               >
                 <GoogleIcon />
@@ -399,7 +400,7 @@ export function LoginForm({
               aria-describedby={problem || arrival ? "login-problem" : undefined}
               className="h-10"
             />
-            <Button type="submit" size="lg" disabled={!authConfigured || busy !== null} className="mt-3 w-full">
+            <Button type="submit" size="lg" disabled={!authConfigured} inactive={busy !== null} className="mt-3 w-full">
               {t(busy === "email" ? "login.sendBusy" : "login.send")}
             </Button>
           </form>

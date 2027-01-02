@@ -17,18 +17,24 @@ export function VideoSlot({
   video,
   others,
   minutes,
+  writesTo,
   last,
+  waiting,
 }: {
   video: VideoWithClips;
   /** Videos sent with it that come after. */
   others: number;
   /** How long a video usually takes. */
   minutes: number | null;
+  /** Where an e-mail goes when it is over, null when none leaves. */
+  writesTo: string | null;
   /** The account cannot send another one after it. */
   last: boolean;
+  /** Somebody came with a link from the site: it stays in the address, and the field takes it when it comes back. */
+  waiting: boolean;
 }) {
   const { locale, t } = useI18n();
-  const posters = usePosters(video.clips.map((clip) => clip.id));
+  const posters = usePosters(video.clips);
   return (
     <section aria-labelledby="slot" className="@container mb-10 overflow-hidden rounded-xl border border-border bg-surface max-md:mb-8">
       <div className="grid gap-x-8 gap-y-4 p-5 max-md:p-4 @min-[720px]:grid-cols-[minmax(0,1fr)_auto]">
@@ -59,6 +65,7 @@ export function VideoSlot({
         shown={{ status: video.status, step: video.current_step, ready: video.clips.length }}
         clipCount={video.target_clip_count}
         minutes={minutes}
+        writesTo={writesTo}
         then={
           others > 0 && video.series_id ? (
             <Link
@@ -68,7 +75,7 @@ export function VideoSlot({
               {t("ws.home.then", { count: others })}
             </Link>
           ) : last ? null : (
-            t("ws.video.next")
+            t(waiting ? "ws.video.nextWaits" : "ws.video.next")
           )
         }
       />

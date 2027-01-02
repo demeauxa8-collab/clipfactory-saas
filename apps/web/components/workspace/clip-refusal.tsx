@@ -46,7 +46,7 @@ export function ClipRefusal({ decision: { decision, busy, refuse } }: { decision
               ? t("ws.bench.noteLeft", { count: NOTE_MAX - note.length })
               : null}
         </span>
-        <Button type="submit" size="sm" variant="outline" disabled={busy || !written || written === decision.note}>
+        <Button type="submit" size="sm" variant="outline" inactive={busy || !written || written === decision.note}>
           {t(busy ? "ws.bench.noteSending" : "ws.bench.noteSend")}
         </Button>
       </div>

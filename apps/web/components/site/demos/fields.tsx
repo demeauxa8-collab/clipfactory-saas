@@ -10,6 +10,7 @@ import s from "./fields.module.css";
 export function NumberField({
   label,
   unit,
+  unitFirst = false,
   value,
   min = 0,
   max,
@@ -18,6 +19,8 @@ export function NumberField({
 }: {
   label: string;
   unit: string;
+  /** English writes $5 where French writes 5 $. */
+  unitFirst?: boolean;
   value: number;
   min?: number;
   max?: number;
@@ -25,10 +28,12 @@ export function NumberField({
   onChange: (value: number) => void;
 }) {
   const id = useId();
+  const sign = <span aria-hidden="true">{unit}</span>;
   return (
     <div className={s.field}>
       <label htmlFor={id}>{label}</label>
-      <span className={s.box}>
+      <span className={s.box} data-unit-first={unitFirst || undefined}>
+        {unitFirst ? sign : null}
         <input
           id={id}
           type="number"
@@ -40,7 +45,7 @@ export function NumberField({
           onChange={(event) => onChange(event.target.valueAsNumber)}
           onFocus={(event) => event.target.select()}
         />
-        <span aria-hidden="true">{unit}</span>
+        {unitFirst ? null : sign}
       </span>
     </div>
   );

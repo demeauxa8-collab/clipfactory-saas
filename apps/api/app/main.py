@@ -28,12 +28,14 @@ from .routers import (
     jobs,
     me,
     media,
+    prospects,
     public,
     reports,
     series,
 )
 from .services import analytics
 from .settings import get_settings
+from .unreadable import refuse_the_unreadable
 
 _uses = analytics.Seen(seconds=3600)  # who, how, which route, which answer
 
@@ -106,9 +108,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs" if settings.is_dev else None,
         redoc_url=None,
+        openapi_url="/openapi.json" if settings.is_dev else None,
     )
 
     app.add_middleware(RequestSize)
+    refuse_the_unreadable(app)
 
     # Rate limit must be wired before routers
     app.state.limiter = limiter
@@ -137,6 +141,7 @@ def create_app() -> FastAPI:
     app.include_router(media.router)
     app.include_router(feedback.router)
     app.include_router(reports.router)
+    app.include_router(prospects.router)
     app.include_router(billing.router)
     app.include_router(events.router)
     app.include_router(admin.router)

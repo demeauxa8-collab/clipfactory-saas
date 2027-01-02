@@ -237,8 +237,8 @@
         "id": "founder",
         "name": "Agence de clipping",
         "role": "Tu veux plus de clients",
-        "audience": "Les vidéos d’un client, {{starterVideos}} d’un coup",
-        "goal": "Suivre son brief : but, ton, sujets interdits",
+        "audience": "{{#prospects}}La vidéo d’un prospect, ou celles d’un client{{/prospects}}{{^prospects}}Les vidéos d’un client, {{starterVideos}} d’un coup{{/prospects}}",
+        "goal": "{{#prospects}}Le clip et le message pour le décrocher, puis son brief{{/prospects}}{{^prospects}}Suivre son brief : but, ton, sujets interdits{{/prospects}}",
         "tone": "Des MP4 sans filigrane, à lui montrer",
         "avoid": "{{#threeStyles}}Un style de sous-titres par client{{/threeStyles}}{{^threeStyles}}Les clips que tu lui envoies{{/threeStyles}}",
         "hook": "Embaucher à chaque nouveau client"
@@ -479,7 +479,7 @@
       },
       {
         "q": "L’IA change ce que je dis ?",
-        "a": "Non. Ta voix, ton visage et tes phrases restent les tiens. Elle choisit les moments et peut changer leur ordre. Relis les noms propres avant de poster : une faute dans un sous-titre ne se corrige pas encore dans ClipFactory."
+        "a": "Non. Ta voix, ton visage et tes phrases restent les tiens. Elle choisit les moments et peut changer leur ordre. Relis les noms propres avant de poster : {{#corrections}}une faute dans un sous-titre se corrige, et le clip est refait sans rien décompter.{{/corrections}}{{^corrections}}une faute dans un sous-titre ne se corrige pas encore dans ClipFactory.{{/corrections}}"
       },
       {
         "q": "Je peux arrêter quand je veux ?",

@@ -16,6 +16,14 @@ export const LIVE = {
   threeStyles: true,
   /** Titles for the top of the clip, proposed and ready to copy. */
   topTexts: true,
+  /** The tool that wins a client: a clip of their own video, and the message with it. Same answer as PROSPECTS_FOR, which opens it to everyone. */
+  prospects: true,
+  /** A word on the picture can be put right and the clip made again. Same answer as CORRECTIONS_FOR. */
+  corrections: true,
+  /** A pasted brief is read into rules, and each version says which ones it keeps. */
+  briefChecks: true,
+  /** The e-mail that says a video is over. Same answer as LETTERS_FOR: the privacy page speaks of it the day it opens. */
+  letters: false,
   /** Whether a Twitch replay can be pasted as it is. Today only YouTube links are read. */
   twitchLinks: false,
   /** The free trial. Same switch as the trial card of the pricing page. */

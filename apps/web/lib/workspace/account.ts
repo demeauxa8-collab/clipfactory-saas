@@ -3,7 +3,9 @@ import { cache } from "react";
 import type { PaywallPlan } from "@/components/product/paywall-dialog";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Admission } from "@/lib/workspace/admission";
+import { openTo } from "@/lib/workspace/open-to";
 import { isAppTheme, type StoredTheme } from "@/lib/workspace/theme";
+import { isTrade, type Trade } from "@/lib/workspace/trade";
 
 type Plan = PaywallPlan & { max_series_sources: number };
 type Subscription = {
@@ -38,12 +40,22 @@ export type Account = {
   downloadsLocked: boolean;
   /** Opened Stripe Checkout at least once, whatever came of it. */
   openedCheckout: boolean;
+  /** Its owner can put a word right in a clip that is ready. */
+  corrections: boolean;
+  /** The tool that wins a client is open to this account. The API checks the same list. */
+  prospects: boolean;
+  /** What its owner said they do, and whether they were ever asked. */
+  trade: { said: Trade | null; ask: boolean };
+  /** Runs the service. Only opens the way to the page: the API asks the database again. */
+  admin: boolean;
+  /** The e-mail that says a video is over: wanted or not. Null while none leaves for this account. */
+  letters: boolean | null;
 };
 
 /** Plan, trial and clips left of the signed-in account, read once per request under RLS. */
 export const getAccount = cache(async (): Promise<Account | null> => {
   const supabase = await createSupabaseServerClient();
-  const [auth, balanceResult, subscriptionResult, trialResult, plansResult, themeResult, profile] = await Promise.all([
+  const [auth, balanceResult, subscriptionResult, trialResult, plansResult, themeResult, profile, own] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("credit_balances").select("balance").maybeSingle(),
     supabase
@@ -64,7 +76,8 @@ export const getAccount = cache(async (): Promise<Account | null> => {
       )
       .in("code", ["starter", "pro"]),
     supabase.from("profiles").select("app_theme").maybeSingle(),
-    supabase.from("profiles").select("stripe_customer_id").maybeSingle(),
+    supabase.from("profiles").select("stripe_customer_id, is_admin").maybeSingle(),
+    supabase.from("profiles").select("letters, trade").maybeSingle(),
   ]);
   if (!auth.data.user) return null;
 
@@ -115,6 +128,15 @@ export const getAccount = cache(async (): Promise<Account | null> => {
     },
     downloadsLocked: trial !== null,
     openedCheckout: Boolean(profile.data?.stripe_customer_id),
+    admin: profile.data?.is_admin === true,
+    corrections: openTo(process.env.CORRECTIONS_FOR, auth.data.user.id),
+    prospects: openTo(process.env.PROSPECTS_FOR, auth.data.user.id),
+    trade: {
+      said: isTrade(own.data?.trade) ? own.data.trade : null,
+      ask: own.data !== null && own.data.trade === null,
+    },
+    letters:
+      auth.data.user.email && openTo(process.env.LETTERS_FOR, auth.data.user.id) ? (own.data?.letters ?? null) : null,
   };
 });
 

@@ -10,6 +10,11 @@ export async function writeClipboard(text: string): Promise<void> {
   } catch {
     // The older way, below.
   }
+  if (!copySelection(text)) throw new Error("copy_refused");
+}
+
+/** The older way: done before the press is over, so the same press can open another page. */
+export function copySelection(text: string): boolean {
   const active = document.activeElement as HTMLElement | null;
   const area = document.createElement("textarea");
   area.value = text;
@@ -21,5 +26,5 @@ export async function writeClipboard(text: string): Promise<void> {
   const copied = document.execCommand("copy");
   area.remove();
   active?.focus({ preventScroll: true });
-  if (!copied) throw new Error("copy_refused");
+  return copied;
 }

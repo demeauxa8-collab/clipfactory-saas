@@ -27,7 +27,7 @@ test("the address of every public page says its language, an English guide's too
     assert.equal(localeOfPage(en), "en", en);
   }
   for (const { path, locale } of listedPages()) assert.equal(localeOfPage(path), locale, path);
-  for (const path of ["/app", "/app/billing", "/login", "/auth/callback", "/admin"]) assert.equal(localeOfPage(path), null, path);
+  for (const path of ["/app", "/app/billing", "/login", "/auth/callback", "/app/admin"]) assert.equal(localeOfPage(path), null, path);
 });
 
 test("somebody who signs in goes on in the language they were reading", async () => {
@@ -64,7 +64,7 @@ test("a page that only shows the link to the sign-in page leaves nothing", () =>
   const ahead = { "next-router-prefetch": "1", rsc: "1" };
   assert.ok(asked("/login") && asked("/login?next=/app", { rsc: "1" }), "somebody goes there");
   assert.ok(!asked("/login", ahead) && !asked("/login?next=/app", ahead), "Next asks in advance");
-  for (const path of ["/app", "/app/billing", "/admin/users", "/auth/callback"])
+  for (const path of ["/app", "/app/billing", "/app/admin", "/auth/callback"])
     assert.ok(asked(path) && asked(path, ahead), `${path} is checked either way`);
   for (const path of ["/", "/en/pricing", "/guides/x", "/tarifs"]) assert.ok(!asked(path), path);
 });

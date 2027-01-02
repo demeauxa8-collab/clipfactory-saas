@@ -141,6 +141,11 @@ def _merged(*tokens: str) -> list[str]:
     ((" d", "'e", "-commerce"), [f"d{APOS}e-commerce"]),
     ((" qu", "'aujourd", "'hui"), [f"qu{APOS}aujourd{APOS}hui"]),
     ((" - C", "'est"), [f"- C{APOS}est"]),
+    # The apostrophe alone, as a word of its own; between two words it is a quote.
+    ((" j", "'", "ai"), [f"j{APOS}ai"]),
+    ((" quelqu", " \u2019", " un"), [f"quelqu{APOS}un"]),
+    ((" aujourd", " '", " hui"), [f"aujourd{APOS}hui"]),
+    ((" dit", " '", " non", " '"), ["dit", "'", "non", "'"]),
     ((" t", "-shirt"), ["t-shirt"]),
     ((" long", "-form"), ["long-form"]),
     ((" 20", "-something"), ["20-something"]),

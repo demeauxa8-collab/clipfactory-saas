@@ -589,7 +589,7 @@
       },
       "category": "Chaîne",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-29",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Trouver un clippeur pour ta chaîne",
         "text": "Où chercher, le message à envoyer, l’essai à trois, et l’accord à copier."
@@ -956,12 +956,12 @@
           "title": "Que faut-il écrire avant de commencer ?",
           "blocks": [
             {
-              "p": "Neuf lignes pour commencer. Celle des droits compte le plus : une cession s’écrit, avec vos prénoms et vos noms. Elle dit pour quels clips, quels droits, sur quels supports, combien de fois, où, combien de temps, à quel prix, et si elle est exclusive.",
+              "p": "Neuf lignes pour commencer. Celle des droits compte le plus : une cession s’écrit, avec vos prénoms et vos noms. Elle dit pour quels clips, quels droits, sur quels supports, combien de fois, où, combien de temps, à quel prix et si elle est exclusive. Précise les échéances et le mode de paiement.",
               "src": [
                 {
                   "label": "Service-public, la cession de droits d’auteur",
                   "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
-                  "read": "2026-12-28"
+                  "read": "2026-12-30"
                 }
               ]
             },
@@ -985,7 +985,7 @@
                     "why": "Au-delà, une retouche se paie : écris combien."
                   },
                   {
-                    "text": "Prix : … € par clip accepté, payés le … du mois, sur facture. La facture donne le titre et la date de chaque clip.",
+                    "text": "Prix : … € par clip accepté, payés par virement le … du mois, sur facture. La facture donne le titre et la date de chaque clip.",
                     "why": "On ne peut pas céder d’avance tous ses clips à venir : il faut dire lesquels."
                   },
                   {
@@ -1082,7 +1082,8 @@
                   "read": "2026-12-28"
                 }
               ]
-            }
+            },
+            "Si on te propose une campagne, [compare ce qui arrive sur tes comptes et ce qui reste chez les clippeurs](/guides/agence-de-clipping)."
           ]
         },
         {
@@ -1131,7 +1132,7 @@
       },
       "category": "Montage",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-29",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Comment faire du clipping",
         "text": "Une histoire de micro, du fichier reçu au premier clip prêt à poster."
@@ -1436,7 +1437,8 @@
                 ]
               ]
             },
-            "Avant 18 ans, lis d’abord avec un parent [ce que disent la loi et les plateformes](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans)."
+            "Avant 18 ans, lis d’abord avec un parent [ce que disent la loi et les plateformes](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans).",
+            "Tu as fini ton premier montage ? [Prépare trois exemples pour montrer ce que tu sais faire](/guides/devenir-clippeur#exemples)."
           ]
         },
         {
@@ -1957,7 +1959,7 @@
       "twin": "youtube-video-to-shorts",
       "category": "Cadrage",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-28",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Transformer une vidéo YouTube en Shorts",
         "text": "Ce que le cadre vertical garde, ce qu’il jette, et les trois façons de s’y prendre."
@@ -2192,16 +2194,21 @@
           "title": "Combien de temps peut durer un Short ?",
           "blocks": [
             {
-              "p": "Trois minutes, pour une vidéo verticale ou carrée mise en ligne depuis le 15 octobre 2024. La conversion depuis l’appli, elle, s’arrête à 60 secondes.",
+              "p": "Jusqu’à trois minutes pour une nouvelle vidéo verticale ou carrée. Dans l’appli, « Convertir en Short » prend au maximum 60 secondes de ta vidéo existante.",
               "src": [
                 {
-                  "label": "Aide YouTube, Shorts de trois minutes",
+                  "label": "YouTube, Shorts de trois minutes",
                   "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
-                  "read": "2026-12-24"
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, convertir sa vidéo en Short",
+                  "href": "https://support.google.com/youtube/answer/12836917?hl=fr",
+                  "read": "2026-12-30"
                 }
               ]
             },
-            "Rien ne t’oblige à les remplir. Quand la réponse est donnée, coupe.",
+            "Si ta fin tombe à 1:04, [vérifie quelle limite s’applique à ton Short](/guides/duree-d-un-short-youtube#minute).",
             {
               "h3": "Et sur TikTok ou Instagram ?"
             },
@@ -2312,7 +2319,7 @@
       },
       "category": "Agence",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-29",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Créer une agence de clipping",
         "text": "Ton prix, le message au premier client, et ce qu’il te reste quand il refuse deux clips sur douze."
@@ -2507,7 +2514,8 @@
                 ]
               ]
             },
-            "Seul avec deux clippeurs, tu ne peux pas promettre un million de vues. Tu peux promettre douze clips relus, à la date prévue."
+            "Seul avec deux clippeurs, tu ne peux pas promettre un million de vues. Tu peux promettre douze clips relus, à la date prévue.",
+            "Avant d’envoyer ton premier devis, [regarde ce que ton client va comparer](/guides/agence-de-clipping#contrat)."
           ]
         },
         {
@@ -2697,12 +2705,12 @@
               ]
             },
             {
-              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Mets ton nom à la place de la chaîne et précise les droits que tu peux céder à ton client, pour quels comptes et pour combien de temps. À la ligne « Vidéos », indique le nom du client final. Sans son accord écrit, le clippeur ne montre rien en dehors de votre équipe. Il efface les essais refusés.",
+              "p": "Avec le client, écris combien de clips, sous combien de jours, combien de retouches, ce qu’il refuse, et à qui sont les clips. Fixe le prix, les échéances et le mode de paiement. Indique si la cession est exclusive. Avec le clippeur, [cet accord se copie](/guides/trouver-un-clippeur#accord). Mets ton nom à la place de la chaîne et précise les droits que tu peux céder à ton client, pour quels comptes et pour combien de temps. À la ligne « Vidéos », indique le nom du client final. Sans son accord écrit, le clippeur ne montre rien en dehors de votre équipe. Il efface les essais refusés.",
               "src": [
                 {
                   "label": "Service‑public, la cession de droits d’auteur",
                   "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
-                  "read": "2026-12-28"
+                  "read": "2026-12-30"
                 }
               ]
             },
@@ -3099,7 +3107,7 @@
       },
       "category": "Campagnes",
       "publishedIso": "2026-12-24",
-      "updatedIso": "2026-12-29",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Gagner de l’argent avec le clipping",
         "text": "Le minimum, le plafond, le budget qui reste : lis la fiche d’une campagne avant de monter pour elle."
@@ -3512,7 +3520,8 @@
             },
             {
               "note": "Pages lues du 24 au 28 décembre 2026. Les deux dernières lignes viennent des règles sur les influenceurs : nous n’avons trouvé aucune page officielle qui parle des clippeurs."
-            }
+            },
+            "Tu peux déjà [apprendre à monter sur tes propres images, sans rien publier](/guides/devenir-clippeur)."
           ]
         },
         {
@@ -3575,7 +3584,7 @@
       },
       "category": "Montage",
       "publishedIso": "2026-12-28",
-      "updatedIso": "2026-12-29",
+      "updatedIso": "2026-12-30",
       "card": {
         "title": "Du live Twitch à TikTok",
         "text": "Garde la consigne, le raté et le détail qui explique le fou rire."
@@ -3819,7 +3828,8 @@
                 }
               ]
             },
-            "Si tu as noté « cheval, 1:12:40 » au moment du fou rire, reviens un peu avant. Écoute jusqu’à retrouver la règle du jeu. Sans elle, on vient juste de voir quelqu’un mal dessiner."
+            "Si tu as noté « cheval, 1:12:40 » au moment du fou rire, reviens un peu avant. Écoute jusqu’à retrouver la règle du jeu. Sans elle, on vient juste de voir quelqu’un mal dessiner.",
+            "Tu as diffusé sur YouTube ? [Retrouve le passage dans le tchat de ta rediffusion](/guides/clip-live-youtube#reperer)."
           ]
         },
         {
@@ -4657,6 +4667,1129 @@
       "next": [
         "gagner-de-l-argent-avec-le-clipping",
         "comment-faire-du-clipping"
+      ]
+    },
+    {
+      "slug": "clip-live-youtube",
+      "reader": {
+        "who": "creator",
+        "query": "clip live youtube",
+        "leaves": "un passage retrouvé dans une longue rediffusion et une coupe pour ce soir"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-30",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Clipper un live YouTube",
+        "text": "Du message du tchat à la première phrase du clip."
+      },
+      "meta": {
+        "title": "Clip live YouTube pour ce soir, en lien ou en vidéo",
+        "description": "Comment envoyer le début du passage à ton monteur et sortir un fichier vertical de trois heures de replay, même sans copie locale."
+      },
+      "titleA": "Clip live YouTube",
+      "titleB": "pour ce soir, en lien ou en vidéo",
+      "lead": "Pour partager un clip live YouTube, ouvre « Partager » puis coche « Démarrer à » sur ordinateur. Le lien indique le début, pas la fin. Pour publier ailleurs, crée un extrait vidéo dans YouTube Studio.",
+      "demo": {
+        "kind": "brief",
+        "title": "À quel moment tu reviens ?",
+        "label": "Touche un repère. Live et messages inventés pour ce guide.",
+        "takesTitle": "Heure pendant le live de Suzon",
+        "briefTitle": "Tes notes de direct",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Le pari",
+            "text": "Régler un vieux réveil sans voir le cadran."
+          },
+          {
+            "id": "yes",
+            "label": "À garder",
+            "text": "Le pari et l’heure que lit Suzon."
+          },
+          {
+            "id": "no",
+            "label": "À éviter",
+            "text": "Commencer sur le fou rire du tchat."
+          }
+        ],
+        "takes": [
+          {
+            "text": "21:16:42 · « MDR il est midi »",
+            "line": "no",
+            "ok": false,
+            "verdict": "Le tchat donne la réponse. Recule avant la sonnerie."
+          },
+          {
+            "text": "21:16:33 · « Je l’ai mis à sept heures, sûr. »",
+            "line": "yes",
+            "ok": true,
+            "verdict": "Garde cette prédiction. Termine quand Suzon retourne le cadran et lit midi."
+          },
+          {
+            "text": "21:15:10 · « Je remets les piles. »",
+            "line": "subject",
+            "ok": false,
+            "verdict": "Tu peux enlever tout le changement de piles. Le pari est encore loin."
+          },
+          {
+            "text": "21:16:40 · Le réveil sonne.",
+            "line": "yes",
+            "ok": false,
+            "verdict": "Il manque l’heure prévue. Sans elle, tu montres un réveil qui marche."
+          }
+        ],
+        "accepted": "Entrée",
+        "refused": "Recule ou avance",
+        "copy": {
+          "idle": "Copier la fiche",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Début du live :\nHeure de la réaction :\nTemps écoulé :\nPhrase à retrouver avant la réaction :\nDernier geste à garder :"
+      },
+      "sections": [
+        {
+          "id": "bouton",
+          "title": "Comment partager un moment du live YouTube ?",
+          "blocks": [
+            {
+              "p": "Sur la rediffusion, mets en pause au début du passage. Sous la vidéo, ouvre « Partager », coche « Démarrer à » et vérifie l’heure avant de copier le lien. Ajoute la fin dans ton message au monteur. « Commence à 1:16:33 et garde le cadran jusqu’à 1:16:42. »",
+              "src": [
+                {
+                  "label": "YouTube, partager à partir d’un instant précis",
+                  "href": "https://support.google.com/youtube/answer/57741?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Tu te souviens du bouton « Clip » qui permettait aussi de choisir la fin ? Le 16 avril 2026, YouTube a annoncé son remplacement par le partage à partir d’un instant précis. Les anciens clips restent visibles.",
+              "src": [
+                {
+                  "label": "TeamYouTube, annonce du 16 avril 2026",
+                  "href": "https://support.google.com/youtube/thread/425735532/updating-how-you-share-video-moments?hl=en-419",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "direct",
+          "title": "Comment noter un passage pendant le live ?",
+          "blocks": [
+            {
+              "p": "Au moment du fou rire, clique sur « Insérer un marqueur de flux » en haut à droite de la salle de contrôle. Tu retrouveras le repère sur la frise quand tu créeras une sélection de temps forts.",
+              "src": [
+                {
+                  "label": "YouTube, marqueurs et temps forts",
+                  "href": "https://support.google.com/youtube/answer/4522163?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "Tu ne veux pas quitter le jeu ? Au départ, note l’heure exacte où tu passes en direct. Ensuite, griffonne juste « 21:16:42 réveil ». Si tu as démarré à 20:00:00 sans interruption, cherche vers 1:16:42 dans le replay. La réaction arrive après le geste."
+          ]
+        },
+        {
+          "id": "replay",
+          "title": "Où trouver la rediffusion YouTube et quand est-elle prête ?",
+          "blocks": [
+            {
+              "p": "Dans YouTube Studio, ouvre Contenu puis Diffusions en direct. YouTube peut archiver automatiquement un live de moins de 12 heures. Garde aussi une copie locale si tu dois monter le soir même.",
+              "src": [
+                {
+                  "label": "YouTube, archives du direct",
+                  "href": "https://support.google.com/youtube/answer/6247592?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "L’aide ne donne pas de délai fixe. Lance la rediffusion et avance jusqu’à la fin du passage. Si elle manque encore, travaille sur ta copie locale ou attends que la suite soit disponible."
+          ]
+        },
+        {
+          "id": "reperer",
+          "title": "Comment retrouver le bon moment en dix minutes ?",
+          "blocks": [
+            {
+              "p": "Pars du dernier détail dont tu te souviens. Si la rediffusion du tchat est activée, les messages défilent à côté de la vidéo au rythme du direct. Sur un replay tout frais, la courbe des passages les plus revus peut encore manquer.",
+              "src": [
+                {
+                  "label": "YouTube, rediffusion du tchat",
+                  "href": "https://support.google.com/youtube/answer/9826490?hl=fr",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, passages les plus relus",
+                  "href": "https://support.google.com/youtube/answer/12825599?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "ol": [
+                "Deux minutes pour te rappeler ce qui venait juste après. Suzon a rangé le réveil avant la pause. Avance jusqu’à la pause.",
+                "Cinq minutes pour remonter par petits sauts. Repère les messages qui répètent « midi ». Si tu vois une bosse au-dessus de la barre de lecture, écoute aussi ce qui la précède.",
+                "Trois minutes pour noter les deux bords. À 1:16:33, elle annonce sept heures. À 1:16:42, le tchat a compris. Vérifie que le cadran est lisible avant de sortir."
+              ]
+            },
+            "Rien de précis après ces dix minutes ? Demande « Quelqu’un a la minute du réveil ? » aux personnes qui étaient là."
+          ]
+        },
+        {
+          "id": "extraire",
+          "title": "Comment isoler une minute dans un live de trois heures ?",
+          "blocks": [
+            {
+              "p": "Crée une vidéo séparée. Si la salle de contrôle est encore ouverte, choisis « Créer une sélection », rapproche les deux bords autour du marqueur, donne un titre et choisis la visibilité.",
+              "src": [
+                {
+                  "label": "YouTube, créer une sélection",
+                  "href": "https://support.google.com/youtube/answer/4522163?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Sur la vidéo archivée, si Studio propose « Extraits et Shorts », choisis « Créer un extrait ou un Short », puis « Extrait vidéo ». Entre les deux temps, crée le brouillon et termine la mise en ligne.",
+              "src": [
+                {
+                  "label": "YouTube, extrait vidéo distinct",
+                  "href": "https://support.google.com/youtube/answer/15824265?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Pas de commande de montage ni de copie locale ? Récupère ton archive entière en MP4. Dans Studio, ouvre Contenu puis le menu de ta rediffusion et choisis « Télécharger ». Si tu as créé un extrait, fais la même chose sur celui‑ci. YouTube peut empêcher le téléchargement, par exemple si la vidéo a reçu un avertissement pour atteinte aux droits d’auteur.",
+              "src": [
+                {
+                  "label": "YouTube, récupérer ses propres vidéos",
+                  "href": "https://support.google.com/youtube/answer/56100?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "telephone",
+          "title": "Comment monter le passage pour un téléphone ?",
+          "blocks": [
+            {
+              "p": "Crée un projet vertical 9:16 dans ton logiciel de montage. Importe le fichier. Sur la rediffusion entière, marque l’entrée à 1:16:33 et la sortie à 1:16:42. Si tu as déjà isolé la manche, retrouve plutôt les mots « Je l’ai mis à sept heures ».",
+              "src": [
+                {
+                  "label": "YouTube, format vertical",
+                  "href": "https://support.google.com/youtube/answer/6375112?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "Dès la première image, montre les mains qui tournent la molette. Quand Suzon retourne le réveil, garde les deux aiguilles dans le cadre pour qu’on puisse lire midi.",
+            "[Ajuste le cadre à la main](/guides/transformer-une-video-youtube-en-shorts#main), puis exporte uniquement la sélection en MP4. Ouvre le fichier sur ton téléphone sans le son. Si tu dois agrandir l’image pour lire l’heure, resserre le cadre sur le réveil.",
+            "Pour une histoire racontée, ClipFactory peut repérer les passages à partir du lien public du replay. Avec {{starterName}}, la vidéo peut durer {{starterLongest}} au maximum. Sur trois heures, donne plutôt le lien public de la manche isolée. L’outil ne lit pas le tchat à ta place.",
+            "Si tu veux rester sur YouTube, [monte ton Short](/guides/transformer-une-video-youtube-en-shorts). Tu diffuses aussi sur Twitch ? [Pars de ta rediffusion Twitch](/guides/clipper-un-live-twitch).",
+            "[Voir comment préparer les clips de ma chaîne](/)."
+          ]
+        }
+      ],
+      "next": [
+        "clipper-un-live-twitch",
+        "transformer-une-video-youtube-en-shorts"
+      ]
+    },
+    {
+      "slug": "agence-de-clipping",
+      "reader": {
+        "who": "agency",
+        "query": "agence de clipping",
+        "leaves": "un devis à comparer et une coupe à demander avant de signer"
+      },
+      "category": "Agence",
+      "publishedIso": "2026-12-30",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Choisir une agence de clipping",
+        "text": "À qui vont les fichiers, sur quel compte les clips sortent et ce qui reste à la fin."
+      },
+      "meta": {
+        "title": "Agence de clipping en France, prix et avis avant de signer",
+        "description": "Que livre une agence de clipping TikTok ? Compare quatre tarifs français, teste un devis et vérifie les droits sur les clips avant de signer."
+      },
+      "titleA": "Agence de clipping",
+      "titleB": "en France, prix et avis avant de signer",
+      "lead": "Une agence de clipping choisit des passages dans tes vidéos longues et les monte en clips verticaux pour tes comptes ou ceux de ses clippeurs. ClipFactory est un logiciel de montage, pas une agence. Avant de signer, demande qui publie et qui garde les fichiers.",
+      "demo": {
+        "kind": "brief",
+        "title": "Quel devis répond à la demande ?",
+        "label": "Touche une offre. Liv et son atelier de céramique sont inventés, les devis aussi.",
+        "takesTitle": "Les réponses des agences",
+        "briefTitle": "Ce que Liv a demandé",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Livraison",
+            "text": "Un fichier par démonstration."
+          },
+          {
+            "id": "yes",
+            "label": "Publication",
+            "text": "Liv poste sur son compte TikTok."
+          },
+          {
+            "id": "no",
+            "label": "Refus",
+            "text": "Aucune image avant son accord écrit."
+          }
+        ],
+        "takes": [
+          {
+            "text": "« Nos clippeurs publient sur leurs comptes. »",
+            "line": "yes",
+            "ok": false,
+            "verdict": "Liv a demandé de quoi alimenter son compte. Qui lui remet les fichiers ?"
+          },
+          {
+            "text": "« Un dossier de MP4, vous validez puis vous postez. »",
+            "line": "subject",
+            "ok": true,
+            "verdict": "Liv récupère les montages et choisit la date. Reste à préciser ses droits de réutilisation."
+          },
+          {
+            "text": "« Une première diffusion pour tester, puis vous validez. »",
+            "line": "no",
+            "ok": false,
+            "verdict": "La première publication aurait lieu avant son accord."
+          },
+          {
+            "text": "« On vous remet le lien de chaque TikTok publié. »",
+            "line": "subject",
+            "ok": false,
+            "verdict": "Un lien lui montre le résultat. Il lui manque encore le fichier."
+          }
+        ],
+        "accepted": "À étudier",
+        "refused": "À revoir",
+        "copy": {
+          "idle": "Copier la demande",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Vidéo source et droits disponibles :\nPassage à montrer :\nFichiers attendus :\nComptes autorisés à publier :\nAccord écrit de … avant publication.\nRetouches comprises :\nCoût total, frais et taxes :\nDroits après la campagne :\nCession exclusive ou non :\nÉchéances et mode de paiement :"
+      },
+      "sections": [
+        {
+          "id": "livraison",
+          "title": "Que livre une agence de clipping TikTok ?",
+          "blocks": [
+            "Pour du montage, demande les fichiers prêts à poster. Pour de la diffusion, demande sur quels comptes les clips sortiront et comment tu retrouveras chaque publication.",
+            "Liv veut montrer pourquoi une tasse se fend au four. Lundi, elle reçoit les liens de trois TikTok. Son propre compte est toujours vide. Relis le devis. La ligne disait « trois publications sur les comptes de nos clippeurs ».",
+            {
+              "grid": {
+                "caption": "Ce que Liv veut retrouver vendredi",
+                "cards": "rows",
+                "columns": [
+                  {
+                    "name": "Montage"
+                  },
+                  {
+                    "name": "Diffusion"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "À ouvrir",
+                    "cells": [
+                      "Le dossier des clips validés",
+                      "La liste des publications avec leur date et leur lien"
+                    ]
+                  },
+                  {
+                    "label": "À vérifier",
+                    "cells": [
+                      "Le geste, la voix et les sous-titres",
+                      "Le compte qui publie et les vues retenues pour la facture"
+                    ]
+                  },
+                  {
+                    "label": "Après la campagne",
+                    "cells": [
+                      "Où Liv peut réutiliser les fichiers",
+                      "Combien de temps les posts restent en ligne"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "prix",
+          "title": "Combien coûte une agence de clipping en France ?",
+          "blocks": [
+            {
+              "p": "Kleeq affiche une offre à partir de 800 € par mois sur les comptes de la marque. Chez Nothing, une campagne démarre à 1 000 €. Le mois et la campagne ne couvrent pas la même chose. Voici les prix affichés le 30 décembre 2026.",
+              "src": [
+                {
+                  "label": "Kleeq, les deux modes de diffusion",
+                  "href": "https://kleeq.app/clipping/",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Nothing, prix par publication",
+                  "href": "https://nthg.fr/clipping/",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Naiart, budget et CPM",
+                  "href": "https://naiart.fr/clipping",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Virality, offre Traction",
+                  "href": "https://www.virality.fr/tarifs",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Tarifs publics du 30 décembre 2026",
+                "cards": "rows",
+                "columns": [
+                  {
+                    "name": "Ce qui est annoncé"
+                  },
+                  {
+                    "name": "À faire préciser"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "Kleeq",
+                    "cells": [
+                      "Dès 800 € par mois sur tes comptes. Sur ceux des clippeurs, 1 à 3 € les mille vues selon son comparatif, plus les frais de départ.",
+                      "Combien de montages distincts dans le mois ?"
+                    ]
+                  },
+                  {
+                    "label": "Nothing",
+                    "cells": [
+                      "Dès 1 000 € par campagne, facturation par publication et garantie de vues.",
+                      "Si le même montage sort sur trois comptes, combien de publications sont facturées ?"
+                    ]
+                  },
+                  {
+                    "label": "Naiart",
+                    "cells": [
+                      "Dès 1 000 € sur devis. De 1,60 à 2,10 € les mille vues.",
+                      "Quelles vues entrent dans le décompte ?"
+                    ]
+                  },
+                  {
+                    "label": "Virality",
+                    "cells": [
+                      "3 000 € HT pour un million de vues garanties si tu fournis le contenu.",
+                      "Que prévoit le contrat si le volume manque à la fin ?"
+                    ]
+                  }
+                ],
+                "foot": "Ce sont les offres des agences. Nous n’avons pas mesuré les résultats de leurs campagnes."
+              }
+            },
+            "Pour comparer les devis, envoie le même épisode et la même demande aux deux équipes. Fais écrire le total avec les frais de départ et les taxes. Barre les lignes qui ne servent pas à ton projet."
+          ]
+        },
+        {
+          "id": "avis",
+          "title": "Comment se faire un avis sur le travail de l’agence ?",
+          "blocks": [
+            "Demande à voir un extrait publié à côté du passage original, avec l’accord du client. Remonte de quelques secondes avant la première phrase. Écoute surtout ce qui a disparu.",
+            {
+              "take": "~~Quand l’anse est encore humide,~~ la tasse peut se fendre au four.",
+              "ok": false,
+              "verdict": "La coupe a supprimé la condition. Liv semble dire que toutes ses tasses risquent de casser."
+            },
+            "Regarde ensuite le clip sans le son. Est-ce qu’on voit l’endroit où l’anse rejoint la tasse ? Montre la publication à quelqu’un qui n’a jamais fait de poterie. Demande « Qu’est-ce que tu vérifierais avant d’enfourner ? » Sa réponse vaut mieux qu’un « joli montage ».",
+            "Si tu tiens l’agence, montre aussi la coupe que tu as écartée. Fais écouter la différence avec et sans « quand ». Pour [trouver des clients](/guides/trouver-des-clients-agence-clipping), tu peux déjà faire cet exercice sur tes propres images."
+          ]
+        },
+        {
+          "id": "devis",
+          "title": "Comment présenter ton devis d’agence de clipping ?",
+          "blocks": [
+            "Reprends la demande de Liv ligne par ligne. Si elle te confie deux démonstrations, elle doit pouvoir compter deux fichiers à la livraison. Voici le passage du devis qui décrit le travail.",
+            {
+              "message": {
+                "title": "Exemple de devis pour l’atelier de Liv",
+                "copy": {
+                  "idle": "Copier le devis",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Demande de Liv. Montrer comment fixer l’anse puis vérifier le séchage. Liv publie elle-même sur son compte TikTok."
+                  },
+                  {
+                    "text": "Livraison le … par lien privé. Deux MP4 verticaux sous-titrés, un par geste. Une série de retouches comprise par fichier."
+                  },
+                  {
+                    "text": "Aucune diffusion sans l’accord écrit de Liv, y compris dans nos exemples de montage."
+                  },
+                  {
+                    "text": "Sont exclus la publication sur les comptes des clippeurs et l’achat de publicité."
+                  },
+                  {
+                    "text": "Total TTC … €. Acompte de … € le …, solde de … € le …, par virement."
+                  }
+                ]
+              }
+            },
+            "Si Liv demande aussi une version sans sous-titres, ajoute une ligne au devis avant de monter. Elle recevra quatre fichiers pour deux démonstrations."
+          ]
+        },
+        {
+          "id": "contrat",
+          "title": "Que doit préciser le contrat de clipping ?",
+          "blocks": [
+            "Mets par écrit ce qui déclenche la facture. Pour Liv, une nouvelle légende sur le même montage ne vaut pas une deuxième démonstration.",
+            {
+              "message": {
+                "title": "À envoyer avant de signer",
+                "copy": {
+                  "idle": "Copier les questions",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Combien de fichiers différents vais-je recevoir, à quelle date et avec combien de retouches ?"
+                  },
+                  {
+                    "text": "Qui valide avant publication ? Sur quels comptes, et jusqu’à quand ?"
+                  },
+                  {
+                    "text": "Si vous facturez des vues, quelle source fait foi, à quelle date et que se passe-t-il si le volume convenu manque ?"
+                  },
+                  {
+                    "text": "Puis-je remonter les clips ou les utiliser en publicité après la campagne ? Qui s’est assuré que les personnes filmées et les auteurs l’autorisent ?"
+                  },
+                  {
+                    "text": "Quel est le prix total, frais et taxes compris ? Quelles sont les échéances et quel mode de paiement acceptez-vous ?"
+                  },
+                  {
+                    "text": "Si vous me cédez des droits, la cession est-elle exclusive ?"
+                  }
+                ]
+              }
+            },
+            {
+              "p": "En cas de cession de droits d’auteur, l’écrit doit identifier les parties et les œuvres, détailler chaque droit cédé et préciser les usages, les supports, la fréquence, le territoire et la durée. Précise aussi le prix, les échéances et le mode de paiement. Indique si la cession est exclusive. Fais distinguer la publication sur ton compte d’une reprise en publicité.",
+              "src": [
+                {
+                  "label": "Service Public, cession de droits d’auteur",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F22667",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "Si tu [crées ton agence](/guides/creer-une-agence-de-clipping#statut), vérifie aussi les droits reçus de tes clippeurs avant de les proposer au client."
+          ]
+        },
+        {
+          "id": "choisir",
+          "title": "Quand peut-on se passer d’une agence ?",
+          "blocks": [
+            "Si tu sais déjà quel passage garder et que tu publies toi-même, commence par monter un extrait. Si seule la coupe te prend trop de temps, [essaie un clippeur](/guides/trouver-un-clippeur#essai).",
+            "Pour trier les explications d’un long entretien, ClipFactory part du lien YouTube public et propose des passages sous-titrés. Il ne recrute personne et ne diffuse pas les clips. À toi de vérifier que la condition sur l’anse est toujours là.",
+            "[Voir comment préparer une fiche par client](/agences)."
+          ]
+        }
+      ],
+      "next": [
+        "creer-une-agence-de-clipping",
+        "trouver-des-clients-agence-clipping"
+      ]
+    },
+    {
+      "slug": "devenir-clippeur",
+      "reader": {
+        "who": "clipper",
+        "query": "devenir clippeur",
+        "leaves": "trois essais privés et un premier message à un créateur"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-30",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Devenir clippeur",
+        "text": "Trois essais à faire chez toi avant de proposer un montage."
+      },
+      "meta": {
+        "title": "Devenir clippeur sur TikTok ou Twitch, le premier mois",
+        "description": "À quel âge commencer, quoi monter sans client et comment écrire à une chaîne ? Un mois de pratique avec trois essais privés et une coupe à tester."
+      },
+      "titleA": "Devenir clippeur",
+      "titleB": "sur TikTok ou Twitch, le premier mois",
+      "lead": "Pour devenir clippeur à 14 ans, commence par monter tes propres vidéos en privé et parle à un parent avant de contacter une chaîne. En France, son accord seul ne suffit pas à cet âge pour accepter un travail.",
+      "demo": {
+        "kind": "cut",
+        "title": "Où couper le live de Coline ?",
+        "label": "Déplace le début et la fin. Coline et son frère Nils sont inventés.",
+        "presetsLabel": "Trois essais",
+        "presets": [
+          {
+            "id": "early",
+            "label": "Trop tôt",
+            "start": 0,
+            "end": 5
+          },
+          {
+            "id": "late",
+            "label": "Trop tard",
+            "start": 3,
+            "end": 7
+          },
+          {
+            "id": "kept",
+            "label": "Ma coupe",
+            "start": 1,
+            "end": 6
+          }
+        ],
+        "inLabel": "Entrée",
+        "outLabel": "Sortie",
+        "of": "sur",
+        "good": "Cette coupe tient.",
+        "firstFrame": "Première image",
+        "lastFrame": "Dernière image",
+        "speakers": {
+          "host": "Coline",
+          "guest": "Nils"
+        },
+        "turns": [
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Bon, je vous explique.",
+                "from": 0,
+                "to": 1.3
+              },
+              {
+                "text": "J’ai cousu ma manche à mon pantalon.",
+                "from": 1.3,
+                "to": 4
+              },
+              {
+                "text": "Je vous montre.",
+                "from": 4,
+                "to": 5
+              }
+            ]
+          },
+          {
+            "who": "guest",
+            "units": [
+              {
+                "text": "Tu peux encore lever le bras ?",
+                "from": 5,
+                "to": 7
+              }
+            ]
+          },
+          {
+            "who": "host",
+            "units": [
+              {
+                "text": "Attends.",
+                "from": 7,
+                "to": 8
+              },
+              {
+                "text": "Ah bah oui.",
+                "from": 8,
+                "to": 9
+              },
+              {
+                "text": "Mais le genou monte avec.",
+                "from": 9,
+                "to": 11
+              },
+              {
+                "text": "Bon, je prends les ciseaux.",
+                "from": 11,
+                "to": 13
+              }
+            ]
+          }
+        ],
+        "entries": [
+          {
+            "to": 0,
+            "ok": false,
+            "text": "Elle annonce une explication. Avance jusqu’à la manche."
+          },
+          {
+            "to": 1,
+            "ok": true,
+            "text": "Tu vois déjà le problème. Reste à savoir si elle peut bouger."
+          },
+          {
+            "to": 2,
+            "ok": false,
+            "text": "Elle va montrer quoi ? Recule d’une phrase."
+          },
+          {
+            "to": 3,
+            "ok": false,
+            "text": "Pourquoi ça l’empêcherait de lever le bras ? Garde la couture."
+          },
+          {
+            "to": 5,
+            "ok": false,
+            "text": "Il manque la question de Nils et la bêtise de Coline."
+          },
+          {
+            "to": 6,
+            "ok": false,
+            "text": "Le genou monte avec quoi ?"
+          },
+          {
+            "to": 7,
+            "ok": false,
+            "text": "Tu arrives quand Coline va tout défaire."
+          }
+        ],
+        "exits": [
+          {
+            "to": 2,
+            "ok": false,
+            "text": "On sait ce qui est cousu. Laisse Coline essayer de bouger."
+          },
+          {
+            "to": 4,
+            "ok": false,
+            "text": "Elle n’a pas encore levé le bras."
+          },
+          {
+            "to": 5,
+            "ok": false,
+            "text": "Le « oui » tout seul laisse le genou hors du clip."
+          },
+          {
+            "to": 6,
+            "ok": true,
+            "text": "Garde le mouvement du genou jusqu’au bout du mot « avec »."
+          },
+          {
+            "to": 7,
+            "ok": false,
+            "text": "Les ciseaux lancent une autre histoire. Sors juste avant."
+          }
+        ]
+      },
+      "sections": [
+        {
+          "id": "age",
+          "title": "À quel âge peut-on devenir clippeur ?",
+          "blocks": [
+            {
+              "p": "Tu peux t’exercer chez toi sans publier ni ouvrir de compte de campagne. En France, un emploi salarié est en principe possible dès 16 ans avec l’autorisation du représentant légal, sauf émancipation. Avant 16 ans, seuls certains cas sont permis. À 14 ans, fais vérifier la proposition par un parent avant de répondre.",
+              "src": [
+                {
+                  "label": "Service Public, âge pour travailler",
+                  "href": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1649",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Si on te demande une facture, un mineur non émancipé ne peut pas ouvrir de micro‑entreprise. Content Rewards est réservé aux majeurs, même avec l’accord des parents. [Lis les règles avec un parent](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans).",
+              "src": [
+                {
+                  "label": "Service Public, entreprise et minorité",
+                  "href": "https://entreprendre.service-public.gouv.fr/vosdroits/F31627",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "Content Rewards, article 2.1",
+                  "href": "https://contentrewards.com/terms",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "exemples",
+          "title": "Quoi monter la première semaine sans client ?",
+          "blocks": [
+            "Rejoue la scène de Coline avec ton téléphone. Pince le tissu de ton pantalon à travers ta manche et lève le bras. Filme la manche et le genou, puis raconte ce qui vient de se passer. Garde tes essais dans un dossier privé. Fais trois clips, chacun pour apprendre un geste différent.",
+            {
+              "lines": [
+                [
+                  "Premier essai, le début",
+                  "Coupe « Bon, je vous explique ». Fais écouter la première phrase à quelqu’un de chez toi. S’il demande « Qu’est-ce que tu as cousu ? », il manque un mot."
+                ],
+                [
+                  "Deuxième essai, le cadre",
+                  "Refais le geste devant le téléphone. Si la manche est visible mais que le genou sort du cadre, recule le téléphone."
+                ],
+                [
+                  "Troisième essai, la fin",
+                  "Coupe une fois sur « oui », une fois sur « avec ». Regarde les deux sans le son. Garde celle où on voit pourquoi ça coince."
+                ]
+              ]
+            },
+            "Pour les boutons du logiciel et les sous-titres, suis [le premier montage pas à pas](/guides/comment-faire-du-clipping#monter)."
+          ]
+        },
+        {
+          "id": "plateformes",
+          "title": "Comment s’entraîner pour Twitch et TikTok ?",
+          "blocks": [
+            "La deuxième semaine, prends un autre enregistrement à toi. Fais comme si la personne qui regarde arrivait en plein live. Écris sur une feuille ce que le tchat savait déjà.",
+            "Dans notre exemple, Nils a vu Coline coudre. Quelqu’un qui tombe sur son TikTok découvre juste une fille qui lève le bras. Remets la phrase du pantalon et retire le titre qui racontait déjà la chute.",
+            "Montre ensuite le clip à un proche qui ne connaît pas la scène. Demande « Qu’est-ce qui a fait lever son genou ? » S’il répond « Je ne sais pas, mais c’est drôle », refais la coupe avant de changer la police."
+          ]
+        },
+        {
+          "id": "contact",
+          "title": "À quel créateur proposer ton premier montage ?",
+          "blocks": [
+            "La troisième semaine, choisis une chaîne que tu suis assez pour citer un passage précis. Cherche son contact professionnel. Si tu es mineur, prépare la demande avec un parent et laisse-le suivre les échanges.",
+            "Commence par demander un avis sur un clip à toi. Tu n’as besoin ni de travailler gratuitement sur sa chaîne ni de donner ton adresse personnelle.",
+            {
+              "message": {
+                "title": "Un premier message pour demander un avis",
+                "copy": {
+                  "idle": "Copier la demande",
+                  "done": "Copié",
+                  "failed": "Copie refusée"
+                },
+                "lines": [
+                  {
+                    "text": "Bonjour, dans votre live de [jour], à [minute], vous montrez [geste]. J’aurais gardé la phrase juste avant, parce que [raison]."
+                  },
+                  {
+                    "text": "Je m’entraîne sur mes propres vidéos. Est-ce que je peux vous envoyer un seul essai en privé ? J’aimerais savoir si la fin se comprend sans le son."
+                  },
+                  {
+                    "text": "[prénom]"
+                  }
+                ]
+              }
+            },
+            {
+              "p": "Si la chaîne te propose ses images, demande par écrit ce que tu peux monter et à qui tu peux le montrer. Une autorisation d’essai privé ne vaut pas accord pour poster. Vérifie aussi les droits sur la musique.",
+              "src": [
+                {
+                  "label": "YouTube, droits sur les images et le son",
+                  "href": "https://support.google.com/youtube/answer/2797449?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "silence",
+          "title": "Que faire si personne ne répond ?",
+          "blocks": [
+            "Le lendemain, laisse le message tranquille. Reprends tes trois clips et demande à un proche lequel il enverrait à quelqu’un. Fais-lui arrêter la vidéo au premier moment où il a envie de passer.",
+            "Si les trois commencent par des explications, remonte le meilleur en commençant par l’accident. À la fin de la semaine, essaie une autre chaîne que tu connais. Regarde son dernier live avant de lui écrire."
+          ]
+        },
+        {
+          "id": "pret",
+          "title": "Comment savoir si tu peux proposer un essai payé ?",
+          "blocks": [
+            "La quatrième semaine, demande à un proche de te donner une consigne sur une autre de tes vidéos. Par exemple « Garde le geste en entier. Ne montre pas le nom sur la boîte. Envoie-moi le clip jeudi. »",
+            {
+              "checks": [
+                "Quelqu’un qui découvre le clip peut raconter la fin.",
+                "Le geste reste visible et aucun nom interdit ne passe, même dans les sous-titres.",
+                "J’ai livré à l’heure et je sais refaire la coupe après une remarque."
+              ]
+            },
+            "Si tu peux le refaire sur une autre histoire, tu as de quoi montrer ton travail. Avant d’accepter une commande, [vérifie dans quel cadre tu peux être rémunéré](/guides/gagner-de-l-argent-avec-le-clipping#moins-de-18-ans).",
+            "Plus tard, sur une longue vidéo YouTube autorisée, ClipFactory peut repérer les passages parlés. Il ne te trouve pas de client. Vérifie toi-même que le genou est dans le cadre.",
+            "[Voir comment relire un clip de campagne](/clippeurs)."
+          ]
+        }
+      ],
+      "next": [
+        "comment-faire-du-clipping",
+        "gagner-de-l-argent-avec-le-clipping"
+      ]
+    },
+    {
+      "slug": "duree-d-un-short-youtube",
+      "reader": {
+        "who": "creator",
+        "query": "durée d’un Short YouTube",
+        "leaves": "le bon mode de mise en ligne et la seconde où arrêter le montage"
+      },
+      "category": "Montage",
+      "publishedIso": "2026-12-30",
+      "updatedIso": "2026-12-30",
+      "card": {
+        "title": "Durée d’un Short YouTube",
+        "text": "Pourquoi le montage s’arrête parfois à une minute et comment garder la chute."
+      },
+      "meta": {
+        "title": "Durée d’un Short YouTube : 3 minutes ou 60 secondes ?",
+        "description": "Trois minutes pour un fichier, une minute dans « Convertir en Short ». Que faire si la chute arrive à 1:02 ou si la musique bloque le Short ?"
+      },
+      "titleA": "Durée d’un Short YouTube :",
+      "titleB": "3 minutes ou 60 secondes ?",
+      "lead": "La durée d’un Short YouTube peut atteindre trois minutes si tu mets en ligne une vidéo verticale ou carrée. Dans l’appli, « Convertir en Short » ne prend que 60 secondes de ta vidéo déjà publiée.",
+      "demo": {
+        "kind": "brief",
+        "title": "Lequel de ces montages peut sortir tel quel ?",
+        "label": "Teste trois scénarios de 1:04 et un export trop long de 3:01. Basile et son puzzle sont inventés.",
+        "takesTitle": "La dernière pièce du puzzle",
+        "briefTitle": "Ce que tu vérifies",
+        "lines": [
+          {
+            "id": "subject",
+            "label": "Fichier",
+            "text": "Carré ou vertical, trois minutes au plus."
+          },
+          {
+            "id": "yes",
+            "label": "Convertir en Short",
+            "text": "Jusqu’à une minute de ta vidéo déjà en ligne."
+          },
+          {
+            "id": "no",
+            "label": "Après une minute",
+            "text": "Vérifie les revendications Content ID."
+          }
+        ],
+        "takes": [
+          {
+            "text": "1:04 · Vertical, via « Convertir en Short »",
+            "line": "yes",
+            "ok": false,
+            "verdict": "La pièce entre à 1:02. La sélection s’arrête avant. Mets en ligne le fichier monté."
+          },
+          {
+            "text": "1:04 · Même fichier vertical, sans revendication, via Studio",
+            "line": "subject",
+            "ok": true,
+            "verdict": "La pièce entre et on voit le puzzle terminé. La minute ne limite pas cet envoi."
+          },
+          {
+            "text": "1:04 · Via Studio, revendication Content ID active",
+            "line": "no",
+            "ok": false,
+            "verdict": "La durée convient, mais la revendication bloque ce Short dans le monde entier."
+          },
+          {
+            "text": "3:01 · Vertical, le puzzle est fini à 2:58",
+            "line": "subject",
+            "ok": false,
+            "verdict": "Retire les trois secondes du générique et vérifie la durée du fichier exporté."
+          }
+        ],
+        "accepted": "Format admis",
+        "refused": "À revoir",
+        "copy": {
+          "idle": "Copier les vérifications",
+          "done": "Copié",
+          "failed": "Copie refusée"
+        },
+        "blank": "Durée du fichier exporté :\nCarré ou vertical :\nDernier geste utile à :\nMode de mise en ligne :\nDurée de musique autorisée :\nRevendication active :"
+      },
+      "sections": [
+        {
+          "id": "maximum",
+          "title": "Quelle est la durée maximale d’un Short YouTube ?",
+          "blocks": [
+            {
+              "p": "Trois minutes pile, générique compris. Tu peux envoyer le fichier depuis YouTube Studio ou l’appli YouTube. Vérifie la durée du fichier que tu envoies, surtout si tu as ajouté un écran de fin après le montage.",
+              "src": [
+                {
+                  "label": "YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "grid": {
+                "caption": "Quatre exemples de fichiers et leur classement selon les règles YouTube du 30 décembre 2026, sur une chaîne standard sans revendication.",
+                "cards": "rows",
+                "columns": [
+                  {
+                    "name": "Format"
+                  },
+                  {
+                    "name": "Classement"
+                  }
+                ],
+                "rows": [
+                  {
+                    "label": "0:45",
+                    "cells": [
+                      "Horizontal",
+                      "Vidéo classique"
+                    ]
+                  },
+                  {
+                    "label": "1:04",
+                    "cells": [
+                      "Vertical",
+                      "Short"
+                    ]
+                  },
+                  {
+                    "label": "3:00",
+                    "cells": [
+                      "Carré",
+                      "Short"
+                    ]
+                  },
+                  {
+                    "label": "3:01",
+                    "cells": [
+                      "Vertical",
+                      "Vidéo classique"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "minute",
+          "title": "Pourquoi YouTube me limite à 60 secondes ?",
+          "blocks": [
+            {
+              "p": "Si tu as ouvert une vidéo de ta chaîne puis touché « Remix » et « Convertir en Short », tu règles la durée de la sélection. Elle s’arrête à une minute. Pour garder les quatre secondes qui suivent, monte le passage à part et mets le fichier vertical en ligne depuis Studio.",
+              "src": [
+                {
+                  "label": "YouTube, convertir sa vidéo en Short",
+                  "href": "https://support.google.com/youtube/answer/12836917?hl=fr",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            "Dans le montage de 1:04, Basile montre une pièce de puzzle qui ne rentre nulle part. À 0:59, il la retourne. À 1:02, elle rentre. Il a le choix.",
+            {
+              "answers": {
+                "head": [
+                  "Il veut",
+                  "Il change",
+                  "Ce qui reste"
+                ],
+                "rows": [
+                  {
+                    "said": "Rester dans Remix",
+                    "reply": "Il commence quatre secondes plus tard, après le bonjour.",
+                    "todo": "Une minute, avec la pièce à sa place.",
+                    "ok": true
+                  },
+                  {
+                    "said": "Garder le début et la fin",
+                    "reply": "Il envoie le montage de 1:04 dans Studio.",
+                    "todo": "La consigne et le dernier geste.",
+                    "ok": true
+                  },
+                  {
+                    "said": "Couper à 1:00 sans déplacer le début",
+                    "reply": "Il perd la dernière manipulation.",
+                    "todo": "On attend encore la réponse.",
+                    "ok": false
+                  }
+                ]
+              }
+            },
+            "Pour retrouver le bouton sur ta propre vidéo, suis [les étapes dans l’appli YouTube](/guides/transformer-une-video-youtube-en-shorts#youtube)."
+          ]
+        },
+        {
+          "id": "musique",
+          "title": "Pourquoi mon Short de plus d’une minute est-il bloqué ?",
+          "blocks": [
+            {
+              "p": "Au-delà d’une minute, une revendication Content ID active suffit à bloquer le Short dans le monde entier, même si elle est manuelle. Vérifie quelle partie est visée. Retire le contenu concerné ou conteste la revendication si elle est erronée. Raccourcir la vidéo ne te donne aucun droit sur le morceau.",
+              "src": [
+                {
+                  "label": "YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, musique et revendications",
+                  "href": "https://support.google.com/youtube/answer/13053317?hl=fr",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, droits d’auteur",
+                  "href": "https://support.google.com/youtube/answer/2797449?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            },
+            {
+              "p": "Sur une chaîne standard, la plupart des titres de la bibliothèque Shorts peuvent accompagner jusqu’à 90 secondes d’un Short de trois minutes. Certains s’arrêtent à 60 ou 30 secondes. Pour le puzzle, coupe la musique avant le dernier geste. On entendra la pièce se mettre en place.",
+              "src": [
+                {
+                  "label": "YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "date",
+          "title": "Pourquoi mon ancienne vidéo verticale reste-t-elle une vidéo classique ?",
+          "blocks": [
+            {
+              "p": "Regarde sa date de mise en ligne. Pour les formats de plus d’une minute et jusqu’à trois minutes, YouTube applique la nouvelle limite depuis le 15 octobre 2024 sur les chaînes standard. Pour les chaînes d’artiste officielles ou liées à un propriétaire de contenu musical, la date est le 8 décembre 2025.",
+              "src": [
+                {
+                  "label": "YouTube, Shorts de trois minutes",
+                  "href": "https://support.google.com/youtube/answer/15424877?hl=fr",
+                  "read": "2026-12-30"
+                },
+                {
+                  "label": "YouTube, musique et revendications",
+                  "href": "https://support.google.com/youtube/answer/13053317?hl=fr",
+                  "read": "2026-12-30"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "fin",
+          "title": "Quelle durée viser quand tu montes un Short ?",
+          "blocks": [
+            "Arrête-toi à la première image où on comprend la réponse. Pour le puzzle, garde juste assez de temps pour qu’on voie que les bords se rejoignent. Le « voilà, merci à tous » peut partir.",
+            "Si la réponse est parlée, ClipFactory peut repérer la phrase dans une longue vidéo YouTube. Il ne règle pas les revendications sur la musique. Pour juger la coupe, [regarde où ton public quitte le clip](/guides/pourquoi-mon-clip-ne-perce-pas#courbe).",
+            "[Voir comment choisir les extraits de ma chaîne](/)."
+          ]
+        }
+      ],
+      "next": [
+        "transformer-une-video-youtube-en-shorts",
+        "clip-live-youtube"
       ]
     }
   ]

@@ -1,47 +1,51 @@
-# Admin dashboard
+# The page of the person who runs ClipFactory
 
-> Operator dashboard for ClipFactory. Hidden behind `profiles.is_admin = true`.
+`/app/admin`, in the app, under the name « Mon SaaS » in the menu. Only an account with
+`profiles.is_admin = true` has it. It answers one question: where do people stop, between signing up
+and paying?
 
 ## Who has access
 
-- Signing up never makes anybody an administrator: `is_admin` is given by hand, in the database.
-- To promote a user, run:
-  ```sql
-  update public.profiles set is_admin = true where email = 'someone@example.com';
-  ```
-- 2FA on Supabase is **required** before opening the dashboard to additional admins (see security audit L6).
+Signing up never makes anybody an administrator. It is given by hand, in the database, and the
+address of the account stays out of this repository:
 
-## Routes (Next.js)
+```sql
+update public.profiles set is_admin = true where email = 'someone@example.com';
+```
 
-| Route | What it shows |
+2FA on Supabase is **required** before giving it to a second person (security audit L6).
+
+Two checks: the page is not found for anybody else (`account.admin`), and the API asks the database
+again on every request (`admin_required`, 403). The first one is a courtesy, the second one the lock.
+
+## What it shows
+
+| Part | Where it comes from |
 | --- | --- |
-| `/admin` | Overview cards: MRR, active subs, users total/new30d, jobs running/failed30d, clips lifetime, fallback usage, credits outstanding. |
-| `/admin/users` | All users with plan, sub status, credit balance, job count, join date, admin flag. Paginated `?limit=&offset=`. |
-| `/admin/jobs` | All jobs with filter `?status=`. Shows user email, source URL, status badge, current step, duration, credits charged, cost €, fallback flag, error code. |
-| `/admin/finance` | Monthly P&L: revenue minus broken-down costs (transcription, video map, deep vision, text LLM), gross margin, storage usage, completed/failed counts. |
+| The machine has stopped | a video that waits for 30 minutes while none is being made, or one that takes 2 hours |
+| Waiting for your answer | `problem_reports` still `new` or `working`, and the people whose last video failed in the last 14 days |
+| Where people stop | the rows of each person: signed up, sent a video, got a clip, kept a version, pays |
+| Money | `subscriptions` × `plan_definitions.price_eur_cents`; `total_cost_estimate_cents` of this month's videos and `prospect_letters.cost_usd` (dollars, an estimate) |
+| People, videos | the 100 and the 20 most recent |
 
-## Gating layers
+- A version is kept when it was chosen, when the clip was said good, or when its file was taken. A clip
+  refused afterwards is not kept.
+- « Préviens-moi quand Starter ouvre » is sent as a report by the button of a plan: it counts as
+  somebody who waits for a plan, never as a problem.
+- Administrators are counted nowhere, except in what the machines cost: that is paid all the same.
+- The visits of the site are not in it: PostHog has them.
 
-The dashboard is locked by **two** independent checks:
+A number opens on the people behind it, and « Écrire » opens a letter already begun in the mail app:
+nothing leaves without being read and sent by hand.
 
-1. **Middleware** (`apps/web/middleware.ts`) — redirects unauthenticated requests on `/admin/*` to `/login?next=...`.
-2. **Layout server check** (`apps/web/app/admin/layout.tsx`) — server-side Supabase query on `profiles.is_admin`; non-admin users get redirected to `/app`.
-3. **API dep** (`apps/api/app/auth.py::admin_required`) — every `/admin/*` endpoint also verifies `is_admin` on each request. A non-admin user who bypasses the UI still gets `403 admin_required`.
+« C'est réglé » is the only thing the page writes: the `status` of a report, or for a video that
+failed an event of the administrator, `failed_video_settled`. `ops/reports.py` reads the same reports
+from a terminal, with the screen and the browser they came from.
 
-## Backend endpoints
+## By hand, in the database
 
-See `docs/api-contract.md` section "Admin". Implemented in `apps/api/app/routers/admin.py`. All responses are aggregated; **no row-level mutation** in V1 (admin actions like manual refund / ban are V2).
-
-## Data sources
-
-- **Overview / users / jobs**: read directly from `profiles`, `subscriptions`, `jobs`, `credit_ledger`, `clips`.
-- **Finance**: combines `jobs.{transcription_cost_cents, video_map_cost_cents, deep_vision_cost_cents, total_cost_estimate_cents}` with `subscriptions.current_period_start × plan_definitions.price_eur_cents`. Numbers are estimates — wire to real provider invoices in V2.
-
-## Limits and known gaps (V1 → V2)
-
-- No edit / write actions yet. To refund credits, `insert into credit_ledger (..., reason = 'manual_adjustment')` via SQL editor, `delta` in clips.
-- No banning. To suspend a user, cancel their subscription in Stripe + revoke remaining credits via ledger entry.
-- Deleting an account: cancel its subscription in Stripe first, **immediately** (not at the period end), wait until it reads `canceled` here, then delete the user in Supabase. The database refuses to delete an account, or a `subscriptions` row, that Stripe could still charge (`trg_subscriptions_keep_live`).
-- No real-time refresh. Pages are server-rendered; refresh to see new data. (V2: SWR + `?live=1`.)
-- No drill-down on individual job (`/admin/jobs/:id`) yet — for now click into the user's regular `/app/jobs/:id` view as the same user (requires impersonation, V2).
-- No audit log of admin actions. To add before scaling the admin team.
+- Give clips: `insert into credit_ledger (user_id, delta, reason) values (…, …, 'manual_adjustment')`.
+- Suspend somebody: cancel their subscription in Stripe, then take back the clips that are left.
+- Delete an account: cancel its subscription in Stripe first, **immediately** (not at the period end),
+  wait until it reads `canceled` here, then delete the user in Supabase. The database refuses to delete
+  an account, or a `subscriptions` row, that Stripe could still charge (`trg_subscriptions_keep_live`).
