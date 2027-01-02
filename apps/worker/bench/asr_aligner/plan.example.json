@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "output": ".briefs",
+    "budget_usd": "1.00",
+    "aligner_device": "cpu",
+    "sample_size": 200,
+    "sample_seed": 20261221,
+    "onset_min_engines": 2,
+    "onset_max_anchor_spread_seconds": 0.4
+  },
+  "models": [
+    "openai/whisper-large-v3",
+    "cohere/transcribe-2",
+    "mistralai/voxtral-small-transcribe-3-0",
+    "nvidia/parakeet-tdt-0.6b-v3"
+  ],
+  "request_granularities": {
+    "mistralai/voxtral-small-transcribe-3-0": ["segment"]
+  },
+  "sources": [
+    {"id": "fr_a", "path": "/path/to/french-a.mp4", "language": "fr", "start": 0, "seconds": 300},
+    {"id": "fr_b", "path": "/path/to/french-b.mp4", "language": "fr", "start": 0, "seconds": 300},
+    {"id": "en_a", "path": "/path/to/english-a.mp4", "language": "en", "start": 0, "seconds": 300}
+  ]
+}
