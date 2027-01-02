@@ -142,6 +142,62 @@ async def test_deleting_an_account_opens_no_place(db_pool):
     await refused(db_pool, await newcomer(db_pool, "third"))
 
 
+async def test_one_domain_does_not_take_the_places_of_everybody(db_pool, places):
+    places.trial_videos_per_day = 25
+
+    async def trial(address):
+        return await submit(db_pool, await new_account(db_pool, address))
+
+    for name in "abc":
+        await trial(f"{name}@Nolwa.Tests.clipsfactory.app")
+    with pytest.raises(jobs.JobError) as refusal:
+        await trial("d@nolwa.tests.clipsfactory.app")
+    assert refusal.value.code == "trials_full"
+    assert refusal.value.retry_at - datetime.now(UTC) > timedelta(hours=23)
+    await trial("d@autre-nolwa.fr")
+    for name in "efghi":
+        await trial(f"{name}@gmail.com")
+        await trial(f"{name}@yahoo.co.uk")
+
+
+@pytest.mark.parametrize("bought", ["studio-nolwa.fr", "studio-nolwa.co.uk"])
+async def test_a_name_before_the_domain_is_the_same_domain(db_pool, places, bought):
+    places.trial_videos_per_day = 25
+    for before in ("a", "gmail", "x.y"):
+        await submit(db_pool, await new_account(db_pool, f"me@{before}.{bought}"))
+    await refused(db_pool, await new_account(db_pool, f"me@{bought}"))
+    await submit(db_pool, await new_account(db_pool, f"me@other-{bought}"))
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [("failed", "provider_unavailable"), ("failed", "video_too_long"), ("canceled", None)],
+)
+async def test_what_gives_a_place_back_gives_it_back_to_its_domain(db_pool, places, status, code):
+    places.trial_videos_per_day = 25
+    for name in "abcd":
+        await sent(db_pool, name, status=status, code=code)
+    assert await submit(db_pool, await newcomer(db_pool, "e"))
+
+
+async def test_nobody_is_refused_for_their_own_tries(db_pool, places):
+    """Their trial has its own count; the domain counts the others."""
+    places.trial_videos_per_day = 25
+    account = await newcomer(db_pool, "a")
+    for _ in range(3):
+        async with db_pool.acquire() as conn:
+            row = await conn.fetchval(
+                """insert into jobs (user_id, source_url, target_clip_count, credits_estimated,
+                                     status, error_code, finished_at)
+                   values ($1, 'https://youtu.be/test', 1, 1, 'failed', 'no_speech',
+                           now() - interval '2 days') returning id""",
+                account[0],
+            )
+            await conn.execute("insert into trial_videos (job_id) values ($1)", row)
+    async with db_pool.acquire() as conn:
+        await jobs.refuse_when_the_day_of_trials_is_full(conn, account[0])
+
+
 async def test_two_trials_sent_together_do_not_share_the_last_place(db_pool):
     """Both have to be waiting for their turn to count, or the last place could be given twice."""
     await sent(db_pool, "first", hours_ago=1)

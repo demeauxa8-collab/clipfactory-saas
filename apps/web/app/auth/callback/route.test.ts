@@ -10,16 +10,30 @@ const auth = {
 mock.module("@/lib/supabase/server", {
   namedExports: { createSupabaseServerClient: async () => ({ auth }) },
 });
-const { GET, HEAD } = await import("./route");
+const { GET, HEAD, POST } = await import("./route");
 
 const SITE = "https://www.example.com";
 const PAGE = "/app/campaigns/new";
 const ASKED_FROM = encodeURIComponent(`${SITE}/auth/callback?next=${encodeURIComponent(PAGE)}`);
 const EMAIL_LINK = `/auth/callback?token_hash=pkce_1f&next=${ASKED_FROM}`;
 
-async function open(address: string) {
-  const response = await GET(new NextRequest(`${SITE}${address}`));
+const ASKED = "cf_link_asked=1";
+
+/** In the browser that asked for a link, unless it says otherwise. */
+async function open(address: string, cookie = ASKED) {
+  const response = await GET(new NextRequest(`${SITE}${address}`, { headers: { cookie } }));
   assert.equal(response.status, 307);
+  return response.headers.get("location")?.replace(SITE, "");
+}
+
+/** The button of the sign-in page, or whoever imitates it. */
+async function click(cookie: string, origin: string | null = SITE) {
+  const headers = new Headers({ cookie, host: new URL(SITE).host });
+  if (origin) headers.set("origin", origin);
+  const response = await POST(
+    new NextRequest(`${SITE}/auth/callback?next=${encodeURIComponent(PAGE)}`, { method: "POST", headers }),
+  );
+  assert.equal(response.status, 303);
   return response.headers.get("location")?.replace(SITE, "");
 }
 const calls = (method: { mock: { calls: { arguments: unknown[] }[] } }) =>
@@ -89,4 +103,39 @@ test("any other failure does not blame the link", async () => {
 test("a mail scanner that asks for the headers leaves the link unused", () => {
   assert.equal(HEAD().status, 200);
   assert.deepEqual(calls(auth.verifyOtp), []);
+});
+
+test("a link opened where nobody asked for one signs nobody in before a click", async () => {
+  const response = await GET(new NextRequest(`${SITE}${EMAIL_LINK}`));
+  assert.equal(response.headers.get("location"), `${SITE}/login?link=opened&next=${encodeURIComponent(PAGE)}`);
+  assert.deepEqual(calls(auth.verifyOtp), []);
+  const kept = response.headers.get("set-cookie") ?? "";
+  for (const part of ["cf_link_opened=pkce_1f", "Path=/auth/callback", "HttpOnly", "Secure", "SameSite=lax"]) {
+    assert.ok(kept.includes(part), part);
+  }
+
+  assert.equal(await click("cf_link_opened=pkce_1f"), PAGE);
+  assert.deepEqual(calls(auth.verifyOtp), [[{ type: "email", token_hash: "pkce_1f" }]]);
+});
+
+test("the click counts only from our own page, and with a link", async () => {
+  const failed = `/login?error=auth_callback_failed&next=${encodeURIComponent(PAGE)}`;
+  for (const origin of ["https://evil.example", "null", null]) {
+    assert.equal(await click("cf_link_opened=pkce_1f", origin), failed);
+  }
+  assert.equal(await click(""), failed);
+  assert.deepEqual(calls(auth.verifyOtp), []);
+});
+
+test("an old link that fails leaves the browser ready for the one it asked for since", async () => {
+  auth.verifyOtp.mock.mockImplementation(async () => ({ error: { code: "otp_expired" } }));
+  const response = await GET(new NextRequest(`${SITE}${EMAIL_LINK}`, { headers: { cookie: ASKED } }));
+  assert.equal(response.headers.get("set-cookie"), null);
+});
+
+test("what a browser asked for serves once, whichever way it signs in", async () => {
+  for (const address of [EMAIL_LINK, "/auth/callback?code=c"]) {
+    const response = await GET(new NextRequest(`${SITE}${address}`, { headers: { cookie: ASKED } }));
+    assert.match(response.headers.get("set-cookie") ?? "", /cf_link_asked=;[^,]*Max-Age=0/);
+  }
 });

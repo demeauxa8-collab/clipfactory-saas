@@ -84,7 +84,7 @@ RUNNING_SQL = """
 """
 SENT_TODAY_SQL = """
     select count(*)::int from analytics_events
-     where event_name = $1
+     where event_name = $1 and source = 'worker'
        and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'
 """
 
@@ -153,6 +153,7 @@ WORDS = {
             "download_failed": "La vidéo n'a pas pu être récupérée.",
             "source_blocked": "On n'a pas réussi à récupérer la vidéo.",
             "probe_failed": "La vidéo n'a pas pu être lue.",
+            "video_too_heavy": "Cette vidéo demande trop d'analyse.",
             "render_qc_failed": "Le montage n'a pas passé nos contrôles de qualité.",
             "provider_unavailable": "Notre service d'analyse était en panne.",
             "network_unavailable": "Notre connexion a été coupée.",
@@ -189,6 +190,7 @@ WORDS = {
             "download_failed": "The video could not be fetched.",
             "source_blocked": "We could not fetch the video.",
             "probe_failed": "The video could not be read.",
+            "video_too_heavy": "This video takes too much analysis.",
             "render_qc_failed": "The edit did not pass our quality checks.",
             "provider_unavailable": "Our analysis service was down.",
             "network_unavailable": "Our connection was cut.",

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import suppress
 from typing import Any
 
 import asyncpg
@@ -19,6 +20,17 @@ from .settings import get_settings
 log = structlog.get_logger()
 
 _background: set[asyncio.Task[Any]] = set()
+
+FORGET_EVERY_SECONDS = 86_400.0
+# The pages somebody opened. What they did there stays, and so does the link that brought them.
+FORGET_SQL = """
+    delete from analytics_events where id in (
+      select id from analytics_events
+       where source = 'web' and event_name = 'pageview' and not properties ? 'de'
+         and created_at < now() - $1 * interval '1 day'
+       order by created_at limit $2)
+"""
+AT_ONCE = 5000  # lines of one delete: nobody waits behind it
 
 
 def fire_and_forget(coro: Any) -> None:
@@ -59,6 +71,28 @@ async def track(
             distinct_id=user_id,
             properties={**props, "source": "worker"},
         )
+
+
+async def forget_old_visits(pool: asyncpg.Pool, days: int) -> int:
+    """Lines taken away: what a browser told more than ``days`` ago."""
+    gone = 0
+    while True:
+        async with pool.acquire() as conn:
+            lines = int((await conn.execute(FORGET_SQL, days, AT_ONCE)).split()[-1])
+        gone += lines
+        if lines < AT_ONCE:
+            return gone
+
+
+async def keep_forgetting(pool: asyncpg.Pool, days: int, stop: asyncio.Event) -> None:
+    """Once a day, beside the videos. It never stops one."""
+    while not stop.is_set():
+        try:
+            log.info("analytics.forgotten", lines=await forget_old_visits(pool, days))
+        except Exception as exc:
+            log.warning("analytics.not_forgotten", error_type=type(exc).__name__)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), FORGET_EVERY_SECONDS)
 
 
 async def _forward_posthog(

@@ -273,7 +273,7 @@ async def test_a_whole_visit_asks_every_route_and_none_fails(
                 "films": 1}
         assert (await ask(customer, "POST", f"/clips/{clip}/feedback", 201, json={
             "kind": "good"}))["clip_id"] == clip
-        assert await ask(customer, "POST", "/events", json={"event": "clip_play"}) == {"ok": True}
+        assert await ask(customer, "POST", "/events", json={"event": "pageview"}) == {"ok": True}
         assert await ask(customer, "POST", "/reports", 201, json={
             "message": "The sound is late", "page": f"/app/jobs/{video}", "clip_id": clip,
             "seen": {"width": 390, "height": 844, "locale": "fr"}}) == {"received": True}

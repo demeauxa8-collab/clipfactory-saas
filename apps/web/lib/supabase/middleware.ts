@@ -57,7 +57,6 @@ async function getUserOrNull(
 export async function updateSession(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isProtected = path === "/app" || path.startsWith("/app/");
-  const isAuthRoute = path === "/login" || path === "/auth/callback";
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -122,7 +121,9 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (user && isAuthRoute && path === "/login") {
+  // A link opened from an e-mail is a question to answer, whoever is signed in here.
+  const linkOpened = request.nextUrl.searchParams.get("link") === "opened";
+  if (user && path === "/login" && !linkOpened) {
     const query = request.nextUrl.searchParams;
     return NextResponse.redirect(
       new URL(

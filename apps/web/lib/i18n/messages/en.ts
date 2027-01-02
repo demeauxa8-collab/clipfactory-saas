@@ -1139,6 +1139,14 @@ export const en: Messages = {
       resendIn: "Send the link again in {seconds} s",
       change: "Use another address",
     },
+    opened: {
+      title: "Did you ask for this link?",
+      body: "It opens the account of whoever asked for it. If somebody else sent it to you, stop here.",
+      go: "Yes, sign me in",
+      notMe: "No, use my own address",
+      already: "You are already signed in as {email}. If you go on, you move to the account of whoever asked for this link.",
+      stay: "No, stay on my account",
+    },
     linkExpired: {
       title: "This link no longer works.",
       body: "It can be used once, within an hour. Give us your email again and we'll send you a new one.",
@@ -1191,6 +1199,8 @@ export const en: Messages = {
     codes: {
       no_active_subscription: "You need an active plan to start a video.",
       insufficient_credits: "You have used all your clips. The next ones come with your next payment.",
+      too_many_videos: "You have sent many videos in one day. You can start another one on {when}.",
+      too_many_campaigns: "You have opened as many campaigns as one account can have. Write to us to open more.",
       too_many_empty_videos: "Your last videos gave no clip. You can start another one on {when}.",
       trial_used: "Your trial video has already been used.",
       trials_full:
@@ -1246,6 +1256,10 @@ export const en: Messages = {
     no_clips_selected: {
       title: "No moment strong enough in this video.",
       body: "We would rather deliver nothing than a weak clip. Nothing was counted: try a video where more happens.",
+    },
+    video_too_heavy: {
+      title: "This video takes too much analysis.",
+      body: "We stopped before the end, and nothing was counted. Try a shorter video, or write to us at {email}.",
     },
     render_qc_failed: {
       title: "The edit did not pass our quality checks.",

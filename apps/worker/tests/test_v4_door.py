@@ -181,6 +181,48 @@ def test_a_question_that_alone_gets_no_answer_is_left_out(open_door, others, lef
     assert (len(provider.asked), others.asked) == (tries, 1)
 
 
+def test_a_video_stops_at_what_one_may_cost(open_door, ctx, monkeypatch):
+    """For good: it is neither an outage, which would put it back in the queue, nor a question
+    that the editor may do without. What it paid stays known."""
+    monkeypatch.setattr(doors, "MOST_USD", 0.05)
+    provider = Provider()
+    door = open_door(provider)
+    for clip in "abc":
+        ask(door, text=clip)
+    with pytest.raises(doors.Spent) as stopped:
+        ask(door, text="d")
+    assert ask(open_door(provider), text="a") == {"n": 1}, "what is paid for is still read"
+    assert len(provider.asked) == 3
+    assert not provider_unavailable(stopped.value) and not isinstance(stopped.value, ProviderError)
+    assert ctx.analysis_cost_usd >= 0.06
+
+
+def test_what_was_asked_with_the_last_dollar_is_counted(open_door, ctx, monkeypatch):
+    """Its answer comes after the limit is met, and it is billed all the same."""
+    monkeypatch.setattr(doors, "MOST_USD", 0.02)
+
+    class Slow(Provider):
+        async def think_json(self, **question):
+            answer = await super().think_json(**question)
+            await asyncio.sleep(0.01 * len(self.asked))
+            return answer
+
+    provider = Slow()
+    door = open_door(provider)
+
+    async def clip(text, later=0.0):
+        await asyncio.sleep(later)
+        return await door.editor(run.CUT, "the rules", text, "1a")
+
+    async def all_at_once():
+        await together(clip("a"), clip("b"), clip("c"), clip("d", later=0.02))
+
+    with pytest.raises(doors.Spent):
+        asyncio.run(all_at_once())
+    assert len(provider.asked) == 3
+    assert ctx.analysis_cost_usd == pytest.approx(0.06)
+
+
 def test_an_unpaid_bill_is_never_a_question_left_out(open_door, others):
     """The few words of the other question may still be within what the account can pay."""
     others.answered = True

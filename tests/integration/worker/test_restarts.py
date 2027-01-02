@@ -12,6 +12,7 @@ from app.pipeline import job_state, runner
 from app.pipeline.ffmpeg import FFmpegError, YtDlpError
 from app.pipeline.job_state import claim_job, reserve_clips
 from app.pipeline.transcribe import TranscriptionHTTPError
+from app.pipeline.v4 import door
 from test_runner_delivery import new_job, offline_pipeline  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
@@ -249,6 +250,42 @@ async def test_what_would_fail_again_fails_at_once(
     assert await runner.run_job(db_pool, job_id) == code
     job, balance, _ = await video(db_pool, job_id)
     assert (job["status"], job["error_code"], balance) == ("failed", code, 10)
+
+
+async def test_what_a_video_cost_is_known_even_when_it_gave_nothing(
+    db_pool, account, offline_pipeline, monkeypatch  # noqa: F811
+):
+    """The bill of the month counts it, and a restart never makes it smaller."""
+    async def stops(error, usd):
+        async def path(*, ctx, **_others):
+            ctx.analysis_cost_usd = usd
+            raise error
+
+        monkeypatch.setattr(runner, "_run_simple_path", path)
+        await runner.run_job(db_pool, job_id)
+        job, _, _ = await video(db_pool, job_id)
+        return job["status"], job["total_cost_estimate_cents"]
+
+    monkeypatch.setattr(runner, "provider_answers", AsyncMock(return_value=True))
+    job_id = await new_job(db_pool, account)
+    status, listened = await stops(TranscriptionHTTPError(503), 0)
+    assert status == "queued"
+    status, cents = await stops(TranscriptionHTTPError(503), 2.5)
+    assert (status, cents) == ("queued", (listened or 0) + 250)
+    assert await stops(KeyError("a bug"), 1.0) == ("failed", cents)
+
+
+async def test_a_video_at_its_limit_ends_there_and_costs_its_owner_nothing(
+    db_pool, account, offline_pipeline, monkeypatch  # noqa: F811
+):
+    """Put back in the queue, or sent again as the page would say, it would start a new bill."""
+    monkeypatch.setattr(runner, "_run_simple_path", AsyncMock(side_effect=door.Spent("cut: 12 $")))
+    job_id = await new_job(db_pool, account)
+    assert await runner.run_job(db_pool, job_id) == "video_too_heavy"
+    job, balance, clips = await video(db_pool, job_id)
+    assert (job["status"], job["error_code"], job["retry_count"]) == ("failed", "video_too_heavy", 0)
+    assert (balance, list(clips)) == (10, [])
+    assert "$" not in job["error_message"]
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from ..auth import CurrentUser, current_user
 from ..db import get_pool
@@ -26,9 +26,15 @@ async def create_campaign(
 ) -> Campaign:
     pool = get_pool()
     async with pool.acquire() as conn:
-        campaign = await campaigns_svc.create_campaign(
-            conn, user_id=user.user_id, payload=payload
-        )
+        try:
+            campaign = await campaigns_svc.create_campaign(
+                conn, user_id=user.user_id, payload=payload
+            )
+        except campaigns_svc.TooManyCampaigns as exc:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                {"code": "too_many_campaigns", "message": "This account has too many campaigns."},
+            ) from exc
     analytics.fire_and_forget(
         analytics.track_with_pool(
             pool,

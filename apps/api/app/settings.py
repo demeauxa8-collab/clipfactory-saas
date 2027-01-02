@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # Videos of free trials taken in 24 hours, for the whole product. 0: no trial.
     trial_videos_per_day: int = 25
 
+    # Campaigns that one account may open, for good: nothing takes one away yet.
+    campaigns_per_account: int = 500
+
     # Whose clips can have a word put right (services/corrections.py): nobody's when empty,
     # "everyone", or account ids separated by commas. The same value as the worker and the site.
     corrections_for: str = ""

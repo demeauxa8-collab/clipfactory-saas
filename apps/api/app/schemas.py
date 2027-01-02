@@ -143,8 +143,20 @@ def _at_most(letters: int) -> AfterValidator:
     return AfterValidator(short)
 
 
-# The form of the site takes 400 letters for the first list and 2,000 for the second.
-FreeList = Annotated[list[str], _at_most(8000)]
+def _as_typed(letters: int) -> AfterValidator:
+    """For a list typed in one field: as long as what the field takes, its separators counted."""
+
+    def short(said: list[str]) -> list[str]:
+        if sum(len(one) + 1 for one in said) > letters + 1:
+            raise ValueError(f"{letters} letters at most")
+        return said
+
+    return AfterValidator(short)
+
+
+# What the two fields of the form take.
+AvoidTopics = Annotated[list[str], _as_typed(400)]
+ExampleHooks = Annotated[list[str], _as_typed(2000)]
 
 
 class CampaignCreate(Written):
@@ -153,8 +165,8 @@ class CampaignCreate(Written):
     niche: str = Field(default="", max_length=120)
     tone: str = Field(default="", max_length=120)
     goal: str = Field(default="", max_length=400)
-    avoid_topics: FreeList = Field(default_factory=list)
-    example_hooks: FreeList = Field(default_factory=list)
+    avoid_topics: AvoidTopics = Field(default_factory=list)
+    example_hooks: ExampleHooks = Field(default_factory=list)
 
 
 class Campaign(BaseModel):
@@ -218,12 +230,6 @@ class JobOut(BaseModel):
     error_message: str | None = None
     failed_step: str | None = None
     retry_count: int = 0
-    transcription_cost_cents: int | None = None
-    analysis_tokens: int | None = None
-    vision_frames_count: int | None = None
-    render_seconds: int | None = None
-    storage_bytes: int | None = None
-    total_cost_estimate_cents: int | None = None
     queued_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -599,12 +605,35 @@ class BillingSyncResponse(BaseModel):
 # =============================================================
 
 
+# What the site tells (`track` in apps/web). The other events are ours to write, never a browser's.
+SiteEvent = Literal[
+    "app_error",
+    "client_error",
+    "clip_download_clicked",
+    "clip_refused",
+    "clip_version_kept",
+    "job_submit_clicked",
+    "login_attempt",
+    "pageview",
+    "prospect_added",
+    "upgrade_clicked",
+]
+
+
+def _beginning(value: object) -> object:
+    """An address is cut, not refused: the visit counts, whatever the page before it was called."""
+    return value[:300] if isinstance(value, str) else value
+
+
+Address = Annotated[str | None, BeforeValidator(_beginning)]
+
+
 class EventIn(BaseModel):
-    event: str = Field(min_length=1, max_length=120)
+    event: SiteEvent
     # The longest of the site, an error, has less than a thousand letters.
-    properties: Annotated[dict[str, object], _at_most(4000)] = Field(default_factory=dict)
-    path: str | None = Field(default=None, max_length=2048)
-    referrer: str | None = Field(default=None, max_length=2048)
+    properties: Annotated[dict[str, object], _at_most(1500)] = Field(default_factory=dict)
+    path: Address = None
+    referrer: Address = None
     session_id: str | None = Field(default=None, max_length=120)
     anon_id: str | None = Field(default=None, max_length=120)
 

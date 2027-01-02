@@ -416,8 +416,8 @@
     "eyebrow": "Légal",
     "titleA": "Politique de",
     "titleB": "confidentialité",
-    "updated": "Dernière mise à jour : 1er janvier 2027",
-    "updatedIso": "2027-01-01",
+    "updated": "Dernière mise à jour : 2 janvier 2027",
+    "updatedIso": "2027-01-02",
     "tocLabel": "Sommaire",
     "sections": [
       {
@@ -659,6 +659,11 @@
                   "Cookie de la page de connexion (« cf_last_sign_in »)",
                   "Te rappeler comment tu t’es connecté la dernière fois : Google ou lien par e-mail, jamais ton adresse.",
                   "Un an"
+                ],
+                [
+                  "Cookies du lien de connexion (« cf_link_asked » et « cf_link_opened »)",
+                  "Reconnaître le navigateur qui a demandé le lien, et vérifier avec toi un lien ouvert ailleurs.",
+                  "Une heure au plus"
                 ]
               ]
             }

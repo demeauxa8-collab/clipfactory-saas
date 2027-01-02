@@ -419,8 +419,8 @@
     "eyebrow": "Legal",
     "titleA": "Privacy policy",
     "titleB": "",
-    "updated": "Last updated: 1 January 2027",
-    "updatedIso": "2027-01-01",
+    "updated": "Last updated: 2 January 2027",
+    "updatedIso": "2027-01-02",
     "tocLabel": "Contents",
     "sections": [
       {
@@ -663,6 +663,11 @@
                   "Sign-in page cookie (“cf_last_sign_in”)",
                   "Remind you how you signed in last time: Google or an email link, never your address.",
                   "One year"
+                ],
+                [
+                  "Sign-in link cookies (“cf_link_asked” and “cf_link_opened”)",
+                  "Recognise the browser that asked for the link, and check with you a link opened elsewhere.",
+                  "One hour at most"
                 ]
               ]
             }

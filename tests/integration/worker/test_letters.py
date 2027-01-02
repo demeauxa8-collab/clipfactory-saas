@@ -168,6 +168,16 @@ async def test_the_day_has_a_ceiling(db_pool, account, post):
     assert await letters.write_one(db_pool, settings(letters_per_day=2)) == "sent"
 
 
+async def test_only_the_letters_that_left_count_for_the_day(db_pool, account, post):
+    await visit(db_pool, account, 30)
+    await video(db_pool, account, 5)
+    await db_pool.execute(
+        "insert into analytics_events (user_id, event_name, source) values ($1, $2, 'web')",
+        account[0], letters.SENT,
+    )
+    assert await letters.write_one(db_pool, settings(letters_per_day=1)) == "sent"
+
+
 async def test_a_letter_that_could_not_leave_is_tried_again_under_the_same_name(
     db_pool, account, post
 ):
