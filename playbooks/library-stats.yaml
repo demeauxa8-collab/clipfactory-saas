@@ -1,0 +1,141 @@
+# Aggregates computed from private data. Nothing here identifies a clip, a source video, a channel,
+# a prospect, a campaign or a file path; raw data stays outside the repository.
+# provenance:
+#   library_snapshot      -> recomputed on 2026-12-21 from the private clip library (snapshot of 2026-12-12), read-only
+#   agency_reference_set  -> recomputed on 2026-12-21 from 8 private agency posts (metadata + ffmpeg scene detection + one frame per post)
+#   internal_audit_report -> reported by an internal audit from a run report on the Mac Studio; not re-verified in this snapshot
+snapshot:
+  date: "2026-12-12"
+  main_clips: 157
+  runs: 69
+  runs_with_main_clips: 37
+  human_ratings: 0
+  annotator: "Automatic cataloguing by a coding agent; an automatic native-video judge scored 18 comparison clips only. No stored human verdict."
+  caveat: "The library records what we produced, not what was published or watched: no view count, no retention, no human good/bad label. 'Publishable' below is a model's opinion on 18 clips. The founder's blind ratings lived in a browser and were not kept."
+stats:
+  - id: lib_composition
+    provenance: library_snapshot
+    population: "157 main clips from 37 runs, 2026-08-07 to 2026-10-04"
+    n: 157
+    what: "Clips per kind of source video"
+    values:
+      infopreneur_fr_solo_talking_head: 60
+      infopreneur_fr_two_voice_testimonial: 8
+      creator_business_en_solo_talking_head: 15
+      business_interview_fr_two_voices: 13
+      entrepreneur_travel_vlog_fr_talking_to_camera: 11
+      legacy_exports_source_unknown: 50
+    limit: "Six source videos behind the 107 clips with a known source (five French, one English); 50 legacy clips have no recoverable source. No stream, tutorial, conference, comedy, news, sport or personal-development source."
+
+  - id: lib_duration_all
+    provenance: library_snapshot
+    population: "157 main clips"
+    n: 157
+    what: "Rendered duration in seconds"
+    method: "Quartiles with the inclusive method"
+    values: { p25: 18.0, median: 25.8, p75: 37.8, max: 70.0 }
+    limit: "Mixes 50 legacy clips (median 41.9 s) with product runs. Durations are what our prompts asked for, not what a platform rewards."
+
+  - id: lib_duration_infopreneur_fr
+    provenance: library_snapshot
+    population: "68 clips from 3 French e-commerce coaching videos (2 solo, 1 two-voice testimonial)"
+    n: 68
+    what: "Rendered duration in seconds"
+    method: "Quartiles with the inclusive method; bins are upper-inclusive"
+    values: { min: 12.4, p25: 15.0, median: 21.2, p75: 23.2, max: 31.8, under_15s: 16, from_15_to_30s: 50, from_30_to_45s: 2, over_45s: 0 }
+    limit: "Mostly one product configuration whose prompt asked for 12-25 s clips: it shows what we produce, not what works."
+
+  - id: lib_duration_infopreneur_en
+    provenance: library_snapshot
+    population: "15 clips from 1 English creator-business video"
+    n: 15
+    what: "Rendered duration in seconds"
+    method: "Quartiles with the inclusive method"
+    values: { min: 14.1, p25: 19.8, median: 32.5, p75: 45.8, max: 50.6 }
+    limit: "One source."
+
+  - id: lib_duration_interview
+    provenance: library_snapshot
+    population: "13 clips from 1 French two-voice business interview (83 min)"
+    n: 13
+    what: "Rendered duration in seconds"
+    method: "Quartiles with the inclusive method"
+    values: { min: 12.9, p25: 27.5, median: 29.8, p75: 43.1, max: 56.3 }
+    limit: "One source, one guest."
+
+  - id: lib_duration_vlog
+    provenance: library_snapshot
+    population: "11 clips from 1 French travel vlog where the speaker talks to camera (18 min)"
+    n: 11
+    what: "Rendered duration in seconds"
+    method: "Quartiles with the inclusive method"
+    values: { min: 14.2, p25: 26.4, median: 27.6, p75: 32.9, max: 34.4 }
+    limit: "One source, talking to camera: it says nothing about a visual vlog."
+
+  - id: lib_judge_overall
+    provenance: library_snapshot
+    population: "18 comparison clips: 2 sources x 3 methods x 3 clips"
+    n: 18
+    what: "Automatic native-video judge verdicts"
+    values:
+      publishable: 10
+      automatic_closed_ending: 11
+      reasons: { fin_coupee: 5, accroche_faible: 3, ouverture_sans_contexte: 3, autre: 1 }
+      judge_agrees_with_automatic_ending_metric: 14
+    limit: "A model, not a human. The automatic ending metric and the judge disagree on 4 of 18 clips, all from the product method: neither is ground truth until humans rate clips. The judge's quality threshold (80) was calibrated on a stronger model and rejected every clip of the cheaper stack that the same judge called publishable."
+
+  - id: lib_judge_by_method
+    provenance: library_snapshot
+    population: "18 comparison clips"
+    n: 18
+    what: "Publishable per method, same two sources: A product method, B editorial method with premium models, C editorial method with economy models"
+    values:
+      publishable: { A_product: "2/6", B_editorial_premium: "4/6", C_editorial_economy: "4/6" }
+      median_duration_s: { A_product: 17.2, B_editorial_premium: 30.2, C_editorial_economy: 33.3 }
+    limit: "Three clips per cell: one or two clips of difference, no effect size. Direction only: the method mattered more than the model; premium models (about 4.5 times the cost) did not beat economy ones."
+
+  - id: lib_judge_interview_vs_vlog
+    provenance: library_snapshot
+    population: "9 clips from the two-voice interview and 9 from the talking travel vlog"
+    n: 18
+    what: "Publishable per source"
+    values: { interview_two_voices_fr: "7/9", travel_vlog_talking_fr: "3/9" }
+    limit: "Two sources only. The vlog source has a 7-second hole in its transcript next to the failing endings, so the gap may come from transcription, not from the type."
+
+  - id: lib_model_provenance
+    provenance: library_snapshot
+    population: "157 main clips"
+    n: 157
+    what: "How the selection model of each clip is known"
+    values: { observed_call: 60, reported: 27, scripted: 10, human_corrected: 2, unknown: 58 }
+    limit: "58 clips have no known selection model; do not fill the gap with current settings."
+
+  - id: lib_no_other_types
+    provenance: library_snapshot
+    population: "157 main clips"
+    n: 0
+    what: "Clips of stream, tutorial, conference, comedy, news, sport or personal-development sources"
+    values: { count: 0 }
+    limit: "The library can neither support nor refute any claim about these types."
+
+  - id: b0_mini_run_automatic
+    provenance: internal_audit_report
+    population: "16 clips from the 4-source B0 mini run (3 French e-commerce coaching videos, 1 English creator-business video), product method"
+    n: 16
+    what: "Automatic golden metrics and the observation judge"
+    values: { suspended_ending: 11, dependent_opening: 1, duration_in_15_60s: 13, cut_inside_word: 0, judge_publishable: 1 }
+    limit: "Reported by the internal audit from the run report kept on the Mac Studio; not re-read for this snapshot. Deterministic heuristics and a model judge, not human judgement."
+
+  - id: agency_refs_views
+    provenance: agency_reference_set
+    population: "8 public TikTok posts from one agency account, shared with permission; 5 of them are versions of one post (same caption), posted between 2026-02-18 and 2026-03-06"
+    n: 8
+    what: "Views, length, scene cuts and opening frame of the 5 versions of the same post"
+    method: "Views and length from the platform metadata read at download on 2026-12-21; scene cuts counted with ffmpeg scene detection above 0.30; written hook judged on the frame at 1 s and four later frames of the winner"
+    values:
+      winner: { views: 1600000, length_s: 16, scene_cuts: 12, seconds_per_cut: 1.3, written_hook_at_opening: true, framing: "full-frame vertical footage" }
+      other_versions: { count: 4, views: [290600, 204500, 153900, 148500], length_s: [19, 17, 11, 17], scene_cuts: [0, 0, 1, 7], written_hook_at_opening: false, framing: "letterboxed horizontal footage with black bars" }
+      winner_structure: "written hook stating a doubted ambition, narrative caption marking a time jump, proof shots, written call to action"
+      captions: "one-word subtitles in the versions observed"
+      all_8_posts: { length_range_s: [11, 19], scene_cuts_of_two_most_viewed: [12, 11] }
+    limit: "One account, one winner: no statistical power and no control. Each version differs in several ways at once (hook, cuts, framing, footage), so no single cause can be isolated; posting day, audience state and platform distribution also vary. Scene detection can count text animations as cuts. The winner is a montage of short personal footage, not an excerpt of a long video, so it transfers to ClipFactory only partly."

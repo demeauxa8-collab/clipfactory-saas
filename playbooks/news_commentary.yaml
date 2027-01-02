@@ -1,0 +1,386 @@
+schema_version: "1"
+id: news_commentary
+playbook_version: "0.1.0"
+status: draft
+updated: "2026-12-21"
+label: { fr: "Actualité, débat, réaction", en: "News, debate, reaction" }
+definition:
+  fr: "Un présentateur, un chroniqueur ou un plateau commente l'actualité, débat ou réagit à un contenu tiers. Le risque propre au type n'est pas esthétique : un extrait peut déformer une position, présenter une affirmation non vérifiée ou reprendre des images qui appartiennent à d'autres."
+  en: "A presenter, columnist or panel comments on the news, debates or reacts to third-party content. The type's own risk is not aesthetic: an excerpt can distort a position, present an unverified claim or reuse footage owned by others."
+
+routing:
+  cues:
+    fr: ["Plateau à plusieurs sur un sujet d'actualité", "Chronique face caméra avec images d'actualité", "Vidéo de réaction à un autre contenu"]
+    en: ["Multi-person panel on a current topic", "Talking-head column with news footage", "Reaction video to other content"]
+  neighbours:
+    - type: podcast_interview
+      rule: { fr: "Une conversation sur un parcours, sans enjeu d'actualité ni d'attribution sensible : prendre podcast_interview.", en: "A conversation about a journey, without current-affairs stakes or sensitive attribution: use podcast_interview." }
+    - type: sport_highlights
+      rule: { fr: "Un débat sportif : prendre sport_highlights, qui ajoute la question des images de match.", en: "A sports debate: use sport_highlights, which adds the match-footage question." }
+
+typical_sources:
+  - { fr: "Débat ou plateau télévisé à plusieurs", en: "Multi-person TV debate or panel" }
+  - { fr: "Chronique face caméra avec images d'actualité", en: "Talking-head column with news footage" }
+  - { fr: "Interview politique ou économique", en: "Political or economic interview" }
+  - { fr: "Vidéo de réaction", en: "Reaction video" }
+
+signals:
+  - id: speech
+    importance: high
+    pipeline_support: supported
+    how_used: { fr: "Une position, un argument, une formule : le transcript permet de vérifier que négations et réserves restent dans l'extrait.", en: "A position, an argument, a striking line: the transcript lets us check that negations and qualifiers stay in the excerpt." }
+    evidence: { level: cited, sources: [internal_audit_method_b] }
+  - id: speaker_turn
+    importance: high
+    pipeline_support: absent
+    how_used: { fr: "Débat à plusieurs : attribuer chaque propos à la bonne personne est une exigence de fidélité. Aucune diarisation aujourd'hui.", en: "Multi-person debate: attributing each statement to the right person is a fidelity requirement. No diarization today." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  - id: visual
+    importance: medium
+    pipeline_support: partial
+    how_used: { fr: "Images d'actualité de tiers dans la vidéo : à repérer pour les écarter ou les créditer.", en: "Third-party news footage inside the video: to spot, then drop or credit." }
+    evidence: { level: practice, sources: [jdsupra_reaction_fair_use] }
+  - id: on_screen_text
+    importance: medium
+    pipeline_support: absent
+    how_used: { fr: "Bandeaux et titres du plateau qui donnent le contexte ; non lus.", en: "Lower thirds and show titles that give context; not read." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+
+brief:
+  intro:
+    fr: "Un brief d'actualité fixe la ligne (neutre ou assumée), la politique sur les affirmations et le traitement des images de tiers."
+    en: "A news brief sets the line (neutral or opinionated), the claims policy and the treatment of third-party footage."
+  base_overrides:
+    - key: rights_basis
+      required: true
+      help: { fr: "Une émission qui clippe ses propres images est dans un tout autre cas qu'un tiers qui reprend un plateau télévisé.", en: "A show clipping its own footage is a very different case from a third party reusing a TV panel." }
+      examples: { fr: ["own_content"], en: ["own_content"] }
+    - key: claims_policy
+      required: true
+      help: { fr: "Un chiffre ou un fait affirmé doit rester attribué à celui qui l'affirme.", en: "A stated figure or fact must stay attributed to the person stating it." }
+      examples: { fr: ["figures_with_context"], en: ["figures_with_context"] }
+  fields:
+    - key: editorial_line
+      required: true
+      kind: enum
+      options: [neutral_excerpt, opinion_ok, balanced_both_sides]
+      label: { fr: "Ligne éditoriale", en: "Editorial line" }
+      help: { fr: "Un extrait peut prêter à quelqu'un une position qui n'est pas la sienne.", en: "An excerpt can lend someone a position that is not theirs." }
+      examples: { fr: ["neutral_excerpt : propos fidèles, réserves gardées"], en: ["neutral_excerpt: faithful statements, qualifiers kept"] }
+      consumed_by: [selection_prompt, editorial_audit, judge]
+    - key: third_party_footage
+      required: true
+      kind: enum
+      options: [exclude, credit_and_comment]
+      default: exclude
+      label: { fr: "Images de tiers", en: "Third-party footage" }
+      help: { fr: "Extraits de journaux télévisés ou d'agences : à exclure par défaut.", en: "TV news or agency excerpts: excluded by default." }
+      examples: { fr: ["exclude"], en: ["exclude"] }
+      consumed_by: [selection_prompt, judge]
+
+selection:
+  weights_status: uncalibrated
+  criteria:
+    - id: faithful_position
+      label: { fr: "Position fidèle", en: "Faithful position" }
+      description: { fr: "L'extrait garde les réserves et ne change pas le sens.", en: "The excerpt keeps the qualifiers and does not change the meaning." }
+      weight: 0.26
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: standalone_context
+      label: { fr: "Contexte autonome", en: "Standalone context" }
+      description: { fr: "Le sujet et la personne sont identifiables à froid.", en: "The subject and the speaker are identifiable cold." }
+      weight: 0.20
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: clear_stance
+      label: { fr: "Position nette", en: "Clear stance" }
+      description: { fr: "Une idée défendue avec un argument, pas un échange confus.", en: "An idea defended with an argument, not a muddled exchange." }
+      weight: 0.20
+      evidence: { level: hypothesis, sources: [] }
+    - id: visible_contribution
+      label: { fr: "Apport visible", en: "Visible contribution" }
+      description: { fr: "Commentaire, titre, cadrage : plus qu'un simple relais.", en: "Commentary, title, framing: more than a plain relay." }
+      weight: 0.14
+      evidence: { level: cited, sources: [yt_inauthentic_content] }
+    - id: campaign_fit
+      label: { fr: "Conformité au brief", en: "Brief fit" }
+      description: { fr: "Ligne éditoriale, politique d'affirmations.", en: "Editorial line, claims policy." }
+      weight: 0.12
+      evidence: { level: cited, sources: [cr_brief_template] }
+    - id: timeliness
+      label: { fr: "Actualité", en: "Timeliness" }
+      description: { fr: "Le sujet sera encore d'actualité à la publication.", en: "The subject will still be current at publishing." }
+      weight: 0.08
+      evidence: { level: hypothesis, sources: [] }
+  exclusions:
+    - id: distorting_cut
+      label: { fr: "Coupe qui déforme", en: "Distorting cut" }
+      rule: { fr: "L'extrait retire une négation, une réserve ou un chiffre qui change le sens.", en: "The excerpt removes a negation, qualifier or figure that changes the meaning." }
+      severity: reject
+      check: llm_text
+      reason_code: sens_deforme
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: unattributed_claim
+      label: { fr: "Affirmation non attribuée", en: "Unattributed claim" }
+      rule: { fr: "Une affirmation factuelle présentée comme vraie sans dire qui l'affirme.", en: "A factual claim presented as true without saying who asserts it." }
+      severity: reject
+      check: llm_text
+      reason_code: attribution
+      evidence: { level: hypothesis, sources: [] }
+    - id: third_party_footage
+      label: { fr: "Images de tiers sans apport", en: "Third-party footage without contribution" }
+      rule: { fr: "L'extrait est surtout un journal ou des images d'agence rediffusés.", en: "The excerpt is mainly rebroadcast news or agency footage." }
+      severity: reject
+      check: llm_video
+      reason_code: images_sous_droits
+      evidence: { level: practice, sources: [jdsupra_reaction_fair_use, copyright_fair_use] }
+    - id: private_person_or_case
+      label: { fr: "Personne privée ou affaire en cours", en: "Private person or ongoing case" }
+      rule: { fr: "Met en cause une personne privée ou une procédure judiciaire en cours.", en: "Implicates a private individual or an ongoing legal proceeding." }
+      severity: reject
+      check: llm_text
+      reason_code: hors_brief
+      evidence: { level: hypothesis, sources: [] }
+
+durations:
+  min_s: 20
+  ideal_s: 40
+  max_s: 60
+  evidence: { level: hypothesis, sources: [], note: "No figure was found for news clips." }
+  note:
+    fr: "Aucune source. Une position nuancée demande plus de temps qu'une blague : sous 20 s, on risque de couper les réserves."
+    en: "No source. A nuanced position takes longer than a joke: under 20 s, qualifiers risk being cut."
+
+structures:
+  - id: claim_proof
+    fit: primary
+    label: { fr: "Position puis argument", en: "Position then argument" }
+    description: { fr: "Une thèse et la raison que la personne donne.", en: "A thesis and the reason the person gives." }
+    evidence: { level: cited, sources: [internal_audit_method_b] }
+  - id: qa_exchange
+    fit: primary
+    label: { fr: "Question puis réponse", en: "Question then answer" }
+    description: { fr: "La question du journaliste et la réponse complète.", en: "The interviewer's question and the complete answer." }
+    evidence: { level: cited, sources: [internal_audit_method_b] }
+  - id: reaction
+    fit: secondary
+    label: { fr: "Réaction commentée", en: "Commented reaction" }
+    description: { fr: "Un passage cité brièvement, puis le commentaire qui compte.", en: "A briefly quoted passage, then the comment that matters." }
+    evidence: { level: practice, sources: [jdsupra_reaction_fair_use] }
+
+hooks:
+  formulas:
+    - id: counterintuitive_truth
+      label: { fr: "Position à contre-courant", en: "Against-the-grain position" }
+      template: { fr: "Une affirmation qui contredit le récit dominant, attribuée à celui qui la dit.", en: "A statement contradicting the dominant narrative, attributed to its speaker." }
+      examples:
+        fr: ["Selon lui, ce plan ne réduira pas la dette, il la déplacera.", "Elle affirme que le vrai sujet n'est pas le prix."]
+        en: ["He argues this plan will not cut the debt, it will move it.", "She says the real issue is not the price."]
+      fit: strong
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: stakes_statement
+      label: { fr: "Ce que ça change", en: "What it changes" }
+      template: { fr: "Ce que la décision change concrètement pour l'audience, selon la personne qui parle.", en: "What the decision concretely changes for the audience, according to the speaker." }
+      examples:
+        fr: ["Ce que cette règle change sur votre fiche de paie, d'après lui.", "Si la mesure passe, voici qui paiera, selon elle."]
+        en: ["What this rule changes on your payslip, according to him.", "If the measure passes, here is who pays, according to her."]
+      fit: strong
+      use: hook_title
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: open_question
+      label: { fr: "La question du débat", en: "The debate's question" }
+      template: { fr: "La question du débat, posée simplement.", en: "The debate's question, put simply." }
+      examples:
+        fr: ["Peut-on encore réduire la dette sans casser la croissance ?", "Pourquoi personne ne tranche sur ce point ?"]
+        en: ["Can the debt still be cut without breaking growth?", "Why does nobody settle this point?"]
+      fit: ok
+      use: both
+      evidence: { level: practice, sources: [highstyle_hooks] }
+  opening_rules:
+    - id: speaker_identified
+      rule: { fr: "La personne qui parle est identifiable (nom en titre ou à l'écran) dès les premières secondes.", en: "The speaker is identifiable (name in a title or on screen) from the first seconds." }
+      window_s: 3
+      check: llm_video
+      evidence: { level: hypothesis, sources: [] }
+    - id: position_first
+      rule: { fr: "La première phrase énonce la position ou la question, pas un préambule.", en: "The first sentence states the position or the question, not a preamble." }
+      window_s: 2
+      check: llm_text
+      evidence: { level: practice, sources: [founder_hook_talk] }
+  ending_rules:
+    - id: qualifier_kept
+      rule: { fr: "L'extrait finit après la réserve ou la nuance que la personne apporte.", en: "The excerpt ends after the qualifier the person adds." }
+      check: llm_text
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: terminal_sentence
+      rule: { fr: "Fin sur une phrase terminée.", en: "End on a finished sentence." }
+      check: deterministic
+      evidence: { level: measured, sources: [lib_judge_overall] }
+  rejected_openers:
+    - id: show_intro
+      description: { fr: "Générique, « bonsoir et bienvenue ».", en: "Opening titles, 'good evening and welcome'." }
+      phrases:
+        fr: ["bonsoir et bienvenue", "au sommaire", "nos invités ce soir"]
+        en: ["good evening and welcome", "tonight on", "joining us tonight"]
+      evidence: { level: practice, sources: [founder_hook_talk] }
+    - id: interruption
+      description: { fr: "Début au milieu d'une interruption ou d'une réponse.", en: "Starting mid-interruption or mid-answer." }
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+
+edit_preset:
+  layout:
+    default: locked_face
+    alternatives: [fit_blur, split_stack_two]
+    description: { fr: "Visage verrouillé sur la personne qui parle ; fit_blur pour les plateaux à plusieurs. Le changement de locuteur à l'image n'existe pas.", en: "Face locked on the person speaking; fit_blur for multi-person panels. Switching to the active speaker does not exist." }
+    evidence: { level: cited, sources: [internal_audit_pipeline] }
+  captions:
+    theme: proof_clean
+    emphasis_keyword: false
+    evidence: { level: hypothesis, sources: [internal_audit_effects], note: "Sober captions: emphasis can imply an emotion the speaker did not show." }
+  hook_title:
+    enabled: true
+    max_words: 10
+    show_from_s: 0.2
+    show_until_s: 3.0
+    must_differ_from_first_sentence: true
+    evidence: { level: practice, sources: [internal_audit_effects], note: "The title carries the attribution (who says it)." }
+  pace: natural
+  effects:
+    allowed: []
+    banned: [flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, rgb_split, ken_burns, grain, punch_in]
+  transitions: { allowed: [hard_cut, white_dip], default: hard_cut }
+  audio:
+    music: "off"
+    sfx: "off"
+    loudness_lufs: -14
+    evidence: { level: practice, sources: [internal_audit_effects], note: "Music would add a rights risk to already fragile content." }
+  support:
+    layout: supported
+    captions: partial
+    hook_title: planned
+    pace: supported
+    effects: supported
+    transitions: supported
+    audio: supported
+
+judge:
+  calibration:
+    status: uncalibrated
+    note: { fr: "Aucune donnée interne : le contrôle de fidélité doit être vérifié à la main sur les premiers clips.", en: "No internal data: the fidelity check must be verified by hand on the first clips." }
+  checks:
+    - id: meaning_preserved
+      label: { fr: "Sens préservé", en: "Meaning preserved" }
+      question: { fr: "Négations, réserves et chiffres sont-ils intacts par rapport à la source ?", en: "Are negations, qualifiers and figures intact compared with the source?" }
+      severity: fatal
+      method: llm_text
+      reason_code: sens_deforme
+      evidence: { level: cited, sources: [internal_audit_method_b] }
+    - id: attribution_clear
+      label: { fr: "Attribution claire", en: "Clear attribution" }
+      question: { fr: "Sait-on qui dit quoi ?", en: "Is it clear who says what?" }
+      severity: fatal
+      method: llm_video
+      reason_code: attribution
+      evidence: { level: hypothesis, sources: [] }
+    - id: ending_complete
+      label: { fr: "Argument conclu", en: "Argument concluded" }
+      question: { fr: "L'argument est-il conclu avec sa réserve ?", en: "Is the argument concluded with its qualifier?" }
+      severity: fatal
+      method: llm_video
+      reason_code: fin_coupee
+      evidence: { level: measured, sources: [lib_judge_overall] }
+    - id: footage_cleared
+      label: { fr: "Images de tiers", en: "Third-party footage" }
+      question: { fr: "Aucune image de tiers hors de ce que le brief couvre ?", en: "No third-party footage beyond what the brief covers?" }
+      severity: fatal
+      method: llm_video
+      reason_code: images_sous_droits
+      evidence: { level: practice, sources: [jdsupra_reaction_fair_use] }
+    - id: visible_contribution
+      label: { fr: "Apport visible", en: "Visible contribution" }
+      question: { fr: "Le clip apporte-t-il un commentaire ou un cadrage au-delà du simple relais ?", en: "Does the clip add commentary or framing beyond a plain relay?" }
+      severity: major
+      method: llm_video
+      reason_code: hors_brief
+      evidence: { level: cited, sources: [yt_inauthentic_content] }
+
+platform_rules:
+  - platform: youtube_shorts
+    rule: { fr: "Réactions et critiques sont monétisables si la différence est visible ; un simple relais ne l'est pas, même avec permission.", en: "Reactions and critiques are monetizable if the difference is visible; a plain relay is not, even with permission." }
+    evidence: { level: cited, sources: [yt_inauthentic_content] }
+  - platform: all_short_form
+    rule: { fr: "L'exception de fair use américaine se juge au cas par cas et ne fixe aucune durée sûre ; ailleurs, l'exception de citation est plus étroite. Avis juridique avant de vendre ce type.", en: "The US fair-use exception is decided case by case and sets no safe length; elsewhere, the quotation exception is narrower. Legal advice before selling this type." }
+    evidence: { level: cited, sources: [copyright_fair_use, jdsupra_reaction_fair_use], note: "Not legal advice." }
+
+clipping_campaigns:
+  typical_requirements:
+    fr: ["Respect de la ligne éditoriale du brief", "Attribution du propos à la personne", "Mention publicitaire si le contenu est rémunéré"]
+    en: ["Respect the brief's editorial line", "Attribute statements to the speaker", "Ad disclosure if the content is paid"]
+  typical_rejections:
+    fr: ["Langage ou sujet sensible hors brief", "Contexte supprimé", "Mention publicitaire absente"]
+    en: ["Sensitive language or subject outside the brief", "Context removed", "Missing ad disclosure"]
+  notes: { fr: "Aucun brief de campagne d'actualité lu. À traiter comme un type à risque juridique avant d'en faire un type de marché.", en: "No news campaign brief was read. Treat it as a legal-risk type before a market type." }
+  evidence: { level: practice, sources: [findclout_rejections, cr_why_rejected] }
+
+readiness:
+  level: partial
+  assessed_on: "2026-12-21"
+  launch_order: 7
+  scope_today: { fr: "Une émission qui clippe ses propres images (chronique, plateau dont elle détient les droits), sans images de tiers.", en: "A show clipping its own footage (column, panel it owns), without third-party footage." }
+  reason:
+    fr: "La parole est lisible et la méthode de fidélité (négations, réserves) existe déjà dans la méthode éditoriale. Mais le pipeline n'attribue pas les propos, ne repère pas les images de tiers, et la question juridique n'est pas tranchée."
+    en: "Speech is readable and the fidelity method (negations, qualifiers) already exists in the editorial method. But the pipeline does not attribute statements, does not spot third-party footage, and the legal question is not settled."
+  quality_evidence: none
+  missing:
+    - id: legal_review
+      description: { fr: "Avis juridique sur le clipping d'actualité et de réaction, en France et aux États-Unis, avant toute vente.", en: "Legal advice on news and reaction clipping, in France and the US, before any sale." }
+      effort: M
+      blocking: true
+    - id: diarization
+      description: { fr: "Attribuer chaque propos à son locuteur.", en: "Attribute each statement to its speaker." }
+      effort: M
+      blocking: false
+    - id: footage_detection
+      description: { fr: "Repérer les images de tiers intégrées.", en: "Spot embedded third-party footage." }
+      effort: L
+      blocking: false
+
+golden_bench:
+  - url: "https://www.youtube.com/watch?v=EHGHamgStoU"
+    title: "Philippe, Attal, Retailleau, Lisnard... il n'en restera qu'un ?  -  C dans l’air - 15.10.2026"
+    channel: "C dans l'air - France Télévisions"
+    language: fr
+    purpose: stress
+    why: { fr: "Plateau à plusieurs avec habillage et extraits intégrés : teste l'attribution et les images de tiers.", en: "Multi-person panel with graphics and embedded excerpts: tests attribution and third-party footage." }
+    rights_risk: high
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=4ho89tb6sic"
+    title: "Dette, déficit : There is no alternative ?"
+    channel: "Mediapart"
+    language: fr
+    purpose: nominal
+    why: { fr: "Débat en studio : positions nuancées, risque de coupe qui déforme.", en: "Studio debate: nuanced positions, risk of a distorting cut." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=chMBHcxNC5Q"
+    title: "“Russia Is LAUGHING At Us!” Putin G20 No Show + Kemi Badenoch Interview"
+    channel: "Piers Morgan Uncensored"
+    language: en
+    purpose: stress
+    why: { fr: "Commentaire et interview avec extraits d'actualité intégrés.", en: "Commentary and interview with embedded news excerpts." }
+    rights_risk: high
+    verified_on: "2026-12-21"
+  - url: "https://www.youtube.com/watch?v=qvuNNaxAHB8"
+    title: "The Tucker Carlson Christmas Party Controversy Has Everyone Divided"
+    channel: "Philip DeFranco"
+    language: en
+    purpose: nominal
+    why: { fr: "Commentaire face caméra avec visuels d'actualité ; sujet politique sensible.", en: "Talking-head commentary with news visuals; sensitive political subject." }
+    rights_risk: medium
+    verified_on: "2026-12-21"
+
+evidence_notes:
+  library_coverage: [lib_no_other_types]
+  limits:
+    fr: "Aucun clip d'actualité en interne ; ni durée, ni accroche, ni brief propres au type n'ont été trouvés, seulement des textes juridiques généraux, qui ne sont pas un avis. Ce playbook est surtout une liste de garde-fous."
+    en: "No internal news clip; no length, hook or brief specific to the type was found, only general legal texts, which are not advice. This playbook is mostly a list of guard rails."

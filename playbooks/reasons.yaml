@@ -1,0 +1,88 @@
+# Closed list of rejection reasons shared by the judge, the human rating page and, later, client feedback.
+# origin:
+#   b0_golden       -> already in apps/worker/app/golden/judge.py (REASONS); validate.py checks the two lists match.
+#   editorial_judge -> used by the editorial-method judge of the model lab (internal audit, 2026-12-21).
+#   proposed        -> new, needed by type-specific checks; not in any code yet.
+# Labels stay in French first because the rating page and the founder work in French.
+schema_version: "1"
+reasons:
+  - code: fin_coupee
+    origin: b0_golden
+    label: { fr: "Fin coupée", en: "Cut-off ending" }
+    meaning: { fr: "La dernière phrase n'est pas terminée, ou la réponse, la chute ou la scène s'arrête avant sa fin.", en: "The last sentence is unfinished, or the answer, punchline or scene stops before its end." }
+  - code: ouverture_sans_contexte
+    origin: b0_golden
+    label: { fr: "Ouverture sans contexte", en: "Opening without context" }
+    meaning: { fr: "Un inconnu ne comprend pas de quoi on parle dans les premières secondes (pronom sans référent, « et donc », suite d'une question absente).", en: "A stranger cannot tell what this is about in the first seconds (pronoun with no referent, 'and so', follow-up to an absent question)." }
+  - code: accroche_faible
+    origin: b0_golden
+    label: { fr: "Accroche faible", en: "Weak hook" }
+    meaning: { fr: "Rien dans les 3 premières secondes ne donne une raison de rester.", en: "Nothing in the first 3 seconds gives a reason to stay." }
+  - code: chute_absente
+    origin: b0_golden
+    label: { fr: "Chute absente", en: "Missing payoff" }
+    meaning: { fr: "Le clip n'apporte pas ce que son ouverture annonce : réponse, résultat, rire, preuve.", en: "The clip does not deliver what its opening sets up: answer, result, laugh, proof." }
+  - code: promesse_non_tenue
+    origin: b0_golden
+    label: { fr: "Promesse non tenue", en: "Broken promise" }
+    meaning: { fr: "Le titre ou l'accroche promet plus que ce que le clip contient, ou une coupe a retiré le mécanisme annoncé.", en: "The title or hook promises more than the clip contains, or a cut removed the announced mechanism." }
+  - code: hors_brief
+    origin: b0_golden
+    label: { fr: "Hors brief", en: "Off-brief" }
+    meaning: { fr: "Le clip enfreint une règle écrite de la campagne : sujet à éviter, mention, durée, ton, sponsor.", en: "The clip breaks a written campaign rule: avoided topic, mention, length, tone, sponsor." }
+  - code: cadrage
+    origin: b0_golden
+    label: { fr: "Cadrage", en: "Framing" }
+    meaning: { fr: "Visage coupé, mauvaise zone de l'écran, sujet hors du cadre vertical.", en: "Face cut off, wrong screen area, subject outside the vertical frame." }
+  - code: sous_titres
+    origin: b0_golden
+    label: { fr: "Sous-titres", en: "Captions" }
+    meaning: { fr: "Sous-titres faux (négation, chiffre, nom propre), illisibles ou qui masquent l'essentiel.", en: "Captions wrong (negation, number, proper name), unreadable or covering what matters." }
+  - code: trop_long
+    origin: b0_golden
+    label: { fr: "Trop long", en: "Too long" }
+    meaning: { fr: "Le clip traîne ou dépasse la durée de la campagne.", en: "The clip drags or exceeds the campaign length." }
+  - code: trop_court
+    origin: b0_golden
+    label: { fr: "Trop court", en: "Too short" }
+    meaning: { fr: "Le clip est trop bref pour poser et conclure son idée, ou sous la durée de la campagne.", en: "The clip is too short to set up and close its idea, or under the campaign length." }
+  - code: audio
+    origin: b0_golden
+    label: { fr: "Audio", en: "Audio" }
+    meaning: { fr: "Voix inaudible, saturée, coupée en plein mot ou couverte.", en: "Voice inaudible, clipped, cut mid-word or covered." }
+  - code: autre
+    origin: b0_golden
+    label: { fr: "Autre", en: "Other" }
+    meaning: { fr: "Défaut réel qui n'entre dans aucune case ; à décrire dans le commentaire.", en: "A real defect that fits no box; describe it in the comment." }
+  - code: contenu_explicite
+    origin: editorial_judge
+    label: { fr: "Contenu explicite", en: "Explicit content" }
+    meaning: { fr: "Langage, image ou sujet explicite non autorisé par la campagne ou la plateforme.", en: "Language, image or subject that the campaign or platform does not allow." }
+  - code: sens_deforme
+    origin: proposed
+    label: { fr: "Sens déformé", en: "Meaning distorted" }
+    meaning: { fr: "La coupe retire une négation, une réserve ou un chiffre et fait dire autre chose à la personne.", en: "The cut removes a negation, qualifier or figure and makes the person say something else." }
+  - code: musique_protegee
+    origin: proposed
+    label: { fr: "Musique protégée", en: "Protected music" }
+    meaning: { fr: "Musique de tiers audible alors que la campagne l'interdit.", en: "Third-party music audible while the campaign forbids it." }
+  - code: images_sous_droits
+    origin: proposed
+    label: { fr: "Images sous droits", en: "Rights-protected footage" }
+    meaning: { fr: "Images d'un tiers (match, journal, film) sans accord couvert par la campagne.", en: "Third-party footage (match, news, film) without clearance covered by the campaign." }
+  - code: donnees_privees
+    origin: proposed
+    label: { fr: "Données privées", en: "Private data" }
+    meaning: { fr: "Données personnelles à l'écran (e-mail, clé, client) ou tiers identifiable sans accord.", en: "Personal data on screen (e-mail, key, client) or an identifiable third party without consent." }
+  - code: attribution
+    origin: proposed
+    label: { fr: "Attribution", en: "Attribution" }
+    meaning: { fr: "On ne sait pas qui dit quoi, ou un propos est prêté à la mauvaise personne.", en: "It is unclear who says what, or a statement is credited to the wrong person." }
+  - code: preuve_illisible
+    origin: proposed
+    label: { fr: "Preuve illisible", en: "Unreadable proof" }
+    meaning: { fr: "Le chiffre, l'écran ou la diapositive dont dépend l'idée ne se lit pas sur téléphone.", en: "The figure, screen or slide the idea depends on cannot be read on a phone." }
+  - code: mauvais_locuteur
+    origin: proposed
+    label: { fr: "Mauvais locuteur", en: "Wrong speaker" }
+    meaning: { fr: "Le cadre montre la personne qui écoute pendant que l'autre parle.", en: "The frame shows the listener while the other person speaks." }

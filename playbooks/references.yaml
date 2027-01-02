@@ -1,0 +1,493 @@
+# Sources cited by the playbooks (evidence.sources -> id here, or a library-stats id).
+# reliability:
+#   V  = primary page read and the quote found in its text (most quotes were matched by a script against the page text on 2026-12-21)
+#   T  = third party, vendor or marketing page, or a craft video: practice, not proof
+#   NV = not verified: never enough on its own for a 'cited' claim
+# kind:
+#   web_official    = platform, regulator or rights-holder policy/help page
+#   web_platform    = a clipping-campaign platform describing its own rules and numbers (first-party, also marketing)
+#   web_third_party = vendor or tool blog; press = news; academic = paper
+#   founder_craft_ref = a video the founder gave as a craft reference (transcripts read locally)
+#   internal_*      = our audits, reports and code; private ones are summarised, never linked
+references:
+  # ---------------------------------------------------------------- founder craft references
+  - id: founder_hook_talk
+    kind: founder_craft_ref
+    title: "How I “Solved” Short Form Video Hooks (Just Copy Me)"
+    url: "https://www.youtube.com/watch?v=VQMPTvnkEAQ"
+    publisher: "Logan Forsyth (YouTube)"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "great hooks exploit this by promising valuable information without revealing it immediately"
+    note: "Agency talk for business owners who script their own videos. Names five formulas (mistake reveal, counterintuitive truth, transformation tease, urgent warning, secret reveal), the 3-second rule, stakes, pattern interrupts, visual hooks and text overlays. View figures quoted in it are the agency's marketing. For clipping, the formulas describe how to pick an opening line that exists in the source or how to write the on-screen title; they never license inventing a claim."
+
+  - id: founder_podcast_edit_ref
+    kind: founder_craft_ref
+    title: "Edit VIRAL Podcast Intros Like a Pro | DaVinci Resolve 2026"
+    url: "https://www.youtube.com/watch?v=8SwvDm1K8kQ"
+    publisher: "Ryan Herrick (YouTube)"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "we're doing a punch in on his face"
+    note: "Breakdown of a podcast intro edit: punch-in on the key line, zoom-out, text animations. The same edit uses a CRT flash overlay and a flicker effect that our presets refuse. The author sells the presets he demonstrates."
+
+  - id: founder_edit_workflow_ref
+    kind: founder_craft_ref
+    title: "How I Edit Videos to Make People Watch Longer"
+    url: "https://www.youtube.com/watch?v=OLV3NGmVR7k"
+    publisher: "Dope Motions (YouTube)"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "do the basic cuts, clean up the pauses, align the timeline properly, and build a simple base edit first"
+    note: "Sponsored workflow video for an asset marketplace. Only the order of work is reused: a clean base cut first, decoration second."
+
+  # ---------------------------------------------------------------- internal sources (private ones are summarised only)
+  - id: internal_library_2026_12
+    kind: internal_report
+    title: "Private annotated clip library, snapshot 2026-12-12 (aggregates only, in library-stats.yaml)"
+    reliability: V
+    note: "Contains private campaign data and media: never linked, never quoted. Catalogued by an automatic process; it holds no human verdict and no view count."
+
+  - id: agency_refs_2026_12
+    kind: internal_report
+    title: "Private agency reference set: 8 TikTok posts from one account, shared with permission on 2026-12-21 (aggregates only, in library-stats.yaml)"
+    reliability: V
+    note: "Names, post ids, on-screen texts and media stay outside the repository. View counts are the platform's public counters at download time."
+
+  - id: internal_audit_method_b
+    kind: internal_audit
+    title: "Internal audit 2026-12-21: why the editorial method beats the product method (punctuated sentence ids, terminal endings, separate audit, audio check, filtering judge)"
+    reliability: V
+    note: "Read-only audit of the model-lab branch and its run artefacts. Private; summarised in docs/second-brain.md."
+
+  - id: internal_audit_pipeline
+    kind: internal_audit
+    title: "Internal audit 2026-12-21: pipeline bricks used, half-used, dead or broken in production"
+    reliability: V
+    note: "Code read at commit f592062, 508 worker tests run. Private; summarised in docs/second-brain.md. Several findings were fixed on main on 2026-12-21 (1080p sources, arc reasons and edited duration stored, burned-in captions respected, white dip at scene joints, judge kept in observation): code facts are taken from the code itself (code_worker_pipeline)."
+
+  - id: internal_audit_effects
+    kind: internal_audit
+    title: "Internal audit 2026-12-21: editing effects catalogue, implementation notes and refusals"
+    reliability: T
+    note: "Its recommendations rest on vendor material: it found no independent study isolating the retention effect of any editing effect. Refused for talking content: flash, shake, blur, color_pop, hard_impact, speed_ramp, glitch, RGB split, permanent slow zoom, grain."
+
+  - id: internal_market_study
+    kind: internal_audit
+    title: "Internal market study 2026-12-21: agencies and clipping-campaign platforms"
+    reliability: T
+    note: "Mostly vendor self-reports; no interview carried out."
+
+  - id: code_worker_pipeline
+    kind: internal_code
+    title: "Worker pipeline code (apps/worker/app/pipeline): EDL vocabulary, caption themes, render adapter, duration bounds"
+    url: "https://github.com/demeauxa8-collab/clipfactory-saas/tree/main/apps/worker/app/pipeline"
+    reliability: V
+    note: "Every code fact the playbooks rely on (themes, layouts, transitions, caption themes the runner emits, source resolution, judge default, 12-60 s bounds, roll caps, campaign columns and limits, golden reasons) is re-read from the code by validate.py."
+
+  - id: golden_b0_spec
+    kind: internal_report
+    title: "B0 — measured golden reference (spec)"
+    url: "https://github.com/demeauxa8-collab/clipfactory-saas/blob/main/docs/specs/B0-reference.md"
+    reliability: V
+    quote: "Le repo est public : **la liste des vidéos golden et les clips produits restent hors repo**"
+    note: "Defines the 40-clip blind rating, Cohen's kappa against the judge and the closed list of rejection reasons."
+
+  - id: b1_endings_spec
+    kind: internal_report
+    title: "B1 — sentence-true endings and openings (spec, unmerged branch)"
+    url: "https://github.com/demeauxa8-collab/clipfactory-saas/blob/feat/b1-endings/docs/specs/B1-endings-openings.md"
+    reliability: V
+    note: "Specification only; no code yet."
+
+  - id: prior_director_report
+    kind: internal_report
+    title: "Director 2.2 / second-brain prototype comparison (archive branch)"
+    url: "https://github.com/demeauxa8-collab/clipfactory-saas/blob/codex/full-stack-benchmark-2026-09-12/docs/full-stack-comparison-2026-09-12.md"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "Le Director libre a échoué avant que le contrat soit précisé"
+    note: "One source video, three clips, not a blind test. Shorter cuts fixed the endings but lost the promise of the title."
+
+  - id: prior_second_brain_inventory
+    kind: internal_report
+    title: "Inventory of the September 2026 second brain (private note, 2026-09-29)"
+    reliability: V
+    note: "About 65 % of roughly 18,700 lines served to trust data that did not exist yet (signing authorities, research, learning governance); the only data worth learning from, client feedback, was never read."
+
+  # ---------------------------------------------------------------- official platform and legal pages
+  - id: yt_shorts_length
+    kind: web_official
+    title: "YouTube Help — Understand three-minute YouTube Shorts"
+    url: "https://support.google.com/youtube/answer/15424877"
+    publisher: "YouTube"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "Any Short that is over one minute in duration with an active copyright claim of any type"
+    note: "Same page: Shorts can run 'up to three minutes in length'; such a claimed Short is 'blocked globally'."
+
+  - id: yt_inauthentic_content
+    kind: web_official
+    title: "YouTube Help — channel monetization policies (reused / inauthentic content)"
+    url: "https://support.google.com/youtube/answer/1311392"
+    publisher: "YouTube"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "This policy applies even if you have permission from the original creator."
+    note: "Reused content must add 'significant original commentary'; the policy 'applies to your channel as a whole'; example of reused content: clips 'edited together with little or no narrative'."
+
+  - id: tiktok_integrity
+    kind: web_official
+    title: "TikTok Community Guidelines — integrity and authenticity"
+    url: "https://www.tiktok.com/community-guidelines/en/integrity-authenticity"
+    publisher: "TikTok"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "unoriginal or reused material without anything new"
+    note: "Such content is ineligible for the For You feed."
+
+  - id: tiktok_commercial_disclosure
+    kind: web_official
+    title: "TikTok For Business Help — the content disclosure setting for creators"
+    url: "https://ads.tiktok.com/help/article/about-the-content-disclosure-setting-for-creators"
+    publisher: "TikTok"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "turn on the content disclosure setting"
+    note: "The setting belongs to the posting account: ClipFactory can remind, never toggle it."
+
+  - id: ig_original_content
+    kind: web_official
+    title: "Instagram for Creators — original content guidelines"
+    url: "https://creators.instagram.com/original-content-guidelines/"
+    publisher: "Instagram"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "borders, watermarks, speed changes, just crediting the original creator"
+    note: "Listed as edits that do not make reposted content original."
+
+  - id: ig_aggregators_2026
+    kind: web_official
+    title: "Instagram for Creators — rewarding original creators (aggregator accounts lose recommendations)"
+    url: "https://creators.instagram.com/blog/rewarding-original-creators-on-instagram"
+    publisher: "Instagram"
+    published: "2026-04-30"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "will no longer be shown in places where we recommend content"
+    note: "Applies to accounts that primarily post unoriginal content; eligibility returns when enough recent posts are 'considered original in a 30-day period'. Publication date as reported by the page listing and press coverage."
+
+  - id: ftc_disclosures_101
+    kind: web_official
+    title: "FTC — Disclosures 101 for Social Media Influencers"
+    url: "https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers"
+    publisher: "US Federal Trade Commission"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "the disclosure should be in the video and not just in the description uploaded with the video"
+    note: "The page refuses scripted downloads; the quote was returned by a page-reading tool, not matched by our script."
+
+  - id: fr_loi_influence_2023
+    kind: web_official
+    title: "Loi n° 2023-451 du 9 juin 2023 sur l'influence commerciale — mention « Publicité » ou « Collaboration commerciale »"
+    url: "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000047663185"
+    publisher: "Légifrance"
+    reliability: NV
+    note: "Official text not read (automated access refused). The required mentions come from a search summary of the ministry's page. Verify before relying on it; never cite it alone."
+
+  - id: copyright_fair_use
+    kind: web_official
+    title: "U.S. Copyright Office — Fair Use Index"
+    url: "https://www.copyright.gov/fair-use/"
+    publisher: "U.S. Copyright Office"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "no formula to ensure that a predetermined percentage or amount of a work"
+    note: "Fair use is decided case by case; there is no safe clip length. US law only."
+
+  - id: ted_usage_policy
+    kind: web_official
+    title: "TED Talks usage policy (CC BY-NC-ND 4.0)"
+    url: "https://www.ted.com/about/our-organization/our-policies-terms/ted-talks-usage-policy"
+    publisher: "TED"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "including by sharing truncated versions or clips"
+    note: "TED forbids editing its talks into clips and any commercial use without a licence. TEDx rules were not checked."
+
+  - id: twitch_api_clips
+    kind: web_official
+    title: "Twitch Developers — Clips API"
+    url: "https://dev.twitch.tv/docs/api/clips/"
+    publisher: "Twitch"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "from 5 seconds in length to 60 seconds in length"
+    note: "Get Clips returns viewer-made clips 'in descending order of views': a ready-made signal of what the audience found worth clipping."
+
+  - id: kick_clips_help
+    kind: web_official
+    title: "Kick Help Center — how to create clips on Kick"
+    url: "https://help.kick.com/en/articles/7120566-how-to-create-clips-on-kick"
+    publisher: "Kick"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "10 to 180 seconds"
+
+  # ---------------------------------------------------------------- clipping-campaign platform (first-party rules and numbers)
+  - id: cr_brief_template
+    kind: web_platform
+    title: "Content Rewards — how to write a clipping campaign brief (template)"
+    url: "https://contentrewards.com/articles/clipping-campaign-brief-template"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "a rule written anywhere else is not a valid reason to reject"
+    note: "Template lines (brackets are placeholders): 'Format: 9:16 vertical, [15] to [60] seconds, burned-in captions, sound on.'; 'Source: clips come only from the campaign folder.'; 'Caption: tags @[yourhandle] and includes #[campaigntag].'; 'Rights: [mute or replace any copyrighted music]'; proof by analytics recording after posting; its podcast example adds 'no clips of the sponsor reads'."
+
+  - id: cr_why_rejected
+    kind: web_platform
+    title: "Content Rewards — why clips get rejected, and how to appeal"
+    url: "https://contentrewards.com/articles/why-clips-get-rejected"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "A missing disclosure is a valid reason to reject, whatever the brief says."
+    note: "Also: 'A post can go into one campaign, once, ever.'; submission only within 30 minutes of posting; missing tag or handle, wrong length, reused edits."
+
+  - id: cr_podcast_campaigns
+    kind: web_platform
+    title: "Content Rewards — podcast clipping campaigns"
+    url: "https://contentrewards.com/articles/podcast-clipping-campaigns"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "Many run 20 to 60 seconds."
+    note: "Same page: 'first two seconds' for the most surprising line; 'one story or one hot take'; 'keep the person talking in the frame'; 'easy-to-read captions'; some briefs ask to 'name the show or the brand in the caption'; 'The typical one paid $1.50 per 1,000 views' (one campaign, not a market rate); '32 open podcast and interview campaigns' on 2026-11-12."
+
+  - id: cr_streamers
+    kind: web_platform
+    title: "Content Rewards — get paid to clip streamers"
+    url: "https://contentrewards.com/articles/get-paid-clip-streamers"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "does not give you permission to repost it for money"
+    note: "Same page: 'A Twitch clip can be up to 60 seconds'; footage is 'licensed to you only to make clips for that campaign'; the creator clears anything not theirs 'including music'; never cut a moment so it 'changes what the streamer meant'; 'Put a clear disclosure at the start of every clip.'; 'A rule that only lives in a chat cannot be used to reject a clip.'; 23 open Streamer campaigns checked on 2026-12-10."
+
+  - id: cr_payouts
+    kind: web_platform
+    title: "Content Rewards — how clipping payouts work"
+    url: "https://contentrewards.com/articles/clipping-payouts-explained"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "between $0.80 and $2.00 per 1,000 views"
+    note: "With '$1.00 the most common setting'. Self-published figures."
+
+  - id: cr_business_campaigns
+    kind: web_platform
+    title: "Content Rewards — business clipping campaigns"
+    url: "https://contentrewards.com/articles/business-clipping-campaigns"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "44 open campaigns tagged business or personal brand"
+    note: "Counted on 2026-12-14. Advice on the page: 'Open with the number or the claim.'"
+
+  - id: cr_sports_campaigns
+    kind: web_platform
+    title: "Content Rewards — sports clipping campaigns"
+    url: "https://contentrewards.com/articles/sports-clipping-campaigns"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "Leagues and broadcasters guard game footage closely"
+    note: "Show and podcast campaigns 'give you full episodes to cut'; sports campaigns had a 'median of $1.50 per 1,000 views' on 2026-11-10."
+
+  - id: cr_music_campaigns
+    kind: web_platform
+    title: "Content Rewards — music clipping campaigns"
+    url: "https://contentrewards.com/articles/music-clipping-campaigns"
+    publisher: "Content Rewards"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "105 live Content Rewards campaigns were listed in the Music category"
+    note: "Counted on 2026-11-10. Music campaigns ask for edits built on a song, not excerpts of a long video: outside ClipFactory's input."
+
+  # ---------------------------------------------------------------- vendors, tools and press (practice, not proof)
+  - id: opus_podcast_layouts
+    kind: web_third_party
+    title: "OpusClip blog — how to edit podcast shorts"
+    url: "https://www.opus.pro/blog/how-to-edit-podcast-shorts-like-a-pro-using-opus-clip-pc-mac"
+    publisher: "OpusClip"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "stack the two speakers on screen"
+    note: "Split stacks two speakers; Fill shows the active speaker; '30-90 seconds typically performs best' (vendor claim, no method)."
+
+  - id: vizard_multicam_doc
+    kind: web_third_party
+    title: "Vizard — use a separate audio track for each podcast guest"
+    url: "https://agent.vizard.ai/how-to/use-a-separate-audio-track-for-each-podcast-guest.html"
+    publisher: "Vizard"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "A separate track per person records who was talking at every instant"
+    note: "Vendor documentation: speaker switching needs per-speaker tracks or diarization; none of the tools read documents how they treat a source that already cuts between cameras."
+
+  - id: highstyle_hooks
+    kind: web_third_party
+    title: "Highstyle — short-form video hook frameworks"
+    url: "https://highstyle.ai/insights/viral-hook-frameworks"
+    publisher: "Highstyle"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "Curiosity loop"
+    note: "Ten named frameworks, among them contrarian flip, curiosity loop, list opener, bold claim plus proof, question hook. Blog examples, no measurement."
+
+  - id: capcut_tutorial_clips
+    kind: web_third_party
+    title: "CapCut — repurposing one long tutorial into short clips"
+    url: "https://www.capcut.com/create/tutorial-repurposing-long-tutorial-to-short-clips"
+    publisher: "CapCut"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "Simply cropping the center may hide the menu."
+    note: "Also: one clip teaches one outcome, step or mistake; check terms, numbers and 'keyboard shortcuts'; leave time to 'inspect the result'; no universal clip length."
+
+  - id: techsmith_vertical
+    kind: web_third_party
+    title: "TechSmith — create vertical videos (Camtasia tutorial)"
+    url: "https://www.techsmith.com/learn/tutorials/camtasia/create-vertical-videos/"
+    publisher: "TechSmith"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "add zoom animations or crop the footage to focus on the key parts"
+
+  - id: openclip_conference
+    kind: web_third_party
+    title: "OpenClip — conference talk clips"
+    url: "https://openclip.app/examples/conference-talk-clips"
+    publisher: "OpenClip"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "30-90 seconds for most platforms"
+    note: "Its percentage claims (time saved, reach) have no method and are not used."
+
+  - id: openclip_campaign_rules
+    kind: web_third_party
+    title: "OpenClip — how to read a clipping campaign rules page"
+    url: "https://openclip.app/clipping/clipping-campaign-rules"
+    publisher: "OpenClip"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "Copy and paste the exact wording."
+    note: "Also: campaigns 'commonly ban added commercial music' and certain meme formats."
+
+  - id: findclout_rejections
+    kind: web_third_party
+    title: "FindClout — why clips get rejected"
+    url: "https://findclout.com/blog/why-clips-get-rejected"
+    publisher: "FindClout"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "push a required logo or watermark out of frame"
+    note: "Also lists wrong format, off-target audience country and explicit language."
+
+  - id: eklipse_vertical
+    kind: web_third_party
+    title: "Eklipse — common vertical video mistakes streamers make"
+    url: "https://blog.eklipse.gg/basic-knowledge/common-vertical-video-mistakes-streamers-fix.html"
+    publisher: "Eklipse"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "the corners are too far from the action zone"
+    note: "Against a corner webcam in vertical; trim to start at the action."
+
+  - id: cutpro_gameplay
+    kind: web_third_party
+    title: "cut.pro — how to cut gameplay into vertical clips"
+    url: "https://cut.pro/en/blog/cut-gameplay-into-vertical-clips-2026"
+    publisher: "cut.pro"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "Facecam in the top third, gameplay below."
+
+  - id: oakgen_facecam_layout
+    kind: web_third_party
+    title: "Oakgen — facecam and gameplay layout"
+    url: "https://oakgen.ai/blog/facecam-gameplay-layout"
+    publisher: "Oakgen"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "No platform sets the split."
+    note: "Suggests a 1080 by 640 facecam panel over a 1080 by 1280 gameplay panel as a starting point, and no stack when there is no usable facecam."
+
+  - id: streamhub_layouts
+    kind: web_third_party
+    title: "StreamHub — optimising stream layouts for vertical mobile viewing"
+    url: "https://streamhub.world/streamer-blog/streaming/3939-optimizing-stream-layouts-for-vertical-mobile-viewing-formats/"
+    publisher: "StreamHub"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "top 60% of the screen"
+    note: "Describes streamers who put the game in the top 60 % and the facecam below: the opposite order to the clip guides above."
+
+  - id: cutpro_standup
+    kind: web_third_party
+    title: "cut.pro — how to clip a stand-up comedy show"
+    url: "https://cut.pro/en/blog/stand-up-clips-how-to-clip-comedy-show-2026"
+    publisher: "cut.pro"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "end one or two seconds after the peak of the laugh"
+    note: "Also: 'Cut before the laugh and the joke looks like it bombed.'; 'A short joke fits in 15 to 30 seconds.'; get written permission."
+
+  - id: descript_clip_choice
+    kind: web_third_party
+    title: "Descript — how to pick clips for social media"
+    url: "https://www.descript.com/blog/article/how-to-choose-clips-for-social-media"
+    publisher: "Descript"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "make sense without context"
+    note: "A comedy-podcast host scans for volume peaks, which 'usually signal boisterous laughter'."
+
+  - id: jdsupra_reaction_fair_use
+    kind: web_third_party
+    title: "JD Supra — reaction videos and copyright law"
+    url: "https://www.jdsupra.com/legalnews/reaction-videos-and-copyright-law-best-9687112/"
+    publisher: "JD Supra (law-firm blog)"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "merely displayed the original work with minimal response"
+    note: "Describes a US case where such a reaction video was not fair use. Not legal advice."
+
+  - id: digiday_sports_2015
+    kind: press
+    title: "Digiday — sports leagues take aim at highlight GIFs"
+    url: "https://digiday.com/media/scare-tactic-sports-leagues-take-aim-highlight-gifs/"
+    publisher: "Digiday"
+    published: "2015-10-14"
+    read_on: "2026-12-21"
+    reliability: T
+    quote: "scare tactic"
+    note: "Old source about takedowns of match GIFs on Twitter; kept only as a historical example."
+
+  # ---------------------------------------------------------------- academic
+  - id: loewenstein_1994
+    kind: academic
+    title: "Loewenstein (1994), The psychology of curiosity: a review and reinterpretation, Psychological Bulletin 116(1)"
+    url: "https://www.cmu.edu/dietrich/sds/docs/loewenstein/PsychofCuriosity.pdf"
+    reliability: NV
+    note: "Bibliographic details confirmed; the scanned PDF could not be read. Cited only for the information-gap idea behind 'promise without revealing'; it says nothing about short videos."
+
+  - id: fu_2017_chat_highlights
+    kind: academic
+    title: "Fu, Lee, Bansal, Berg (2017), Video Highlight Prediction Using Audience Chat Reactions, EMNLP 2017"
+    url: "https://aclanthology.org/D17-1102/"
+    read_on: "2026-12-21"
+    reliability: V
+    quote: "Video Highlight Prediction Using Audience Chat Reactions"
+    note: "League of Legends broadcasts on Twitch: chat reactions help predict highlights. One game genre, 2017."
